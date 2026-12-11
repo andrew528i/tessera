@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Tessera
+Comment=Compact password and TOTP picker
+Exec=@out@/bin/tessera-overlay
+Icon=dialog-password
+Terminal=false
+NoDisplay=true
+StartupNotify=false

@@ -1,0 +1,21 @@
+[package]
+name = "tessera-core"
+description = "Vault format, cryptography and sync logic of Tessera"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "parallel", "zeroize"] }
+aws-lc-rs = "1.19"
+base64 = "0.23"
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+zeroize = { version = "1.9", features = ["derive"] }
+
+[dev-dependencies]
+pollster = "0.4"
+proptest = "1.12"
+tempfile = "3.27"

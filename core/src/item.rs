@@ -1,0 +1,366 @@
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use zeroize::{Zeroize, ZeroizeOnDrop};
+
+use crate::clock::Stamp;
+use crate::error::{Error, Result};
+use crate::id::Id;
+
+pub const MAX_HISTORY: usize = 10;
+pub const CUSTOM_PREFIX: &str = "custom.";
+
+pub mod field {
+    pub const TITLE: &str = "title";
+    pub const USERNAME: &str = "username";
+    pub const PASSWORD: &str = "password";
+    pub const URLS: &str = "urls";
+    pub const NOTES: &str = "notes";
+    pub const TOTP: &str = "totp";
+    pub const CARD_HOLDER: &str = "card.holder";
+    pub const CARD_NUMBER: &str = "card.number";
+    pub const CARD_EXPIRY: &str = "card.expiry";
+    pub const CARD_CVV: &str = "card.cvv";
+    pub const CARD_PIN: &str = "card.pin";
+    pub const SSH_PRIVATE: &str = "ssh.private";
+    pub const SSH_PUBLIC: &str = "ssh.public";
+    pub const SSH_PASSPHRASE: &str = "ssh.passphrase";
+    pub const PASSKEY_RP: &str = "passkey.rp";
+    pub const PASSKEY_ID: &str = "passkey.id";
+    pub const PASSKEY_USER: &str = "passkey.user";
+    pub const PASSKEY_NAME: &str = "passkey.name";
+    pub const PASSKEY_KEY: &str = "passkey.key";
+    pub const GROUP: &str = "group";
+    pub const TRASHED: &str = "trashed";
+}
+
+const META_FIELDS: [&str; 2] = [field::GROUP, field::TRASHED];
+const SECRET_FIELDS: [&str; 8] = [
+    field::PASSWORD,
+    field::TOTP,
+    field::CARD_NUMBER,
+    field::CARD_CVV,
+    field::CARD_PIN,
+    field::SSH_PRIVATE,
+    field::SSH_PASSPHRASE,
+    field::PASSKEY_KEY,
+];
+
+pub fn is_secret_field(name: &str) -> bool {
+    SECRET_FIELDS.contains(&name)
+}
+
+pub fn is_known_field(name: &str) -> bool {
+    use field::*;
+    [
+        TITLE, USERNAME, PASSWORD, URLS, NOTES, TOTP, CARD_HOLDER, CARD_NUMBER, CARD_EXPIRY, CARD_CVV, CARD_PIN,
+        SSH_PRIVATE, SSH_PUBLIC, SSH_PASSPHRASE, PASSKEY_RP, PASSKEY_ID, PASSKEY_USER, PASSKEY_NAME, PASSKEY_KEY, GROUP,
+        TRASHED,
+    ]
+    .contains(&name)
+        || name.strip_prefix(CUSTOM_PREFIX).is_some_and(|custom| !custom.trim().is_empty())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Login,
+    Note,
+    Card,
+    Ssh,
+    Group,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Zeroize, ZeroizeOnDrop)]
+pub struct Field {
+    #[serde(rename = "v", default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+    #[serde(rename = "p", default, skip_serializing_if = "is_false")]
+    pub protected: bool,
+    #[zeroize(skip)]
+    #[serde(rename = "s")]
+    pub stamp: Stamp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Zeroize, ZeroizeOnDrop)]
+pub struct Value {
+    #[serde(rename = "v")]
+    pub value: String,
+    #[serde(rename = "p", default, skip_serializing_if = "is_false")]
+    pub protected: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Version {
+    pub stamp: Stamp,
+    pub fields: BTreeMap<String, Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Attachment {
+    pub name: String,
+    pub size: u64,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub removed: bool,
+    pub stamp: Stamp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Item {
+    pub id: Id,
+    pub kind: Kind,
+    pub created: Stamp,
+    #[serde(default)]
+    pub fields: BTreeMap<String, Field>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub attachments: BTreeMap<Id, Attachment>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub history: Vec<Version>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purged: Option<Stamp>,
+}
+
+impl Item {
+    pub fn new(id: Id, kind: Kind, created: Stamp) -> Self {
+        Self {
+            id,
+            kind,
+            created,
+            fields: BTreeMap::new(),
+            attachments: BTreeMap::new(),
+            history: Vec::new(),
+            purged: None,
+        }
+    }
+
+    pub fn value(&self, name: &str) -> Option<&str> {
+        self.fields.get(name).and_then(|field| field.value.as_deref())
+    }
+
+    pub fn is_purged(&self) -> bool {
+        self.purged.is_some()
+    }
+
+    pub fn trashed_at(&self) -> Option<u64> {
+        self.value(field::TRASHED).and_then(|millis| millis.parse().ok())
+    }
+
+    pub fn group(&self) -> Option<Id> {
+        self.value(field::GROUP).and_then(|id| id.parse().ok())
+    }
+
+    pub fn live_attachments(&self) -> impl Iterator<Item = (&Id, &Attachment)> {
+        self.attachments.iter().filter(|(_, attachment)| !attachment.removed)
+    }
+
+    pub fn set(&mut self, name: &str, value: Option<String>, protected: bool, stamp: Stamp) {
+        if self.is_purged() {
+            return;
+        }
+        let value = value.filter(|value| !value.is_empty());
+        let protected = protected && value.is_some();
+        match self.fields.get(name) {
+            Some(current) if current.stamp >= stamp => {}
+            Some(current) if current.value == value && current.protected == protected => {}
+            None if value.is_none() => {}
+            _ => {
+                self.fields.insert(name.to_owned(), Field { value, protected, stamp });
+            }
+        }
+    }
+
+    pub fn content(&self) -> BTreeMap<String, Value> {
+        self.fields
+            .iter()
+            .filter(|(name, _)| !META_FIELDS.contains(&name.as_str()))
+            .filter_map(|(name, field)| {
+                field.value.as_ref().map(|value| {
+                    (name.clone(), Value { value: value.clone(), protected: field.protected })
+                })
+            })
+            .collect()
+    }
+
+    pub fn remember(&mut self, stamp: Stamp) {
+        if self.kind == Kind::Group || self.is_purged() {
+            return;
+        }
+        let fields = self.content();
+        if fields.is_empty() || self.history.last().is_some_and(|last| last.fields == fields) {
+            return;
+        }
+        self.history.push(Version { stamp, fields });
+        self.trim_history();
+    }
+
+    pub fn purge(&mut self, stamp: Stamp) {
+        self.fields.clear();
+        self.attachments.clear();
+        self.history.clear();
+        self.purged = Some(match self.purged {
+            Some(current) => current.min(stamp),
+            None => stamp,
+        });
+    }
+
+    pub fn merge(&mut self, other: &Item) -> Result<()> {
+        if self.id != other.id || self.kind != other.kind {
+            return Err(Error::Corrupt);
+        }
+        self.created = self.created.min(other.created);
+        if let Some(stamp) = other.purged {
+            self.purge(stamp);
+        }
+        if self.is_purged() {
+            return Ok(());
+        }
+        for (name, theirs) in &other.fields {
+            if self.fields.get(name).is_none_or(|ours| newer(&theirs.stamp, theirs, &ours.stamp, ours)) {
+                self.fields.insert(name.clone(), theirs.clone());
+            }
+        }
+        for (id, theirs) in &other.attachments {
+            let merged = match self.attachments.get(id) {
+                None => theirs.clone(),
+                Some(ours) => {
+                    let removed = ours.removed || theirs.removed;
+                    let mut winner = if newer(&theirs.stamp, theirs, &ours.stamp, ours) { theirs.clone() } else { ours.clone() };
+                    winner.removed = removed;
+                    winner
+                }
+            };
+            self.attachments.insert(*id, merged);
+        }
+        self.history.extend(other.history.iter().cloned());
+        self.history.sort();
+        self.history.dedup_by_key(|version| version.stamp);
+        self.trim_history();
+        Ok(())
+    }
+
+    fn trim_history(&mut self) {
+        if self.history.len() > MAX_HISTORY {
+            self.history.drain(..self.history.len() - MAX_HISTORY);
+        }
+    }
+}
+
+fn newer<T: Ord>(theirs_stamp: &Stamp, theirs: &T, ours_stamp: &Stamp, ours: &T) -> bool {
+    (theirs_stamp, theirs) > (ours_stamp, ours)
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stamp(millis: u64, device: u8) -> Stamp {
+        Stamp { millis, counter: 0, device: Id([device; 16]) }
+    }
+
+    fn login() -> Item {
+        Item::new(Id([9; 16]), Kind::Login, stamp(1, 1))
+    }
+
+    #[test]
+    fn later_writes_win_per_field() {
+        let mut ours = login();
+        ours.set(field::TITLE, Some("Ours".into()), false, stamp(10, 1));
+        ours.set(field::PASSWORD, Some("old".into()), true, stamp(10, 1));
+        let mut theirs = ours.clone();
+        theirs.set(field::PASSWORD, Some("new".into()), true, stamp(20, 2));
+        ours.set(field::TITLE, Some("Renamed".into()), false, stamp(30, 1));
+        let mut left = ours.clone();
+        left.merge(&theirs).unwrap();
+        let mut right = theirs.clone();
+        right.merge(&ours).unwrap();
+        assert_eq!(left, right);
+        assert_eq!(left.value(field::TITLE), Some("Renamed"));
+        assert_eq!(left.value(field::PASSWORD), Some("new"));
+    }
+
+    #[test]
+    fn older_writes_are_ignored() {
+        let mut item = login();
+        item.set(field::TITLE, Some("New".into()), false, stamp(20, 1));
+        item.set(field::TITLE, Some("Old".into()), false, stamp(10, 2));
+        assert_eq!(item.value(field::TITLE), Some("New"));
+    }
+
+    #[test]
+    fn empty_values_clear_the_field() {
+        let mut item = login();
+        item.set(field::NOTES, Some("text".into()), true, stamp(10, 1));
+        item.set(field::NOTES, Some(String::new()), true, stamp(20, 1));
+        assert_eq!(item.value(field::NOTES), None);
+        assert!(!item.fields[field::NOTES].protected);
+    }
+
+    #[test]
+    fn purge_wins_and_wipes_everything() {
+        let mut ours = login();
+        ours.set(field::PASSWORD, Some("secret".into()), true, stamp(10, 1));
+        let mut theirs = ours.clone();
+        theirs.purge(stamp(20, 2));
+        ours.set(field::PASSWORD, Some("newer".into()), true, stamp(30, 1));
+        ours.merge(&theirs).unwrap();
+        assert!(ours.is_purged());
+        assert!(ours.fields.is_empty());
+        ours.set(field::TITLE, Some("ghost".into()), false, stamp(40, 1));
+        assert!(ours.fields.is_empty());
+    }
+
+    #[test]
+    fn removed_attachments_stay_removed() {
+        let mut ours = login();
+        let id = Id([3; 16]);
+        ours.attachments.insert(id, Attachment { name: "a.txt".into(), size: 1, removed: false, stamp: stamp(10, 1) });
+        let mut theirs = ours.clone();
+        theirs.attachments.get_mut(&id).unwrap().removed = true;
+        theirs.attachments.get_mut(&id).unwrap().stamp = stamp(11, 2);
+        ours.attachments.get_mut(&id).unwrap().name = "b.txt".into();
+        ours.attachments.get_mut(&id).unwrap().stamp = stamp(12, 1);
+        ours.merge(&theirs).unwrap();
+        assert!(ours.attachments[&id].removed);
+        assert_eq!(ours.live_attachments().count(), 0);
+    }
+
+    #[test]
+    fn history_keeps_the_last_versions_without_meta_fields() {
+        let mut item = login();
+        for round in 0..15u64 {
+            item.set(field::PASSWORD, Some(format!("p{round}")), true, stamp(round * 2 + 10, 1));
+            item.set(field::GROUP, Some(Id([round as u8; 16]).to_string()), false, stamp(round * 2 + 10, 1));
+            item.remember(stamp(round * 2 + 11, 1));
+        }
+        assert_eq!(item.history.len(), MAX_HISTORY);
+        assert_eq!(item.history.last().unwrap().fields[field::PASSWORD].value, "p14");
+        assert!(item.history.iter().all(|version| !version.fields.contains_key(field::GROUP)));
+        let before = item.history.len();
+        item.remember(stamp(100, 1));
+        assert_eq!(item.history.len(), before);
+    }
+
+    #[test]
+    fn merge_refuses_a_different_item() {
+        let mut item = login();
+        let other = Item::new(Id([8; 16]), Kind::Login, stamp(1, 1));
+        assert!(item.merge(&other).is_err());
+        let note = Item::new(item.id, Kind::Note, stamp(1, 1));
+        assert!(item.merge(&note).is_err());
+    }
+
+    #[test]
+    fn field_names_are_checked() {
+        assert!(is_known_field(field::CARD_PIN));
+        assert!(is_known_field(field::PASSKEY_KEY));
+        assert!(is_secret_field(field::PASSKEY_KEY));
+        assert!(!is_secret_field(field::PASSKEY_RP));
+        assert!(is_known_field("custom.Recovery codes"));
+        assert!(!is_known_field("custom. "));
+        assert!(!is_known_field("color"));
+    }
+}

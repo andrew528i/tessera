@@ -1,0 +1,55 @@
+import QtQuick
+import QtQuick.Controls
+
+Rectangle {
+    id: badge
+    objectName: "totpBadge"
+    property int period: 30
+    property int remaining: period
+    property bool selected: false
+    readonly property color fullColor: "#72a77e"
+    readonly property color expiringColor: "#d18b4e"
+    readonly property color foreground: {
+        const ratio = remaining / period
+        return Qt.rgba(
+            expiringColor.r + (fullColor.r - expiringColor.r) * ratio,
+            expiringColor.g + (fullColor.g - expiringColor.g) * ratio,
+            expiringColor.b + (fullColor.b - expiringColor.b) * ratio,
+            1
+        )
+    }
+
+    width: 32
+    height: 6
+    radius: 3
+    color: Qt.rgba(foreground.r, foreground.g, foreground.b, 0.22)
+
+    function updateRemaining() {
+        remaining = period - Math.floor(Date.now() / 1000) % period
+    }
+
+    onPeriodChanged: updateRemaining()
+    Component.onCompleted: updateRemaining()
+
+    TesseraPalette { id: palette }
+
+    Rectangle {
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: parent.width * badge.remaining / badge.period
+        radius: 3
+        color: badge.foreground
+
+        Behavior on color {
+            ColorAnimation { duration: 450 }
+        }
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: true
+        onTriggered: badge.updateRemaining()
+    }
+}

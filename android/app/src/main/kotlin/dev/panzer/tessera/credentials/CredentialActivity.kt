@@ -1,0 +1,160 @@
+package dev.panzer.tessera.credentials
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Toast
+import androidx.credentials.CreatePasswordRequest
+import androidx.credentials.CreatePasswordResponse
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.PasswordCredential
+import androidx.credentials.CreatePublicKeyCredentialRequest
+import androidx.credentials.CreatePublicKeyCredentialResponse
+import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.PublicKeyCredential
+import androidx.credentials.exceptions.domerrors.DataError
+import androidx.credentials.exceptions.domerrors.DomError
+import androidx.credentials.exceptions.domerrors.InvalidStateError
+import androidx.credentials.exceptions.domerrors.NotAllowedError
+import androidx.credentials.exceptions.domerrors.NotSupportedError
+import androidx.credentials.exceptions.domerrors.SecurityError
+import androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCredentialDomException
+import androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentialDomException
+import androidx.credentials.provider.PendingIntentHandler
+import androidx.lifecycle.lifecycleScope
+import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.autofill.Target
+import dev.panzer.tessera.autofill.TesseraAutofillService
+import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.PASSWORD
+import dev.panzer.tessera.ui.SheetActivity
+import dev.panzer.tessera.ui.USERNAME
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+class CredentialActivity : SheetActivity() {
+    enum class Mode { Unlock, Get, Save, Passkey, SavePasskey }
+
+    private lateinit var mode: Mode
+
+    override val heading: String
+        get() = when (mode) {
+            Mode.Save -> "Save to Tessera"
+            Mode.SavePasskey -> "Save a passkey"
+            Mode.Unlock, Mode.Get, Mode.Passkey -> "Sign in with Tessera"
+        }
+
+    override val verifies: Boolean get() = mode == Mode.Passkey || mode == Mode.SavePasskey
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        mode = Mode.valueOf(intent.getStringExtra(MODE) ?: Mode.Unlock.name)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun proceed() {
+        step = Step.Working
+        lifecycleScope.launch(Dispatchers.Main.immediate) {
+            runCatching {
+                when (mode) {
+                    Mode.Unlock -> unlocked()
+                    Mode.Get -> got()
+                    Mode.Save -> saved()
+                    Mode.Passkey -> signedIn()
+                    Mode.SavePasskey -> savedPasskey()
+                }
+            }.onSuccess { result ->
+                if (result != null) setResult(RESULT_OK, result)
+            }.onFailure {
+                Toast.makeText(this@CredentialActivity, describe(it), Toast.LENGTH_LONG).show()
+            }
+            finish()
+        }
+    }
+
+    private suspend fun unlocked(): Intent? {
+        val request = PendingIntentHandler.retrieveBeginGetCredentialRequest(intent) ?: return null
+        val response = TesseraCredentialService.credentials(this, request)
+        return Intent().also { PendingIntentHandler.setBeginGetCredentialResponse(it, response) }
+    }
+
+    private suspend fun got(): Intent? {
+        PendingIntentHandler.retrieveProviderGetCredentialRequest(intent) ?: return null
+        val id = intent.getStringExtra(ENTRY) ?: return null
+        val fields = TesseraApplication.of(this).vault.item(id).fields.associate { it.name to it.value }
+        val password = fields[PASSWORD] ?: throw IllegalStateException("This login has no password")
+        val credential = PasswordCredential(fields[USERNAME].orEmpty(), password)
+        return Intent().also { PendingIntentHandler.setGetCredentialResponse(it, GetCredentialResponse(credential)) }
+    }
+
+    private suspend fun saved(): Intent? {
+        val request = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent) ?: return null
+        val created = request.callingRequest as? CreatePasswordRequest ?: return null
+        val target = Target(null, request.callingAppInfo.packageName)
+        val message = TesseraAutofillService.save(this, target, created.id, created.password)
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        return Intent().also { PendingIntentHandler.setCreateCredentialResponse(it, CreatePasswordResponse()) }
+    }
+
+    private suspend fun signedIn(): Intent? {
+        val request = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent) ?: return null
+        val option = request.credentialOptions.filterIsInstance<GetPublicKeyCredentialOption>().firstOrNull() ?: return null
+        val id = intent.getStringExtra(ENTRY) ?: return null
+        return try {
+            val caller = Passkeys.caller(this, request.callingAppInfo, option.clientDataHash)
+            val passkey = Passkey.from(TesseraApplication.of(this).vault.item(id).fields.associate { it.name to it.value })
+                ?: throw WebAuthnException(WebAuthnException.Reason.NotAllowed, "This login has no passkey")
+            val json = WebAuthn.authenticate(option.requestJson, caller, passkey)
+            Intent().also { PendingIntentHandler.setGetCredentialResponse(it, GetCredentialResponse(PublicKeyCredential(json))) }
+        } catch (refused: WebAuthnException) {
+            Intent().also { PendingIntentHandler.setGetCredentialException(it, GetPublicKeyCredentialDomException(domError(refused), refused.message)) }
+        }
+    }
+
+    private suspend fun savedPasskey(): Intent? {
+        val request = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent) ?: return null
+        val created = request.callingRequest as? CreatePublicKeyCredentialRequest ?: return null
+        val vault = TesseraApplication.of(this).vault
+        return try {
+            val caller = Passkeys.caller(this, request.callingAppInfo, created.clientDataHash)
+            val (passkey, json) = WebAuthn.register(created.requestJson, caller, Passkeys.stored(vault).map { it.passkey })
+            val title = Passkeys.save(vault, passkey)
+            Toast.makeText(this, "Passkey saved to “$title”", Toast.LENGTH_SHORT).show()
+            Intent().also { PendingIntentHandler.setCreateCredentialResponse(it, CreatePublicKeyCredentialResponse(json)) }
+        } catch (refused: WebAuthnException) {
+            Intent().also { PendingIntentHandler.setCreateCredentialException(it, CreatePublicKeyCredentialDomException(domError(refused), refused.message)) }
+        }
+    }
+
+    private fun domError(refused: WebAuthnException): DomError = when (refused.reason) {
+        WebAuthnException.Reason.NotAllowed -> NotAllowedError()
+        WebAuthnException.Reason.InvalidState -> InvalidStateError()
+        WebAuthnException.Reason.NotSupported -> NotSupportedError()
+        WebAuthnException.Reason.Security -> SecurityError()
+        WebAuthnException.Reason.Data -> DataError()
+    }
+
+    companion object {
+        private const val MODE = "mode"
+        private const val ENTRY = "entry"
+        private val requests = AtomicInteger()
+
+        private fun pending(context: Context, mode: Mode, entry: String? = null): PendingIntent = PendingIntent.getActivity(
+            context,
+            requests.incrementAndGet(),
+            Intent(context, CredentialActivity::class.java).putExtra(MODE, mode.name).putExtra(ENTRY, entry),
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        fun unlocking(context: Context) = pending(context, Mode.Unlock)
+
+        fun getting(context: Context, entry: String) = pending(context, Mode.Get, entry)
+
+        fun saving(context: Context) = pending(context, Mode.Save)
+
+        fun signingIn(context: Context, entry: String) = pending(context, Mode.Passkey, entry)
+
+        fun savingPasskey(context: Context) = pending(context, Mode.SavePasskey)
+    }
+}

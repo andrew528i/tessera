@@ -1,0 +1,179 @@
+package dev.panzer.tessera.autofill
+
+import android.app.assist.AssistStructure
+import android.text.InputType
+import android.view.View
+import android.util.Log
+import android.view.autofill.AutofillId
+
+data class Form(
+    val usernames: List<AutofillId>,
+    val passwords: List<AutofillId>,
+    val codes: List<AutofillId>,
+    val target: Target,
+    val username: String?,
+    val password: String?,
+    val digits: Boolean = false,
+    val numeric: Boolean = false,
+    val signup: Boolean = false,
+) {
+    val codeTargets: List<AutofillId> get() = codes.ifEmpty { if (usernames.isEmpty() && numeric) passwords else emptyList() }
+
+    val empty: Boolean get() = usernames.isEmpty() && passwords.isEmpty() && codes.isEmpty()
+
+    val all: Array<AutofillId> get() = (usernames + passwords + codes).toTypedArray()
+
+    companion object {
+        fun parse(structure: AssistStructure, focusedId: AutofillId? = null, manual: Boolean = false): Form {
+            val fields = mutableListOf<Pair<Role, AssistStructure.ViewNode>>()
+            var domain: String? = null
+            var focused: AssistStructure.ViewNode? = null
+            fun visit(node: AssistStructure.ViewNode) {
+                if (domain == null) node.webDomain?.takeIf { it.isNotBlank() }?.let { domain = it }
+                if (node.autofillId != null && node.autofillType == View.AUTOFILL_TYPE_TEXT && node.visibility == View.VISIBLE) {
+                    fields += role(node) to node
+                    if (node.autofillId == focusedId || (focused == null && node.isFocused)) focused = node
+                }
+                for (index in 0 until node.childCount) visit(node.getChildAt(index))
+            }
+            for (index in 0 until structure.windowNodeCount) visit(structure.getWindowNodeAt(index).rootViewNode)
+            if (Log.isLoggable(TAG, Log.DEBUG)) describe(fields, domain, focused, manual)
+            if (manual) {
+                focused?.takeIf { node -> fields.any { it.second === node && it.first == Role.Other } }?.let { node ->
+                    val guess = when {
+                        isPassword(node) -> Role.Password
+                        node.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_NUMBER -> Role.Code
+                        else -> Role.Username
+                    }
+                    fields.replaceAll { if (it.second === node) guess to node else it }
+                }
+            }
+            val boxes = digitBoxes(fields)
+            if (boxes.isNotEmpty()) fields.replaceAll { field -> if (boxes.any { it === field.second }) Role.Code to field.second else field }
+            val passwords = fields.filter { it.first == Role.Password }
+            val codes = fields.filter { it.first == Role.Code }
+            var usernames = fields.filter { it.first == Role.Username }
+            if (usernames.isEmpty() && passwords.isNotEmpty()) {
+                val first = fields.indexOfFirst { it.first == Role.Password }
+                fields.take(first).lastOrNull { it.first == Role.Other }?.let { usernames = listOf(it) }
+            }
+            fun value(list: List<Pair<Role, AssistStructure.ViewNode>>) =
+                list.firstNotNullOfOrNull { it.second.autofillValue?.takeIf { value -> value.isText }?.textValue?.toString()?.takeIf(String::isNotEmpty) }
+            return Form(
+                usernames = usernames.map { it.second.autofillId!! },
+                passwords = passwords.map { it.second.autofillId!! },
+                codes = codes.map { it.second.autofillId!! },
+                target = Target(domain, structure.activityComponent?.packageName),
+                username = value(usernames),
+                password = value(passwords),
+                digits = codes.size >= MIN_BOXES && codes.all { it.second.maxTextLength == 1 },
+                numeric = passwords.isNotEmpty() && passwords.all { it.second.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_NUMBER },
+                signup = passwords.size >= 2 || passwords.any { isNewPassword(it.second) },
+            )
+        }
+
+        private enum class Role { Username, Password, Code, Other }
+
+        private const val MIN_BOXES = 4
+        private const val MAX_BOXES = 8
+        private val codeWords = Regex("""(?<![a-z])(otp|totp|2fa|mfa|sms|code)(?![a-z])|one.?time|verification|код|смс""")
+        private val camelCase = Regex("""(\p{Ll})(\p{Lu})""")
+        private val otherCodes = Regex("""promo|coupon|voucher|gift|postal|zip|post.?code|country|area|referr|invite|промо|купон|индекс|подар|приглаш""")
+
+        private fun digitBoxes(fields: List<Pair<Role, AssistStructure.ViewNode>>): List<AssistStructure.ViewNode> {
+            var best = emptyList<AssistStructure.ViewNode>()
+            var run = mutableListOf<AssistStructure.ViewNode>()
+            for ((role, node) in fields) {
+                if (node.maxTextLength == 1 && (role == Role.Other || role == Role.Code)) {
+                    run += node
+                } else {
+                    run = mutableListOf()
+                }
+                if (run.size > best.size) best = run.toList()
+            }
+            return best.takeIf { it.size in MIN_BOXES..MAX_BOXES }.orEmpty()
+        }
+
+        private const val TAG = "TesseraAutofill"
+
+        private fun describe(
+            fields: List<Pair<Role, AssistStructure.ViewNode>>,
+            domain: String?,
+            focused: AssistStructure.ViewNode?,
+            manual: Boolean,
+        ) {
+            Log.d(TAG, "form domain=$domain manual=$manual fields=${fields.size}")
+            fields.forEach { (role, node) ->
+                val html = node.htmlInfo?.let { info -> info.tag + info.attributes.orEmpty().joinToString(prefix = "[", postfix = "]") { "${it.first}=${it.second}" } }
+                Log.d(
+                    TAG,
+                    "field role=$role focused=${node === focused} id=${node.idEntry} hints=${node.autofillHints?.joinToString()} " +
+                        "inputType=0x${Integer.toHexString(node.inputType)} hint=${node.hint} html=$html",
+                )
+            }
+        }
+
+        private fun isPassword(node: AssistStructure.ViewNode): Boolean {
+            val variation = node.inputType and InputType.TYPE_MASK_VARIATION
+            val type = node.htmlInfo?.attributes.orEmpty().firstOrNull { it.first.equals("type", true) }?.second
+            return type.equals("password", true) || variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        }
+
+        private val newPasswordWords = Regex("""(?<![a-z])(new|create|choose|register|sign up|signup|confirm|repeat|retype|again)(?![a-z])|нов|придума|созда|регистр|повтор|ещё раз|еще раз""")
+
+        private fun isNewPassword(node: AssistStructure.ViewNode): Boolean {
+            val hints = node.autofillHints.orEmpty().map { it.lowercase() }
+            val autocomplete = node.htmlInfo?.attributes.orEmpty().firstOrNull { it.first.equals("autocomplete", true) }?.second.orEmpty().lowercase()
+            return hints.any { "newpassword" in it || "new-password" in it } || "new-password" in autocomplete || newPasswordWords.containsMatchIn(words(node))
+        }
+
+        private fun words(node: AssistStructure.ViewNode): String {
+            val attributes = node.htmlInfo?.attributes.orEmpty().associate { it.first.lowercase() to it.second.lowercase() }
+            return listOfNotNull(
+                node.idEntry,
+                node.hint,
+                node.contentDescription?.toString(),
+                attributes["name"],
+                attributes["id"],
+                attributes["placeholder"],
+                attributes["aria-label"],
+                attributes["label"],
+                attributes["title"],
+            )
+                .joinToString(" ")
+                .replace(camelCase, "$1 $2")
+                .lowercase()
+        }
+
+        private fun role(node: AssistStructure.ViewNode): Role {
+            val hints = node.autofillHints.orEmpty().map { it.lowercase() }
+            val attributes = node.htmlInfo?.attributes.orEmpty().associate { it.first.lowercase() to it.second.lowercase() }
+            val autocomplete = attributes["autocomplete"].orEmpty()
+            val type = attributes["type"].orEmpty()
+            val words = words(node)
+            val variation = node.inputType and InputType.TYPE_MASK_VARIATION
+            val textClass = node.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT
+            val numberPassword = node.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_NUMBER &&
+                variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            return when {
+                hints.any { "otp" in it || "one-time" in it || "2fa" in it || "sms" in it } ||
+                    "one-time-code" in autocomplete ||
+                    (codeWords.containsMatchIn(words) && !otherCodes.containsMatchIn(words)) -> Role.Code
+                hints.any { "password" in it } || "password" in autocomplete || type == "password" || numberPassword ||
+                    (textClass && variation in setOf(
+                        InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                        InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+                        InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                    )) -> Role.Password
+                hints.any { "user" in it || "email" in it || "login" in it || "phone" in it } ||
+                    autocomplete.split(' ').any { it in setOf("username", "email", "tel") } ||
+                    type == "email" ||
+                    (textClass && variation in setOf(InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS)) ||
+                    Regex("""user|login|log.?in|sign.?in|identifier|e-?mail|phone|account|nickname|логин|почт|телефон|имя пользователя""").containsMatchIn(words) -> Role.Username
+                textClass || type == "text" || type == "tel" -> Role.Other
+                else -> Role.Other
+            }
+        }
+    }
+}

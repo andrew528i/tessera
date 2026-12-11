@@ -1,0 +1,156 @@
+package dev.panzer.tessera
+
+import android.content.pm.PackageManager
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import dev.panzer.tessera.credentials.Base64Url
+import dev.panzer.tessera.credentials.WebAuthn
+import dev.panzer.tessera.data.Stage
+import java.security.KeyFactory
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
+import java.util.regex.Pattern
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class CredentialFlowTest {
+    private val arguments = InstrumentationRegistry.getArguments()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(instrumentation)
+    private val app = instrumentation.targetContext.applicationContext as TesseraApplication
+    private val caller = instrumentation.context.packageName
+    private val provider = "${app.packageName}/dev.panzer.tessera.credentials.TesseraCredentialService"
+
+    private companion object {
+        const val RP = "shop.tessera.test"
+    }
+
+    private fun shell(command: String) = device.executeShellCommand(command).trim()
+
+    private fun call(action: String, vararg extras: Pair<String, String>) {
+        val arguments = extras.joinToString(" ") { (key, value) -> "--es $key $value" }
+        shell("am start -W -n $caller/dev.panzer.tessera.CredentialCallerActivity --es action $action $arguments")
+    }
+
+    private fun tap(pattern: String) {
+        val found = device.wait(Until.findObject(By.text(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE))), 15_000)
+            ?: error("no \"$pattern\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+        found.click()
+    }
+
+    private fun result(expected: String) {
+        device.wait(Until.findObject(By.text("result: $expected")), 15_000)
+            ?: error("the caller does not show \"$expected\", visible: " + device.findObjects(By.textStartsWith("result:")).joinToString { it.text.orEmpty() })
+    }
+
+    private fun verifyWith(password: String) {
+        device.wait(Until.findObject(By.text("Master password")), 15_000) ?: error("Tessera did not ask who is there")
+        device.findObject(By.clazz("android.widget.EditText").pkg(app.packageName)).click()
+        shell("input text ${password.replace(" ", "%s")}")
+        tap("^Unlock$")
+    }
+
+    private fun json(): String {
+        val shown = device.wait(Until.findObject(By.textStartsWith("result: ")), 20_000)?.text.orEmpty()
+        val deadline = System.currentTimeMillis() + 20_000
+        var text = shown
+        while (!text.startsWith("result: {") && !text.startsWith("result: failed") && System.currentTimeMillis() < deadline) {
+            Thread.sleep(200)
+            text = device.findObject(By.textStartsWith("result: "))?.text.orEmpty()
+        }
+        assertTrue("the caller got a credential: $text", text.startsWith("result: {"))
+        return text.removePrefix("result: ")
+    }
+
+    private fun origin(): String {
+        val signing = instrumentation.context.packageManager
+            .getPackageInfo(caller, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+        return "android:apk-key-hash:" + Base64Url.encode(WebAuthn.sha256(signing.apkContentsSigners.first().toByteArray()))
+    }
+
+    private fun restore(key: String, value: String) {
+        shell(if (value == "null") "settings delete secure $key" else "settings put secure $key $value")
+    }
+
+    @Test
+    fun savesAndOffersPasswordsThroughCredentialManager() {
+        val link = arguments.getString("link")
+        val password = arguments.getString("password")
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
+        runBlocking {
+            if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Emulator")
+            if (app.vault.stage.value != Stage.Unlocked) {
+                app.vault.unlock(password!!)
+                app.vault.enter()
+            }
+        }
+        val previous = shell("settings get secure credential_service")
+        val primary = shell("settings get secure credential_service_primary")
+        shell("settings put secure credential_service $provider")
+        shell("settings put secure credential_service_primary $provider")
+        try {
+            val username = "manager${System.nanoTime()}@example.com"
+            call("save", "username" to username, "password" to "from-manager-1")
+            tap("^(save|create|continue)$")
+            result("saved")
+            val saved = app.vault.entries.value.firstOrNull { it.username == username } ?: error("the password was not saved")
+            assertTrue(saved.urls.contains("androidapp://$caller"))
+            device.pressBack()
+
+            call("get")
+            tap(Pattern.quote(username))
+            result("$username/from-manager-1")
+            device.pressBack()
+
+            val shopper = "passkey${System.nanoTime()}@example.com"
+            val handle = Base64Url.encode(shopper.toByteArray())
+            call("passkey-create", "rp" to RP, "username" to shopper, "user" to handle, "challenge" to "cmVnaXN0ZXI")
+            tap("^(create|continue|save)$")
+            verifyWith(password!!)
+            val registration = JSONObject(json())
+            val publicKey = Base64Url.decode(registration.getJSONObject("response").getString("publicKey"))
+            val created = JSONObject(String(Base64Url.decode(registration.getJSONObject("response").getString("clientDataJSON"))))
+            assertEquals("cmVnaXN0ZXI", created.getString("challenge"))
+            assertEquals(origin(), created.getString("origin"))
+            val holder = app.vault.entries.value.firstOrNull { it.username == shopper } ?: error("the passkey login was not saved")
+            assertEquals(listOf("https://$RP"), holder.urls)
+            val fields = runBlocking { app.vault.item(holder.id) }.fields.associate { it.name to it.value }
+            assertEquals(RP, fields["passkey.rp"])
+            assertEquals(registration.getString("id"), fields["passkey.id"])
+            device.pressBack()
+
+            call("passkey-get", "rp" to RP, "challenge" to "c2lnbiBpbg")
+            tap(Pattern.quote(shopper))
+            verifyWith(password)
+            val assertion = JSONObject(json())
+            assertEquals(registration.getString("id"), assertion.getString("id"))
+            val response = assertion.getJSONObject("response")
+            val clientData = Base64Url.decode(response.getString("clientDataJSON"))
+            assertEquals("c2lnbiBpbg", JSONObject(String(clientData)).getString("challenge"))
+            assertEquals(handle, response.getString("userHandle"))
+            val signed = Base64Url.decode(response.getString("authenticatorData")) + WebAuthn.sha256(clientData)
+            val key = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(publicKey))
+            assertTrue(
+                "the assertion verifies with the registered key",
+                Signature.getInstance("SHA256withECDSA").run {
+                    initVerify(key)
+                    update(signed)
+                    verify(Base64Url.decode(response.getString("signature")))
+                },
+            )
+            device.pressBack()
+        } finally {
+            restore("credential_service", previous)
+            restore("credential_service_primary", primary)
+        }
+    }
+}

@@ -1,0 +1,183 @@
+package dev.panzer.tessera.quick
+
+import android.content.Context
+import android.content.Intent
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.data.Clipboard
+import dev.panzer.tessera.data.GroupFilter
+import dev.panzer.tessera.data.Search
+import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.SheetActivity
+import dev.panzer.tessera.ui.TOTP
+import dev.panzer.tessera.ui.components.Avatar
+import dev.panzer.tessera.ui.components.Countdown
+import dev.panzer.tessera.ui.components.EntryChoice
+import dev.panzer.tessera.ui.components.IconAction
+import dev.panzer.tessera.ui.components.TesseraTextField
+import dev.panzer.tessera.ui.kindFields
+import dev.panzer.tessera.ui.theme.Mono
+import dev.panzer.tessera.ui.theme.Palette
+import kotlinx.coroutines.delay
+import uniffi.tessera.Code
+import uniffi.tessera.ItemDetails
+
+class QuickActivity : SheetActivity() {
+    override val heading: String = "Tessera"
+
+    private var chosen by mutableStateOf<String?>(null)
+    private var copied by mutableStateOf<String?>(null)
+
+    override fun proceed() {
+        step = Step.Content
+    }
+
+    @Composable
+    override fun Content() {
+        val id = chosen
+        Column(Modifier.heightIn(max = 600.dp)) {
+            if (id == null) Finder() else Details(id)
+            copied?.let {
+                Text(
+                    it,
+                    color = Palette.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).testTag("quickCopied"),
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun Finder() {
+        val entries by TesseraApplication.of(this).vault.entries.collectAsStateWithLifecycle()
+        var query by remember { mutableStateOf("") }
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { focus.requestFocus() }
+        val found = Search.filter(entries.filter { quickFields(it.kind).isNotEmpty() || it.hasTotp }, query, GroupFilter.All)
+        TesseraTextField(
+            query,
+            { query = it },
+            "Search",
+            modifier = Modifier.padding(horizontal = 20.dp),
+            tag = "quickSearch",
+            focusRequester = focus,
+        )
+        LazyColumn(Modifier.padding(top = 8.dp)) {
+            items(found, key = { it.id }) { entry ->
+                EntryChoice(entry, tag = "quick:${entry.title}") {
+                    copied = null
+                    chosen = entry.id
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Details(id: String) {
+        val vault = TesseraApplication.of(this).vault
+        val view = LocalView.current
+        var item by remember(id) { mutableStateOf<ItemDetails?>(null) }
+        var code by remember(id) { mutableStateOf<Code?>(null) }
+        LaunchedEffect(id) {
+            runCatching { vault.item(id) }.onSuccess { item = it }.onFailure {
+                copied = describe(it)
+                chosen = null
+            }
+        }
+        LaunchedEffect(item?.entry?.hasTotp) {
+            while (item?.entry?.hasTotp == true) {
+                code = runCatching { vault.totp(id) }.getOrNull()
+                delay(1000)
+            }
+        }
+        val details = item ?: return
+
+        fun copy(label: String, value: String, sensitive: Boolean) {
+            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            Clipboard.copy(this, value, sensitive)
+            copied = "$label copied"
+        }
+
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, "Back", {
+                copied = null
+                chosen = null
+            }, tag = "quickBack")
+            Avatar(details.entry.title, size = 38.dp, website = details.entry.urls.firstOrNull())
+            Spacer(Modifier.width(12.dp))
+            Text(details.entry.title, style = MaterialTheme.typography.titleLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val values = details.fields.associate { it.name to it.value }
+            quickFields(details.entry.kind).forEach { spec ->
+                val value = values[spec.name]
+                if (!value.isNullOrEmpty()) {
+                    QuickRow(spec.label, if (spec.secret) "•".repeat(10) else value, spec.monospace, "quickCopy:${spec.name}") {
+                        copy(spec.label, value, spec.secret)
+                    }
+                }
+            }
+            code?.let { current ->
+                QuickRow("One-time code", current.code.chunked(3).joinToString(" "), true, "quickCode", trailing = {
+                    Countdown(current.remaining.toLong(), current.period.toLong())
+                }) { copy("Code", current.code, true) }
+            }
+        }
+    }
+
+    @Composable
+    private fun QuickRow(label: String, shown: String, monospace: Boolean, tag: String, trailing: @Composable (() -> Unit)? = null, onCopy: () -> Unit) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(label, color = Palette.muted, style = MaterialTheme.typography.labelMedium)
+                Text(
+                    shown,
+                    color = Palette.text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontFamily = if (monospace) Mono else null,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            trailing?.invoke()
+            IconAction(Icons.Rounded.ContentCopy, "Copy $label", onCopy, tint = Palette.muted, tag = tag)
+        }
+    }
+
+    companion object {
+        private fun quickFields(kind: uniffi.tessera.Kind) = kindFields.getValue(kind).filter { !it.multiline && it.name != TOTP }
+
+        fun intent(context: Context): Intent = Intent(context, QuickActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    }
+}

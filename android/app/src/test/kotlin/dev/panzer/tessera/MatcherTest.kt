@@ -1,0 +1,52 @@
+package dev.panzer.tessera
+
+import dev.panzer.tessera.autofill.Matcher
+import dev.panzer.tessera.autofill.Target
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import uniffi.tessera.Entry
+import uniffi.tessera.Kind
+
+class MatcherTest {
+    private fun login(title: String, vararg urls: String, kind: Kind = Kind.LOGIN, trashed: ULong? = null) = Entry(
+        id = title, kind = kind, title = title, username = "me", urls = urls.toList(), groupId = null, groupName = null,
+        hasPassword = true, hasTotp = false, totpPeriod = null, attachments = 0u, modified = 0u, trashed = trashed,
+    )
+
+    private val entries = listOf(
+        login("GitHub", "https://github.com"),
+        login("GitHub Enterprise", "https://git.corp.example.com"),
+        login("Gov", "https://www.gosuslugi.ru"),
+        login("BBC", "https://account.bbc.co.uk/signin"),
+        login("Slack", "androidapp://com.Slack"),
+        login("Bank", "https://online.bank.example"),
+        login("Note", "https://github.com", kind = Kind.NOTE),
+        login("Old", "https://github.com", trashed = 1u),
+    )
+
+    @Test
+    fun exactHostsBeatSameSiteSubdomains() {
+        assertEquals(listOf("GitHub"), Matcher.rank(entries, Target("github.com", null)).map { it.title })
+        assertEquals(listOf("GitHub"), Matcher.rank(entries, Target("gist.github.com", null)).map { it.title })
+        assertEquals(listOf("Gov"), Matcher.rank(entries, Target("esia.gosuslugi.ru", null)).map { it.title })
+        assertEquals(listOf("BBC"), Matcher.rank(entries, Target("www.bbc.co.uk", null)).map { it.title })
+        assertEquals(emptyList<String>(), Matcher.rank(entries, Target("evil-github.com", null)).map { it.title })
+        assertEquals(emptyList<String>(), Matcher.rank(entries, Target("co.uk", null)).map { it.title })
+    }
+
+    @Test
+    fun appsMatchByLinkHostOrTitle() {
+        assertEquals(listOf("Slack"), Matcher.rank(entries, Target(null, "com.slack")).map { it.title })
+        assertEquals(listOf("GitHub"), Matcher.rank(entries, Target(null, "com.github.android")).map { it.title })
+        assertEquals(listOf("Bank"), Matcher.rank(entries, Target(null, "ru.bank.mobile")).map { it.title })
+        assertEquals(emptyList<String>(), Matcher.rank(entries, Target(null, "com.android.chrome")).map { it.title })
+    }
+
+    @Test
+    fun newLoginsGetANameAndAddress() {
+        assertEquals("Github", Matcher.title(Target("www.github.com", null)))
+        assertEquals("https://github.com", Matcher.url(Target("www.github.com", null)))
+        assertEquals("Telegram", Matcher.title(Target(null, "org.telegram.messenger")))
+        assertEquals("androidapp://org.telegram.messenger", Matcher.url(Target(null, "org.telegram.messenger")))
+    }
+}

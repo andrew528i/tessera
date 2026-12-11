@@ -1,0 +1,90 @@
+package dev.panzer.tessera.data
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.store by preferencesDataStore("settings")
+
+data class AppSettings(
+    val biometric: Boolean = true,
+    val secureScreen: Boolean = true,
+    val backgroundSync: Boolean = true,
+    val lastSync: Long = 0,
+    val autoLockMinutes: Int = DEFAULT_AUTO_LOCK,
+    val websiteIcons: Boolean = true,
+    val pushToken: String = "",
+    val smsCodes: Boolean = true,
+    val smsNotification: Boolean = true,
+    val smsRelay: Boolean = true,
+    val setupSeen: Int = 0,
+)
+
+const val SETUP_VERSION = 1
+
+const val DEFAULT_AUTO_LOCK = 3
+val AUTO_LOCK_CHOICES = listOf(1, 3, 5, 15)
+
+class Settings(private val context: Context) {
+    private object Keys {
+        val biometric = booleanPreferencesKey("biometric")
+        val secureScreen = booleanPreferencesKey("secure_screen")
+        val backgroundSync = booleanPreferencesKey("background_sync")
+        val lastSync = longPreferencesKey("last_sync")
+        val autoLock = intPreferencesKey("auto_lock_minutes")
+        val websiteIcons = booleanPreferencesKey("website_icons")
+        val pushToken = stringPreferencesKey("push_token")
+        val smsCodes = booleanPreferencesKey("sms_codes")
+        val smsNotification = booleanPreferencesKey("sms_notification")
+        val smsRelay = booleanPreferencesKey("sms_relay")
+        val setupSeen = intPreferencesKey("setup_seen")
+    }
+
+    private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+    val values: Flow<AppSettings> = context.store.data.map { read(it) }
+
+    private fun read(stored: Preferences) = AppSettings(
+        biometric = stored[Keys.biometric] ?: true,
+        secureScreen = stored[Keys.secureScreen] ?: !debuggable,
+        backgroundSync = stored[Keys.backgroundSync] ?: true,
+        lastSync = stored[Keys.lastSync] ?: 0,
+        autoLockMinutes = stored[Keys.autoLock]?.takeIf { it in AUTO_LOCK_CHOICES } ?: DEFAULT_AUTO_LOCK,
+        websiteIcons = stored[Keys.websiteIcons] ?: true,
+        pushToken = stored[Keys.pushToken].orEmpty(),
+        smsCodes = stored[Keys.smsCodes] ?: true,
+        smsNotification = stored[Keys.smsNotification] ?: true,
+        smsRelay = stored[Keys.smsRelay] ?: true,
+        setupSeen = stored[Keys.setupSeen] ?: 0,
+    )
+
+    suspend fun setBiometric(value: Boolean) = context.store.edit { it[Keys.biometric] = value }
+
+    suspend fun setSecureScreen(value: Boolean) = context.store.edit { it[Keys.secureScreen] = value }
+
+    suspend fun setBackgroundSync(value: Boolean) = context.store.edit { it[Keys.backgroundSync] = value }
+
+    suspend fun setLastSync(value: Long) = context.store.edit { it[Keys.lastSync] = value }
+
+    suspend fun setAutoLock(minutes: Int) = context.store.edit { it[Keys.autoLock] = minutes }
+
+    suspend fun setWebsiteIcons(value: Boolean) = context.store.edit { it[Keys.websiteIcons] = value }
+
+    suspend fun setPushToken(value: String) = context.store.edit { it[Keys.pushToken] = value }
+
+    suspend fun setSmsCodes(value: Boolean) = context.store.edit { it[Keys.smsCodes] = value }
+
+    suspend fun setSmsNotification(value: Boolean) = context.store.edit { it[Keys.smsNotification] = value }
+
+    suspend fun setSmsRelay(value: Boolean) = context.store.edit { it[Keys.smsRelay] = value }
+
+    suspend fun setSetupSeen(value: Int) = context.store.edit { it[Keys.setupSeen] = value }
+}

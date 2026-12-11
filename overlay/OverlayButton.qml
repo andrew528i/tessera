@@ -1,0 +1,73 @@
+import QtQuick
+import QtQuick.Controls
+
+Button {
+    id: control
+    property string variant: "normal"
+    property int fontSize: 11
+    readonly property color dangerColor: "#c94f5d"
+    readonly property bool primary: variant === "primary"
+    readonly property bool danger: variant === "danger"
+    readonly property bool quiet: variant === "quiet"
+
+    implicitWidth: Math.max(64, contentItem.implicitWidth + 20)
+    implicitHeight: 32
+    padding: 8
+    focusPolicy: Qt.NoFocus
+    hoverEnabled: true
+
+    TesseraPalette { id: palette }
+
+    contentItem: Item {
+        implicitWidth: contentRow.implicitWidth
+        implicitHeight: contentRow.implicitHeight
+
+        Row {
+            id: contentRow
+            anchors.centerIn: parent
+            spacing: 5
+
+            Image {
+                objectName: "buttonIcon"
+                visible: control.icon.source.toString().length > 0
+                source: control.icon.source
+                width: visible ? 16 : 0
+                height: visible ? 16 : 0
+                sourceSize.width: 16
+                sourceSize.height: 16
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+            }
+            Label {
+                visible: control.text.length > 0
+                text: control.text
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+                color: !control.enabled ? palette.placeholderText
+                    : control.primary ? palette.highlightedText
+                    : control.quiet ? palette.highlight
+                    : control.danger ? control.dangerColor : palette.buttonText
+                font.pixelSize: control.fontSize
+                font.weight: control.primary ? Font.DemiBold : Font.Normal
+            }
+        }
+    }
+
+    background: Rectangle {
+        radius: 6
+        border.width: control.primary || control.quiet ? 0 : 1
+        border.color: control.danger ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.42)
+            : palette.mid
+        color: control.quiet ? (control.pressed ? palette.mid : control.hovered ? palette.midlight : "transparent")
+            : !control.enabled ? palette.button
+            : control.primary && control.pressed ? Qt.darker(palette.highlight, 1.15)
+            : control.primary && control.hovered ? Qt.lighter(palette.highlight, 1.08)
+            : control.primary ? palette.highlight
+            : control.danger && control.pressed ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.24)
+            : control.danger && control.hovered ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.16)
+            : control.danger ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.10)
+            : control.pressed ? palette.mid
+            : control.hovered ? palette.midlight : palette.button
+    }
+}

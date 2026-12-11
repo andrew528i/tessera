@@ -1,0 +1,125 @@
+PACKAGE := dev.panzer.tessera
+APK := app/build/outputs/apk/release/app-release.apk
+DEBUG_APK := app/build/outputs/apk/debug/app-debug.apk
+TEST_APK := app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+TEST_PACKAGE := $(PACKAGE).debug.test
+RUST := $(abspath $(CURDIR)/../../plugins/tessera)
+STAGE := $(CURDIR)/build/rust
+SIGNING := $(CURDIR)/signing
+KEYSTORE := $(SIGNING)/release.keystore
+PASSWORD := $(SIGNING)/release.password
+CACHE := .cache
+PHONE_CACHE := $(CACHE)/phone
+AVD := tessera
+EMULATOR ?= emulator-5560
+export ANDROID_ADB_SERVER_PORT ?= 5039
+RUN := $(if $(ANDROID_HOME),,nix develop $(CURDIR) --command)
+FIREBASE := $(CURDIR)/google-services.json
+GRADLE = $(RUN) gradle --quiet -Ptessera.keystore=$(KEYSTORE) -Ptessera.keystorePassword="$$(cat $(PASSWORD))" -Ptessera.firebase=$(FIREBASE)
+DEVICE := device=$$(cat $(PHONE_CACHE)); trap "adb disconnect $$device >/dev/null 2>&1 || true" EXIT
+
+.PHONY: help rust build test check verify install logs phone emulator clean
+
+help:
+	@printf '%s\n' \
+	  'make rust       build the Rust core for arm64 and x86_64 and generate its Kotlin bindings' \
+	  'make build      build the signed release APK' \
+	  'make test       run the unit tests' \
+	  'make check      run the device tests on the emulator ($(EMULATOR) or EMULATOR=)' \
+	  'make verify     run the unit tests and the device tests' \
+	  'make install    build and install it on the phone' \
+	  'make logs       follow the app log on the phone' \
+	  'make phone      find the phone over USB or Wi-Fi debugging and remember it' \
+	  'make emulator   start the Android 17 emulator on port 5560' \
+	  'make clean      remove build outputs' \
+	  '' \
+	  'PHONE=<ip> sets the phone address once, it is cached in $(PHONE_CACHE)'
+
+rust:
+	@$(RUN) bash -euo pipefail -c ' \
+	  cd $(RUST); \
+	  cargo ndk -t arm64-v8a -t x86_64 -o $(STAGE)/jniLibs build --release -p tessera-ffi --quiet; \
+	  cargo build --release -p tessera-ffi --quiet; \
+	  rm -rf $(STAGE)/kotlin; \
+	  cargo run --release -p tessera-ffi --bin uniffi-bindgen --quiet -- generate \
+	    --library target/release/libtessera.so --language kotlin --no-format --out-dir $(STAGE)/kotlin >/dev/null'
+
+build: $(KEYSTORE) rust
+	@$(GRADLE) :app:assembleRelease
+
+test: $(KEYSTORE) rust
+	@$(GRADLE) :app:testDebugUnitTest
+
+check: $(KEYSTORE) rust
+	@$(GRADLE) :app:assembleDebug :app:assembleDebugAndroidTest
+	@$(RUN) bash -euo pipefail -c ' \
+	  cd $(RUST) && cargo build --release --quiet -p tessera-daemon -p tessera-cli; \
+	  mkdir -p $(CURDIR)/build; stand=$$(mktemp -d -p $(CURDIR)/build stand.XXXXXX); trap "kill \$$(cat $$stand/hub.pid) 2>/dev/null || true" EXIT; \
+	  $(CURDIR)/stand.sh $$stand $(RUST)/target/release; \
+	  cd $(CURDIR); \
+	  adb -s $(EMULATOR) install -r $(DEBUG_APK) >/dev/null; \
+	  adb -s $(EMULATOR) install -r $(TEST_APK) >/dev/null; \
+	  adb -s $(EMULATOR) shell pm clear $(PACKAGE).debug >/dev/null; \
+	  for _ in $$(seq 50); do adb -s $(EMULATOR) shell dumpsys activity recents | grep -q "A=[0-9]*:$(PACKAGE).debug}" || break; sleep 0.2; done; \
+	  adb -s $(EMULATOR) shell pm grant $(PACKAGE).debug android.permission.ACCESS_LOCAL_NETWORK; \
+	  q=$$(printf "\047"); \
+	  result=$$(adb -s $(EMULATOR) shell "am instrument -w -e link $$q$$(cat $$stand/link)$$q -e link2 $$q$$(cat $$stand/link2)$$q -e link3 $$q$$(cat $$stand/link3)$$q -e password $${q}correct horse battery$$q $(TEST_ARGS) $(TEST_PACKAGE)/androidx.test.runner.AndroidJUnitRunner"); \
+	  printf "%s\n" "$$result"; \
+	  ! printf "%s\n" "$$result" | grep -qE "FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed"'
+
+verify: test check
+
+install: build phone
+	@$(RUN) bash -euo pipefail -c '$(DEVICE); adb -s "$$device" install -r $(APK)'
+
+logs: phone
+	@$(RUN) bash -c '$(DEVICE); adb -s "$$device" logcat --pid="$$(adb -s "$$device" shell pidof $(PACKAGE))"'
+
+phone:
+	@mkdir -p $(CACHE)
+	@$(RUN) bash -euo pipefail -c ' \
+	  cached=$$(cat $(PHONE_CACHE) 2>/dev/null || true); \
+	  if [ -z "$(PHONE)" ] && [ -n "$$cached" ] && [ "$$(adb -s "$$cached" get-state 2>/dev/null)" = device ]; then exit 0; fi; \
+	  attached=$$(adb devices | awk "NR > 1 && \$$2 == \"device\" && \$$1 !~ /^emulator-/ { print \$$1; exit }"); \
+	  if [ -z "$(PHONE)" ] && [ -n "$$attached" ]; then printf "%s\n" "$$attached" > $(PHONE_CACHE); exit 0; fi; \
+	  announced=$$(avahi-browse -rtp _adb-tls-connect._tcp 2>/dev/null | awk -F";" "\$$1 == \"=\" && \$$8 ~ /^[0-9.]+$$/ { print \$$8 \":\" \$$9; exit }"); \
+	  if [ -z "$(PHONE)" ] && [ -n "$$announced" ] && adb connect "$$announced" | grep -q "connected to"; then \
+	    printf "%s\n" "$$announced" > $(PHONE_CACHE); printf "Connected to %s\n" "$$announced"; exit 0; \
+	  fi; \
+	  address="$(PHONE)"; \
+	  if [ -z "$$address" ]; then address=$${cached%:*}; fi; \
+	  if [ -z "$$address" ]; then \
+	    printf "No phone found. Turn on Wireless debugging and run make phone PHONE=<ip>\n" >&2; exit 1; \
+	  fi; \
+	  printf "Looking for the wireless debugging port on %s\n" "$$address"; \
+	  for port in $$(nmap -Pn -T4 --open -p 30000-49999 "$$address" | awk -F/ "/^[0-9]+\/tcp/ { print \$$1 }"); do \
+	    if adb connect "$$address:$$port" | grep -q "connected to"; then \
+	      printf "%s\n" "$$address:$$port" > $(PHONE_CACHE); \
+	      printf "Connected to %s\n" "$$address:$$port"; exit 0; \
+	    fi; \
+	  done; \
+	  printf "Wireless debugging is not listening on %s\n" "$$address" >&2; exit 1'
+
+emulator:
+	@$(RUN) bash -euo pipefail -c ' \
+	  avd=$$HOME/.android/avd; \
+	  mkdir -p $$avd/$(AVD).avd; \
+	  printf "%s\n" "path=$$avd/$(AVD).avd" "target=android-37.0" > $$avd/$(AVD).ini; \
+	  printf "%s\n" \
+	    "image.sysdir.1=$$ANDROID_HOME/system-images/android-37.0/google_apis/x86_64/" \
+	    "abi.type=x86_64" "hw.cpu.arch=x86_64" "hw.cpu.ncore=4" "hw.ramSize=4096" \
+	    "hw.lcd.width=1344" "hw.lcd.height=2992" "hw.lcd.density=480" \
+	    "hw.keyboard=yes" "hw.camera.back=emulated" "disk.dataPartition.size=4G" \
+	    > $$avd/$(AVD).avd/config.ini; \
+	  exec emulator -avd $(AVD) -port 5560 -no-snapshot -no-boot-anim -gpu swiftshader_indirect $(EMULATOR_FLAGS)'
+
+clean:
+	@rm -rf build
+	@$(RUN) gradle --quiet clean
+
+$(KEYSTORE):
+	@mkdir -p $(SIGNING)
+	@umask 077 && head -c 24 /dev/urandom | base64 > $(PASSWORD)
+	@$(RUN) keytool -genkeypair -keystore $(KEYSTORE) -alias tessera -keyalg EC -groupname secp256r1 \
+	  -validity 36500 -dname "CN=Tessera" -storepass "$$(cat $(PASSWORD))" -keypass "$$(cat $(PASSWORD))" >/dev/null
+	@chmod 600 $(KEYSTORE)

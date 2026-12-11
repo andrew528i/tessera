@@ -1,0 +1,240 @@
+package dev.panzer.tessera.ui
+
+import android.os.Bundle
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.data.AppSettings
+import dev.panzer.tessera.data.Biometric
+import dev.panzer.tessera.data.FingerprintsChanged
+import dev.panzer.tessera.data.Stage
+import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.components.PrimaryButton
+import dev.panzer.tessera.ui.components.QuietButton
+import dev.panzer.tessera.ui.components.TesseraTextField
+import dev.panzer.tessera.ui.theme.Palette
+import dev.panzer.tessera.ui.theme.TesseraTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import uniffi.tessera.TesseraException
+
+abstract class SheetActivity : FragmentActivity() {
+    protected enum class Step { Fingerprint, Password, Content, Working }
+
+    protected var step by mutableStateOf(Step.Working)
+    protected var error by mutableStateOf<String?>(null)
+
+    protected abstract val heading: String
+
+    protected open val needsUnlock: Boolean = true
+
+    protected open val verifies: Boolean = false
+
+    protected abstract fun proceed()
+
+    @Composable
+    protected open fun Content() = Unit
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        super.onCreate(savedInstanceState)
+        val app = TesseraApplication.of(this)
+        setResult(RESULT_CANCELED)
+        setContent {
+            val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
+            LaunchedEffect(settings.secureScreen) {
+                if (settings.secureScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+            LaunchedEffect(Unit) { start() }
+            BackHandler { finish() }
+            TesseraTheme {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = if (step == Step.Fingerprint) 0f else 0.45f))
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { finish() },
+                ) {
+                    AnimatedVisibility(
+                        visible = step == Step.Password || step == Step.Content,
+                        enter = slideInVertically { it },
+                        exit = slideOutVertically { it },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    ) {
+                        Sheet {
+                            when (step) {
+                                Step.Password -> PasswordStep()
+                                Step.Content -> Content()
+                                else -> Unit
+                            }
+                        }
+                    }
+                    if (step == Step.Working) {
+                        CircularProgressIndicator(Modifier.align(Alignment.Center).size(36.dp), color = Palette.accent)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun start() {
+        val app = TesseraApplication.of(this)
+        when {
+            !needsUnlock -> proceed()
+            app.vault.stage.value == Stage.Unpaired -> {
+                Toast.makeText(this, "Pair Tessera with the hub first", Toast.LENGTH_LONG).show()
+                finish()
+            }
+            app.vault.stage.value == Stage.Unlocked && !verifies -> proceed()
+            app.settings.values.first().biometric && app.biometric.available && app.biometric.enrolled -> fingerprint()
+            else -> step = Step.Password
+        }
+    }
+
+    private suspend fun fingerprint() {
+        val app = TesseraApplication.of(this)
+        step = Step.Fingerprint
+        val cipher = try {
+            app.biometric.decrypter()
+        } catch (changed: FingerprintsChanged) {
+            error = changed.message
+            null
+        }
+        if (cipher == null) {
+            step = Step.Password
+            return
+        }
+        when (val outcome = app.biometric.authenticate(this, cipher, heading)) {
+            is Biometric.Outcome.Passed -> {
+                step = Step.Working
+                runCatching { app.vault.unlockWith(app.biometric.open(outcome.cipher)) }
+                    .onSuccess {
+                        app.vault.enter()
+                        proceed()
+                    }
+                    .onFailure {
+                        if (it is TesseraException.Rekeyed) app.biometric.disable()
+                        error = describe(it)
+                        step = Step.Password
+                    }
+            }
+            Biometric.Outcome.UsePassword -> step = Step.Password
+            Biometric.Outcome.Cancelled -> finish()
+        }
+    }
+
+    @Composable
+    private fun Sheet(content: @Composable () -> Unit) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(Palette.surface)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(top = 10.dp, bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.outline))
+            Spacer(Modifier.size(12.dp))
+            content()
+        }
+    }
+
+    @Composable
+    private fun PasswordStep() {
+        val app = TesseraApplication.of(this)
+        var password by remember { mutableStateOf("") }
+        var busy by remember { mutableStateOf(false) }
+        val canUseFingerprint = app.biometric.available && app.biometric.enrolled
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { focus.requestFocus() }
+
+        fun unlock() {
+            if (password.isEmpty() || busy) return
+            busy = true
+            error = null
+            lifecycleScope.launch(Dispatchers.Main.immediate) {
+                runCatching { app.vault.unlock(password) }
+                    .onSuccess {
+                        password = ""
+                        app.vault.enter()
+                        proceed()
+                    }
+                    .onFailure { error = describe(it) }
+                busy = false
+            }
+        }
+
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(heading, style = MaterialTheme.typography.titleLarge, color = Palette.text)
+            TesseraTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = "Master password",
+                secret = true,
+                imeAction = ImeAction.Go,
+                onDone = { unlock() },
+                tag = "sheetPassword",
+                focusRequester = focus,
+            )
+            error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
+            PrimaryButton(text = "Unlock", onClick = { unlock() }, enabled = password.isNotEmpty(), busy = busy, tag = "sheetUnlock")
+            if (canUseFingerprint) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Palette.accent)
+                    QuietButton("Use fingerprint", onClick = { lifecycleScope.launch(Dispatchers.Main.immediate) { fingerprint() } })
+                }
+            }
+        }
+    }
+}

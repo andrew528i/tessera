@@ -1,0 +1,130 @@
+syntax = "proto3";
+
+package tessera.v1;
+
+service Hub {
+  rpc Pull(PullRequest) returns (PullReply);
+  rpc Init(Header) returns (Empty);
+  rpc Push(PushRequest) returns (PushReply);
+  rpc PutBlob(stream BlobChunk) returns (Empty);
+  rpc DropBlobs(BlobIds) returns (Empty);
+  rpc GetBlob(BlobId) returns (stream BlobChunk);
+  rpc Rekey(stream RekeyPart) returns (RekeyReply);
+  rpc Enroll(EnrollRequest) returns (Empty);
+  rpc Notify(NotifyRequest) returns (Empty);
+  rpc Relay(RelayRequest) returns (Empty);
+  rpc Codes(Empty) returns (CodeList);
+}
+
+message Empty {}
+
+message Header {
+  bytes json = 1;
+}
+
+message Record {
+  bytes id = 1;
+  uint64 rev = 2;
+  uint32 epoch = 3;
+  bytes blob = 4;
+}
+
+message BlobChange {
+  bytes id = 1;
+  uint32 epoch = 2;
+  bool deleted = 3;
+}
+
+message PullRequest {
+  uint64 since = 1;
+}
+
+message PullReply {
+  bytes hub = 1;
+  uint64 seq = 2;
+  optional Header header = 3;
+  repeated Record records = 4;
+  repeated BlobChange blobs = 5;
+  uint64 next = 6;
+  bool more = 7;
+}
+
+message PushRequest {
+  uint32 epoch = 1;
+  repeated Record records = 2;
+}
+
+message Outcome {
+  oneof result {
+    uint64 accepted = 1;
+    Record conflict = 2;
+  }
+}
+
+message PushReply {
+  repeated Outcome outcomes = 1;
+}
+
+message BlobChunk {
+  bytes id = 1;
+  uint32 epoch = 2;
+  bytes data = 3;
+  bool last = 4;
+}
+
+message BlobId {
+  bytes id = 1;
+}
+
+message BlobIds {
+  repeated bytes ids = 1;
+}
+
+message RekeyPart {
+  oneof part {
+    RekeyStart start = 1;
+    Record record = 2;
+    BlobChunk blob = 3;
+  }
+}
+
+message RekeyStart {
+  uint64 base = 1;
+  Header header = 2;
+}
+
+message RekeyRevision {
+  bytes id = 1;
+  uint64 rev = 2;
+}
+
+message RekeyReply {
+  bool behind = 1;
+  uint64 seq = 2;
+  repeated RekeyRevision revs = 3;
+}
+
+message EnrollRequest {
+  bytes token = 1;
+  string name = 2;
+}
+
+message NotifyRequest {
+  string push_token = 1;
+}
+
+message RelayRequest {
+  string code = 1;
+  string sender = 2;
+}
+
+message RelayedCode {
+  string code = 1;
+  string sender = 2;
+  uint64 received = 3;
+  string device = 4;
+}
+
+message CodeList {
+  repeated RelayedCode codes = 1;
+}

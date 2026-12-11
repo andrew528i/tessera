@@ -1,0 +1,157 @@
+package dev.panzer.tessera
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.panzer.tessera.autofill.Matcher
+import dev.panzer.tessera.autofill.Target
+import dev.panzer.tessera.ui.MainActivity
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class VaultFlowTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val arguments = InstrumentationRegistry.getArguments()
+
+    private fun SemanticsNodeInteractionsProvider.exists(tag: String) =
+        onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(tag: String, millis: Long = 30_000) {
+        try {
+            compose.waitUntil(millis) { compose.exists(tag) }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("\"$tag\" did not appear, the screen shows:\n" + compose.onRoot().printToString(), timeout)
+        }
+    }
+
+    private fun waitGone(tag: String, millis: Long = 15_000) = compose.waitUntil(millis) { !compose.exists(tag) }
+
+    @Test
+    fun pairUnlockBrowseAddTrashAndLock() {
+        val link = arguments.getString("link")
+        val password = arguments.getString("password")
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
+
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TesseraApplication
+        compose.runOnUiThread { app.vault.lock() }
+        compose.waitUntil(30_000) { compose.exists("link") || compose.exists("password") }
+        if (compose.exists("link")) {
+            compose.onNodeWithTag("link").performTextInput(link!!)
+            compose.onNodeWithTag("pair").performClick()
+        }
+        waitFor("password")
+
+        compose.onNodeWithTag("password").performTextInput("not the password")
+        compose.onNodeWithTag("password").performImeAction()
+        waitFor("unlockError")
+        compose.onNodeWithTag("password").performTextClearance()
+        compose.onNodeWithTag("password").performTextInput(password!!)
+        compose.onNodeWithTag("unlock").performClick()
+        waitFor("setup")
+        compose.onNodeWithTag("setupAutofill").assertIsDisplayed()
+        compose.onNodeWithTag("setupSms").assertIsDisplayed()
+        compose.onNodeWithTag("setupDone").performScrollTo().performClick()
+        waitFor("entry:GitHub")
+        compose.onNodeWithTag("entry:Proton").assertIsDisplayed()
+        compose.onNodeWithTag("group:Work").assertIsDisplayed()
+
+        compose.onNodeWithTag("search").performTextInput("git")
+        compose.waitUntil(5_000) { !compose.exists("entry:Proton") }
+        compose.onNodeWithTag("entry:GitHub").performClick()
+        waitFor("totpCode")
+        val code = compose.onNodeWithTag("totpCode", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
+        assertTrue("code looks like 123 456: $code", Regex("""\d{3} \d{3}""").matches(code))
+        compose.onNodeWithTag("back").performClick()
+        compose.onNodeWithTag("search").performTextClearance()
+
+        compose.onNodeWithTag("add").performClick()
+        waitFor("kind:Login")
+        compose.onNodeWithTag("kind:Login").performClick()
+        waitFor("edit:title")
+        compose.onNodeWithTag("edit:title").performTextInput("Device test")
+        compose.onNodeWithTag("edit:username").performTextInput("robot@example.com")
+        compose.onNodeWithTag("generate").performClick()
+        waitFor("usePassword")
+        compose.onNodeWithTag("style:Symbols").performClick()
+        compose.onNodeWithTag("usePassword").performClick()
+        waitGone("usePassword")
+        compose.onNodeWithTag("edit:urls:0").performScrollTo().performTextInput("example.com")
+        compose.onNodeWithTag("addWebsite").performScrollTo().performClick()
+        waitFor("edit:urls:1")
+        compose.onNodeWithTag("edit:urls:1").performTextInput("http://login.example.com")
+        compose.onNodeWithTag("addWebsite").performScrollTo().performClick()
+        waitFor("edit:urls:2")
+        compose.onNodeWithTag("edit:urls:2").performTextInput("EXAMPLE.com")
+        compose.onNodeWithTag("save").performClick()
+        waitFor("title")
+        compose.onNodeWithTag("field:password").assertIsDisplayed()
+        val saved = app.vault.entries.value.first { it.title == "Device test" }
+        assertTrue("websites: ${saved.urls}", saved.urls == listOf("https://example.com", "http://login.example.com"))
+
+        compose.onNodeWithTag("trash").performScrollTo().performClick()
+        waitFor("confirmTrash")
+        compose.onNodeWithTag("confirmTrash").performClick()
+        waitFor("entries")
+        waitGone("entry:Device test")
+
+        compose.onNodeWithTag("settings").performClick()
+        waitFor("trashList")
+        compose.onNodeWithTag("trashList").performScrollTo().performClick()
+        waitFor("restore:Device test")
+        compose.onNodeWithTag("restore:Device test").performClick()
+        waitFor("trashEmpty")
+        compose.onNodeWithTag("back").performClick()
+        waitFor("trashList")
+
+        val kept = app.generated.add("Kept-for-later-42", "kept.vaultflow.test", null)
+        val keptTitle = Matcher.title(Target(kept.domain, kept.packageName))
+        compose.onNodeWithTag("generatedList").performScrollTo().performClick()
+        waitFor("saveGenerated:$keptTitle")
+        compose.onNodeWithTag("saveGenerated:$keptTitle").performClick()
+        waitFor("edit:title")
+        compose.onNodeWithTag("save").performClick()
+        waitFor("title")
+        val fromGenerated = app.vault.entries.value.first { it.title == keptTitle }
+        assertTrue("websites: ${fromGenerated.urls}", fromGenerated.urls == listOf("https://kept.vaultflow.test"))
+        assertTrue("password", runBlocking { app.vault.item(fromGenerated.id) }.fields.any { it.name == "password" && it.value == "Kept-for-later-42" })
+        compose.onNodeWithTag("back").performClick()
+        waitGone("generated:$keptTitle")
+        assertTrue("the saved password left the history", app.generated.items.value.none { it.id == kept.id })
+        compose.onNodeWithTag("back").performClick()
+        waitFor("trashList")
+        compose.onNodeWithTag("back").performScrollTo().performClick()
+        waitFor("entries")
+        compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("entry:Device test"))
+
+        compose.onNodeWithTag("lock").performClick()
+        waitFor("password")
+        compose.onNodeWithTag("password").performTextInput(password)
+        compose.onNodeWithTag("password").performImeAction()
+        waitFor("entry:GitHub")
+        assertTrue("the setup shows only once", !compose.exists("setup"))
+        compose.onNodeWithTag("lock").performClick()
+        waitFor("password")
+    }
+
+}

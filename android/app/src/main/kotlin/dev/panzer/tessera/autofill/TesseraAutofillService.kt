@@ -18,17 +18,17 @@ import android.service.autofill.Presentations
 import android.service.autofill.SaveCallback
 import android.service.autofill.SaveInfo
 import android.service.autofill.SaveRequest
-import android.util.Log
 import android.view.autofill.AutofillId
 import android.view.autofill.AutofillValue
-import android.widget.Toast
 import android.widget.RemoteViews
+import android.widget.Toast
 import android.widget.inline.InlinePresentationSpec
 import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.v1.InlineSuggestionUi
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.CodeNotifications
+import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.SmsCodes
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.describe
@@ -37,6 +37,7 @@ import dev.panzer.tessera.ui.PASSWORD
 import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.URLS
 import dev.panzer.tessera.ui.USERNAME
+import dev.panzer.tessera.ui.spacedCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -64,7 +65,7 @@ class TesseraAutofillService : AutofillService() {
         }
         val job = scope.launch {
             val response = runCatching { respond(form, request) }
-                .onFailure { Log.w(TAG, "could not answer the fill request", it) }
+                .onFailure { Diagnostics.log("autofill", "could not answer the fill request", it) }
                 .getOrNull()
             callback.onSuccess(response)
         }
@@ -87,9 +88,16 @@ class TesseraAutofillService : AutofillService() {
         val inline = Suggestions(this, request.inlineSuggestionsRequest?.inlinePresentationSpecs.orEmpty(), request.inlineSuggestionsRequest?.maxSuggestionCount ?: 0)
         val builder = FillResponse.Builder()
         val codeTargets = form.codeTargets
+        val sms = SmsCodes.latest()
+        Diagnostics.log(
+            "autofill",
+            "decided target=${form.target.packageName ?: form.target.domain} usernames=${form.usernames.size} passwords=${form.passwords.size} " +
+                "codes=${form.codes.size} codeTargets=${codeTargets.size} digits=${form.digits} numeric=${form.numeric} signup=${form.signup} " +
+                "smsWaiting=${sms != null} locked=${vault.stage.value != Stage.Unlocked}",
+        )
         if (codeTargets.isNotEmpty()) {
-            SmsCodes.latest()?.let { sms ->
-                val presentation = inline.next("Code from SMS", "${sms.code.chunked(3).joinToString(" ")} · ${sms.sender}")
+            sms?.let { sms ->
+                val presentation = inline.next("Code from SMS", "${spacedCode(sms.code)} · ${sms.sender}")
                 val target = form.copy(usernames = emptyList(), passwords = emptyList(), codes = codeTargets)
                 filled(presentation, target, null, null, sms.code, id = SMS_DATASET + sms.code)?.let(builder::addDataset)
             }
@@ -160,7 +168,6 @@ class TesseraAutofillService : AutofillService() {
 
     companion object {
         const val MAX_MATCHES = 4
-        private const val TAG = "TesseraAutofill"
 
         private const val SMS_DATASET = "sms:"
 

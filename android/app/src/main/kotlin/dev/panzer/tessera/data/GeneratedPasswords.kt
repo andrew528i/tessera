@@ -46,6 +46,9 @@ class GeneratedPasswords(context: Context) {
     fun remove(id: String) = store(load().filter { it.id != id })
 
     @Synchronized
+    fun restore(item: GeneratedPassword) = store((load().filter { it.id != item.id } + item).sortedByDescending { it.created })
+
+    @Synchronized
     fun saved(password: String) {
         val items = load()
         if (items.any { it.password == password }) store(items.filter { it.password != password })

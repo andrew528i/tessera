@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,7 +67,7 @@ class AutofillActivity : SheetActivity() {
     private lateinit var form: Form
     private lateinit var mode: Mode
 
-    override val heading: String get() = "Fill ${Matcher.title(form.target)}"
+    override val heading: String get() = if (mode == Mode.Save) "Save login for ${Matcher.title(form.target)}" else "Fill ${Matcher.title(form.target)}"
 
     override val needsUnlock: Boolean get() = mode != Mode.Generate
 
@@ -199,7 +200,20 @@ class AutofillActivity : SheetActivity() {
                 color = Palette.text,
                 modifier = Modifier.padding(start = 20.dp, bottom = 12.dp),
             )
-            TesseraTextField(query, { query = it }, "Search", modifier = Modifier.padding(horizontal = 20.dp), tag = "autofillSearch")
+            TesseraTextField(
+                query,
+                { query = it },
+                "Search",
+                modifier = Modifier.padding(horizontal = 20.dp),
+                imeAction = ImeAction.Search,
+                onDone = { (if (query.isBlank()) matches + found else found).firstOrNull()?.let { onPick(it.id) } },
+                tag = "autofillSearch",
+            )
+            if (logins.isEmpty()) {
+                Text("No logins yet. Add one in Tessera, or save this one after you sign in.", color = Palette.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
+            } else if (query.isNotBlank() && found.isEmpty()) {
+                Text("No logins match", color = Palette.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
+            }
             LazyColumn(Modifier.padding(top = 8.dp)) {
                 if (query.isBlank() && matches.isNotEmpty()) {
                     item { SectionLabel("Suggested", Modifier.padding(start = 20.dp, top = 8.dp)) }

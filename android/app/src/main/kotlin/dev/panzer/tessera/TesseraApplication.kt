@@ -7,13 +7,16 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.AutofillIndex
 import dev.panzer.tessera.data.Background
 import dev.panzer.tessera.data.Biometric
 import dev.panzer.tessera.data.DEFAULT_AUTO_LOCK
+import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.GeneratedPasswords
 import dev.panzer.tessera.data.Settings
 import dev.panzer.tessera.data.Vault
@@ -35,6 +38,8 @@ class TesseraApplication : Application() {
         private set
     lateinit var generated: GeneratedPasswords
         private set
+    var expectingReturn = false
+    private var leftAt = 0L
 
     private val handler = Handler(Looper.getMainLooper())
     private val lockLater = Runnable { vault.lock() }
@@ -44,6 +49,7 @@ class TesseraApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Diagnostics.start(this)
         settings = Settings(this)
         index = AutofillIndex(this)
         generated = GeneratedPasswords(this)
@@ -55,10 +61,15 @@ class TesseraApplication : Application() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 handler.removeCallbacks(lockLater)
+                if (vault.isPaired()) {
+                    val host = Addresses.wifi(this@TesseraApplication)
+                    scope.launch { if (host != null) runCatching { vault.serve(host) } else runCatching { vault.stopServing() } }
+                }
             }
 
             override fun onStop(owner: LifecycleOwner) {
                 handler.postDelayed(lockLater, autoLockMillis)
+                scope.launch { runCatching { vault.stopServing() } }
             }
         })
         registerReceiver(
@@ -71,7 +82,19 @@ class TesseraApplication : Application() {
         )
     }
 
+    fun left() {
+        if (expectingReturn) leftAt = SystemClock.elapsedRealtime() else vault.gate()
+    }
+
+    fun returned() {
+        if (expectingReturn && leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > RETURN_GRACE_MILLIS) vault.gate()
+        expectingReturn = false
+        leftAt = 0
+    }
+
     companion object {
+        private const val RETURN_GRACE_MILLIS = 30_000L
+
         fun of(context: Context): TesseraApplication = context.applicationContext as TesseraApplication
     }
 }

@@ -3,6 +3,7 @@ package dev.panzer.tessera.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,17 +13,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Visibility
@@ -36,29 +40,30 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.Image
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import dev.panzer.tessera.data.WebsiteIcons
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -70,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
 import uniffi.tessera.Entry
@@ -198,6 +204,7 @@ fun TesseraTextField(
     trailing: @Composable (() -> Unit)? = null,
 ) {
     var revealed by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth()) {
         if (label.isNotEmpty()) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
@@ -207,7 +214,7 @@ fun TesseraTextField(
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.small)
                 .background(Palette.raised)
-                .border(1.dp, Palette.outline, MaterialTheme.shapes.small)
+                .border(1.dp, if (focused) Palette.accent else Palette.outline, MaterialTheme.shapes.small)
                 .padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -218,6 +225,8 @@ fun TesseraTextField(
                     .weight(1f)
                     .padding(vertical = 15.dp)
                     .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
+                    .let { if (label.isNotEmpty()) it.semantics { contentDescription = label } else it }
+                    .onFocusChanged { focused = it.isFocused }
                     .testTag(tag),
                 singleLine = singleLine,
                 minLines = if (singleLine) 1 else 3,
@@ -229,12 +238,16 @@ fun TesseraTextField(
                 cursorBrush = SolidColor(Palette.accent),
                 visualTransformation = if (secret && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = if (secret) KeyboardType.Password else keyboardType,
+                    keyboardType = when {
+                        secret && (keyboardType == KeyboardType.Number || keyboardType == KeyboardType.NumberPassword) -> KeyboardType.NumberPassword
+                        secret -> KeyboardType.Password
+                        else -> keyboardType
+                    },
                     imeAction = imeAction,
                     autoCorrectEnabled = !secret && keyboardType == KeyboardType.Text && capitalize,
                     capitalization = if (capitalize) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
                 ),
-                keyboardActions = KeyboardActions(onDone = { onDone() }, onGo = { onDone() }),
+                keyboardActions = KeyboardActions(onDone = { onDone() }, onGo = { onDone() }, onSearch = { onDone() }),
             )
             if (secret) {
                 IconButton(onClick = { revealed = !revealed }) {
@@ -259,7 +272,9 @@ fun FieldRow(
     onCopy: (() -> Unit)?,
     modifier: Modifier = Modifier,
     monospace: Boolean = false,
-    onClick: (() -> Unit)? = null,
+    onClick: (() -> Unit)? = onCopy,
+    trailing: @Composable (() -> Unit)? = null,
+    masked: String = "••••••••••••",
 ) {
     var revealed by remember(value) { mutableStateOf(false) }
     Row(
@@ -272,14 +287,19 @@ fun FieldRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.muted)
             Spacer(Modifier.height(3.dp))
-            Text(
-                text = if (protected && !revealed) "••••••••••••" else value,
-                style = MaterialTheme.typography.bodyLarge,
-                fontFamily = if (monospace || (protected && revealed)) Mono else null,
-                color = Palette.text,
-                maxLines = if (protected || monospace) 3 else 12,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (protected) {
+                if (revealed) {
+                    SelectionContainer {
+                        Text(text = value, style = MaterialTheme.typography.bodyLarge, fontFamily = Mono, color = Palette.text)
+                    }
+                } else {
+                    Text(text = masked, style = MaterialTheme.typography.bodyLarge, color = Palette.text, maxLines = 1)
+                }
+            } else {
+                SelectionContainer {
+                    Text(text = value, style = MaterialTheme.typography.bodyLarge, fontFamily = if (monospace) Mono else null, color = Palette.text)
+                }
+            }
         }
         if (protected) {
             IconButton(onClick = { revealed = !revealed }) {
@@ -295,6 +315,7 @@ fun FieldRow(
                 Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy $label", tint = Palette.accent)
             }
         }
+        trailing?.invoke()
     }
 }
 
@@ -332,7 +353,7 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
             .clip(CircleShape)
             .background(if (selected) Palette.selected else Palette.raised)
             .border(1.dp, if (selected) Palette.selected else Palette.outline, CircleShape)
-            .clickable(onClick = onClick)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp)
             .testTag(tag),
     ) {

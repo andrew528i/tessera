@@ -5,7 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
 import dev.panzer.tessera.data.FetchWorker
-import dev.panzer.tessera.data.Hub
+import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.Stage
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -17,6 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
+import uniffi.tessera.Target
 import uniffi.tessera.Tessera
 
 @RunWith(AndroidJUnit4::class)
@@ -36,14 +37,14 @@ class BackgroundFetchTest {
         app.vault.lock()
 
         val directory = File(context.cacheDir, "other-device").apply { deleteRecursively() }
-        val (host, port) = Hub.inviteHost(other!!)!!
-        val address = Hub.resolve(host, port)
         val laptop = Tessera(directory.path)
-        laptop.pair(other, "Other device", address)
+        val inviter = laptop.inviteHost(other!!)
+        val target = Target(inviter.fingerprint, inviter.name, Addresses.resolve(inviter.address)!!)
+        laptop.pair(other, "Other device", target.address)
         laptop.unlock(password!!)
         val title = "Made elsewhere ${System.nanoTime()}"
         laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false), FieldValue("password", "elsewhere", true)), null)
-        assertTrue(laptop.sync(address).sent >= 1u)
+        assertTrue(laptop.sync(listOf(target)).sent >= 1u)
         laptop.lock()
 
         val worker = TestListenableWorkerBuilder<FetchWorker>(context).build()
@@ -60,7 +61,7 @@ class BackgroundFetchTest {
             laptop.unlock(password)
             val second = "$title, second"
             laptop.create(Kind.LOGIN, listOf(FieldValue("title", second, false)), null)
-            laptop.sync(address)
+            laptop.sync(listOf(target))
             laptop.lock()
             assertEquals(0, app.background.run())
             app.vault.unlock(password)

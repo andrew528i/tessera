@@ -16,12 +16,12 @@ from urllib.parse import parse_qs, urlsplit
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QPoint, QPointF, Qt, QUrl
+from PyQt6.QtCore import QMetaObject, QPoint, QPointF, Qt, QUrl
 from PyQt6.QtGui import QColor, QImage
 from PyQt6.QtDBus import QDBusMessage
 from PyQt6.QtQml import QJSEngine, QQmlApplicationEngine, QQmlEngine, QQmlExpression
 from PyQt6.QtQuick import QQuickItem
-from PyQt6.QtTest import QTest
+from PyQt6.QtTest import QSignalSpy, QTest
 from PyQt6.QtWidgets import QApplication
 
 from icons import IconStore, site
@@ -118,6 +118,21 @@ class IconTests(unittest.TestCase):
         with patch.object(IconStore, "_download", return_value=self.image(64)):
             self.assertEqual(store.fetch("example.com"), "")
 
+    def test_a_quiet_refresh_leaves_the_list_usable_and_queues_a_second_one(self):
+        root = SimpleNamespace(setProperty=Mock())
+        fake = SimpleNamespace(
+            locking=False, loading_entries=False, refreshing=False, refresh_again=False, session_generation=1,
+            root=root, _reload_error="", client=SimpleNamespace(entries=Mock(return_value=[])), entriesLoaded=SimpleNamespace(emit=Mock()),
+        )
+        with patch("overlay.threading.Thread") as thread:
+            Overlay.load_entries(fake, quiet=True)
+            self.assertTrue(fake.refreshing)
+            self.assertFalse(fake.loading_entries)
+            root.setProperty.assert_not_called()
+            Overlay.load_entries(fake, quiet=True)
+            self.assertTrue(fake.refresh_again)
+            self.assertEqual(thread.call_count, 1)
+
     def test_controller_shows_cached_icons_and_fetches_only_missing_ones(self):
         app = QApplication.instance() or QApplication([])
         store = SimpleNamespace(
@@ -129,7 +144,7 @@ class IconTests(unittest.TestCase):
         fake = SimpleNamespace(
             session_generation=1, client=SimpleNamespace(unlocked=True, groups={"Work"}), loading_entries=True,
             root=root, recents=SimpleNamespace(annotate=lambda entries: entries), _reload_error="",
-            icons=store, fetching_icons=False, iconReady=SimpleNamespace(emit=Mock()),
+            icons=store, fetching_icons=False, iconReady=SimpleNamespace(emit=Mock()), refresh_again=False,
         )
         fake.fetch_icons = lambda hosts: Overlay.fetch_icons(fake, hosts)
         entries = [{"url": "https://a.example.com"}, {"url": "https://b.example.com/x"}, {"url": ""}]
@@ -631,6 +646,11 @@ class OverlayLogicTests(unittest.TestCase):
             self.assertEqual(installed_command(), "/nix/store/new/bin/tessera-overlay")
         with self.service_dirs(None):
             self.assertIsNone(installed_command())
+        with self.service_dirs(OWN_COMMAND, "/nix/store/new/bin/tessera-overlay"):
+            own = Path(os.environ["XDG_DATA_DIRS"].split(":")[0])
+            self.assertEqual(installed_command(), OWN_COMMAND)
+            with patch("overlay.OWN_SHARE", own.resolve()):
+                self.assertEqual(installed_command(), "/nix/store/new/bin/tessera-overlay", "the wrapper puts its own package first")
 
     def test_overlay_hands_over_to_a_newer_install_only_when_idle(self):
         fake = SimpleNamespace(busy=False)
@@ -1191,6 +1211,7 @@ class OverlayTests(unittest.TestCase):
         self.root.setProperty("usedEntryTime", 0)
         self.root.setProperty("pendingEntryPath", "")
         self.root.setProperty("helpVisible", False)
+        self.root.setProperty("noticeUntil", 0)
         self.root.findChild(QQuickItem, "searchInput").setProperty("text", "")
         self.root.findChild(QQuickItem, "entryList").setProperty("currentIndex", -1)
         self.root.setEntries(self.entries, ["Personal", "Work"])
@@ -1258,15 +1279,15 @@ class OverlayTests(unittest.TestCase):
         self.click_at(item, item.width() / 2, item.height() / 2)
 
     def select_group_option(self, index):
-        combo = self.root.findChild(QQuickItem, "entryGroupField")
-        self.click_at(combo, combo.width() - 10, combo.height() / 2)
-        context = QQmlEngine.contextForObject(combo)
-        expression = QQmlExpression(context, combo, f"popup.contentItem.itemAtIndex({index})")
-        item, _ = expression.evaluate()
-        self.assertFalse(expression.hasError(), expression.error().toString())
-        self.assertIsNotNone(item)
-        self.click(item)
-        self.assertEqual(combo.property("currentIndex"), index)
+        form = self.root.findChild(QQuickItem, "entryForm")
+        name = form.property("groupOptions").toVariant()[index]
+        QTest.qWait(30)
+        strip = self.root.findChild(QQuickItem, "groupChoiceList")
+        chips = [strip.itemAtIndex(position) for position in range(strip.property("count"))]
+        chip = next((item for item in chips if item is not None and item.property("name") == name), None)
+        self.assertIsNotNone(chip, name)
+        self.click(chip)
+        self.assertEqual(self.root.findChild(QQuickItem, "entryGroupField").property("editText"), name)
 
     def entry_paths(self):
         entry_list = self.root.findChild(QQuickItem, "entryList")
@@ -1274,10 +1295,10 @@ class OverlayTests(unittest.TestCase):
 
     def assert_outer_grid(self):
         column = self.root.findChild(QQuickItem, "mainColumn")
-        self.assertEqual(column.x(), 12)
-        self.assertEqual(column.y(), 12)
-        self.assertEqual(column.width(), self.root.property("width") - 24)
-        self.assertEqual(self.root.property("panelHeight") - (column.y() + column.height()), 12)
+        self.assertEqual(column.x(), 16)
+        self.assertEqual(column.y(), 14)
+        self.assertEqual(column.width(), self.root.property("width") - 32)
+        self.assertEqual(self.root.property("panelHeight") - (column.y() + column.height()), 14)
 
     def test_outer_grid_is_consistent_in_every_view(self):
         self.assert_outer_grid()
@@ -1299,12 +1320,12 @@ class OverlayTests(unittest.TestCase):
         panel = self.root.findChild(QQuickItem, "unlockPanel")
         button = self.root.findChild(QQuickItem, "unlockButton")
         self.assertEqual(panel.x(), 0)
-        self.assertEqual(panel.width(), self.root.property("width") - 24)
+        self.assertEqual(panel.width(), self.root.property("width") - 32)
         self.assertEqual(button.x(), 0)
         self.assertEqual(button.width(), panel.width())
-        self.assertEqual(button.y(), panel.y() + panel.height() + 8)
+        self.assertEqual(button.y(), panel.y() + panel.height() + 10)
         column = self.root.findChild(QQuickItem, "mainColumn")
-        self.assertEqual(self.root.property("panelHeight") - (column.y() + button.y() + button.height()), 12)
+        self.assertEqual(self.root.property("panelHeight") - (column.y() + button.y() + button.height()), 14)
 
     def test_height_follows_result_count(self):
         self.root.openOverlay("octocat")
@@ -1699,10 +1720,11 @@ class OverlayTests(unittest.TestCase):
         self.assertTrue(panel.property("visible"))
         self.assertGreater(self.root.property("panelHeight"), collapsed_height)
 
-        self.click(self.root.findChild(QQuickItem, "passwordShowButton"))
-        self.assertTrue(form.property("showPassword"))
+        self.assertTrue(form.property("showPassword"), "a generated password is shown so it can be checked")
         self.click(self.root.findChild(QQuickItem, "passwordShowButton"))
         self.assertFalse(form.property("showPassword"))
+        self.click(self.root.findChild(QQuickItem, "passwordShowButton"))
+        self.assertTrue(form.property("showPassword"))
 
     def test_editor_tab_and_backtab_move_between_fields(self):
         self.root.startAdd()
@@ -1711,14 +1733,15 @@ class OverlayTests(unittest.TestCase):
         username = self.root.findChild(QQuickItem, "entryUsernameField")
         password = self.root.findChild(QQuickItem, "entryPasswordField")
         url = self.root.findChild(QQuickItem, "entryUrlField")
+        group = self.root.findChild(QQuickItem, "entryGroupField")
         title.forceActiveFocus()
         self.assertTrue(title.property("activeFocus"))
 
-        for expected in (username, password, url):
+        for expected in (group, username, password, url):
             QTest.keyClick(self.root, Qt.Key.Key_Tab)
             QTest.qWait(20)
             self.assertTrue(expected.property("activeFocus"), expected.objectName())
-        for expected in (password, username):
+        for expected in (password, username, group):
             QTest.keyClick(self.root, Qt.Key.Key_Tab, Qt.KeyboardModifier.ShiftModifier)
             QTest.qWait(20)
             self.assertTrue(expected.property("activeFocus"), expected.objectName())
@@ -1734,6 +1757,9 @@ class OverlayTests(unittest.TestCase):
         self.click(self.root.findChild(QQuickItem, "saveEntryButton"))
         self.assertEqual(self.saved_entries, [self.login("New login", password="secret")])
 
+        self.click(self.root.findChild(QQuickItem, "laterButton"))
+        self.assertEqual(self.root.property("view"), "editor", "a changed draft needs a second press")
+        self.assertIn("again", self.root.property("status"))
         self.click(self.root.findChild(QQuickItem, "laterButton"))
         self.assertEqual(self.root.property("view"), "list")
         self.assertFalse(self.root.property("editorDraftAvailable"))
@@ -1759,7 +1785,7 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual(self.root.property("view"), "editor")
         self.assertEqual(self.saved_entries, [expected, expected])
 
-        self.root.entrySaved()
+        self.root.entrySaved("")
         self.root.setEntries(self.entries, ["Personal", "Work"])
         QTest.qWait(20)
         self.assertEqual(len(self.saved_entries), 2)
@@ -1885,7 +1911,7 @@ class OverlayTests(unittest.TestCase):
         def save(request):
             try:
                 saved_paths.append(client.save_entry(request.toVariant()))
-                self.root.entrySaved()
+                self.root.entrySaved("")
                 self.root.setEntries(client.entries(), sorted(client.groups))
             except Exception as exc:
                 errors.append(exc)
@@ -1959,6 +1985,79 @@ class OverlayTests(unittest.TestCase):
         self.assertTrue(save.property("enabled"))
         self.click(save)
         self.assertEqual(self.saved_entries, [self.login("GitHub", "/Work/GitHub", "", "octocat", "secret", "https://github.com")])
+
+    def test_rows_keep_equal_side_margins_when_the_list_scrolls(self):
+        many = [dict(self.entries[0], title=f"Entry {index:02d}", path=f"/Work/Entry {index:02d}") for index in range(30)]
+        self.root.setEntries(many, ["Work"])
+        self.root.openOverlay("")
+        QTest.qWait(200)
+        entry_list = self.root.findChild(QQuickItem, "entryList")
+        column = self.root.findChild(QQuickItem, "mainColumn")
+        self.assertGreater(entry_list.property("contentHeight"), entry_list.height())
+        row = entry_list.itemAtIndex(0)
+        left = column.x() + entry_list.x() + row.x()
+        right = self.root.property("width") - (left + row.width())
+        self.assertEqual(left, 16)
+        self.assertEqual(right, 16)
+        self.root.setEntries(self.entries, ["Personal", "Work"])
+
+    def test_many_groups_scroll_and_a_new_group_is_typed_in_place(self):
+        names = [f"Group {index:02d}" for index in range(14)]
+        self.root.setEntries(self.entries, names)
+        self.root.openOverlay("")
+        QTest.qWait(60)
+        strip = self.root.findChild(QQuickItem, "groupList")
+        fade_start = self.root.findChild(QQuickItem, "groupFadeStart")
+        fade_end = self.root.findChild(QQuickItem, "groupFadeEnd")
+        self.assertGreater(strip.property("contentWidth"), strip.width())
+        self.assertTrue(strip.property("interactive"))
+        self.assertFalse(fade_start.property("visible"))
+        self.assertTrue(fade_end.property("visible"))
+        self.root.selectGroup("Group 13")
+        QTest.qWait(60)
+        self.assertGreater(strip.property("contentX"), 0)
+        self.assertTrue(fade_start.property("visible"))
+        last = next(strip.itemAtIndex(index) for index in range(strip.property("count")) if strip.itemAtIndex(index) and strip.itemAtIndex(index).property("name") == "Group 13")
+        self.assertLessEqual(last.x() + last.width(), strip.property("contentX") + strip.width())
+        self.root.selectGroup("")
+
+        self.click(self.root.findChild(QQuickItem, "addEntryButton"))
+        picker = self.root.findChild(QQuickItem, "entryGroupField")
+        QMetaObject.invokeMethod(picker, "startNew")
+        QTest.qWait(30)
+        field = self.root.findChild(QQuickItem, "newGroupField")
+        self.assertTrue(field.property("visible"))
+        field.setProperty("text", "Servers/Home")
+        field.forceActiveFocus()
+        QTest.keyClick(self.root, Qt.Key.Key_Return)
+        self.assertTrue(picker.property("creating"), "a name with / stays in the field instead of failing on save")
+        self.assertFalse(self.root.findChild(QQuickItem, "addNewGroupButton").isEnabled())
+        field.setProperty("text", " Servers ")
+        QTest.keyClick(self.root, Qt.Key.Key_Return)
+        self.assertEqual(picker.property("editText"), "Servers")
+        self.assertFalse(picker.property("creating"))
+        chips = picker.property("chips").toVariant()
+        self.assertEqual(chips[-1], {"name": "Servers", "label": "Servers · new"})
+        QTest.keyClick(self.root, Qt.Key.Key_Right)
+        QTest.qWait(30)
+        self.assertTrue(picker.property("creating"), "Right past the last group starts a new one")
+        field.setProperty("text", "ignored")
+        QTest.keyClick(self.root, Qt.Key.Key_Escape)
+        self.assertEqual(picker.property("editText"), "Servers")
+        picker.forceActiveFocus()
+        QTest.keyClick(self.root, Qt.Key.Key_H)
+        QTest.qWait(30)
+        self.assertTrue(picker.property("creating"))
+        self.assertEqual(field.property("text"), "h", "typing on the picker starts a new group with that letter")
+        for key in (Qt.Key.Key_O, Qt.Key.Key_M, Qt.Key.Key_E):
+            QTest.keyClick(self.root, key)
+        QTest.keyClick(self.root, Qt.Key.Key_Tab)
+        QTest.qWait(30)
+        self.assertEqual(picker.property("editText"), "home", "Tab keeps what was typed")
+        picker.forceActiveFocus()
+        QTest.keyClick(self.root, Qt.Key.Key_Left)
+        self.assertEqual(picker.property("editText"), names[-1])
+        self.root.discardEditor()
 
     def test_group_select_is_editable_and_used_for_new_entries(self):
         self.root.setEntries(self.entries, ["Empty", "Personal", "Work"])
@@ -2131,7 +2230,7 @@ class OverlayTests(unittest.TestCase):
             ("octocat", "Username copied for 15 seconds."),
             ("https://github.com", "URL copied for 15 seconds."),
             ("secret", "Password copied for 15 seconds."),
-            ("123456", "TOTP copied for 15 seconds."),
+            ("123456", "Code copied for 15 seconds."),
         ])
         self.assertEqual([sensitive for _, sensitive in self.copy_metadata], [
             False, False, False, True, True,
@@ -2435,19 +2534,19 @@ class OverlayTests(unittest.TestCase):
         self.root.choose("username", "type")
         self.root.hide()
 
-        self.root.setTargetContext("GitLab", "firefox", "firefox")
-        self.root.openOverlay("")
-        self.assertEqual(self.root.currentEntry().property("path"), "/Personal/Mail")
-        self.root.choose("password", "copy")
-        self.root.hide()
         self.root.setTargetContext("Terminal", "foot", "foot")
         self.root.openOverlay("")
         self.assertEqual(self.root.currentEntry().property("path"), "/Personal/Mail")
+        self.root.hide()
+        self.root.setTargetContext("GitLab", "firefox", "firefox")
+        self.root.openOverlay("")
+        self.assertEqual(self.root.currentEntry().property("path"), "/Work/GitLab", "an entry made for this window wins over one used elsewhere")
 
-        entry_list.setProperty("currentIndex", 1)
+        entry_list.setProperty("currentIndex", 2)
+        remembered = self.root.currentEntry().property("path")
         self.root.hide()
         self.root.openOverlay("")
-        self.assertEqual(self.root.currentEntry().property("path"), "/Work/GitLab")
+        self.assertEqual(self.root.currentEntry().property("path"), remembered)
 
         self.root.hide()
         self.root.setProperty("rememberedEntryTime", 0)
@@ -2464,9 +2563,140 @@ class OverlayTests(unittest.TestCase):
         QTest.qWait(20)
         self.click(self.item("detailsCopyButton:password"))
         self.root.hide()
-        self.root.setTargetContext("GitHub", "firefox", "firefox")
+        self.root.setTargetContext("Terminal", "foot", "foot")
         self.root.openOverlay("")
         self.assertEqual(self.root.currentEntry().property("path"), "/Personal/Mail")
+
+    def test_chips_count_entries_and_general_holds_the_ungrouped(self):
+        loose = dict(self.entries[0], title="Loose", group="", path="/Loose", url="https://loose.example")
+        self.root.setEntries(self.entries + [loose], ["Personal", "Work"])
+        labels = [chip["label"] for chip in self.root.property("groupChips").toVariant()]
+        self.assertEqual(labels, ["All  4", "General  1", "Personal  1", "Work  2"])
+        general = self.root.property("groupChips").toVariant()[1]["name"]
+        self.root.selectGroup(general)
+        self.assertEqual(self.root.currentEntry().property("path"), "/Loose")
+        self.root.startAdd()
+        self.assertEqual(self.root.findChild(QQuickItem, "entryGroupField").property("editText"), "General")
+        self.root.discardEditor()
+        self.root.selectGroup("Work")
+        self.root.startAdd()
+        self.root.closeEditor()
+        self.root.selectGroup("Personal")
+        self.root.startAdd()
+        self.assertEqual(self.root.findChild(QQuickItem, "entryGroupField").property("editText"), "Personal", "a kept draft follows the chip until its group is picked by hand")
+        self.root.discardEditor()
+
+    def test_escape_closes_help_then_clears_search_then_hides(self):
+        search = self.root.findChild(QQuickItem, "searchInput")
+        search.setProperty("text", "git")
+        self.root.toggleHelp()
+        QTest.keyClick(self.root, Qt.Key.Key_Escape)
+        self.assertFalse(self.root.property("helpVisible"))
+        self.assertTrue(self.root.property("visible"))
+        QTest.keyClick(self.root, Qt.Key.Key_Escape)
+        self.assertEqual(search.property("text"), "")
+        self.assertTrue(self.root.property("visible"))
+
+    def test_details_delete_is_confirmed_with_enter_and_escape_backs_out(self):
+        self.root.showDetails()
+        QTest.qWait(30)
+        details = self.root.findChild(QQuickItem, "entryDetails")
+        QTest.keyClick(self.root, Qt.Key.Key_Delete)
+        self.assertTrue(details.property("confirmDelete"))
+        QTest.keyClick(self.root, Qt.Key.Key_Escape)
+        self.assertFalse(details.property("confirmDelete"))
+        self.assertEqual(self.root.property("view"), "details")
+        QTest.keyClick(self.root, Qt.Key.Key_Delete)
+        QTest.keyClick(self.root, Qt.Key.Key_Return)
+        self.assertEqual(self.deleted_entries, ["/Work/GitHub"])
+
+    def test_groups_are_managed_from_the_keyboard(self):
+        self.root.showGroupManager()
+        QTest.qWait(30)
+        manager = self.root.findChild(QQuickItem, "groupManager")
+        QTest.keyClick(self.root, Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+        QTest.qWait(30)
+        self.assertTrue(self.root.findChild(QQuickItem, "newGroupName").property("activeFocus"))
+        QTest.keyClick(self.root, Qt.Key.Key_Escape)
+        self.assertFalse(manager.property("creatingNew"))
+        self.assertEqual(self.root.property("view"), "groups")
+        QTest.keyClick(self.root, Qt.Key.Key_Return)
+        QTest.qWait(30)
+        self.assertEqual(manager.property("editingPath"), "Personal")
+        stack, fields = [self.root.contentItem()], []
+        while stack:
+            current = stack.pop()
+            if current.objectName() == "groupRenameField" and current.isVisible():
+                fields.append(current)
+            stack.extend(current.childItems())
+        self.assertEqual(len(fields), 1)
+        self.assertTrue(fields[0].property("activeFocus"))
+        self.root.mutationFinished("Group renamed")
+        self.assertEqual(self.root.property("view"), "groups", "the manager stays open for the next change")
+        self.assertEqual(self.root.property("status"), "Group renamed")
+
+    def test_a_saved_entry_is_selected_and_its_notice_outlives_the_reload(self):
+        search = self.root.findChild(QQuickItem, "searchInput")
+        search.setProperty("text", "mail")
+        self.root.entrySaved("/Work/GitLab")
+        self.root.setEntries(self.entries, ["Personal", "Work"])
+        self.assertEqual(search.property("text"), "")
+        self.assertEqual(self.root.currentEntry().property("path"), "/Work/GitLab")
+        self.assertEqual(self.root.property("status"), "Entry saved")
+
+    def test_typing_a_search_selects_the_best_match_not_the_old_row(self):
+        entry_list = self.root.findChild(QQuickItem, "entryList")
+        entry_list.setProperty("currentIndex", 1)
+        self.root.findChild(QQuickItem, "searchInput").setProperty("text", "mail")
+        self.assertEqual(self.root.currentEntry().property("path"), "/Personal/Mail")
+        self.root.findChild(QQuickItem, "searchInput").setProperty("text", "https")
+        self.assertIsNone(self.root.currentEntry(), "a scheme no longer matches every website")
+
+    def test_an_edit_kept_with_escape_resumes_and_discard_asks_twice(self):
+        entry = self.root.currentEntry()
+        self.root.startEdit(entry)
+        self.root.setEditorValues(entry.property("path"), {"username": "octocat", "password": "secret"}, "snapshot")
+        self.root.findChild(QQuickItem, "entryTitleField").setProperty("text", "GitHub work")
+        QTest.keyClick(self.root, Qt.Key.Key_Escape)
+        self.assertEqual(self.root.property("view"), "list")
+        self.root.startEdit(self.root.currentEntry())
+        self.assertEqual(self.root.findChild(QQuickItem, "entryTitleField").property("text"), "GitHub work")
+        QTest.keyClick(self.root, Qt.Key.Key_W, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(self.root.property("view"), "editor")
+        QTest.keyClick(self.root, Qt.Key.Key_W, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(self.root.property("view"), "list")
+        self.assertEqual(self.root.property("status"), "Draft discarded")
+
+    def test_deleting_twice_confirms_in_groups_and_enter_confirms_kept_passwords(self):
+        self.root.showGroupManager()
+        QTest.qWait(30)
+        QTest.keyClick(self.root, Qt.Key.Key_Delete)
+        QTest.keyClick(self.root, Qt.Key.Key_Delete)
+        self.assertEqual(self.deleted_groups, ["Personal"])
+        self.root.setProperty("view", "list")
+        self.root.showGenerated()
+        self.root.setGeneratedPasswords([{"id": "kept-1", "password": "kept-secret", "place": "Bank — Mozilla Firefox", "created": time.time() * 1000}])
+        generated = self.root.findChild(QQuickItem, "generatedPasswords")
+        generated.setProperty("currentIndex", 1)
+        QTest.keyClick(self.root, Qt.Key.Key_Delete)
+        QTest.keyClick(self.root, Qt.Key.Key_Escape)
+        self.assertEqual(generated.property("deleteId"), "")
+        self.assertEqual(self.root.property("view"), "generated")
+        QTest.keyClick(self.root, Qt.Key.Key_Delete)
+        QTest.keyClick(self.root, Qt.Key.Key_Return)
+        self.assertEqual(self.generated_forgets, ["kept-1"])
+
+    def test_escape_on_the_unlock_prompt_closes_and_never_saves_later(self):
+        self.root.startAdd()
+        self.root.findChild(QQuickItem, "entryTitleField").setProperty("text", "Draft")
+        self.root.setProperty("savingEntry", True)
+        self.root.showUnlock()
+        closes = QSignalSpy(self.root.closeRequested)
+        QTest.keyClick(self.root, Qt.Key.Key_Escape)
+        self.assertEqual(len(closes), 1)
+        self.assertEqual(self.root.property("view"), "editor", "the draft behind the prompt stays untouched")
+        self.root.closeEditor()
+        self.assertFalse(self.root.property("resubmitAfterUnlock"))
 
     def test_search_box_appears_only_with_text(self):
         search_box = self.root.findChild(QQuickItem, "searchBox")

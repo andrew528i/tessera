@@ -3391,6 +3391,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "tempfile",
  "tessera-core",
  "tessera-net",
  "thiserror 2.0.21",

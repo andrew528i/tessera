@@ -3,9 +3,11 @@ package dev.panzer.tessera.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,16 +21,21 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +43,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -43,20 +55,29 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dev.panzer.tessera.TesseraApplication
-import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.AppSettings
+import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
+import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.components.LocalVeil
+import dev.panzer.tessera.ui.components.Veil
+import dev.panzer.tessera.ui.components.veiled
+import dev.panzer.tessera.ui.screens.AddDeviceScreen
+import dev.panzer.tessera.ui.screens.DevicesScreen
 import dev.panzer.tessera.ui.screens.EditScreen
 import dev.panzer.tessera.ui.screens.GeneratedScreen
 import dev.panzer.tessera.ui.screens.GroupsScreen
 import dev.panzer.tessera.ui.screens.ItemScreen
 import dev.panzer.tessera.ui.screens.PairScreen
+import dev.panzer.tessera.ui.screens.RecoveryDialog
 import dev.panzer.tessera.ui.screens.SettingsScreen
 import dev.panzer.tessera.ui.screens.SetupScreen
 import dev.panzer.tessera.ui.screens.TrashScreen
+import dev.panzer.tessera.ui.screens.UnlockPanel
 import dev.panzer.tessera.ui.screens.UnlockScreen
 import dev.panzer.tessera.ui.screens.VaultScreen
 import dev.panzer.tessera.ui.theme.Palette
@@ -68,6 +89,8 @@ import uniffi.tessera.Kind
 
 class MainActivity : FragmentActivity() {
     private var pairingLink by mutableStateOf<String?>(null)
+    private var openItem by mutableStateOf<String?>(null)
+    private val veil = Veil()
     private val askNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,6 +100,7 @@ class MainActivity : FragmentActivity() {
         )
         super.onCreate(savedInstanceState)
         pairingLink = link(intent)
+        openItem = intent?.getStringExtra(OPEN_ITEM)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
             askNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
@@ -87,21 +111,49 @@ class MainActivity : FragmentActivity() {
                 if (settings.secureScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
-            TesseraTheme {
-                Box(Modifier.fillMaxSize().background(Palette.background)) {
-                    Root(this@MainActivity, pairingLink)
+            LaunchedEffect(veil) { veil.follow(lifecycle) }
+            CompositionLocalProvider(LocalVeil provides veil) {
+                TesseraTheme {
+                    Box(Modifier.fillMaxSize().background(Palette.background).veiled()) {
+                        Root(this@MainActivity, pairingLink, openItem) { openItem = null }
+                    }
                 }
             }
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        veil.focusChanged(hasFocus)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        TesseraApplication.of(this).returned()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        TesseraApplication.of(this).returned()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) TesseraApplication.of(this).left()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         link(intent)?.let { pairingLink = it }
+        intent.getStringExtra(OPEN_ITEM)?.let { openItem = it }
     }
 
     private fun link(intent: Intent?): String? =
         intent?.data?.takeIf { it.scheme == "tessera" && it.host == "pair" }?.toString()
+
+    companion object {
+        const val OPEN_ITEM = "dev.panzer.tessera.OPEN_ITEM"
+    }
 }
 
 private const val PUSH_MILLIS = 340
@@ -113,9 +165,10 @@ private fun Screen(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Root(activity: FragmentActivity, pairingLink: String?) {
+private fun Root(activity: FragmentActivity, pairingLink: String?, openItem: String?, onOpened: () -> Unit) {
     val vault = TesseraApplication.of(activity).vault
     val stage by vault.stage.collectAsStateWithLifecycle()
+    val gated by vault.gated.collectAsState()
     AnimatedContent(
         targetState = stage,
         transitionSpec = {
@@ -128,18 +181,47 @@ private fun Root(activity: FragmentActivity, pairingLink: String?) {
             when (current) {
                 Stage.Unpaired -> PairScreen(pairingLink)
                 Stage.Locked -> UnlockScreen(activity)
-                Stage.Unlocked -> Unlocked(activity)
+                Stage.Unlocked -> {
+                    Box(if (gated) Modifier.fillMaxSize().clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup() else Modifier.fillMaxSize()) {
+                        Unlocked(activity, openItem, onOpened)
+                    }
+                    if (gated) Gate(activity)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Unlocked(activity: FragmentActivity) {
+private fun Gate(activity: FragmentActivity) {
+    val vault = TesseraApplication.of(activity).vault
+    val focus = LocalFocusManager.current
+    LaunchedEffect(Unit) { focus.clearFocus(force = true) }
+    BackHandler { activity.moveTaskToBack(true) }
+    Box(Modifier.fillMaxSize().background(Palette.background).pointerInput(Unit) {}.testTag("gate")) {
+        UnlockPanel(activity, "Unlock with your master password") { vault.ungate() }
+    }
+}
+
+@Composable
+private fun Unlocked(activity: FragmentActivity, openItem: String?, onOpened: () -> Unit) {
     val navigation = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val message: (String) -> Unit = { text -> scope.launch(Dispatchers.Main.immediate) { snackbar.showSnackbar(text) } }
+    val message: (String) -> Unit = { text ->
+        scope.launch(Dispatchers.Main.immediate) {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(text)
+        }
+    }
+    val undoable: (String, suspend () -> Unit) -> Unit = { text, undo ->
+        scope.launch(Dispatchers.Main.immediate) {
+            snackbar.currentSnackbarData?.dismiss()
+            if (snackbar.showSnackbar(text, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                runCatching { undo() }.onFailure { snackbar.showSnackbar(describe(it)) }
+            }
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         NavHost(
             navController = navigation,
@@ -159,8 +241,9 @@ private fun Unlocked(activity: FragmentActivity) {
                 Screen {
                     VaultScreen(
                         onOpen = { navigation.navigate("item/$it") },
-                        onCreate = { navigation.navigate("new/${it.name}") },
+                        onCreate = { kind, group -> navigation.navigate("new/${kind.name}" + (group?.let { "?group=${Uri.encode(it)}" } ?: "")) },
                         onSettings = { navigation.navigate("settings") },
+                        onMessage = message,
                     )
                 }
             }
@@ -172,12 +255,16 @@ private fun Unlocked(activity: FragmentActivity) {
                         onBack = { navigation.popBackStack() },
                         onEdit = { navigation.navigate("edit/$id") },
                         onMessage = message,
+                        onUndoable = undoable,
                     )
                 }
             }
             composable(
-                "new/{kind}?generated={generated}",
-                arguments = listOf(navArgument("generated") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                "new/{kind}?generated={generated}&group={group}",
+                arguments = listOf(
+                    navArgument("generated") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("group") { type = NavType.StringType; nullable = true; defaultValue = null },
+                ),
             ) { entry ->
                 val kind = Kind.valueOf(entry.arguments?.getString("kind") ?: Kind.LOGIN.name)
                 Screen {
@@ -189,7 +276,9 @@ private fun Unlocked(activity: FragmentActivity) {
                             navigation.navigate("item/$id")
                         },
                         onCancel = { navigation.popBackStack() },
+                        onMessage = message,
                         generatedId = entry.arguments?.getString("generated"),
+                        newGroupId = entry.arguments?.getString("group"),
                     )
                 }
             }
@@ -200,6 +289,7 @@ private fun Unlocked(activity: FragmentActivity) {
                         newKind = Kind.LOGIN,
                         onDone = { navigation.popBackStack() },
                         onCancel = { navigation.popBackStack() },
+                        onMessage = message,
                     )
                 }
             }
@@ -212,18 +302,24 @@ private fun Unlocked(activity: FragmentActivity) {
                         onTrash = { navigation.navigate("trash") },
                         onSetup = { navigation.navigate("setup") },
                         onGenerated = { navigation.navigate("generated") },
+                        onDevices = { navigation.navigate("devices") },
                         onMessage = message,
                     )
                 }
             }
             composable("setup") { Screen { SetupScreen(activity, onDone = { navigation.popBackStack() }) } }
             composable("groups") { Screen { GroupsScreen(onBack = { navigation.popBackStack() }, onMessage = message) } }
+            composable("devices") {
+                Screen { DevicesScreen(onBack = { navigation.popBackStack() }, onAdd = { navigation.navigate("addDevice") }, onMessage = message) }
+            }
+            composable("addDevice") { Screen { AddDeviceScreen(onBack = { navigation.popBackStack() }, onMessage = message) } }
             composable("generated") {
                 Screen {
                     GeneratedScreen(
                         onBack = { navigation.popBackStack() },
                         onSave = { navigation.navigate("new/${Kind.LOGIN.name}?generated=${it.id}") },
                         onMessage = message,
+                        onUndoable = undoable,
                     )
                 }
             }
@@ -232,8 +328,23 @@ private fun Unlocked(activity: FragmentActivity) {
         LaunchedEffect(Unit) {
             if (TesseraApplication.of(activity).settings.values.first().setupSeen < SETUP_VERSION) navigation.navigate("setup")
         }
-        SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp)) { data ->
-            Snackbar(containerColor = Palette.raised, contentColor = Palette.text) { Text(data.visuals.message) }
+        LaunchedEffect(openItem) {
+            openItem?.let {
+                navigation.navigate("item/$it") { popUpTo("vault") }
+                onOpened()
+            }
+        }
+        var recovery by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { recovery = runCatching { TesseraApplication.of(activity).vault.needsRecovery() }.getOrDefault(false) }
+        if (recovery) RecoveryDialog(onDone = { recovery = false }, onMessage = message)
+        val current by navigation.currentBackStackEntryAsState()
+        val route = current?.destination?.route
+        BackHandler(enabled = route != null && route != "vault" && route != "setup") { navigation.popBackStack() }
+        SnackbarHost(
+            snackbar,
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (route == "vault") 104.dp else 16.dp),
+        ) { data ->
+            Snackbar(data, containerColor = Palette.raised, contentColor = Palette.text, actionColor = Palette.accent)
         }
     }
 }

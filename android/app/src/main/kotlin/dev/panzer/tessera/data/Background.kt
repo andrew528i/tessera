@@ -1,7 +1,6 @@
 package dev.panzer.tessera.data
 
 import android.content.Context
-import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -85,18 +84,17 @@ class Background(private val context: Context, private val settings: Settings, p
     private suspend fun token(): String? {
         if (!pushAvailable) return null
         return runCatching { FirebaseMessaging.getInstance().token.await() }
-            .onFailure { Log.w(TAG, "no push token: ${it.message}") }
+            .onFailure { Diagnostics.log("background", "no push token: ${it.message}") }
             .getOrNull()
     }
 
     private suspend fun register(token: String?) {
-        if (token == null || token == settings.values.first().pushToken) return
+        if (token == null) return
         vault.registerPush(token)
-        settings.setPushToken(token)
+        if (token != settings.values.first().pushToken) settings.setPushToken(token)
     }
 
     private companion object {
-        const val TAG = "TesseraBackground"
         const val PERIODIC = "fetch-periodic"
         const val SOON = "fetch-soon"
     }
@@ -105,12 +103,9 @@ class Background(private val context: Context, private val settings: Settings, p
 class FetchWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         runCatching { TesseraApplication.of(applicationContext).background.run() }
-            .onFailure { Log.i(TAG, "background fetch skipped: ${describe(it)}") }
+            .onSuccess { Diagnostics.log("background", "fetched $it changes") }
+            .onFailure { Diagnostics.log("background", "fetch skipped: ${describe(it)}") }
         return Result.success()
-    }
-
-    private companion object {
-        const val TAG = "TesseraBackground"
     }
 }
 

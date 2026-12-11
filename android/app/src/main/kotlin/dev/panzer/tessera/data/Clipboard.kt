@@ -14,6 +14,9 @@ object Clipboard {
     private val handler = Handler(Looper.getMainLooper())
     private var generation = 0
 
+    fun copied(label: String, sensitive: Boolean): String =
+        if (sensitive) "$label copied · clears in ${CLEAR_AFTER_MILLIS / 1000} s" else "$label copied"
+
     fun copy(context: Context, text: String, sensitive: Boolean) {
         val manager = context.getSystemService(ClipboardManager::class.java)
         val clip = ClipData.newPlainText("$LABEL ${++generation}", text)

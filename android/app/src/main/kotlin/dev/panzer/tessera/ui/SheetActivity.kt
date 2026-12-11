@@ -50,6 +50,7 @@ import androidx.lifecycle.lifecycleScope
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Biometric
+import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.FingerprintsChanged
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.describe
@@ -74,6 +75,8 @@ abstract class SheetActivity : FragmentActivity() {
     protected open val needsUnlock: Boolean = true
 
     protected open val verifies: Boolean = false
+
+    protected open val showsVault: Boolean = false
 
     protected abstract fun proceed()
 
@@ -101,7 +104,7 @@ abstract class SheetActivity : FragmentActivity() {
                     Modifier
                         .fillMaxSize()
                         .background(Color.Black.copy(alpha = if (step == Step.Fingerprint) 0f else 0.45f))
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { finish() },
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (step == Step.Content) finish() },
                 ) {
                     AnimatedVisibility(
                         visible = step == Step.Password || step == Step.Content,
@@ -130,10 +133,10 @@ abstract class SheetActivity : FragmentActivity() {
         when {
             !needsUnlock -> proceed()
             app.vault.stage.value == Stage.Unpaired -> {
-                Toast.makeText(this, "Pair Tessera with the hub first", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Pair Tessera with one of your devices first", Toast.LENGTH_LONG).show()
                 finish()
             }
-            app.vault.stage.value == Stage.Unlocked && !verifies -> proceed()
+            app.vault.stage.value == Stage.Unlocked && !verifies && !(showsVault && app.vault.gated.value) -> proceed()
             app.settings.values.first().biometric && app.biometric.available && app.biometric.enrolled -> fingerprint()
             else -> step = Step.Password
         }
@@ -145,6 +148,7 @@ abstract class SheetActivity : FragmentActivity() {
         val cipher = try {
             app.biometric.decrypter()
         } catch (changed: FingerprintsChanged) {
+            Diagnostics.log("unlock", changed.message.orEmpty())
             error = changed.message
             null
         }
@@ -161,6 +165,7 @@ abstract class SheetActivity : FragmentActivity() {
                         proceed()
                     }
                     .onFailure {
+                        Diagnostics.log("unlock", "fingerprint unlock failed", it)
                         if (it is TesseraException.Rekeyed) app.biometric.disable()
                         error = describe(it)
                         step = Step.Password
@@ -195,7 +200,8 @@ abstract class SheetActivity : FragmentActivity() {
         val app = TesseraApplication.of(this)
         var password by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
-        val canUseFingerprint = app.biometric.available && app.biometric.enrolled
+        val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
+        val canUseFingerprint = settings.biometric && app.biometric.available && app.biometric.enrolled
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
 

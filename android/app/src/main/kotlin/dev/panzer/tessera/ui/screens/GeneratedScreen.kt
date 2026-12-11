@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun GeneratedScreen(onBack: () -> Unit, onSave: (GeneratedPassword) -> Unit, onMessage: (String) -> Unit) {
+fun GeneratedScreen(onBack: () -> Unit, onSave: (GeneratedPassword) -> Unit, onMessage: (String) -> Unit, onUndoable: (String, suspend () -> Unit) -> Unit) {
     val context = LocalContext.current
     val generated = TesseraApplication.of(context).generated
     val items by generated.items.collectAsStateWithLifecycle()
@@ -64,7 +64,7 @@ fun GeneratedScreen(onBack: () -> Unit, onSave: (GeneratedPassword) -> Unit, onM
             Text("Generated passwords", style = MaterialTheme.typography.titleLarge, color = Palette.text)
         }
         Text(
-            "Passwords Tessera created while you filled a form. They stay on this phone, encrypted, until you save them as a login.",
+            "Passwords Tessera created while you filled a form. They stay on this phone, encrypted, for 6 months or until you save them as a login.",
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.muted,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -90,7 +90,12 @@ fun GeneratedScreen(onBack: () -> Unit, onSave: (GeneratedPassword) -> Unit, onM
                     },
                     onSave = { onSave(item) },
                     onDelete = {
-                        scope.launch(Dispatchers.IO) { generated.remove(item.id) }
+                        scope.launch(Dispatchers.Main.immediate) {
+                            withContext(Dispatchers.IO) { generated.remove(item.id) }
+                            onUndoable("Password for ${Matcher.title(Target(item.domain, item.packageName))} deleted") {
+                                withContext(Dispatchers.IO) { generated.restore(item) }
+                            }
+                        }
                     },
                 )
             }

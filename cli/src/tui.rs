@@ -393,7 +393,7 @@ impl Session<'_> {
         match self.client.call::<SyncReport>(&Request::Sync) {
             Ok(report) => {
                 self.refresh()?;
-                self.view.say(format!("Synced: {} received, {} sent, {} merged", report.received, report.sent, report.merged));
+                self.view.say(format!("Synced with {} devices: {} received, {} sent", report.peers, report.received, report.sent));
             }
             Err(error) if error.code == ErrorCode::Network => self.view.say(format!("Sync failed: {}", error.message)),
             Err(error) => return Err(describe(error)),

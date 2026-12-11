@@ -1,4 +1,4 @@
-function scoreText(text, token, weight) {
+function scoreText(text, token, weight, fuzzy) {
     const value = (text || "").toLowerCase()
     const index = value.indexOf(token)
     if (index >= 0) {
@@ -9,6 +9,9 @@ function scoreText(text, token, weight) {
             score += 16
         }
         return score
+    }
+    if (!fuzzy || token.length < 2) {
+        return -1
     }
 
     let position = -1
@@ -29,10 +32,17 @@ function scoreText(text, token, weight) {
         }
         position = next
     }
+    if (gaps > token.length * 2) {
+        return -1
+    }
     return weight * 0.35 + consecutive * 3 - gaps * 1.5 - Math.min(first, 40) * 0.2
 }
 
 const kindNames = { "note": "note", "card": "card", "ssh": "ssh key" }
+
+function withoutSchemes(text) {
+    return (text || "").replace(/[a-z][a-z0-9+.-]*:\/\//gi, "")
+}
 
 function scoreEntry(entry, tokens) {
     if (tokens.length === 0) {
@@ -41,11 +51,11 @@ function scoreEntry(entry, tokens) {
     let score = 0
     for (const token of tokens) {
         const best = Math.max(
-            scoreText(entry.title, token, 100),
-            scoreText(entry.username, token, 72),
-            scoreText(entry.urls || entry.url, token, 58),
-            scoreText(entry.group, token, 40),
-            scoreText(kindNames[entry.kind], token, 30)
+            scoreText(entry.title, token, 100, true),
+            scoreText(entry.username, token, 72, false),
+            scoreText(withoutSchemes(entry.urls || entry.url), token, 58, false),
+            scoreText(entry.group, token, 40, false),
+            scoreText(kindNames[entry.kind], token, 30, false)
         )
         if (best < 0) {
             return -1

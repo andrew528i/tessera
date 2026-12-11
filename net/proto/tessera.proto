@@ -1,17 +1,16 @@
 syntax = "proto3";
 
-package tessera.v1;
+package tessera.v2;
 
-service Hub {
-  rpc Pull(PullRequest) returns (PullReply);
-  rpc Init(Header) returns (Empty);
-  rpc Push(PushRequest) returns (PushReply);
-  rpc PutBlob(stream BlobChunk) returns (Empty);
-  rpc DropBlobs(BlobIds) returns (Empty);
+service Peer {
+  rpc Hello(HelloRequest) returns (Welcome);
+  rpc Statements(StatementList) returns (Empty);
+  rpc Pull(PullRequest) returns (Page);
+  rpc Push(PushRequest) returns (Applied);
   rpc GetBlob(BlobId) returns (stream BlobChunk);
-  rpc Rekey(stream RekeyPart) returns (RekeyReply);
-  rpc Enroll(EnrollRequest) returns (Empty);
-  rpc Notify(NotifyRequest) returns (Empty);
+  rpc PutBlob(stream BlobChunk) returns (Empty);
+  rpc Missing(Empty) returns (BlobIds);
+  rpc Enroll(EnrollRequest) returns (EnrollReply);
   rpc Relay(RelayRequest) returns (Empty);
   rpc Codes(Empty) returns (CodeList);
 }
@@ -22,14 +21,33 @@ message Header {
   bytes json = 1;
 }
 
-message Record {
+message HelloRequest {
+  optional Header header = 1;
+  bytes statements = 2;
+  bytes log = 3;
+  uint64 seq = 4;
+}
+
+message Welcome {
+  HelloRequest hello = 1;
+  bool has_statements = 2;
+  repeated bytes statements = 3;
+  uint64 cursor = 4;
+}
+
+message StatementList {
+  repeated bytes statements = 1;
+  optional Header header = 2;
+}
+
+message Version {
   bytes id = 1;
-  uint64 rev = 2;
+  bytes vector = 2;
   uint32 epoch = 3;
   bytes blob = 4;
 }
 
-message BlobChange {
+message BlobState {
   bytes id = 1;
   uint32 epoch = 2;
   bool deleted = 3;
@@ -39,30 +57,21 @@ message PullRequest {
   uint64 since = 1;
 }
 
-message PullReply {
-  bytes hub = 1;
-  uint64 seq = 2;
-  optional Header header = 3;
-  repeated Record records = 4;
-  repeated BlobChange blobs = 5;
-  uint64 next = 6;
-  bool more = 7;
+message Page {
+  repeated Version versions = 1;
+  repeated BlobState blobs = 2;
+  uint64 next = 3;
+  bool more = 4;
 }
 
 message PushRequest {
-  uint32 epoch = 1;
-  repeated Record records = 2;
+  bytes log = 1;
+  Page page = 2;
 }
 
-message Outcome {
-  oneof result {
-    uint64 accepted = 1;
-    Record conflict = 2;
-  }
-}
-
-message PushReply {
-  repeated Outcome outcomes = 1;
+message Applied {
+  uint64 versions = 1;
+  uint64 blobs = 2;
 }
 
 message BlobChunk {
@@ -80,37 +89,15 @@ message BlobIds {
   repeated bytes ids = 1;
 }
 
-message RekeyPart {
-  oneof part {
-    RekeyStart start = 1;
-    Record record = 2;
-    BlobChunk blob = 3;
-  }
-}
-
-message RekeyStart {
-  uint64 base = 1;
-  Header header = 2;
-}
-
-message RekeyRevision {
-  bytes id = 1;
-  uint64 rev = 2;
-}
-
-message RekeyReply {
-  bool behind = 1;
-  uint64 seq = 2;
-  repeated RekeyRevision revs = 3;
-}
-
 message EnrollRequest {
   bytes token = 1;
   string name = 2;
+  string kind = 3;
 }
 
-message NotifyRequest {
-  string push_token = 1;
+message EnrollReply {
+  Header header = 1;
+  repeated bytes statements = 2;
 }
 
 message RelayRequest {

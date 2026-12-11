@@ -1,7 +1,7 @@
 package dev.panzer.tessera
 
 import dev.panzer.tessera.data.GroupFilter
-import dev.panzer.tessera.data.Hub
+import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.Search
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -69,11 +69,12 @@ class SearchTest {
     }
 
     @Test
-    fun pairingLinksGiveTheHubAddress() {
-        val link = "tessera://pair?host=panzer.local&port=7700&hub=${"a".repeat(43)}&token=xyz"
-        assertEquals("panzer.local" to 7700, Hub.inviteHost("  $link\n"))
-        assertNull(Hub.inviteHost("https://example.com/?host=a&port=1"))
-        assertNull(Hub.inviteHost("tessera://pair?host=panzer.local&port=0"))
-        assertNull(Hub.inviteHost("tessera://pair?port=7700"))
+    fun peerAddressesSplitIntoHostAndPort() {
+        assertEquals("panzer.local" to 7700, Addresses.split("panzer.local:7700"))
+        assertEquals("fe80::1" to 7700, Addresses.split("[fe80::1]:7700"))
+        assertEquals("10.0.2.2" to 17710, Addresses.split(" 10.0.2.2:17710 "))
+        assertNull(Addresses.split("panzer.local"))
+        assertNull(Addresses.split("panzer.local:0"))
+        assertNull(Addresses.split(":7700"))
     }
 }

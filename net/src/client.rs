@@ -3,8 +3,9 @@ use std::time::Duration;
 
 use hyper_util::rt::TokioIo;
 use rustls::pki_types::ServerName;
-use tessera_core::protocol::{Blob, MAX_BLOB, Outcome, Pull, Record, Rekey, RekeyOutcome};
-use tessera_core::sync::Remote;
+use tessera_core::members::DeviceKind;
+use tessera_core::protocol::{Blob, Hello, MAX_BLOB, Page, Welcome};
+use tessera_core::sync::{Applied, Remote};
 use tessera_core::{Error, Header, Id, Result};
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
@@ -14,21 +15,21 @@ use crate::convert::{self, Assembler, error};
 use crate::codes::RelayedCode;
 use crate::identity::Identity;
 use crate::pb;
-use crate::pb::hub_client::HubClient as Grpc;
+use crate::pb::peer_client::PeerClient as Grpc;
 use crate::{MAX_MESSAGE, tls};
 
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
-const SERVER_NAME: &str = "hub.tessera";
+const SERVER_NAME: &str = "peer.tessera";
 
 #[derive(Clone)]
-pub struct HubClient {
+pub struct PeerClient {
     grpc: Grpc<Channel>,
 }
 
-impl HubClient {
-    pub async fn connect(address: &str, hub: &str, identity: &Identity) -> Result<Self> {
-        let config = Arc::new(tls::client_config(identity, hub)?);
+impl PeerClient {
+    pub async fn connect(address: &str, peer: &str, identity: &Identity) -> Result<Self> {
+        let config = Arc::new(tls::client_config(identity, peer)?);
         let target = address.to_owned();
         let connector = tower::service_fn(move |_: Uri| {
             let config = config.clone();
@@ -41,29 +42,31 @@ impl HubClient {
                 Ok::<_, std::io::Error>(TokioIo::new(tls))
             }
         });
-        let channel = Endpoint::from_static("http://hub.tessera")
+        let channel = Endpoint::from_static("http://peer.tessera")
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(REQUEST_TIMEOUT)
             .http2_keep_alive_interval(Duration::from_secs(20))
             .keep_alive_timeout(Duration::from_secs(10))
             .connect_with_connector(connector)
             .await
-            .map_err(|failure| Error::Network(format!("the hub at {address} is not reachable: {}", describe(&failure))))?;
+            .map_err(|failure| Error::Network(format!("{address} is not reachable: {}", describe(&failure))))?;
         let grpc = Grpc::new(channel).max_decoding_message_size(MAX_MESSAGE).max_encoding_message_size(MAX_MESSAGE);
         Ok(Self { grpc })
     }
 
-    pub async fn enroll(&mut self, token: &[u8], name: &str) -> Result<()> {
-        self.grpc
-            .enroll(pb::EnrollRequest { token: token.to_vec(), name: name.to_owned() })
+    pub async fn enroll(&mut self, token: &[u8], name: &str, kind: DeviceKind) -> Result<(Header, Vec<Vec<u8>>)> {
+        let kind = match kind {
+            DeviceKind::Desktop => "desktop",
+            DeviceKind::Mobile => "mobile",
+        };
+        let reply = self
+            .grpc
+            .enroll(pb::EnrollRequest { token: token.to_vec(), name: name.to_owned(), kind: kind.to_owned() })
             .await
-            .map_err(error)?;
-        Ok(())
-    }
-
-    pub async fn notify(&mut self, push: &str) -> Result<()> {
-        self.grpc.notify(pb::NotifyRequest { push_token: push.to_owned() }).await.map_err(error)?;
-        Ok(())
+            .map_err(error)?
+            .into_inner();
+        let header = convert::header_from(&reply.header.ok_or(Error::Corrupt)?)?;
+        Ok((header, reply.statements))
     }
 
     pub async fn relay(&mut self, code: &str, sender: &str) -> Result<()> {
@@ -98,32 +101,26 @@ fn describe(failure: &dyn std::error::Error) -> String {
     text
 }
 
-impl Remote for HubClient {
-    async fn pull(&mut self, since: u64) -> Result<Pull> {
+impl Remote for PeerClient {
+    async fn hello(&mut self, hello: Hello) -> Result<Welcome> {
+        let reply = self.grpc.hello(convert::hello_to(&hello)).await.map_err(error)?;
+        convert::welcome_from(reply.into_inner())
+    }
+
+    async fn statements(&mut self, header: Option<Header>, statements: Vec<Vec<u8>>) -> Result<()> {
+        self.grpc.statements(pb::StatementList { statements, header: header.as_ref().map(convert::header_to) }).await.map_err(error)?;
+        Ok(())
+    }
+
+    async fn pull(&mut self, since: u64) -> Result<Page> {
         let reply = self.grpc.pull(pb::PullRequest { since }).await.map_err(error)?;
-        convert::pull_from(reply.into_inner())
+        convert::page_from(reply.into_inner())
     }
 
-    async fn init(&mut self, header: Header) -> Result<()> {
-        self.grpc.init(convert::header_to(&header)).await.map_err(error)?;
-        Ok(())
-    }
-
-    async fn push(&mut self, epoch: u32, records: Vec<Record>) -> Result<Vec<Outcome>> {
-        let request = pb::PushRequest { epoch, records: records.iter().map(convert::record_to).collect() };
+    async fn push(&mut self, log: Id, page: Page) -> Result<Applied> {
+        let request = pb::PushRequest { log: log.as_bytes().to_vec(), page: Some(convert::page_to(&page)) };
         let reply = self.grpc.push(request).await.map_err(error)?;
-        reply.into_inner().outcomes.into_iter().map(convert::outcome_from).collect()
-    }
-
-    async fn put_blob(&mut self, blob: Blob) -> Result<()> {
-        self.grpc.put_blob(tokio_stream::iter(convert::chunks(&blob))).await.map_err(error)?;
-        Ok(())
-    }
-
-    async fn drop_blobs(&mut self, ids: Vec<Id>) -> Result<()> {
-        let request = pb::BlobIds { ids: ids.iter().map(|id| id.as_bytes().to_vec()).collect() };
-        self.grpc.drop_blobs(request).await.map_err(error)?;
-        Ok(())
+        Ok(convert::applied_from(reply.into_inner()))
     }
 
     async fn blob(&mut self, id: Id) -> Result<Option<Blob>> {
@@ -144,24 +141,13 @@ impl Remote for HubClient {
         Err(Error::Network("the file download ended early".into()))
     }
 
-    async fn rekey(&mut self, rekey: Rekey) -> Result<RekeyOutcome> {
-        use pb::rekey_part::Part;
-        let mut parts = vec![pb::RekeyPart {
-            part: Some(Part::Start(pb::RekeyStart { base: rekey.base, header: Some(convert::header_to(&rekey.header)) })),
-        }];
-        parts.extend(rekey.records.iter().map(|record| pb::RekeyPart { part: Some(Part::Record(convert::record_to(record))) }));
-        for blob in &rekey.blobs {
-            parts.extend(convert::chunks(blob).into_iter().map(|chunk| pb::RekeyPart { part: Some(Part::Blob(chunk)) }));
-        }
-        let reply = self.grpc.rekey(tokio_stream::iter(parts)).await.map_err(error)?.into_inner();
-        if reply.behind {
-            return Ok(RekeyOutcome::Behind);
-        }
-        let revs = reply
-            .revs
-            .into_iter()
-            .map(|revision| Ok((convert::id(&revision.id)?, revision.rev)))
-            .collect::<Result<_>>()?;
-        Ok(RekeyOutcome::Done { seq: reply.seq, revs })
+    async fn put_blob(&mut self, blob: Blob) -> Result<()> {
+        self.grpc.put_blob(tokio_stream::iter(convert::chunks(&blob))).await.map_err(error)?;
+        Ok(())
+    }
+
+    async fn missing(&mut self) -> Result<Vec<Id>> {
+        let reply = self.grpc.missing(pb::Empty {}).await.map_err(error)?;
+        reply.into_inner().ids.iter().map(|id| convert::id(id)).collect()
     }
 }

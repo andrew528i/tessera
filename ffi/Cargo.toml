@@ -22,3 +22,6 @@ thiserror = "2.0"
 tokio = { version = "1.54", features = ["rt-multi-thread", "time"] }
 uniffi = { version = "0.33", features = ["cli"] }
 zeroize = "1.9"
+
+[dev-dependencies]
+tempfile = "3.27"

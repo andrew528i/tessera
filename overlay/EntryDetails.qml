@@ -17,7 +17,8 @@ ColumnLayout {
     property bool loading: false
     property bool ready: false
     property bool fieldsLoaded: false
-    readonly property color dangerColor: "#c94f5d"
+    property int maxFieldsHeight: 360
+    readonly property color dangerColor: palette.danger
     readonly property var kindLabels: ({ "login": "Login", "note": "Note", "card": "Card", "ssh": "SSH key" })
     spacing: 8
 
@@ -40,8 +41,18 @@ ColumnLayout {
         return fields.find(item => item.name === name) || null
     }
 
+    readonly property string primaryLabel: {
+        const item = primaryField()
+        return item ? item.label.toLowerCase() : ""
+    }
+
     function primaryField() {
         return fields.find(item => item.secret) || field("notes")
+    }
+
+    function scrollBy(pages) {
+        const limit = Math.max(0, fieldsFlick.contentHeight - fieldsFlick.height)
+        fieldsFlick.contentY = Math.max(0, Math.min(limit, fieldsFlick.contentY + pages * fieldsFlick.height * 0.8))
     }
 
     function copyField(item) {
@@ -68,7 +79,7 @@ ColumnLayout {
         if (loading || !totpCode || (expiresAt > 0 && Date.now() / 1000 >= expiresAt)) {
             return
         }
-        copyValue(totpCode, "TOTP copied for 15 seconds.", expiresAt, true)
+        copyValue(totpCode, "Code copied for 15 seconds.", expiresAt, true)
     }
 
     function updateRemaining() {
@@ -124,9 +135,11 @@ ColumnLayout {
         }
         OverlayButton {
             objectName: "detailsTitleCopyButton"
+            variant: "quiet"
+            Layout.rightMargin: 6
             Layout.preferredWidth: 32
-            Layout.preferredHeight: 26
-            fontSize: 12
+            Layout.preferredHeight: 28
+            fontSize: 13
             text: "⧉"
             enabled: !!details.entry.title
             onClicked: details.copyValue(details.entry.title, "Title copied for 15 seconds.")
@@ -138,106 +151,159 @@ ColumnLayout {
     Rectangle {
         visible: !details.fieldsLoaded || details.fields.length > 0 || details.attachments.length > 0
         Layout.fillWidth: true
-        Layout.preferredHeight: visible ? fieldsColumn.implicitHeight + 20 : 0
-        radius: 6
+        Layout.preferredHeight: visible ? Math.min(fieldsColumn.implicitHeight, details.maxFieldsHeight) : 0
+        radius: 10
         color: palette.base
         border.width: 1
         border.color: palette.mid
 
-        ColumnLayout {
-            id: fieldsColumn
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: 10
-            spacing: 8
-
-            Label {
-                visible: !details.fieldsLoaded
-                text: "Loading…"
-                color: palette.placeholderText
-                font.pixelSize: 11
+        Flickable {
+            id: fieldsFlick
+            anchors.fill: parent
+            contentHeight: fieldsColumn.implicitHeight
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            ScrollBar.vertical: ScrollBar {
+                policy: fieldsFlick.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                width: 4
+                contentItem: Rectangle { radius: 2; color: palette.mid }
             }
 
-            Repeater {
-                model: details.fieldsLoaded ? details.fields : []
+            ColumnLayout {
+                id: fieldsColumn
+                width: fieldsFlick.width
+                spacing: 0
 
-                RowLayout {
-                    id: row
-                    required property var modelData
-                    property bool shown: false
-                    objectName: "detailsField:" + modelData.name
-                    Layout.fillWidth: true
-                    spacing: 6
+                Label {
+                    visible: !details.fieldsLoaded
+                    Layout.margins: 12
+                    text: "Loading…"
+                    color: palette.placeholderText
+                    font.pixelSize: 11
+                }
 
-                    Label {
-                        text: row.modelData.label
-                        Layout.preferredWidth: 82
-                        Layout.alignment: Qt.AlignTop
-                        Layout.topMargin: 5
-                        elide: Text.ElideRight
-                        color: palette.placeholderText
-                        font.pixelSize: 11
-                    }
-                    Label {
-                        objectName: "detailsValue:" + row.modelData.name
+                Repeater {
+                    model: details.fieldsLoaded ? details.fields : []
+
+                    Item {
+                        id: row
+                        required property var modelData
+                        required property int index
+                        property bool shown: false
+                        objectName: "detailsField:" + modelData.name
                         Layout.fillWidth: true
-                        Layout.alignment: Qt.AlignTop
-                        Layout.topMargin: 5
-                        Layout.maximumHeight: row.modelData.multiline ? 120 : implicitHeight
-                        clip: true
-                        text: row.modelData.secret && !row.shown ? "••••••••••" : row.modelData.value
-                        textFormat: Text.PlainText
-                        wrapMode: row.modelData.multiline ? Text.WrapAnywhere : Text.NoWrap
-                        elide: row.modelData.multiline ? Text.ElideNone : Text.ElideRight
-                        color: palette.windowText
-                        font.family: row.modelData.secret || row.modelData.name.startsWith("ssh.") ? "monospace" : Qt.application.font.family
-                        font.pixelSize: 11
-                    }
-                    OverlayButton {
-                        objectName: "detailsShowButton:" + row.modelData.name
-                        visible: row.modelData.secret
-                        Layout.alignment: Qt.AlignTop
-                        Layout.preferredWidth: 58
-                        Layout.preferredHeight: 26
-                        fontSize: 9
-                        text: row.shown ? "Hide" : "Show"
-                        onClicked: row.shown = !row.shown
-                    }
-                    OverlayButton {
-                        objectName: "detailsCopyButton:" + row.modelData.name
-                        Layout.alignment: Qt.AlignTop
-                        Layout.preferredWidth: 32
-                        Layout.preferredHeight: 26
-                        fontSize: 12
-                        text: "⧉"
-                        onClicked: details.copyField(row.modelData)
-                        ToolTip.visible: hovered
-                        ToolTip.text: "Copy " + row.modelData.label.toLowerCase()
+                        implicitHeight: Math.max(40, line.implicitHeight + 14)
+
+                        Rectangle {
+                            visible: row.index > 0
+                            anchors.left: parent.left
+                            anchors.leftMargin: 12
+                            anchors.right: parent.right
+                            height: 1
+                            color: palette.mid
+                        }
+
+                        RowLayout {
+                            id: line
+                            anchors.left: parent.left
+                            anchors.leftMargin: 12
+                            anchors.right: parent.right
+                            anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 4
+
+                            Label {
+                                text: row.modelData.label
+                                Layout.preferredWidth: 96
+                                Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
+                                elide: Text.ElideRight
+                                color: palette.placeholderText
+                                font.pixelSize: 11
+                            }
+                            Label {
+                                objectName: "detailsValue:" + row.modelData.name
+                                Layout.fillWidth: true
+                                Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
+                                Layout.maximumHeight: implicitHeight
+                                clip: true
+                                text: row.modelData.secret && !row.shown ? "••••••••••" : row.modelData.value
+                                textFormat: Text.PlainText
+                                wrapMode: row.modelData.multiline ? Text.WrapAnywhere : Text.NoWrap
+                                elide: row.modelData.multiline ? Text.ElideNone : Text.ElideRight
+                                color: palette.windowText
+                                font.family: row.modelData.secret || row.modelData.name.startsWith("ssh.") ? "monospace" : Qt.application.font.family
+                                font.pixelSize: 12
+                            }
+                            OverlayButton {
+                                objectName: "detailsShowButton:" + row.modelData.name
+                                visible: row.modelData.secret
+                                variant: "quiet"
+                                Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
+                                Layout.preferredWidth: 52
+                                Layout.preferredHeight: 28
+                                fontSize: 11
+                                text: row.shown ? "Hide" : "Show"
+                                onClicked: row.shown = !row.shown
+                            }
+                            OverlayButton {
+                                objectName: "detailsCopyButton:" + row.modelData.name
+                                variant: "quiet"
+                                Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
+                                Layout.preferredWidth: 32
+                                Layout.preferredHeight: 28
+                                fontSize: 13
+                                text: "⧉"
+                                onClicked: details.copyField(row.modelData)
+                                ToolTip.visible: hovered
+                                ToolTip.text: "Copy " + row.modelData.label.toLowerCase()
+                            }
+                        }
                     }
                 }
-            }
 
-            Repeater {
-                model: details.fieldsLoaded ? details.attachments : []
+                Repeater {
+                    model: details.fieldsLoaded ? details.attachments : []
 
-                RowLayout {
-                    required property var modelData
-                    required property int index
-                    Layout.fillWidth: true
-                    Label {
-                        text: index === 0 ? "Files" : ""
-                        Layout.preferredWidth: 82
-                        color: palette.placeholderText
-                        font.pixelSize: 11
-                    }
-                    Label {
-                        objectName: "detailsFile:" + modelData.name
+                    Item {
+                        id: file
+                        required property var modelData
+                        required property int index
                         Layout.fillWidth: true
-                        text: modelData.name + "  ·  " + modelData.size
-                        elide: Text.ElideMiddle
-                        color: palette.windowText
-                        font.pixelSize: 11
+                        implicitHeight: 40
+
+                        Rectangle {
+                            visible: details.fields.length > 0 || file.index > 0
+                            anchors.left: parent.left
+                            anchors.leftMargin: 12
+                            anchors.right: parent.right
+                            height: 1
+                            color: palette.mid
+                        }
+
+                        RowLayout {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 12
+                            anchors.right: parent.right
+                            anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 4
+
+                            Label {
+                                text: file.index === 0 ? "Files" : ""
+                                Layout.preferredWidth: 96
+                                color: palette.placeholderText
+                                font.pixelSize: 11
+                            }
+                            Label {
+                                objectName: "detailsFile:" + file.modelData.name
+                                Layout.fillWidth: true
+                                text: file.modelData.name + "  ·  " + file.modelData.size
+                                elide: Text.ElideMiddle
+                                color: palette.windowText
+                                font.pixelSize: 12
+                            }
+                        }
                     }
                 }
             }
@@ -247,8 +313,8 @@ ColumnLayout {
     Rectangle {
         visible: !!details.entry.hasTotp
         Layout.fillWidth: true
-        Layout.preferredHeight: visible ? totpColumn.implicitHeight + 20 : 0
-        radius: 6
+        Layout.preferredHeight: visible ? totpColumn.implicitHeight + 24 : 0
+        radius: 10
         color: palette.base
         border.width: 1
         border.color: palette.mid
@@ -258,12 +324,14 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 10
-            spacing: 7
+            anchors.leftMargin: 12
+            anchors.rightMargin: 6
+            anchors.topMargin: 12
+            spacing: 8
 
             RowLayout {
                 Layout.fillWidth: true
-                Label { text: "TOTP"; color: palette.placeholderText; font.pixelSize: 10 }
+                Label { text: "One-time code"; color: palette.placeholderText; font.pixelSize: 11 }
                 Item { Layout.fillWidth: true }
                 Label {
                     text: details.loading ? "······" : details.totpCode
@@ -280,19 +348,21 @@ ColumnLayout {
                 }
                 OverlayButton {
                     objectName: "detailsTotpCopyButton"
+                    variant: "quiet"
                     Layout.preferredWidth: 32
-                    Layout.preferredHeight: 26
-                    fontSize: 12
+                    Layout.preferredHeight: 28
+                    fontSize: 13
                     text: "⧉"
                     enabled: !details.loading && details.totpCode.length > 0
                     onClicked: details.copyTotp()
                     ToolTip.visible: hovered
-                    ToolTip.text: "Copy TOTP"
+                    ToolTip.text: "Copy code"
                 }
             }
 
             Rectangle {
                 Layout.fillWidth: true
+                Layout.rightMargin: 6
                 Layout.preferredHeight: 3
                 radius: 2
                 color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.16)
@@ -314,7 +384,9 @@ ColumnLayout {
 
         Label {
             Layout.fillWidth: true
-            text: "Move this entry to the trash? It stays there for 30 days."
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            text: "Move this entry to the trash? It stays there for 30 days. Enter deletes, Esc keeps it."
             wrapMode: Text.WordWrap
             color: palette.windowText
             font.pixelSize: 11

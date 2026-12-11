@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, Transaction, TransactionBehavior};
@@ -10,12 +10,15 @@ use crate::error::{Error, Result, invalid};
 use crate::id::Id;
 use crate::item::{Attachment, Item, Kind, field, is_known_field};
 use crate::keys::{Header, Keys};
-use crate::protocol::MAX_ATTACHMENT;
-use crate::replica::{self, BlobRow, Row};
+use crate::members::{Claim, Members, resign, sign_vault};
+use crate::protocol::{MAX_ATTACHMENT, Version};
+use crate::replica::{self, BlobRow, LIVE_BLOBS, Row};
 use crate::totp::Totp;
+use crate::vector::Vector;
 
 pub const TRASH_MILLIS: u64 = 30 * 24 * 60 * 60 * 1000;
 pub const MAX_GROUP_NAME: usize = 64;
+const LOCKED_ENTRY: &str = "this entry also holds changes made under another master password, recover them first";
 
 #[derive(Clone, Debug, PartialEq, Eq, Zeroize, ZeroizeOnDrop)]
 pub struct Change {
@@ -50,7 +53,55 @@ pub struct Vault {
     path: PathBuf,
     pub(crate) keys: Keys,
     cache: BTreeMap<Id, Item>,
+    split: BTreeSet<Id>,
+    foreign: BTreeSet<Id>,
+    newest: Option<Stamp>,
     seen: Option<i64>,
+}
+
+struct Merged {
+    item: Option<Item>,
+    readable: Vec<Row>,
+    unreadable: Vec<Row>,
+}
+
+fn merge_rows(keys: &Keys, rows: Vec<Row>) -> Merged {
+    let mut merged = Merged { item: None, readable: Vec::new(), unreadable: Vec::new() };
+    for row in rows {
+        let Ok(opened) = keys.open_item(row.id, row.epoch, &row.blob) else {
+            merged.unreadable.push(row);
+            continue;
+        };
+        let joined = match merged.item.take() {
+            None => Ok(opened),
+            Some(mut item) => {
+                let previous = item.clone();
+                item.merge(&opened).map(|_| item).map_err(|_| previous)
+            }
+        };
+        match joined {
+            Ok(item) => {
+                merged.item = Some(item);
+                merged.readable.push(row);
+            }
+            Err(previous) => {
+                merged.item = Some(previous);
+                merged.unreadable.push(row);
+            }
+        }
+    }
+    merged
+}
+
+fn newest(item: &Item) -> Option<Stamp> {
+    item.fields
+        .values()
+        .map(|field| field.stamp)
+        .chain(item.attachments.values().map(|attachment| attachment.stamp))
+        .chain(item.history.iter().map(|version| version.stamp))
+        .chain(item.purged)
+        .chain([item.created])
+        .max()
 }
 
 impl Vault {
@@ -85,7 +136,16 @@ impl Vault {
     }
 
     fn with(db: Connection, path: &Path, keys: Keys) -> Result<Self> {
-        let mut vault = Self { db, path: path.to_owned(), keys, cache: BTreeMap::new(), seen: None };
+        let mut vault = Self {
+            db,
+            path: path.to_owned(),
+            keys,
+            cache: BTreeMap::new(),
+            split: BTreeSet::new(),
+            foreign: BTreeSet::new(),
+            newest: None,
+            seen: None,
+        };
         vault.refresh()?;
         Ok(vault)
     }
@@ -108,15 +168,33 @@ impl Vault {
             return Ok(());
         }
         let header = self.header()?;
-        if header.epoch > self.keys.epoch() {
+        let rival = self.keys.can_sign() && header.signer.as_deref() != self.keys.signer_public();
+        if header.epoch > self.keys.epoch() || (header.epoch == self.keys.epoch() && rival) {
             return Err(Error::Rekeyed);
         }
-        self.apply_fetched()?;
-        let mut cache = BTreeMap::new();
-        for row in replica::rows(&self.db, false)? {
-            cache.insert(row.id, self.keys.open_item(row.id, row.epoch, &row.blob)?);
+        let mut groups: BTreeMap<Id, Vec<Row>> = BTreeMap::new();
+        for row in replica::all_rows(&self.db)? {
+            groups.entry(row.id).or_default().push(row);
         }
+        let mut cache = BTreeMap::new();
+        let mut split = BTreeSet::new();
+        let mut foreign = BTreeSet::new();
+        for (id, rows) in groups {
+            let merged = merge_rows(&self.keys, rows);
+            if merged.readable.len() > 1 {
+                split.insert(id);
+            }
+            if !merged.unreadable.is_empty() {
+                foreign.insert(id);
+            }
+            if let Some(item) = merged.item {
+                cache.insert(id, item);
+            }
+        }
+        self.newest = cache.values().filter_map(newest).max();
         self.cache = cache;
+        self.split = split;
+        self.foreign = foreign;
         self.seen = Some(version);
         Ok(())
     }
@@ -363,8 +441,256 @@ impl Vault {
             Some(BlobRow { data: Some(data), epoch, deleted: false, .. }) => {
                 self.keys.open_attachment(attachment, epoch, &data)
             }
-            _ => Err(invalid("the file is not downloaded yet, sync this device at home")),
+            _ => Err(invalid("the file is not downloaded yet, sync this device with another one")),
         }
+    }
+
+    pub fn needs_recovery(&mut self) -> Result<bool> {
+        self.refresh()?;
+        Ok(!self.foreign.is_empty() && !replica::orphans(&self.db)?.is_empty())
+    }
+
+    pub fn settle(&mut self) -> Result<usize> {
+        self.refresh()?;
+        let split: Vec<Id> = self.split.iter().copied().collect();
+        if split.is_empty() {
+            return Ok(0);
+        }
+        let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut settled = 0;
+        for id in split {
+            let merged = merge_rows(&self.keys, replica::siblings(&tx, id)?);
+            let Some(item) = merged.item.filter(|_| merged.readable.len() > 1) else {
+                continue;
+            };
+            let vector = Vector::joined(merged.readable.iter().map(|row| &row.vector));
+            if merged.unreadable.iter().any(|row| vector.covers(&row.vector)) {
+                continue;
+            }
+            let blob = self.keys.seal_item(&item)?;
+            if replica::store_version(&tx, &Version { id, vector, epoch: self.keys.epoch(), blob }, None)? {
+                settled += 1;
+            }
+        }
+        tx.commit()?;
+        self.invalidate();
+        Ok(settled)
+    }
+
+    pub fn tidy(&mut self) -> Result<()> {
+        self.settle()?;
+        self.reclaim()?;
+        self.purge_expired(now_millis())?;
+        self.merge_duplicate_groups()
+    }
+
+    fn merge_duplicate_groups(&mut self) -> Result<()> {
+        self.refresh()?;
+        let mut winners: BTreeMap<String, Id> = BTreeMap::new();
+        let mut moves: BTreeMap<Id, Id> = BTreeMap::new();
+        for group in live_groups(&self.cache) {
+            let name = group.value(field::TITLE).unwrap_or_default().trim().to_lowercase();
+            match winners.get(&name) {
+                Some(winner) => {
+                    moves.insert(group.id, *winner);
+                }
+                None => {
+                    winners.insert(name, group.id);
+                }
+            }
+        }
+        if moves.is_empty() {
+            return Ok(());
+        }
+        let members: Vec<(Id, Id)> = self
+            .cache
+            .values()
+            .filter(|item| item.kind != Kind::Group && !item.is_purged())
+            .filter_map(|item| item.group().and_then(|group| moves.get(&group)).map(|winner| (item.id, *winner)))
+            .collect();
+        self.write(|batch| {
+            for (member, winner) in &members {
+                let mut item = batch.load(*member)?;
+                item.set(field::GROUP, Some(winner.to_string()), false, batch.stamp);
+                batch.save(item)?;
+            }
+            for loser in moves.keys() {
+                let group = batch.load(*loser)?;
+                batch.purge(group)?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn members(&self) -> Result<Members> {
+        Ok(Members::compute(Some(&self.header()?), &replica::statements(&self.db)?))
+    }
+
+    fn reclaim(&mut self) -> Result<()> {
+        if !self.keys.can_sign() {
+            return Ok(());
+        }
+        let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let header = replica::header(&tx)?.ok_or(Error::Corrupt)?;
+        if header.epoch != self.keys.epoch() {
+            return Err(Error::Rekeyed);
+        }
+        let outdated: Vec<Vec<u8>> =
+            replica::authored(&tx)?.into_iter().filter(|statement| crate::members::read(statement, &header).is_none()).collect();
+        if outdated.is_empty() {
+            return Ok(());
+        }
+        let current: Vec<(Claim, u64)> = replica::statements(&tx)?
+            .iter()
+            .filter_map(|statement| crate::members::read(statement, &header))
+            .map(|read| (read.claim, read.at))
+            .collect();
+        for statement in &outdated {
+            replica::forget_authored(&tx, statement)?;
+            let Some((claim, at)) = crate::members::claim_of(statement) else {
+                continue;
+            };
+            if !current.contains(&(claim.clone(), at)) {
+                let signed = sign_vault(claim, at, &header, &self.keys)?;
+                replica::add_statement(&tx, &signed)?;
+                replica::author(&tx, &signed)?;
+            }
+        }
+        replica::collect_statements(&tx)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn sign_claim(&self, claim: Claim) -> Result<Vec<u8>> {
+        sign_vault(claim, now_millis(), &self.header()?, &self.keys)
+    }
+
+    pub fn add_statements(&mut self, statements: &[Vec<u8>]) -> Result<()> {
+        let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let header = replica::header(&tx)?.ok_or(Error::Corrupt)?;
+        for statement in statements {
+            if crate::members::read(statement, &header).is_none() {
+                return Err(invalid("the statement is not valid for this vault"));
+            }
+            replica::add_statement(&tx, statement)?;
+            replica::author(&tx, statement)?;
+        }
+        replica::collect_statements(&tx)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn upgrade_header(&mut self, password: &[u8], devices: &[Claim]) -> Result<bool> {
+        let header = self.header()?;
+        if !header.is_legacy() {
+            return Ok(false);
+        }
+        let (upgraded, keys) = header.upgrade(&self.keys, password)?;
+        let at = now_millis();
+        let statements = devices.iter().map(|claim| sign_vault(claim.clone(), at, &upgraded, &keys)).collect::<Result<Vec<_>>>()?;
+        let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if replica::header(&tx)?.as_ref() != Some(&header) {
+            return Err(Error::Rekeyed);
+        }
+        replica::set_header(&tx, &upgraded)?;
+        for statement in &statements {
+            replica::add_statement(&tx, statement)?;
+        }
+        replica::collect_statements(&tx)?;
+        tx.commit()?;
+        self.keys = keys;
+        self.invalidate();
+        Ok(true)
+    }
+
+    pub fn change_password(&mut self, password: &[u8], kdf: KdfParams) -> Result<()> {
+        self.refresh()?;
+        let old = self.header()?;
+        let (header, keys) = old.rekey(&self.keys, password, kdf)?;
+        let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if replica::header(&tx)?.as_ref() != Some(&old) {
+            return Err(Error::Rekeyed);
+        }
+        let ids: BTreeSet<Id> = replica::all_rows(&tx)?.into_iter().map(|row| row.id).collect();
+        for id in ids {
+            let rows = replica::siblings(&tx, id)?;
+            let merged = merge_rows(&self.keys, rows.clone());
+            let Some(item) = merged.item else {
+                continue;
+            };
+            let vector = replica::stamp_vector(&tx, Vector::joined(merged.readable.iter().map(|row| &row.vector)), &rows)?;
+            if merged.unreadable.iter().any(|row| vector.covers(&row.vector)) {
+                continue;
+            }
+            replica::store_version(&tx, &Version { id, vector, epoch: keys.epoch(), blob: keys.seal_item(&item)? }, None)?;
+        }
+        for blob in replica::blobs(&tx, LIVE_BLOBS)? {
+            let plain = self.keys.open_attachment(blob.id, blob.epoch, blob.data.as_deref().ok_or(Error::Corrupt)?)?;
+            replica::put_blob(&tx, blob.id, keys.epoch(), keys.seal_attachment(blob.id, &plain)?)?;
+        }
+        if !old.is_legacy() {
+            for statement in resign(&replica::statements(&tx)?, &old, &header, &keys)? {
+                replica::add_statement(&tx, &statement)?;
+            }
+        }
+        replica::set_header(&tx, &header)?;
+        replica::collect_statements(&tx)?;
+        tx.commit()?;
+        self.keys = keys;
+        self.invalidate();
+        self.refresh()
+    }
+
+    pub fn recover(&mut self, password: &[u8]) -> Result<usize> {
+        self.refresh()?;
+        let orphans: Vec<(Header, Keys)> = replica::orphans(&self.db)?
+            .into_iter()
+            .filter_map(|orphan| orphan.unlock(password).ok().map(|keys| (orphan, keys)))
+            .collect();
+        if orphans.is_empty() {
+            return Err(Error::WrongPassword);
+        }
+        let foreign: Vec<Id> = self.foreign.iter().copied().collect();
+        let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut recovered = 0;
+        for id in foreign {
+            let rows = replica::siblings(&tx, id)?;
+            let mut merged = merge_rows(&self.keys, rows.clone());
+            let mut vectors: Vec<Vector> = merged.readable.iter().map(|row| row.vector.clone()).collect();
+            let mut still = Vec::new();
+            for row in merged.unreadable.drain(..) {
+                let Some(opened) = orphans.iter().find_map(|(_, keys)| keys.open_item(row.id, row.epoch, &row.blob).ok()) else {
+                    still.push(row);
+                    continue;
+                };
+                let joined = match merged.item.clone() {
+                    None => Some(opened),
+                    Some(mut item) => item.merge(&opened).ok().map(|_| item),
+                };
+                match joined {
+                    Some(item) => {
+                        merged.item = Some(item);
+                        vectors.push(row.vector);
+                    }
+                    None => still.push(row),
+                }
+            }
+            let Some(item) = merged.item else {
+                continue;
+            };
+            let vector = replica::stamp_vector(&tx, Vector::joined(&vectors), &rows)?;
+            if still.iter().any(|row| vector.covers(&row.vector)) {
+                continue;
+            }
+            replica::store_version(&tx, &Version { id, vector, epoch: self.keys.epoch(), blob: self.keys.seal_item(&item)? }, None)?;
+            recovered += 1;
+        }
+        for (orphan, _) in &orphans {
+            replica::forget_orphan(&tx, orphan)?;
+        }
+        tx.commit()?;
+        self.invalidate();
+        Ok(recovered)
     }
 
     fn group_name(&mut self, name: &str, except: Option<Id>) -> Result<String> {
@@ -395,6 +721,9 @@ impl Vault {
         if header.epoch > self.keys.epoch() {
             return Err(Error::Rekeyed);
         }
+        if let Some(newest) = self.newest {
+            replica::observe(&tx, newest)?;
+        }
         let stamp = replica::tick(&tx, now_millis())?;
         let (result, saved) = {
             let mut batch = Batch { tx, keys: &self.keys, stamp, saved: BTreeMap::new() };
@@ -421,8 +750,7 @@ impl Batch<'_> {
         if let Some(item) = self.saved.get(&id) {
             return Ok(item.clone());
         }
-        let row = replica::load(&self.tx, id)?.ok_or(Error::NotFound)?;
-        let item = self.keys.open_item(id, row.epoch, &row.blob)?;
+        let item = merge_rows(self.keys, replica::siblings(&self.tx, id)?).item.ok_or(Error::NotFound)?;
         if item.is_purged() {
             return Err(Error::NotFound);
         }
@@ -450,9 +778,14 @@ impl Batch<'_> {
     }
 
     pub fn save(&mut self, item: Item) -> Result<()> {
-        let rev = replica::load(&self.tx, item.id)?.map_or(0, |row| row.rev);
+        let rows = replica::siblings(&self.tx, item.id)?;
+        let merged = merge_rows(self.keys, rows.clone());
+        let vector = replica::stamp_vector(&self.tx, Vector::joined(merged.readable.iter().map(|row| &row.vector)), &rows)?;
+        if merged.unreadable.iter().any(|row| vector.covers(&row.vector)) {
+            return Err(invalid(LOCKED_ENTRY));
+        }
         let blob = self.keys.seal_item(&item)?;
-        replica::store(&self.tx, &Row { id: item.id, rev, epoch: self.keys.epoch(), blob, dirty: true })?;
+        replica::store_version(&self.tx, &Version { id: item.id, vector, epoch: self.keys.epoch(), blob }, None)?;
         self.saved.insert(item.id, item);
         Ok(())
     }
@@ -468,15 +801,12 @@ impl Batch<'_> {
 
     fn put_blob(&mut self, id: Id, data: &[u8]) -> Result<()> {
         let sealed = self.keys.seal_attachment(id, data)?;
-        replica::store_blob(
-            &self.tx,
-            &BlobRow { id, epoch: self.keys.epoch(), data: Some(sealed), dirty: true, deleted: false },
-        )
+        replica::put_blob(&self.tx, id, self.keys.epoch(), sealed)
     }
 
     pub fn drop_blob(&mut self, id: Id) -> Result<()> {
         let epoch = replica::load_blob(&self.tx, id)?.map_or(self.keys.epoch(), |row| row.epoch);
-        replica::store_blob(&self.tx, &BlobRow { id, epoch, data: None, dirty: true, deleted: true })
+        replica::drop_blob(&self.tx, id, epoch)
     }
 }
 
@@ -513,5 +843,44 @@ fn apply(item: &mut Item, changes: &[Change], stamp: Stamp) {
     for change in changes {
         let protected = change.protected || crate::item::is_secret_field(&change.name);
         item.set(&change.name, change.value.clone(), protected, stamp);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::crypto::test_kdf;
+    use crate::keys::legacy_header;
+    use crate::members::DeviceKind;
+
+    #[test]
+    fn a_legacy_vault_gets_a_signing_key_without_cutting_off_open_sessions() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let (header, keys) = legacy_header(b"password", test_kdf());
+        let db = replica::open(&path).unwrap();
+        replica::set_header(&db, &header).unwrap();
+        drop(db);
+        let mut old_session = Vault::with_keys(&path, keys.clone()).unwrap();
+        let id = old_session.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail")]).unwrap();
+        assert!(old_session.sign_claim(Claim::Remove { fingerprint: "a".repeat(43) }).is_err());
+
+        let mut unlocked = Vault::unlock(&path, b"password").unwrap();
+        let device = Claim::Add { fingerprint: "b".repeat(43), name: "Pixel".into(), kind: DeviceKind::Mobile };
+        assert!(unlocked.upgrade_header(b"password", std::slice::from_ref(&device)).unwrap());
+        assert!(!unlocked.upgrade_header(b"password", &[device]).unwrap());
+        assert!(unlocked.members().unwrap().contains(&"b".repeat(43)));
+
+        old_session.invalidate();
+        assert_eq!(old_session.item(id).unwrap().value(field::TITLE), Some("Mail"), "the same keys still read everything");
+        let biometric = Vault::with_keys(&path, Keys::from_secret(&keys.to_secret()).unwrap()).unwrap();
+        assert!(!biometric.keys().can_sign());
+        assert!(unlocked.sign_claim(Claim::Remove { fingerprint: "c".repeat(43) }).is_ok());
+
+        let rival = Vault::unlock(&path, b"password").unwrap();
+        unlocked.change_password(b"another password", test_kdf()).unwrap();
+        let mut stale = rival;
+        stale.invalidate();
+        assert!(matches!(stale.items().map(drop), Err(Error::Rekeyed)));
     }
 }

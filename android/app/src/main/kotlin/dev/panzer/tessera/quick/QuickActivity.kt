@@ -3,6 +3,7 @@ package dev.panzer.tessera.quick
 import android.content.Context
 import android.content.Intent
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,14 +40,15 @@ import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.MainActivity
 import dev.panzer.tessera.ui.SheetActivity
-import dev.panzer.tessera.ui.TOTP
 import dev.panzer.tessera.ui.components.Avatar
 import dev.panzer.tessera.ui.components.Countdown
 import dev.panzer.tessera.ui.components.EntryChoice
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.TesseraTextField
-import dev.panzer.tessera.ui.kindFields
+import dev.panzer.tessera.ui.quickFields
+import dev.panzer.tessera.ui.spacedCode
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.delay
@@ -53,6 +57,8 @@ import uniffi.tessera.ItemDetails
 
 class QuickActivity : SheetActivity() {
     override val heading: String = "Tessera"
+
+    override val showsVault: Boolean = true
 
     private var chosen by mutableStateOf<String?>(null)
     private var copied by mutableStateOf<String?>(null)
@@ -64,6 +70,10 @@ class QuickActivity : SheetActivity() {
     @Composable
     override fun Content() {
         val id = chosen
+        BackHandler(enabled = id != null) {
+            copied = null
+            chosen = null
+        }
         Column(Modifier.heightIn(max = 600.dp)) {
             if (id == null) Finder() else Details(id)
             copied?.let {
@@ -89,9 +99,24 @@ class QuickActivity : SheetActivity() {
             { query = it },
             "Search",
             modifier = Modifier.padding(horizontal = 20.dp),
+            imeAction = ImeAction.Search,
+            onDone = {
+                found.firstOrNull()?.let {
+                    copied = null
+                    chosen = it.id
+                }
+            },
             tag = "quickSearch",
             focusRequester = focus,
         )
+        if (found.isEmpty()) {
+            Text(
+                if (entries.isEmpty()) "Nothing in the vault yet" else "Nothing matches",
+                color = Palette.muted,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp).testTag("quickEmpty"),
+            )
+        }
         LazyColumn(Modifier.padding(top = 8.dp)) {
             items(found, key = { it.id }) { entry ->
                 EntryChoice(entry, tag = "quick:${entry.title}") {
@@ -135,7 +160,11 @@ class QuickActivity : SheetActivity() {
             }, tag = "quickBack")
             Avatar(details.entry.title, size = 38.dp, website = details.entry.urls.firstOrNull())
             Spacer(Modifier.width(12.dp))
-            Text(details.entry.title, style = MaterialTheme.typography.titleLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(details.entry.title, style = MaterialTheme.typography.titleLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            IconAction(Icons.AutoMirrored.Rounded.OpenInNew, "Open in Tessera", {
+                startActivity(Intent(this@QuickActivity, MainActivity::class.java).putExtra(MainActivity.OPEN_ITEM, id))
+                finish()
+            }, tint = Palette.accent, tag = "quickOpen")
         }
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val values = details.fields.associate { it.name to it.value }
@@ -148,9 +177,9 @@ class QuickActivity : SheetActivity() {
                 }
             }
             code?.let { current ->
-                QuickRow("One-time code", current.code.chunked(3).joinToString(" "), true, "quickCode", trailing = {
+                QuickRow("One-time code", spacedCode(current.code), true, "quickCode", trailing = {
                     Countdown(current.remaining.toLong(), current.period.toLong())
-                }) { copy("Code", current.code, true) }
+                }) { copy("One-time code", current.code, true) }
             }
         }
     }
@@ -170,13 +199,11 @@ class QuickActivity : SheetActivity() {
                 )
             }
             trailing?.invoke()
-            IconAction(Icons.Rounded.ContentCopy, "Copy $label", onCopy, tint = Palette.muted, tag = tag)
+            IconAction(Icons.Rounded.ContentCopy, "Copy $label", onCopy, tint = Palette.accent, tag = tag)
         }
     }
 
     companion object {
-        private fun quickFields(kind: uniffi.tessera.Kind) = kindFields.getValue(kind).filter { !it.multiline && it.name != TOTP }
-
         fun intent(context: Context): Intent = Intent(context, QuickActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     }

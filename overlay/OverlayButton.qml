@@ -5,7 +5,7 @@ Button {
     id: control
     property string variant: "normal"
     property int fontSize: 11
-    readonly property color dangerColor: "#c94f5d"
+    readonly property color dangerColor: palette.danger
     readonly property bool primary: variant === "primary"
     readonly property bool danger: variant === "danger"
     readonly property bool quiet: variant === "quiet"
@@ -15,6 +15,7 @@ Button {
     padding: 8
     focusPolicy: Qt.NoFocus
     hoverEnabled: true
+    ToolTip.delay: 500
 
     TesseraPalette { id: palette }
 

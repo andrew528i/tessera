@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Notifications
@@ -58,6 +59,7 @@ import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.CodeNotifications
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.SmsReceiver
+import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
@@ -72,10 +74,12 @@ class Grants(private val activity: FragmentActivity) {
     val telephony: Boolean = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
 
     fun chooseAutofill() {
+        TesseraApplication.of(activity).expectingReturn = true
         activity.startActivity(Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${activity.packageName}")))
     }
 
     fun appInfo() {
+        TesseraApplication.of(activity).expectingReturn = true
         activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}")))
     }
 }
@@ -142,7 +146,10 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
             .testTag("setup"),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Set up Tessera", style = MaterialTheme.typography.headlineMedium, color = Palette.text)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, "Back", finish, tag = "setupBack")
+            Text("Set up Tessera", style = MaterialTheme.typography.headlineMedium, color = Palette.text)
+        }
         Text(
             "A few switches let Tessera fill things in for you. You can change any of them later in Settings.",
             style = MaterialTheme.typography.bodyMedium,

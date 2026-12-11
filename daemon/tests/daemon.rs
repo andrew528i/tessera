@@ -10,6 +10,7 @@ use tessera_api::{
     Revealed, SmsCode, Status, Style, SyncReport,
 };
 use tessera_core::Kind;
+use tessera_core::members::DeviceKind;
 use tessera_core::item::field;
 use zeroize::Zeroizing;
 
@@ -21,7 +22,7 @@ struct Daemon {
 }
 
 impl Daemon {
-    fn start(hub: Option<u16>) -> Self {
+    fn start(listen: Option<u16>) -> Self {
         let dir = TempDir::new().unwrap();
         let socket = dir.path().join("tessera.sock");
         let agent = dir.path().join("agent.sock");
@@ -37,7 +38,7 @@ impl Daemon {
             .arg(unsafe { libc::getuid() }.to_string())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit());
-        if let Some(port) = hub {
+        if let Some(port) = listen {
             command.arg("--listen").arg(format!("127.0.0.1:{port}")).arg("--advertise").arg("127.0.0.1");
         }
         let child = command.spawn().unwrap();
@@ -81,15 +82,28 @@ fn titles(client: &mut Client) -> Vec<String> {
     client.call::<Vec<Entry>>(&Request::List).unwrap().into_iter().map(|entry| entry.title).collect()
 }
 
+fn wait_for(client: &mut Client, expected: &[&str]) {
+    let started = Instant::now();
+    loop {
+        client.call::<SyncReport>(&Request::Sync).unwrap();
+        if titles(client) == expected {
+            return;
+        }
+        assert!(started.elapsed() < Duration::from_secs(15), "{:?} never became {expected:?}", titles(client));
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
 #[test]
-fn a_hub_and_a_paired_laptop_work_end_to_end() {
-    let hub = Daemon::start(Some(free_port()));
-    let mut desk = hub.client();
+fn desktops_form_a_mesh_that_survives_the_device_that_started_it() {
+    let founder = Daemon::start(Some(free_port()));
+    let mut desk = founder.client();
     let status: Status = desk.call(&Request::Status).unwrap();
-    assert!(status.hub && !status.vault && !status.unlocked);
+    assert!(!status.vault && !status.unlocked && status.listening.is_some());
     assert_eq!(unlock(&mut desk, "whatever").unwrap_err().code, ErrorCode::NoVault);
     assert_eq!(desk.call::<()>(&Request::Init { password: secret("short") }).unwrap_err().code, ErrorCode::Invalid);
     desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    assert_eq!(desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap_err().code, ErrorCode::Invalid);
 
     let created: Created = desk
         .call(&Request::Create {
@@ -114,74 +128,99 @@ fn a_hub_and_a_paired_laptop_work_end_to_end() {
     let generated: Generated = desk.call(&Request::Generate { style: Style::Strong }).unwrap();
     assert_eq!(generated.password.len(), 20);
 
-    let mut stranger = hub.client();
+    let mut stranger = founder.client();
     assert_eq!(stranger.call::<Vec<Entry>>(&Request::List).unwrap_err().code, ErrorCode::Locked);
     assert_eq!(unlock(&mut stranger, "wrong password").unwrap_err().code, ErrorCode::WrongPassword);
+    assert_eq!(stranger.call::<InviteView>(&Request::Invite { name: None }).unwrap_err().code, ErrorCode::Locked);
 
-    let invite: InviteView = desk.call(&Request::Invite { name: Some("MacBook, work".into()) }).unwrap();
-    let laptop = Daemon::start(None);
+    let invite: InviteView = {
+        let mut session = founder.client();
+        unlock(&mut session, "correct horse battery").unwrap();
+        session.call(&Request::Invite { name: Some("MacBook, work".into()) }).unwrap()
+    };
+    let laptop = Daemon::start(Some(free_port()));
     let mut mbp = laptop.client();
     mbp.call::<()>(&Request::Pair { link: invite.link.clone(), name: "mbp".into() }).unwrap();
-    assert_eq!(
-        mbp.call::<()>(&Request::Pair { link: invite.link.clone(), name: "mbp".into() }).unwrap_err().code,
-        ErrorCode::Invalid
-    );
+    assert_eq!(mbp.call::<()>(&Request::Pair { link: invite.link.clone(), name: "mbp".into() }).unwrap_err().code, ErrorCode::Invalid);
     let status: Status = mbp.call(&Request::Status).unwrap();
-    assert!(status.paired && status.vault && !status.hub);
+    assert!(status.vault && status.devices >= 2);
     unlock(&mut mbp, "correct horse battery").unwrap();
-    assert_eq!(titles(&mut mbp), ["Mail"], "unlocking syncs first");
-    let report: SyncReport = mbp.call(&Request::Sync).unwrap();
-    assert_eq!(report, SyncReport::default());
+    wait_for(&mut mbp, &["Mail"]);
     let devices: Vec<DeviceView> = desk.call(&Request::Devices).unwrap();
-    assert_eq!(devices.iter().map(|device| device.name.as_str()).collect::<Vec<_>>(), ["MacBook, work"]);
-    desk.call::<()>(&Request::RenameDevice { id: devices[0].id, name: "MacBook".into() }).unwrap();
-    let devices: Vec<DeviceView> = desk.call(&Request::Devices).unwrap();
-    assert_eq!(devices[0].name, "MacBook");
+    assert_eq!(devices.len(), 2);
+    assert!(devices[0].this && devices[0].kind == "desktop");
+    let macbook = devices.iter().find(|device| device.name == "MacBook, work").unwrap().fingerprint.clone();
+    desk.call::<()>(&Request::RenameDevice { fingerprint: macbook.clone(), name: "MacBook".into() }).unwrap();
+    let taken = devices[0].name.to_uppercase();
+    assert_eq!(desk.call::<()>(&Request::RenameDevice { fingerprint: macbook.clone(), name: taken }).unwrap_err().code, ErrorCode::Invalid);
+    let me = devices[0].fingerprint.clone();
+    assert_eq!(desk.call::<()>(&Request::RemoveDevice { fingerprint: me }).unwrap_err().code, ErrorCode::Invalid);
+
+    let studio_invite: InviteView = mbp.call(&Request::Invite { name: Some("Studio".into()) }).unwrap();
+    let third = Daemon::start(Some(free_port()));
+    let mut studio = third.client();
+    studio.call::<()>(&Request::Pair { link: studio_invite.link.clone(), name: "studio".into() }).unwrap();
+    unlock(&mut studio, "correct horse battery").unwrap();
+    wait_for(&mut studio, &["Mail"]);
 
     let phone_invite: InviteView = desk.call(&Request::Invite { name: Some("Pixel, work".into()) }).unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-    runtime.block_on(async {
+    let phone = runtime.block_on(async {
         let invite = tessera_net::Invite::parse(&phone_invite.link).unwrap();
         let identity = tessera_net::Identity::generate().unwrap();
-        let mut phone = tessera_net::HubClient::connect(&invite.address(), &invite.hub, &identity).await.unwrap();
-        phone.enroll(&invite.token, "Pixel 11 Pro XL").await.unwrap();
+        let mut phone = tessera_net::PeerClient::connect(&invite.address(), &invite.peer, &identity).await.unwrap();
+        phone.enroll(&invite.token, "Pixel 11 Pro XL", DeviceKind::Mobile).await.unwrap();
         phone.relay("482913", "Bank").await.unwrap();
         phone.relay("482913", "Bank").await.unwrap();
+        identity.fingerprint()
     });
     let codes: Vec<SmsCode> = desk.call(&Request::Codes).unwrap();
     assert_eq!(codes.len(), 1);
     assert_eq!((codes[0].code.as_str(), codes[0].sender.as_str(), codes[0].device.as_str()), ("482913", "Bank", "Pixel, work"));
     let codes: Vec<SmsCode> = mbp.call(&Request::Codes).unwrap();
-    assert_eq!(codes.len(), 1, "a paired laptop reads codes from the hub");
-    let mut locked = hub.client();
+    assert_eq!(codes.len(), 1, "another desktop reads the codes a phone relayed elsewhere");
+    let mut locked = founder.client();
     assert_eq!(locked.call::<Vec<SmsCode>>(&Request::Codes).unwrap_err().code, ErrorCode::Locked);
 
     let mut quick = laptop.client();
     unlock(&mut quick, "correct horse battery").unwrap();
     quick.call::<()>(&Request::Update { id: created.id, fields: vec![input(field::TITLE, "Work mail")] }).unwrap();
     drop(quick);
-    let started = std::time::Instant::now();
-    while titles(&mut desk) != ["Work mail"] {
-        assert!(started.elapsed() < Duration::from_secs(10), "a short session's change never reached the hub");
-        std::thread::sleep(Duration::from_millis(100));
-        desk.call::<SyncReport>(&Request::Sync).unwrap();
-    }
+    wait_for(&mut desk, &["Work mail"]);
+
+    mbp.call::<SyncReport>(&Request::Sync).unwrap();
+    let devices: Vec<DeviceView> = mbp.call(&Request::Devices).unwrap();
+    assert!(devices.iter().any(|device| device.fingerprint == phone && device.name == "Pixel, work" && device.kind == "mobile"));
+    mbp.call::<()>(&Request::RemoveDevice { fingerprint: phone.clone() }).unwrap();
+    let devices: Vec<DeviceView> = mbp.call(&Request::Devices).unwrap();
+    assert!(devices.iter().all(|device| device.fingerprint != phone));
+    assert_eq!(mbp.call::<()>(&Request::RemoveDevice { fingerprint: phone }).unwrap_err().code, ErrorCode::NotFound);
+
+    drop(desk);
+    drop(stranger);
+    drop(locked);
+    drop(founder);
+    studio.call::<()>(&Request::Update { id: created.id, fields: vec![input(field::TITLE, "Mail from the studio")] }).unwrap();
+    wait_for(&mut mbp, &["Mail from the studio"]);
 
     assert_eq!(
-        mbp.call::<()>(&Request::ChangePassword { current: secret("not it"), new: secret("a new long password") })
-            .unwrap_err()
-            .code,
+        mbp.call::<()>(&Request::ChangePassword { current: secret("not it"), new: secret("a new long password") }).unwrap_err().code,
         ErrorCode::WrongPassword
     );
-    mbp.call::<()>(&Request::ChangePassword { current: secret("correct horse battery"), new: secret("a new long password") })
-        .unwrap();
-    assert_eq!(titles(&mut mbp), ["Work mail"]);
-    let rekeyed = desk.call::<SyncReport>(&Request::Sync).unwrap_err();
-    assert_eq!(rekeyed.code, ErrorCode::Rekeyed);
-    assert_eq!(unlock(&mut desk, "correct horse battery").unwrap_err().code, ErrorCode::WrongPassword);
-    unlock(&mut desk, "a new long password").unwrap();
-    desk.call::<SyncReport>(&Request::Sync).unwrap();
-    assert_eq!(titles(&mut desk), ["Work mail"]);
+    mbp.call::<()>(&Request::ChangePassword { current: secret("correct horse battery"), new: secret("a new long password") }).unwrap();
+    assert_eq!(titles(&mut mbp), ["Mail from the studio"]);
+    let started = Instant::now();
+    loop {
+        studio.call::<SyncReport>(&Request::Sync).unwrap();
+        match studio.call::<Vec<Entry>>(&Request::List) {
+            Err(error) if error.code == ErrorCode::Rekeyed => break,
+            _ => assert!(started.elapsed() < Duration::from_secs(15), "the new password never reached the studio"),
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert_eq!(unlock(&mut studio, "correct horse battery").unwrap_err().code, ErrorCode::WrongPassword);
+    unlock(&mut studio, "a new long password").unwrap();
+    assert_eq!(titles(&mut studio), ["Mail from the studio"]);
 }
 
 #[test]
@@ -198,7 +237,7 @@ fn malformed_requests_get_an_error_not_a_dead_connection() {
     let mut second = String::new();
     reader.read_line(&mut second).unwrap();
     let second: Value = serde_json::from_str(&second).unwrap();
-    assert_eq!(second["ok"]["hub"], true);
+    assert!(second["ok"]["listening"].is_string());
 }
 
 fn ssh(daemon: &Daemon, program: &str, arguments: &[&str]) -> std::process::Output {

@@ -10,13 +10,13 @@ pub const TOKEN_LEN: usize = 32;
 pub struct Invite {
     pub host: String,
     pub port: u16,
-    pub hub: String,
+    pub peer: String,
     pub token: Zeroizing<Vec<u8>>,
 }
 
 impl std::fmt::Debug for Invite {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Invite").field("host", &self.host).field("port", &self.port).field("hub", &self.hub).finish_non_exhaustive()
+        f.debug_struct("Invite").field("host", &self.host).field("port", &self.port).field("peer", &self.peer).finish_non_exhaustive()
     }
 }
 
@@ -27,10 +27,10 @@ impl Invite {
 
     pub fn uri(&self) -> String {
         format!(
-            "{SCHEME}host={}&port={}&hub={}&token={}",
+            "{SCHEME}host={}&port={}&peer={}&token={}",
             self.host,
             self.port,
-            self.hub,
+            self.peer,
             URL_SAFE_NO_PAD.encode(&self.token)
         )
     }
@@ -38,13 +38,13 @@ impl Invite {
     pub fn parse(text: &str) -> Result<Self> {
         let malformed = || Error::Invalid("this is not a Tessera pairing link".into());
         let query = text.trim().strip_prefix(SCHEME).ok_or_else(malformed)?;
-        let (mut host, mut port, mut hub, mut token) = (None, None, None, None);
+        let (mut host, mut port, mut peer, mut token) = (None, None, None, None);
         for pair in query.split('&') {
             let (key, value) = pair.split_once('=').ok_or_else(malformed)?;
             match key {
                 "host" => host = Some(value.to_owned()),
                 "port" => port = Some(value.parse().map_err(|_| malformed())?),
-                "hub" => hub = Some(value.to_owned()),
+                "peer" => peer = Some(value.to_owned()),
                 "token" => token = Some(Zeroizing::new(URL_SAFE_NO_PAD.decode(value).map_err(|_| malformed())?)),
                 _ => {}
             }
@@ -52,14 +52,12 @@ impl Invite {
         let invite = Self {
             host: host.ok_or_else(malformed)?,
             port: port.ok_or_else(malformed)?,
-            hub: hub.ok_or_else(malformed)?,
+            peer: peer.ok_or_else(malformed)?,
             token: token.ok_or_else(malformed)?,
         };
         let valid_host = !invite.host.is_empty()
             && invite.host.chars().all(|character| character.is_ascii_alphanumeric() || ".-:".contains(character));
-        let valid_hub = invite.hub.len() == 43
-            && invite.hub.chars().all(|character| character.is_ascii_alphanumeric() || "-_".contains(character));
-        if !valid_host || !valid_hub || invite.token.len() != TOKEN_LEN || invite.port == 0 {
+        if !valid_host || !tessera_core::members::is_fingerprint(&invite.peer) || invite.token.len() != TOKEN_LEN || invite.port == 0 {
             return Err(malformed());
         }
         Ok(invite)
@@ -71,7 +69,7 @@ mod tests {
     use super::*;
 
     fn invite() -> Invite {
-        Invite { host: "panzer.local".into(), port: 7700, hub: "a".repeat(43), token: Zeroizing::new(vec![7; TOKEN_LEN]) }
+        Invite { host: "panzer.local".into(), port: 7700, peer: "a".repeat(43), token: Zeroizing::new(vec![7; TOKEN_LEN]) }
     }
 
     #[test]

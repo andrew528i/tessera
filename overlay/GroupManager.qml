@@ -11,13 +11,17 @@ ColumnLayout {
     property int groupCount: 0
     property int currentIndex: -1
     property string newGroupError: ""
-    readonly property color dangerColor: "#c94f5d"
+    property string renamedTo: ""
+    readonly property color dangerColor: palette.danger
     spacing: 8
 
     signal closeRequested()
     signal createRequested(string path)
     signal renameRequested(string oldPath, string newPath)
     signal deleteRequested(string path)
+
+    onCreateRequested: path => renamedTo = path
+    onRenameRequested: (oldPath, newPath) => renamedTo = newPath
 
     function setGroups(groups) {
         creatingNew = false
@@ -28,7 +32,38 @@ ColumnLayout {
             groupModel.append(group)
         }
         groupCount = groups.length
-        currentIndex = groupCount > 0 ? 0 : -1
+        const followed = renamedTo ? groups.findIndex(group => group.path === renamedTo) : -1
+        if (followed >= 0) {
+            renamedTo = ""
+        }
+        currentIndex = followed >= 0 ? followed : groupCount > 0 ? Math.min(Math.max(currentIndex, 0), groupCount - 1) : -1
+    }
+
+    function startNew() {
+        editingPath = ""
+        deletePath = ""
+        newGroupName.text = ""
+        creatingNew = true
+        Qt.callLater(function() { newGroupName.forceActiveFocus() })
+    }
+
+    function busyEditing() {
+        return creatingNew || editingPath !== "" || deletePath !== ""
+    }
+
+    function cancelEditing() {
+        creatingNew = false
+        editingPath = ""
+        deletePath = ""
+        manager.forceActiveFocus()
+    }
+
+    function activate() {
+        if (deletePath) {
+            deleteRequested(deletePath)
+        } else if (!busyEditing()) {
+            renameCurrent()
+        }
     }
 
     function currentPath() {
@@ -44,13 +79,19 @@ ColumnLayout {
     function renameCurrent() {
         const path = currentPath()
         if (path) {
+            creatingNew = false
+            deletePath = ""
             editingPath = path
         }
     }
 
     function deleteCurrent() {
         const path = currentPath()
-        if (path) {
+        if (path && deletePath === path) {
+            deleteRequested(path)
+        } else if (path) {
+            creatingNew = false
+            editingPath = ""
             deletePath = path
         }
     }
@@ -80,7 +121,7 @@ ColumnLayout {
         Label {
             text: "Groups"
             color: palette.windowText
-            font.pixelSize: 14
+            font.pixelSize: 15
             font.weight: Font.DemiBold
         }
         Item { Layout.fillWidth: true }
@@ -88,11 +129,7 @@ ColumnLayout {
             objectName: "newGroupButton"
             text: "New group"
             enabled: !manager.busy
-            onClicked: {
-                newGroupName.text = ""
-                manager.creatingNew = true
-                Qt.callLater(function() { newGroupName.forceActiveFocus() })
-            }
+            onClicked: manager.startNew()
         }
         OverlayButton {
             objectName: "groupManagerBack"
@@ -111,7 +148,7 @@ ColumnLayout {
             id: newGroupName
             objectName: "newGroupName"
             Layout.fillWidth: true
-            placeholderText: "Parent/Nested group"
+            placeholderText: "Group name"
             enabled: !manager.busy
             onTextChanged: manager.newGroupError = manager.pathError("", text.trim())
             onAccepted: {
@@ -119,7 +156,7 @@ ColumnLayout {
                     manager.createRequested(text.trim())
                 }
             }
-            Keys.onEscapePressed: manager.creatingNew = false
+            Keys.onEscapePressed: manager.cancelEditing()
         }
         OverlayButton {
             objectName: "saveNewGroupButton"
@@ -145,11 +182,11 @@ ColumnLayout {
         id: groupList
         objectName: "groupManagerList"
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(280, groupModel.count * 52 + (manager.editingPath || manager.deletePath ? 40 : 0))
+        Layout.preferredHeight: Math.min(320, groupModel.count * 56 - 6 + (manager.editingPath || manager.deletePath ? 40 : 0))
         model: ListModel { id: groupModel }
         currentIndex: manager.currentIndex
         clip: true
-        spacing: 4
+        spacing: 6
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
 
@@ -159,29 +196,50 @@ ColumnLayout {
             required property int count
             readonly property bool editing: manager.editingPath === path
             readonly property bool deleting: manager.deletePath === path
+            onEditingChanged: {
+                if (editing) {
+                    Qt.callLater(function() {
+                        renameField.forceActiveFocus()
+                        renameField.selectAll()
+                    })
+                }
+            }
             width: groupList.width
-            height: editing || deleting ? 86 : 48
-            radius: 6
-            color: palette.midlight
-            border.width: manager.currentIndex === index ? 1 : 0
-            border.color: palette.highlight
+            height: editing || deleting ? 90 : 50
+            radius: 8
+            color: palette.base
+            border.width: 1
+            border.color: manager.currentIndex === index ? palette.highlight : palette.mid
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 8
-                spacing: 6
+                anchors.leftMargin: 12
+                anchors.rightMargin: 6
+                anchors.topMargin: 9
+                anchors.bottomMargin: 9
+                spacing: 8
 
                 RowLayout {
                     Layout.fillWidth: true
+                    spacing: 6
                     Label {
                         Layout.fillWidth: true
-                        text: editing && renameField.renameError ? renameField.renameError : path + "  ·  " + count + (count === 1 ? " entry" : " entries")
+                        text: editing && renameField.shownError ? renameField.shownError : path
                         elide: Text.ElideRight
-                        color: editing && renameField.renameError ? manager.dangerColor : palette.windowText
+                        color: editing && renameField.shownError ? manager.dangerColor : palette.windowText
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                    }
+                    Label {
+                        visible: !(editing && renameField.shownError)
+                        text: count + (count === 1 ? " entry" : " entries")
+                        color: palette.placeholderText
                         font.pixelSize: 11
+                        Layout.rightMargin: 6
                     }
                     OverlayButton {
                         objectName: "groupRenameButton"
+                        variant: "quiet"
                         visible: !editing && !deleting
                         text: "Rename"
                         enabled: !manager.busy
@@ -204,7 +262,9 @@ ColumnLayout {
                         id: renameField
                         objectName: "groupRenameField"
                         property string renameError: manager.pathError(path, text.trim())
+                        readonly property string shownError: text.trim() === path ? "" : renameError
                         Layout.fillWidth: true
+                        Layout.preferredHeight: 32
                         text: path
                         enabled: !manager.busy
                         onTextChanged: renameError = manager.pathError(path, text.trim())
@@ -213,7 +273,7 @@ ColumnLayout {
                                 manager.renameRequested(path, text.trim())
                             }
                         }
-                        Keys.onEscapePressed: manager.editingPath = ""
+                        Keys.onEscapePressed: manager.cancelEditing()
                     }
                     OverlayButton {
                         objectName: "saveGroupRenameButton"
@@ -233,21 +293,22 @@ ColumnLayout {
                     Layout.fillWidth: true
                     Label {
                         Layout.fillWidth: true
-                        text: "Delete this group? Its entries stay, without a group."
+                        text: "Delete this group? Its entries move to General."
+                        elide: Text.ElideRight
                         color: palette.windowText
-                        font.pixelSize: 10
-                    }
-                    OverlayButton {
-                        objectName: "confirmDeleteGroupButton"
-                        variant: "danger"
-                        text: "Delete all"
-                        enabled: !manager.busy
-                        onClicked: manager.deleteRequested(path)
+                        font.pixelSize: 11
                     }
                     OverlayButton {
                         text: "Cancel"
                         enabled: !manager.busy
                         onClicked: manager.deletePath = ""
+                    }
+                    OverlayButton {
+                        objectName: "confirmDeleteGroupButton"
+                        variant: "danger"
+                        text: "Delete group"
+                        enabled: !manager.busy
+                        onClicked: manager.deleteRequested(path)
                     }
                 }
             }
@@ -256,7 +317,7 @@ ColumnLayout {
                 anchors.left: parent.left
                 anchors.top: parent.top
                 width: Math.max(80, parent.width - 210)
-                height: 48
+                height: 50
                 onClicked: manager.currentIndex = index
             }
         }

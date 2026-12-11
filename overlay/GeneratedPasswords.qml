@@ -7,11 +7,13 @@ ColumnLayout {
     property bool busy: false
     property string fresh: ""
     property string place: ""
+    property string placeLabel: ""
+    property bool revealed: false
     property int currentIndex: 0
     property string deleteId: ""
     property double now: Date.now()
     readonly property int keptCount: keptModel.count
-    readonly property color dangerColor: "#c94f5d"
+    readonly property color dangerColor: theme.danger
     spacing: 8
 
     signal closeRequested()
@@ -137,7 +139,7 @@ ColumnLayout {
             }
             Label {
                 Layout.fillWidth: true
-                text: generated.place ? "Kept for " + generated.place + " once you use it" : "Kept here once you use it"
+                text: generated.placeLabel ? "Kept for " + generated.placeLabel + " once you use it" : "Kept here once you use it"
                 color: theme.placeholderText
                 font.pixelSize: 10
                 horizontalAlignment: Text.AlignHCenter
@@ -189,7 +191,7 @@ ColumnLayout {
         text: "Kept, not saved yet"
         color: theme.placeholderText
         font.pixelSize: 11
-        Layout.topMargin: 4
+        Layout.topMargin: 6
     }
 
     ListView {
@@ -201,7 +203,7 @@ ColumnLayout {
         model: ListModel { id: keptModel }
         currentIndex: generated.currentIndex - 1
         clip: true
-        spacing: 4
+        spacing: 2
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
         highlightFollowsCurrentItem: false
@@ -218,9 +220,20 @@ ColumnLayout {
             readonly property bool deleting: generated.deleteId === id
             objectName: "kept:" + index
             width: keptList.width
-            height: 52
+            height: 48
             radius: 8
             color: selected ? theme.selection : rowMouse.containsMouse ? theme.midlight : "transparent"
+
+            Rectangle {
+                visible: keptRow.selected
+                anchors.left: parent.left
+                anchors.leftMargin: 3
+                anchors.verticalCenter: parent.verticalCenter
+                width: 3
+                height: 22
+                radius: 2
+                color: theme.highlight
+            }
 
             MouseArea {
                 id: rowMouse
@@ -235,13 +248,13 @@ ColumnLayout {
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 10
+                anchors.leftMargin: 12
                 anchors.rightMargin: 6
-                spacing: 10
+                spacing: 12
 
                 EntryIcon {
                     title: keptRow.place || "Generated"
-                    size: 32
+                    size: 30
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -249,17 +262,18 @@ ColumnLayout {
 
                     Label {
                         Layout.fillWidth: true
-                        text: keptRow.deleting ? "Press Delete again to forget it" : keptRow.place || "Somewhere"
+                        text: keptRow.deleting ? "Enter or Delete forgets it, Esc keeps it" : keptRow.place || "Unknown window"
                         color: keptRow.deleting ? generated.dangerColor : theme.windowText
-                        font.pixelSize: 12
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
                     Label {
                         Layout.fillWidth: true
-                        text: generated.ago(keptRow.created) + "  ·  " + (keptRow.selected ? keptRow.password : "•".repeat(12))
+                        text: generated.ago(keptRow.created) + "  ·  " + (keptRow.selected && generated.revealed ? keptRow.password : "•".repeat(12) + (keptRow.selected ? "   Ctrl+H shows it" : ""))
                         color: theme.placeholderText
-                        font.pixelSize: 10
-                        font.family: keptRow.selected ? "monospace" : Qt.application.font.family
+                        font.pixelSize: 11
+                        font.family: keptRow.selected && generated.revealed ? "monospace" : Qt.application.font.family
                         elide: Text.ElideRight
                     }
                 }

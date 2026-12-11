@@ -9,8 +9,6 @@ use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tessera_core::Id;
-use tessera_net::Devices;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 use zeroize::Zeroizing;
@@ -29,18 +27,20 @@ struct Account {
     token_uri: String,
 }
 
+pub type Targets = Arc<dyn Fn() -> Vec<(String, String)> + Send + Sync>;
+
 pub struct Push {
-    changes: mpsc::UnboundedSender<Option<Id>>,
+    changes: mpsc::UnboundedSender<Option<String>>,
 }
 
 impl Push {
-    pub fn start(credentials: &Path, devices: Arc<Devices>, handle: &Handle) -> Result<Self, String> {
+    pub fn start(credentials: &Path, targets: Targets, handle: &Handle) -> Result<Self, String> {
         let text = Zeroizing::new(
             std::fs::read_to_string(credentials).map_err(|error| format!("cannot read {}: {error}", credentials.display()))?,
         );
         let account: Account = serde_json::from_str(&text).map_err(|error| format!("unreadable service account: {error}"))?;
         let mut fcm = Fcm::new(account, FCM)?;
-        let (changes, mut received) = mpsc::unbounded_channel::<Option<Id>>();
+        let (changes, mut received) = mpsc::unbounded_channel::<Option<String>>();
         handle.spawn(async move {
             while let Some(first) = received.recv().await {
                 let mut origins = BTreeSet::from([first]);
@@ -48,12 +48,12 @@ impl Push {
                     origins.insert(origin);
                 }
                 let skip = match origins.into_iter().collect::<Vec<_>>().as_slice() {
-                    [Some(only)] => Some(*only),
+                    [Some(only)] => Some(only.clone()),
                     _ => None,
                 };
-                let devices = devices.clone();
+                let lookup = targets.clone();
                 let delivered = tokio::task::spawn_blocking(move || {
-                    fcm.deliver(&devices, skip);
+                    fcm.deliver(&lookup(), skip.as_deref());
                     fcm
                 });
                 match delivered.await {
@@ -65,7 +65,7 @@ impl Push {
         Ok(Self { changes })
     }
 
-    pub fn changed(&self, origin: Option<Id>) {
+    pub fn changed(&self, origin: Option<String>) {
         let _ = self.changes.send(origin);
     }
 }
@@ -81,6 +81,7 @@ struct Fcm {
     account: Account,
     key: RsaKeyPair,
     access: Option<(Zeroizing<String>, Instant)>,
+    gone: BTreeSet<String>,
 }
 
 impl Fcm {
@@ -93,20 +94,21 @@ impl Fcm {
             .http_status_as_error(false)
             .build()
             .new_agent();
-        Ok(Self { agent, endpoint: endpoint.to_owned(), account, key, access: None })
+        Ok(Self { agent, endpoint: endpoint.to_owned(), account, key, access: None, gone: BTreeSet::new() })
     }
 
-    fn deliver(&mut self, devices: &Devices, skip: Option<Id>) {
-        for device in devices.list() {
-            let Some(token) = device.push.as_deref().filter(|_| Some(device.id) != skip) else {
+    fn deliver(&mut self, targets: &[(String, String)], skip: Option<&str>) {
+        self.gone.retain(|token| targets.iter().any(|(_, known)| known == token));
+        for (device, token) in targets {
+            if Some(device.as_str()) == skip || self.gone.contains(token) {
                 continue;
-            };
+            }
             match self.send(token) {
                 Ok(Delivery::Sent) => {}
                 Ok(Delivery::Gone) => {
-                    let _ = devices.set_push(device.id, None);
+                    self.gone.insert(token.clone());
                 }
-                Err(error) => eprintln!("tesserad: push to {} failed: {error}", device.name),
+                Err(error) => eprintln!("tesserad: push to {device} failed: {error}"),
             }
         }
     }
@@ -270,14 +272,8 @@ mod tests {
         (account, public)
     }
 
-    fn devices(directory: &Path) -> Devices {
-        let devices = Devices::open(&directory.join("devices.json")).unwrap();
-        for (name, key, token) in [("phone", b"phone".as_slice(), "phone-token"), ("tablet", b"tablet".as_slice(), "tablet-token")] {
-            let invite = devices.invite(None).unwrap();
-            let device = devices.enroll(&invite, name, key).unwrap();
-            devices.set_push(device.id, Some(token.into())).unwrap();
-        }
-        devices
+    fn targets() -> Vec<(String, String)> {
+        vec![("phone".into(), "phone-token".into()), ("tablet".into(), "tablet-token".into())]
     }
 
     #[test]
@@ -287,12 +283,12 @@ mod tests {
             (200, "{}"),
             (404, r#"{"error":{"status":"NOT_FOUND","message":"Requested entity was not found."}}"#),
             (200, "{}"),
+            (200, "{}"),
         ]);
-        let directory = tempfile::TempDir::new().unwrap();
-        let devices = devices(directory.path());
+        let targets = targets();
         let (account, public) = account(format!("{address}/token"));
         let mut fcm = Fcm::new(account, &address).unwrap();
-        fcm.deliver(&devices, None);
+        fcm.deliver(&targets, None);
 
         let exchanges = std::mem::take(&mut *seen.lock().unwrap());
         assert_eq!(exchanges.len(), 3);
@@ -315,15 +311,16 @@ mod tests {
             assert_eq!(message["message"]["android"]["priority"], "HIGH");
             assert_eq!(message["message"]["data"], json!({ "event": "changed" }));
         }
-        let tokens: Vec<Option<String>> = devices.list().into_iter().map(|device| device.push).collect();
-        assert_eq!(tokens, [Some("phone-token".to_owned()), None]);
+        assert!(fcm.gone.contains("tablet-token"));
 
-        let phone = devices.list()[0].id;
-        fcm.deliver(&devices, Some(phone));
-        assert!(seen.lock().unwrap().is_empty());
-        fcm.deliver(&devices, None);
+        fcm.deliver(&targets, Some("phone"));
+        assert!(seen.lock().unwrap().is_empty(), "the device that brought the change is not woken and dead tokens are skipped");
+        fcm.deliver(&targets, None);
         let exchanges = std::mem::take(&mut *seen.lock().unwrap());
         assert_eq!(exchanges.len(), 1);
         assert_eq!(exchanges[0].authorization, "Bearer granted");
+        let renewed = vec![("tablet".to_owned(), "fresh-token".to_owned())];
+        fcm.deliver(&renewed, None);
+        assert!(fcm.gone.is_empty(), "a new token from the same device is tried again");
     }
 }

@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
@@ -104,7 +105,7 @@ fun PairScreen(initialLink: String?) {
             .padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Brand("Pair this phone with the hub on panzer. On the computer run\ntessera device add")
+        Brand("Join your vault from any of your devices: run tessera device add on a computer or open Settings → Devices on a phone, then scan the code")
         if (scanning) {
             QrScanner(
                 onResult = { scanned ->
@@ -155,13 +156,17 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
     var error by remember { mutableStateOf<String?>(null) }
     val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
     val canUseBiometric = settings.biometric && biometric.available && biometric.enrolled
+    val passwordFocus = remember { FocusRequester() }
 
     fun withFingerprint() {
         scope.launch(Dispatchers.Main.immediate) {
             runCatching {
                 val cipher = biometric.decrypter() ?: return@launch
                 val outcome = biometric.authenticate(activity, cipher, "Unlock Tessera")
-                if (outcome !is Biometric.Outcome.Passed) return@launch
+                if (outcome !is Biometric.Outcome.Passed) {
+                    passwordFocus.requestFocus()
+                    return@launch
+                }
                 busy = true
                 vault.unlockWith(biometric.open(outcome.cipher))
                 onUnlocked()
@@ -192,7 +197,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
         }
     }
 
-    LaunchedEffect(canUseBiometric) { if (canUseBiometric) withFingerprint() }
+    LaunchedEffect(canUseBiometric) { if (canUseBiometric) withFingerprint() else passwordFocus.requestFocus() }
 
     Column(
         modifier = Modifier
@@ -212,6 +217,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
             imeAction = ImeAction.Go,
             onDone = { if (password.isNotEmpty()) withPassword() },
             tag = "password",
+            focusRequester = passwordFocus,
         )
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unlockError")) }
         PrimaryButton(text = "Unlock", onClick = { withPassword() }, enabled = password.isNotEmpty(), busy = busy, tag = "unlock")

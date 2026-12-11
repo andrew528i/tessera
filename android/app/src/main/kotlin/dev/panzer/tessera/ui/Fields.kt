@@ -11,6 +11,7 @@ const val NOTES = "notes"
 const val TOTP = "totp"
 const val CUSTOM = "custom."
 const val PASSKEY = "passkey."
+const val CARD_NUMBER = "card.number"
 const val PASSKEY_RP = "passkey.rp"
 const val PASSKEY_ID = "passkey.id"
 const val PASSKEY_USER = "passkey.user"
@@ -33,14 +34,14 @@ val kindFields: Map<Kind, List<FieldSpec>> = mapOf(
         FieldSpec(USERNAME, "Username", keyboard = KeyboardType.Email),
         FieldSpec(PASSWORD, "Password", secret = true),
         FieldSpec(URLS, "Websites", multiline = true, keyboard = KeyboardType.Uri),
-        FieldSpec(TOTP, "One-time code", secret = true),
+        FieldSpec(TOTP, "2FA secret", secret = true),
         notes,
     ),
     Kind.NOTE to listOf(FieldSpec(NOTES, "Note", multiline = true)),
     Kind.CARD to listOf(
         FieldSpec("card.holder", "Card holder"),
-        FieldSpec("card.number", "Card number", secret = true, monospace = true, keyboard = KeyboardType.Number),
-        FieldSpec("card.expiry", "Expiry", keyboard = KeyboardType.Number),
+        FieldSpec(CARD_NUMBER, "Card number", secret = true, monospace = true, keyboard = KeyboardType.Number),
+        FieldSpec("card.expiry", "Expiry, MM/YY"),
         FieldSpec("card.cvv", "CVV", secret = true, monospace = true, keyboard = KeyboardType.NumberPassword),
         FieldSpec("card.pin", "PIN", secret = true, monospace = true, keyboard = KeyboardType.NumberPassword),
         notes,
@@ -64,3 +65,7 @@ fun label(name: String, kind: Kind): String =
     kindFields[kind]?.firstOrNull { it.name == name }?.label
         ?: kindFields.values.flatten().firstOrNull { it.name == name }?.label
         ?: name.removePrefix(CUSTOM)
+
+fun spacedCode(code: String): String = code.chunked((code.length + 1) / 2).joinToString(" ")
+
+fun quickFields(kind: Kind): List<FieldSpec> = kindFields.getValue(kind).filter { !it.multiline && it.name != TOTP }

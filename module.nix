@@ -16,20 +16,22 @@ let
     "/run/tessera/tessera.sock"
     "--owner"
     cfg.owner
+    "--name"
+    cfg.name
   ]
   ++ lib.optionals cfg.sshAgent [
     "--agent"
     agentSocket
   ]
-  ++ lib.optionals cfg.hub.enable [
+  ++ lib.optionals cfg.listen.enable [
     "--listen"
-    "0.0.0.0:${toString cfg.hub.port}"
+    "0.0.0.0:${toString cfg.listen.port}"
     "--advertise"
-    cfg.hub.advertise
+    cfg.listen.advertise
   ]
-  ++ lib.optionals (cfg.hub.enable && cfg.hub.pushCredentials != null) [
+  ++ lib.optionals (cfg.pushCredentials != null) [
     "--push-credentials"
-    "${cfg.hub.pushCredentials}"
+    "${cfg.pushCredentials}"
   ];
 in
 {
@@ -40,23 +42,29 @@ in
       description = "The only user allowed to talk to the daemon through its socket.";
     };
     sshAgent = lib.mkEnableOption "an ssh-agent offering the vault's SSH keys while a session is unlocked, set as SSH_AUTH_SOCK";
-    hub = {
-      enable = lib.mkEnableOption "serving the hub other devices sync with";
+    name = lib.mkOption {
+      type = lib.types.str;
+      default = config.networking.hostName;
+      defaultText = lib.literalExpression "config.networking.hostName";
+      description = "Name of this computer in the device list of the vault.";
+    };
+    listen = {
+      enable = lib.mkEnableOption "letting the other devices of the vault sync with this computer";
       port = lib.mkOption {
         type = lib.types.port;
         default = 7700;
-        description = "TCP port of the hub, opened in the firewall.";
+        description = "TCP port the other devices connect to, opened in the firewall.";
       };
       advertise = lib.mkOption {
         type = lib.types.str;
         example = "panzer.local";
-        description = "Host name pairing links point devices to.";
+        description = "Host name the other devices and pairing links use to reach this computer.";
       };
-      pushCredentials = lib.mkOption {
-        type = lib.types.nullOr lib.types.path;
-        default = null;
-        description = "Firebase service account JSON used to wake paired phones when the vault changes.";
-      };
+    };
+    pushCredentials = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      description = "Firebase service account JSON used to wake the phones when the vault changes.";
     };
     package = lib.mkOption {
       type = lib.types.package;
@@ -77,7 +85,7 @@ in
     };
     users.groups.tessera = { };
 
-    networking.firewall.allowedTCPPorts = lib.mkIf cfg.hub.enable [ cfg.hub.port ];
+    networking.firewall.allowedTCPPorts = lib.mkIf cfg.listen.enable [ cfg.listen.port ];
 
     systemd.services.tessera = {
       description = "Tessera password manager";

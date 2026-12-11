@@ -2,6 +2,7 @@ package dev.panzer.tessera.data
 
 import android.content.Context
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -12,6 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import uniffi.tessera.AttachmentInfo
 import uniffi.tessera.Code
@@ -19,25 +22,32 @@ import uniffi.tessera.Entry
 import uniffi.tessera.FieldValue
 import uniffi.tessera.GroupInfo
 import uniffi.tessera.ItemDetails
+import uniffi.tessera.InviteInfo
 import uniffi.tessera.Kind
+import uniffi.tessera.PeerInfo
 import uniffi.tessera.Style
 import uniffi.tessera.SyncResult
+import uniffi.tessera.Target
 import uniffi.tessera.Tessera
 import uniffi.tessera.TesseraException
 import uniffi.tessera.Version
 
 enum class Stage { Unpaired, Locked, Unlocked }
 
-data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null)
+data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null, val offline: Boolean = false)
 
 class Vault(context: Context, private val settings: Settings, private val index: AutofillIndex) {
     private val core = Tessera(File(context.filesDir, "vault").path)
     private val io = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var pendingSync: Job? = null
+    private val serving = Mutex()
 
     private val _stage = MutableStateFlow(if (core.isSetUp()) Stage.Locked else Stage.Unpaired)
     val stage: StateFlow<Stage> = _stage.asStateFlow()
+
+    private val _gated = MutableStateFlow(false)
+    val gated: StateFlow<Boolean> = _gated.asStateFlow()
 
     private val _entries = MutableStateFlow<List<Entry>>(emptyList())
     val entries: StateFlow<List<Entry>> = _entries.asStateFlow()
@@ -75,8 +85,8 @@ class Vault(context: Context, private val settings: Settings, private val index:
     }
 
     suspend fun pair(link: String, name: String) {
-        val (host, port) = Hub.inviteHost(link) ?: throw TesseraException.Invalid("This is not a Tessera pairing link")
-        val address = Hub.resolve(host, port)
+        val inviter = runCatching { core.inviteHost(link.trim()) }.getOrElse { throw TesseraException.Invalid("This is not a Tessera pairing link") }
+        val address = Addresses.resolve(inviter.address) ?: throw TesseraException.Network("${inviter.name} is not on this network")
         network { it.pair(link.trim(), name, address) }
         _stage.value = Stage.Locked
     }
@@ -102,9 +112,20 @@ class Vault(context: Context, private val settings: Settings, private val index:
 
     fun enter() {
         if (!core.isUnlocked()) return
+        _gated.value = false
         _stage.value = Stage.Unlocked
         syncSoon(0)
     }
+
+    fun gate() {
+        if (_stage.value == Stage.Unlocked) _gated.value = true
+    }
+
+    fun ungate() {
+        _gated.value = false
+    }
+
+    suspend fun checkTotp(text: String) = call { it.checkTotp(text) }
 
     suspend fun keySecret(): ByteArray = call { it.keySecret() }
 
@@ -179,48 +200,98 @@ class Vault(context: Context, private val settings: Settings, private val index:
     suspend fun syncNow(): SyncResult {
         _sync.value = _sync.value.copy(running = true)
         return try {
-            val address = address()
-            val result = network { it.sync(address) }
+            val result = exchange()
+            Diagnostics.log("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
             val now = System.currentTimeMillis()
             settings.setLastSync(now)
             _sync.value = SyncState(running = false, last = now, error = null)
             reload()
             result
+        } catch (cancelled: CancellationException) {
+            _sync.value = _sync.value.copy(running = false)
+            throw cancelled
         } catch (error: Throwable) {
-            _sync.value = _sync.value.copy(running = false, error = describe(error))
+            Diagnostics.log("sync", "failed: ${describe(error)}")
+            _sync.value = _sync.value.copy(running = false, error = describe(error), offline = error is NoPeers || error is TesseraException.Network)
             throw error
         }
     }
 
-    suspend fun changePassword(current: String, new: String) {
-        val address = address()
-        network { it.changePassword(address, current, new) }
-        reload()
+    suspend fun fetch(): Int {
+        val result = exchange()
+        if (result.received > 0u && core.isUnlocked()) reload()
+        return result.received.toInt()
     }
 
-    suspend fun fetch(): Int {
-        val address = address()
-        val fetched = network { it.fetch(address) }.toInt()
-        if (fetched > 0 && core.isUnlocked()) reload()
-        return fetched
+    private suspend fun exchange(): SyncResult {
+        val others = call { it.peers() }.filter { !it.`this` }
+        val desktops = resolve(others.filter { it.desktop })
+        val first = if (desktops.isEmpty()) null else network { it.sync(desktops) }
+        val result = if (first != null && first.peers > 0u) first else {
+            val phones = resolve(others.filter { !it.desktop })
+            val second = if (phones.isEmpty()) null else network { it.sync(phones) }
+            second?.copy(failures = first?.failures.orEmpty() + second.failures) ?: first ?: throw NoPeers()
+        }
+        if (result.peers == 0u) {
+            Diagnostics.log("sync", "nobody reachable: ${result.failures}")
+            throw NoPeers()
+        }
+        return result
+    }
+
+    private suspend fun resolve(peers: List<PeerInfo>): List<Target> =
+        peers.flatMap { peer -> peer.addresses.mapNotNull { address -> Addresses.resolve(address)?.let { Target(peer.fingerprint, peer.name, it) } } }
+
+    suspend fun changePassword(current: String, new: String) {
+        network { it.changePassword(current, new) }
+        reload()
+        syncSoon(0)
     }
 
     suspend fun registerPush(token: String) {
-        val address = address()
-        network { it.registerPush(address, token) }
+        call { it.setPushToken(token) }
     }
 
     suspend fun relayCode(code: SmsCode) {
-        val address = address()
-        network { it.relayCode(address, code.code, code.sender) }
+        val targets = resolve(call { it.peers() }.filter { !it.`this` && it.desktop })
+        if (targets.isEmpty() || network { it.relayCode(targets, code.code, code.sender) } == 0u) throw NoPeers()
+    }
+
+    suspend fun devices(): List<PeerInfo> = call { it.peers() }
+
+    suspend fun renameDevice(fingerprint: String, name: String) {
+        call { it.renameDevice(fingerprint, name) }
+        syncSoon(0)
+    }
+
+    suspend fun removeDevice(fingerprint: String) {
+        call { it.removeDevice(fingerprint) }
+        syncSoon(0)
+    }
+
+    suspend fun invite(host: String, name: String?): InviteInfo {
+        serve(host)
+        return call { it.invite(name) }
+    }
+
+    suspend fun serve(host: String) {
+        serving.withLock { network { it.serve(host) } }
+    }
+
+    suspend fun stopServing() {
+        serving.withLock { network { it.stopServing() } }
+    }
+
+    suspend fun needsRecovery(): Boolean = call { it.needsRecovery() }
+
+    suspend fun recover(password: String): Int {
+        val recovered = call { it.recover(password) }.toInt()
+        reload()
+        syncSoon(0)
+        return recovered
     }
 
     fun isPaired(): Boolean = _stage.value != Stage.Unpaired
-
-    private suspend fun address(): String {
-        val hub = call { it.hub() } ?: throw TesseraException.Invalid("This phone is not paired")
-        return Hub.resolve(hub.host, hub.port.toInt())
-    }
 
     private companion object {
         const val SYNC_DELAY_MILLIS = 1_500L

@@ -16,7 +16,7 @@ ApplicationWindow {
     y: preferredY
     readonly property int preferredY: Screen.virtualY + Math.round(Math.max(24, Screen.height / 2 - 240))
     readonly property int fixedHeight: Math.max(320, screenHeight - (preferredY - Screen.virtualY) - 24)
-    readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, mainColumn.implicitHeight + 24))
+    readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, mainColumn.implicitHeight + 28))
     property real panelHeight: targetHeight
 
     property string status: ""
@@ -25,7 +25,15 @@ ApplicationWindow {
     property var targetContext: ({})
     property var availableGroups: []
     property var groupChoices: []
+    property var groupChips: [{ "name": "", "label": "All" }]
     property string currentGroup: ""
+    readonly property string ungrouped: "\u0000general"
+    property double noticeUntil: 0
+    property string savingGeneratedId: ""
+    property bool editFromDetails: false
+    property bool detailsAfterReload: false
+    property bool discardArmed: false
+    property double hiddenAt: 0
     property string rememberedEntryPath: ""
     property double rememberedEntryTime: 0
     property string usedEntryPath: ""
@@ -43,8 +51,9 @@ ApplicationWindow {
     property string pendingTotpImport: ""
     property var smsCode: null
     readonly property int screenHeight: Screen.height > 0 ? Screen.height : 800
-    readonly property int maxListHeight: Math.max(84, Math.min(336, screenHeight - 260))
-    readonly property color errorColor: "#e06c75"
+    readonly property int rowPitch: 50
+    readonly property int maxListHeight: rowPitch * Math.max(2, Math.min(7, Math.floor((screenHeight - 258) / rowPitch))) - 2
+    readonly property color errorColor: theme.danger
     readonly property var kindLabels: ({ "login": "", "note": "Note", "card": "Card", "ssh": "SSH key" })
 
     signal valueSelected(string path, string field, string action, int totpPeriod)
@@ -82,7 +91,18 @@ ApplicationWindow {
             search.forceActiveFocus()
         } else if (view === "generated") {
             generatedView.forceActiveFocus()
+        } else if (view === "details") {
+            entryDetails.forceActiveFocus()
+        } else if (view === "groups") {
+            groupManager.forceActiveFocus()
         }
+    }
+
+    function notify(message) {
+        status = message
+        statusError = false
+        noticeUntil = Date.now() + 4000
+        noticeTimer.restart()
     }
 
     function toggleHelp() {
@@ -114,26 +134,33 @@ ApplicationWindow {
         ]
         if (currentView === "details") {
             return [
-                { "keys": "Ctrl+D", "label": "Back", "action": "back" },
                 { "keys": "Ctrl+E", "label": "Edit", "action": "edit" },
                 { "keys": "Ctrl+Enter", "label": "Open URL", "action": "open" },
-                { "keys": "Ctrl+Alt+1", "label": "Username", "action": "copy-username" },
-                { "keys": "Ctrl+Alt+2", "label": "Password", "action": "copy-password" },
-                { "keys": "Ctrl+Alt+3", "label": "TOTP", "action": "copy-totp" },
+                { "keys": "Enter", "label": entryDetails.entry.kind === "login" ? "Type password" : "Copy " + (entryDetails.primaryLabel || "value"), "action": "details-enter" },
+                { "keys": "Ctrl+1", "label": "Type username", "action": "username" },
+                { "keys": "Ctrl+3", "label": "Type TOTP", "action": "totp" },
                 { "keys": "Ctrl+Alt+C", "label": "Copy secret", "action": "copy-details-secret" },
                 { "keys": "Ctrl+Alt+T", "label": "Copy TOTP", "action": "copy-details-totp" },
-                { "keys": "Del", "label": "Delete", "action": "delete-entry" },
-                { "keys": "Esc", "label": "Back", "action": "back" }
+                { "keys": "Del, Enter", "label": "Delete", "action": "delete-entry" },
+                { "keys": "PgUp / PgDn", "label": "Scroll", "action": "" },
+                { "keys": "Esc / Ctrl+D", "label": "Back", "action": "back" }
             ].concat(common)
         }
         if (currentView === "editor") {
+            const login = entryForm.kind === "login"
             return [
-                { "keys": "Ctrl+Enter", "label": "Save", "action": "save" },
+                { "keys": "Ctrl+Enter", "label": "Save", "action": "save" }
+            ].concat(login ? [
                 { "keys": "Ctrl+G", "label": "Generate", "action": "generate" },
-                { "keys": "Ctrl+Alt+G", "label": "Generator settings", "action": "generator" },
-                { "keys": "Ctrl+W", "label": "Cancel", "action": "cancel" },
-                { "keys": "Esc", "label": "Keep draft", "action": "keep-draft" }
-            ].concat(common)
+                { "keys": "Ctrl+Alt+G", "label": "Generator settings", "action": "generator" }
+            ] : []).concat(entryForm.creating ? [
+                { "keys": "Alt+1…4", "label": "Entry type", "action": "" }
+            ] : []).concat([
+                { "keys": "Ctrl+W", "label": "Discard", "action": "cancel" },
+                { "keys": "Esc", "label": "Keep draft", "action": "keep-draft" },
+                { "keys": "F1", "label": "Hotkeys", "action": "help" },
+                { "keys": "Ctrl+L", "label": "Lock session", "action": "lock" }
+            ])
         }
         if (currentView === "groups") {
             return [
@@ -161,14 +188,17 @@ ApplicationWindow {
             ].concat(common)
         }
         return [
-            { "keys": "Ctrl+1", "label": "Username", "action": "username" },
             { "keys": "Enter", "label": "Password or details", "action": "password" },
+            { "keys": "Ctrl+1", "label": "Username", "action": "username" },
             { "keys": "Ctrl+3", "label": "TOTP", "action": "totp" },
             { "keys": "Ctrl+0", "label": "SMS code", "action": "sms" },
-            { "keys": "Ctrl+Alt+2", "label": "Copy password", "action": "copy-password" },
+            { "keys": "Ctrl+Alt+1…3", "label": "Copy instead", "action": "copy-password" },
             { "keys": "Ctrl+Enter", "label": "Open URL", "action": "open" },
             { "keys": "Ctrl+N", "label": "New entry", "action": "new" },
+            { "keys": "Ctrl+E", "label": "Edit", "action": "edit-current" },
             { "keys": "Ctrl+D", "label": "Details", "action": "details" },
+            { "keys": "Tab / Shift+Tab", "label": "Next group", "action": "next-group" },
+            { "keys": "PgUp / PgDn", "label": "Page", "action": "" },
             { "keys": "Ctrl+G", "label": "Manage groups", "action": "groups" },
             { "keys": "Ctrl+P", "label": "Strong password", "action": "strong-password" },
             { "keys": "Esc", "label": "Close", "action": "close" }
@@ -204,16 +234,19 @@ ApplicationWindow {
         case "save-generated": generatedView.save(); break
         case "forget-generated": generatedView.deleteCurrent(); break
         case "back": detailsAction(); break
-        case "edit": startEdit(entryDetails.entry); break
+        case "edit": editDetails(); break
+        case "edit-current": startEdit(currentEntry()); break
+        case "details-enter": detailsEnter(); break
+        case "next-group": cycleGroup(false); break
         case "copy-details-secret": entryDetails.copyPrimary(); break
         case "copy-details-totp": copyDetailsTotp(); break
-        case "delete-entry": entryDetails.confirmDelete = true; break
+        case "delete-entry": deleteAction(); break
         case "save": entryForm.submit(); break
         case "generate": entryForm.generate(); break
         case "generator": entryForm.generatorExpanded = !entryForm.generatorExpanded; break
-        case "cancel": discardEditor(); break
+        case "cancel": requestDiscard(); break
         case "keep-draft": closeEditor(); break
-        case "new-group": groupManager.creatingNew = true; break
+        case "new-group": groupManager.startNew(); break
         case "rename-group": groupManager.renameCurrent(); break
         case "delete-group": groupManager.deleteCurrent(); break
         case "unlock": requestUnlock(); break
@@ -226,6 +259,7 @@ ApplicationWindow {
 
     function detailsAction() {
         if (view === "details" || view === "groups" || view === "generated") {
+            groupManager.cancelEditing()
             clearDetailsSecrets()
             view = "list"
             Qt.callLater(focusCurrentField)
@@ -274,7 +308,7 @@ ApplicationWindow {
 
     function newAction() {
         if (view === "groups") {
-            groupManager.creatingNew = true
+            groupManager.startNew()
         } else {
             startAdd()
         }
@@ -294,18 +328,93 @@ ApplicationWindow {
         } else if (view === "groups") {
             groupManager.deleteCurrent()
         } else if (view === "details") {
-            entryDetails.confirmDelete = true
+            if (entryDetails.confirmDelete) {
+                entryDetails.deleteRequested(entryDetails.entry.path)
+            } else {
+                entryDetails.confirmDelete = true
+            }
+        }
+    }
+
+    function elsewhere() {
+        const found = Search.rank(allEntries, search.text, targetContext, false).length
+        return found > 0 ? found + (found === 1 ? " match" : " matches") + " in All groups" : "Nothing in the other groups either"
+    }
+
+    function neighbourOf(path) {
+        for (let index = 0; index < entries.count; ++index) {
+            if (entries.get(index).path === path) {
+                const next = index + 1 < entries.count ? index + 1 : index - 1
+                return next >= 0 ? entries.get(next).path : ""
+            }
+        }
+        return ""
+    }
+
+    function pageSize() {
+        return Math.max(1, Math.floor(list.height / rowPitch))
+    }
+
+    function moveSelection(offset) {
+        if (entries.count > 0) {
+            list.currentIndex = Math.max(0, Math.min(entries.count - 1, list.currentIndex + offset))
+            list.positionViewAtIndex(list.currentIndex, ListView.Contain)
+        }
+    }
+
+    function detailsEnter() {
+        if (entryDetails.confirmDelete) {
+            deleteAction()
+        } else if (entryDetails.entry.kind === "login") {
+            choose("password")
+        } else {
+            entryDetails.copyPrimary()
+        }
+    }
+
+    function editDetails() {
+        if (view === "details" && !entryDetails.loading) {
+            startEdit(entryDetails.entry)
+        }
+    }
+
+    function escapeAction() {
+        if (helpVisible) {
+            hideHelp()
+        } else if (unlockVisible) {
+            closeRequested()
+        } else if (view === "editor") {
+            entryForm.dismiss()
+        } else if (view === "details" && entryDetails.confirmDelete) {
+            entryDetails.confirmDelete = false
+        } else if (view === "generated" && generatedView.deleteId) {
+            generatedView.deleteId = ""
+        } else if (view === "groups" && groupManager.busyEditing()) {
+            groupManager.cancelEditing()
+        } else if (view === "details" || view === "groups" || view === "generated") {
+            detailsAction()
+        } else if (search.text.length > 0) {
+            search.text = ""
+        } else {
+            closeRequested()
         }
     }
 
     // The entry highlighted here last, for a minute and in the same window, or else the one typed
-    // or copied last, for five minutes in any window.
+    // or copied last, for five minutes, unless another entry fits this window better.
     function recentEntryPath() {
         const now = Date.now()
         if (now - rememberedEntryTime <= 60000 && rememberedEntryTime > usedEntryTime) {
             return rememberedEntryPath
         }
-        return now - usedEntryTime <= 300000 ? usedEntryPath : ""
+        if (now - usedEntryTime > 300000) {
+            return ""
+        }
+        const context = Search.windowContext(targetContext)
+        const used = allEntries.find(entry => entry.path === usedEntryPath)
+        const usedFits = used !== undefined && Search.contextScore(used, context) > 0
+        const otherFits = allEntries.some(entry => Search.contextScore(entry, context) > 0)
+        return usedFits || !otherFits ? usedEntryPath : ""
     }
 
     function rememberUse(path) {
@@ -314,6 +423,9 @@ ApplicationWindow {
     }
 
     function openOverlay(searchText) {
+        if (hiddenAt > 0 && Date.now() - hiddenAt > 60000 && view !== "editor") {
+            currentGroup = ""
+        }
         pendingEntryPath = recentEntryPath()
         list.currentIndex = -1
         search.text = searchText
@@ -331,7 +443,7 @@ ApplicationWindow {
         Qt.callLater(function() {
             focusCurrentField()
             search.selectAll()
-            groupList.positionViewAtIndex(availableGroups.indexOf(currentGroup) + 1, ListView.Contain)
+            groupStrip.reveal()
         })
     }
 
@@ -363,33 +475,42 @@ ApplicationWindow {
         }
         names.sort((left, right) => left.localeCompare(right))
         availableGroups = names
-        if (currentGroup && names.indexOf(currentGroup) < 0) {
+        if (currentGroup && currentGroup !== ungrouped && names.indexOf(currentGroup) < 0) {
             currentGroup = ""
         }
-        groupModel.clear()
-        groupModel.append({ "name": "", "label": "All" })
-        for (const name of names) {
-            groupModel.append({ "name": name, "label": name })
+        const counts = {}
+        let general = 0
+        for (const entry of allEntries) {
+            if (!entry.group) {
+                general += 1
+            }
+            for (const name of names) {
+                if (entry.group === name || entry.group.startsWith(name + " / ")) {
+                    counts[name] = (counts[name] || 0) + 1
+                }
+            }
         }
+        const chips = [{ "name": "", "label": "All  " + allEntries.length }]
+        if (names.length > 0 && general > 0) {
+            chips.push({ "name": ungrouped, "label": "General  " + general })
+        }
+        groupChips = chips.concat(names.map(name => ({ "name": name, "label": name + "  " + (counts[name] || 0) })))
     }
 
     function selectGroup(name) {
-        if (name !== "" && availableGroups.indexOf(name) < 0) {
+        if (name !== "" && name !== ungrouped && availableGroups.indexOf(name) < 0) {
             return
         }
         currentGroup = name
         reloadModel()
         search.forceActiveFocus()
-        Qt.callLater(function() {
-            groupList.positionViewAtIndex(availableGroups.indexOf(name) + 1, ListView.Contain)
-        })
     }
 
     function cycleGroup(reverse) {
         if (unlockVisible || view !== "list" || availableGroups.length === 0) {
             return
         }
-        const groups = [""].concat(availableGroups)
+        const groups = groupChips.map(chip => chip.name)
         const current = Math.max(0, groups.indexOf(currentGroup))
         const offset = reverse ? groups.length - 1 : 1
         selectGroup(groups[(current + offset) % groups.length])
@@ -413,11 +534,17 @@ ApplicationWindow {
         }))
         unlockVisible = false
         loading = false
-        status = pendingTotpImport ? "QR scanned. Select an entry and press Enter to add or replace its TOTP." : ""
-        statusError = false
+        if (Date.now() >= noticeUntil) {
+            status = pendingTotpImport ? "QR scanned. Select an entry and press Enter to add or replace its TOTP." : ""
+            statusError = false
+        }
         reloadModel()
         validateEditor()
         Qt.callLater(focusCurrentField)
+        if (detailsAfterReload) {
+            detailsAfterReload = false
+            showDetails()
+        }
         if (resubmitAfterUnlock && view === "editor") {
             resubmitAfterUnlock = false
             Qt.callLater(entryForm.submit)
@@ -498,7 +625,9 @@ ApplicationWindow {
         const selectedPath = pendingEntryPath || (list.currentIndex >= 0 && list.currentIndex < entries.count
             ? entries.get(list.currentIndex).path : "")
         pendingEntryPath = ""
-        const groupEntries = currentGroup
+        const groupEntries = currentGroup === ungrouped
+            ? allEntries.filter(entry => !entry.group)
+            : currentGroup
             ? allEntries.filter(entry => entry.group === currentGroup
                 || entry.group.startsWith(currentGroup + " / ")) : allEntries
         const filtered = Search.rank(groupEntries, search.text, targetContext, !currentGroup)
@@ -565,6 +694,7 @@ ApplicationWindow {
         statusError = false
         generatedView.fresh = ""
         generatedView.place = targetContext.caption || ""
+        generatedView.placeLabel = placeTitle(generatedView.place)
         generatedView.currentIndex = 0
         view = "generated"
         Qt.callLater(focusCurrentField)
@@ -577,7 +707,7 @@ ApplicationWindow {
     }
 
     function setGeneratedPasswords(items) {
-        generatedView.setKept(items)
+        generatedView.setKept(items.map(item => Object.assign({}, item, { "place": placeTitle(item.place || "") })))
     }
 
     function placeTitle(place) {
@@ -585,16 +715,17 @@ ApplicationWindow {
         return title.length > 0 && title.length <= 64 ? title : ""
     }
 
-    function saveGenerated(password, place) {
+    function saveGenerated(id, password, place) {
         if (loading || unlockVisible) {
             return
         }
+        savingGeneratedId = id
         hideHelp()
         view = "editor"
         status = ""
         statusError = false
         editorDraftAvailable = true
-        entryForm.start({ "group": currentGroup, "title": placeTitle(place) }, true)
+        entryForm.start({ "group": currentGroup === ungrouped ? "" : currentGroup, "title": placeTitle(place) }, true)
         entryForm.setPassword(password)
     }
 
@@ -604,13 +735,16 @@ ApplicationWindow {
         }
         hideHelp()
         view = "groups"
+        Qt.callLater(focusCurrentField)
     }
 
     function mutationFinished(message) {
         hideHelp()
-        view = "list"
-        status = message
-        statusError = false
+        if (view !== "groups") {
+            view = "list"
+        }
+        notify(message)
+        Qt.callLater(focusCurrentField)
     }
 
     function showDetails() {
@@ -638,6 +772,7 @@ ApplicationWindow {
         entryDetails.loading = true
         hideHelp()
         view = "details"
+        Qt.callLater(focusCurrentField)
         detailsRequested(entry.path, entry.hasTotp, false, entry.totpPeriod || 30)
     }
 
@@ -725,18 +860,27 @@ ApplicationWindow {
         view = "editor"
         status = ""
         statusError = false
+        const group = currentGroup === ungrouped ? "" : currentGroup
         if (editorDraftAvailable && entryForm.creating) {
+            entryForm.offerGroup(group)
+            Qt.callLater(entryForm.focusTitle)
             return
         }
         editorDraftAvailable = true
-        entryForm.start({ "group": currentGroup }, true)
+        entryForm.start({ "group": group }, true)
     }
 
     function startEdit(entry) {
-        if (loading || unlockVisible || !entry) {
+        if (loading || unlockVisible || !entry || (view !== "list" && view !== "details")) {
             return
         }
         hideHelp()
+        editFromDetails = view === "details"
+        if (editorDraftAvailable && !entryForm.creating && entryForm.originalPath === entry.path) {
+            view = "editor"
+            Qt.callLater(entryForm.focusTitle)
+            return
+        }
         view = "editor"
         editorDraftAvailable = true
         status = ""
@@ -748,10 +892,27 @@ ApplicationWindow {
 
     function closeEditor() {
         hideHelp()
+        resubmitAfterUnlock = false
+        discardArmed = false
         view = "list"
         status = ""
         statusError = false
+        if (editFromDetails) {
+            editFromDetails = false
+            showDetails()
+        }
         Qt.callLater(focusCurrentField)
+    }
+
+    function requestDiscard() {
+        if (entryForm.changed() && !discardArmed) {
+            discardArmed = true
+            status = "Press Ctrl+W again to throw this draft away"
+            statusError = false
+            return
+        }
+        discardEditor()
+        notify("Draft discarded")
     }
 
     function setEditorValues(path, values, snapshot) {
@@ -775,7 +936,10 @@ ApplicationWindow {
 
     function discardEditor() {
         entryForm.reset()
+        discardArmed = false
         editorDraftAvailable = false
+        savingGeneratedId = ""
+        editFromDetails = false
         savingEntry = false
         resubmitAfterUnlock = false
         view = "list"
@@ -784,13 +948,21 @@ ApplicationWindow {
         Qt.callLater(focusCurrentField)
     }
 
-    function entrySaved() {
+    function entrySaved(path) {
         savingEntry = false
         entryForm.reset()
         editorDraftAvailable = false
+        if (savingGeneratedId) {
+            generatedForgetRequested(savingGeneratedId)
+            savingGeneratedId = ""
+        }
+        detailsAfterReload = editFromDetails
+        editFromDetails = false
         view = "list"
-        status = "Entry saved. Refreshing…"
-        statusError = false
+        search.text = ""
+        pendingEntryPath = path
+        notify("Entry saved")
+        Qt.callLater(focusCurrentField)
     }
 
     function showStatus(message) {
@@ -821,6 +993,7 @@ ApplicationWindow {
             y = preferredY
             Qt.callLater(focusCurrentField)
         } else {
+            hiddenAt = Date.now()
             masterPassword.clear()
             showMasterPassword = false
             pendingTotpImport = ""
@@ -889,8 +1062,10 @@ ApplicationWindow {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 12
-            spacing: 8
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+            anchors.topMargin: 14
+            spacing: 10
 
             GroupManager {
                 id: groupManager
@@ -913,7 +1088,7 @@ ApplicationWindow {
                 onCloseRequested: window.detailsAction()
                 onRegenerateRequested: window.freshPasswordRequested()
                 onUseRequested: function(id, password, place, action) { window.generatedUseRequested(id, password, place, action) }
-                onSaveRequested: function(id, password, place) { window.saveGenerated(password, place) }
+                onSaveRequested: function(id, password, place) { window.saveGenerated(id, password, place) }
                 onForgetRequested: function(id) { window.generatedForgetRequested(id) }
             }
 
@@ -922,6 +1097,7 @@ ApplicationWindow {
                 objectName: "entryDetails"
                 visible: window.view === "details" && !window.unlockVisible
                 Layout.fillWidth: true
+                maxFieldsHeight: Math.max(160, window.fixedHeight - 230)
                 onCloseRequested: {
                     window.clearDetailsSecrets()
                     window.view = "list"
@@ -929,7 +1105,11 @@ ApplicationWindow {
                 }
                 onOpenRequested: window.urlOpenRequested(entry.url)
                 onEditRequested: window.startEdit(entry)
-                onDeleteRequested: function(path) { window.entryDeleteRequested(path) }
+                onDeleteRequested: function(path) {
+                    window.pendingEntryPath = window.neighbourOf(path)
+                    search.text = ""
+                    window.entryDeleteRequested(path)
+                }
                 onRefreshRequested: window.detailsRequested(entryDetails.entry.path, entryDetails.entry.hasTotp, true, entryDetails.totpPeriod)
                 onCopyRequested: function(value, message, validUntil, sensitive) {
                     window.rememberUse(entryDetails.entry.path)
@@ -953,7 +1133,8 @@ ApplicationWindow {
                     window.generateRequested(length, lower, upper, digits, special, excludeSimilar)
                 }
                 onTotpCaptureRequested: window.editorTotpCaptureRequested()
-                onCancelRequested: window.discardEditor()
+                onCancelRequested: window.requestDiscard()
+                maxCardsHeight: Math.max(160, window.fixedHeight - 150 - (window.helpVisible ? helpGrid.implicitHeight + 10 : 0))
                 onCloseRequested: window.closeEditor()
             }
 
@@ -998,6 +1179,7 @@ ApplicationWindow {
                         font.pixelSize: 13
                         clip: true
                         onTextChanged: {
+                            list.currentIndex = -1
                             window.reloadModel()
                             window.searchEdited(text)
                         }
@@ -1013,13 +1195,7 @@ ApplicationWindow {
                         }
                         Keys.onReturnPressed: window.acceptSelection()
                         Keys.onEnterPressed: window.acceptSelection()
-                        Keys.onEscapePressed: {
-                            if (window.helpVisible) {
-                                window.hideHelp()
-                            } else {
-                                window.closeRequested()
-                            }
-                        }
+                        Keys.onEscapePressed: window.escapeAction()
                         Keys.onPressed: event => {
                             if (event.key === Qt.Key_Question) {
                                 window.toggleHelp()
@@ -1075,74 +1251,46 @@ ApplicationWindow {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 30
+                    Layout.preferredHeight: 28
                     spacing: 6
 
-                    ListView {
-                        id: groupList
+                    ChipStrip {
+                        id: groupStrip
+                        objectName: "groupStrip"
+                        prefix: "group"
                         Layout.fillWidth: true
                         Layout.preferredHeight: 28
-                        orientation: ListView.Horizontal
-                        model: ListModel { id: groupModel }
-                        clip: true
-                        spacing: 4
-                        interactive: contentWidth > width
-                        boundsBehavior: Flickable.StopAtBounds
-                        highlightMoveDuration: 0
-
-                        delegate: Rectangle {
-                            required property string name
-                            required property string label
-                            readonly property bool selected: window.currentGroup === name
-                            width: Math.min(180, groupText.implicitWidth + 24)
-                            height: 28
-                            radius: 14
-                            color: selected ? palette.windowText
-                                : groupMouse.containsMouse ? palette.midlight : palette.base
-
-                            Label {
-                                id: groupText
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                text: label
-                                elide: Text.ElideRight
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                color: selected ? palette.window : palette.windowText
-                                font.pixelSize: 11
-                                font.weight: selected ? Font.DemiBold : Font.Normal
-                            }
-                            MouseArea {
-                                id: groupMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                onClicked: window.selectGroup(name)
-                            }
-                        }
+                        model: window.groupChips
+                        current: window.currentGroup
+                        background: palette.window
+                        onPicked: name => window.selectGroup(name)
                     }
 
                     OverlayButton {
                         id: addEntryButton
                         objectName: "addEntryButton"
+                        variant: "quiet"
                         text: "+"
-                        fontSize: 20
-                        Layout.preferredWidth: 40
+                        fontSize: 18
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 28
                         enabled: !window.loading
                         onClicked: window.startAdd()
                         ToolTip.visible: hovered
                         ToolTip.text: "New entry (Ctrl+N)"
-                        ToolTip.delay: 500
                     }
 
                     OverlayButton {
                         objectName: "manageGroupsButton"
+                        variant: "quiet"
                         text: "☰"
-                        Layout.preferredWidth: 40
+                        fontSize: 14
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 28
                         enabled: !window.loading
                         onClicked: window.showGroupManager()
                         ToolTip.visible: hovered
-                        ToolTip.text: "Rename and delete groups"
+                        ToolTip.text: "Groups (Ctrl+G)"
                     }
                 }
             }
@@ -1296,7 +1444,7 @@ ApplicationWindow {
                 objectName: "entryList"
                 visible: window.view === "list" && !window.unlockVisible && entries.count > 0
                 Layout.fillWidth: true
-                Layout.preferredHeight: visible ? Math.min(window.maxListHeight, contentHeight) : 0
+                Layout.preferredHeight: visible ? Math.min(Math.max(window.rowPitch * 2 - 2, window.maxListHeight - (window.helpVisible ? helpGrid.implicitHeight + 10 : 0)), contentHeight) : 0
                 model: ListModel { id: entries }
                 clip: true
                 spacing: 2
@@ -1327,7 +1475,7 @@ ApplicationWindow {
                     required property bool hasTotp
                     required property int totpPeriod
                     readonly property bool selected: list.currentIndex === index
-                    width: list.width - (listScroll.visible ? 6 : 0)
+                    width: list.width
                     height: 48
                     radius: 8
                     color: selected ? theme.selection
@@ -1336,6 +1484,7 @@ ApplicationWindow {
                     Rectangle {
                         visible: entryDelegate.selected
                         anchors.left: parent.left
+                        anchors.leftMargin: 3
                         anchors.verticalCenter: parent.verticalCenter
                         width: 3
                         height: 22
@@ -1356,9 +1505,9 @@ ApplicationWindow {
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 11
-                        spacing: 11
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 12
 
                         EntryIcon {
                             objectName: "entryIcon"
@@ -1430,14 +1579,18 @@ ApplicationWindow {
 
                     Label {
                         Layout.alignment: Qt.AlignHCenter
-                        text: window.allEntries.length === 0 ? "No entries" : "No matching entries"
+                        text: window.allEntries.length === 0 ? "No entries yet"
+                            : search.text.length > 0 ? "No matching entries"
+                            : "Nothing in this group yet"
                         color: palette.windowText
                         font.pixelSize: 12
                     }
                     Label {
                         Layout.alignment: Qt.AlignHCenter
-                        visible: window.allEntries.length > 0
-                        text: "Try another search"
+                        text: window.allEntries.length === 0 ? "Ctrl+N adds the first one"
+                            : search.text.length > 0 && window.currentGroup ? window.elsewhere()
+                            : search.text.length > 0 ? "Try another search"
+                            : "Ctrl+N adds one here"
                         color: palette.placeholderText
                         font.pixelSize: 10
                     }
@@ -1501,14 +1654,55 @@ ApplicationWindow {
                 Repeater {
                     model: window.helpModel(window.unlockVisible ? "unlock" : window.view)
 
-                    delegate: OverlayButton {
+                    delegate: Rectangle {
+                        id: hint
                         required property var modelData
+                        objectName: "help:" + modelData.action
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 32
-                        fontSize: 9
-                        text: modelData.keys + "  " + modelData.label
-                        enabled: !window.loading
-                        onClicked: window.helpAction(modelData.action)
+                        Layout.preferredHeight: 34
+                        radius: 8
+                        opacity: window.loading ? 0.5 : 1
+                        color: hintMouse.pressed ? palette.mid : hintMouse.containsMouse ? palette.midlight : palette.base
+
+                        Label {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 10
+                            anchors.right: keys.left
+                            anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: hint.modelData.label
+                            elide: Text.ElideRight
+                            color: palette.windowText
+                            font.pixelSize: 11
+                        }
+                        Rectangle {
+                            id: keys
+                            anchors.right: parent.right
+                            anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: keyText.implicitWidth + 12
+                            height: 22
+                            radius: 6
+                            color: palette.window
+                            border.width: 1
+                            border.color: palette.mid
+
+                            Label {
+                                id: keyText
+                                anchors.centerIn: parent
+                                text: hint.modelData.keys
+                                color: palette.placeholderText
+                                font.pixelSize: 10
+                                font.family: "monospace"
+                            }
+                        }
+                        MouseArea {
+                            id: hintMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: !window.loading
+                            onClicked: window.helpAction(hint.modelData.action)
+                        }
                     }
                 }
             }
@@ -1523,7 +1717,12 @@ ApplicationWindow {
                 enabled: masterPassword.text.length > 0 && !window.loading
                 onClicked: window.requestUnlock()
 
-                contentItem: Row {
+                contentItem: Item {
+                    implicitWidth: unlockRow.implicitWidth
+                    implicitHeight: unlockRow.implicitHeight
+
+                    Row {
+                    id: unlockRow
                     anchors.centerIn: parent
                     spacing: 7
 
@@ -1541,7 +1740,19 @@ ApplicationWindow {
                         font.pixelSize: 11
                         font.weight: Font.DemiBold
                     }
+                    }
                 }
+            }
+        }
+    }
+
+    Timer {
+        id: noticeTimer
+        interval: 4000
+        repeat: false
+        onTriggered: {
+            if (!window.statusError && Date.now() >= window.noticeUntil) {
+                window.status = ""
             }
         }
     }
@@ -1567,22 +1778,37 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Enter"; onActivated: window.primaryEnter() }
     Shortcut { sequence: "Ctrl+N"; onActivated: window.newAction() }
     Shortcut { sequence: "Ctrl+D"; onActivated: window.detailsAction() }
-    Shortcut { sequence: "Ctrl+E"; enabled: window.view === "details"; onActivated: window.startEdit(entryDetails.entry) }
+    Shortcut { sequence: "Ctrl+E"; enabled: window.view === "details" || window.view === "list"; onActivated: window.view === "details" ? window.editDetails() : window.startEdit(window.currentEntry()) }
+    Shortcut { sequence: "Return"; enabled: window.view === "details"; onActivated: window.detailsEnter() }
+    Shortcut { sequence: "Enter"; enabled: window.view === "details"; onActivated: window.detailsEnter() }
+    Shortcut { sequence: "Return"; enabled: window.view === "groups" && !groupManager.creatingNew && !groupManager.editingPath; onActivated: groupManager.activate() }
+    Shortcut { sequence: "Enter"; enabled: window.view === "groups" && !groupManager.creatingNew && !groupManager.editingPath; onActivated: groupManager.activate() }
+    Shortcut { sequence: "PgDown"; enabled: window.view === "details"; onActivated: entryDetails.scrollBy(1) }
+    Shortcut { sequence: "PgUp"; enabled: window.view === "details"; onActivated: entryDetails.scrollBy(-1) }
+    Shortcut { sequence: "PgDown"; enabled: window.view === "list"; onActivated: window.moveSelection(window.pageSize()) }
+    Shortcut { sequence: "PgUp"; enabled: window.view === "list"; onActivated: window.moveSelection(-window.pageSize()) }
+    Shortcut { sequence: "Ctrl+Home"; enabled: window.view === "list"; onActivated: window.moveSelection(-entries.count) }
+    Shortcut { sequence: "Ctrl+End"; enabled: window.view === "list"; onActivated: window.moveSelection(entries.count) }
+    Shortcut { sequence: "Alt+1"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("login") }
+    Shortcut { sequence: "Alt+2"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("note") }
+    Shortcut { sequence: "Alt+3"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("card") }
+    Shortcut { sequence: "Alt+4"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("ssh") }
     Shortcut { sequence: "Ctrl+G"; onActivated: window.generateAction() }
     Shortcut { sequence: "Ctrl+Alt+G"; enabled: window.view === "editor"; onActivated: entryForm.generatorExpanded = !entryForm.generatorExpanded }
-    Shortcut { sequence: "Ctrl+W"; enabled: window.view === "editor"; onActivated: window.discardEditor() }
+    Shortcut { sequence: "Ctrl+W"; enabled: window.view === "editor"; onActivated: window.requestDiscard() }
     Shortcut { sequence: "Ctrl+H"; enabled: window.unlockVisible; onActivated: window.showMasterPassword = !window.showMasterPassword }
     Shortcut { sequence: "Ctrl+L"; onActivated: window.lockRequested() }
     Shortcut { sequence: "Delete"; onActivated: window.deleteAction() }
     Shortcut { sequence: "Ctrl+P"; enabled: window.view === "list"; onActivated: window.showGenerated() }
     Shortcut { sequence: "Ctrl+R"; enabled: window.view === "generated"; onActivated: window.freshPasswordRequested() }
     Shortcut { sequence: "Ctrl+S"; enabled: window.view === "generated"; onActivated: generatedView.save() }
-    Shortcut { sequence: "Return"; enabled: window.view === "generated"; onActivated: generatedView.use("type") }
-    Shortcut { sequence: "Enter"; enabled: window.view === "generated"; onActivated: generatedView.use("type") }
+    Shortcut { sequence: "Return"; enabled: window.view === "generated"; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
+    Shortcut { sequence: "Enter"; enabled: window.view === "generated"; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
+    Shortcut { sequence: "Ctrl+H"; enabled: window.view === "generated"; onActivated: generatedView.revealed = !generatedView.revealed }
     Shortcut { sequence: "Up"; enabled: window.view === "generated"; onActivated: generatedView.moveSelection(-1) }
     Shortcut { sequence: "Down"; enabled: window.view === "generated"; onActivated: generatedView.moveSelection(1) }
-    Shortcut { sequence: "Up"; enabled: window.view === "groups"; onActivated: groupManager.moveSelection(-1) }
-    Shortcut { sequence: "Down"; enabled: window.view === "groups"; onActivated: groupManager.moveSelection(1) }
+    Shortcut { sequence: "Up"; enabled: window.view === "groups" && !groupManager.busyEditing(); onActivated: groupManager.moveSelection(-1) }
+    Shortcut { sequence: "Down"; enabled: window.view === "groups" && !groupManager.busyEditing(); onActivated: groupManager.moveSelection(1) }
     Shortcut { sequence: "F1"; onActivated: window.toggleHelp() }
     Shortcut { sequence: "?"; enabled: window.view !== "list"; onActivated: window.toggleHelp() }
     Shortcut {
@@ -1597,17 +1823,6 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Escape"
-        onActivated: {
-            if (window.view === "editor") {
-                window.closeEditor()
-            } else if (window.view === "details" || window.view === "groups" || window.view === "generated") {
-                window.view = "list"
-                Qt.callLater(window.focusCurrentField)
-            } else if (window.helpVisible) {
-                window.hideHelp()
-            } else {
-                window.closeRequested()
-            }
-        }
+        onActivated: window.escapeAction()
     }
 }

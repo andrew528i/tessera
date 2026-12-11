@@ -23,12 +23,16 @@ from typer import RemoteTyper
 OVERLAY_IDLE_TIMEOUT = 24 * 60 * 60
 SMS_POLL_MILLIS = 3000
 UPDATE_CHECK_MILLIS = 30000
+TOTP_MARGIN = 4
 SERVICE_FILE = Path("dbus-1/services/dev.panzer.tessera.Overlay.service")
-OWN_COMMAND = str(Path(__file__).parents[2] / "bin" / "tessera-overlay")
+OWN_SHARE = Path(__file__).resolve().parents[1]
+OWN_COMMAND = str(OWN_SHARE.parent / "bin" / "tessera-overlay")
 
 
 def installed_command():
     for directory in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":"):
+        if Path(directory).resolve() == OWN_SHARE:
+            continue
         try:
             text = (Path(directory) / SERVICE_FILE).read_text()
         except OSError:
@@ -112,6 +116,9 @@ class Overlay(QObject):
         self.last_activity = time.monotonic()
         self.current_target = ""
         self.loading_entries = False
+        self.refreshing = False
+        self.refresh_again = False
+        self.entries_shown = False
         self.reading_value = False
         self.pending_value = False
         self.value_generation = 0
@@ -252,7 +259,7 @@ class Overlay(QObject):
         if self.locking or not self.client.unlocked:
             self.unlockRequired.emit()
         elif not self.reading_value:
-            self.load_entries()
+            self.load_entries(quiet=self.entries_shown)
         self.load_codes()
         self.codes_timer.start()
 
@@ -293,6 +300,9 @@ class Overlay(QObject):
         self.details_refresh_pending = False
         self.cancel_pending_value()
         self.loading_entries = False
+        self.refreshing = False
+        self.refresh_again = False
+        self.entries_shown = False
         self.reading_value = False
         self.locking = True
         self._reload_error = ""
@@ -379,15 +389,21 @@ class Overlay(QObject):
         print(message, file=sys.stderr)
         self.root.setProperty("status", message)
 
-    def load_entries(self):
-        if self.loading_entries or self.locking:
+    def load_entries(self, quiet=False):
+        if self.locking:
+            return
+        if self.loading_entries or self.refreshing:
+            self.refresh_again = True
             return
         token = self.session_generation
-        self.loading_entries = True
-        self.root.setProperty("loading", True)
-        if not self._reload_error:
-            self.root.setProperty("statusError", False)
-            self.root.setProperty("status", "Loading entries…")
+        if quiet:
+            self.refreshing = True
+        else:
+            self.loading_entries = True
+            self.root.setProperty("loading", True)
+            if not self._reload_error:
+                self.root.setProperty("statusError", False)
+                self.root.setProperty("status", "Loading entries…")
 
         def work():
             try:
@@ -397,6 +413,7 @@ class Overlay(QObject):
             except UnlockRequired:
                 if token == self.session_generation:
                     self.loading_entries = False
+                    self.refreshing = False
                     self.unlockRequired.emit()
             except Exception as exc:
                 if token == self.session_generation:
@@ -419,11 +436,15 @@ class Overlay(QObject):
 
         def work():
             try:
+                period = max(1, min(300, totp_period))
+                if field == "totp" and action == "type":
+                    left = period - time.time() % period
+                    if left < TOTP_MARGIN:
+                        time.sleep(left + 0.25)
                 totp_started = time.time()
                 value = self.client.value(path, field)
                 valid_until = 0.0
                 if field == "totp":
-                    period = max(1, min(300, totp_period))
                     valid_until = (totp_started // period + 1) * period
                 self.valueFetched.emit(token, path, field, value, action, valid_until)
             except UnlockRequired:
@@ -437,6 +458,8 @@ class Overlay(QObject):
         if token != self.session_generation or not self.client.unlocked:
             return
         self.loading_entries = False
+        self.refreshing = False
+        self.entries_shown = True
         self.root.setProperty("unlockVisible", False)
         print(f"Tessera returned {len(entries)} entries", file=sys.stderr)
         for entry in entries:
@@ -448,6 +471,9 @@ class Overlay(QObject):
             message = self._reload_error
             self._reload_error = ""
             self.root.showError(message)
+        if self.refresh_again:
+            self.refresh_again = False
+            self.load_entries(quiet=True)
 
     def _fit_input(self, *_arguments):
         height = math.ceil(self.root.property("panelHeight"))
@@ -876,12 +902,12 @@ class Overlay(QObject):
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _entry_saved(self, token, _path):
+    def _entry_saved(self, token, path):
         if token != self.session_generation or not self.client.unlocked:
             return
         self.reading_value = False
-        self.root.entrySaved()
-        self.load_entries()
+        self.root.entrySaved(path)
+        self.load_entries(quiet=True)
 
     def _mutate(self, operation, message):
         if self.locking or self.reading_value or self.loading_entries or self.typing_active:
@@ -928,7 +954,7 @@ class Overlay(QObject):
             return
         self.reading_value = False
         self.root.mutationFinished(message)
-        self.load_entries()
+        self.load_entries(quiet=True)
 
     def _mutation_failed(self, token, message):
         if token != self.session_generation or self.locking:
@@ -976,6 +1002,7 @@ class Overlay(QObject):
         self._reload_error = ""
         self.pending_value = False
         self.loading_entries = False
+        self.refreshing = False
         self.reading_value = False
         if not self.client.unlocked:
             self._on_unlock_required()

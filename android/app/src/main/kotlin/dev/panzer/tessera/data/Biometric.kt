@@ -11,6 +11,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import java.io.File
+import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -31,7 +32,12 @@ class Biometric(private val context: Context) {
 
     fun encrypter(): Cipher {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key() ?: createKey())
+        try {
+            cipher.init(Cipher.ENCRYPT_MODE, key() ?: createKey())
+        } catch (_: GeneralSecurityException) {
+            disable()
+            cipher.init(Cipher.ENCRYPT_MODE, createKey())
+        }
         return cipher
     }
 
@@ -45,7 +51,10 @@ class Biometric(private val context: Context) {
             cipher
         } catch (_: KeyPermanentlyInvalidatedException) {
             disable()
-            throw FingerprintsChanged()
+            throw FingerprintsChanged(NEW_FINGERPRINT)
+        } catch (_: GeneralSecurityException) {
+            disable()
+            throw FingerprintsChanged(BROKEN_KEY)
         }
     }
 
@@ -127,7 +136,9 @@ class Biometric(private val context: Context) {
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_LENGTH = 12
         const val TAG_BITS = 128
+        const val NEW_FINGERPRINT = "A new fingerprint was added. Unlock with the master password once."
+        const val BROKEN_KEY = "The phone lost the fingerprint key. Unlock with the master password once to set it up again."
     }
 }
 
-class FingerprintsChanged : Exception("A new fingerprint was added. Unlock with the master password once.")
+class FingerprintsChanged(message: String) : Exception(message)

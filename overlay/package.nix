@@ -38,7 +38,7 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
     mkdir -p $out/share/tessera-overlay $out/share/applications $out/share/dbus-1/services
-    install -m644 overlay.py tessera.py typer.py qr_import.py icons.py Overlay.qml OverlayButton.qml EntryForm.qml EntryDetails.qml EntryIcon.qml GeneratedPasswords.qml GroupManager.qml Mark.qml TesseraPalette.qml TotpBadge.qml Search.js kwin-target.js qr-code.png $out/share/tessera-overlay/
+    install -m644 overlay.py tessera.py typer.py qr_import.py icons.py Overlay.qml OverlayButton.qml ChipStrip.qml EntryForm.qml EntryDetails.qml EntryIcon.qml GeneratedPasswords.qml GroupManager.qml Mark.qml TesseraPalette.qml TotpBadge.qml Search.js kwin-target.js qr-code.png $out/share/tessera-overlay/
     makeWrapper ${python}/bin/python3 $out/bin/tessera-import-qr \
       --add-flags "$out/share/tessera-overlay/qr_import.py" \
       --prefix PATH : ${

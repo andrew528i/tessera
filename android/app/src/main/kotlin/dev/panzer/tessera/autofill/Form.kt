@@ -3,8 +3,8 @@ package dev.panzer.tessera.autofill
 import android.app.assist.AssistStructure
 import android.text.InputType
 import android.view.View
-import android.util.Log
 import android.view.autofill.AutofillId
+import dev.panzer.tessera.data.Diagnostics
 
 data class Form(
     val usernames: List<AutofillId>,
@@ -37,7 +37,7 @@ data class Form(
                 for (index in 0 until node.childCount) visit(node.getChildAt(index))
             }
             for (index in 0 until structure.windowNodeCount) visit(structure.getWindowNodeAt(index).rootViewNode)
-            if (Log.isLoggable(TAG, Log.DEBUG)) describe(fields, domain, focused, manual)
+            describe(structure.activityComponent?.flattenToShortString(), fields, domain, focused, manual)
             if (manual) {
                 focused?.takeIf { node -> fields.any { it.second === node && it.first == Role.Other } }?.let { node ->
                     val guess = when {
@@ -94,23 +94,22 @@ data class Form(
             return best.takeIf { it.size in MIN_BOXES..MAX_BOXES }.orEmpty()
         }
 
-        private const val TAG = "TesseraAutofill"
 
         private fun describe(
+            activity: String?,
             fields: List<Pair<Role, AssistStructure.ViewNode>>,
             domain: String?,
             focused: AssistStructure.ViewNode?,
             manual: Boolean,
         ) {
-            Log.d(TAG, "form domain=$domain manual=$manual fields=${fields.size}")
-            fields.forEach { (role, node) ->
-                val html = node.htmlInfo?.let { info -> info.tag + info.attributes.orEmpty().joinToString(prefix = "[", postfix = "]") { "${it.first}=${it.second}" } }
-                Log.d(
-                    TAG,
-                    "field role=$role focused=${node === focused} id=${node.idEntry} hints=${node.autofillHints?.joinToString()} " +
-                        "inputType=0x${Integer.toHexString(node.inputType)} hint=${node.hint} html=$html",
-                )
+            val described = fields.joinToString("\n") { (role, node) ->
+                val html = node.htmlInfo?.let { info ->
+                    info.tag + info.attributes.orEmpty().filter { it.first.lowercase() != "value" }.joinToString(prefix = "[", postfix = "]") { "${it.first}=${it.second}" }
+                }
+                "  field role=$role focused=${node === focused} id=${node.idEntry} class=${node.className} hints=${node.autofillHints?.joinToString()} " +
+                    "inputType=0x${Integer.toHexString(node.inputType)} maxLength=${node.maxTextLength} hint=${node.hint} label=${node.contentDescription} html=$html"
             }
+            Diagnostics.log("autofill", "form activity=$activity domain=$domain manual=$manual fields=${fields.size}\n$described")
         }
 
         private fun isPassword(node: AssistStructure.ViewNode): Boolean {

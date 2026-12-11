@@ -36,12 +36,12 @@ struct Cli {
 enum Command {
     #[command(about = "Show whether the vault is set up, paired and synced")]
     Status,
-    #[command(about = "Create the vault on the hub")]
+    #[command(about = "Create a new vault on this device")]
     Init,
-    #[command(about = "Pair this computer with the hub using a link from `tessera device add`")]
+    #[command(about = "Join a vault using a link from `tessera device add` or from a phone")]
     Pair {
         link: String,
-        #[arg(long, help = "Name shown in the hub's device list")]
+        #[arg(long, help = "Name shown in the device list, the host name by default")]
         name: Option<String>,
     },
     #[command(about = "List items, optionally filtered")]
@@ -125,11 +125,13 @@ enum Command {
     },
     #[command(about = "Change the master password on every device")]
     Passwd,
-    #[command(about = "Sync with the hub now")]
+    #[command(about = "Sync with the other devices now")]
     Sync,
+    #[command(about = "Bring back changes made on this device while the password was also changed elsewhere")]
+    Recover,
     #[command(about = "Browse the vault in the terminal and copy values to the clipboard")]
     Tui,
-    #[command(about = "Manage devices paired with the hub")]
+    #[command(about = "Manage the devices that share this vault")]
     Device {
         #[command(subcommand)]
         command: Option<DeviceCommand>,
@@ -150,16 +152,16 @@ enum GroupCommand {
 
 #[derive(Subcommand)]
 enum DeviceCommand {
-    #[command(about = "List paired devices")]
+    #[command(about = "List the devices that share this vault")]
     List,
-    #[command(about = "Show a QR code and link that pair a new device")]
+    #[command(about = "Show a QR code and link that add a new device; any device of the vault can do it")]
     Add {
         #[arg(long, help = "Name for the device in this list, e.g. \"Pixel, work profile\"; by default the device names itself")]
         name: Option<String>,
     },
-    #[command(about = "Rename a paired device")]
+    #[command(about = "Rename a device")]
     Rename { device: String, name: String },
-    #[command(about = "Unpair a device")]
+    #[command(about = "Remove a device for good; it can no longer sync")]
     Rm { device: String },
 }
 
@@ -254,7 +256,7 @@ fn main() -> ExitCode {
 fn describe(error: ApiError) -> String {
     match error.code {
         ErrorCode::Rekeyed => "the master password was changed on another device, use the new one".to_owned(),
-        ErrorCode::NoVault => "this device holds no vault yet: run `tessera init` on the hub or `tessera pair` here".to_owned(),
+        ErrorCode::NoVault => "this device holds no vault yet: run `tessera pair` with a link from another device, or `tessera init` for a new vault".to_owned(),
         _ => error.message,
     }
 }
@@ -295,9 +297,6 @@ fn ready(socket: &Path, command: &Command) -> Result<Client, String> {
     let status: Status = call(&mut client, &Request::Status)?;
     if !status.vault {
         return Err(describe(ApiError::new(ErrorCode::NoVault, "")));
-    }
-    if matches!(command, Command::Device { .. }) && !status.hub {
-        return Err("devices are paired on the hub: run this there".to_owned());
     }
     Ok(client)
 }
@@ -403,7 +402,20 @@ fn unlocked_command(client: &mut Client, command: Command) -> Outcome {
         }
         Command::Sync => {
             let report: SyncReport = call(client, &Request::Sync)?;
-            println!("Synced: {} received, {} sent, {} merged", report.received, report.sent, report.merged);
+            println!(
+                "Synced with {} {}: {} received, {} sent, {} files",
+                report.peers,
+                if report.peers == 1 { "device" } else { "devices" },
+                report.received,
+                report.sent,
+                report.files
+            );
+            Ok(())
+        }
+        Command::Recover => {
+            let password = prompt("The other master password: ")?;
+            let recovered: usize = call(client, &Request::Recover { password })?;
+            println!("Recovered {recovered} {}", if recovered == 1 { "entry" } else { "entries" });
             Ok(())
         }
         Command::Device { command } => device(client, command.unwrap_or(DeviceCommand::List)),
@@ -416,19 +428,19 @@ fn unlocked_command(client: &mut Client, command: Command) -> Outcome {
 fn status(socket: &Path) -> Outcome {
     let mut client = connect(socket)?;
     let status: Status = call(&mut client, &Request::Status)?;
-    let role = if status.hub {
-        "hub".to_owned()
-    } else if let Some(address) = &status.address {
-        format!("paired with {address}")
-    } else {
-        "not paired".to_owned()
-    };
     println!("Vault:     {}", if status.vault { "set up" } else { "not set up" });
-    println!("Device:    {role}");
+    println!("Devices:   {}", status.devices);
+    match &status.listening {
+        Some(address) => println!("Listening: {address}"),
+        None => println!("Listening: no, this device only reaches out to the others"),
+    }
     match (status.last_sync, &status.sync_error) {
         (_, Some(error)) => println!("Last sync: failed: {error}"),
         (Some(last), None) => println!("Last sync: {}", output::date(last)),
         (None, None) => println!("Last sync: not since the daemon started"),
+    }
+    if status.recovery {
+        println!("Some changes were made under another master password at the same time: run tessera recover");
     }
     Ok(())
 }
@@ -767,11 +779,13 @@ fn device(client: &mut Client, command: DeviceCommand) -> Outcome {
     match command {
         DeviceCommand::List => {
             let devices: Vec<DeviceView> = call(client, &Request::Devices)?;
-            if devices.is_empty() {
-                eprintln!("No paired devices");
-            }
             for device in devices {
-                println!("{}  {}  last seen {}", output::short(&device.id), device.name, output::date(device.seen));
+                let seen = match (device.this, device.seen) {
+                    (true, _) => "this device".to_owned(),
+                    (false, Some(seen)) => format!("synced {}", output::date(seen)),
+                    (false, None) => "not synced with this one yet".to_owned(),
+                };
+                println!("{}  {:<7}  {}  {seen}", &device.fingerprint[..8], device.kind, device.name);
             }
             Ok(())
         }
@@ -780,7 +794,7 @@ fn device(client: &mut Client, command: DeviceCommand) -> Outcome {
             let code = QrCode::new(invite.link.as_bytes()).map_err(|error| error.to_string())?;
             let image = code.render::<Dense1x2>().dark_color(Dense1x2::Light).light_color(Dense1x2::Dark).build();
             println!("{image}");
-            println!("Scan it in Tessera on the phone, or run on a computer:");
+            println!("Scan it in Tessera on a phone, or run on a computer:");
             println!("  tessera pair '{}'", invite.link.as_str());
             println!("The code works once, until {}.", output::date(invite.expires));
             Ok(())
@@ -788,15 +802,15 @@ fn device(client: &mut Client, command: DeviceCommand) -> Outcome {
         DeviceCommand::Rename { device, name } => {
             let devices: Vec<DeviceView> = call(client, &Request::Devices)?;
             let found = find_device(&devices, &device)?;
-            call::<()>(client, &Request::RenameDevice { id: found.id, name: name.clone() })?;
+            call::<()>(client, &Request::RenameDevice { fingerprint: found.fingerprint.clone(), name: name.clone() })?;
             println!("Renamed {} to {}", found.name, name.trim());
             Ok(())
         }
         DeviceCommand::Rm { device } => {
             let devices: Vec<DeviceView> = call(client, &Request::Devices)?;
             let found = find_device(&devices, &device)?;
-            call::<()>(client, &Request::RemoveDevice { id: found.id })?;
-            println!("Unpaired {}", found.name);
+            call::<()>(client, &Request::RemoveDevice { fingerprint: found.fingerprint.clone() })?;
+            println!("Removed {}; it can no longer sync with the other devices", found.name);
             Ok(())
         }
     }
@@ -805,22 +819,18 @@ fn device(client: &mut Client, command: DeviceCommand) -> Outcome {
 fn find_device<'a>(devices: &'a [DeviceView], query: &str) -> Result<&'a DeviceView, String> {
     let query = query.trim();
     let lowered = query.to_lowercase();
-    let by_id: Vec<&DeviceView> = if query.len() >= 4 && query.chars().all(|character| character.is_ascii_hexdigit()) {
-        devices.iter().filter(|device| device.id.to_string().starts_with(&lowered)).collect()
+    let by_name: Vec<&DeviceView> = devices.iter().filter(|device| device.name.to_lowercase() == lowered).collect();
+    let found = if by_name.is_empty() && query.len() >= 4 {
+        devices.iter().filter(|device| device.fingerprint.starts_with(query)).collect()
     } else {
-        Vec::new()
-    };
-    let found = if by_id.is_empty() {
-        devices.iter().filter(|device| device.name.to_lowercase() == lowered).collect()
-    } else {
-        by_id
+        by_name
     };
     match found.as_slice() {
         [] => Err(format!("no device \"{query}\", see `tessera device list`")),
         [single] => Ok(single),
         many => Err(format!(
-            "several devices match \"{query}\", use the id:\n{}",
-            many.iter().map(|device| format!("  {}  {}", output::short(&device.id), device.name)).collect::<Vec<_>>().join("\n")
+            "several devices match \"{query}\", use the start of the fingerprint:\n{}",
+            many.iter().map(|device| format!("  {}  {}", &device.fingerprint[..8], device.name)).collect::<Vec<_>>().join("\n")
         )),
     }
 }
@@ -909,8 +919,16 @@ mod tests {
         check(&cli.command)
     }
 
-    fn device(id: u8, name: &str) -> DeviceView {
-        DeviceView { id: Id([id; 16]), name: name.into(), fingerprint: String::new(), added: 0, seen: 0 }
+    fn device(id: char, name: &str) -> DeviceView {
+        DeviceView {
+            fingerprint: id.to_string().repeat(43),
+            name: name.into(),
+            kind: "mobile".into(),
+            this: false,
+            added: 0,
+            seen: None,
+            addresses: Vec::new(),
+        }
     }
 
     #[test]
@@ -951,11 +969,12 @@ mod tests {
 
     #[test]
     fn devices_are_found_by_id_or_exact_name_and_ambiguity_is_refused() {
-        let devices = [device(0xaa, "Pixel 11 Pro XL"), device(0xbb, "Pixel 11 Pro XL"), device(0xcc, "MacBook")];
-        assert_eq!(find_device(&devices, "macbook").unwrap().id, Id([0xcc; 16]));
-        assert_eq!(find_device(&devices, "bbbb").unwrap().id, Id([0xbb; 16]));
+        let devices = [device('a', "Pixel 11 Pro XL"), device('b', "Pixel 11 Pro XL"), device('c', "MacBook")];
+        assert_eq!(find_device(&devices, "macbook").unwrap().fingerprint, "c".repeat(43));
+        assert_eq!(find_device(&devices, "bbbb").unwrap().fingerprint, "b".repeat(43));
+        assert!(find_device(&devices, "bbb").unwrap_err().contains("no device"), "too short to be a fingerprint");
         let ambiguous = find_device(&devices, "Pixel 11 Pro XL").unwrap_err();
-        assert!(ambiguous.contains("use the id") && ambiguous.contains("aaaaaaaa") && ambiguous.contains("bbbbbbbb"), "{ambiguous}");
+        assert!(ambiguous.contains("fingerprint") && ambiguous.contains("aaaaaaaa") && ambiguous.contains("bbbbbbbb"), "{ambiguous}");
         assert!(find_device(&devices, "Pixel").unwrap_err().contains("no device"));
     }
 }

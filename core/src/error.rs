@@ -10,8 +10,6 @@ pub enum Error {
     NotFound,
     #[error("{0}")]
     Invalid(String),
-    #[error("the hub has a newer key epoch")]
-    StaleEpoch,
     #[error("{0}")]
     Network(String),
     #[error("cryptography failure")]

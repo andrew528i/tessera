@@ -1,0 +1,473 @@
+use std::path::PathBuf;
+
+use pollster::block_on;
+use tempfile::TempDir;
+use tessera_core::crypto::KdfParams;
+use tessera_core::id::Id;
+use tessera_core::item::field;
+use tessera_core::members::{Claim, DeviceKind};
+use tessera_core::protocol::{Blob, Hello, Page, Welcome};
+use tessera_core::sync::{self, Applied, Remote, Replica, Report};
+use tessera_core::{Change, Error, Header, Item, Kind, Result, Vault};
+
+const PASSWORD: &[u8] = b"correct horse battery";
+
+fn kdf() -> KdfParams {
+    KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap()
+}
+
+pub struct Device {
+    _dir: TempDir,
+    pub path: PathBuf,
+    pub name: String,
+    pub vault: Option<Vault>,
+}
+
+impl Device {
+    pub fn founder(name: &str) -> Self {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("replica.db");
+        let vault = Vault::create(&path, PASSWORD, kdf()).unwrap();
+        Self { _dir: dir, path, name: fingerprint(name), vault: Some(vault) }
+    }
+
+    pub fn join(name: &str, from: &Device) -> Self {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("replica.db");
+        let source = Replica::open(&from.path).unwrap();
+        Replica::open(&path).unwrap().join(&source.header().unwrap().unwrap(), &source.statements().unwrap()).unwrap();
+        Self { _dir: dir, path, name: fingerprint(name), vault: None }
+    }
+
+    pub fn unlock(&mut self, password: &[u8]) -> Result<()> {
+        self.vault = Some(Vault::unlock(&self.path, password)?);
+        Ok(())
+    }
+
+    pub fn lock(&mut self) {
+        self.vault = None;
+    }
+
+    pub fn vault(&mut self) -> &mut Vault {
+        self.vault.as_mut().expect("the device is unlocked")
+    }
+
+    pub fn snapshot(&mut self) -> Vec<Item> {
+        let vault = self.vault();
+        let mut items: Vec<Item> = vault.items().unwrap().cloned().collect();
+        items.sort_by_key(|item| item.id);
+        items
+    }
+
+    pub fn versions(&self) -> usize {
+        Replica::open(&self.path).unwrap().version_count().unwrap()
+    }
+}
+
+fn fingerprint(name: &str) -> String {
+    format!("{name:-<43}")
+}
+
+struct Direct {
+    server: Replica,
+    client: String,
+}
+
+impl Direct {
+    fn guard(&self) -> Result<()> {
+        let members = self.server.members()?;
+        if !members.devices.is_empty() && !members.contains(&self.client) {
+            return Err(Error::Invalid("not a member".into()));
+        }
+        Ok(())
+    }
+}
+
+impl Remote for Direct {
+    async fn hello(&mut self, hello: Hello) -> Result<Welcome> {
+        self.guard()?;
+        self.server.welcome(&self.client, hello)
+    }
+
+    async fn statements(&mut self, header: Option<Header>, statements: Vec<Vec<u8>>) -> Result<()> {
+        self.guard()?;
+        if self.server.members()?.devices.is_empty() {
+            self.server.adopt(header.as_ref(), &statements).map(drop)
+        } else {
+            self.server.accept_statements(&self.client, header.as_ref(), &statements).map(drop)
+        }
+    }
+
+    async fn pull(&mut self, since: u64) -> Result<Page> {
+        self.guard()?;
+        self.server.serve_pull(&self.client, since)
+    }
+
+    async fn push(&mut self, log: Id, page: Page) -> Result<Applied> {
+        self.guard()?;
+        self.server.accept_push(&self.client, log, &page)
+    }
+
+    async fn blob(&mut self, id: Id) -> Result<Option<Blob>> {
+        self.server.blob(id)
+    }
+
+    async fn put_blob(&mut self, blob: Blob) -> Result<()> {
+        self.server.accept_blob(&blob).map(drop)
+    }
+
+    async fn missing(&mut self) -> Result<Vec<Id>> {
+        self.server.missing()
+    }
+}
+
+pub fn sync(client: &mut Device, server: &mut Device) -> Report {
+    let mut replica = Replica::open(&client.path).unwrap();
+    let mut remote = Direct { server: Replica::open(&server.path).unwrap(), client: client.name.clone() };
+    let report = block_on(sync::sync(&mut replica, &server.name, &mut remote)).unwrap();
+    for device in [client, server] {
+        if let Some(vault) = device.vault.as_mut() {
+            match vault.tidy() {
+                Ok(()) | Err(Error::Rekeyed) => {}
+                Err(error) => panic!("tidy failed: {error}"),
+            }
+        }
+    }
+    report
+}
+
+fn create(device: &mut Device, title: &str) -> Id {
+    device.vault().create_item(Kind::Login, &[Change::set(field::TITLE, title)]).unwrap()
+}
+
+fn value(device: &mut Device, id: Id, name: &str) -> Option<String> {
+    device.vault().item(id).unwrap().value(name).map(str::to_owned)
+}
+
+#[test]
+fn concurrent_edits_merge_field_by_field_and_settle_without_ping_pong() {
+    let mut desk = Device::founder("desk");
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock(PASSWORD).unwrap();
+    let id = create(&mut desk, "Mail");
+    assert_eq!(sync(&mut phone, &mut desk).received, 1);
+    desk.vault().update(id, &[Change::secret(field::PASSWORD, "from desk")]).unwrap();
+    phone.vault().update(id, &[Change::set(field::USERNAME, "me@phone")]).unwrap();
+    phone.vault().update(id, &[Change::set(field::TITLE, "Mail on phone")]).unwrap();
+    sync(&mut phone, &mut desk);
+    sync(&mut phone, &mut desk);
+    assert_eq!(desk.snapshot(), phone.snapshot());
+    assert_eq!(value(&mut desk, id, field::PASSWORD).as_deref(), Some("from desk"));
+    assert_eq!(value(&mut desk, id, field::USERNAME).as_deref(), Some("me@phone"));
+    assert_eq!(value(&mut desk, id, field::TITLE).as_deref(), Some("Mail on phone"));
+    assert_eq!((desk.versions(), phone.versions()), (1, 1), "concurrent versions settle into one");
+    let quiet = sync(&mut phone, &mut desk);
+    assert_eq!(quiet, Report::default(), "nothing bounces back and forth");
+    let quiet = sync(&mut desk, &mut phone);
+    assert_eq!(quiet, Report::default());
+}
+
+#[test]
+fn a_locked_device_relays_entries_and_files_it_cannot_read() {
+    let mut desk = Device::founder("desk");
+    let mut laptop = Device::join("laptop", &desk);
+    let mut phone = Device::join("phone", &desk);
+    laptop.unlock(PASSWORD).unwrap();
+    let id = create(&mut desk, "Bank");
+    let file = desk.vault().attach(id, "card.png", b"picture bytes").unwrap();
+    sync(&mut phone, &mut desk);
+    assert!(Replica::open(&phone.path).unwrap().missing().unwrap().is_empty(), "the locked phone fetched the file too");
+    let report = sync(&mut laptop, &mut phone);
+    assert_eq!(report.files, 1);
+    assert_eq!(laptop.vault().attachment(id, file).unwrap().as_slice(), b"picture bytes");
+    laptop.vault().update(id, &[Change::set(field::NOTES, "via the phone")]).unwrap();
+    sync(&mut laptop, &mut phone);
+    sync(&mut desk, &mut phone);
+    assert_eq!(value(&mut desk, id, field::NOTES).as_deref(), Some("via the phone"));
+    desk.vault().detach(id, file).unwrap();
+    sync(&mut phone, &mut desk);
+    sync(&mut laptop, &mut phone);
+    assert!(laptop.vault().attachment(id, file).is_err());
+    assert_eq!(desk.snapshot(), laptop.snapshot());
+}
+
+#[test]
+fn a_new_password_reaches_every_device_and_old_sessions_must_unlock_again() {
+    let mut desk = Device::founder("desk");
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock(PASSWORD).unwrap();
+    let id = create(&mut desk, "Mail");
+    let file = desk.vault().attach(id, "a.txt", b"attached").unwrap();
+    sync(&mut phone, &mut desk);
+    desk.vault().change_password(b"brand new", kdf()).unwrap();
+    sync(&mut phone, &mut desk);
+    assert!(matches!(phone.vault().items().map(drop), Err(Error::Rekeyed)));
+    assert!(matches!(phone.unlock(PASSWORD), Err(Error::WrongPassword)));
+    phone.unlock(b"brand new").unwrap();
+    assert_eq!(value(&mut phone, id, field::TITLE).as_deref(), Some("Mail"));
+    sync(&mut phone, &mut desk);
+    assert_eq!(phone.vault().attachment(id, file).unwrap().as_slice(), b"attached");
+    assert!(Vault::unlock(&desk.path, PASSWORD).is_err());
+}
+
+#[test]
+fn changes_made_under_a_losing_password_are_recovered() {
+    let mut left = Device::founder("left");
+    let mut right = Device::join("right", &left);
+    right.unlock(PASSWORD).unwrap();
+    let id = create(&mut left, "Shared");
+    sync(&mut right, &mut left);
+    left.vault().change_password(b"left password", kdf()).unwrap();
+    right.vault().change_password(b"right password", kdf()).unwrap();
+    left.vault().update(id, &[Change::set(field::NOTES, "left notes")]).unwrap();
+    right.vault().update(id, &[Change::set(field::USERNAME, "right user")]).unwrap();
+    sync(&mut right, &mut left);
+    let left_wins = Replica::open(&left.path).unwrap().header().unwrap() == Replica::open(&right.path).unwrap().header().unwrap()
+        && Vault::unlock(&left.path, b"left password").is_ok();
+    let (winner_password, loser_password, loser) =
+        if left_wins { (&b"left password"[..], &b"right password"[..], &mut right) } else { (&b"right password"[..], &b"left password"[..], &mut left) };
+    loser.unlock(winner_password).unwrap();
+    assert!(loser.vault().needs_recovery().unwrap());
+    assert!(loser.vault().update(id, &[Change::set(field::TITLE, "blocked")]).is_err(), "half-readable entries stay read-only");
+    assert!(matches!(loser.vault().recover(b"wrong"), Err(Error::WrongPassword)));
+    assert_eq!(loser.vault().recover(loser_password).unwrap(), 1);
+    assert!(!loser.vault().needs_recovery().unwrap());
+    sync(&mut right, &mut left);
+    left.unlock(winner_password).unwrap();
+    right.unlock(winner_password).unwrap();
+    sync(&mut right, &mut left);
+    for device in [&mut left, &mut right] {
+        assert_eq!(value(device, id, field::NOTES).as_deref(), Some("left notes"));
+        assert_eq!(value(device, id, field::USERNAME).as_deref(), Some("right user"));
+    }
+    assert_eq!(left.snapshot(), right.snapshot());
+}
+
+#[test]
+fn device_statements_spread_and_removals_win() {
+    let mut desk = Device::founder("desk");
+    let mut phone = Device::join("phone", &desk);
+    let add = |device: &str, kind| Claim::Add { fingerprint: fingerprint(device), name: device.to_owned(), kind };
+    let statement = desk.vault().sign_claim(add("desk", DeviceKind::Desktop)).unwrap();
+    let phone_statement = desk.vault().sign_claim(add("phone", DeviceKind::Mobile)).unwrap();
+    desk.vault().add_statements(&[statement, phone_statement]).unwrap();
+    sync(&mut phone, &mut desk);
+    let members = Replica::open(&phone.path).unwrap().members().unwrap();
+    assert!(members.contains(&fingerprint("phone")) && members.contains(&fingerprint("desk")));
+    phone.unlock(PASSWORD).unwrap();
+    let removal = phone.vault().sign_claim(Claim::Remove { fingerprint: fingerprint("desk") }).unwrap();
+    phone.vault().add_statements(&[removal]).unwrap();
+    sync(&mut phone, &mut desk);
+    let members = Replica::open(&desk.path).unwrap().members().unwrap();
+    assert!(!members.contains(&fingerprint("desk")));
+    assert!(members.contains(&fingerprint("phone")));
+    assert_eq!(Replica::open(&desk.path).unwrap().statements().unwrap().len(), 2, "only what still matters is kept");
+
+    desk.vault().change_password(b"rotated", kdf()).unwrap();
+    sync(&mut phone, &mut desk);
+    let members = Replica::open(&phone.path).unwrap().members().unwrap();
+    assert!(members.contains(&fingerprint("phone")), "statements are re-signed with the new vault key");
+    assert!(!members.contains(&fingerprint("desk")));
+}
+
+#[test]
+fn a_password_changed_on_a_client_keeps_the_mesh_together() {
+    let mut desk = Device::founder("desk");
+    let mut laptop = Device::join("laptop", &desk);
+    let mut phone = Device::join("phone", &desk);
+    let claims: Vec<Vec<u8>> = [("desk", DeviceKind::Desktop), ("laptop", DeviceKind::Desktop), ("phone", DeviceKind::Mobile)]
+        .into_iter()
+        .map(|(name, kind)| desk.vault().sign_claim(Claim::Add { fingerprint: fingerprint(name), name: name.to_owned(), kind }).unwrap())
+        .collect();
+    desk.vault().add_statements(&claims).unwrap();
+    sync(&mut laptop, &mut desk);
+    sync(&mut phone, &mut desk);
+    phone.unlock(PASSWORD).unwrap();
+    laptop.unlock(PASSWORD).unwrap();
+
+    laptop.vault().change_password(b"rotated", kdf()).unwrap();
+    let removal = phone.vault().sign_claim(Claim::Remove { fingerprint: fingerprint("desk") }).unwrap();
+    phone.vault().add_statements(&[removal]).unwrap();
+    sync(&mut laptop, &mut desk);
+    let members = Replica::open(&desk.path).unwrap().members().unwrap();
+    assert!(["desk", "laptop", "phone"].iter().all(|name| members.contains(&fingerprint(name))), "the server took the new header with its devices");
+    sync(&mut phone, &mut desk);
+    phone.unlock(b"rotated").unwrap();
+    phone.vault().tidy().unwrap();
+    sync(&mut phone, &mut laptop);
+    let members = Replica::open(&laptop.path).unwrap().members().unwrap();
+    assert!(!members.contains(&fingerprint("desk")), "a removal signed under the old password survives the change");
+    assert!(members.contains(&fingerprint("phone")) && members.contains(&fingerprint("laptop")));
+}
+
+#[test]
+fn a_new_header_is_refused_from_a_device_it_leaves_out() {
+    let mut desk = Device::founder("desk");
+    let mut laptop = Device::join("laptop", &desk);
+    let claims: Vec<Vec<u8>> = ["desk", "laptop"]
+        .into_iter()
+        .map(|name| desk.vault().sign_claim(Claim::Add { fingerprint: fingerprint(name), name: name.to_owned(), kind: DeviceKind::Desktop }).unwrap())
+        .collect();
+    desk.vault().add_statements(&claims).unwrap();
+    sync(&mut laptop, &mut desk);
+    laptop.unlock(PASSWORD).unwrap();
+    laptop.vault().change_password(b"rotated", kdf()).unwrap();
+    let leaving = laptop.vault().sign_claim(Claim::Remove { fingerprint: fingerprint("laptop") }).unwrap();
+    laptop.vault().add_statements(&[leaving]).unwrap();
+    let before = Replica::open(&desk.path).unwrap().header().unwrap();
+    let mut replica = Replica::open(&laptop.path).unwrap();
+    let mut remote = Direct { server: Replica::open(&desk.path).unwrap(), client: laptop.name.clone() };
+    assert!(block_on(sync::sync(&mut replica, &desk.name, &mut remote)).is_err());
+    assert_eq!(Replica::open(&desk.path).unwrap().header().unwrap(), before, "the desk keeps its header and its devices");
+    assert!(Replica::open(&desk.path).unwrap().members().unwrap().contains(&fingerprint("laptop")));
+}
+
+#[test]
+fn a_header_without_a_signed_lineage_is_refused() {
+    let mut desk = Device::founder("desk");
+    let mut phone = Device::join("phone", &desk);
+    let stranger = Device::founder("stranger");
+    let mut forged = Replica::open(&stranger.path).unwrap().header().unwrap().unwrap();
+    forged.vault = Replica::open(&desk.path).unwrap().header().unwrap().unwrap().vault;
+    forged.epoch = 7;
+    let mut replica = Replica::open(&phone.path).unwrap();
+    assert!(replica.adopt(Some(&forged), &[]).is_err());
+    assert_eq!(replica.header().unwrap(), Replica::open(&desk.path).unwrap().header().unwrap());
+    sync(&mut phone, &mut desk);
+}
+
+#[test]
+fn different_vaults_never_mix() {
+    let mut first = Device::founder("first");
+    let mut second = Device::founder("second");
+    let mut replica = Replica::open(&first.path).unwrap();
+    let mut remote = Direct { server: Replica::open(&second.path).unwrap(), client: first.name.clone() };
+    assert!(block_on(sync::sync(&mut replica, &second.name, &mut remote)).is_err());
+    create(&mut first, "only mine");
+    assert!(second.snapshot().is_empty());
+}
+
+mod convergence {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    const DEVICES: usize = 3;
+    const FIELDS: [&str; 3] = [field::TITLE, field::USERNAME, field::NOTES];
+
+    #[derive(Clone, Debug)]
+    enum Op {
+        Create(usize),
+        Edit { device: usize, item: usize, field: usize, value: u8 },
+        Trash { device: usize, item: usize },
+        Purge { device: usize, item: usize },
+        Group { device: usize, name: u8 },
+        Sync { client: usize, server: usize },
+        Lock(usize),
+    }
+
+    fn op() -> impl Strategy<Value = Op> {
+        prop_oneof![
+            2 => (0..DEVICES).prop_map(Op::Create),
+            5 => (0..DEVICES, any::<usize>(), 0..FIELDS.len(), any::<u8>()).prop_map(|(device, item, field, value)| Op::Edit { device, item, field, value }),
+            1 => (0..DEVICES, any::<usize>()).prop_map(|(device, item)| Op::Trash { device, item }),
+            1 => (0..DEVICES, any::<usize>()).prop_map(|(device, item)| Op::Purge { device, item }),
+            1 => (0..DEVICES, 0u8..2).prop_map(|(device, name)| Op::Group { device, name }),
+            4 => (0..DEVICES, 0..DEVICES).prop_filter("two devices", |(a, b)| a != b).prop_map(|(client, server)| Op::Sync { client, server }),
+            1 => (0..DEVICES).prop_map(Op::Lock),
+        ]
+    }
+
+    fn pair(devices: &mut [Device], a: usize, b: usize) -> (&mut Device, &mut Device) {
+        if a < b {
+            let (left, right) = devices.split_at_mut(b);
+            (&mut left[a], &mut right[0])
+        } else {
+            let (left, right) = devices.split_at_mut(a);
+            (&mut right[0], &mut left[b])
+        }
+    }
+
+    fn tolerate(result: Result<()>) {
+        match result {
+            Ok(()) | Err(Error::NotFound) | Err(Error::Invalid(_)) => {}
+            Err(error) => panic!("unexpected error: {error}"),
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 24, ..ProptestConfig::default() })]
+
+        #[test]
+        fn every_device_ends_with_the_same_vault(ops in prop::collection::vec(op(), 1..40)) {
+            let founder = Device::founder("d0");
+            let mut devices = vec![founder];
+            for index in 1..DEVICES {
+                let device = Device::join(&format!("d{index}"), &devices[0]);
+                devices.push(device);
+            }
+            for device in &mut devices[1..] {
+                device.unlock(PASSWORD).unwrap();
+            }
+            for op in &ops {
+                match op {
+                    Op::Sync { client, server } => {
+                        let (client, server) = pair(&mut devices, *client, *server);
+                        sync(client, server);
+                    }
+                    Op::Lock(device) => devices[*device].lock(),
+                    Op::Create(device) | Op::Edit { device, .. } | Op::Trash { device, .. } | Op::Purge { device, .. } | Op::Group { device, .. } => {
+                        let device = &mut devices[*device];
+                        if device.vault.is_none() {
+                            device.unlock(PASSWORD).unwrap();
+                        }
+                        let vault = device.vault();
+                        let items: Vec<Id> = vault.entries().unwrap().into_iter().map(|item| item.id).collect();
+                        let pick = |index: usize| items.get(index % items.len().max(1)).copied();
+                        match op {
+                            Op::Create(seed) => tolerate(vault.create_item(Kind::Login, &[Change::set(field::TITLE, format!("item {seed}"))]).map(drop)),
+                            Op::Edit { item, field, value, .. } => if let Some(id) = pick(*item) {
+                                tolerate(vault.update(id, &[Change::set(FIELDS[*field], format!("v{value}"))]));
+                            },
+                            Op::Trash { item, .. } => if let Some(id) = pick(*item) { tolerate(vault.trash_item(id)) },
+                            Op::Purge { item, .. } => if let Some(id) = pick(*item) { tolerate(vault.purge_item(id)) },
+                            Op::Group { name, .. } => tolerate(vault.create_group(&format!("Group {name}")).map(drop)),
+                            _ => unreachable!(),
+                        }
+                    }
+                }
+            }
+            for device in &mut devices {
+                if device.vault.is_none() {
+                    device.unlock(PASSWORD).unwrap();
+                }
+            }
+            for _ in 0..3 {
+                for client in 0..DEVICES {
+                    for server in 0..DEVICES {
+                        if client != server {
+                            let (client, server) = pair(&mut devices, client, server);
+                            sync(client, server);
+                        }
+                    }
+                }
+            }
+            let reference = devices[0].snapshot();
+            for device in &mut devices[1..] {
+                prop_assert_eq!(&device.snapshot(), &reference);
+            }
+            let rows = devices[0].versions();
+            for device in &devices[1..] {
+                prop_assert_eq!(device.versions(), rows);
+            }
+            for client in 0..DEVICES {
+                for server in 0..DEVICES {
+                    if client != server {
+                        let (client, server) = pair(&mut devices, client, server);
+                        prop_assert_eq!(sync(client, server), Report::default());
+                    }
+                }
+            }
+        }
+    }
+}

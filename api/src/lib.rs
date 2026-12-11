@@ -50,8 +50,9 @@ pub enum Request {
     Generated,
     KeepGenerated { password: Secret, #[serde(default)] place: Option<String> },
     ForgetGenerated { id: Id },
-    RenameDevice { id: Id, name: String },
-    RemoveDevice { id: Id },
+    RenameDevice { fingerprint: String, name: String },
+    RemoveDevice { fingerprint: String },
+    Recover { password: Secret },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -179,27 +180,30 @@ pub struct GeneratedView {
 pub struct Status {
     pub vault: bool,
     pub unlocked: bool,
-    pub hub: bool,
-    pub paired: bool,
-    pub address: Option<String>,
+    pub devices: usize,
+    pub listening: Option<String>,
     pub last_sync: Option<u64>,
     pub sync_error: Option<String>,
+    pub recovery: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SyncReport {
     pub received: usize,
     pub sent: usize,
-    pub merged: usize,
+    pub files: usize,
+    pub peers: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeviceView {
-    pub id: Id,
-    pub name: String,
     pub fingerprint: String,
+    pub name: String,
+    pub kind: String,
+    pub this: bool,
     pub added: u64,
-    pub seen: u64,
+    pub seen: Option<u64>,
+    pub addresses: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -243,7 +247,7 @@ impl From<tessera_core::Error> for ApiError {
             Error::Rekeyed => ErrorCode::Rekeyed,
             Error::NotFound => ErrorCode::NotFound,
             Error::Invalid(_) => ErrorCode::Invalid,
-            Error::Network(_) | Error::StaleEpoch => ErrorCode::Network,
+            Error::Network(_) => ErrorCode::Network,
             Error::Corrupt => ErrorCode::Corrupt,
             Error::Crypto | Error::Storage(_) => ErrorCode::Internal,
         };

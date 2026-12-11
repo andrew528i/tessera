@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.panzer.tessera.autofill.Matcher
@@ -114,6 +116,17 @@ class VaultFlowTest {
         compose.onNodeWithTag("confirmTrash").performClick()
         waitFor("entries")
         waitGone("entry:Device test")
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Undo")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasText("Undo")).performClick()
+        compose.waitUntil(15_000) { app.vault.entries.value.any { it.title == "Device test" } }
+        compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("entry:Device test"))
+        compose.onNodeWithTag("entry:Device test").performClick()
+        waitFor("trash")
+        compose.onNodeWithTag("trash").performScrollTo().performClick()
+        waitFor("confirmTrash")
+        compose.onNodeWithTag("confirmTrash").performClick()
+        waitGone("entry:Device test")
+        compose.waitUntil(20_000) { compose.onAllNodes(hasText("Undo")).fetchSemanticsNodes().isEmpty() }
 
         compose.onNodeWithTag("settings").performClick()
         waitFor("trashList")
@@ -143,6 +156,24 @@ class VaultFlowTest {
         compose.onNodeWithTag("back").performScrollTo().performClick()
         waitFor("entries")
         compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("entry:Device test"))
+
+        compose.onNodeWithTag("settings").performClick()
+        waitFor("trashList")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor("entries")
+        waitGone("trashList")
+
+        compose.onNodeWithTag("settings").performClick()
+        waitFor("trashList")
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        waitFor("gate")
+        compose.onNodeWithTag("password").performTextInput(password)
+        compose.onNodeWithTag("password").performImeAction()
+        waitGone("gate")
+        assertTrue("the settings stayed open behind the lock", compose.exists("trashList") && !compose.exists("entries"))
+        compose.onNodeWithTag("back").performScrollTo().performClick()
+        waitFor("entries")
 
         compose.onNodeWithTag("lock").performClick()
         waitFor("password")

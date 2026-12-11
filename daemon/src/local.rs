@@ -20,12 +20,13 @@ use tessera_core::crypto::KdfParams;
 use tessera_core::generator::{self, Style as GeneratorStyle};
 use tessera_core::item::field;
 use tessera_core::totp::Totp;
+use tessera_core::members::{Claim, DeviceKind};
+use tessera_core::sync::{self, Replica};
 use tessera_core::{Change, Error, Item, Vault};
-use tessera_net::devices::INVITE_MILLIS;
-use tessera_net::{HubClient, Invite};
+use tessera_net::invites::INVITE_MILLIS;
+use tessera_net::{Invite, PeerClient};
 use zeroize::Zeroizing;
 
-use crate::peer::Peer;
 use crate::state::{Shared, locked};
 use crate::views;
 
@@ -146,6 +147,9 @@ impl Session {
         if mutates && reply.is_ok() {
             self.dirty = true;
             self.shared.wake.notify_one();
+            if let Some(push) = &self.shared.push {
+                push.changed(None);
+            }
         }
         reply
     }
@@ -264,25 +268,9 @@ impl Session {
                 done()
             }
             Request::ChangePassword { current, new } => self.change_password(&current, &new),
-            Request::Sync => {
-                let keys = vault.keys().clone();
-                self.shared.handle.block_on(self.shared.sync_with(keys)).and_then(ok)
-            }
-            Request::Devices => {
-                let devices = self.devices()?.list();
-                let views: Vec<_> = devices
-                    .into_iter()
-                    .map(|device| DeviceView {
-                        id: device.id,
-                        name: device.name,
-                        fingerprint: device.fingerprint,
-                        added: device.added,
-                        seen: device.seen,
-                    })
-                    .collect();
-                ok(views)
-            }
-            Request::Invite { name } => self.invite(name.as_deref()),
+            Request::Sync => self.shared.handle.block_on(self.shared.sync_all()).and_then(ok),
+            Request::Devices => devices(&self.shared),
+            Request::Invite { name } => invite(&self.shared, vault, name.as_deref()),
             Request::Codes => {
                 let codes: Vec<SmsCode> = self
                     .shared
@@ -305,13 +293,37 @@ impl Session {
                 vault.forget_generated(id)?;
                 done()
             }
-            Request::RenameDevice { id, name } => {
-                self.devices()?.rename(id, &name)?;
+            Request::RenameDevice { fingerprint, name } => {
+                let members = self.shared.members()?;
+                if !members.contains(&fingerprint) {
+                    return Err(Error::NotFound.into());
+                }
+                let taken = members.devices.values().any(|member| member.fingerprint != fingerprint && member.name.eq_ignore_ascii_case(name.trim()));
+                if taken {
+                    return Err(ApiError::new(ErrorCode::Invalid, format!("another device is already called {}", name.trim())));
+                }
+                let statement = vault.sign_claim(Claim::Rename { fingerprint, name })?;
+                vault.add_statements(&[statement])?;
+                self.shared.wake.notify_one();
                 done()
             }
-            Request::RemoveDevice { id } => {
-                self.devices()?.remove(id)?;
+            Request::RemoveDevice { fingerprint } => {
+                if fingerprint == self.shared.me {
+                    return Err(ApiError::new(ErrorCode::Invalid, "remove this device from another one"));
+                }
+                if !self.shared.members()?.contains(&fingerprint) {
+                    return Err(Error::NotFound.into());
+                }
+                let statement = vault.sign_claim(Claim::Remove { fingerprint })?;
+                vault.add_statements(&[statement])?;
+                self.shared.wake.notify_one();
                 done()
+            }
+            Request::Recover { password } => {
+                let recovered = vault.recover(password.as_bytes())?;
+                self.dirty = true;
+                self.shared.wake.notify_one();
+                ok(recovered)
             }
             Request::Status
             | Request::Init { .. }
@@ -322,31 +334,33 @@ impl Session {
         }
     }
 
-    fn status(&self) -> Reply {
+    fn status(&mut self) -> Reply {
         let sync = self.shared.status();
+        let recovery = match self.vault.as_mut() {
+            Some(vault) => vault.needs_recovery().unwrap_or(false),
+            None => false,
+        };
         ok(Status {
             vault: Vault::is_set_up(&self.shared.replica)?,
             unlocked: self.vault.is_some(),
-            hub: self.shared.hub.is_some(),
-            paired: self.shared.hub.is_some() || self.shared.peer().is_some(),
-            address: self.shared.peer().map(|peer| peer.address),
+            devices: self.shared.members()?.devices.len(),
+            listening: self.shared.listening(),
             last_sync: sync.last,
             sync_error: sync.error,
+            recovery,
         })
     }
 
     fn init(&mut self, password: &Secret) -> Reply {
-        let Some(hub) = &self.shared.hub else {
-            return Err(ApiError::new(ErrorCode::Invalid, "create the vault on the hub, then pair this device"));
-        };
-        if hub.lock().unwrap_or_else(std::sync::PoisonError::into_inner).header()?.is_some() {
-            return Err(ApiError::new(ErrorCode::Invalid, "the hub already holds a vault"));
+        if Vault::is_set_up(&self.shared.replica)? {
+            return Err(ApiError::new(ErrorCode::Invalid, "this device already holds a vault"));
         }
         check_password(password)?;
-        let vault = Vault::create(&self.shared.replica, password.as_bytes(), KdfParams::recommended()?)?;
+        let mut vault = Vault::create(&self.shared.replica, password.as_bytes(), KdfParams::recommended()?)?;
+        let statement = vault.sign_claim(self.shared.self_claim())?;
+        vault.add_statements(&[statement])?;
         self.opened(vault);
-        let keys = self.vault.as_ref().map(|vault| vault.keys().clone()).ok_or_else(locked)?;
-        self.shared.handle.block_on(self.shared.sync_with(keys))?;
+        self.shared.publish_profile()?;
         done()
     }
 
@@ -354,20 +368,20 @@ impl Session {
         if !Vault::is_set_up(&self.shared.replica)? {
             return Err(ApiError::new(ErrorCode::NoVault, "this device holds no vault yet"));
         }
-        let vault = Vault::unlock(&self.shared.replica, password.as_bytes())?;
-        let keys = vault.keys().clone();
+        let mut vault = Vault::unlock(&self.shared.replica, password.as_bytes())?;
+        if vault.header()?.is_legacy() && (!self.shared.legacy.is_empty() || self.shared.legacy_peer.is_none()) {
+            vault.upgrade_header(password.as_bytes(), &self.shared.legacy_claims())?;
+            self.shared.publish_profile()?;
+        }
         self.opened(vault);
-        self.sync_soon(keys, UNLOCK_SYNC);
+        self.sync_soon(UNLOCK_SYNC);
         done()
     }
 
-    fn sync_soon(&self, keys: tessera_core::Keys, wait: Duration) {
-        if self.shared.hub.is_none() && self.shared.peer().is_none() {
-            return;
-        }
+    fn sync_soon(&self, wait: Duration) {
         let shared = self.shared.clone();
         let task = self.shared.handle.spawn(async move {
-            let _ = shared.sync_with(keys).await;
+            let _ = shared.sync_all().await;
         });
         if !wait.is_zero() {
             let _ = self.shared.handle.block_on(async move { tokio::time::timeout(wait, task).await });
@@ -384,7 +398,8 @@ impl Session {
         if let Some(vault) = self.vault.take()
             && std::mem::take(&mut self.dirty)
         {
-            self.sync_soon(vault.keys().clone(), Duration::ZERO);
+            drop(vault);
+            self.sync_soon(Duration::ZERO);
         }
         if let Some(ring) = self.ring.take() {
             self.shared.unregister(ring);
@@ -392,22 +407,22 @@ impl Session {
     }
 
     fn pair(&mut self, link: &Secret, name: &str) -> Reply {
-        if self.shared.hub.is_some() {
-            return Err(ApiError::new(ErrorCode::Invalid, "this device is the hub"));
-        }
-        if self.shared.peer().is_some() || Vault::is_set_up(&self.shared.replica)? {
-            return Err(ApiError::new(ErrorCode::Invalid, "this device is already paired"));
+        if Vault::is_set_up(&self.shared.replica)? {
+            return Err(ApiError::new(ErrorCode::Invalid, "this device already holds a vault"));
         }
         let invite = Invite::parse(link)?;
+        let name = if name.trim().is_empty() { self.shared.name.clone() } else { name.to_owned() };
         let shared = self.shared.clone();
-        let name = name.to_owned();
         self.shared.handle.block_on(async move {
             let address = invite.address();
-            let mut client = HubClient::connect(&address, &invite.hub, &shared.identity).await?;
-            client.enroll(&invite.token, &name).await?;
-            tessera_core::sync::join(&shared.replica, &mut client).await?;
-            shared.set_peer(Peer { address, hub: invite.hub.clone() })
+            let mut client = PeerClient::connect(&address, &invite.peer, &shared.identity).await?;
+            let (header, statements) = client.enroll(&invite.token, &name, DeviceKind::Desktop).await?;
+            Replica::open(&shared.replica)?.join(&header, &statements)?;
+            let mut replica = Replica::open(&shared.replica)?;
+            sync::sync(&mut replica, &invite.peer, &mut client).await
         })?;
+        self.shared.publish_profile()?;
+        self.shared.wake.notify_one();
         done()
     }
 
@@ -422,11 +437,12 @@ impl Session {
             self.vault = Some(vault);
             return Err(error);
         }
-        let password = Zeroizing::new(new.as_bytes().to_vec());
-        let result = self.shared.handle.block_on(self.shared.change_password(vault, password));
+        let mut vault = vault;
+        let result = vault.change_password(new.as_bytes(), KdfParams::recommended()?).map(|_| vault).map_err(ApiError::from);
         match result {
             Ok(vault) => {
-                self.dirty = false;
+                self.dirty = true;
+                self.shared.wake.notify_one();
                 if let Some(ring) = self.ring {
                     self.shared.replace(ring, vault.keys().clone());
                 }
@@ -443,24 +459,39 @@ impl Session {
         }
     }
 
-    fn devices(&self) -> Result<&tessera_net::Devices, ApiError> {
-        self.shared
-            .devices
-            .as_deref()
-            .ok_or_else(|| ApiError::new(ErrorCode::Invalid, "devices are managed on the hub"))
-    }
+}
 
-    fn invite(&self, name: Option<&str>) -> Reply {
-        let devices = self.devices()?;
-        let (host, port) = self
-            .shared
-            .advertise
-            .clone()
-            .ok_or_else(|| ApiError::new(ErrorCode::Invalid, "the hub has no address to advertise"))?;
-        let token = devices.invite(name)?;
-        let invite = Invite { host, port, hub: self.shared.identity.fingerprint(), token };
-        ok(InviteView { link: Zeroizing::new(invite.uri()), expires: now_millis() + INVITE_MILLIS })
-    }
+fn devices(shared: &Shared) -> Reply {
+    let members = shared.members()?;
+    let seen: std::collections::BTreeMap<String, u64> = shared.server.lock().unwrap_or_else(std::sync::PoisonError::into_inner).seen()?.into_iter().collect();
+    let mut views: Vec<DeviceView> = members
+        .devices
+        .values()
+        .map(|member| DeviceView {
+            fingerprint: member.fingerprint.clone(),
+            name: member.name.clone(),
+            kind: match member.kind {
+                DeviceKind::Desktop => "desktop".into(),
+                DeviceKind::Mobile => "mobile".into(),
+            },
+            this: member.fingerprint == shared.me,
+            added: member.added,
+            seen: seen.get(&member.fingerprint).copied(),
+            addresses: member.addresses.clone(),
+        })
+        .collect();
+    views.sort_by_key(|view| (!view.this, view.name.to_lowercase()));
+    ok(views)
+}
+
+fn invite(shared: &Shared, vault: &Vault, name: Option<&str>) -> Reply {
+    let (host, port) = shared
+        .advertise
+        .clone()
+        .ok_or_else(|| ApiError::new(ErrorCode::Invalid, "this device does not listen for other devices, set services.tessera.listen"))?;
+    let token = shared.invites.create(name, vault.header()?, vault.keys().clone())?;
+    let invite = Invite { host, port, peer: shared.me.clone(), token };
+    ok(InviteView { link: Zeroizing::new(invite.uri()), expires: now_millis() + INVITE_MILLIS })
 }
 
 fn mutates(request: &Request) -> bool {

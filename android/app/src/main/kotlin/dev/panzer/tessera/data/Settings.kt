@@ -26,6 +26,8 @@ data class AppSettings(
     val smsNotification: Boolean = true,
     val smsRelay: Boolean = true,
     val setupSeen: Int = 0,
+    val generatorStyle: String = "",
+    val generatorLength: Int = 0,
 )
 
 const val SETUP_VERSION = 1
@@ -46,6 +48,8 @@ class Settings(private val context: Context) {
         val smsNotification = booleanPreferencesKey("sms_notification")
         val smsRelay = booleanPreferencesKey("sms_relay")
         val setupSeen = intPreferencesKey("setup_seen")
+        val generatorStyle = stringPreferencesKey("generator_style")
+        val generatorLength = intPreferencesKey("generator_length")
     }
 
     private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -64,6 +68,8 @@ class Settings(private val context: Context) {
         smsNotification = stored[Keys.smsNotification] ?: true,
         smsRelay = stored[Keys.smsRelay] ?: true,
         setupSeen = stored[Keys.setupSeen] ?: 0,
+        generatorStyle = stored[Keys.generatorStyle].orEmpty(),
+        generatorLength = stored[Keys.generatorLength] ?: 0,
     )
 
     suspend fun setBiometric(value: Boolean) = context.store.edit { it[Keys.biometric] = value }
@@ -75,6 +81,11 @@ class Settings(private val context: Context) {
     suspend fun setLastSync(value: Long) = context.store.edit { it[Keys.lastSync] = value }
 
     suspend fun setAutoLock(minutes: Int) = context.store.edit { it[Keys.autoLock] = minutes }
+
+    suspend fun setGenerator(style: String, length: Int) = context.store.edit {
+        it[Keys.generatorStyle] = style
+        it[Keys.generatorLength] = length
+    }
 
     suspend fun setWebsiteIcons(value: Boolean) = context.store.edit { it[Keys.websiteIcons] = value }
 

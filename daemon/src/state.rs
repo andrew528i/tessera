@@ -1,22 +1,22 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use tessera_api::{ApiError, ErrorCode, SyncReport};
 use tessera_core::clock::now_millis;
-use tessera_core::crypto::KdfParams;
-use tessera_core::protocol::{Blob, Outcome, Pull, Record, Rekey, RekeyOutcome};
-use tessera_core::sync::{self, Remote, Report};
-use tessera_core::{Error, Header, Hub, Id, Keys, Result, Vault};
-use tessera_net::{Codes, Devices, HubClient, Identity, RelayedCode};
+use tessera_core::members::{Claim, DeviceKind, Member, Members, sign_device};
+use tessera_core::sync::{self, Replica, Report};
+use tessera_core::{Error, Keys, Result, Vault};
+use tessera_net::{Codes, Identity, Invites, LegacyDevice, PeerClient, RelayedCode, Trust};
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
-use zeroize::Zeroizing;
 
-use crate::peer::Peer;
+use crate::legacy::LegacyPeer;
 use crate::push::Push;
 
-const CODES_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
+const CODES_TIMEOUT: Duration = Duration::from_secs(4);
 
 #[derive(Clone, Debug, Default)]
 pub struct SyncStatus {
@@ -30,18 +30,28 @@ struct KeyRing {
     sessions: BTreeMap<u64, Keys>,
 }
 
+#[derive(Clone, Debug)]
+pub struct Target {
+    pub fingerprint: String,
+    pub name: String,
+    pub address: String,
+}
+
 pub struct Shared {
-    pub state: PathBuf,
     pub replica: PathBuf,
-    pub identity: Identity,
-    pub hub: Option<Arc<Mutex<Hub>>>,
-    pub devices: Option<Arc<Devices>>,
+    pub identity: Arc<Identity>,
+    pub me: String,
+    pub name: String,
     pub advertise: Option<(String, u16)>,
+    pub server: Arc<Mutex<Replica>>,
+    pub trust: Arc<Trust>,
+    pub invites: Arc<Invites>,
+    pub codes: Arc<Codes>,
+    pub legacy: Vec<LegacyDevice>,
+    pub legacy_peer: Option<LegacyPeer>,
     pub handle: Handle,
     pub wake: Notify,
     pub push: Option<Push>,
-    pub codes: Arc<Codes>,
-    peer: Mutex<Option<Peer>>,
     keys: Mutex<KeyRing>,
     status: Mutex<SyncStatus>,
     syncing: tokio::sync::Mutex<()>,
@@ -52,41 +62,38 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Shared {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         state: PathBuf,
         identity: Identity,
-        hub: Option<Arc<Mutex<Hub>>>,
-        devices: Option<Arc<Devices>>,
+        name: String,
         advertise: Option<(String, u16)>,
-        peer: Option<Peer>,
+        legacy: Vec<LegacyDevice>,
+        legacy_peer: Option<LegacyPeer>,
         handle: Handle,
-    ) -> Self {
-        Self {
-            replica: state.join("replica.db"),
-            state,
-            identity,
-            hub,
-            devices,
+    ) -> Result<Self> {
+        let replica = state.join("replica.db");
+        let server = Arc::new(Mutex::new(Replica::open(&replica)?));
+        let trust = Arc::new(Trust::new(tessera_net::legacy_fingerprints(&legacy)));
+        Ok(Self {
+            me: identity.fingerprint(),
+            replica,
+            identity: Arc::new(identity),
+            name,
             advertise,
+            server,
+            trust,
+            invites: Arc::new(Invites::default()),
+            codes: Arc::new(Codes::default()),
+            legacy,
+            legacy_peer,
             handle,
             wake: Notify::new(),
             push: None,
-            codes: Arc::new(Codes::default()),
-            peer: Mutex::new(peer),
             keys: Mutex::new(KeyRing::default()),
             status: Mutex::new(SyncStatus::default()),
             syncing: tokio::sync::Mutex::new(()),
-        }
-    }
-
-    pub fn peer(&self) -> Option<Peer> {
-        lock(&self.peer).clone()
-    }
-
-    pub fn set_peer(&self, peer: Peer) -> Result<()> {
-        peer.save(&self.state.join("peer.json"))?;
-        *lock(&self.peer) = Some(peer);
-        Ok(())
+        })
     }
 
     pub fn status(&self) -> SyncStatus {
@@ -109,182 +116,182 @@ impl Shared {
         lock(&self.keys).sessions.remove(&id);
     }
 
-    pub fn recent_codes(&self) -> std::result::Result<Vec<RelayedCode>, ApiError> {
-        if self.hub.is_some() {
-            return Ok(self.codes.recent(now_millis()));
-        }
-        let peer = self.peer().ok_or_else(|| ApiError::new(ErrorCode::Invalid, "this device is not paired with a hub yet"))?;
-        let fetched = self.handle.block_on(async {
-            tokio::time::timeout(CODES_TIMEOUT, async {
-                HubClient::connect(&peer.address, &peer.hub, &self.identity).await?.codes().await
-            })
-            .await
-        });
-        fetched
-            .map_err(|_| ApiError::new(ErrorCode::Network, "the hub did not answer in time"))?
-            .map_err(ApiError::from)
-    }
-
     pub fn keys(&self) -> Option<Keys> {
         lock(&self.keys).sessions.values().max_by_key(|keys| keys.epoch()).cloned()
     }
 
-    pub async fn background_sync(&self) {
-        let Some(keys) = self.keys() else {
-            return;
-        };
-        if self.hub.is_none() && self.peer().is_none() {
-            return;
-        }
-        let _ = self.sync_with(keys).await;
+    pub fn members(&self) -> Result<Members> {
+        self.trust.members(&lock(&self.server))
     }
 
-    pub async fn sync_with(&self, keys: Keys) -> std::result::Result<SyncReport, ApiError> {
-        let _guard = self.syncing.lock().await;
-        let replica = self.replica.clone();
-        let result = self
-            .with_remote(move |mut remote, handle| {
-                let mut vault = Vault::with_keys(&replica, keys)?;
-                handle.block_on(sync::sync(&mut vault, &mut remote))
+    pub fn listening(&self) -> Option<String> {
+        self.advertise.as_ref().map(|(host, port)| address(host, *port))
+    }
+
+    pub fn targets(&self) -> Result<Vec<Target>> {
+        let members = self.members()?;
+        let mut targets: Vec<Target> = members
+            .devices
+            .values()
+            .filter(|member| member.fingerprint != self.me && member.kind == DeviceKind::Desktop)
+            .flat_map(|member| {
+                member.addresses.iter().map(|address| Target { fingerprint: member.fingerprint.clone(), name: member.name.clone(), address: address.clone() })
             })
-            .await;
-        if let (Ok(report), Some(push)) = (&result, &self.push)
-            && report.sent > 0
+            .collect();
+        if let Some(peer) = &self.legacy_peer
+            && !members.contains(&peer.hub)
+        {
+            targets.push(Target { fingerprint: peer.hub.clone(), name: "the old hub".into(), address: peer.address.clone() });
+        }
+        Ok(targets)
+    }
+
+    pub fn push_targets(&self) -> Vec<(String, String)> {
+        self.members()
+            .map(|members| {
+                members
+                    .devices
+                    .values()
+                    .filter(|member| member.kind == DeviceKind::Mobile)
+                    .filter_map(|member| member.push.clone().map(|token| (member.fingerprint.clone(), token)))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    pub fn publish_profile(&self) -> Result<bool> {
+        let replica = lock(&self.server);
+        let members = self.trust.members(&replica)?;
+        let Some(member) = members.get(&self.me) else {
+            return Ok(false);
+        };
+        let addresses: Vec<String> = self.listening().into_iter().collect();
+        if profile_matches(member, &addresses) {
+            return Ok(false);
+        }
+        let claim = Claim::Profile { fingerprint: self.me.clone(), kind: DeviceKind::Desktop, addresses, push: None };
+        let statement = sign_device(claim, now_millis(), self.identity.spki(), |message| self.identity.sign(message))?;
+        drop(replica);
+        lock(&self.server).add_statement(&statement)?;
+        Ok(true)
+    }
+
+    pub fn recent_codes(&self) -> std::result::Result<Vec<RelayedCode>, ApiError> {
+        let mut codes = self.codes.recent(now_millis());
+        if codes.is_empty() {
+            let targets = self.targets()?;
+            let fetched = self.handle.block_on(async {
+                for target in targets {
+                    let found = tokio::time::timeout(CODES_TIMEOUT, async {
+                        PeerClient::connect(&target.address, &target.fingerprint, &self.identity).await?.codes().await
+                    })
+                    .await;
+                    if let Ok(Ok(found)) = found
+                        && !found.is_empty()
+                    {
+                        return found;
+                    }
+                }
+                Vec::new()
+            });
+            codes = fetched;
+        }
+        Ok(codes)
+    }
+
+    pub async fn sync_all(self: &Arc<Self>) -> std::result::Result<SyncReport, ApiError> {
+        let _guard = self.syncing.lock().await;
+        let shared = self.clone();
+        let targets = tokio::task::spawn_blocking(move || {
+            shared.invites.prune();
+            if let Err(error) = shared.publish_profile() {
+                eprintln!("tesserad: cannot publish this device's address: {error}");
+            }
+            shared.targets()
+        })
+        .await
+        .map_err(|_| Error::Invalid("the sync task failed".into()))??;
+        let mut tasks = Vec::new();
+        for target in targets {
+            let replica = self.replica.clone();
+            let identity = self.identity.clone();
+            let handle = self.handle.clone();
+            tasks.push((
+                target.clone(),
+                tokio::task::spawn_blocking(move || -> Result<Report> {
+                    handle.block_on(async {
+                        let mut client = tokio::time::timeout(CONNECT_TIMEOUT, PeerClient::connect(&target.address, &target.fingerprint, &identity))
+                            .await
+                            .map_err(|_| Error::Network(format!("{} did not answer", target.address)))??;
+                        let mut replica = Replica::open(&replica)?;
+                        sync::sync(&mut replica, &target.fingerprint, &mut client).await
+                    })
+                }),
+            ));
+        }
+        let mut report = SyncReport::default();
+        let mut reached = std::collections::BTreeSet::new();
+        let mut failures = Vec::new();
+        for (target, task) in tasks {
+            match task.await.map_err(|_| Error::Invalid("the sync task failed".into())).and_then(|result| result) {
+                Ok(done) => {
+                    report.received += done.received;
+                    report.sent += done.sent;
+                    report.files += done.files;
+                    reached.insert(target.fingerprint.clone());
+                }
+                Err(error) => failures.push(format!("{}: {error}", target.name)),
+            }
+        }
+        report.peers = reached.len();
+        let shared = self.clone();
+        let _ = tokio::task::spawn_blocking(move || shared.settle()).await;
+        if let Some(push) = &self.push
+            && report.received > 0
         {
             push.changed(None);
         }
         let mut status = lock(&self.status);
-        match &result {
-            Ok(_) => *status = SyncStatus { last: Some(now_millis()), error: None },
-            Err(error) => status.error = Some(error.to_string()),
+        if failures.is_empty() || report.peers > 0 {
+            *status = SyncStatus { last: Some(now_millis()), error: (!failures.is_empty()).then(|| failures.join("; ")) };
+        } else {
+            status.error = Some(failures.join("; "));
         }
-        drop(status);
-        result.map(report).map_err(ApiError::from)
+        Ok(report)
     }
 
-    pub async fn change_password(&self, mut vault: Vault, password: Zeroizing<Vec<u8>>) -> std::result::Result<Vault, ApiError> {
-        let _guard = self.syncing.lock().await;
-        self.with_remote(move |mut remote, handle| {
-            handle.block_on(sync::change_password(&mut vault, &mut remote, &password, KdfParams::recommended()?))?;
-            Ok(vault)
-        })
-        .await
-        .inspect(|_| {
-            if let Some(push) = &self.push {
-                push.changed(None);
-            }
-        })
-        .map_err(ApiError::from)
-    }
-
-    async fn with_remote<T: Send + 'static>(
-        &self,
-        work: impl FnOnce(AnyRemote, Handle) -> Result<T> + Send + 'static,
-    ) -> Result<T> {
-        let remote = match (&self.hub, self.peer()) {
-            (Some(hub), _) => AnyRemote::Local(LocalHub(hub.clone())),
-            (None, Some(peer)) => AnyRemote::Network(HubClient::connect(&peer.address, &peer.hub, &self.identity).await?),
-            (None, None) => return Err(Error::Invalid("this device is not paired with a hub yet".into())),
+    pub fn settle(&self) {
+        let Some(keys) = self.keys() else {
+            return;
         };
-        let handle = self.handle.clone();
-        tokio::task::spawn_blocking(move || work(remote, handle))
-            .await
-            .map_err(|_| Error::Invalid("the sync task failed".into()))?
+        if let Ok(mut vault) = Vault::with_keys(&self.replica, keys) {
+            let _ = vault.tidy();
+        }
+    }
+
+    pub fn self_claim(&self) -> Claim {
+        Claim::Add { fingerprint: self.me.clone(), name: self.name.clone(), kind: DeviceKind::Desktop }
+    }
+
+    pub fn legacy_claims(&self) -> Vec<Claim> {
+        std::iter::once(self.self_claim())
+            .chain(self.legacy.iter().filter(|device| device.fingerprint != self.me).map(|device| Claim::Add {
+                fingerprint: device.fingerprint.clone(),
+                name: tessera_core::members::device_name(&device.name).unwrap_or_else(|_| "Device".into()),
+                kind: DeviceKind::Mobile,
+            }))
+            .collect()
     }
 }
 
-fn report(report: Report) -> SyncReport {
-    SyncReport { received: report.received, sent: report.sent, merged: report.merged }
+fn profile_matches(member: &Member, addresses: &[String]) -> bool {
+    member.kind == DeviceKind::Desktop && member.addresses == addresses && member.push.is_none()
+}
+
+pub fn address(host: &str, port: u16) -> String {
+    if host.contains(':') { format!("[{host}]:{port}") } else { format!("{host}:{port}") }
 }
 
 pub fn locked() -> ApiError {
     ApiError::new(ErrorCode::Locked, "the vault is locked")
-}
-
-pub enum AnyRemote {
-    Local(LocalHub),
-    Network(HubClient),
-}
-
-impl Remote for AnyRemote {
-    async fn pull(&mut self, since: u64) -> Result<Pull> {
-        match self {
-            Self::Local(hub) => hub.pull(since).await,
-            Self::Network(client) => client.pull(since).await,
-        }
-    }
-
-    async fn init(&mut self, header: Header) -> Result<()> {
-        match self {
-            Self::Local(hub) => hub.init(header).await,
-            Self::Network(client) => client.init(header).await,
-        }
-    }
-
-    async fn push(&mut self, epoch: u32, records: Vec<Record>) -> Result<Vec<Outcome>> {
-        match self {
-            Self::Local(hub) => hub.push(epoch, records).await,
-            Self::Network(client) => client.push(epoch, records).await,
-        }
-    }
-
-    async fn put_blob(&mut self, blob: Blob) -> Result<()> {
-        match self {
-            Self::Local(hub) => hub.put_blob(blob).await,
-            Self::Network(client) => client.put_blob(blob).await,
-        }
-    }
-
-    async fn drop_blobs(&mut self, ids: Vec<Id>) -> Result<()> {
-        match self {
-            Self::Local(hub) => hub.drop_blobs(ids).await,
-            Self::Network(client) => client.drop_blobs(ids).await,
-        }
-    }
-
-    async fn blob(&mut self, id: Id) -> Result<Option<Blob>> {
-        match self {
-            Self::Local(hub) => hub.blob(id).await,
-            Self::Network(client) => client.blob(id).await,
-        }
-    }
-
-    async fn rekey(&mut self, rekey: Rekey) -> Result<RekeyOutcome> {
-        match self {
-            Self::Local(hub) => hub.rekey(rekey).await,
-            Self::Network(client) => client.rekey(rekey).await,
-        }
-    }
-}
-
-pub struct LocalHub(pub Arc<Mutex<Hub>>);
-
-impl Remote for LocalHub {
-    async fn pull(&mut self, since: u64) -> Result<Pull> {
-        lock(&self.0).pull(since)
-    }
-
-    async fn init(&mut self, header: Header) -> Result<()> {
-        lock(&self.0).init(&header)
-    }
-
-    async fn push(&mut self, epoch: u32, records: Vec<Record>) -> Result<Vec<Outcome>> {
-        lock(&self.0).push(epoch, &records)
-    }
-
-    async fn put_blob(&mut self, blob: Blob) -> Result<()> {
-        lock(&self.0).put_blob(&blob)
-    }
-
-    async fn drop_blobs(&mut self, ids: Vec<Id>) -> Result<()> {
-        lock(&self.0).drop_blobs(&ids)
-    }
-
-    async fn blob(&mut self, id: Id) -> Result<Option<Blob>> {
-        lock(&self.0).blob(id)
-    }
-
-    async fn rekey(&mut self, rekey: Rekey) -> Result<RekeyOutcome> {
-        lock(&self.0).rekey(&rekey)
-    }
 }

@@ -1,10 +1,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use aws_lc_rs::digest;
 use aws_lc_rs::signature::{ML_DSA_87_SIGNING, PqdsaKeyPair};
-use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rustls::SignatureScheme;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use rustls::sign::{CertifiedKey, SigningKey};
@@ -59,14 +56,20 @@ impl Identity {
         fingerprint(&self.spki)
     }
 
+    pub fn sign(&self, message: &[u8]) -> Result<Vec<u8>> {
+        let pair = PqdsaKeyPair::from_pkcs8(&ML_DSA_87_SIGNING, &self.pkcs8).map_err(|_| Error::Corrupt)?;
+        let mut signature = vec![0u8; ML_DSA_87_SIGNING.signature_len()];
+        let length = pair.sign(message, &mut signature).map_err(|_| Error::Crypto)?;
+        signature.truncate(length);
+        Ok(signature)
+    }
+
     pub(crate) fn certified(&self) -> Arc<CertifiedKey> {
         Arc::new(CertifiedKey::new(vec![CertificateDer::from(self.spki.clone())], self.key.clone()))
     }
 }
 
-pub fn fingerprint(spki: &[u8]) -> String {
-    URL_SAFE_NO_PAD.encode(digest::digest(&digest::SHA256, spki))
-}
+pub use tessera_core::members::fingerprint;
 
 #[cfg(test)]
 mod tests {
@@ -84,6 +87,8 @@ mod tests {
         assert_eq!(first.spki(), second.spki());
         assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
         assert_eq!(first.fingerprint().len(), 43);
+        let signature = first.sign(b"profile").unwrap();
+        assert!(tessera_core::keys::verify(first.spki(), b"profile", &signature));
     }
 
     #[test]

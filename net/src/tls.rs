@@ -40,12 +40,12 @@ pub fn server_config(identity: &Identity) -> tessera_core::Result<ServerConfig> 
     Ok(config)
 }
 
-pub fn client_config(identity: &Identity, hub: &str) -> tessera_core::Result<ClientConfig> {
+pub fn client_config(identity: &Identity, peer: &str) -> tessera_core::Result<ClientConfig> {
     let mut config = ClientConfig::builder_with_provider(provider())
         .with_protocol_versions(&[&TLS13])
         .map_err(|_| tessera_core::Error::Crypto)?
         .dangerous()
-        .with_custom_certificate_verifier(Arc::new(PinnedHub { fingerprint: hub.to_owned() }))
+        .with_custom_certificate_verifier(Arc::new(PinnedPeer { fingerprint: peer.to_owned() }))
         .with_client_cert_resolver(Arc::new(AlwaysResolvesClientRawPublicKeys::new(identity.certified())));
     config.alpn_protocols = vec![ALPN.to_vec()];
     Ok(config)
@@ -65,11 +65,11 @@ fn check_key(key: &CertificateDer<'_>) -> Result<(), Error> {
 }
 
 #[derive(Debug)]
-struct PinnedHub {
+struct PinnedPeer {
     fingerprint: String,
 }
 
-impl ServerCertVerifier for PinnedHub {
+impl ServerCertVerifier for PinnedPeer {
     fn verify_server_cert(
         &self,
         end_entity: &CertificateDer<'_>,

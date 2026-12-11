@@ -27,6 +27,7 @@ object Palette {
     val onSelected = Color(0xFF0B0C0E)
     val danger = Color(0xFFF05252)
     val success = Color(0xFF34C759)
+    val synced = Color(0xFF6FC28B)
     val warning = Color(0xFFF5B544)
     val tiles = listOf(
         Color(0xFF4A6178),

@@ -1,15 +1,19 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use tessera_core::clock::{Stamp, now_millis};
 use tessera_core::crypto::KdfParams;
 use tessera_core::generator::{self, Style as GeneratorStyle};
 use tessera_core::item::{Value, field};
 use tessera_core::totp::Totp;
-use tessera_core::{Change, Error, Id, Item, Keys, Kind as CoreKind, Vault, files, sync};
-use tessera_net::{HubClient, Identity, Invite};
+use tessera_core::members::{Claim, DeviceKind, Member, sign_device};
+use tessera_core::sync::{self, Replica};
+use tessera_core::{Change, Error, Id, Item, Keys, Kind as CoreKind, Vault, files};
+use tessera_net::invites::INVITE_MILLIS;
+use tessera_net::{Codes, Identity, Invite, Invites, PeerClient, PeerService, Trust, serve};
 use tokio::runtime::Runtime;
+use tokio::sync::{broadcast, oneshot};
 use zeroize::Zeroizing;
 
 uniffi::setup_scaffolding!();
@@ -42,7 +46,6 @@ impl From<Error> for TesseraError {
             Error::NotFound => Self::NotFound,
             Error::Invalid(detail) => Self::Invalid { detail },
             Error::Network(detail) => Self::Network { detail },
-            Error::StaleEpoch => Self::Network { detail: "the hub changed during sync, try again".into() },
             Error::Corrupt => Self::Corrupt,
             Error::Crypto | Error::Storage(_) => Self::Internal { detail: error.to_string() },
         }
@@ -156,34 +159,61 @@ pub struct Code {
     pub period: u64,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, uniffi::Record)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, uniffi::Record)]
 pub struct SyncResult {
     pub received: u32,
     pub sent: u32,
-    pub merged: u32,
+    pub files: u32,
+    pub peers: u32,
+    pub failures: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
-pub struct HubAddress {
-    pub host: String,
-    pub port: u16,
+pub struct PeerInfo {
+    pub fingerprint: String,
+    pub name: String,
+    pub desktop: bool,
+    pub addresses: Vec<String>,
+    pub this: bool,
+    pub seen: Option<u64>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct Peer {
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct Target {
+    pub fingerprint: String,
+    pub name: String,
+    pub address: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct InviteInfo {
+    pub link: String,
+    pub expires: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+struct LegacyPeer {
     host: String,
     port: u16,
     hub: String,
 }
 
+struct Serving {
+    address: String,
+    stop: oneshot::Sender<()>,
+}
+
 #[derive(uniffi::Object)]
 pub struct Tessera {
     replica: PathBuf,
-    peer: PathBuf,
-    identity: Identity,
+    legacy: PathBuf,
+    identity: Arc<Identity>,
     runtime: Runtime,
     vault: Mutex<Option<Vault>>,
     syncing: Mutex<()>,
+    invites: Arc<Invites>,
+    serving: Mutex<Option<Serving>>,
+    push: Mutex<Option<Option<String>>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -222,11 +252,14 @@ impl Tessera {
             .map_err(|error| TesseraError::Internal { detail: error.to_string() })?;
         Ok(Arc::new(Self {
             replica: directory.join("replica.db"),
-            peer: directory.join("peer.json"),
-            identity,
+            legacy: directory.join("peer.json"),
+            identity: Arc::new(identity),
             runtime,
             vault: Mutex::new(None),
             syncing: Mutex::new(()),
+            invites: Arc::new(Invites::default()),
+            serving: Mutex::new(None),
+            push: Mutex::new(None),
         }))
     }
 
@@ -234,24 +267,174 @@ impl Tessera {
         Ok(Vault::is_set_up(&self.replica)?)
     }
 
-    pub fn hub(&self) -> Outcome<Option<HubAddress>> {
-        Ok(self.load_peer()?.map(|peer| HubAddress { host: peer.host, port: peer.port }))
+    pub fn fingerprint(&self) -> String {
+        self.identity.fingerprint()
     }
 
-    pub fn pair(&self, link: String, name: String, address: Option<String>) -> Outcome<()> {
-        if self.load_peer()?.is_some() || Vault::is_set_up(&self.replica)? {
-            return Err(TesseraError::Invalid { detail: "This phone is already paired".into() });
+    pub fn invite_host(&self, link: String) -> Outcome<Target> {
+        let invite = Invite::parse(&link)?;
+        Ok(Target { fingerprint: invite.peer.clone(), name: invite.host.clone(), address: invite.address() })
+    }
+
+    pub fn pair(&self, link: String, name: String, address: Option<String>) -> Outcome<SyncResult> {
+        if Vault::is_set_up(&self.replica)? {
+            return Err(TesseraError::Invalid { detail: "This phone already holds a vault".into() });
         }
         let invite = Invite::parse(&link)?;
         let target = address.unwrap_or_else(|| invite.address());
-        self.runtime.block_on(async {
-            let mut client = HubClient::connect(&target, &invite.hub, &self.identity).await?;
-            client.enroll(&invite.token, &name).await?;
-            sync::join(&self.replica, &mut client).await
+        let _guard = lock(&self.syncing);
+        let report = self.runtime.block_on(async {
+            let mut client = PeerClient::connect(&target, &invite.peer, &self.identity).await?;
+            let (header, statements) = client.enroll(&invite.token, &name, DeviceKind::Mobile).await?;
+            Replica::open(&self.replica)?.join(&header, &statements)?;
+            let mut replica = Replica::open(&self.replica)?;
+            sync::sync(&mut replica, &invite.peer, &mut client).await
         })?;
-        let peer = Peer { host: invite.host.clone(), port: invite.port, hub: invite.hub.clone() };
-        files::write_private(&self.peer, &serde_json::to_vec(&peer).map_err(|_| TesseraError::Corrupt)?)?;
-        Ok(())
+        Ok(SyncResult { received: report.received as u32, sent: report.sent as u32, files: report.files as u32, peers: 1, failures: Vec::new() })
+    }
+
+    pub fn peers(&self) -> Outcome<Vec<PeerInfo>> {
+        let replica = Replica::open(&self.replica)?;
+        let members = replica.members()?;
+        let seen: std::collections::BTreeMap<String, u64> = replica.seen()?.into_iter().collect();
+        let me = self.identity.fingerprint();
+        let mut peers: Vec<PeerInfo> = members.devices.values().map(|member| info(member, &me, &seen)).collect();
+        if let Some(legacy) = self.legacy_peer()?
+            && !members.contains(&legacy.hub)
+        {
+            let address = if legacy.host.contains(':') { format!("[{}]:{}", legacy.host, legacy.port) } else { format!("{}:{}", legacy.host, legacy.port) };
+            peers.push(PeerInfo { fingerprint: legacy.hub.clone(), name: legacy.host, desktop: true, addresses: vec![address], this: false, seen: seen.get(&legacy.hub).copied() });
+        }
+        peers.sort_by_key(|peer| (!peer.this, peer.name.to_lowercase()));
+        Ok(peers)
+    }
+
+    pub fn sync(&self, targets: Vec<Target>) -> Outcome<SyncResult> {
+        let _guard = lock(&self.syncing);
+        self.publish_profile()?;
+        let mut result = SyncResult::default();
+        let mut reached = std::collections::BTreeSet::new();
+        for target in targets {
+            if reached.contains(&target.fingerprint) {
+                continue;
+            }
+            let outcome = self.runtime.block_on(async {
+                let mut client = tokio::time::timeout(CONNECT_TIMEOUT, PeerClient::connect(&target.address, &target.fingerprint, &self.identity))
+                    .await
+                    .map_err(|_| Error::Network(format!("{} did not answer", target.name)))??;
+                let mut replica = Replica::open(&self.replica)?;
+                sync::sync(&mut replica, &target.fingerprint, &mut client).await
+            });
+            match outcome {
+                Ok(report) => {
+                    result.received += report.received as u32;
+                    result.sent += report.sent as u32;
+                    result.files += report.files as u32;
+                    reached.insert(target.fingerprint);
+                }
+                Err(error) => result.failures.push(format!("{}: {error}", target.name)),
+            }
+        }
+        result.peers = reached.len() as u32;
+        let unlocked = lock(&self.vault).is_some();
+        if unlocked {
+            self.with(|vault| Ok(vault.tidy()?))?;
+        }
+        Ok(result)
+    }
+
+    pub fn set_push_token(&self, token: Option<String>) -> Outcome<()> {
+        *lock(&self.push) = Some(token.filter(|token| !token.is_empty()));
+        self.publish_profile()
+    }
+
+    pub fn invite(&self, name: Option<String>) -> Outcome<InviteInfo> {
+        let address = lock(&self.serving).as_ref().map(|serving| serving.address.clone()).ok_or_else(|| TesseraError::Invalid {
+            detail: "Connect the phone to the same Wi-Fi as the new device first".into(),
+        })?;
+        let (header, keys) = {
+            let guard = lock(&self.vault);
+            let vault = guard.as_ref().ok_or(TesseraError::Locked)?;
+            (vault.header()?, vault.keys().clone())
+        };
+        if !keys.can_sign() {
+            return Err(TesseraError::Invalid { detail: "Unlock with the master password to add a device".into() });
+        }
+        let token = self.invites.create(name.as_deref(), header, keys)?;
+        let (host, port) = address.rsplit_once(':').ok_or(TesseraError::Corrupt)?;
+        let port = port.parse().map_err(|_| TesseraError::Corrupt)?;
+        let invite = Invite { host: host.trim_matches(|character| character == '[' || character == ']').to_owned(), port, peer: self.identity.fingerprint(), token };
+        Ok(InviteInfo { link: invite.uri(), expires: now_millis() + INVITE_MILLIS })
+    }
+
+    pub fn serve(&self, host: String) -> Outcome<String> {
+        let current = lock(&self.serving).as_ref().map(|serving| serving.address.clone());
+        if let Some(address) = current.filter(|address| address.starts_with(&format!("{host}:"))) {
+            return Ok(address);
+        }
+        self.stop_serving();
+        let listener = self
+            .runtime
+            .block_on(async {
+                match tokio::net::TcpListener::bind(("0.0.0.0", tessera_net::DEFAULT_PORT)).await {
+                    Ok(listener) => Ok(listener),
+                    Err(_) => tokio::net::TcpListener::bind(("0.0.0.0", 0)).await,
+                }
+            })
+            .map_err(|error| TesseraError::Network { detail: error.to_string() })?;
+        let port = listener.local_addr().map_err(|error| TesseraError::Network { detail: error.to_string() })?.port();
+        let address = if host.contains(':') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
+        let replica = Arc::new(Mutex::new(Replica::open(&self.replica)?));
+        let (events, _) = broadcast::channel(16);
+        let service = PeerService::new(replica, Arc::new(Trust::new(Default::default())), self.invites.clone(), Arc::new(Codes::default()), events);
+        let (stop, stopped) = oneshot::channel();
+        let identity = self.identity.clone();
+        self.runtime.spawn(async move {
+            let _ = serve(listener, &identity, service, async {
+                let _ = stopped.await;
+            })
+            .await;
+        });
+        *lock(&self.serving) = Some(Serving { address: address.clone(), stop });
+        self.publish_profile()?;
+        Ok(address)
+    }
+
+    pub fn stop_serving(&self) {
+        let serving = lock(&self.serving).take();
+        if let Some(serving) = serving {
+            let _ = serving.stop.send(());
+        }
+    }
+
+    pub fn rename_device(&self, fingerprint: String, name: String) -> Outcome<()> {
+        let members = Replica::open(&self.replica)?.members()?;
+        if !members.contains(&fingerprint) {
+            return Err(TesseraError::NotFound);
+        }
+        if members.devices.values().any(|member| member.fingerprint != fingerprint && member.name.eq_ignore_ascii_case(name.trim())) {
+            return Err(TesseraError::Invalid { detail: format!("Another device is already called {}", name.trim()) });
+        }
+        self.sign(Claim::Rename { fingerprint, name })
+    }
+
+    pub fn remove_device(&self, fingerprint: String) -> Outcome<()> {
+        if fingerprint == self.identity.fingerprint() {
+            return Err(TesseraError::Invalid { detail: "Remove this phone from another device".into() });
+        }
+        if !Replica::open(&self.replica)?.members()?.contains(&fingerprint) {
+            return Err(TesseraError::NotFound);
+        }
+        self.sign(Claim::Remove { fingerprint })
+    }
+
+    pub fn needs_recovery(&self) -> Outcome<bool> {
+        self.with(|vault| Ok(vault.needs_recovery()?))
+    }
+
+    pub fn recover(&self, password: String) -> Outcome<u32> {
+        let password = Zeroizing::new(password);
+        self.with(|vault| Ok(vault.recover(password.as_bytes())? as u32))
     }
 
     pub fn unlock(&self, password: String) -> Outcome<()> {
@@ -381,6 +564,11 @@ impl Tessera {
         self.with(|vault| Ok(vault.delete_group(target)?))
     }
 
+    pub fn check_totp(&self, text: String) -> Outcome<()> {
+        Totp::parse(text.trim())?;
+        Ok(())
+    }
+
     pub fn totp(&self, id: String) -> Outcome<Code> {
         let target = self::id(&id)?;
         self.with(|vault| {
@@ -444,75 +632,31 @@ impl Tessera {
         Ok(generator::generate(style)?.to_string())
     }
 
-    pub fn sync(&self, address: String) -> Outcome<SyncResult> {
-        let _guard = lock(&self.syncing);
-        let peer = self.paired()?;
-        let keys = {
-            let guard = lock(&self.vault);
-            guard.as_ref().ok_or(TesseraError::Locked)?.keys().clone()
-        };
-        let mut vault = Vault::with_keys(&self.replica, keys)?;
-        let report = self.runtime.block_on(async {
-            let mut client = HubClient::connect(&address, &peer.hub, &self.identity).await?;
-            sync::sync(&mut vault, &mut client).await
-        });
-        match report {
-            Ok(report) => Ok(SyncResult {
-                received: report.received as u32,
-                sent: report.sent as u32,
-                merged: report.merged as u32,
-            }),
-            Err(Error::Rekeyed) => {
-                self.lock();
-                Err(TesseraError::Rekeyed)
-            }
-            Err(error) => Err(error.into()),
-        }
-    }
-
-    pub fn fetch(&self, address: String) -> Outcome<u32> {
-        let _guard = lock(&self.syncing);
-        let peer = self.paired()?;
-        let fetched = self.runtime.block_on(async {
-            let mut client = HubClient::connect(&address, &peer.hub, &self.identity).await?;
-            sync::fetch(&self.replica, &mut client).await
-        })?;
-        Ok(u32::try_from(fetched).unwrap_or(u32::MAX))
-    }
-
-    pub fn register_push(&self, address: String, token: String) -> Outcome<()> {
-        let peer = self.paired()?;
-        self.runtime.block_on(async {
-            let mut client = HubClient::connect(&address, &peer.hub, &self.identity).await?;
-            client.notify(&token).await
-        })?;
-        Ok(())
-    }
-
-    pub fn relay_code(&self, address: String, code: String, sender: String) -> Outcome<()> {
+    pub fn relay_code(&self, targets: Vec<Target>, code: String, sender: String) -> Outcome<u32> {
         let code = Zeroizing::new(code);
-        let peer = self.paired()?;
-        self.runtime.block_on(async {
-            let mut client = HubClient::connect(&address, &peer.hub, &self.identity).await?;
-            client.relay(&code, &sender).await
-        })?;
-        Ok(())
+        let mut delivered = 0;
+        for target in targets {
+            let sent = self.runtime.block_on(async {
+                tokio::time::timeout(CONNECT_TIMEOUT, async {
+                    PeerClient::connect(&target.address, &target.fingerprint, &self.identity).await?.relay(&code, &sender).await
+                })
+                .await
+            });
+            if matches!(sent, Ok(Ok(()))) {
+                delivered += 1;
+            }
+        }
+        Ok(delivered)
     }
 
-    pub fn change_password(&self, address: String, current: String, new: String) -> Outcome<()> {
+    pub fn change_password(&self, current: String, new: String) -> Outcome<()> {
         let current = Zeroizing::new(current);
         let new = Zeroizing::new(new);
         if new.chars().count() < 8 {
             return Err(TesseraError::Invalid { detail: "The master password needs at least 8 characters".into() });
         }
-        let _guard = lock(&self.syncing);
-        let peer = self.paired()?;
         let mut vault = Vault::unlock(&self.replica, current.as_bytes())?;
-        let kdf = KdfParams::recommended()?;
-        self.runtime.block_on(async {
-            let mut client = HubClient::connect(&address, &peer.hub, &self.identity).await?;
-            sync::change_password(&mut vault, &mut client, new.as_bytes(), kdf).await
-        })?;
+        vault.change_password(new.as_bytes(), KdfParams::recommended()?)?;
         *lock(&self.vault) = Some(vault);
         Ok(())
     }
@@ -535,14 +679,52 @@ impl Tessera {
         }
     }
 
-    fn paired(&self) -> Outcome<Peer> {
-        self.load_peer()?.ok_or(TesseraError::Invalid { detail: "This phone is not paired".into() })
-    }
-
-    fn load_peer(&self) -> Outcome<Option<Peer>> {
-        files::read_optional(&self.peer)?
+    fn legacy_peer(&self) -> Outcome<Option<LegacyPeer>> {
+        files::read_optional(&self.legacy)?
             .map(|bytes| serde_json::from_slice(&bytes).map_err(|_| TesseraError::Corrupt))
             .transpose()
+    }
+
+    fn sign(&self, claim: Claim) -> Outcome<()> {
+        self.with(|vault| {
+            if !vault.keys().can_sign() {
+                return Err(TesseraError::Invalid { detail: "Unlock with the master password to manage devices".into() });
+            }
+            let statement = vault.sign_claim(claim)?;
+            vault.add_statements(&[statement])?;
+            Ok(())
+        })
+    }
+
+    fn publish_profile(&self) -> Outcome<()> {
+        let mut replica = Replica::open(&self.replica)?;
+        let me = self.identity.fingerprint();
+        let members = replica.members()?;
+        let Some(member) = members.get(&me) else {
+            return Ok(());
+        };
+        let addresses = lock(&self.serving).as_ref().map_or_else(|| member.addresses.clone(), |serving| vec![serving.address.clone()]);
+        let push = lock(&self.push).clone().unwrap_or_else(|| member.push.clone());
+        if member.kind == DeviceKind::Mobile && member.addresses == addresses && member.push == push {
+            return Ok(());
+        }
+        let claim = Claim::Profile { fingerprint: me, kind: DeviceKind::Mobile, addresses, push };
+        let statement = sign_device(claim, now_millis(), self.identity.spki(), |message| self.identity.sign(message))?;
+        replica.add_statement(&statement)?;
+        Ok(())
+    }
+}
+
+const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
+
+fn info(member: &Member, me: &str, seen: &std::collections::BTreeMap<String, u64>) -> PeerInfo {
+    PeerInfo {
+        fingerprint: member.fingerprint.clone(),
+        name: member.name.clone(),
+        desktop: member.kind == DeviceKind::Desktop,
+        addresses: member.addresses.clone(),
+        this: member.fingerprint == me,
+        seen: seen.get(&member.fingerprint).copied(),
     }
 }
 
@@ -574,4 +756,36 @@ fn entry(item: &Item, groups: &[tessera_core::Group]) -> Option<Entry> {
         modified,
         trashed: item.trashed_at(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serving_starts_and_stops_without_churning_the_profile() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let mut vault = Vault::create(&tessera.replica, b"correct horse battery", kdf).unwrap();
+        let add = Claim::Add { fingerprint: tessera.fingerprint(), name: "Pixel".into(), kind: DeviceKind::Mobile };
+        let statement = vault.sign_claim(add).unwrap();
+        vault.add_statements(&[statement]).unwrap();
+        let (done, finished) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            let address = tessera.serve("127.0.0.1".into()).unwrap();
+            assert!(address.starts_with("127.0.0.1:"));
+            assert_eq!(tessera.serve("127.0.0.1".into()).unwrap(), address);
+            let mine = |tessera: &Tessera| tessera.peers().unwrap().into_iter().find(|peer| peer.this).unwrap();
+            assert_eq!(mine(&tessera).addresses, std::slice::from_ref(&address));
+            tessera.set_push_token(Some("token".into())).unwrap();
+            tessera.stop_serving();
+            assert_eq!(mine(&tessera).addresses, [address], "a pause in the background keeps the last address instead of signing a new profile");
+            tessera.unlock("correct horse battery".into()).unwrap();
+            assert!(tessera.invite(None).is_err(), "inviting needs the phone to listen");
+            done.send(()).unwrap();
+        });
+        finished.recv_timeout(std::time::Duration::from_secs(30)).expect("serving must never deadlock");
+        worker.join().unwrap();
+    }
 }

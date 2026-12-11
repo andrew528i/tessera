@@ -1,11 +1,12 @@
-use tessera_core::protocol::{Blob, BlobChange, Outcome, Pull, Record};
+use tessera_core::protocol::{Blob, BlobState, Hello, Page, Version, Welcome};
+use tessera_core::sync::Applied;
+use tessera_core::vector::Vector;
 use tessera_core::{Error, Header, Id, Result};
 use tonic::{Code, Status};
 
 use crate::pb;
 
 pub const CHUNK: usize = 1024 * 1024;
-const STALE_EPOCH: &str = "stale-epoch";
 
 pub fn id(bytes: &[u8]) -> Result<Id> {
     Id::from_slice(bytes)
@@ -19,60 +20,81 @@ pub fn header_from(header: &pb::Header) -> Result<Header> {
     Header::from_bytes(&header.json)
 }
 
-pub fn record_to(record: &Record) -> pb::Record {
-    pb::Record { id: record.id.as_bytes().to_vec(), rev: record.rev, epoch: record.epoch, blob: record.blob.clone() }
-}
-
-pub fn record_from(record: pb::Record) -> Result<Record> {
-    Ok(Record { id: id(&record.id)?, rev: record.rev, epoch: record.epoch, blob: record.blob })
-}
-
-pub fn pull_to(pull: Pull) -> pb::PullReply {
-    pb::PullReply {
-        hub: pull.hub.as_bytes().to_vec(),
-        seq: pull.seq,
-        header: pull.header.as_ref().map(header_to),
-        records: pull.records.iter().map(record_to).collect(),
-        blobs: pull
-            .blobs
-            .iter()
-            .map(|blob| pb::BlobChange { id: blob.id.as_bytes().to_vec(), epoch: blob.epoch, deleted: blob.deleted })
-            .collect(),
-        next: pull.next,
-        more: pull.more,
+pub fn hello_to(hello: &Hello) -> pb::HelloRequest {
+    pb::HelloRequest {
+        header: hello.header.as_ref().map(header_to),
+        statements: hello.statements.clone(),
+        log: hello.log.as_bytes().to_vec(),
+        seq: hello.seq,
     }
 }
 
-pub fn pull_from(reply: pb::PullReply) -> Result<Pull> {
-    Ok(Pull {
-        hub: id(&reply.hub)?,
-        seq: reply.seq,
-        header: reply.header.as_ref().map(header_from).transpose()?,
-        records: reply.records.into_iter().map(record_from).collect::<Result<_>>()?,
-        blobs: reply
-            .blobs
-            .into_iter()
-            .map(|blob| Ok(BlobChange { id: id(&blob.id)?, epoch: blob.epoch, deleted: blob.deleted }))
-            .collect::<Result<_>>()?,
-        next: reply.next,
-        more: reply.more,
+pub fn hello_from(hello: pb::HelloRequest) -> Result<Hello> {
+    Ok(Hello { header: hello.header.as_ref().map(header_from).transpose()?, statements: hello.statements, log: id(&hello.log)?, seq: hello.seq })
+}
+
+pub fn welcome_to(welcome: &Welcome) -> pb::Welcome {
+    pb::Welcome {
+        hello: Some(hello_to(&welcome.hello)),
+        has_statements: welcome.statements.is_some(),
+        statements: welcome.statements.clone().unwrap_or_default(),
+        cursor: welcome.cursor,
+    }
+}
+
+pub fn welcome_from(welcome: pb::Welcome) -> Result<Welcome> {
+    Ok(Welcome {
+        hello: hello_from(welcome.hello.ok_or(Error::Corrupt)?)?,
+        statements: welcome.has_statements.then_some(welcome.statements),
+        cursor: welcome.cursor,
     })
 }
 
-pub fn outcome_to(outcome: &Outcome) -> pb::Outcome {
-    pb::Outcome {
-        result: Some(match outcome {
-            Outcome::Accepted { rev } => pb::outcome::Result::Accepted(*rev),
-            Outcome::Conflict(record) => pb::outcome::Result::Conflict(record_to(record)),
-        }),
+pub fn page_to(page: &Page) -> pb::Page {
+    pb::Page {
+        versions: page
+            .versions
+            .iter()
+            .map(|version| pb::Version {
+                id: version.id.as_bytes().to_vec(),
+                vector: version.vector.to_bytes(),
+                epoch: version.epoch,
+                blob: version.blob.clone(),
+            })
+            .collect(),
+        blobs: page
+            .blobs
+            .iter()
+            .map(|state| pb::BlobState { id: state.id.as_bytes().to_vec(), epoch: state.epoch, deleted: state.deleted })
+            .collect(),
+        next: page.next,
+        more: page.more,
     }
 }
 
-pub fn outcome_from(outcome: pb::Outcome) -> Result<Outcome> {
-    match outcome.result.ok_or(Error::Corrupt)? {
-        pb::outcome::Result::Accepted(rev) => Ok(Outcome::Accepted { rev }),
-        pb::outcome::Result::Conflict(record) => Ok(Outcome::Conflict(record_from(record)?)),
-    }
+pub fn page_from(page: pb::Page) -> Result<Page> {
+    Ok(Page {
+        versions: page
+            .versions
+            .into_iter()
+            .map(|version| Ok(Version { id: id(&version.id)?, vector: Vector::from_bytes(&version.vector)?, epoch: version.epoch, blob: version.blob }))
+            .collect::<Result<_>>()?,
+        blobs: page
+            .blobs
+            .into_iter()
+            .map(|state| Ok(BlobState { id: id(&state.id)?, epoch: state.epoch, deleted: state.deleted }))
+            .collect::<Result<_>>()?,
+        next: page.next,
+        more: page.more,
+    })
+}
+
+pub fn applied_to(applied: Applied) -> pb::Applied {
+    pb::Applied { versions: applied.versions as u64, blobs: applied.blobs as u64 }
+}
+
+pub fn applied_from(applied: pb::Applied) -> Applied {
+    Applied { versions: applied.versions as usize, blobs: applied.blobs as usize }
 }
 
 pub fn chunks(blob: &Blob) -> Vec<pb::BlobChunk> {
@@ -123,24 +145,22 @@ impl Assembler {
 
 pub fn status(error: Error) -> Status {
     match error {
-        Error::StaleEpoch => Status::failed_precondition(STALE_EPOCH),
         Error::Invalid(message) => Status::invalid_argument(message),
         Error::NotFound => Status::not_found("not found"),
         Error::Corrupt => Status::data_loss("the data is damaged"),
         Error::WrongPassword | Error::Rekeyed | Error::Crypto | Error::Network(_) | Error::Storage(_) => {
-            Status::internal("the hub failed")
+            Status::internal("the other device failed")
         }
     }
 }
 
 pub fn error(status: Status) -> Error {
     match status.code() {
-        Code::FailedPrecondition if status.message() == STALE_EPOCH => Error::StaleEpoch,
         Code::InvalidArgument => Error::Invalid(status.message().to_owned()),
-        Code::Unauthenticated => Error::Invalid("this device is not paired with the hub".into()),
+        Code::Unauthenticated => Error::Invalid("the other device does not know this one".into()),
         Code::NotFound => Error::NotFound,
         Code::DataLoss => Error::Corrupt,
-        _ => Error::Network(format!("the hub is not reachable: {}", status.message())),
+        _ => Error::Network(format!("the other device is not reachable: {}", status.message())),
     }
 }
 
@@ -184,8 +204,26 @@ mod tests {
     }
 
     #[test]
+    fn pages_and_greetings_survive_the_wire() {
+        let page = Page {
+            versions: vec![Version { id: Id([1; 16]), vector: [(Id([2; 16]), 3)].into_iter().collect(), epoch: 1, blob: b"sealed".to_vec() }],
+            blobs: vec![BlobState { id: Id([4; 16]), epoch: 2, deleted: true }],
+            next: 9,
+            more: true,
+        };
+        assert_eq!(page_from(page_to(&page)).unwrap(), page);
+        let hello = Hello { header: None, statements: vec![7; 32], log: Id([5; 16]), seq: 12 };
+        let welcome = Welcome { hello: hello.clone(), statements: Some(vec![b"one".to_vec()]), cursor: 4 };
+        assert_eq!(welcome_from(welcome_to(&welcome)).unwrap(), welcome);
+        let silent = Welcome { statements: None, ..welcome };
+        assert_eq!(welcome_from(welcome_to(&silent)).unwrap(), silent);
+        let mut broken = page_to(&page);
+        broken.versions[0].vector = vec![0; 3];
+        assert!(page_from(broken).is_err());
+    }
+
+    #[test]
     fn errors_cross_the_wire_intact() {
-        assert!(matches!(error(status(Error::StaleEpoch)), Error::StaleEpoch));
         assert!(matches!(error(status(Error::Invalid("bad".into()))), Error::Invalid(message) if message == "bad"));
         assert!(matches!(error(status(Error::Corrupt)), Error::Corrupt));
         assert!(matches!(error(Status::unavailable("down")), Error::Network(_)));

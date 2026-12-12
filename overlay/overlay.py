@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QEvent, QMimeData, QObject, QTimer, QUrl, pyqtClassInfo, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QEvent, QMimeData, QObject, QTimer, Qt, QUrl, pyqtClassInfo, pyqtSignal, pyqtSlot
 from PyQt6.QtDBus import QDBusConnection, QDBusInterface
 from PyQt6.QtGui import QDesktopServices, QRegion
 from PyQt6.QtQml import QQmlApplicationEngine
@@ -153,6 +153,7 @@ class Overlay(QObject):
         app = QApplication.instance()
         app.installEventFilter(self)
         app.aboutToQuit.connect(self.clear_clipboard)
+        app.aboutToQuit.connect(self._stop_watching_keys)
         session_bus = QDBusConnection.sessionBus()
         for service, path, interface in (
             ("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver"),
@@ -196,11 +197,14 @@ class Overlay(QObject):
         if time.monotonic() - self.last_activity >= OVERLAY_IDLE_TIMEOUT:
             self._lock_session(False)
 
+    def _stop_watching_keys(self):
+        QApplication.instance().removeEventFilter(self)
+
     def eventFilter(self, _watched, event):
         if self.root.property("visible"):
-            if event.type() == QEvent.Type.KeyPress and event.key() == 0x01000020:
+            if event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Control:
                 self.controlChanged.emit(True)
-            elif event.type() == QEvent.Type.KeyRelease and event.key() == 0x01000020:
+            elif event.type() == QEvent.Type.KeyRelease and event.key() == Qt.Key.Key_Control:
                 self.controlChanged.emit(False)
         return super().eventFilter(_watched, event)
 

@@ -3,14 +3,16 @@ package dev.panzer.tessera
 import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.Search
+import dev.panzer.tessera.data.Tags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import uniffi.tessera.Entry
 import uniffi.tessera.Kind
+import uniffi.tessera.Tag
 
 class SearchTest {
-    private fun entry(id: String, title: String, username: String? = null, url: String? = null, group: String? = null) = Entry(
+    private fun entry(id: String, title: String, username: String? = null, url: String? = null, group: String? = null, tags: List<Tag> = emptyList()) = Entry(
         id = id,
         kind = Kind.LOGIN,
         title = title,
@@ -25,6 +27,7 @@ class SearchTest {
         modified = 0u,
         trashed = null,
         used = null,
+        tags = tags,
     )
 
     private val entries = listOf(
@@ -107,5 +110,24 @@ class SearchTest {
         assertNull(Addresses.split("panzer.local"))
         assertNull(Addresses.split("panzer.local:0"))
         assertNull(Addresses.split(":7700"))
+    }
+
+    @Test
+    fun tagsFilterAcrossGroupsAndMatchTheirNames() {
+        val tagged = entries + listOf(
+            entry("5", "Wi-Fi HomeNet", url = "androidapp://com.android.settings", tags = listOf(Tag.WIFI)),
+            entry("6", "Office", group = "Work", tags = listOf(Tag.WIFI, Tag.TOTP)),
+            entry("7", "Recipes", tags = listOf(Tag.NOTE)),
+        )
+        assertEquals(listOf("Office", "Wi-Fi HomeNet"), Search.filter(tagged, "", GroupFilter.All, Tag.WIFI).map { it.title })
+        assertEquals(listOf("Office"), Search.filter(tagged, "", GroupFilter.Group("Work"), Tag.WIFI).map { it.title })
+        assertEquals(listOf("Office"), Search.filter(tagged, "off", GroupFilter.All, Tag.WIFI).map { it.title })
+        assertEquals("the title match comes first", listOf("Wi-Fi HomeNet", "Office"), Search.filter(tagged, "wi-fi", GroupFilter.All).map { it.title })
+        assertEquals(listOf("Office", "Wi-Fi HomeNet"), Search.filter(tagged, "wifi", GroupFilter.All).map { it.title })
+        assertEquals(listOf("Office"), Search.filter(tagged, "2fa", GroupFilter.All).map { it.title })
+        assertEquals(listOf("Office"), Search.filter(tagged, "totp", GroupFilter.All).map { it.title })
+        assertEquals(listOf("Recipes"), Search.filter(tagged, "note", GroupFilter.All).map { it.title })
+        assertEquals("one letter is too little to mean a tag", false, Search.filter(tagged, "n", GroupFilter.All).any { it.title == "Recipes" })
+        assertEquals(Tag.entries.size, Tag.entries.map(Tags::label).toSet().size)
     }
 }

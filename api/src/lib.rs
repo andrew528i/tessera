@@ -5,7 +5,7 @@ use std::path::Path;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tessera_core::clock::Stamp;
-use tessera_core::{Id, Kind};
+use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
 pub const DEFAULT_SOCKET: &str = "/run/tessera/tessera.sock";
@@ -97,6 +97,8 @@ pub struct Entry {
     pub trashed: Option<u64>,
     #[serde(default)]
     pub used: Option<u64>,
+    #[serde(default)]
+    pub tags: Vec<Tag>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

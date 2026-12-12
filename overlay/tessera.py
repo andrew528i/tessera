@@ -280,6 +280,7 @@ class TesseraClient:
             "totpDigits": 6,
             "totpAlgorithm": "SHA1",
             "recent": touched(entry, time.time()),
+            "tags": ",".join(entry.get("tags", [])),
         }
 
     def entries(self):

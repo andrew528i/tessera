@@ -29,6 +29,10 @@ object Palette {
     val success = Color(0xFF34C759)
     val synced = Color(0xFF6FC28B)
     val warning = Color(0xFFF5B544)
+    val violet = Color(0xFFB794F6)
+    val teal = Color(0xFF4FC1C9)
+    val coral = Color(0xFFF2876B)
+    val steel = Color(0xFF9BB0C9)
     val tiles = listOf(
         Color(0xFF4A6178),
         Color(0xFF4F6B5C),

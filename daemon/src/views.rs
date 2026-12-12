@@ -49,6 +49,7 @@ pub fn entry(item: &Item, groups: &[Group], used: &BTreeMap<Id, u64>) -> Entry {
         modified,
         trashed: item.trashed_at(),
         used: used.get(&item.id).copied(),
+        tags: item.tags(),
     }
 }
 

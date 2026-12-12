@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -90,6 +91,17 @@ class VaultFlowTest {
         compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("entry:Proton"))
         compose.onNodeWithTag("entry:Proton").assertIsDisplayed()
         compose.onNodeWithTag("group:Work").assertIsDisplayed()
+
+        compose.onNode(hasTestTag("tag:totp") and hasAnyAncestor(hasTestTag("entry:GitHub")), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasTestTag("tag:note") and hasAnyAncestor(hasTestTag("entry:Wi-Fi")), useUnmergedTree = true).assertExists()
+        assertTrue("the tag filter stays hidden until the search is used", !compose.exists("tagFilter"))
+        compose.onNodeWithTag("search").performClick()
+        waitFor("tagFilter")
+        compose.onNodeWithTag("tagFilter:note").performClick()
+        compose.waitUntil(5_000) { !compose.exists("entry:GitHub") && !compose.exists("entry:Proton") }
+        waitFor("entry:Wi-Fi")
+        compose.onNodeWithTag("tagFilter:note").performClick()
+        waitFor("entry:GitHub")
 
         compose.onNodeWithTag("search").performTextInput("git")
         compose.waitUntil(5_000) { !compose.exists("entry:Proton") }

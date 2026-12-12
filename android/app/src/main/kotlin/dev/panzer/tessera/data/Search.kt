@@ -1,6 +1,7 @@
 package dev.panzer.tessera.data
 
 import uniffi.tessera.Entry
+import uniffi.tessera.Tag
 
 sealed interface GroupFilter {
     data object All : GroupFilter
@@ -19,13 +20,14 @@ object Search {
     fun byUse(now: Long = System.currentTimeMillis()): Comparator<Entry> =
         compareByDescending<Entry> { touched(it, now) }.thenBy { it.title.lowercase() }
 
-    fun filter(entries: List<Entry>, query: String, group: GroupFilter, now: Long = System.currentTimeMillis()): List<Entry> {
+    fun filter(entries: List<Entry>, query: String, group: GroupFilter, tag: Tag? = null, now: Long = System.currentTimeMillis()): List<Entry> {
         val inGroup = entries.filter {
-            when (group) {
+            val grouped = when (group) {
                 GroupFilter.All -> true
                 GroupFilter.Ungrouped -> it.groupId == null
                 is GroupFilter.Group -> it.groupId == group.id
             }
+            grouped && (tag == null || tag in it.tags)
         }
         val needle = query.trim().lowercase()
         if (needle.isEmpty()) return inGroup.sortedWith(byUse(now))
@@ -48,6 +50,7 @@ object Search {
             username.startsWith(needle) -> 40
             username.contains(needle) || hosts.any { it.contains(needle) } -> 30
             entry.groupName?.lowercase()?.contains(needle) == true -> 10
+            entry.tags.any { Tags.matches(it, needle) } -> 5
             else -> null
         }
     }

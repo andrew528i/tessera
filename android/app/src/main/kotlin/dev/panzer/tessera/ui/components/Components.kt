@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -71,11 +72,14 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import uniffi.tessera.Tag
 import dev.panzer.tessera.data.Search
+import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
@@ -413,8 +417,80 @@ fun EntryChoice(entry: Entry, tag: String, onClick: () -> Unit) {
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(entry.title, color = Palette.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            entry.username?.let { Text(it, color = Palette.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            EntrySubtitle(entry.tags, entry.username)
         }
-        if (entry.hasTotp) Text("2FA", color = Palette.muted, style = MaterialTheme.typography.labelSmall)
     }
+}
+
+@Composable
+fun EntrySubtitle(tags: List<Tag>, detail: String?) {
+    if (tags.isEmpty() && detail == null) return
+    Row(
+        modifier = Modifier.padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tags.forEach { TagLabel(it) }
+        if (detail != null) {
+            Text(detail, color = Palette.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+fun TagLabel(tag: Tag) {
+    val tint = tagTint(tag)
+    Box(
+        modifier = Modifier
+            .height(20.dp)
+            .clip(CircleShape)
+            .background(tint.copy(alpha = 0.12f))
+            .border(1.dp, tint.copy(alpha = 0.24f), CircleShape)
+            .padding(horizontal = 8.dp)
+            .testTag("tag:${tag.name.lowercase()}"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = Tags.label(tag), color = tint, style = TagText, maxLines = 1)
+    }
+}
+
+private val TagText = TextStyle(
+    fontSize = 11.sp,
+    fontWeight = FontWeight.Medium,
+    letterSpacing = 0.2.sp,
+    lineHeight = 12.sp,
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+)
+
+@Composable
+fun TagChip(tag: Tag, count: Int, selected: Boolean, onClick: () -> Unit) {
+    val tint = tagTint(tag)
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (selected) tint else Palette.raised)
+            .border(1.dp, if (selected) tint else Palette.outline, CircleShape)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+            .testTag("tagFilter:${tag.name.lowercase()}"),
+    ) {
+        Text(
+            "${Tags.label(tag)}  $count",
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) Palette.onSelected else tint,
+            maxLines = 1,
+        )
+    }
+}
+
+fun tagTint(tag: Tag): Color = when (tag) {
+    Tag.NOTE -> Palette.warning
+    Tag.CARD -> Palette.coral
+    Tag.SSH -> Palette.steel
+    Tag.WIFI -> Palette.accent
+    Tag.APP -> Palette.teal
+    Tag.TOTP -> Palette.synced
+    Tag.PASSKEY -> Palette.violet
+    Tag.FILES -> Palette.muted
 }

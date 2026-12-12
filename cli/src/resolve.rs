@@ -83,6 +83,7 @@ mod tests {
             modified: 0,
             trashed: None,
             used: None,
+            tags: Vec::new(),
         }
     }
 

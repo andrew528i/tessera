@@ -18,6 +18,6 @@ pub mod vector;
 
 pub use error::{Error, Result};
 pub use id::Id;
-pub use item::{Item, Kind};
+pub use item::{Item, Kind, Tag};
 pub use keys::{Header, Keys};
 pub use vault::{Change, Group, Vault};

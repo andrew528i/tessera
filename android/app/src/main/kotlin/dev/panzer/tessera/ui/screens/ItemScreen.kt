@@ -70,6 +70,7 @@ import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SectionLabel
+import dev.panzer.tessera.ui.components.TagLabel
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.rememberNow
@@ -204,6 +205,11 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                         style = MaterialTheme.typography.bodyMedium,
                         color = Palette.muted,
                     )
+                    if (current.entry.tags.isNotEmpty()) {
+                        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            current.entry.tags.forEach { TagLabel(it) }
+                        }
+                    }
                 }
             }
             if (ordered.isNotEmpty() || code != null || totpBroken || passkey != null) {

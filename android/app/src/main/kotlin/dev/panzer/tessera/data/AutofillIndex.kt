@@ -5,6 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import uniffi.tessera.Entry
 import uniffi.tessera.Kind
+import uniffi.tessera.Tag
 
 class AutofillIndex(context: Context) {
     private val sealed = SealedFile(context, "autofill-index.bin", "tessera.autofill-index")
@@ -19,6 +20,7 @@ class AutofillIndex(context: Context) {
                     .put("username", entry.username ?: JSONObject.NULL)
                     .put("urls", JSONArray(entry.urls))
                     .put("totp", entry.hasTotp)
+                    .put("tags", JSONArray(entry.tags.map { it.name }))
                     .put("used", entry.used?.toLong() ?: JSONObject.NULL),
             )
         }
@@ -32,6 +34,7 @@ class AutofillIndex(context: Context) {
             (0 until json.length()).map { index ->
                 val item = json.getJSONObject(index)
                 val urls = item.getJSONArray("urls")
+                val tags = item.optJSONArray("tags") ?: JSONArray()
                 Entry(
                     id = item.getString("id"),
                     kind = Kind.LOGIN,
@@ -47,6 +50,7 @@ class AutofillIndex(context: Context) {
                     modified = 0u,
                     trashed = null,
                     used = item.takeIf { it.has("used") && !it.isNull("used") }?.getLong("used")?.toULong(),
+                    tags = (0 until tags.length()).mapNotNull { index -> Tag.entries.firstOrNull { it.name == tags.getString(index) } },
                 )
             }
         }.getOrDefault(emptyList())

@@ -1,12 +1,18 @@
 package dev.panzer.tessera.ui.screens
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.shape.CircleShape
@@ -56,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -77,11 +85,14 @@ import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.SyncState
+import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.ALL_GROUPS
 import dev.panzer.tessera.ui.components.Avatar
+import dev.panzer.tessera.ui.components.EntrySubtitle
 import dev.panzer.tessera.ui.components.GroupPills
 import dev.panzer.tessera.ui.components.IconAction
+import dev.panzer.tessera.ui.components.TagChip
 import dev.panzer.tessera.ui.components.UNGROUPED
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
@@ -98,6 +109,7 @@ import kotlinx.coroutines.launch
 import uniffi.tessera.Entry
 import uniffi.tessera.ItemDetails
 import uniffi.tessera.Kind
+import uniffi.tessera.Tag
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -109,10 +121,15 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     var filterKey by rememberSaveable { mutableStateOf(ALL_GROUPS) }
+    var tagName by rememberSaveable { mutableStateOf<String?>(null) }
+    var searching by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
     var quick by remember { mutableStateOf<Entry?>(null) }
     var pulling by remember { mutableStateOf(false) }
     val filter = groupFilter(filterKey)
+    val tags = remember(entries) { entries.flatMap { it.tags }.distinct().sorted() }
+    val tag = tags.firstOrNull { it.name == tagName }
+    val narrowed = query.isNotBlank() || tag != null
     LaunchedEffect(groups, filterKey) {
         if (filterKey != ALL_GROUPS && filterKey != UNGROUPED && groups.none { it.id == filterKey }) filterKey = ALL_GROUPS
     }
@@ -130,7 +147,8 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                     IconAction(Icons.Rounded.Settings, "Settings", onClick = onSettings, tint = Palette.muted, tag = "settings")
                 }
             }
-            SearchField(query) { query = it }
+            SearchField(query, onFocus = { searching = it }) { query = it }
+            TagFilter(searching || query.isNotEmpty() || tag != null, tags, entries, tag) { tagName = it?.name }
             GroupPills(tabs, entries, groups, filterKey, Modifier.padding(bottom = 10.dp))
             PullToRefreshBox(
                 isRefreshing = pulling,
@@ -145,12 +163,12 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
             ) {
                 HorizontalPager(
                     state = tabs.pager,
-                    userScrollEnabled = query.isBlank(),
+                    userScrollEnabled = !narrowed,
                     key = { tabs.order.getOrElse(it) { "" } },
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
                     val key = tabs.key(page)
-                    val visible = Search.filter(entries, query, if (query.isBlank()) groupFilter(key) else GroupFilter.All)
+                    val visible = Search.filter(entries, query, if (narrowed) GroupFilter.All else groupFilter(key), tag)
                     val named = groups.firstOrNull { it.id == key }?.name
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().testTag(if (page == tabs.pager.currentPage) "entries" else "entries:$key"),
@@ -162,6 +180,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                                     when {
                                         entries.isEmpty() -> "Nothing here yet. Tap + to add your first password."
                                         query.isNotBlank() -> "Nothing matches “${query.trim()}”"
+                                        tag != null -> "Nothing tagged ${Tags.label(tag)}"
                                         named != null -> "Nothing in $named yet. Tap + to add something here."
                                         else -> "Nothing in General yet"
                                     },
@@ -169,7 +188,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                             }
                         }
                         items(visible, key = { it.id }) { entry ->
-                            EntryRow(entry, showGroup = key == ALL_GROUPS || query.isNotBlank(), onLongClick = { quick = entry }) { onOpen(entry.id) }
+                            EntryRow(entry, showGroup = key == ALL_GROUPS || narrowed, onLongClick = { quick = entry }) { onOpen(entry.id) }
                         }
                     }
                 }
@@ -254,7 +273,7 @@ private fun SyncLine(sync: SyncState) {
 }
 
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) {
+private fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (String) -> Unit) {
     val focus = LocalFocusManager.current
     Row(
         modifier = Modifier
@@ -278,7 +297,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
                 cursorBrush = SolidColor(Palette.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search" }.testTag("search"),
+                modifier = Modifier.fillMaxWidth().onFocusChanged { onFocus(it.isFocused) }.semantics { contentDescription = "Search" }.testTag("search"),
             )
         }
         if (query.isNotEmpty()) {
@@ -307,17 +326,28 @@ private fun EntryRow(entry: Entry, showGroup: Boolean, onLongClick: () -> Unit, 
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(entry.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val detail = listOfNotNull(
-                entry.username,
-                if (entry.kind != Kind.LOGIN) kindNames[entry.kind] else null,
-                entry.urls.firstOrNull()?.let { Search.host(it) }?.takeIf { entry.username == null },
-            ).firstOrNull()
-            if (detail != null) {
-                Text(detail, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            EntrySubtitle(entry.tags, entry.username ?: entry.urls.firstNotNullOfOrNull { Search.site(it) })
+        }
+        if (showGroup) entry.groupName?.let { Badge(it) }
+    }
+}
+
+@Composable
+private fun TagFilter(visible: Boolean, tags: List<Tag>, entries: List<Entry>, selected: Tag?, onPick: (Tag?) -> Unit) {
+    AnimatedVisibility(
+        visible = visible && tags.isNotEmpty(),
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
+    ) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(bottom = 10.dp).testTag("tagFilter"),
+        ) {
+            items(tags, key = { it.name }) { tag ->
+                TagChip(tag, entries.count { tag in it.tags }, tag == selected) { onPick(tag.takeIf { it != selected }) }
             }
         }
-        if (entry.hasTotp) Badge("2FA")
-        if (showGroup) entry.groupName?.let { Badge(it) }
     }
 }
 

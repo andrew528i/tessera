@@ -38,7 +38,20 @@ function scoreText(text, token, weight, fuzzy) {
     return weight * 0.35 + consecutive * 3 - gaps * 1.5 - Math.min(first, 40) * 0.2
 }
 
-const kindNames = { "note": "note", "card": "card", "ssh": "ssh key" }
+const tagWords = {
+    "note": "note",
+    "card": "card",
+    "ssh": "ssh key",
+    "wifi": "wi-fi wifi",
+    "app": "app",
+    "totp": "2fa totp",
+    "passkey": "passkey",
+    "files": "files attachments"
+}
+
+function tagText(tags) {
+    return (tags || "").split(",").map(tag => tagWords[tag] || "").join(" ")
+}
 
 function withoutSchemes(text) {
     return (text || "").replace(/[a-z][a-z0-9+.-]*:\/\//gi, "")
@@ -55,7 +68,7 @@ function scoreEntry(entry, tokens) {
             scoreText(entry.username, token, 72, false),
             scoreText(withoutSchemes(entry.urls || entry.url), token, 58, false),
             scoreText(entry.group, token, 40, false),
-            scoreText(kindNames[entry.kind], token, 30, false)
+            scoreText(tagText(entry.tags), token, 30, false)
         )
         if (best < 0) {
             return -1

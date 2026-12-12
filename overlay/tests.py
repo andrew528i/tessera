@@ -17,8 +17,8 @@ from urllib.parse import parse_qs, urlsplit
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QBuffer, QIODevice, QMetaObject, QPoint, QPointF, Qt, QUrl
-from PyQt6.QtGui import QColor, QImage
+from PyQt6.QtCore import QBuffer, QEvent, QIODevice, QMetaObject, QPoint, QPointF, Qt, QUrl
+from PyQt6.QtGui import QColor, QImage, QKeyEvent
 from PyQt6.QtDBus import QDBusMessage
 from PyQt6.QtQml import QJSEngine, QQmlApplicationEngine, QQmlEngine, QQmlExpression
 from PyQt6.QtQuick import QQuickItem
@@ -511,6 +511,7 @@ class TesseraClientTests(unittest.TestCase):
         )
         self.assertEqual(entries[0]["group"], "")
         self.assertEqual((entries[2]["kind"], entries[2]["hasPassword"]), ("note", False))
+        self.assertEqual([entry["tags"] for entry in entries], ["", "totp", "note"])
         self.assertEqual(self.client.groups, {"Work", "Empty"})
 
     def test_values_come_one_at_a_time(self):
@@ -1378,6 +1379,7 @@ class OverlayTests(unittest.TestCase):
                 "hasTotp": True,
                 "totpPeriod": 30,
                 "recent": 0,
+                "tags": "totp",
             },
             {
                 "title": "GitLab",
@@ -1454,8 +1456,8 @@ class OverlayTests(unittest.TestCase):
             yield current
             stack.extend(current.childItems())
 
-    def find_item(self, name):
-        stack = [self.root.contentItem()]
+    def find_item(self, name, inside=None):
+        stack = [inside or self.root.contentItem()]
         while stack:
             current = stack.pop()
             if current.objectName() == name:
@@ -1470,8 +1472,8 @@ class OverlayTests(unittest.TestCase):
 
     def kind_entries(self):
         base = {"username": "", "url": "", "group": "", "hasPassword": False, "hasTotp": False, "totpPeriod": 30, "recent": 0}
-        note = dict(base, title="Wi-Fi", path="/Wi-Fi", kind="note", hasTotp=True)
-        card = dict(base, title="Visa", path="/Visa", kind="card", group="Personal")
+        note = dict(base, title="Wi-Fi", path="/Wi-Fi", kind="note", hasTotp=True, tags="note,totp")
+        card = dict(base, title="Visa", path="/Visa", kind="card", group="Personal", tags="card")
         return note, card
 
     def details_text(self, name):
@@ -1569,6 +1571,32 @@ class OverlayTests(unittest.TestCase):
             self.assertEqual(self.root.mask().boundingRect().width(), self.root.width())
             self.assertEqual(self.root.property("height"), window_height)
         finally:
+            controller.deleteLater()
+            QTest.qWait(20)
+
+    def test_holding_ctrl_anywhere_shows_hotkeys_until_the_overlay_quits(self):
+        with patch("overlay.RemoteTyper"):
+            controller = Overlay(self.root)
+        pressed = []
+        controller.controlChanged.connect(pressed.append)
+        shown = self.root.isVisible()
+
+        def hold(key):
+            for kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+                QApplication.sendEvent(self.root, QKeyEvent(kind, key, Qt.KeyboardModifier.NoModifier))
+
+        try:
+            self.root.show()
+            hold(Qt.Key.Key_Shift)
+            self.assertEqual(pressed, [], "Shift is held for capitals, not for help")
+            hold(Qt.Key.Key_Control)
+            self.assertEqual((pressed[0], pressed[-1]), (True, False))
+            seen = len(pressed)
+            QApplication.instance().aboutToQuit.emit()
+            hold(Qt.Key.Key_Control)
+            self.assertEqual(len(pressed), seen, "a handover frees the window after the event loop, so nothing may reach it then")
+        finally:
+            self.root.setVisible(shown)
             controller.deleteLater()
             QTest.qWait(20)
 
@@ -2510,9 +2538,8 @@ class OverlayTests(unittest.TestCase):
         QTest.qWait(20)
         delegate = self.root.findChild(QQuickItem, "entryList").itemAtIndex(0)
         self.assertEqual(delegate.property("path"), "/Wi-Fi")
-        kind = delegate.findChild(QQuickItem, "entryKind")
-        self.assertTrue(kind.property("visible"))
-        self.assertEqual(kind.property("text"), "Note")
+        self.assertTrue(self.find_item("entryTag:note", delegate).isVisible())
+        self.assertIsNone(self.find_item("entryTag:totp", delegate), "the TOTP bar already stands for 2FA")
         self.root.choose("password", "type")
         self.assertEqual(self.root.property("status"), "This entry has no password")
         self.root.choose("username", "copy")
@@ -2534,8 +2561,49 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual(self.entry_paths(), ["/Visa"])
         self.root.openOverlay("github")
         QTest.qWait(20)
-        login_kind = self.root.findChild(QQuickItem, "entryList").itemAtIndex(0).findChild(QQuickItem, "entryKind")
-        self.assertFalse(login_kind.property("visible"))
+        login = self.root.findChild(QQuickItem, "entryList").itemAtIndex(0)
+        self.assertIsNone(self.find_item("entryTag:note", login))
+
+    def test_tags_show_on_rows_and_their_filter_appears_only_while_searching(self):
+        note, card = self.kind_entries()
+        router = dict(note, title="Home router", path="/Router", kind="login", hasPassword=True, hasTotp=False,
+                      url="androidapp://com.android.settings", tags="wifi")
+        self.root.setEntries([*self.entries, note, card, router], ["Personal", "Work"])
+        closed = []
+        self.root.closeRequested.connect(lambda: closed.append(True))
+        self.root.openOverlay("")
+        QTest.qWait(20)
+        strip = self.item("tagStrip")
+        self.assertFalse(strip.isVisible(), "the tag filter takes no room until the search is used")
+        self.assertEqual([chip["label"] for chip in self.root.property("tagChips").toVariant()], ["Note  1", "Card  1", "Wi-Fi  1", "2FA  2"])
+
+        self.root.openOverlay("o")
+        QTest.qWait(20)
+        self.assertTrue(strip.isVisible())
+        self.click(self.item("tag:wifi"))
+        self.assertEqual(self.entry_paths(), ["/Router"])
+        row = self.root.findChild(QQuickItem, "entryList").itemAtIndex(0)
+        self.assertTrue(self.find_item("entryTag:wifi", row).isVisible())
+        self.assertEqual(row.findChild(QQuickItem, "entrySubtitle").property("text"), "", "an app address is no subtitle")
+
+        QTest.keyClick(self.root, Qt.Key.Key_Escape)
+        self.assertEqual(self.root.property("currentTag"), "wifi")
+        self.assertTrue(strip.isVisible(), "a chosen tag keeps its filter in sight")
+        self.assertEqual(self.entry_paths(), ["/Router"])
+        QTest.keyClick(self.root, Qt.Key.Key_Escape)
+        self.assertEqual(self.root.property("currentTag"), "")
+        self.assertFalse(strip.isVisible())
+        self.assertEqual(self.root.findChild(QQuickItem, "entryList").property("count"), len(self.entries) + 3)
+        self.assertEqual(closed, [])
+
+        self.root.openOverlay("wifi")
+        QTest.qWait(20)
+        self.assertIn("/Router", self.entry_paths())
+        self.root.openOverlay("2fa")
+        QTest.qWait(20)
+        self.assertEqual(sorted(self.entry_paths()), ["/Wi-Fi", "/Work/GitHub"])
+        self.root.setEntries([card], ["Personal"])
+        self.assertEqual([chip["name"] for chip in self.root.property("tagChips").toVariant()], ["card"])
 
     def test_details_show_any_fields_and_copy_the_main_secret(self):
         note, card = self.kind_entries()

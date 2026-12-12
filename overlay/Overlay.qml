@@ -27,6 +27,8 @@ ApplicationWindow {
     property var groupChoices: []
     property var groupChips: [{ "name": "", "label": "All" }]
     property string currentGroup: ""
+    property var tagChips: []
+    property string currentTag: ""
     readonly property string ungrouped: "\u0000general"
     property double noticeUntil: 0
     property string savingGeneratedId: ""
@@ -54,7 +56,6 @@ ApplicationWindow {
     readonly property int rowPitch: 50
     readonly property int maxListHeight: rowPitch * Math.max(2, Math.min(7, Math.floor((screenHeight - 258) / rowPitch))) - 2
     readonly property color errorColor: theme.danger
-    readonly property var kindLabels: ({ "login": "", "note": "Note", "card": "Card", "ssh": "SSH key" })
 
     signal valueSelected(string path, string field, string action, int totpPeriod)
     signal copyValueRequested(string value, string message, double validUntil, bool sensitive)
@@ -393,6 +394,8 @@ ApplicationWindow {
             detailsAction()
         } else if (search.text.length > 0) {
             search.text = ""
+        } else if (currentTag) {
+            selectTag(currentTag)
         } else {
             closeRequested()
         }
@@ -423,6 +426,7 @@ ApplicationWindow {
     function openOverlay(searchText) {
         if (hiddenAt > 0 && Date.now() - hiddenAt > 60000 && view !== "editor") {
             currentGroup = ""
+            currentTag = ""
         }
         pendingEntryPath = recentEntryPath()
         list.currentIndex = -1
@@ -504,6 +508,26 @@ ApplicationWindow {
         search.forceActiveFocus()
     }
 
+    function rebuildTags() {
+        const counts = {}
+        for (const entry of allEntries) {
+            for (const tag of entry.tags.split(",")) {
+                counts[tag] = (counts[tag] || 0) + 1
+            }
+        }
+        const present = theme.tagOrder.filter(tag => counts[tag])
+        if (currentTag && present.indexOf(currentTag) < 0) {
+            currentTag = ""
+        }
+        tagChips = present.map(tag => ({ "name": tag, "label": theme.tagLabels[tag] + "  " + counts[tag], "tint": theme.tagTints[tag] }))
+    }
+
+    function selectTag(name) {
+        currentTag = currentTag === name ? "" : name
+        reloadModel()
+        search.forceActiveFocus()
+    }
+
     function cycleGroup(reverse) {
         if (unlockVisible || view !== "list" || availableGroups.length === 0) {
             return
@@ -515,7 +539,8 @@ ApplicationWindow {
     }
 
     function setEntries(entries, groups) {
-        allEntries = entries.map(entry => Object.assign({ "sites": entry.site || "", "iconQuality": 0 }, entry))
+        allEntries = entries.map(entry => Object.assign({ "sites": entry.site || "", "iconQuality": 0, "tags": "" }, entry))
+        rebuildTags()
         const groupPaths = groups !== undefined ? groups : availableGroups.map(
             group => group.split(" / ").join("/"))
         rebuildGroups(groupPaths)
@@ -628,11 +653,12 @@ ApplicationWindow {
             : currentGroup
             ? allEntries.filter(entry => entry.group === currentGroup
                 || entry.group.startsWith(currentGroup + " / ")) : allEntries
-        const filtered = Search.rank(groupEntries, search.text, targetContext, !currentGroup)
+        const tagged = currentTag ? groupEntries.filter(entry => entry.tags.split(",").indexOf(currentTag) >= 0) : groupEntries
+        const filtered = Search.rank(tagged, search.text, targetContext, !currentGroup && !currentTag)
         let selectedIndex = 0
         entries.clear()
         for (let index = 0; index < filtered.length; ++index) {
-            entries.append(Object.assign({ "kind": "login", "icon": "", "site": "", "urls": "", "hasPassword": true }, filtered[index]))
+            entries.append(Object.assign({ "kind": "login", "icon": "", "site": "", "urls": "", "hasPassword": true, "tags": "" }, filtered[index]))
             if (selectedPath && filtered[index].path === selectedPath) {
                 selectedIndex = index
             }
@@ -990,7 +1016,7 @@ ApplicationWindow {
     }
 
     function subtitle(entry) {
-        return entry.username || entry.url || entry.group || ""
+        return entry.username || (entry.url.startsWith("androidapp://") ? "" : entry.url) || entry.group || ""
     }
 
     onVisibleChanged: {
@@ -1311,6 +1337,21 @@ ApplicationWindow {
                         ToolTip.text: "Groups (Ctrl+G)"
                     }
                 }
+
+                ChipStrip {
+                    id: tagStrip
+                    objectName: "tagStrip"
+                    prefix: "tag"
+                    readonly property bool shown: window.tagChips.length > 0 && (searchBox.shown || window.currentTag !== "")
+                    visible: shown
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: shown ? 28 : 0
+                    Layout.topMargin: shown && !searchBox.shown ? mainColumn.spacing : 0
+                    model: window.tagChips
+                    current: window.currentTag
+                    background: palette.window
+                    onPicked: name => window.selectTag(name)
+                }
             }
 
             Rectangle {
@@ -1492,6 +1533,8 @@ ApplicationWindow {
                     required property string icon
                     required property bool hasTotp
                     required property int totpPeriod
+                    required property string tags
+                    readonly property var shownTags: tags ? tags.split(",").filter(tag => tag !== "totp" && theme.tagLabels[tag]) : []
                     readonly property bool selected: list.currentIndex === index
                     width: list.width
                     height: 48
@@ -1545,21 +1588,43 @@ ApplicationWindow {
                                 font.pixelSize: 13
                                 font.weight: Font.DemiBold
                             }
-                            Label {
+                            RowLayout {
                                 Layout.fillWidth: true
-                                visible: text.length > 0
-                                text: window.subtitle({ "username": username, "url": url, "group": group })
-                                elide: Text.ElideRight
-                                color: palette.placeholderText
-                                font.pixelSize: 11
+                                visible: entryDelegate.shownTags.length > 0 || entrySubtitle.text.length > 0
+                                spacing: 5
+
+                                Repeater {
+                                    model: entryDelegate.shownTags
+
+                                    Rectangle {
+                                        required property string modelData
+                                        readonly property color tint: theme.tagTints[modelData]
+                                        objectName: "entryTag:" + modelData
+                                        Layout.preferredWidth: tagLabel.implicitWidth + 10
+                                        Layout.preferredHeight: 14
+                                        radius: 4
+                                        color: Qt.rgba(tint.r, tint.g, tint.b, 0.16)
+
+                                        Label {
+                                            id: tagLabel
+                                            anchors.centerIn: parent
+                                            text: theme.tagLabels[parent.modelData]
+                                            color: parent.tint
+                                            font.pixelSize: 9
+                                            font.weight: Font.DemiBold
+                                        }
+                                    }
+                                }
+                                Label {
+                                    id: entrySubtitle
+                                    objectName: "entrySubtitle"
+                                    Layout.fillWidth: true
+                                    text: window.subtitle({ "username": username, "url": url, "group": group })
+                                    elide: Text.ElideRight
+                                    color: palette.placeholderText
+                                    font.pixelSize: 11
+                                }
                             }
-                        }
-                        Label {
-                            objectName: "entryKind"
-                            visible: kind !== "login"
-                            text: window.kindLabels[kind] || ""
-                            color: palette.placeholderText
-                            font.pixelSize: 10
                         }
                         TotpBadge {
                             visible: hasTotp

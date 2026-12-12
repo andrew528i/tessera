@@ -104,11 +104,12 @@ Item {
             readonly property string name: modelData.name !== undefined ? modelData.name : modelData
             readonly property string label: modelData.label !== undefined ? modelData.label : name
             readonly property bool selected: strip.current === name
+            readonly property color tint: modelData.tint !== undefined ? modelData.tint : theme.windowText
             objectName: strip.prefix + ":" + name
             width: Math.min(180, chipText.implicitWidth + 24)
             height: 28
             radius: 14
-            color: selected ? theme.windowText : chipMouse.containsMouse ? theme.mid : strip.chipColor
+            color: selected ? tint : chipMouse.containsMouse ? theme.mid : strip.chipColor
 
             Label {
                 id: chipText
@@ -119,7 +120,7 @@ Item {
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                color: chip.selected ? theme.window : theme.windowText
+                color: chip.selected ? theme.window : chip.tint
                 font.pixelSize: 11
                 font.weight: chip.selected ? Font.DemiBold : Font.Normal
             }

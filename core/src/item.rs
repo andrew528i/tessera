@@ -82,6 +82,22 @@ impl Kind {
     }
 }
 
+const APP_PREFIX: &str = "androidapp://";
+const SETTINGS_APP: &str = "androidapp://com.android.settings";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Tag {
+    Note,
+    Card,
+    Ssh,
+    Wifi,
+    App,
+    Totp,
+    Passkey,
+    Files,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Zeroize, ZeroizeOnDrop)]
 pub struct Field {
     #[serde(rename = "v", default, skip_serializing_if = "Option::is_none")]
@@ -162,6 +178,25 @@ impl Item {
 
     pub fn live_attachments(&self) -> impl Iterator<Item = (&Id, &Attachment)> {
         self.attachments.iter().filter(|(_, attachment)| !attachment.removed)
+    }
+
+    pub fn tags(&self) -> Vec<Tag> {
+        let urls: Vec<String> = self.value(field::URLS).map(|urls| urls.lines().map(|url| url.trim().to_ascii_lowercase()).collect()).unwrap_or_default();
+        let wifi = urls.iter().any(|url| url == SETTINGS_APP);
+        let app = urls.iter().any(|url| url.starts_with(APP_PREFIX) && url != SETTINGS_APP);
+        [
+            (self.kind == Kind::Note).then_some(Tag::Note),
+            (self.kind == Kind::Card).then_some(Tag::Card),
+            (self.kind == Kind::Ssh).then_some(Tag::Ssh),
+            wifi.then_some(Tag::Wifi),
+            app.then_some(Tag::App),
+            self.value(field::TOTP).is_some().then_some(Tag::Totp),
+            self.value(field::PASSKEY_KEY).is_some().then_some(Tag::Passkey),
+            self.live_attachments().next().is_some().then_some(Tag::Files),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 
     pub fn set(&mut self, name: &str, value: Option<String>, protected: bool, stamp: Stamp) {
@@ -337,6 +372,28 @@ mod tests {
         ours.merge(&theirs).unwrap();
         assert!(ours.attachments[&id].removed);
         assert_eq!(ours.live_attachments().count(), 0);
+    }
+
+    #[test]
+    fn tags_follow_what_the_item_holds() {
+        let mut item = login();
+        assert!(item.tags().is_empty());
+        item.set(field::URLS, Some("https://example.com\n ANDROIDAPP://com.android.settings ".into()), false, stamp(2, 1));
+        assert_eq!(item.tags(), [Tag::Wifi]);
+        item.set(field::URLS, Some("androidapp://com.android.settings\nandroidapp://org.thunderbird.android".into()), false, stamp(3, 1));
+        item.set(field::TOTP, Some("otpauth://totp/a?secret=JBSWY3DPEHPK3PXP".into()), true, stamp(3, 1));
+        item.set(field::PASSKEY_KEY, Some("key".into()), true, stamp(3, 1));
+        let id = Id([3; 16]);
+        item.attachments.insert(id, Attachment { name: "a.txt".into(), size: 1, removed: false, stamp: stamp(3, 1) });
+        assert_eq!(item.tags(), [Tag::Wifi, Tag::App, Tag::Totp, Tag::Passkey, Tag::Files]);
+        item.attachments.get_mut(&id).unwrap().removed = true;
+        item.set(field::TOTP, None, true, stamp(4, 1));
+        item.set(field::URLS, Some("https://example.com/androidapp://com.android.settings".into()), false, stamp(4, 1));
+        assert_eq!(item.tags(), [Tag::Passkey]);
+        for (kind, tag) in [(Kind::Note, Tag::Note), (Kind::Card, Tag::Card), (Kind::Ssh, Tag::Ssh)] {
+            assert_eq!(Item::new(Id([4; 16]), kind, stamp(1, 1)).tags(), [tag]);
+        }
+        assert_eq!(serde_json::to_value(Tag::Wifi).unwrap(), "wifi");
     }
 
     #[test]

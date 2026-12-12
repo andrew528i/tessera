@@ -10,7 +10,7 @@ use tessera_core::item::{Value, field};
 use tessera_core::totp::Totp;
 use tessera_core::members::{Claim, DeviceKind, Member, sign_device};
 use tessera_core::sync::{self, Replica};
-use tessera_core::{Change, Error, Id, Item, Keys, Kind as CoreKind, Vault, files};
+use tessera_core::{Change, Error, Id, Item, Keys, Kind as CoreKind, Tag as CoreTag, Vault, files};
 use tessera_net::invites::INVITE_MILLIS;
 use tessera_net::{Codes, Identity, Invite, Invites, PeerClient, PeerService, Trust, serve};
 use tokio::runtime::Runtime;
@@ -85,6 +85,33 @@ impl Kind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum Tag {
+    Note,
+    Card,
+    Ssh,
+    Wifi,
+    App,
+    Totp,
+    Passkey,
+    Files,
+}
+
+impl From<CoreTag> for Tag {
+    fn from(tag: CoreTag) -> Self {
+        match tag {
+            CoreTag::Note => Self::Note,
+            CoreTag::Card => Self::Card,
+            CoreTag::Ssh => Self::Ssh,
+            CoreTag::Wifi => Self::Wifi,
+            CoreTag::App => Self::App,
+            CoreTag::Totp => Self::Totp,
+            CoreTag::Passkey => Self::Passkey,
+            CoreTag::Files => Self::Files,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum Style {
     Strong,
     Letters,
@@ -108,6 +135,7 @@ pub struct Entry {
     pub modified: u64,
     pub trashed: Option<u64>,
     pub used: Option<u64>,
+    pub tags: Vec<Tag>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -825,6 +853,7 @@ fn entry(item: &Item, groups: &[tessera_core::Group], used: &std::collections::B
         modified,
         trashed: item.trashed_at(),
         used: used.get(&item.id).copied(),
+        tags: item.tags().into_iter().map(Tag::from).collect(),
     })
 }
 

@@ -8,6 +8,7 @@ use tessera_core::item::field;
 use tessera_core::members::{Claim, DeviceKind};
 use tessera_core::protocol::{Blob, Hello, Page, Welcome};
 use tessera_core::sync::{self, Applied, Remote, Replica, Report};
+use tessera_core::vault::SILENT_MILLIS;
 use tessera_core::{Change, Error, Header, Item, Kind, Result, Vault};
 
 const PASSWORD: &[u8] = b"correct horse battery";
@@ -189,6 +190,48 @@ fn a_locked_device_relays_entries_and_files_it_cannot_read() {
     sync(&mut laptop, &mut phone);
     assert!(laptop.vault().attachment(id, file).is_err());
     assert_eq!(desk.snapshot(), laptop.snapshot());
+}
+
+#[test]
+fn using_an_entry_on_one_device_lifts_it_on_the_others_without_touching_the_entry() {
+    let mut desk = Device::founder("desk");
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock(PASSWORD).unwrap();
+    let mail = create(&mut desk, "Mail");
+    let bank = create(&mut desk, "Bank");
+    sync(&mut phone, &mut desk);
+    let entries = phone.snapshot();
+
+    phone.vault().mark_used(bank).unwrap();
+    let first = phone.vault().used().unwrap()[&bank];
+    phone.vault().mark_used(bank).unwrap();
+    assert_eq!(phone.vault().used().unwrap()[&bank], first, "a second use within a minute writes nothing");
+    assert_eq!(phone.snapshot(), entries, "the entries stay as they were and the usage record is not one of them");
+    assert_eq!(phone.vault().entries().unwrap().len(), 2);
+
+    sync(&mut phone, &mut desk);
+    assert_eq!(desk.vault().used().unwrap().keys().collect::<Vec<_>>(), [&bank]);
+    desk.vault().mark_used(mail).unwrap();
+    sync(&mut phone, &mut desk);
+    let used = phone.vault().used().unwrap();
+    assert!(used[&mail] >= used[&bank], "the latest use from any device counts");
+    assert_eq!((desk.versions(), phone.versions()), (4, 4), "each device keeps one usage record, no concurrent versions");
+
+    let later = phone.vault().used().unwrap()[&mail] + SILENT_MILLIS;
+    assert_eq!(phone.vault().forget_silent_usage(later).unwrap(), 1, "the desk has been silent too long");
+    assert_eq!(phone.vault().used().unwrap().keys().collect::<Vec<_>>(), [&bank], "only the phone's own record is left");
+    sync(&mut phone, &mut desk);
+    desk.vault().mark_used(mail).unwrap();
+    sync(&mut phone, &mut desk);
+    assert!(phone.vault().used().unwrap().contains_key(&mail), "a device that comes back starts a new record");
+
+    desk.vault().trash_item(mail).unwrap();
+    assert!(matches!(desk.vault().mark_used(mail), Err(Error::NotFound)));
+    desk.vault().change_password(b"brand new", kdf()).unwrap();
+    assert!(desk.vault().used().unwrap().contains_key(&bank), "usage survives a new master password");
+    sync(&mut phone, &mut desk);
+    phone.unlock(b"brand new").unwrap();
+    assert!(phone.vault().used().unwrap().contains_key(&bank));
 }
 
 #[test]

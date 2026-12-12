@@ -1,6 +1,5 @@
 package dev.panzer.tessera.ui.screens
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,6 +43,7 @@ import dev.panzer.tessera.ui.components.Avatar
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.QuietButton
+import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
@@ -92,7 +92,7 @@ fun GeneratedScreen(onBack: () -> Unit, onSave: (GeneratedPassword) -> Unit, onM
                     onDelete = {
                         scope.launch(Dispatchers.Main.immediate) {
                             withContext(Dispatchers.IO) { generated.remove(item.id) }
-                            onUndoable("Password for ${Matcher.title(Target(item.domain, item.packageName))} deleted") {
+                            onUndoable("Password for ${Matcher.title(context, Target(item.domain, item.packageName))} deleted") {
                                 withContext(Dispatchers.IO) { generated.restore(item) }
                             }
                         }
@@ -107,7 +107,7 @@ fun GeneratedScreen(onBack: () -> Unit, onSave: (GeneratedPassword) -> Unit, onM
 private fun GeneratedRow(item: GeneratedPassword, onCopy: () -> Unit, onSave: () -> Unit, onDelete: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     val target = Target(item.domain, item.packageName)
-    val title = Matcher.title(target)
+    val title = Matcher.title(LocalContext.current, target)
     val place = item.domain ?: item.packageName ?: "Unknown app"
     Panel(Modifier.testTag("generated:$title")) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 6.dp)) {
@@ -117,7 +117,7 @@ private fun GeneratedRow(item: GeneratedPassword, onCopy: () -> Unit, onSave: ()
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "$place · ${DateUtils.getRelativeTimeSpanString(item.created, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)}",
+                        listOfNotNull(item.username, place, ago(item.created, System.currentTimeMillis())).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Palette.muted,
                         maxLines = 1,

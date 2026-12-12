@@ -165,6 +165,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
     fun copy(label: String, value: String, sensitive: Boolean) {
         view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
         Clipboard.copy(context, value, sensitive)
+        vault.markUsed(id)
         onMessage(Clipboard.copied(label, sensitive))
     }
 

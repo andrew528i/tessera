@@ -24,6 +24,7 @@ class SearchTest {
         attachments = 0u,
         modified = 0u,
         trashed = null,
+        used = null,
     )
 
     private val entries = listOf(
@@ -36,6 +37,20 @@ class SearchTest {
     @Test
     fun emptyQueriesListEverythingAlphabetically() {
         assertEquals(listOf("Bank", "GitHub", "Gmail", "Proton Mail"), Search.filter(entries, " ", GroupFilter.All).map { it.title })
+    }
+
+    @Test
+    fun recentlyUsedEntriesComeFirstAndBreakTiesBetweenEqualMatches() {
+        val used = entries.map { entry ->
+            when (entry.title) {
+                "Proton Mail" -> entry.copy(used = 2_000u)
+                "Gmail" -> entry.copy(used = 3_000u)
+                else -> entry
+            }
+        }
+        assertEquals(listOf("Gmail", "Proton Mail", "Bank", "GitHub"), Search.filter(used, "", GroupFilter.All).map { it.title })
+        assertEquals(listOf("Gmail", "Proton Mail"), Search.filter(used, "me@", GroupFilter.All).map { it.title })
+        assertEquals("a better match still beats a more recent one", listOf("Proton Mail", "Gmail"), Search.filter(used, "mail", GroupFilter.All).map { it.title })
     }
 
     @Test

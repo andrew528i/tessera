@@ -18,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import uniffi.tessera.FieldValue
@@ -25,6 +26,13 @@ import uniffi.tessera.Kind
 
 @RunWith(AndroidJUnit4::class)
 class AutofillFlowTest {
+    @get:Rule
+    val clean = LeavesNoEntries()
+
+    private companion object {
+        const val MAX_SCREENS = 4
+    }
+
     private val arguments = InstrumentationRegistry.getArguments()
 
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
@@ -32,9 +40,11 @@ class AutofillFlowTest {
 
     private fun shell(command: String) = device.executeShellCommand(command)
 
-    private fun form(fields: String = "username,password") {
-        shell("am start -W -n ${InstrumentationRegistry.getInstrumentation().context.packageName}/dev.panzer.tessera.LoginFormActivity --es fields $fields")
-        device.wait(Until.findObject(By.textStartsWith("filled:")), 10_000) ?: error("the login form did not open")
+    private fun form(fields: String = "username,password", next: String? = null) {
+        device.wait(Until.findObject(By.text("No thanks")), 1_500)?.click()
+        shell("am start -W -f 0x10008000 -n ${InstrumentationRegistry.getInstrumentation().context.packageName}/dev.panzer.tessera.LoginFormActivity --es fields $fields" + (next?.let { " --es next $it" } ?: ""))
+        device.wait(Until.findObject(By.textStartsWith("filled:")), 10_000)
+            ?: error("the login form did not open, ${device.currentPackageName} shows: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
     }
 
     private fun field(hint: String): UiObject2 =
@@ -47,6 +57,28 @@ class AutofillFlowTest {
 
     private fun filled(expected: String) {
         device.wait(Until.findObject(By.text("filled: $expected")), 10_000) ?: error("the form does not show $expected")
+    }
+
+    private fun sheetField(): UiObject2 =
+        device.wait(Until.findObject(By.clazz("android.widget.EditText").pkg(app.packageName)), 15_000) ?: error("no field in the Tessera sheet")
+
+    private fun password(prefix: String): String {
+        val echo = device.wait(Until.findObject(By.textStartsWith("filled: $prefix")), 15_000)?.text ?: error("nothing was filled after $prefix")
+        return echo.removePrefix("filled: $prefix").substringBefore('/')
+    }
+
+    private fun secret(id: String): String? = runBlocking { app.vault.item(id) }.fields.firstOrNull { it.name == "password" }?.value
+
+    private fun waitFor(what: String, check: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 15_000
+        while (!check()) {
+            assertTrue(what, System.currentTimeMillis() < deadline)
+            Thread.sleep(200)
+        }
+    }
+
+    private fun dismiss() {
+        if (device.wait(Until.hasObject(By.text("Pick another login")), 2_000)) device.pressBack()
     }
 
     private fun leave() {
@@ -146,17 +178,75 @@ class AutofillFlowTest {
             form("username,password,confirm")
             field("Password").click()
             pick("Strong password").click()
+            sheetField().text = "signup@example.com"
             pick("Use this password").click()
-            val madeBy = System.currentTimeMillis() + 15_000
-            var made = app.generated.load().firstOrNull { it.packageName == target }
-            while (made == null) {
-                assertTrue("the generated password is not in the history", System.currentTimeMillis() < madeBy)
-                Thread.sleep(200)
-                made = app.generated.load().firstOrNull { it.packageName == target }
+            val made = password("signup@example.com/")
+            filled("signup@example.com/$made///$made")
+            waitFor("the generated password is saved as a login at once") {
+                app.vault.entries.value.firstOrNull { it.username == "signup@example.com" }?.let { secret(it.id) == made } == true
             }
-            filled("/${made.password}///${made.password}")
+            assertTrue("a saved password leaves the history", app.generated.load().none { it.password == made })
             leave()
-            app.generated.remove(made.id)
+
+            form("username,current,password,confirm")
+            field("Current password").click()
+            pick("Form login").click()
+            filled("robot/// current=s3cret-pass")
+            field("New password").click()
+            pick("Strong password").click()
+            pick("Which login gets the new password?")
+            pick("Form login").click()
+            pick("Use this password").click()
+            val changed = password("robot/")
+            filled("robot/$changed///$changed current=s3cret-pass")
+            waitFor("the login got the new password instead of a duplicate") {
+                secret(app.vault.entries.value.first { it.title == "Form login" }.id) == changed
+            }
+            assertEquals("no duplicate login", 1, app.vault.entries.value.count { it.title == "Form login" })
+            leave()
+        } finally {
+            shell("settings delete secure autofill_service")
+            shell("ime set $keyboard")
+            shell("ime disable $plain")
+        }
+    }
+
+    @Test
+    fun aSignInSpreadOverScreensSavesTheEmailFromTheFirstOne() {
+        val password = arguments.getString("password")
+        val link = arguments.getString("link2")
+        assumeTrue("needs a test hub, run make check", password != null && link != null)
+        if (app.vault.stage.value == Stage.Unpaired) runBlocking { app.vault.pair(link!!, "autofill test") }
+        val target = InstrumentationRegistry.getInstrumentation().context.packageName
+        shell("settings put secure autofill_service ${app.packageName}/dev.panzer.tessera.autofill.TesseraAutofillService")
+        val keyboard = shell("settings get secure default_input_method").trim()
+        val plain = "$target/dev.panzer.tessera.PlainKeyboard"
+        shell("ime enable $plain")
+        shell("ime set $plain")
+        try {
+            runBlocking {
+                if (app.vault.stage.value != Stage.Unlocked) {
+                    app.vault.unlock(password!!)
+                    app.vault.enter()
+                }
+            }
+            form("username", next = "password,confirm")
+            field("Username").text = "multi@example.com"
+            dismiss()
+            pick("Sign in").click()
+
+            field("Password").text = "Multi-screen-pass-7"
+            dismiss()
+            field("Repeat password").text = "Multi-screen-pass-7"
+            dismiss()
+            pick("Sign in").click()
+            device.wait(Until.findObject(By.textContains("Save")), 15_000) ?: error("the save prompt did not appear")
+            device.findObjects(By.clazz("android.widget.Button")).first { it.text.equals("Save", ignoreCase = true) }.click()
+            waitFor("the login is saved with the email typed a screen earlier") {
+                app.vault.entries.value.firstOrNull { it.username == "multi@example.com" }?.let { secret(it.id) == "Multi-screen-pass-7" } == true
+            }
+            repeat(MAX_SCREENS) { if (device.hasObject(By.textStartsWith("filled:"))) device.pressBack() }
+            assertTrue("both screens of the form are closed", device.wait(Until.gone(By.textStartsWith("filled:")), 5_000))
         } finally {
             shell("settings delete secure autofill_service")
             shell("ime set $keyboard")
@@ -211,7 +301,8 @@ class AutofillFlowTest {
 
             form("boxes")
             (device.wait(Until.findObject(By.desc("Digit 1")), 10_000) ?: error("no digit boxes")).click()
-            assertTrue("a used code is not offered again", device.wait(Until.findObject(By.text("Code from SMS")), 3_000) == null)
+            pick("Waiting for the message")
+            assertTrue("a used code is not offered again", device.findObject(By.textContains("6 digits")) == null)
             leave()
             val closing = System.currentTimeMillis() + 5_000
             while (codeNotification() != null) {

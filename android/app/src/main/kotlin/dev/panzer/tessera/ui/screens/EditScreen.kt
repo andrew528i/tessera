@@ -166,12 +166,14 @@ fun EditScreen(
         if (id != null || generatedId == null) return@LaunchedEffect
         val item = withContext(Dispatchers.IO) { app.generated.load() }.firstOrNull { it.id == generatedId } ?: return@LaunchedEffect
         val target = Target(item.domain, item.packageName)
-        title = Matcher.title(target)
+        title = Matcher.title(context, target)
         values[PASSWORD] = item.password
         values[URLS] = Matcher.url(target)
+        item.username?.let { values[USERNAME] = it }
         baseline[TITLE] = title
         baseline[PASSWORD] = item.password
         baseline[URLS] = values[URLS].orEmpty()
+        baseline[USERNAME] = values[USERNAME].orEmpty()
     }
 
     LaunchedEffect(id) {

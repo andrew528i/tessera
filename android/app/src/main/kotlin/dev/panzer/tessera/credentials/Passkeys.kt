@@ -1,8 +1,9 @@
 package dev.panzer.tessera.credentials
 
 import android.content.Context
+import android.net.Uri
 import androidx.credentials.provider.CallingAppInfo
-import dev.panzer.tessera.R
+import dev.panzer.tessera.autofill.Browsers
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.data.Vault
@@ -15,17 +16,22 @@ import uniffi.tessera.Kind
 class StoredPasskey(val entryId: String, val title: String, val passkey: Passkey)
 
 object Passkeys {
-    private var allowlist: String? = null
-
     fun caller(context: Context, info: CallingAppInfo, clientDataHash: ByteArray?): Caller {
         if (!info.isOriginPopulated()) {
             val signer = info.signingInfo.apkContentsSigners.firstOrNull()
                 ?: throw WebAuthnException(WebAuthnException.Reason.Security, "${info.packageName} is not signed")
             return Caller("android:apk-key-hash:" + Base64Url.encode(WebAuthn.sha256(signer.toByteArray())), info.packageName, null)
         }
-        val origin = runCatching { info.getOrigin(browsers(context)) }.getOrNull()
+        val origin = runCatching { info.getOrigin(Browsers.allowlist(context)) }.getOrNull()
             ?: throw WebAuthnException(WebAuthnException.Reason.Security, "${info.packageName} is not a browser Tessera trusts")
         return Caller(origin.trimEnd('/'), null, clientDataHash)
+    }
+
+    fun target(context: Context, info: CallingAppInfo?): Target {
+        if (info == null) return Target(null, null)
+        val origin = if (info.isOriginPopulated()) runCatching { info.getOrigin(Browsers.allowlist(context)) }.getOrNull() else null
+        val host = origin?.let { Uri.parse(it).host }
+        return if (host != null) Target(host, info.packageName) else Target(null, info.packageName)
     }
 
     suspend fun stored(vault: Vault, rpId: String? = null): List<StoredPasskey> = vault.entries.value
@@ -56,7 +62,4 @@ object Passkeys {
         )
         return title
     }
-
-    private fun browsers(context: Context): String = allowlist
-        ?: context.resources.openRawResource(R.raw.privileged_browsers).bufferedReader().use { it.readText() }.also { allowlist = it }
 }

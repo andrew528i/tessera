@@ -159,17 +159,20 @@ impl Session {
         match request {
             Request::List => {
                 let groups = vault.groups()?;
-                let entries: Vec<_> = vault.entries()?.into_iter().map(|item| views::entry(item, &groups)).collect();
+                let used = vault.used()?;
+                let entries: Vec<_> = vault.entries()?.into_iter().map(|item| views::entry(item, &groups, &used)).collect();
                 ok(entries)
             }
             Request::Trashed => {
                 let groups = vault.groups()?;
-                let entries: Vec<_> = vault.trashed()?.into_iter().map(|item| views::entry(item, &groups)).collect();
+                let used = vault.used()?;
+                let entries: Vec<_> = vault.trashed()?.into_iter().map(|item| views::entry(item, &groups, &used)).collect();
                 ok(entries)
             }
             Request::Item { id } => {
                 let groups = vault.groups()?;
-                ok(views::item(entry_of(vault, id)?, &groups))
+                let used = vault.used()?;
+                ok(views::item(entry_of(vault, id)?, &groups, &used))
             }
             Request::Reveal { id, field, version } => {
                 let item = entry_of(vault, id)?;
@@ -185,6 +188,10 @@ impl Session {
                         .map(|value| value.value.clone()),
                 };
                 ok(Revealed { value: Zeroizing::new(value.ok_or(Error::NotFound)?) })
+            }
+            Request::Used { id } => {
+                vault.mark_used(id)?;
+                done()
             }
             Request::Totp { id } => {
                 let uri = entry_of(vault, id)?.value(field::TOTP).ok_or(Error::NotFound)?.to_owned();
@@ -485,10 +492,12 @@ fn devices(shared: &Shared) -> Reply {
 }
 
 fn invite(shared: &Shared, vault: &Vault, name: Option<&str>) -> Reply {
+    if shared.listen.is_none() {
+        return Err(ApiError::new(ErrorCode::Invalid, "this device does not listen for other devices, set services.tessera.listen"));
+    }
     let (host, port) = shared
-        .advertise
-        .clone()
-        .ok_or_else(|| ApiError::new(ErrorCode::Invalid, "this device does not listen for other devices, set services.tessera.listen"))?;
+        .reachable_at()
+        .ok_or_else(|| ApiError::new(ErrorCode::Invalid, "this device has no network address the others can reach, connect it to the network first"))?;
     let token = shared.invites.create(name, vault.header()?, vault.keys().clone())?;
     let invite = Invite { host, port, peer: shared.me.clone(), token };
     ok(InviteView { link: Zeroizing::new(invite.uri()), expires: now_millis() + INVITE_MILLIS })

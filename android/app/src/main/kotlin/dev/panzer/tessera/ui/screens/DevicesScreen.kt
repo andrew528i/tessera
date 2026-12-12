@@ -1,6 +1,7 @@
 package dev.panzer.tessera.ui.screens
 
 import android.graphics.Bitmap
+import android.net.InetAddresses
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -49,6 +50,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -83,6 +87,21 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
     var chosen by remember { mutableStateOf<PeerInfo?>(null) }
     var revision by remember { mutableStateOf(0) }
     var failed by remember { mutableStateOf<String?>(null) }
+    var found by remember { mutableStateOf(emptyMap<String, String>()) }
+    var online by remember { mutableStateOf(emptyMap<String, String>()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vault.nearby.devices().collect { found = it } }
+    }
+    LaunchedEffect(lifecycle, devices) {
+        val known = devices ?: return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                online = vault.reachable(known, found)
+                delay(PROBE_MILLIS)
+            }
+        }
+    }
     LaunchedEffect(revision) {
         runCatching { vault.devices() }
             .onSuccess {
@@ -112,7 +131,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                     Column {
                         devices.orEmpty().forEachIndexed { index, device ->
                             if (index > 0) Divider()
-                            DeviceRow(device) { chosen = device }
+                            DeviceRow(device, online[device.fingerprint]) { chosen = device }
                         }
                     }
                 }
@@ -170,7 +189,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
 }
 
 @Composable
-private fun DeviceRow(device: PeerInfo, onClick: () -> Unit) {
+private fun DeviceRow(device: PeerInfo, answered: String?, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -187,15 +206,38 @@ private fun DeviceRow(device: PeerInfo, onClick: () -> Unit) {
             Text(
                 when {
                     device.`this` -> "This phone"
+                    answered != null -> "Online now"
                     seen != null -> "Synced " + ago(seen.toLong(), System.currentTimeMillis())
                     else -> "Not synced with this phone yet"
                 },
-                color = Palette.muted,
+                color = if (answered != null) Palette.synced else Palette.muted,
                 style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("deviceStatus:${device.name}"),
             )
+            place(device, answered)?.let { place ->
+                Text(
+                    place,
+                    color = Palette.faint,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = Mono,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("devicePlace:${device.name}"),
+                )
+            }
         }
     }
 }
+
+private fun place(device: PeerInfo, answered: String?): String? {
+    val published = device.addresses.firstOrNull()
+    val host = published?.let(Addresses::split)?.first
+    val name = host?.takeIf { !InetAddresses.isNumericAddress(it) }
+    val address = answered ?: published?.takeIf { name == null }
+    return listOfNotNull(name, address).joinToString(" · ").ifEmpty { null }
+}
+
+private const val PROBE_MILLIS = 10_000L
 
 @Composable
 fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {

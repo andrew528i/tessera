@@ -22,6 +22,7 @@ data class AppSettings(
     val autoLockMinutes: Int = DEFAULT_AUTO_LOCK,
     val websiteIcons: Boolean = true,
     val pushToken: String = "",
+    val pushTried: Long = 0,
     val smsCodes: Boolean = true,
     val smsNotification: Boolean = true,
     val smsRelay: Boolean = true,
@@ -44,6 +45,7 @@ class Settings(private val context: Context) {
         val autoLock = intPreferencesKey("auto_lock_minutes")
         val websiteIcons = booleanPreferencesKey("website_icons")
         val pushToken = stringPreferencesKey("push_token")
+        val pushTried = longPreferencesKey("push_tried")
         val smsCodes = booleanPreferencesKey("sms_codes")
         val smsNotification = booleanPreferencesKey("sms_notification")
         val smsRelay = booleanPreferencesKey("sms_relay")
@@ -64,6 +66,7 @@ class Settings(private val context: Context) {
         autoLockMinutes = stored[Keys.autoLock]?.takeIf { it in AUTO_LOCK_CHOICES } ?: DEFAULT_AUTO_LOCK,
         websiteIcons = stored[Keys.websiteIcons] ?: true,
         pushToken = stored[Keys.pushToken].orEmpty(),
+        pushTried = stored[Keys.pushTried] ?: 0,
         smsCodes = stored[Keys.smsCodes] ?: true,
         smsNotification = stored[Keys.smsNotification] ?: true,
         smsRelay = stored[Keys.smsRelay] ?: true,
@@ -90,6 +93,8 @@ class Settings(private val context: Context) {
     suspend fun setWebsiteIcons(value: Boolean) = context.store.edit { it[Keys.websiteIcons] = value }
 
     suspend fun setPushToken(value: String) = context.store.edit { it[Keys.pushToken] = value }
+
+    suspend fun setPushTried(value: Long) = context.store.edit { it[Keys.pushTried] = value }
 
     suspend fun setSmsCodes(value: Boolean) = context.store.edit { it[Keys.smsCodes] = value }
 

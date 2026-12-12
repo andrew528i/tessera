@@ -24,7 +24,6 @@ import androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentia
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.lifecycle.lifecycleScope
 import dev.panzer.tessera.TesseraApplication
-import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.autofill.TesseraAutofillService
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.PASSWORD
@@ -85,13 +84,14 @@ class CredentialActivity : SheetActivity() {
         val fields = TesseraApplication.of(this).vault.item(id).fields.associate { it.name to it.value }
         val password = fields[PASSWORD] ?: throw IllegalStateException("This login has no password")
         val credential = PasswordCredential(fields[USERNAME].orEmpty(), password)
+        TesseraApplication.of(this).vault.markUsed(id)
         return Intent().also { PendingIntentHandler.setGetCredentialResponse(it, GetCredentialResponse(credential)) }
     }
 
     private suspend fun saved(): Intent? {
         val request = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent) ?: return null
         val created = request.callingRequest as? CreatePasswordRequest ?: return null
-        val target = Target(null, request.callingAppInfo.packageName)
+        val target = Passkeys.target(this, request.callingAppInfo)
         val message = TesseraAutofillService.save(this, target, created.id, created.password)
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         return Intent().also { PendingIntentHandler.setCreateCredentialResponse(it, CreatePasswordResponse()) }
@@ -106,6 +106,7 @@ class CredentialActivity : SheetActivity() {
             val passkey = Passkey.from(TesseraApplication.of(this).vault.item(id).fields.associate { it.name to it.value })
                 ?: throw WebAuthnException(WebAuthnException.Reason.NotAllowed, "This login has no passkey")
             val json = WebAuthn.authenticate(option.requestJson, caller, passkey)
+            TesseraApplication.of(this).vault.markUsed(id)
             Intent().also { PendingIntentHandler.setGetCredentialResponse(it, GetCredentialResponse(PublicKeyCredential(json))) }
         } catch (refused: WebAuthnException) {
             Intent().also { PendingIntentHandler.setGetCredentialException(it, GetPublicKeyCredentialDomException(domError(refused), refused.message)) }

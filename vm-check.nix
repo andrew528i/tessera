@@ -2,7 +2,7 @@
 
 let
   node =
-    name:
+    name: advertise:
     { ... }:
     {
       imports = [ ./module.nix ];
@@ -12,7 +12,7 @@ let
         owner = "master";
         listen = {
           enable = true;
-          advertise = name;
+          inherit advertise;
         };
       };
       users.users.master = {
@@ -29,8 +29,8 @@ in
 testers.nixosTest {
   name = "tessera-integration";
   nodes = {
-    desk = node "desk";
-    laptop = node "laptop";
+    desk = node "desk" "desk";
+    laptop = node "laptop" null;
   };
   testScript = ''
     password = "correct horse battery"
@@ -55,6 +55,7 @@ testers.nixosTest {
     desk.wait_until_succeeds(f"printf '{password}\\n' | su master -c 'tessera show mail' | grep work@example.com")
     assert "laptop" in tessera(desk, "device list", f"{password}\\n")
     assert "desk" in tessera(laptop, "device list", f"{password}\\n")
+    assert "Listening: 192.168.1.2:7700" in laptop.succeed("su master -c 'tessera status'"), "a desktop without a host name offers its address on the local network"
 
     desk.fail("su other -c 'tessera status'")
     desk.fail("su master -c 'cat /var/lib/tessera/replica.db'")
@@ -63,11 +64,23 @@ testers.nixosTest {
     desk.succeed("systemctl show tessera -p MemorySwapMax | grep -x MemorySwapMax=0")
 
     desk.systemctl("stop tessera.service")
-    tessera(laptop, "edit mail --notes 'while desk was away'", f"{password}\\n")
+    tessera(laptop, 'edit mail --notes "while desk was away"', f"{password}\\n")
     desk.systemctl("start tessera.service")
     desk.wait_for_unit("tessera.service")
     desk.wait_until_succeeds(f"printf '{password}\\n' | su master -c 'tessera show mail' | grep 'while desk was away'")
     assert "hunter22" == tessera(desk, "get mail", f"{password}\\n")
+
+    desk.systemctl("stop tessera.service")
+    moved = laptop.succeed("ip -4 -o addr show dev eth1 | awk '{print $4}'").strip()
+    laptop.succeed("ip addr add 192.168.1.77/24 dev eth1")
+    laptop.succeed(f"ip addr del {moved} dev eth1")
+    tessera(laptop, 'edit mail --notes "after the move"', f"{password}\\n")
+    desk.systemctl("start tessera.service")
+    desk.wait_for_unit("tessera.service")
+    desk.wait_until_succeeds(
+        f"printf '{password}\\n' | su master -c 'tessera sync' && printf '{password}\\n' | su master -c 'tessera show mail' | grep 'after the move'",
+        timeout=120,
+    )
     laptop.fail("printf 'wrong password\\n' | su master -c 'tessera list'")
   '';
 }

@@ -154,9 +154,7 @@ impl PeerApi for PeerService {
         let remembered = self.offered.lock().unwrap_or_else(PoisonError::into_inner).remove(&peer);
         let header = list.header.as_ref().map(convert::header_from).transpose().map_err(invalid)?.or(remembered);
         let caller = peer.clone();
-        if self.blocking(move |replica| replica.accept_statements(&caller, header.as_ref(), &list.statements)).await? > 0 {
-            self.changed(&peer);
-        }
+        self.blocking(move |replica| replica.accept_statements(&caller, header.as_ref(), &list.statements)).await?;
         Ok(Response::new(pb::Empty {}))
     }
 

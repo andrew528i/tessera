@@ -1,16 +1,21 @@
 package dev.panzer.tessera.autofill
 
+import android.content.Context
 import dev.panzer.tessera.data.Search
 import uniffi.tessera.Entry
 import uniffi.tessera.Kind
 
-data class Target(val domain: String?, val packageName: String?)
+data class Target(val domain: String?, val packageName: String?, val viaApp: Boolean = false)
 
 object Matcher {
+    private const val EXACT = 100
     private val secondLevel = setOf("co", "com", "org", "net", "gov", "ac", "edu", "or", "ne", "go")
     private val noise = setOf("com", "org", "net", "android", "app", "apps", "mobile", "client", "ru", "io", "dev", "www", "google")
 
+    private val address = Regex("""^[\d.]+(:\d+)?$|^\[?[0-9a-f:]+]?(:\d+)?$""")
+
     fun base(host: String): String {
+        if (address.matches(host)) return host
         val labels = host.lowercase().trim('.').split('.').filter { it.isNotEmpty() }
         if (labels.size <= 2) return labels.joinToString(".")
         val keep = if (labels.last().length == 2 && labels[labels.size - 2] in secondLevel) 3 else 2
@@ -21,17 +26,18 @@ object Matcher {
         if (entry.kind != Kind.LOGIN || entry.trashed != null) return 0
         val urls = entry.urls.map { it.trim().lowercase() }
         val hosts = urls.filterNot { it.startsWith("androidapp://") }.map { Search.host(it) }.filter { it.isNotEmpty() }
-        val domain = target.domain?.lowercase()?.removePrefix("www.")
+        val domain = target.domain?.lowercase()?.removePrefix("www.")?.takeIf { !target.viaApp }
         if (domain != null) {
             return when {
-                hosts.any { it == domain } -> 100
+                hosts.any { it == domain } -> EXACT
                 hosts.any { base(it) == base(domain) } -> 80
                 else -> 0
             }
         }
         val packageName = target.packageName?.lowercase() ?: return 0
-        if (urls.any { it == "androidapp://$packageName" }) return 100
-        val tokens = packageName.split('.').filter { it.length > 2 && it !in noise }
+        val page = target.domain?.lowercase()?.removePrefix("www.")?.takeIf { target.viaApp }
+        if (urls.any { it == "androidapp://$packageName" }) return if (page != null && hosts.any { it == page }) EXACT + 10 else EXACT
+        val tokens = packageName.split('.').filter { it.length >= 2 && it !in noise }
         return when {
             hosts.any { host -> base(host).substringBefore('.') in tokens } -> 60
             entry.title.lowercase().replace(" ", "") in tokens -> 40
@@ -39,15 +45,30 @@ object Matcher {
         }
     }
 
+    fun exact(entry: Entry, target: Target): Boolean = score(entry, target) >= EXACT
+
+    fun hinted(entries: List<Entry>, target: Target): List<Entry> =
+        if (target.viaApp) (rank(entries, target) + rank(entries, target.copy(viaApp = false))).distinctBy { it.id } else rank(entries, target)
+
     fun rank(entries: List<Entry>, target: Target): List<Entry> = entries
         .map { it to score(it, target) }
         .filter { it.second > 0 }
-        .sortedWith(compareBy({ -it.second }, { it.first.title.lowercase() }))
+        .sortedWith(compareBy<Pair<Entry, Int>> { -it.second }.thenBy(Search.byUse) { it.first })
         .map { it.first }
+
+    fun title(context: Context, target: Target): String {
+        val app = target.packageName?.takeIf { target.domain == null }?.let { name ->
+            runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(name, 0)).toString() }.getOrNull()
+        }
+        return app?.trim()?.takeIf { it.isNotEmpty() && it != target.packageName } ?: title(target)
+    }
 
     fun title(target: Target): String = target.domain?.removePrefix("www.")?.let { base(it).substringBefore('.').replaceFirstChar(Char::uppercase) }
         ?: target.packageName?.split('.')?.firstOrNull { it.length > 2 && it !in noise }?.replaceFirstChar(Char::uppercase)
         ?: "Login"
 
-    fun url(target: Target): String = target.domain?.let { "https://${it.removePrefix("www.")}" } ?: "androidapp://${target.packageName}"
+    fun url(target: Target): String = listOfNotNull(
+        target.domain?.let { "https://${it.removePrefix("www.")}" },
+        target.packageName?.takeIf { target.domain == null || target.viaApp }?.let { "androidapp://$it" },
+    ).joinToString("\n")
 }

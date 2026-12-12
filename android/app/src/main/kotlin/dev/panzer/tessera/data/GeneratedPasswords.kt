@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class GeneratedPassword(val id: String, val password: String, val domain: String?, val packageName: String?, val created: Long)
+data class GeneratedPassword(val id: String, val password: String, val domain: String?, val packageName: String?, val created: Long, val username: String? = null)
 
 class GeneratedPasswords(context: Context) {
     private val sealed = SealedFile(context, "generated-passwords.bin", "tessera.generated-passwords")
@@ -27,6 +27,7 @@ class GeneratedPasswords(context: Context) {
                     domain = item.optString("domain").takeIf { !item.isNull("domain") },
                     packageName = item.optString("package").takeIf { !item.isNull("package") },
                     created = item.getLong("created"),
+                    username = item.optString("username").takeIf { !item.isNull("username") && it.isNotEmpty() },
                 )
             }
         }.getOrDefault(emptyList())
@@ -36,10 +37,26 @@ class GeneratedPasswords(context: Context) {
     }
 
     @Synchronized
-    fun add(password: String, domain: String?, packageName: String?, now: Long = System.currentTimeMillis()): GeneratedPassword {
-        val item = GeneratedPassword(UUID.randomUUID().toString(), password, domain, packageName, now)
+    fun add(password: String, domain: String?, packageName: String?, username: String? = null, now: Long = System.currentTimeMillis()): GeneratedPassword {
+        val item = GeneratedPassword(UUID.randomUUID().toString(), password, domain, packageName, now, username?.trim()?.takeIf { it.isNotEmpty() })
         store(listOf(item) + load(now).filter { it.password != password })
         return item
+    }
+
+    @Synchronized
+    fun recent(domain: String?, packageName: String?, now: Long = System.currentTimeMillis()): GeneratedPassword? =
+        load(now).firstOrNull { it.domain == domain && it.packageName == packageName && now - it.created < SIGNUP_MILLIS }
+
+    @Synchronized
+    fun find(id: String): GeneratedPassword? = load().firstOrNull { it.id == id }
+
+    @Synchronized
+    fun noteUsername(domain: String?, packageName: String?, username: String, now: Long = System.currentTimeMillis()) {
+        val name = username.trim().takeIf { it.isNotEmpty() } ?: return
+        val items = load(now)
+        val recent = items.firstOrNull { it.domain == domain && it.packageName == packageName && now - it.created < SIGNUP_MILLIS } ?: return
+        if (recent.username == name) return
+        store(items.map { if (it.id == recent.id) it.copy(username = name) else it })
     }
 
     @Synchronized
@@ -64,7 +81,8 @@ class GeneratedPasswords(context: Context) {
                     .put("password", item.password)
                     .put("domain", item.domain ?: JSONObject.NULL)
                     .put("package", item.packageName ?: JSONObject.NULL)
-                    .put("created", item.created),
+                    .put("created", item.created)
+                    .put("username", item.username ?: JSONObject.NULL),
             )
         }
         sealed.write(json.toString())
@@ -74,5 +92,6 @@ class GeneratedPasswords(context: Context) {
     private companion object {
         const val MAX_ITEMS = 100
         const val KEEP_MILLIS = 180L * 24 * 60 * 60 * 1000
+        const val SIGNUP_MILLIS = 2L * 60 * 60 * 1000
     }
 }

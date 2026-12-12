@@ -82,6 +82,7 @@ mod tests {
             created: 0,
             modified: 0,
             trashed: None,
+            used: None,
         }
     }
 

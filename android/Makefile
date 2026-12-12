@@ -54,7 +54,7 @@ check: $(KEYSTORE) rust
 	@$(GRADLE) :app:assembleDebug :app:assembleDebugAndroidTest
 	@$(RUN) bash -euo pipefail -c ' \
 	  cd $(RUST) && cargo build --release --quiet -p tessera-daemon -p tessera-cli; \
-	  mkdir -p $(CURDIR)/build; stand=$$(mktemp -d -p $(CURDIR)/build stand.XXXXXX); trap "kill \$$(cat $$stand/hub.pid) 2>/dev/null || true" EXIT; \
+	  stand=$$(mktemp -d -t tessera-stand.XXXXXX); trap "kill \$$(cat $$stand/hub.pid) 2>/dev/null || true; rm -rf $$stand" EXIT; \
 	  $(CURDIR)/stand.sh $$stand $(RUST)/target/release; \
 	  cd $(CURDIR); \
 	  adb -s $(EMULATOR) install -r $(DEBUG_APK) >/dev/null; \

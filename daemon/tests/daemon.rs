@@ -23,6 +23,10 @@ struct Daemon {
 
 impl Daemon {
     fn start(listen: Option<u16>) -> Self {
+        Self::launch(listen, true)
+    }
+
+    fn launch(listen: Option<u16>, named: bool) -> Self {
         let dir = TempDir::new().unwrap();
         let socket = dir.path().join("tessera.sock");
         let agent = dir.path().join("agent.sock");
@@ -39,7 +43,10 @@ impl Daemon {
             .stdout(Stdio::null())
             .stderr(Stdio::inherit());
         if let Some(port) = listen {
-            command.arg("--listen").arg(format!("127.0.0.1:{port}")).arg("--advertise").arg("127.0.0.1");
+            command.arg("--listen").arg(format!("127.0.0.1:{port}"));
+            if named {
+                command.arg("--advertise").arg("127.0.0.1");
+            }
         }
         let child = command.spawn().unwrap();
         let started = Instant::now();
@@ -148,6 +155,17 @@ fn desktops_form_a_mesh_that_survives_the_device_that_started_it() {
     wait_for(&mut mbp, &["Mail"]);
     let devices: Vec<DeviceView> = desk.call(&Request::Devices).unwrap();
     assert_eq!(devices.len(), 2);
+
+    assert!(mbp.call::<Vec<Entry>>(&Request::List).unwrap()[0].used.is_none());
+    desk.call::<()>(&Request::Used { id: created.id }).unwrap();
+    assert!(desk.call::<Vec<Entry>>(&Request::List).unwrap()[0].used.is_some());
+    let started = Instant::now();
+    while mbp.call::<Vec<Entry>>(&Request::List).unwrap()[0].used.is_none() {
+        assert!(started.elapsed() < Duration::from_secs(15), "the use on one desktop never reached the other");
+        mbp.call::<SyncReport>(&Request::Sync).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert_eq!(titles(&mut mbp), ["Mail"], "the usage record never shows up as an entry");
     assert!(devices[0].this && devices[0].kind == "desktop");
     let macbook = devices.iter().find(|device| device.name == "MacBook, work").unwrap().fingerprint.clone();
     desk.call::<()>(&Request::RenameDevice { fingerprint: macbook.clone(), name: "MacBook".into() }).unwrap();
@@ -221,6 +239,21 @@ fn desktops_form_a_mesh_that_survives_the_device_that_started_it() {
     assert_eq!(unlock(&mut studio, "correct horse battery").unwrap_err().code, ErrorCode::WrongPassword);
     unlock(&mut studio, "a new long password").unwrap();
     assert_eq!(titles(&mut studio), ["Mail from the studio"]);
+}
+
+#[test]
+fn a_desktop_listens_without_a_host_name_and_offers_only_a_reachable_address() {
+    let daemon = Daemon::launch(Some(free_port()), false);
+    let mut desk = daemon.client();
+    let status: Status = desk.call(&Request::Status).unwrap();
+    if let Some(listening) = &status.listening {
+        assert!(!listening.starts_with("127.") && !listening.starts_with("[::1]"), "{listening} reaches no other device");
+    }
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    match desk.call::<InviteView>(&Request::Invite { name: None }) {
+        Ok(invite) => assert!(status.listening.is_some() && !invite.link.is_empty()),
+        Err(error) => assert!(status.listening.is_none() && error.message.contains("no network address"), "{}", error.message),
+    }
 }
 
 #[test]

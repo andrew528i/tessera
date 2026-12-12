@@ -25,7 +25,7 @@ from PyQt6.QtTest import QSignalSpy, QTest
 from PyQt6.QtWidgets import QApplication
 
 from icons import IconStore, site
-from overlay import OVERLAY_IDLE_TIMEOUT, OWN_COMMAND, Overlay, RecentStore, installed_command
+from overlay import OVERLAY_IDLE_TIMEOUT, OWN_COMMAND, Overlay, installed_command
 from qr_import import read_totp_uri
 from tessera import (
     EditConflict, TesseraClient, TesseraError, UnlockRequired, normalize_totp, totp_configuration, totp_period,
@@ -143,7 +143,7 @@ class IconTests(unittest.TestCase):
         root = SimpleNamespace(setProperty=Mock(), setEntries=Mock(), showError=Mock())
         fake = SimpleNamespace(
             session_generation=1, client=SimpleNamespace(unlocked=True, groups={"Work"}), loading_entries=True,
-            root=root, recents=SimpleNamespace(annotate=lambda entries: entries), _reload_error="",
+            root=root, _reload_error="",
             icons=store, fetching_icons=False, iconReady=SimpleNamespace(emit=Mock()), refresh_again=False,
         )
         fake.fetch_icons = lambda hosts: Overlay.fetch_icons(fake, hosts)
@@ -281,6 +281,16 @@ class TesseraClientTests(unittest.TestCase):
 
     def item(self, path):
         return self.request({"op": "unlock", "password": MASTER}, {"op": "item", "id": path})["ok"]
+
+    def test_used_entries_are_remembered_by_the_vault_and_come_back_as_recent(self):
+        self.add("Mail")
+        bank = self.add("Bank")
+        self.assertEqual({entry["title"]: entry["recent"] for entry in self.client.entries()}, {"Bank": 0, "Mail": 0})
+        before = time.time()
+        self.client.mark_used(bank)
+        recent = {entry["title"]: entry["recent"] for entry in self.client.entries()}
+        self.assertEqual(recent["Mail"], 0)
+        self.assertGreaterEqual(recent["Bank"], before - 1)
 
     def test_unlock_needs_the_right_password_and_a_running_daemon(self):
         with self.assertRaisesRegex(TesseraError, "wrong password"):
@@ -616,18 +626,6 @@ class TargetMetadataTests(unittest.TestCase):
 
 
 class OverlayLogicTests(unittest.TestCase):
-    def test_recents_are_persisted_without_values(self):
-        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {"XDG_STATE_HOME": directory}):
-            store = RecentStore()
-            store.touch("/Work/GitHub")
-            self.assertGreater(store.values["/Work/GitHub"], 0)
-            self.assertTrue(store.path.exists())
-            self.assertNotIn("secret", store.path.read_text())
-            restored = RecentStore()
-            entries = restored.annotate([{"path": "/Work/GitHub"}, {"path": "/Work/Other"}])
-            self.assertGreater(entries[0]["recent"], 0)
-            self.assertEqual(entries[1]["recent"], 0)
-
     def service_dirs(self, *commands):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
@@ -731,18 +729,17 @@ class OverlayLogicTests(unittest.TestCase):
         Overlay._type_or_copy(fake, 1, "window", "secret")
         self.assertEqual(typed, [])
 
-    def test_copy_action_updates_recents(self):
-        recents = Mock()
+    def test_copy_action_marks_the_entry_used(self):
         fake = SimpleNamespace(
             value_generation=1,
             pending_value=True,
             reading_value=True,
-            recents=recents,
+            mark_used=Mock(),
             root=SimpleNamespace(hide=Mock(), setProperty=Mock()),
             copy_value=Mock(),
         )
         Overlay._value_fetched(fake, 1, "/Work/GitHub", "password", "secret", "copy", 0.0)
-        recents.touch.assert_called_once_with("/Work/GitHub")
+        fake.mark_used.assert_called_once_with("/Work/GitHub")
         fake.copy_value.assert_called_once_with("secret", True)
 
     def test_autotype_rejects_control_characters_in_password_and_totp(self):
@@ -753,13 +750,13 @@ class OverlayLogicTests(unittest.TestCase):
                     pending_value=True,
                     reading_value=True,
                     failed=Mock(),
-                    recents=Mock(),
+                    mark_used=Mock(),
                     root=SimpleNamespace(hide=Mock(), setProperty=Mock()),
                 )
                 Overlay._value_fetched(fake, 1, "/Work/GitHub", field, "one\ttwo\n", "type", 0.0)
                 fake.failed.emit.assert_called_once()
                 self.assertIn("Auto-Type is disabled", fake.failed.emit.call_args.args[0])
-                fake.recents.touch.assert_not_called()
+                fake.mark_used.assert_not_called()
                 fake.root.hide.assert_not_called()
 
     def test_expired_totp_response_is_not_copied(self):
@@ -768,14 +765,14 @@ class OverlayLogicTests(unittest.TestCase):
             pending_value=True,
             reading_value=True,
             failed=Mock(),
-            recents=Mock(),
+            mark_used=Mock(),
             copy_value=Mock(),
             root=SimpleNamespace(hide=Mock(), setProperty=Mock()),
         )
         Overlay._value_fetched(fake, 1, "/Work/GitHub", "totp", "123456", "copy", time.time() - 1)
         fake.copy_value.assert_not_called()
         fake.failed.emit.assert_called_once()
-        fake.recents.touch.assert_not_called()
+        fake.mark_used.assert_not_called()
 
     def test_show_refreshes_activity_and_only_24h_inactivity_locks(self):
         fake = SimpleNamespace(last_activity=0.0, _show=Mock())
@@ -911,14 +908,14 @@ class OverlayLogicTests(unittest.TestCase):
     def test_sms_codes_are_copied_as_secrets_and_typed_like_other_values(self):
         fake = SimpleNamespace(
             locking=False, reading_value=False, loading_entries=False, typing_active=False, value_generation=4,
-            pending_value=False, root=SimpleNamespace(setProperty=Mock(), hide=Mock()), recents=SimpleNamespace(touch=Mock()),
+            pending_value=False, root=SimpleNamespace(setProperty=Mock(), hide=Mock()), mark_used=Mock(),
             copy_value=Mock(), failed=SimpleNamespace(emit=Mock()), current_target="window",
         )
         fake._value_fetched = lambda *arguments: Overlay._value_fetched(fake, *arguments)
         Overlay.select_sms(fake, "482913", "copy")
         fake.copy_value.assert_called_once_with("482913", True)
         fake.root.hide.assert_called_once_with()
-        fake.recents.touch.assert_not_called()
+        fake.mark_used.assert_not_called()
         fake.typing_active = True
         Overlay.select_sms(fake, "482913", "type")
         self.assertEqual(fake.copy_value.call_count, 1)
@@ -1344,7 +1341,7 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual(self.root.property("height"), self.root.property("fixedHeight"))
 
     def test_only_the_panel_grows_and_clicks_below_it_pass_through(self):
-        with patch("overlay.RecentStore"), patch("overlay.RemoteTyper"):
+        with patch("overlay.RemoteTyper"):
             controller = Overlay(self.root)
         try:
             window_height = self.root.property("height")
@@ -1649,7 +1646,7 @@ class OverlayTests(unittest.TestCase):
         self.root.discardEditor()
 
     def test_controller_releases_read_state_after_edit_password_loads(self):
-        with patch("overlay.RecentStore"), patch("overlay.RemoteTyper"):
+        with patch("overlay.RemoteTyper"):
             controller = Overlay(self.root)
         try:
             controller.reading_value = True
@@ -1677,7 +1674,7 @@ class OverlayTests(unittest.TestCase):
         icon = button.findChild(QQuickItem, "buttonIcon")
         QTest.qWait(20)
         self.assertEqual(icon.property("progress"), 1.0)
-        with patch("overlay.RecentStore"), patch("overlay.RemoteTyper"):
+        with patch("overlay.RemoteTyper"):
             controller = Overlay(self.root)
         try:
             with patch("overlay.read_totp_uri", return_value=imported) as read, patch("overlay.threading.Thread") as thread:
@@ -2779,7 +2776,7 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual(password.property("text"), "")
 
     def test_lock_clears_session_secrets_clipboard_and_stale_responses(self):
-        with patch("overlay.RecentStore"), patch("overlay.RemoteTyper"):
+        with patch("overlay.RemoteTyper"):
             controller = Overlay(self.root)
         release_lock = threading.Event()
         try:

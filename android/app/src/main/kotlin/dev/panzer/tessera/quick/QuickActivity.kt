@@ -150,6 +150,7 @@ class QuickActivity : SheetActivity() {
         fun copy(label: String, value: String, sensitive: Boolean) {
             view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
             Clipboard.copy(this, value, sensitive)
+            vault.markUsed(id)
             copied = "$label copied"
         }
 

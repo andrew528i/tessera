@@ -6,7 +6,7 @@ import dev.panzer.tessera.TesseraApplication
 
 class PushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
-        TesseraApplication.of(this).background.fetchSoon()
+        TesseraApplication.of(this).background.tokenChanged(token)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {

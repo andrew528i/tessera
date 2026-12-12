@@ -25,7 +25,6 @@ import androidx.credentials.provider.PasswordCredentialEntry
 import androidx.credentials.provider.ProviderClearCredentialStateRequest
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.autofill.Matcher
-import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.Vault
 import kotlinx.coroutines.MainScope
@@ -94,7 +93,7 @@ class TesseraCredentialService : CredentialProviderService() {
             val vault = TesseraApplication.of(context).vault
             val info = request.callingAppInfo
             val passwords = request.beginGetCredentialOptions.filterIsInstance<BeginGetPasswordOption>()
-            val matches = if (passwords.isEmpty()) emptyList() else Matcher.rank(vault.entries.value, Target(null, info?.packageName)).take(MAX_ENTRIES)
+            val matches = if (passwords.isEmpty()) emptyList() else Matcher.rank(vault.entries.value, Passkeys.target(context, info)).take(MAX_ENTRIES)
             val entries: List<CredentialEntry> = passwords.flatMap { option ->
                 matches.map { entry ->
                     PasswordCredentialEntry.Builder(context, entry.username ?: entry.title, CredentialActivity.getting(context, entry.id), option)

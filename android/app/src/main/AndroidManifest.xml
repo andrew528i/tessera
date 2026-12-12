@@ -13,6 +13,13 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:name=".TesseraApplication"
         android:allowBackup="false"
@@ -126,6 +133,10 @@
         <receiver
             android:name=".data.CodeNotifications$CopyCodeReceiver"
             android:exported="false" />
+
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
 
         <service
             android:name=".data.PushService"

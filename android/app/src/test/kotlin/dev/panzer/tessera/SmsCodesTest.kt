@@ -24,6 +24,10 @@ class SmsCodesTest {
             "Каршеринг: код 3307 для подтверждения номера +79161234567" to "3307",
             "PIN-код 8852 для подписи документа" to "8852",
             "<#> Код 4721 для входа\nFA+9qCX9VSu" to "4721",
+            "Steam Guard code: 5K7QX" to "5K7QX",
+            "Your login code is AB12CD" to "AB12CD",
+            "Код для входа 6612. Не сообщайте его. Поддержка +7 916 123 45 67" to "6612",
+            "Ваш код подтверждения 552 019" to "552019",
         ).forEach { (message, code) -> assertEquals(message, code, SmsCodes.extract(message)) }
     }
 
@@ -37,6 +41,8 @@ class SmsCodesTest {
             "Встреча 12.03.2026 в 15:30",
             "Код плательщика указан в договоре",
             "Your code is in the email we sent to you",
+            "Подтвердите вход по звонку с номера +7 916 123 45 67",
+            "Код из письма отправлен на почту, номер заявки 88 31",
         ).forEach { message -> assertNull(message, SmsCodes.extract(message)) }
     }
 

@@ -13,9 +13,13 @@ object Addresses {
     suspend fun resolve(address: String): String? = withContext(Dispatchers.IO) {
         val (host, port) = split(address) ?: return@withContext null
         val found = runCatching { InetAddress.getAllByName(host).toList() }.getOrNull().orEmpty()
-        val chosen = found.firstOrNull { it is Inet4Address } ?: found.firstOrNull() ?: return@withContext null
-        val text = chosen.hostAddress ?: return@withContext null
-        if (chosen is Inet6Address) "[${text.substringBefore('%')}]:$port" else "$text:$port"
+        format(found, port)
+    }
+
+    fun format(found: List<InetAddress>, port: Int): String? {
+        val chosen = found.firstOrNull { it is Inet4Address } ?: found.firstOrNull() ?: return null
+        val text = chosen.hostAddress ?: return null
+        return if (chosen is Inet6Address) "[${text.substringBefore('%')}]:$port" else "$text:$port"
     }
 
     fun split(address: String): Pair<String, Int>? {

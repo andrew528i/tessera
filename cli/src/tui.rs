@@ -69,7 +69,7 @@ struct View {
 
 impl View {
     fn load(&mut self, mut entries: Vec<Entry>, groups: Vec<GroupView>) {
-        entries.sort_by_cached_key(|entry| entry.title.to_lowercase());
+        entries.sort_by_cached_key(|entry| (std::cmp::Reverse(entry.used), entry.title.to_lowercase()));
         self.entries = entries;
         self.groups = groups;
         self.tab = self.tab.min(self.tabs().len() - 1);
@@ -331,7 +331,10 @@ impl Session<'_> {
             _ => call::<Revealed>(self.client, &Request::Reveal { id: entry.id, field: name.to_owned(), version: None })?.value,
         };
         match self.clipboard.copy(&value) {
-            Ok(()) => self.view.say(format!("Copied the {}", fields::label(name).to_lowercase())),
+            Ok(()) => {
+                let _ = self.client.call::<()>(&Request::Used { id: entry.id });
+                self.view.say(format!("Copied the {}", fields::label(name).to_lowercase()));
+            }
             Err(error) => self.view.say(error),
         }
         Ok(())
@@ -605,6 +608,7 @@ mod tests {
             created: 0,
             modified: 0,
             trashed: None,
+            used: None,
         }
     }
 
@@ -646,6 +650,19 @@ mod tests {
         assert_eq!(view.selected, None);
         view.step(1);
         assert_eq!(view.selected, None);
+    }
+
+    #[test]
+    fn recently_used_entries_come_first_and_the_rest_stay_alphabetical() {
+        let mut view = View::default();
+        let mut git = entry(2, "Git", None);
+        git.used = Some(10);
+        let mut mail = entry(3, "mail", None);
+        mail.used = Some(20);
+        view.load(vec![entry(1, "Bank", None), git, entry(4, "Alpha", None), mail], Vec::new());
+        assert_eq!(titles(&view), ["mail", "Git", "Alpha", "Bank"]);
+        view.query = "git".into();
+        assert_eq!(titles(&view), ["Git"]);
     }
 
     #[test]

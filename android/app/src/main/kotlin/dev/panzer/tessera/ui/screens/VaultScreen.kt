@@ -1,16 +1,12 @@
 package dev.panzer.tessera.ui.screens
 
-import android.text.format.DateUtils
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,11 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -60,7 +53,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,11 +78,15 @@ import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.SyncState
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.components.ALL_GROUPS
 import dev.panzer.tessera.ui.components.Avatar
+import dev.panzer.tessera.ui.components.GroupPills
 import dev.panzer.tessera.ui.components.IconAction
-import dev.panzer.tessera.ui.components.Pill
+import dev.panzer.tessera.ui.components.UNGROUPED
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
+import dev.panzer.tessera.ui.components.groupFilter
+import dev.panzer.tessera.ui.components.rememberGroupTabs
 import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.kindNames
@@ -112,33 +108,14 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
     val sync by vault.sync.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
-    var filterKey by rememberSaveable { mutableStateOf("all") }
+    var filterKey by rememberSaveable { mutableStateOf(ALL_GROUPS) }
     var choosing by remember { mutableStateOf(false) }
     var quick by remember { mutableStateOf<Entry?>(null) }
-    val filter = filterOf(filterKey)
+    val filter = groupFilter(filterKey)
     LaunchedEffect(groups, filterKey) {
-        if (filterKey != "all" && filterKey != "none" && groups.none { it.id == filterKey }) filterKey = "all"
+        if (filterKey != ALL_GROUPS && filterKey != UNGROUPED && groups.none { it.id == filterKey }) filterKey = ALL_GROUPS
     }
-    val order = listOf("all") + (if (groups.isNotEmpty()) listOf("none") else emptyList()) + groups.map { it.id }
-    val pills = rememberLazyListState()
-    LaunchedEffect(filterKey, order.size) {
-        val index = order.indexOf(filterKey)
-        if (index >= 0) pills.animateScrollToItem((index - 1).coerceAtLeast(0))
-    }
-
-    val pager = rememberPagerState(initialPage = order.indexOf(filterKey).coerceAtLeast(0)) { order.size }
-    LaunchedEffect(pager, order) {
-        snapshotFlow { pager.currentPage }.collect { page -> order.getOrNull(page)?.let { filterKey = it } }
-    }
-    LaunchedEffect(order) {
-        val index = order.indexOf(filterKey)
-        if (index >= 0 && index != pager.currentPage) pager.scrollToPage(index)
-    }
-
-    fun show(target: String) {
-        val index = order.indexOf(target)
-        if (index >= 0) scope.launch { pager.animateScrollToPage(index, animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) }
-    }
+    val tabs = rememberGroupTabs(groups, filterKey) { filterKey = it }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -153,36 +130,23 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                 }
             }
             SearchField(query) { query = it }
-            LazyRow(
-                state = pills,
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(bottom = 10.dp),
-            ) {
-                item { Pill("All  ${entries.size}", filterKey == "all", { show("all") }, tag = "group:all") }
-                if (groups.isNotEmpty()) {
-                    item { Pill("General  ${entries.count { it.groupId == null }}", filterKey == "none", { show("none") }, tag = "group:none") }
-                }
-                items(groups, key = { it.id }) { group ->
-                    Pill("${group.name}  ${group.count}", filterKey == group.id, { show(group.id) }, tag = "group:${group.name}")
-                }
-            }
+            GroupPills(tabs, entries, groups, filterKey, Modifier.padding(bottom = 10.dp))
             PullToRefreshBox(
                 isRefreshing = sync.running,
                 onRefresh = { scope.launch(Dispatchers.Main.immediate) { runCatching { vault.syncNow() }.onFailure { onMessage(describe(it)) } } },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 HorizontalPager(
-                    state = pager,
+                    state = tabs.pager,
                     userScrollEnabled = query.isBlank(),
-                    key = { order.getOrElse(it) { "" } },
+                    key = { tabs.order.getOrElse(it) { "" } },
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
-                    val key = order.getOrElse(page) { "all" }
-                    val visible = Search.filter(entries, query, if (query.isBlank()) filterOf(key) else GroupFilter.All)
+                    val key = tabs.key(page)
+                    val visible = Search.filter(entries, query, if (query.isBlank()) groupFilter(key) else GroupFilter.All)
                     val named = groups.firstOrNull { it.id == key }?.name
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize().testTag(if (page == pager.currentPage) "entries" else "entries:$key"),
+                        modifier = Modifier.fillMaxSize().testTag(if (page == tabs.pager.currentPage) "entries" else "entries:$key"),
                         contentPadding = PaddingValues(bottom = 120.dp),
                     ) {
                         if (visible.isEmpty()) {
@@ -198,7 +162,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                             }
                         }
                         items(visible, key = { it.id }) { entry ->
-                            EntryRow(entry, showGroup = key == "all" || query.isNotBlank(), onLongClick = { quick = entry }) { onOpen(entry.id) }
+                            EntryRow(entry, showGroup = key == ALL_GROUPS || query.isNotBlank(), onLongClick = { quick = entry }) { onOpen(entry.id) }
                         }
                     }
                 }
@@ -255,9 +219,10 @@ private fun SyncLine(sync: SyncState) {
             fresh = false
         }
     }
+    val stale = sync.last > 0 && now - sync.last > STALE_MILLIS
     val color by animateColorAsState(
         when {
-            sync.error != null && !sync.running -> Palette.warning
+            (sync.error != null || stale) && !sync.running -> Palette.warning
             fresh && !sync.running -> Palette.synced
             else -> Palette.muted
         },
@@ -268,6 +233,7 @@ private fun SyncLine(sync: SyncState) {
         sync.running -> "Syncing…"
         sync.offline -> "Offline · syncs at home"
         sync.error != null -> "Sync failed · details in Settings"
+        stale -> "Last synced " + ago(sync.last, now) + " · see Devices"
         sync.last > 0 -> "Synced " + ago(sync.last, now)
         else -> "Not synced yet"
     }
@@ -407,6 +373,7 @@ private fun QuickCopy(entry: Entry, onDismiss: () -> Unit, onMessage: (String) -
     fun copy(label: String, value: String, sensitive: Boolean) {
         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
         Clipboard.copy(context, value, sensitive)
+        vault.markUsed(entry.id)
         onMessage(Clipboard.copied(label, sensitive))
         onDismiss()
     }
@@ -436,9 +403,5 @@ private fun QuickCopy(entry: Entry, onDismiss: () -> Unit, onMessage: (String) -
 }
 
 private const val FRESH_MILLIS = 1600L
+private const val STALE_MILLIS = 3 * 24 * 60 * 60_000L
 
-private fun filterOf(key: String): GroupFilter = when (key) {
-    "all" -> GroupFilter.All
-    "none" -> GroupFilter.Ungrouped
-    else -> GroupFilter.Group(key)
-}

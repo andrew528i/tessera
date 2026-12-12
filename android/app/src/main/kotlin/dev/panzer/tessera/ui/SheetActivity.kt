@@ -1,6 +1,7 @@
 package dev.panzer.tessera.ui
 
 import android.os.Bundle
+import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
@@ -89,6 +90,7 @@ abstract class SheetActivity : FragmentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         val app = TesseraApplication.of(this)
         setResult(RESULT_CANCELED)
         setContent {

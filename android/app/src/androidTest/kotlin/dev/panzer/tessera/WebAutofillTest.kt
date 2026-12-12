@@ -1,0 +1,258 @@
+package dev.panzer.tessera
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import dev.panzer.tessera.autofill.RecentLogins
+import dev.panzer.tessera.autofill.Target
+import dev.panzer.tessera.data.SmsCodes
+import dev.panzer.tessera.data.SmsReceiver
+import dev.panzer.tessera.data.Stage
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import uniffi.tessera.FieldValue
+import uniffi.tessera.Kind
+
+@RunWith(AndroidJUnit4::class)
+class WebAutofillTest {
+    @get:Rule
+    val clean = LeavesNoEntries()
+
+    private val arguments = InstrumentationRegistry.getArguments()
+    private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TesseraApplication
+    private val target = InstrumentationRegistry.getInstrumentation().context.packageName
+    private val plain = "$target/dev.panzer.tessera.PlainKeyboard"
+    private var keyboard = ""
+
+    private fun shell(command: String) = device.executeShellCommand(command)
+
+    private fun page(name: String, email: String? = null, host: String? = null) {
+        device.wait(Until.findObject(By.text("No thanks")), 1_500)?.click()
+        device.wait(Until.gone(By.text("No thanks")), 5_000)
+        shell("am start -W -f 0x10008000 -n $target/dev.panzer.tessera.WebFormActivity --es page $name" + (email?.let { " --es email $it" } ?: "") + (host?.let { " --es host $it" } ?: ""))
+        device.wait(Until.findObject(By.text("web: nothing yet")), 20_000)
+            ?: error("the page did not open, ${device.currentPackageName} shows: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+    }
+
+    private fun input(label: String): UiObject2 =
+        device.wait(Until.findObject(By.clazz("android.widget.EditText").hint(label)), 15_000)
+            ?: device.wait(Until.findObject(By.desc(label)), 5_000)
+            ?: error("no \"$label\" input, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+
+    private fun pick(text: String): UiObject2 =
+        device.wait(Until.findObject(By.text(text)), 15_000)
+            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+
+    private fun dismiss() {
+        if (device.wait(Until.hasObject(By.text("Pick another login")), 2_000)) device.pressBack()
+    }
+
+    private fun echo(): String = device.findObject(By.textStartsWith("web:"))?.text.orEmpty()
+
+    private fun type(field: String, text: String) {
+        val deadline = System.currentTimeMillis() + 20_000
+        while (true) {
+            val typed = echo().substringAfter("$field=", "").substringBefore(' ')
+            if (typed == text) return
+            assertTrue("the page got $typed while $text was typed", text.startsWith(typed) && System.currentTimeMillis() < deadline)
+            shell("input text ${text.removePrefix(typed)}")
+            device.wait(Until.findObject(By.textContains("$field=$text")), 2_000)
+        }
+    }
+
+    private fun shows(expected: String) {
+        val deadline = System.currentTimeMillis() + 20_000
+        while (expected !in echo()) {
+            assertTrue("the page shows $expected, it shows ${echo()}", System.currentTimeMillis() < deadline)
+            Thread.sleep(150)
+        }
+    }
+
+    @Before
+    fun prepare() {
+        val password = arguments.getString("password")
+        val link = arguments.getString("link2")
+        assumeTrue("needs a test hub, run make check", password != null && link != null)
+        if (app.vault.stage.value == Stage.Unpaired) runBlocking { app.vault.pair(link!!, "autofill test") }
+        runBlocking {
+            if (app.vault.stage.value != Stage.Unlocked) {
+                app.vault.unlock(password!!)
+                app.vault.enter()
+            }
+        }
+        shell("pm grant ${app.packageName} android.permission.RECEIVE_SMS")
+        shell("settings put secure autofill_service ${app.packageName}/dev.panzer.tessera.autofill.TesseraAutofillService")
+        keyboard = shell("settings get secure default_input_method").trim()
+        shell("ime enable $plain")
+        shell("ime set $plain")
+    }
+
+    @After
+    fun restore() {
+        shell("settings delete secure autofill_service")
+        if (keyboard.isNotEmpty()) shell("ime set $keyboard")
+        shell("ime disable $plain")
+    }
+
+    @Test
+    fun signUpSavesTheGeneratedPasswordForTheSiteBeforeTheFormIsSent() {
+        val existing = runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Shop signed in", false),
+                    FieldValue("username", "signed-in@shop.example.com", false),
+                    FieldValue("password", "kept-pass", true),
+                    FieldValue("urls", "https://shop.example.com", false),
+                ),
+                null,
+            )
+        }
+        RecentLogins.remember(Target("shop.example.com", null), "signed-in@shop.example.com")
+        page("signup")
+        input("Create a password").click()
+        pick("Strong password").click()
+        assertEquals("a new account does not start from the login used a minute ago", "", device.wait(Until.findObject(By.clazz("android.widget.EditText").pkg(app.packageName)), 15_000)?.text.orEmpty())
+        pick("Use this password").click()
+        val made = device.wait(Until.findObject(By.textStartsWith("web: email= password=")), 15_000)?.text
+            ?.substringAfter("password=")?.substringBefore(' ') ?: error("the page did not get the password")
+        shows("password=$made confirm=$made")
+        val deadline = System.currentTimeMillis() + 15_000
+        while (app.vault.entries.value.none { entry -> entry.urls.any { "shop.example.com" in it } && runBlocking { app.vault.item(entry.id) }.fields.any { it.name == "password" && it.value == made } }) {
+            assertTrue("the new password is saved for the site at once", System.currentTimeMillis() < deadline)
+            Thread.sleep(200)
+        }
+        assertEquals("kept-pass", runBlocking { app.vault.item(existing) }.fields.first { it.name == "password" }.value)
+        device.pressBack()
+    }
+
+    @Test
+    fun aSignUpThatAsksForTheEmailFirstEndsWithOneLoginHoldingBoth() {
+        listOf("steps", "replaced").forEach { variant ->
+            val email = "$variant${System.nanoTime()}@shop.example.com"
+            page(variant)
+            input("Your email").click()
+            dismiss()
+            type("email", email)
+            pick("Continue").click()
+            input("Choose a password").click()
+            pick("Strong password").click()
+            pick("Use this password").click()
+            val made = device.wait(Until.findObject(By.textContains("password=")), 15_000)?.text
+                ?.substringAfter("password=")?.substringBefore(' ')?.takeIf { it.isNotEmpty() } ?: error("the $variant page did not get the password")
+            pick("Create account").click()
+            device.wait(Until.findObject(By.res("android:id/autofill_save_yes")), 10_000)?.click()
+            val deadline = System.currentTimeMillis() + 15_000
+            while (true) {
+                val holding = app.vault.entries.value.filter { entry -> runBlocking { app.vault.item(entry.id) }.fields.any { it.name == "password" && it.value == made } }
+                if (holding.size == 1 && holding.single().username == email) break
+                assertTrue("on the $variant page one login holds the email and the password, found ${holding.map { it.username }}", System.currentTimeMillis() < deadline)
+                Thread.sleep(200)
+            }
+            device.pressBack()
+        }
+    }
+
+    @Test
+    fun signingInWithALoginFromTesseraAfterTypingTheEmailDoesNotOfferToSaveIt() {
+        runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Shop typed@shop.example.com", false),
+                    FieldValue("username", "typed@shop.example.com", false),
+                    FieldValue("password", "typed-pass", true),
+                    FieldValue("urls", "https://shop.example.com\nandroidapp://$target", false),
+                ),
+                null,
+            )
+        }
+        page("identifier")
+        input("Email").click()
+        dismiss()
+        type("email", "typed@shop.example.com")
+        pick("Next").click()
+        input("Password").click()
+        pick("Shop typed@shop.example.com").click()
+        shows("password=typed-pass")
+        pick("Sign in").click()
+        assertTrue("signing in with a stored login asks nothing", device.wait(Until.findObject(By.res("android:id/autofill_save_yes")), 5_000) == null)
+        device.pressBack()
+    }
+
+    @Test
+    fun twoStepSignInStaysWithTheAccountChosenFirstAndForeignPagesNeedAPick() {
+        runBlocking {
+            listOf("shopper@shop.example.com" to "first-pass", "second@shop.example.com" to "second-pass").forEach { (login, secret) ->
+                app.vault.create(
+                    Kind.LOGIN,
+                    listOf(
+                        FieldValue("title", "Shop $login", false),
+                        FieldValue("username", login, false),
+                        FieldValue("password", secret, true),
+                        FieldValue("urls", "https://shop.example.com\nandroidapp://$target", false),
+                    ),
+                    null,
+                )
+            }
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Bank only on the web", false),
+                    FieldValue("username", "owner", false),
+                    FieldValue("password", "bank-pass", true),
+                    FieldValue("urls", "https://bank.example.org", false),
+                ),
+                null,
+            )
+        }
+        page("login")
+        input("Email").click()
+        pick("Shop second@shop.example.com").click()
+        shows("email=second@shop.example.com")
+        pick("Next").click()
+        input("Password").click()
+        pick("Shop second@shop.example.com")
+        assertTrue("step two offers only the account from step one", device.findObject(By.text("Shop shopper@shop.example.com")) == null)
+        pick("Shop second@shop.example.com").click()
+        shows("password=second-pass")
+        device.pressBack()
+
+        page("login", host = "bank.example.org")
+        input("Email").click()
+        Thread.sleep(2_500)
+        assertTrue("an app cannot claim a website to get its password", device.findObject(By.text("Bank only on the web")) == null)
+        device.pressBack()
+    }
+
+    @Test
+    fun aCodeThatArrivesAfterTheFieldIsTappedIsFilledInAndBoxesTakeEveryDigit() {
+        app.vault.lock()
+        SmsCodes.fresh().forEach { SmsCodes.markUsed(it.code) }
+        page("otp")
+        input("Code from SMS").click()
+        pick("Waiting for the message").click()
+        pick("Waiting for the SMS…")
+        assertEquals("381604", runBlocking { SmsReceiver.receive(app, "Shop", "Ваш код подтверждения: 381604") }?.code)
+        shows("code=381604")
+        device.pressBack()
+
+        assertEquals("907315", runBlocking { SmsReceiver.receive(app, "Shop", "Code 907315 for your sign in") }?.code)
+        page("boxes")
+        input("Digit 1").click()
+        pick("Code from SMS").click()
+        shows("d1=9 d2=0 d3=7 d4=3 d5=1 d6=5")
+        device.pressBack()
+    }
+}

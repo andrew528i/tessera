@@ -5,6 +5,7 @@ import android.app.slice.Slice
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.os.Bundle
 import android.os.CancellationSignal
 import android.service.autofill.AutofillService
 import android.service.autofill.Dataset
@@ -37,7 +38,8 @@ import dev.panzer.tessera.ui.PASSWORD
 import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.URLS
 import dev.panzer.tessera.ui.USERNAME
-import dev.panzer.tessera.ui.spacedCode
+import dev.panzer.tessera.ui.components.ago
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -56,98 +58,164 @@ class TesseraAutofillService : AutofillService() {
     }
 
     override fun onFillRequest(request: FillRequest, cancellation: CancellationSignal, callback: FillCallback) {
-        forgetUsedCodes()
         val context = request.fillContexts.last()
-        val form = Form.parse(context.structure, context.focusedId, manual = request.flags and FillRequest.FLAG_MANUAL_REQUEST != 0)
-        if (form.empty || form.target.packageName == packageName) {
+        if (context.structure.activityComponent?.packageName == packageName) {
             callback.onSuccess(null)
             return
         }
+        forgetUsedCodes()
+        val form = runCatching { trusted(Form.parse(context.structure, context.focusedId, manual = request.flags and FillRequest.FLAG_MANUAL_REQUEST != 0)) }
+            .onFailure { Diagnostics.log("autofill", "could not read the form", it) }
+            .getOrNull()
+        if (form == null || form.empty) {
+            callback.onSuccess(null)
+            return
+        }
+        val previous = request.fillContexts.dropLast(1).asReversed().mapNotNull { context ->
+            runCatching { Form.parse(context.structure, quiet = true) }.getOrNull()
+        }
+        form.username?.let { name ->
+            RecentLogins.remember(form.target, name)
+            scope.launch(Dispatchers.IO) { TesseraApplication.of(this@TesseraAutofillService).generated.noteUsername(form.target.domain, form.target.packageName, name) }
+        }
         val job = scope.launch {
-            val response = runCatching { respond(form, request) }
-                .onFailure { Diagnostics.log("autofill", "could not answer the fill request", it) }
-                .getOrNull()
+            val response = try {
+                respond(form, request, previous)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                Diagnostics.log("autofill", "could not answer the fill request", error)
+                null
+            }
             callback.onSuccess(response)
         }
         cancellation.setOnCancelListener { job.cancel() }
     }
 
+    private fun trusted(form: Form): Form =
+        if (form.target.domain != null && !Browsers.isBrowser(this, form.target.packageName)) form.copy(target = form.target.copy(viaApp = true)) else form
+
     private fun forgetUsedCodes() {
-        val events = runCatching { fillEventHistory?.events }.getOrNull().orEmpty()
-        events
+        val history = runCatching { fillEventHistory }.getOrNull()
+        val chosen = history?.events.orEmpty()
             .filter { it.type == FillEventHistory.Event.TYPE_DATASET_SELECTED || it.type == FillEventHistory.Event.TYPE_DATASET_AUTHENTICATION_SELECTED }
-            .mapNotNull { event -> event.datasetId?.takeIf { it.startsWith(SMS_DATASET) }?.removePrefix(SMS_DATASET) }
-            .forEach { code ->
-                SmsCodes.markUsed(code)
-                CodeNotifications.cancel(this, code)
-            }
+            .mapNotNull { it.datasetId }
+        chosen.filter { it.startsWith(SMS_DATASET) }.map { it.removePrefix(SMS_DATASET) }.forEach { code ->
+            SmsCodes.markUsed(code)
+            CodeNotifications.cancel(this, code)
+        }
+        val logins = chosen.filter { it.startsWith(ENTRY_DATASET) }.map { it.removePrefix(ENTRY_DATASET) }
+        logins.map { it.substringBefore(ENTRY_SEPARATOR) }.distinct().forEach(TesseraApplication.of(this).vault::markUsed)
+        val state = history?.clientState
+        val target = state?.let { Target(it.getString(STATE_DOMAIN), it.getString(STATE_PACKAGE)) } ?: return
+        logins.lastOrNull()?.substringAfter(ENTRY_SEPARATOR, "")?.takeIf { it.isNotEmpty() }?.let { name -> RecentLogins.remember(target, name) }
     }
 
-    private suspend fun respond(form: Form, request: FillRequest): FillResponse {
-        val vault = TesseraApplication.of(this).vault
+    private suspend fun respond(form: Form, request: FillRequest, previous: List<Form>): FillResponse {
+        val earlier = previous.firstNotNullOfOrNull { it.username }
+        val app = TesseraApplication.of(this)
+        val vault = app.vault
         val inline = Suggestions(this, request.inlineSuggestionsRequest?.inlinePresentationSpecs.orEmpty(), request.inlineSuggestionsRequest?.maxSuggestionCount ?: 0)
         val builder = FillResponse.Builder()
         val codeTargets = form.codeTargets
-        val sms = SmsCodes.latest()
+        val sms = SmsCodes.latest(length = if (form.digits) form.codes.size else null)
+        val unlocked = vault.stage.value == Stage.Unlocked
         Diagnostics.log(
             "autofill",
-            "decided target=${form.target.packageName ?: form.target.domain} usernames=${form.usernames.size} passwords=${form.passwords.size} " +
-                "codes=${form.codes.size} codeTargets=${codeTargets.size} digits=${form.digits} numeric=${form.numeric} signup=${form.signup} " +
-                "smsWaiting=${sms != null} locked=${vault.stage.value != Stage.Unlocked}",
+            "decided target=${form.target.domain ?: form.target.packageName} viaApp=${form.target.viaApp} usernames=${form.usernames.size} passwords=${form.passwords.size} " +
+                "fresh=${form.fresh.size} codes=${form.codes.size} codeTargets=${codeTargets.size} digits=${form.digits} numeric=${form.numeric} " +
+                "steps=${previous.size} earlier=${earlier != null} smsWaiting=${sms != null} locked=${!unlocked}",
         )
-        if (codeTargets.isNotEmpty()) {
-            sms?.let { sms ->
-                val presentation = inline.next("Code from SMS", "${spacedCode(sms.code)} · ${sms.sender}")
-                val target = form.copy(usernames = emptyList(), passwords = emptyList(), codes = codeTargets)
-                filled(presentation, target, null, null, sms.code, id = SMS_DATASET + sms.code)?.let(builder::addDataset)
-            }
+        val codeFields = form.copy(usernames = emptyList(), passwords = emptyList(), codes = codeTargets)
+        if (codeTargets.isNotEmpty() && sms != null) {
+            filled(inline.next("Code from SMS", "${sms.code.length} digits · ${sms.sender}"), codeFields, null, null, sms.code, id = SMS_DATASET + sms.code)?.let(builder::addDataset)
         }
         val generating = form.passwords.isNotEmpty() && !(form.usernames.isEmpty() && form.numeric)
-        val strong = { AutofillActivity.authenticated(this, inline.next("Strong password", "Tessera creates and keeps it"), form, AutofillActivity.Mode.Generate, null) }
+        val newFields = form.copy(usernames = emptyList(), codes = emptyList(), passwords = form.fresh.ifEmpty { form.passwords })
+        val recent = if (generating) withContext(Dispatchers.IO) { app.generated.recent(form.target.domain, form.target.packageName) } else null
+        recent?.let { kept ->
+            val fields = if (form.signup) newFields else form.copy(codes = emptyList())
+            builder.addDataset(
+                AutofillActivity.authenticated(this, inline.next("Password made ${ago(kept.created, System.currentTimeMillis())}", kept.username ?: "Generated by Tessera"), fields, AutofillActivity.Mode.Recent, kept.id),
+            )
+        }
+        val strong = {
+            AutofillActivity.authenticated(this, inline.next("Strong password", "Tessera creates and saves it"), newFields.copy(usernames = form.usernames), AutofillActivity.Mode.Generate, null, shownOn = newFields, changing = form.changing)
+        }
         if (generating && form.signup) builder.addDataset(strong())
-        val unlocked = vault.stage.value == Stage.Unlocked
-        val known = if (unlocked) vault.entries.value else withContext(Dispatchers.IO) { TesseraApplication.of(this@TesseraAutofillService).index.load() }
-        val matches = candidates(known, form)
-        if (!unlocked) {
-            matches.forEach { entry ->
-                builder.addDataset(
-                    AutofillActivity.authenticated(this, inline.next(entry.title, entry.username ?: "Tessera"), form, AutofillActivity.Mode.Entry, entry.id),
-                )
-            }
-        }
-        if (unlocked) {
-            matches.forEach { entry ->
-                if (entry.hasTotp) {
-                    builder.addDataset(AutofillActivity.authenticated(this, inline.next(entry.title, entry.username ?: "Tessera"), form, AutofillActivity.Mode.Entry, entry.id))
-                } else {
+        val known = if (unlocked) vault.entries.value else withContext(Dispatchers.IO) { app.index.load() }
+        val matches = candidates(known, form, earlier)
+        val filling = form.copy(passwords = form.stored)
+        matches.forEach { entry ->
+            val presentation = inline.next(entry.title, entry.username ?: "Tessera")
+            val id = ENTRY_DATASET + entry.id + ENTRY_SEPARATOR + entry.username.orEmpty()
+            val dataset = if (!unlocked || entry.hasTotp) {
+                AutofillActivity.authenticated(this, presentation, filling, AutofillActivity.Mode.Entry, entry.id, id = id)
+            } else {
+                runCatching {
                     val fields = vault.item(entry.id).fields.associate { it.name to it.value }
-                    if (form.usernames.any() && fields[USERNAME] != null || form.passwords.any() && fields[PASSWORD] != null) {
-                        filled(inline.next(entry.title, entry.username ?: "Tessera"), form, fields[USERNAME], fields[PASSWORD], null)?.let(builder::addDataset)
+                    if (filling.usernames.any() && fields[USERNAME] != null || filling.passwords.any() && fields[PASSWORD] != null) {
+                        filled(presentation, filling, fields[USERNAME], fields[PASSWORD], null, id = id)
+                    } else {
+                        null
                     }
-                }
+                }.onFailure { Diagnostics.log("autofill", "could not offer ${entry.title}", it) }.getOrNull()
             }
+            dataset?.let(builder::addDataset)
         }
-        if (generating && !form.signup && matches.isEmpty()) builder.addDataset(strong())
-        builder.addDataset(AutofillActivity.authenticated(this, inline.next("Tessera", "Pick another login"), form, AutofillActivity.Mode.Pick, null))
-        if (form.passwords.isNotEmpty() && !(form.usernames.isEmpty() && form.numeric)) {
-            val save = SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_USERNAME or SaveInfo.SAVE_DATA_TYPE_PASSWORD, form.passwords.toTypedArray())
-                .setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
-            if (form.usernames.isNotEmpty()) save.setOptionalIds(form.usernames.toTypedArray())
-            builder.setSaveInfo(save.build())
+        if (generating && !form.signup && matches.isEmpty() && recent == null) builder.addDataset(strong())
+        builder.addDataset(AutofillActivity.authenticated(this, inline.pinned("Tessera", "Pick another login"), filling, AutofillActivity.Mode.Pick, null))
+        if (codeTargets.isNotEmpty() && sms == null) {
+            builder.addDataset(AutofillActivity.authenticated(this, inline.next("Code from SMS", "Waiting for the message", dimmed = true), codeFields, AutofillActivity.Mode.SmsCode, null))
         }
+        saveInfo(form, matches, previous.flatMap { it.usernames + it.hidden })?.let(builder::setSaveInfo)
+        builder.setClientState(Bundle().apply {
+            putString(STATE_DOMAIN, form.target.domain)
+            putString(STATE_PACKAGE, form.target.packageName)
+        })
         return builder.build()
     }
 
-    private fun candidates(entries: List<uniffi.tessera.Entry>, form: Form): List<uniffi.tessera.Entry> {
+    private fun saveInfo(form: Form, matches: List<uniffi.tessera.Entry>, earlier: List<AutofillId>): SaveInfo? {
+        val password = (form.fresh.firstOrNull() ?: form.passwords.firstOrNull())
+        if (password != null && !(form.usernames.isEmpty() && form.numeric)) {
+            val logins = form.usernames.ifEmpty { if (form.signup) form.hidden + earlier else emptyList() }
+            val optional = (logins + form.passwords.filter { it != password }).distinct()
+            val save = SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_USERNAME or SaveInfo.SAVE_DATA_TYPE_PASSWORD, arrayOf(password))
+                .setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
+            if (optional.isNotEmpty()) save.setOptionalIds(optional.toTypedArray())
+            form.submit?.let(save::setTriggerId)
+            matches.firstOrNull { Matcher.exact(it, form.target) && form.changing }?.let { save.setDescription("Update the password of ${it.title}") }
+            return save.build()
+        }
+        if (form.usernames.isNotEmpty() && form.passwords.isEmpty() && form.codes.isEmpty()) {
+            return SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_USERNAME, form.usernames.toTypedArray()).setFlags(SaveInfo.FLAG_DELAY_SAVE).build()
+        }
+        return null
+    }
+
+    private fun candidates(entries: List<uniffi.tessera.Entry>, form: Form, earlier: String?): List<uniffi.tessera.Entry> {
         val codesOnly = form.usernames.isEmpty() && form.passwords.isEmpty()
-        return Matcher.rank(entries, form.target).filter { !codesOnly || it.hasTotp }.take(MAX_MATCHES)
+        val ranked = Matcher.rank(entries, form.target).filter { !codesOnly || it.hasTotp }
+        fun same(entry: uniffi.tessera.Entry, name: String?) = name != null && entry.username.equals(name.trim(), ignoreCase = true)
+        val chosen = ranked.filter { same(it, earlier) }
+        if (chosen.isNotEmpty()) return chosen.take(MAX_MATCHES)
+        val recent = RecentLogins.recall(form.target)
+        return ranked.sortedByDescending { same(it, recent) }.take(MAX_MATCHES)
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
         forgetUsedCodes()
-        val forms = request.fillContexts.map { Form.parse(it.structure, it.focusedId) }
-        val form = forms.last().copy(username = forms.last().username ?: forms.asReversed().firstNotNullOfOrNull { it.username })
+        val forms = runCatching { request.fillContexts.map { trusted(Form.parse(it.structure, it.focusedId, quiet = true)) } }
+            .onFailure { Diagnostics.log("autofill", "could not read the saved form", it) }
+            .getOrNull()
+        if (forms.isNullOrEmpty()) {
+            callback.onSuccess()
+            return
+        }
+        val form = forms.last().let { last -> last.copy(username = last.username ?: forms.asReversed().firstNotNullOfOrNull { it.username }) }
         val password = form.password
+        Diagnostics.log("autofill", "save target=${form.target.domain ?: form.target.packageName} username=${form.username != null} changing=${form.changing}")
         if (password.isNullOrEmpty() || looksLikeCode(password, form)) {
             callback.onSuccess()
             return
@@ -157,8 +225,9 @@ class TesseraAutofillService : AutofillService() {
             return
         }
         scope.launch {
-            runCatching { save(this@TesseraAutofillService, form.target, form.username, password) }
+            runCatching { save(this@TesseraAutofillService, form.target, form.username, password, form.current) }
                 .onSuccess { message ->
+                    RecentLogins.forget(form.target)
                     callback.onSuccess()
                     Toast.makeText(this@TesseraAutofillService, message, Toast.LENGTH_SHORT).show()
                 }
@@ -170,6 +239,10 @@ class TesseraAutofillService : AutofillService() {
         const val MAX_MATCHES = 4
 
         private const val SMS_DATASET = "sms:"
+        private const val ENTRY_DATASET = "login:"
+        private const val ENTRY_SEPARATOR = '|'
+        private const val STATE_DOMAIN = "domain"
+        private const val STATE_PACKAGE = "package"
 
         fun looksLikeCode(password: String, form: Form): Boolean =
             SmsCodes.isRecent(password) || (form.username == null && password.length in 4..8 && password.all(Char::isDigit))
@@ -178,69 +251,92 @@ class TesseraAutofillService : AutofillService() {
             val builder = Dataset.Builder(presentations)
             if (id != null) builder.setId(id)
             var any = false
-            fun put(ids: List<AutofillId>, value: String?) {
+            fun put(ids: List<AutofillId>, value: String?, secret: Boolean) {
                 if (value.isNullOrEmpty()) return
                 ids.forEach {
-                    builder.setField(it, Field.Builder().setValue(AutofillValue.forText(value)).build())
+                    val field = Field.Builder().setValue(AutofillValue.forText(value))
+                    if (secret) field.setFilter(null)
+                    builder.setField(it, field.build())
                     any = true
                 }
             }
-            put(form.usernames, username)
-            put(form.passwords, password)
+            put(form.usernames, username, secret = false)
+            put(form.passwords, password, secret = true)
             if (form.digits && code != null) {
                 form.codes.zip(code.toList()).forEach { (id, digit) ->
-                    builder.setField(id, Field.Builder().setValue(AutofillValue.forText(digit.toString())).build())
+                    builder.setField(id, Field.Builder().setValue(AutofillValue.forText(digit.toString())).setFilter(null).build())
                     any = true
                 }
             } else {
-                put(form.codes, code)
+                put(form.codes, code, secret = true)
             }
             return if (any) builder.build() else null
         }
 
-        suspend fun save(context: Context, target: Target, username: String?, password: String): String {
+        suspend fun save(context: Context, target: Target, username: String?, password: String, current: String? = null): String {
             val app = TesseraApplication.of(context)
             val vault = app.vault
             val name = username?.trim()?.takeIf { it.isNotEmpty() }
-            val existing = name?.let { login -> Matcher.rank(vault.entries.value, target).firstOrNull { it.username == login } }
+            val related = Matcher.rank(vault.entries.value, target)
+            suspend fun passwordOf(entry: uniffi.tessera.Entry) = vault.item(entry.id).fields.firstOrNull { it.name == PASSWORD }?.value
+            val existing = when {
+                name != null -> related.firstOrNull { it.username.equals(name, ignoreCase = true) && (Matcher.exact(it, target) || current != null) }
+                    ?: related.firstOrNull { it.username.isNullOrEmpty() && Matcher.exact(it, target) && passwordOf(it) == password }
+                current != null -> related.firstOrNull { passwordOf(it) == current }
+                else -> related.firstOrNull { passwordOf(it) == password }
+            }
             val message = if (existing != null) {
-                val current = vault.item(existing.id).fields.firstOrNull { it.name == PASSWORD }?.value
-                if (current == password) {
-                    "“${existing.title}” already has this password"
-                } else {
-                    vault.update(existing.id, listOf(FieldValue(PASSWORD, password, true)), existing.groupId)
-                    "Updated the password of “${existing.title}”"
+                val named = name != null && existing.username.isNullOrEmpty()
+                val changes = listOfNotNull(
+                    FieldValue(PASSWORD, password, true).takeIf { passwordOf(existing) != password },
+                    FieldValue(USERNAME, name, false).takeIf { named },
+                )
+                if (changes.isNotEmpty()) vault.update(existing.id, changes, existing.groupId)
+                when {
+                    changes.any { it.name == PASSWORD } -> "Updated the password of “${existing.title}”"
+                    named -> "Added the login to “${existing.title}”"
+                    else -> "“${existing.title}” already has this password"
                 }
             } else {
                 vault.create(
                     Kind.LOGIN,
                     listOf(
-                        FieldValue(TITLE, Matcher.title(target), false),
+                        FieldValue(TITLE, Matcher.title(context, target), false),
                         FieldValue(USERNAME, name, false),
                         FieldValue(PASSWORD, password, true),
                         FieldValue(URLS, Matcher.url(target), false),
                     ),
                     null,
                 )
-                "Saved “${Matcher.title(target)}” to Tessera"
+                "Saved “${Matcher.title(context, target)}” to Tessera"
             }
             app.generated.saved(password)
             return message
         }
+
     }
 }
 
 class Suggestions(private val context: Context, private val specs: List<InlinePresentationSpec>, private val limit: Int) {
     private var used = 0
 
-    fun next(title: String, subtitle: String): Presentations {
+    fun pinned(title: String, subtitle: String): Presentations = build(title, subtitle, pinned = true, dimmed = false)
+
+    fun next(title: String, subtitle: String, dimmed: Boolean = false): Presentations = build(title, subtitle, pinned = false, dimmed = dimmed)
+
+    private fun build(title: String, subtitle: String, pinned: Boolean, dimmed: Boolean): Presentations {
         val menu = RemoteViews(context.packageName, R.layout.autofill_item).apply {
             setTextViewText(R.id.title, title)
             setTextViewText(R.id.subtitle, subtitle)
+            if (dimmed) {
+                setTextColor(R.id.title, DIMMED_TITLE)
+                setTextColor(R.id.subtitle, DIMMED_SUBTITLE)
+                setInt(R.id.icon, "setImageAlpha", DIMMED_ICON)
+            }
         }
         val builder = Presentations.Builder().setMenuPresentation(menu).setDialogPresentation(menu)
         val spec = specs.getOrNull(used) ?: specs.lastOrNull()
-        if (spec != null && used < limit && UiVersions.getVersions(spec.style).contains(UiVersions.INLINE_UI_VERSION_1)) {
+        if (spec != null && (pinned || used < limit - 1) && UiVersions.getVersions(spec.style).contains(UiVersions.INLINE_UI_VERSION_1)) {
             val attribution = PendingIntent.getActivity(
                 context,
                 0,
@@ -254,9 +350,15 @@ class Suggestions(private val context: Context, private val specs: List<InlinePr
                 .setContentDescription("$title, $subtitle")
                 .build()
                 .slice
-            builder.setInlinePresentation(InlinePresentation(slice, spec, false))
+            builder.setInlinePresentation(InlinePresentation(slice, spec, pinned))
         }
         used++
         return builder.build()
+    }
+
+    private companion object {
+        const val DIMMED_TITLE = 0xFF6B7079.toInt()
+        const val DIMMED_SUBTITLE = 0xFF5D626B.toInt()
+        const val DIMMED_ICON = 110
     }
 }

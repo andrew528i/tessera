@@ -125,6 +125,7 @@ async fn a_new_device_joins_by_invite_and_syncs_over_post_quantum_tls() {
     let members = Replica::open(&phone.path).unwrap().members().unwrap();
     assert_eq!(members.get(&phone.fingerprint()).unwrap().name, "Pixel");
     assert!(members.contains(&desk.fingerprint()));
+    assert!(desk.events.as_mut().unwrap().try_recv().is_err(), "device statements alone wake no phone");
 
     let mut mine = Vault::unlock(&phone.path, PASSWORD).unwrap();
     assert_eq!(mine.attachment(id, file).unwrap().as_slice(), b"attached");

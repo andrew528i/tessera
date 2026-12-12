@@ -18,7 +18,8 @@ class AutofillIndex(context: Context) {
                     .put("title", entry.title)
                     .put("username", entry.username ?: JSONObject.NULL)
                     .put("urls", JSONArray(entry.urls))
-                    .put("totp", entry.hasTotp),
+                    .put("totp", entry.hasTotp)
+                    .put("used", entry.used?.toLong() ?: JSONObject.NULL),
             )
         }
         sealed.write(json.toString())
@@ -45,6 +46,7 @@ class AutofillIndex(context: Context) {
                     attachments = 0u,
                     modified = 0u,
                     trashed = null,
+                    used = item.takeIf { it.has("used") && !it.isNull("used") }?.getLong("used")?.toULong(),
                 )
             }
         }.getOrDefault(emptyList())

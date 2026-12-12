@@ -3,11 +3,16 @@ package dev.panzer.tessera
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.panzer.tessera.data.Addresses
+import dev.panzer.tessera.data.Nearby
 import dev.panzer.tessera.data.Stage
 import java.io.File
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -55,6 +60,35 @@ class MeshFlowTest {
             assertTrue(spare.sync(listOf(target)).sent >= 1u)
             app.vault.reload()
             assertTrue(app.vault.entries.value.any { it.title == title })
+
+            val moved = spare.serve(host)
+            val announcement = Nearby(context)
+            try {
+                val listed = app.vault.devices().single { it.name == "Spare phone" }
+                val started = System.currentTimeMillis()
+                assertNull("in the background a phone that does not announce itself is not dialled at all", app.vault.reach(listOf(listed), listed = false))
+                assertTrue("looking around takes seconds, not connection timeouts", System.currentTimeMillis() - started < 5_000)
+                announcement.announce(spare.fingerprint(), Addresses.split(moved)!!.second)
+                assertFalse("the phone has not heard of the new address yet", moved in listed.addresses)
+                val later = "Found nearby ${System.nanoTime()}"
+                spare.create(Kind.LOGIN, listOf(FieldValue("title", later, false)), null)
+                val found = app.vault.reach(listOf(listed)) ?: error("the spare phone was not found nearby")
+                assertEquals(listOf(listed.fingerprint), found.reached)
+                app.vault.reload()
+                assertTrue("the change comes over the address found by key", app.vault.entries.value.any { it.title == later })
+                assertTrue("the new address is learned for next time", moved in app.vault.devices().single { it.name == "Spare phone" }.addresses)
+                val online = app.vault.reachable(app.vault.devices(), app.vault.nearby.find(setOf(listed.fingerprint)))
+                assertEquals(moved.substringAfterLast(':'), online[listed.fingerprint]?.substringAfterLast(':'))
+            } finally {
+                announcement.withdraw()
+                spare.stopServing()
+            }
+
+            val github = app.vault.entries.value.first { it.title == "GitHub" }
+            app.vault.markUsed(github.id)
+            withTimeout(10_000) { while (app.vault.entries.value.first { it.id == github.id }.used == null) delay(100) }
+            assertTrue(spare.sync(listOf(target)).received >= 1u)
+            assertNotNull("a use on this phone reaches the other one", spare.entries().first { it.id == github.id }.used)
 
             val added = app.vault.devices().single { it.name == "Spare phone" }
             assertFalse(added.desktop)

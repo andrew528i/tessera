@@ -9,6 +9,8 @@ sealed interface GroupFilter {
 }
 
 object Search {
+    val byUse: Comparator<Entry> = compareByDescending<Entry> { it.used ?: 0uL }.thenBy { it.title.lowercase() }
+
     fun filter(entries: List<Entry>, query: String, group: GroupFilter): List<Entry> {
         val inGroup = entries.filter {
             when (group) {
@@ -18,10 +20,10 @@ object Search {
             }
         }
         val needle = query.trim().lowercase()
-        if (needle.isEmpty()) return inGroup.sortedBy { it.title.lowercase() }
+        if (needle.isEmpty()) return inGroup.sortedWith(byUse)
         return inGroup
             .mapNotNull { entry -> score(entry, needle)?.let { entry to it } }
-            .sortedWith(compareBy({ -it.second }, { it.first.title.lowercase() }))
+            .sortedWith(compareBy<Pair<Entry, Int>> { -it.second }.thenBy(byUse) { it.first })
             .map { it.first }
     }
 

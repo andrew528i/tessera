@@ -1,0 +1,75 @@
+package dev.panzer.tessera;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+public class WebFormActivity extends Activity {
+    private TextView echo;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        echo = new TextView(this);
+        echo.setText("web: nothing yet");
+        WebView web = new WebView(this);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.addJavascriptInterface(this, "page");
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(24, 220, 24, 24);
+        layout.addView(echo);
+        layout.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(layout);
+        String page = getIntent().getStringExtra("page");
+        String host = getIntent().getStringExtra("host");
+        String email = getIntent().getStringExtra("email");
+        web.loadDataWithBaseURL("https://" + (host == null ? "shop.example.com" : host) + "/", html(page == null ? "signup" : page, email == null ? "" : email), "text/html", "utf-8", null);
+    }
+
+    @JavascriptInterface
+    public void report(String text) {
+        runOnUiThread(() -> echo.setText("web: " + text));
+    }
+
+    private static String html(String page, String email) {
+        String script = "<script>function report(){var v=[];document.querySelectorAll('input').forEach(function(i){v.push(i.name+'='+i.value)});page.report(v.join(' '))}"
+            + "document.addEventListener('input',report);</script>";
+        String style = "<style>body{font:22px sans-serif;padding:24px;margin-top:180px}input{display:block;font-size:22px;margin:12px 0;width:90%}"
+            + ".boxes input{display:inline-block;width:40px;margin:4px}</style>";
+        String body;
+        switch (page) {
+            case "login":
+                body = "<form id=f onsubmit='return false'><input name=email type=email autocomplete=username placeholder=Email>"
+                    + "<button id=next onclick=\"document.getElementById('f').innerHTML='<input name=password type=password autocomplete=current-password placeholder=Password><button>Sign in</button>';report()\">Next</button></form>";
+                break;
+            case "steps":
+            case "replaced":
+                String leave = page.equals("steps") ? "document.getElementById('f').querySelector('input').style.display='none'" : "document.getElementById('f').querySelector('input').remove()";
+                body = "<form id=f onsubmit=\"this.innerHTML='<p>Account created</p>';report();return false\"><input name=email type=email autocomplete=username placeholder='Your email'>"
+                    + "<button type=button onclick=\"" + leave + ";this.outerHTML='<input name=password type=password autocomplete=new-password placeholder=\\'Choose a password\\'><button>Create account</button>';report()\">Continue</button></form>";
+                break;
+            case "identifier":
+                body = "<form id=f onsubmit=\"this.innerHTML='<p>Signed in</p>';report();return false\"><input name=email type=email autocomplete=username placeholder=Email>"
+                    + "<button type=button onclick=\"document.getElementById('f').querySelector('input').style.display='none';this.outerHTML='<input name=password type=password autocomplete=current-password placeholder=Password><button>Sign in</button>';report()\">Next</button></form>";
+                break;
+            case "otp":
+                body = "<form onsubmit='return false'><input name=code inputmode=numeric autocomplete=one-time-code maxlength=6 placeholder='Code from SMS'><button>Confirm</button></form>";
+                break;
+            case "boxes":
+                body = "<form class=boxes onsubmit='return false'>"
+                    + "<input name=d1 inputmode=numeric maxlength=1 aria-label='Digit 1'><input name=d2 inputmode=numeric maxlength=1 aria-label='Digit 2'>"
+                    + "<input name=d3 inputmode=numeric maxlength=1 aria-label='Digit 3'><input name=d4 inputmode=numeric maxlength=1 aria-label='Digit 4'>"
+                    + "<input name=d5 inputmode=numeric maxlength=1 aria-label='Digit 5'><input name=d6 inputmode=numeric maxlength=1 aria-label='Digit 6'></form>";
+                break;
+            default:
+                body = "<form onsubmit='return false'><input name=email type=email autocomplete=email placeholder='Email' value='" + email + "'>"
+                    + "<input name=password type=password autocomplete=new-password placeholder='Create a password'>"
+                    + "<input name=confirm type=password autocomplete=new-password placeholder='Repeat the password'><button>Create account</button></form>";
+        }
+        return "<!doctype html><html><head><meta name=viewport content='width=device-width'>" + style + "</head><body>" + body + script + "</body></html>";
+    }
+}

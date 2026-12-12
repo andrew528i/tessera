@@ -22,7 +22,7 @@ const ORDER: [&str; 14] = [
     field::NOTES,
 ];
 
-pub fn entry(item: &Item, groups: &[Group]) -> Entry {
+pub fn entry(item: &Item, groups: &[Group], used: &BTreeMap<Id, u64>) -> Entry {
     let group = item
         .group()
         .and_then(|id| groups.iter().find(|group| group.id == id))
@@ -48,6 +48,7 @@ pub fn entry(item: &Item, groups: &[Group]) -> Entry {
         created: item.created.millis,
         modified,
         trashed: item.trashed_at(),
+        used: used.get(&item.id).copied(),
     }
 }
 
@@ -57,9 +58,9 @@ pub fn urls(item: &Item) -> Vec<String> {
         .unwrap_or_default()
 }
 
-pub fn item(item: &Item, groups: &[Group]) -> ItemView {
+pub fn item(item: &Item, groups: &[Group], used: &BTreeMap<Id, u64>) -> ItemView {
     ItemView {
-        entry: entry(item, groups),
+        entry: entry(item, groups, used),
         fields: fields(&item.content()),
         attachments: item
             .live_attachments()
@@ -101,5 +102,5 @@ pub fn has_group(groups: &[Group], id: Id) -> bool {
 }
 
 pub fn is_entry(kind: Kind) -> bool {
-    kind != Kind::Group
+    !matches!(kind, Kind::Group | Kind::Usage)
 }

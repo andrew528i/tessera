@@ -556,7 +556,9 @@ fn get(client: &mut Client, query: &str, name: Option<&str>) -> Outcome {
     let value = reveal(client, entry.id, &name)?;
     let mut stdout = std::io::stdout();
     let newline = if stdout.is_terminal() { "\n" } else { "" };
-    write!(stdout, "{}{newline}", value.as_str()).and_then(|()| stdout.flush()).map_err(|error| error.to_string())
+    write!(stdout, "{}{newline}", value.as_str()).and_then(|()| stdout.flush()).map_err(|error| error.to_string())?;
+    let _ = client.call::<()>(&Request::Used { id: entry.id });
+    Ok(())
 }
 
 fn sms(client: &mut Client, all: bool) -> Outcome {

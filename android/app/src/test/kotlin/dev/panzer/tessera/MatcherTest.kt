@@ -10,7 +10,7 @@ import uniffi.tessera.Kind
 class MatcherTest {
     private fun login(title: String, vararg urls: String, kind: Kind = Kind.LOGIN, trashed: ULong? = null) = Entry(
         id = title, kind = kind, title = title, username = "me", urls = urls.toList(), groupId = null, groupName = null,
-        hasPassword = true, hasTotp = false, totpPeriod = null, attachments = 0u, modified = 0u, trashed = trashed,
+        hasPassword = true, hasTotp = false, totpPeriod = null, attachments = 0u, modified = 0u, trashed = trashed, used = null,
     )
 
     private val entries = listOf(
@@ -32,6 +32,12 @@ class MatcherTest {
         assertEquals(listOf("BBC"), Matcher.rank(entries, Target("www.bbc.co.uk", null)).map { it.title })
         assertEquals(emptyList<String>(), Matcher.rank(entries, Target("evil-github.com", null)).map { it.title })
         assertEquals(emptyList<String>(), Matcher.rank(entries, Target("co.uk", null)).map { it.title })
+    }
+
+    @Test
+    fun theLoginUsedLastComesFirstAmongEqualMatches() {
+        val work = login("Work GitHub", "https://github.com").copy(used = 5u)
+        assertEquals(listOf("Work GitHub", "GitHub"), Matcher.rank(entries + work, Target("github.com", null)).map { it.title })
     }
 
     @Test

@@ -270,6 +270,7 @@ class TesseraClient:
             "totpPeriod": entry.get("totp_period") or 30,
             "totpDigits": 6,
             "totpAlgorithm": "SHA1",
+            "recent": (entry.get("used") or 0) / 1000,
         }
 
     def entries(self):
@@ -278,6 +279,10 @@ class TesseraClient:
             self._refresh_groups()
             entries = [self._entry(entry) for entry in listed if entry["kind"] in KIND_FIELDS]
             return sorted(entries, key=lambda entry: entry["title"].casefold())
+
+    def mark_used(self, path):
+        with self.lock:
+            self._call({"op": "used", "id": path})
 
     def _reveal(self, path, field):
         try:

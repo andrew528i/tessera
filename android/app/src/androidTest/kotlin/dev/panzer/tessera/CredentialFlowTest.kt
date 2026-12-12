@@ -4,6 +4,7 @@ import android.content.pm.PackageManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import dev.panzer.tessera.credentials.Base64Url
@@ -18,11 +19,15 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CredentialFlowTest {
+    @get:Rule
+    val clean = LeavesNoEntries()
+
     private val arguments = InstrumentationRegistry.getArguments()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
@@ -42,7 +47,9 @@ class CredentialFlowTest {
     }
 
     private fun tap(pattern: String) {
-        val found = device.wait(Until.findObject(By.text(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE))), 15_000)
+        val wanted = By.text(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE))
+        val found = device.wait(Until.findObject(wanted), 15_000)
+            ?: device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(wanted))
             ?: error("no \"$pattern\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
         found.click()
     }
@@ -92,6 +99,9 @@ class CredentialFlowTest {
                 app.vault.unlock(password!!)
                 app.vault.enter()
             }
+        }
+        runBlocking {
+            app.vault.entries.value.filter { entry -> entry.urls.any { it.equals("androidapp://$caller", ignoreCase = true) } }.forEach { app.vault.purge(it.id) }
         }
         val previous = shell("settings get secure credential_service")
         val primary = shell("settings get secure credential_service_primary")

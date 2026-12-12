@@ -69,6 +69,7 @@ pub enum Kind {
     Card,
     Ssh,
     Group,
+    Usage,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Zeroize, ZeroizeOnDrop)]

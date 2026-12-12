@@ -6,6 +6,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,10 +37,20 @@ import uniffi.tessera.Version
 
 enum class Stage { Unpaired, Locked, Unlocked }
 
+private operator fun SyncResult.plus(other: SyncResult) = SyncResult(
+    received = received + other.received,
+    sent = sent + other.sent,
+    files = files + other.files,
+    peers = peers + other.peers,
+    reached = reached + other.reached,
+    failures = failures + other.failures,
+)
+
 data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null, val offline: Boolean = false)
 
-class Vault(context: Context, private val settings: Settings, private val index: AutofillIndex) {
+class Vault(private val context: Context, private val settings: Settings, private val index: AutofillIndex) {
     private val core = Tessera(File(context.filesDir, "vault").path)
+    val nearby = Nearby(context)
     private val io = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var pendingSync: Job? = null
@@ -144,6 +157,16 @@ class Vault(context: Context, private val settings: Settings, private val index:
 
     suspend fun item(id: String): ItemDetails = call { it.item(id) }
 
+    fun markUsed(id: String) {
+        if (stage.value != Stage.Unlocked) return
+        scope.launch {
+            runCatching {
+                call { it.markUsed(id) }
+                reload()
+            }.onFailure { Diagnostics.log("vault", "could not remember that an entry was used", it) }
+        }
+    }
+
     suspend fun totp(id: String): Code = call { it.totp(id) }
 
     suspend fun history(id: String): List<Version> = call { it.history(id) }
@@ -218,18 +241,16 @@ class Vault(context: Context, private val settings: Settings, private val index:
     }
 
     suspend fun fetch(): Int {
-        val result = exchange()
+        val result = exchange(background = true)
         if (result.received > 0u && core.isUnlocked()) reload()
         return result.received.toInt()
     }
 
-    private suspend fun exchange(): SyncResult {
+    private suspend fun exchange(background: Boolean = false): SyncResult {
         val others = call { it.peers() }.filter { !it.`this` }
-        val desktops = resolve(others.filter { it.desktop })
-        val first = if (desktops.isEmpty()) null else network { it.sync(desktops) }
+        val first = reach(others.filter { it.desktop })
         val result = if (first != null && first.peers > 0u) first else {
-            val phones = resolve(others.filter { !it.desktop })
-            val second = if (phones.isEmpty()) null else network { it.sync(phones) }
+            val second = reach(others.filter { !it.desktop }, listed = !background)
             second?.copy(failures = first?.failures.orEmpty() + second.failures) ?: first ?: throw NoPeers()
         }
         if (result.peers == 0u) {
@@ -237,6 +258,28 @@ class Vault(context: Context, private val settings: Settings, private val index:
             throw NoPeers()
         }
         return result
+    }
+
+    internal suspend fun reach(peers: List<PeerInfo>, listed: Boolean = true): SyncResult? {
+        val known = if (listed) resolve(peers) else emptyList()
+        val first = if (known.isEmpty()) null else network { it.sync(known) }
+        val missing = peers.filter { peer -> peer.fingerprint !in first?.reached.orEmpty() }
+        if (missing.isEmpty() || Addresses.wifi(context) == null) return first
+        val found = nearby.find(missing.map { it.fingerprint }.toSet())
+        val targets = missing.mapNotNull { peer -> found[peer.fingerprint]?.let { Target(peer.fingerprint, peer.name, it) } }
+        if (targets.isEmpty()) return first
+        Diagnostics.log("sync", "found ${targets.size} devices nearby at new addresses")
+        val second = network { it.sync(targets) }
+        return first?.let { it + second } ?: second
+    }
+
+    suspend fun reachable(peers: List<PeerInfo>, found: Map<String, String>): Map<String, String> = coroutineScope {
+        peers.filter { !it.`this` }.map { peer ->
+            async {
+                val candidates = (listOfNotNull(found[peer.fingerprint]) + peer.addresses.mapNotNull { Addresses.resolve(it) }).distinct()
+                candidates.firstOrNull { address -> network { it.reachable(Target(peer.fingerprint, peer.name, address)) } }?.let { peer.fingerprint to it }
+            }
+        }.awaitAll().filterNotNull().toMap()
     }
 
     private suspend fun resolve(peers: List<PeerInfo>): List<Target> =
@@ -275,11 +318,17 @@ class Vault(context: Context, private val settings: Settings, private val index:
     }
 
     suspend fun serve(host: String) {
-        serving.withLock { network { it.serve(host) } }
+        serving.withLock {
+            val address = network { it.serve(host) }
+            Addresses.split(address)?.let { (_, port) -> nearby.announce(core.fingerprint(), port) }
+        }
     }
 
     suspend fun stopServing() {
-        serving.withLock { network { it.stopServing() } }
+        serving.withLock {
+            nearby.withdraw()
+            network { it.stopServing() }
+        }
     }
 
     suspend fun needsRecovery(): Boolean = call { it.needsRecovery() }

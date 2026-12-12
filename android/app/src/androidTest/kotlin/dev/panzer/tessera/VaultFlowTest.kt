@@ -1,21 +1,24 @@
 package dev.panzer.tessera
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.printToString
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -47,6 +50,14 @@ class VaultFlowTest {
         }
     }
 
+    private fun waitFor(tag: String, text: String, millis: Long = 30_000) {
+        try {
+            compose.waitUntil(millis) { compose.onAllNodes(hasTestTag(tag) and hasText(text), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("\"$tag\" does not show \"$text\", the screen shows:\n" + compose.onRoot().printToString(), timeout)
+        }
+    }
+
     private fun waitGone(tag: String, millis: Long = 15_000) = compose.waitUntil(millis) { !compose.exists(tag) }
 
     @Test
@@ -74,7 +85,9 @@ class VaultFlowTest {
         compose.onNodeWithTag("setupAutofill").assertIsDisplayed()
         compose.onNodeWithTag("setupSms").assertIsDisplayed()
         compose.onNodeWithTag("setupDone").performScrollTo().performClick()
-        waitFor("entry:GitHub")
+        waitFor("entries")
+        compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("entry:GitHub"))
+        compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("entry:Proton"))
         compose.onNodeWithTag("entry:Proton").assertIsDisplayed()
         compose.onNodeWithTag("group:Work").assertIsDisplayed()
 
@@ -137,9 +150,18 @@ class VaultFlowTest {
         compose.onNodeWithTag("back").performClick()
         waitFor("trashList")
 
+        val hub = runBlocking { app.vault.devices() }.first { it.desktop }
+        compose.onNodeWithTag("devices").performScrollTo().performClick()
+        waitFor("device:${hub.name}")
+        waitFor("deviceStatus:${hub.name}", "Online now")
+        compose.onNodeWithTag("devicePlace:${hub.name}", useUnmergedTree = true).assertTextEquals("10.0.2.2:17710")
+        compose.onNodeWithTag("back").performClick()
+        waitGone("device:${hub.name}")
+        waitFor("trashList")
+
         val kept = app.generated.add("Kept-for-later-42", "kept.vaultflow.test", null)
         val keptTitle = Matcher.title(Target(kept.domain, kept.packageName))
-        compose.onNodeWithTag("generatedList").performScrollTo().performClick()
+        compose.onNodeWithTag("generatedList").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitFor("saveGenerated:$keptTitle")
         compose.onNodeWithTag("saveGenerated:$keptTitle").performClick()
         waitFor("edit:title")

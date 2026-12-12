@@ -78,7 +78,7 @@ impl Kind {
             CoreKind::Note => Some(Self::Note),
             CoreKind::Card => Some(Self::Card),
             CoreKind::Ssh => Some(Self::Ssh),
-            CoreKind::Group => None,
+            CoreKind::Group | CoreKind::Usage => None,
         }
     }
 }
@@ -106,6 +106,7 @@ pub struct Entry {
     pub attachments: u32,
     pub modified: u64,
     pub trashed: Option<u64>,
+    pub used: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -165,6 +166,7 @@ pub struct SyncResult {
     pub sent: u32,
     pub files: u32,
     pub peers: u32,
+    pub reached: Vec<String>,
     pub failures: Vec<String>,
 }
 
@@ -290,7 +292,7 @@ impl Tessera {
             let mut replica = Replica::open(&self.replica)?;
             sync::sync(&mut replica, &invite.peer, &mut client).await
         })?;
-        Ok(SyncResult { received: report.received as u32, sent: report.sent as u32, files: report.files as u32, peers: 1, failures: Vec::new() })
+        Ok(SyncResult { received: report.received as u32, sent: report.sent as u32, files: report.files as u32, peers: 1, reached: vec![invite.peer], failures: Vec::new() })
     }
 
     pub fn peers(&self) -> Outcome<Vec<PeerInfo>> {
@@ -336,11 +338,18 @@ impl Tessera {
             }
         }
         result.peers = reached.len() as u32;
+        result.reached = reached.into_iter().collect();
         let unlocked = lock(&self.vault).is_some();
         if unlocked {
             self.with(|vault| Ok(vault.tidy()?))?;
         }
         Ok(result)
+    }
+
+    pub fn reachable(&self, target: Target) -> bool {
+        self.runtime
+            .block_on(async { tokio::time::timeout(CONNECT_TIMEOUT, PeerClient::connect(&target.address, &target.fingerprint, &self.identity)).await })
+            .is_ok_and(|connected| connected.is_ok())
     }
 
     pub fn set_push_token(&self, token: Option<String>) -> Outcome<()> {
@@ -470,14 +479,21 @@ impl Tessera {
     pub fn entries(&self) -> Outcome<Vec<Entry>> {
         self.with(|vault| {
             let groups = vault.groups()?;
-            Ok(vault.entries()?.into_iter().filter_map(|item| entry(item, &groups)).collect())
+            let used = vault.used()?;
+            Ok(vault.entries()?.into_iter().filter_map(|item| entry(item, &groups, &used)).collect())
         })
+    }
+
+    pub fn mark_used(&self, id: String) -> Outcome<()> {
+        let target = self::id(&id)?;
+        self.with(|vault| Ok(vault.mark_used(target)?))
     }
 
     pub fn trashed(&self) -> Outcome<Vec<Entry>> {
         self.with(|vault| {
             let groups = vault.groups()?;
-            Ok(vault.trashed()?.into_iter().filter_map(|item| entry(item, &groups)).collect())
+            let used = vault.used()?;
+            Ok(vault.trashed()?.into_iter().filter_map(|item| entry(item, &groups, &used)).collect())
         })
     }
 
@@ -485,8 +501,9 @@ impl Tessera {
         let target = self::id(&id)?;
         self.with(|vault| {
             let groups = vault.groups()?;
+            let used = vault.used()?;
             let item = vault.item(target)?;
-            let entry = entry(item, &groups).ok_or(TesseraError::NotFound)?;
+            let entry = entry(item, &groups, &used).ok_or(TesseraError::NotFound)?;
             Ok(ItemDetails {
                 entry,
                 fields: fields(&item.content()),
@@ -728,7 +745,7 @@ fn info(member: &Member, me: &str, seen: &std::collections::BTreeMap<String, u64
     }
 }
 
-fn entry(item: &Item, groups: &[tessera_core::Group]) -> Option<Entry> {
+fn entry(item: &Item, groups: &[tessera_core::Group], used: &std::collections::BTreeMap<tessera_core::Id, u64>) -> Option<Entry> {
     let kind = Kind::of(item.kind)?;
     let group = item.group().and_then(|id| groups.iter().find(|group| group.id == id));
     let modified = item
@@ -755,6 +772,7 @@ fn entry(item: &Item, groups: &[tessera_core::Group]) -> Option<Entry> {
         attachments: item.live_attachments().count() as u32,
         modified,
         trashed: item.trashed_at(),
+        used: used.get(&item.id).copied(),
     })
 }
 
@@ -778,9 +796,18 @@ mod tests {
             assert_eq!(tessera.serve("127.0.0.1".into()).unwrap(), address);
             let mine = |tessera: &Tessera| tessera.peers().unwrap().into_iter().find(|peer| peer.this).unwrap();
             assert_eq!(mine(&tessera).addresses, std::slice::from_ref(&address));
+            let stranger = Tessera::new(tempfile::TempDir::new().unwrap().path().to_string_lossy().into_owned()).unwrap();
+            let target = |fingerprint: String| Target { fingerprint, name: "Pixel".into(), address: address.clone() };
+            assert!(stranger.reachable(target(tessera.fingerprint())), "the phone answers while it listens");
+            assert!(!stranger.reachable(target(stranger.fingerprint())), "a device with another key at that address is not the one we look for");
             tessera.set_push_token(Some("token".into())).unwrap();
             tessera.stop_serving();
-            assert_eq!(mine(&tessera).addresses, [address], "a pause in the background keeps the last address instead of signing a new profile");
+            let quiet = (0..50).any(|_| {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                !stranger.reachable(target(tessera.fingerprint()))
+            });
+            assert!(quiet, "nobody answers once the phone stops listening");
+            assert_eq!(mine(&tessera).addresses, std::slice::from_ref(&address), "a pause in the background keeps the last address instead of signing a new profile");
             tessera.unlock("correct horse battery".into()).unwrap();
             assert!(tessera.invite(None).is_err(), "inviting needs the phone to listen");
             done.send(()).unwrap();

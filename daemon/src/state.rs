@@ -13,6 +13,7 @@ use tokio::runtime::Handle;
 use tokio::sync::Notify;
 
 use crate::legacy::LegacyPeer;
+use crate::nearby::{Nearby, lan_address};
 use crate::push::Push;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
@@ -37,12 +38,18 @@ pub struct Target {
     pub address: String,
 }
 
+pub struct Listen {
+    pub host: Option<String>,
+    pub port: u16,
+}
+
 pub struct Shared {
     pub replica: PathBuf,
     pub identity: Arc<Identity>,
     pub me: String,
     pub name: String,
-    pub advertise: Option<(String, u16)>,
+    pub listen: Option<Listen>,
+    pub nearby: Option<Nearby>,
     pub server: Arc<Mutex<Replica>>,
     pub trust: Arc<Trust>,
     pub invites: Arc<Invites>,
@@ -67,7 +74,7 @@ impl Shared {
         state: PathBuf,
         identity: Identity,
         name: String,
-        advertise: Option<(String, u16)>,
+        listen: Option<Listen>,
         legacy: Vec<LegacyDevice>,
         legacy_peer: Option<LegacyPeer>,
         handle: Handle,
@@ -80,7 +87,8 @@ impl Shared {
             replica,
             identity: Arc::new(identity),
             name,
-            advertise,
+            listen,
+            nearby: None,
             server,
             trust,
             invites: Arc::new(Invites::default()),
@@ -124,8 +132,13 @@ impl Shared {
         self.trust.members(&lock(&self.server))
     }
 
+    pub fn reachable_at(&self) -> Option<(String, u16)> {
+        let listen = self.listen.as_ref()?;
+        Some((listen.host.clone().or_else(lan_address)?, listen.port))
+    }
+
     pub fn listening(&self) -> Option<String> {
-        self.advertise.as_ref().map(|(host, port)| address(host, *port))
+        self.reachable_at().map(|(host, port)| address(&host, port))
     }
 
     pub fn targets(&self) -> Result<Vec<Target>> {
@@ -135,7 +148,10 @@ impl Shared {
             .values()
             .filter(|member| member.fingerprint != self.me && member.kind == DeviceKind::Desktop)
             .flat_map(|member| {
-                member.addresses.iter().map(|address| Target { fingerprint: member.fingerprint.clone(), name: member.name.clone(), address: address.clone() })
+                let found = self.nearby.as_ref().map(|nearby| nearby.addresses(&member.fingerprint)).unwrap_or_default();
+                let mut seen = std::collections::BTreeSet::new();
+                let addresses: Vec<String> = found.into_iter().chain(member.addresses.iter().cloned()).filter(|address| seen.insert(address.clone())).collect();
+                addresses.into_iter().map(|address| Target { fingerprint: member.fingerprint.clone(), name: member.name.clone(), address })
             })
             .collect();
         if let Some(peer) = &self.legacy_peer

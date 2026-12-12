@@ -1,6 +1,7 @@
 package dev.panzer.tessera;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputFilter;
@@ -28,6 +29,9 @@ public class LoginFormActivity extends Activity {
         EditText confirm = new EditText(this);
         confirm.setHint("Repeat password");
         confirm.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText current = new EditText(this);
+        current.setHint("Current password");
+        current.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         EditText code = new EditText(this);
         code.setHint("Verification code");
         code.setInputType(InputType.TYPE_CLASS_NUMBER);
@@ -59,22 +63,32 @@ public class LoginFormActivity extends Activity {
                 StringBuilder digits = new StringBuilder();
                 for (EditText box : boxes) digits.append(box.getText());
                 String repeated = confirm.getText().length() > 0 ? "/" + confirm.getText() : "";
-                echo.setText("filled: " + username.getText() + "/" + password.getText() + "/" + code.getText() + "/" + digits + repeated);
+                String old = current.getText().length() > 0 ? " current=" + current.getText() : "";
+                echo.setText("filled: " + username.getText() + "/" + password.getText() + "/" + code.getText() + "/" + digits + repeated + old);
             }
         };
         username.addTextChangedListener(watcher);
         password.addTextChangedListener(watcher);
         confirm.addTextChangedListener(watcher);
+        current.addTextChangedListener(watcher);
         code.addTextChangedListener(watcher);
         for (EditText box : boxes) box.addTextChangedListener(watcher);
         Button submit = new Button(this);
         submit.setText("Sign in");
         submit.setAllCaps(false);
-        submit.setOnClickListener(view -> getSystemService(AutofillManager.class).commit());
+        String next = getIntent().getStringExtra("next");
+        submit.setOnClickListener(view -> {
+            getSystemService(AutofillManager.class).commit();
+            if (next != null) startActivity(new Intent(this, LoginFormActivity.class).putExtra("fields", next));
+        });
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(48, 1000, 48, 48);
         if (fields.contains("username")) layout.addView(username);
+        if (fields.contains("current")) {
+            password.setHint("New password");
+            layout.addView(current);
+        }
         if (fields.contains("pin")) {
             password.setHint("PIN");
             password.setAutofillHints((String[]) null);

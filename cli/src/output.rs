@@ -33,6 +33,7 @@ pub fn kind(kind: Kind) -> &'static str {
         Kind::Card => "card",
         Kind::Ssh => "ssh key",
         Kind::Group => "group",
+        Kind::Usage => "usage",
     }
 }
 

@@ -1,4 +1,3 @@
-import json
 import math
 import os
 import secrets
@@ -16,7 +15,7 @@ from PyQt6.QtWidgets import QApplication
 
 from icons import IconStore, site
 from qr_import import read_totp_uri
-from tessera import TesseraClient, UnlockRequired, normalize_totp, totp_configuration
+from tessera import TesseraClient, TesseraError, UnlockRequired, normalize_totp, totp_configuration
 from typer import RemoteTyper
 
 
@@ -43,39 +42,6 @@ def installed_command():
                 return value.strip()
         return None
     return None
-
-
-class RecentStore:
-    def __init__(self):
-        state = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state"))
-        self.path = state / "tessera-overlay" / "recents.json"
-        self.values = {}
-        try:
-            loaded = json.loads(self.path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                self.values = {
-                    key: float(value) for key, value in loaded.items()
-                    if isinstance(key, str) and isinstance(value, (int, float))
-                }
-        except (OSError, ValueError, TypeError):
-            pass
-
-    def touch(self, entry_path):
-        self.values[entry_path] = time.time()
-        self.values = dict(sorted(self.values.items(), key=lambda item: item[1], reverse=True)[:100])
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            temporary = self.path.with_suffix(".tmp")
-            temporary.write_text(json.dumps(self.values, ensure_ascii=False), encoding="utf-8")
-            os.chmod(temporary, 0o600)
-            temporary.replace(self.path)
-        except OSError as exc:
-            print(f"Cannot save recent entries: {exc}", file=sys.stderr)
-
-    def annotate(self, entries):
-        for entry in entries:
-            entry["recent"] = self.values.get(entry["path"], 0.0)
-        return entries
 
 
 @pyqtClassInfo("D-Bus Interface", "dev.panzer.tessera.Overlay")
@@ -107,7 +73,6 @@ class Overlay(QObject):
         self.root = root
         self.client = TesseraClient()
         self.typer = RemoteTyper()
-        self.recents = RecentStore()
         self.icons = IconStore()
         self.fetching_icons = False
         self.fetching_codes = False
@@ -465,7 +430,7 @@ class Overlay(QObject):
         for entry in entries:
             entry["site"] = site(entry["url"])
             entry["icon"] = self.icons.cached(entry["site"])
-        self.root.setEntries(self.recents.annotate(entries), sorted(self.client.groups))
+        self.root.setEntries(entries, sorted(self.client.groups))
         self.fetch_icons({entry["site"] for entry in entries})
         if self._reload_error:
             message = self._reload_error
@@ -613,7 +578,7 @@ class Overlay(QObject):
             return
         self.root.hide()
         if path:
-            self.recents.touch(path)
+            self.mark_used(path)
         if action == "copy":
             self.copy_value(value, field in ("password", "totp", "sms"))
             return
@@ -621,6 +586,15 @@ class Overlay(QObject):
         self.typing_started = False
         expected = self.current_target
         QTimer.singleShot(200, lambda: self._type_or_copy(token, expected, value, valid_until))
+
+    def mark_used(self, path):
+        def work():
+            try:
+                self.client.mark_used(path)
+            except TesseraError as exc:
+                print(f"Cannot remember that the entry was used: {exc}", file=sys.stderr)
+
+        threading.Thread(target=work, daemon=True).start()
 
     def _value_failed(self, token, message):
         if token != self.value_generation or not self.pending_value:

@@ -1,14 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use aws_lc_rs::digest;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::clock::{Stamp, now_millis};
 use crate::crypto::KdfParams;
 use crate::error::{Error, Result, invalid};
-use crate::id::Id;
-use crate::item::{Attachment, Item, Kind, field, is_known_field};
+use crate::id::{ID_LEN, Id};
+use crate::item::{Attachment, Field, Item, Kind, field, is_known_field};
 use crate::keys::{Header, Keys};
 use crate::members::{Claim, Members, resign, sign_vault};
 use crate::protocol::{MAX_ATTACHMENT, Version};
@@ -18,6 +19,9 @@ use crate::vector::Vector;
 
 pub const TRASH_MILLIS: u64 = 30 * 24 * 60 * 60 * 1000;
 pub const MAX_GROUP_NAME: usize = 64;
+pub const MAX_USED: usize = 256;
+const USED_AGAIN_MILLIS: u64 = 60 * 1000;
+pub const SILENT_MILLIS: u64 = 90 * 24 * 60 * 60 * 1000;
 const LOCKED_ENTRY: &str = "this entry also holds changes made under another master password, recover them first";
 
 #[derive(Clone, Debug, PartialEq, Eq, Zeroize, ZeroizeOnDrop)]
@@ -205,7 +209,7 @@ impl Vault {
 
     pub fn items(&mut self) -> Result<impl Iterator<Item = &Item>> {
         self.refresh()?;
-        Ok(self.cache.values().filter(|item| !item.is_purged()))
+        Ok(self.cache.values().filter(|item| !item.is_purged() && item.kind != Kind::Usage))
     }
 
     pub fn entries(&mut self) -> Result<Vec<&Item>> {
@@ -225,7 +229,74 @@ impl Vault {
 
     pub fn item(&mut self, id: Id) -> Result<&Item> {
         self.refresh()?;
-        self.cache.get(&id).filter(|item| !item.is_purged()).ok_or(Error::NotFound)
+        self.cache.get(&id).filter(|item| !item.is_purged() && item.kind != Kind::Usage).ok_or(Error::NotFound)
+    }
+
+    pub fn mark_used(&mut self, id: Id) -> Result<()> {
+        self.refresh()?;
+        let live: BTreeSet<Id> = self.cache.values().filter(|item| is_entry(item)).map(|item| item.id).collect();
+        if !live.contains(&id) {
+            return Err(Error::NotFound);
+        }
+        let record = usage_id(self.device()?)?;
+        let name = id.to_string();
+        let now = now_millis();
+        let recent = self.cache.get(&record).filter(|usage| !usage.is_purged()).and_then(|usage| usage.fields.get(&name));
+        if recent.is_some_and(|field| now.saturating_sub(field.stamp.millis) < USED_AGAIN_MILLIS) {
+            return Ok(());
+        }
+        self.write(|batch| {
+            let mut usage = match batch.load(record) {
+                Ok(usage) => usage,
+                Err(Error::NotFound) => Item::new(record, Kind::Usage, batch.stamp),
+                Err(error) => return Err(error),
+            };
+            usage.fields.insert(name, Field { value: None, protected: false, stamp: batch.stamp });
+            usage.fields.retain(|name, _| name.parse::<Id>().is_ok_and(|id| live.contains(&id)));
+            if usage.fields.len() > MAX_USED {
+                let mut stamps: Vec<Stamp> = usage.fields.values().map(|field| field.stamp).collect();
+                stamps.sort_unstable_by(|left, right| right.cmp(left));
+                let oldest = stamps[MAX_USED - 1];
+                usage.fields.retain(|_, field| field.stamp >= oldest);
+            }
+            batch.save(usage)
+        })
+    }
+
+    pub fn forget_silent_usage(&mut self, now: u64) -> Result<usize> {
+        self.refresh()?;
+        let mine = usage_id(self.device()?)?;
+        let silent: Vec<Id> = self
+            .cache
+            .values()
+            .filter(|item| item.kind == Kind::Usage && !item.is_purged() && item.id != mine)
+            .filter(|item| newest(item).is_none_or(|stamp| now.saturating_sub(stamp.millis) >= SILENT_MILLIS))
+            .map(|item| item.id)
+            .collect();
+        if silent.is_empty() {
+            return Ok(0);
+        }
+        self.write(|batch| {
+            for id in &silent {
+                let usage = batch.load(*id)?;
+                batch.purge(usage)?;
+            }
+            Ok(silent.len())
+        })
+    }
+
+    pub fn used(&mut self) -> Result<BTreeMap<Id, u64>> {
+        self.refresh()?;
+        let mut used = BTreeMap::new();
+        for usage in self.cache.values().filter(|item| item.kind == Kind::Usage && !item.is_purged()) {
+            for (name, field) in &usage.fields {
+                if let Ok(id) = name.parse::<Id>() {
+                    let at = used.entry(id).or_insert(0);
+                    *at = field.stamp.millis.max(*at);
+                }
+            }
+        }
+        Ok(used)
     }
 
     pub fn groups(&mut self) -> Result<Vec<Group>> {
@@ -234,7 +305,7 @@ impl Vault {
             .map(|group| Group { id: group.id, name: group.value(field::TITLE).unwrap_or_default().to_owned(), count: 0 })
             .collect();
         for item in self.cache.values() {
-            if item.kind == Kind::Group || item.is_purged() || item.trashed_at().is_some() {
+            if !is_entry(item) {
                 continue;
             }
             if let Some(group) = item.group().and_then(|id| groups.iter_mut().find(|group| group.id == id)) {
@@ -481,6 +552,7 @@ impl Vault {
         self.settle()?;
         self.reclaim()?;
         self.purge_expired(now_millis())?;
+        self.forget_silent_usage(now_millis())?;
         self.merge_duplicate_groups()
     }
 
@@ -759,7 +831,7 @@ impl Batch<'_> {
 
     fn entry(&self, id: Id) -> Result<Item> {
         let item = self.load(id)?;
-        if item.kind == Kind::Group {
+        if matches!(item.kind, Kind::Group | Kind::Usage) {
             return Err(Error::NotFound);
         }
         Ok(item)
@@ -808,6 +880,15 @@ impl Batch<'_> {
         let epoch = replica::load_blob(&self.tx, id)?.map_or(self.keys.epoch(), |row| row.epoch);
         replica::drop_blob(&self.tx, id, epoch)
     }
+}
+
+fn is_entry(item: &Item) -> bool {
+    !matches!(item.kind, Kind::Group | Kind::Usage) && !item.is_purged() && item.trashed_at().is_none()
+}
+
+fn usage_id(device: Id) -> Result<Id> {
+    let digest = digest::digest(&digest::SHA256, &[b"tessera usage".as_slice(), device.as_bytes()].concat());
+    Id::from_slice(&digest.as_ref()[..ID_LEN])
 }
 
 pub(crate) fn live_groups(items: &BTreeMap<Id, Item>) -> impl Iterator<Item = &Item> {

@@ -16,6 +16,7 @@ use zeroize::Zeroizing;
 const SCOPE: &str = "https://www.googleapis.com/auth/firebase.messaging";
 const FCM: &str = "https://fcm.googleapis.com";
 const QUIET: Duration = Duration::from_secs(2);
+const GAP: Duration = Duration::from_secs(5 * 60);
 const TOKEN_LIFETIME: u64 = 3600;
 const TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -60,6 +61,7 @@ impl Push {
                     Ok(returned) => fcm = returned,
                     Err(_) => return,
                 }
+                tokio::time::sleep(GAP).await;
             }
         });
         Ok(Self { changes })
@@ -120,7 +122,7 @@ impl Fcm {
             "message": {
                 "token": token,
                 "data": { "event": "changed" },
-                "android": { "priority": "HIGH", "ttl": "3600s", "collapse_key": "changed" },
+                "android": { "priority": "NORMAL", "ttl": "3600s", "collapse_key": "changed" },
             }
         });
         let mut response = self
@@ -308,7 +310,7 @@ mod tests {
             assert_eq!(exchange.authorization, "Bearer granted");
             let message: Value = serde_json::from_str(&exchange.body).unwrap();
             assert_eq!(message["message"]["token"], token);
-            assert_eq!(message["message"]["android"]["priority"], "HIGH");
+            assert_eq!(message["message"]["android"]["priority"], "NORMAL", "a change never pulls a phone out of deep sleep");
             assert_eq!(message["message"]["data"], json!({ "event": "changed" }));
         }
         assert!(fcm.gone.contains("tablet-token"));

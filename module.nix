@@ -26,6 +26,8 @@ let
   ++ lib.optionals cfg.listen.enable [
     "--listen"
     "0.0.0.0:${toString cfg.listen.port}"
+  ]
+  ++ lib.optionals (cfg.listen.enable && cfg.listen.advertise != null) [
     "--advertise"
     cfg.listen.advertise
   ]
@@ -56,9 +58,10 @@ in
         description = "TCP port the other devices connect to, opened in the firewall.";
       };
       advertise = lib.mkOption {
-        type = lib.types.str;
-        example = "panzer.local";
-        description = "Host name the other devices and pairing links use to reach this computer.";
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "desk.local";
+        description = "Host name the other devices try first. By default they get this computer's address on the local network and find it by its key over mDNS when that changes.";
       };
     };
     pushCredentials = lib.mkOption {
@@ -86,6 +89,7 @@ in
     users.groups.tessera = { };
 
     networking.firewall.allowedTCPPorts = lib.mkIf cfg.listen.enable [ cfg.listen.port ];
+    networking.firewall.allowedUDPPorts = lib.mkIf cfg.listen.enable [ 5353 ];
 
     systemd.services.tessera = {
       description = "Tessera password manager";
@@ -123,6 +127,7 @@ in
           "AF_UNIX"
           "AF_INET"
           "AF_INET6"
+          "AF_NETLINK"
         ];
         RestrictNamespaces = true;
         RestrictRealtime = true;

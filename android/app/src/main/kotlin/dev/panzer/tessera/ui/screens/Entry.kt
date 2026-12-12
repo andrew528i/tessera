@@ -27,7 +27,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +47,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
@@ -154,9 +159,17 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
-    val canUseBiometric = settings.biometric && biometric.available && biometric.enrolled
+    val settings by app.settings.values.collectAsStateWithLifecycle<AppSettings?>(null)
+    val canUseBiometric = settings?.biometric == true && biometric.available && biometric.enrolled
     val passwordFocus = remember { FocusRequester() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val state by lifecycle.currentStateFlow.collectAsState()
+    var offered by remember { mutableStateOf(false) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) offered = false }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
 
     fun withFingerprint() {
         scope.launch(Dispatchers.Main.immediate) {
@@ -185,7 +198,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
             runCatching {
                 vault.unlock(password)
                 password = ""
-                if (settings.biometric && biometric.available && !biometric.enrolled) {
+                if (settings?.biometric == true && biometric.available && !biometric.enrolled) {
                     runCatching {
                         val outcome = biometric.authenticate(activity, biometric.encrypter(), "Keep fingerprint unlock on")
                         if (outcome is Biometric.Outcome.Passed) biometric.store(outcome.cipher, vault.keySecret())
@@ -197,7 +210,11 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
         }
     }
 
-    LaunchedEffect(canUseBiometric) { if (canUseBiometric) withFingerprint() else passwordFocus.requestFocus() }
+    LaunchedEffect(settings != null, state.isAtLeast(Lifecycle.State.RESUMED), offered) {
+        if (settings == null || !state.isAtLeast(Lifecycle.State.RESUMED) || offered) return@LaunchedEffect
+        offered = true
+        if (canUseBiometric) withFingerprint() else passwordFocus.requestFocus()
+    }
 
     Column(
         modifier = Modifier

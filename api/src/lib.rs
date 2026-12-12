@@ -26,6 +26,7 @@ pub enum Request {
     Item { id: Id },
     Reveal { id: Id, field: String, #[serde(default)] version: Option<Stamp> },
     Totp { id: Id },
+    Used { id: Id },
     Create { kind: Kind, fields: Vec<FieldInput>, #[serde(default)] group: Option<Id> },
     Update { id: Id, fields: Vec<FieldInput> },
     Move { id: Id, group: Option<Id> },
@@ -94,6 +95,8 @@ pub struct Entry {
     pub created: u64,
     pub modified: u64,
     pub trashed: Option<u64>,
+    #[serde(default)]
+    pub used: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

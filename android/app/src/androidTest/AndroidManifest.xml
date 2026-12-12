@@ -7,6 +7,11 @@
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
 
         <activity
+            android:name="dev.panzer.tessera.WebFormActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
+        <activity
             android:name="dev.panzer.tessera.CredentialCallerActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />

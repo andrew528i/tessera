@@ -1,6 +1,7 @@
 mod agent;
 mod local;
 mod legacy;
+mod nearby;
 mod push;
 mod state;
 mod views;
@@ -19,7 +20,8 @@ use tokio::sync::broadcast;
 
 use crate::legacy::LegacyPeer;
 use crate::push::Push;
-use crate::state::Shared;
+use crate::nearby::Nearby;
+use crate::state::{Listen, Shared};
 
 #[derive(Parser)]
 #[command(name = "tesserad", about = "Tessera daemon: this device's replica, its peer server and the local socket")]
@@ -34,7 +36,7 @@ struct Args {
     owner: String,
     #[arg(long, help = "Let the other devices sync with this one on this address, e.g. 0.0.0.0:7700")]
     listen: Option<SocketAddr>,
-    #[arg(long, help = "Host name the other devices use to reach this one, e.g. panzer.local")]
+    #[arg(long, help = "Host name the other devices try first, e.g. desk.local; the address on the local network by default")]
     advertise: Option<String>,
     #[arg(long, help = "Name of this device in the device list, the host name by default")]
     name: Option<String>,
@@ -122,14 +124,12 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     migrate(&args.state)?;
     let legacy = legacy_devices(&args.state.join("devices.json"))?;
     let legacy_peer = LegacyPeer::load(&args.state.join("peer.json"))?;
-    let advertise = match (&args.listen, args.advertise) {
-        (Some(listen), Some(host)) => Some((host, listen.port())),
-        (Some(_), None) => return Err("--listen needs --advertise with the host name the other devices use".into()),
-        (None, _) => None,
-    };
+    let listen = args.listen.map(|listen| Listen { host: args.advertise.clone(), port: listen.port() });
+    let port = listen.as_ref().map(|listen| listen.port);
     let name = tessera_core::members::device_name(&args.name.unwrap_or_else(host_name))?;
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
-    let mut shared = Shared::new(args.state.clone(), identity, name, advertise, legacy, legacy_peer, runtime.handle().clone())?;
+    let mut shared = Shared::new(args.state.clone(), identity, name, listen, legacy, legacy_peer, runtime.handle().clone())?;
+    shared.nearby = Nearby::start(&shared.me, port).map_err(|error| eprintln!("tesserad: other devices cannot find this one by its key: {error}")).ok();
     let shared_for_push: Arc<std::sync::OnceLock<Arc<Shared>>> = Arc::new(std::sync::OnceLock::new());
     if let Some(credentials) = &args.push_credentials {
         let lookup = shared_for_push.clone();

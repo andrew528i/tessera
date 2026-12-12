@@ -53,7 +53,7 @@ object Matcher {
     fun rank(entries: List<Entry>, target: Target): List<Entry> = entries
         .map { it to score(it, target) }
         .filter { it.second > 0 }
-        .sortedWith(compareBy<Pair<Entry, Int>> { -it.second }.thenBy(Search.byUse) { it.first })
+        .sortedWith(compareBy<Pair<Entry, Int>> { -it.second }.thenByDescending { it.first.used ?: 0uL }.thenBy { it.first.title.lowercase() })
         .map { it.first }
 
     fun title(context: Context, target: Target): String {

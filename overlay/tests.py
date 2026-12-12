@@ -4,6 +4,7 @@ import os
 import shutil
 import socket
 import string
+import struct
 import subprocess
 import tempfile
 import threading
@@ -16,7 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QMetaObject, QPoint, QPointF, Qt, QUrl
+from PyQt6.QtCore import QBuffer, QIODevice, QMetaObject, QPoint, QPointF, Qt, QUrl
 from PyQt6.QtGui import QColor, QImage
 from PyQt6.QtDBus import QDBusMessage
 from PyQt6.QtQml import QJSEngine, QQmlApplicationEngine, QQmlEngine, QQmlExpression
@@ -24,11 +25,12 @@ from PyQt6.QtQuick import QQuickItem
 from PyQt6.QtTest import QSignalSpy, QTest
 from PyQt6.QtWidgets import QApplication
 
-from icons import IconStore, site
+from icons import IconStore, declared_icons, drawn, largest, manifest_icons, manifest_url, site
 from overlay import OVERLAY_IDLE_TIMEOUT, OWN_COMMAND, Overlay, installed_command
 from qr_import import read_totp_uri
 from tessera import (
-    EditConflict, TesseraClient, TesseraError, UnlockRequired, normalize_totp, totp_configuration, totp_period,
+    RECENT_SECONDS, EditConflict, TesseraClient, TesseraError, UnlockRequired, normalize_totp, totp_configuration, totp_period,
+    touched,
 )
 from typer import RemoteTyper, keysym_for
 
@@ -70,6 +72,9 @@ class IconTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.store = IconStore(self.directory.name)
+        page = patch.object(IconStore, "_page", return_value=None)
+        page.start()
+        self.addCleanup(page.stop)
 
     def image(self, size):
         image = QImage(size, size, QImage.Format.Format_ARGB32)
@@ -101,15 +106,204 @@ class IconTests(unittest.TestCase):
         with patch.object(IconStore, "_download", return_value=None) as download:
             self.assertEqual(self.store.fetch("www.example.org"), "")
         self.assertEqual(
-            [call.args[0] for call in download.call_args_list][3:],
+            [call.args[0] for call in download.call_args_list][4:],
             ["https://example.org/apple-touch-icon.png", "https://example.org/apple-touch-icon-precomposed.png",
-             "https://example.org/favicon.ico"],
+             "https://example.org/favicon.svg", "https://example.org/favicon.ico"],
         )
         self.assertFalse(self.store.wanted("www.example.org"))
-        missing = Path(self.directory.name) / "www.example.org.none"
+        missing = Path(self.directory.name) / "www.example.org.missing"
         old = time.time() - 8 * 24 * 60 * 60
         os.utime(missing, (old, old))
         self.assertTrue(self.store.wanted("www.example.org"))
+
+    def test_the_icon_a_site_declares_is_tried_first_and_old_misses_are_retried(self):
+        html = '<link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="apple-touch-icon" sizes="180x180" href="https://www.gstatic.com/touch.png">'
+        pages = {"https://gmail.com/": (html, "https://www.google.com/gmail/about/", [])}
+        old_miss = Path(self.directory.name) / "gmail.com.none"
+        old_miss.write_text("")
+        self.assertTrue(self.store.wanted("gmail.com"), "a miss recorded by the old rules does not block the new ones")
+        self.assertFalse(old_miss.exists())
+        with patch.object(IconStore, "_page", side_effect=lambda address: pages.get(address)), \
+                patch.object(IconStore, "_download", side_effect=[None, self.image(180)]) as download:
+            self.assertTrue(self.store.fetch("gmail.com").startswith("file://"))
+        self.assertEqual(
+            [call.args[0] for call in download.call_args_list],
+            ["https://www.gstatic.com/touch.png", "https://www.google.com/favicon.ico"],
+        )
+
+    def test_an_svg_icon_is_drawn_sharp_and_beats_a_tiny_favicon(self):
+        svg = b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#336699"/></svg>'
+
+        class Response:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def read(self, _limit):
+                return svg
+
+        with patch("icons.urllib.request.urlopen", return_value=Response()):
+            image = IconStore._download("https://bank.example.am/favicon.svg")
+        self.assertEqual((image.width(), image.height()), (256, 256))
+        self.assertEqual(image.pixelColor(128, 128).name(), "#336699")
+        sized = drawn(b'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="8" fill="#ff0000"/></svg>')
+        self.assertEqual(sized.pixelColor(128, 128).name(), "#ff0000", "a small declared size still fills the icon")
+        self.assertIsNone(drawn(b"<svg"))
+        with patch.object(IconStore, "_download", side_effect=[self.image(16), image]) as download:
+            self.store.fetch("bank.example.am")
+        self.assertEqual(download.call_count, 2)
+        stored = QImage(QUrl(self.store.cached("bank.example.am")).toLocalFile())
+        self.assertEqual((stored.width(), stored.height()), (128, 128))
+        self.assertEqual(stored.pixelColor(64, 64).name(), "#336699")
+
+    def test_every_site_on_the_way_through_redirects_is_asked_for_an_icon(self):
+        visit = (None, "https://accounts.google.com/v3/signin/identifier", ["mail.google.com", "accounts.google.com"])
+        gmail = "https://mail.google.com/favicon.ico"
+        with patch.object(IconStore, "_page", side_effect=lambda address: visit if address == "https://gmail.com/" else None), \
+                patch.object(IconStore, "_download", side_effect=lambda address: self.image(256) if address == gmail else None) as download:
+            self.assertTrue(self.store.fetch("gmail.com").startswith("file://"))
+        tried = [call.args[0] for call in download.call_args_list]
+        self.assertEqual(tried[-1], gmail, "the search stops at the full size Gmail icon")
+        self.assertEqual(tried[:4], [f"https://gmail.com/{icon}" for icon in ("apple-touch-icon.png", "apple-touch-icon-precomposed.png", "favicon.svg", "favicon.ico")])
+
+    def test_the_largest_picture_inside_an_icon_file_is_used(self):
+        def png(size):
+            buffer = QBuffer()
+            buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+            self.image(size).save(buffer, "PNG")
+            return bytes(buffer.data())
+        pictures = [png(16), png(32)]
+        header = struct.pack("<HHH", 0, 1, len(pictures))
+        offset = 6 + 16 * len(pictures)
+        entries = b""
+        for size, data in zip((16, 32), pictures):
+            entries += struct.pack("<BBBBHHII", size, size, 0, 0, 1, 32, len(data), offset)
+            offset += len(data)
+        image = largest(header + entries + b"".join(pictures))
+        self.assertEqual((image.width(), image.height()), (32, 32))
+
+    def test_a_tiny_favicon_is_used_only_when_nothing_larger_exists(self):
+        with patch.object(IconStore, "_download", side_effect=[self.image(16), None, None, None, None, None, None, None]):
+            icon = self.store.fetch("bank.example.am")
+        self.assertTrue(icon.startswith("file://"), "a 16 pixel favicon beats a letter")
+        with patch.object(IconStore, "_download", side_effect=[self.image(16), self.image(160)]) as download:
+            self.store.fetch("shop.example.am")
+        self.assertEqual(download.call_count, 2, "a full size icon further down wins and ends the search")
+        stored = QImage(QUrl(self.store.cached("shop.example.am")).toLocalFile())
+        self.assertEqual(stored.pixelColor(64, 64).name(), "#336699")
+
+    def test_declared_icons_prefer_large_touch_icons_and_skip_what_cannot_be_used(self):
+        html = """
+            <link rel="stylesheet" href="/style.css">
+            <link rel="icon" href="/favicon.ico" sizes="32x32">
+            <LINK REL="apple-touch-icon" SIZES="120x120" HREF="/touch-120.png">
+            <link href='https://www.gstatic.com/touch-180.png' rel='apple-touch-icon' sizes='180x180'>
+            <link rel="shortcut icon" href=//cdn.example.com/plain.png>
+            <link rel="icon" href="data:image/png;base64,AAAA">
+            <link rel="icon" type="image/svg+xml" href="/logo.svg?v=2">
+            <link rel="icon" href="http://insecure.example.com/i.png">
+        """
+        self.assertEqual(
+            declared_icons(html, "https://www.google.com/gmail/about/"),
+            ["https://www.gstatic.com/touch-180.png", "https://www.google.com/touch-120.png",
+             "https://www.google.com/favicon.ico", "https://cdn.example.com/plain.png",
+             "https://www.google.com/logo.svg?v=2"],
+        )
+        self.assertEqual(declared_icons("<link rel=icon>", "https://example.com/"), [])
+        self.assertIn("https://www.google.com/logo.svg?v=2", declared_icons(html, "https://www.google.com/gmail/about/"))
+
+    def test_pictures_named_in_meta_tags_come_after_link_icons(self):
+        html = """
+            <meta property="og:image" content="https://www.google.com/og.png">
+            <meta itemprop="image" content="/images/branding/googleg/1x/googleg_standard_color_128dp.png">
+            <meta name="msapplication-TileImage" content="/tile.png">
+            <meta name="description" content="/not-a-picture.png">
+            <meta property="og:image" content="data:image/png;base64,AAAA">
+            <link rel="icon" href="/favicon.ico">
+        """
+        self.assertEqual(
+            declared_icons(html, "https://www.google.com/"),
+            ["https://www.google.com/favicon.ico", "https://www.google.com/tile.png",
+             "https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png",
+             "https://www.google.com/og.png"],
+        )
+
+    def test_manifest_icons_come_largest_first_without_monochrome_or_insecure_ones(self):
+        html = '<link rel="stylesheet" href="/a.css"><link rel="manifest" href="/static/app.webmanifest">'
+        manifest = manifest_url(html, "https://mail.example.com/inbox")
+        self.assertEqual(manifest, "https://mail.example.com/static/app.webmanifest")
+        self.assertIsNone(manifest_url('<link rel="icon" href="/i.png">', "https://mail.example.com/"))
+        text = json.dumps({"icons": [
+            {"src": "icon-192.png", "sizes": "192x192"},
+            {"src": "mono-512.png", "sizes": "512x512", "purpose": "monochrome"},
+            {"src": "/icon-512.png", "sizes": "48x48 512x512", "purpose": "any maskable"},
+            {"src": "http://mail.example.com/plain.png", "sizes": "1024x1024"},
+            {"src": "data:image/png;base64,AAAA", "sizes": "256x256"},
+            "broken",
+            {"src": "icon-192.png", "sizes": "192x192"},
+        ]})
+        self.assertEqual(manifest_icons(text, manifest), ["https://mail.example.com/icon-512.png", "https://mail.example.com/static/icon-192.png"])
+        self.assertEqual(manifest_icons("{not json", manifest), [])
+        self.assertEqual(manifest_icons("[]", manifest), [])
+        self.assertEqual(manifest_icons('{"icons": null}', manifest), [])
+
+    def test_icons_the_page_and_its_manifest_name_are_tried_before_fixed_paths(self):
+        page = ('<link rel="manifest" href="/app.webmanifest"><meta itemprop="image" content="/logo-128.png">'
+                '<link rel="icon" href="/favicon.ico">', "https://bank.example.am/", [])
+        listed = json.dumps({"icons": [{"src": "/icon-512.png", "sizes": "512x512"}]})
+        with patch.object(IconStore, "_page", side_effect=lambda address: page if address == "https://bank.example.am/" else None), \
+                patch.object(IconStore, "_text", return_value=listed) as text, \
+                patch.object(IconStore, "_download", return_value=None) as download:
+            self.assertEqual(self.store.fetch("bank.example.am"), "")
+        text.assert_called_once_with("https://bank.example.am/app.webmanifest")
+        tried = [call.args[0] for call in download.call_args_list]
+        self.assertEqual(tried[:4], ["https://bank.example.am/favicon.ico", "https://bank.example.am/logo-128.png",
+                                     "https://bank.example.am/icon-512.png", "https://bank.example.am/apple-touch-icon.png"])
+        self.assertEqual(len(tried), len(set(tried)), "an address is asked for once")
+
+    def test_wide_banners_are_not_taken_for_icons(self):
+        class Response:
+            def __init__(self, data):
+                self.status = 200
+                self.data = data
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def read(self, _limit):
+                return self.data
+
+        def png(width, height):
+            buffer = QBuffer()
+            buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+            picture = QImage(width, height, QImage.Format.Format_ARGB32)
+            picture.fill(QColor("#336699"))
+            picture.save(buffer, "PNG")
+            return bytes(buffer.data())
+
+        for (width, height), usable in (((1200, 630), False), ((630, 1200), False), ((180, 160), True), ((180, 180), True)):
+            with patch("icons.urllib.request.urlopen", return_value=Response(png(width, height))):
+                image = IconStore._download("https://www.google.com/og.png")
+            self.assertEqual(image is not None, usable, f"{width}x{height}")
+
+    def test_a_small_icon_sits_sharp_in_the_middle_and_its_quality_is_kept(self):
+        with patch.object(IconStore, "_download", side_effect=[self.image(32)] + [None] * 7):
+            self.store.fetch("accounts.google.com")
+        stored = QImage(QUrl(self.store.cached("accounts.google.com")).toLocalFile())
+        self.assertEqual(stored.pixelColor(64, 64).name(), "#336699")
+        self.assertEqual(stored.pixelColor(20, 64).name(), "#ffffff", "a 32 pixel icon is not stretched over the whole tile")
+        self.assertEqual(self.store.sharpness("accounts.google.com"), 32)
+        with patch.object(IconStore, "_download", return_value=self.image(256)):
+            self.store.fetch("gmail.com")
+        self.assertEqual(self.store.sharpness("gmail.com"), 256)
+        self.assertEqual(self.store.sharpness("unknown.example"), 0)
 
     def test_unwritable_cache_is_not_an_error(self):
         blocker = Path(self.directory.name) / "file"
@@ -137,6 +331,7 @@ class IconTests(unittest.TestCase):
         app = QApplication.instance() or QApplication([])
         store = SimpleNamespace(
             cached=lambda host: "file:///icons/a.png" if host == "a.example.com" else "",
+            sharpness=lambda host: {"a.example.com": 128, "b.example.com": 64}.get(host, 0),
             wanted=lambda host: host == "b.example.com",
             fetch=Mock(return_value="file:///icons/b.png"),
         )
@@ -147,7 +342,7 @@ class IconTests(unittest.TestCase):
             icons=store, fetching_icons=False, iconReady=SimpleNamespace(emit=Mock()), refresh_again=False,
         )
         fake.fetch_icons = lambda hosts: Overlay.fetch_icons(fake, hosts)
-        entries = [{"url": "https://a.example.com"}, {"url": "https://b.example.com/x"}, {"url": ""}]
+        entries = [{"urls": "androidapp://com.example.a\nhttps://a.example.com"}, {"urls": "https://b.example.com/x"}, {"urls": ""}]
         with patch("overlay.threading.Thread") as thread:
             Overlay._entries_loaded(fake, 1, entries)
             thread.call_args.kwargs["target"]()
@@ -155,7 +350,8 @@ class IconTests(unittest.TestCase):
         self.assertEqual([(entry["site"], entry["icon"]) for entry in shown],
                          [("a.example.com", "file:///icons/a.png"), ("b.example.com", ""), ("", "")])
         store.fetch.assert_called_once_with("b.example.com")
-        fake.iconReady.emit.assert_called_once_with("b.example.com", "file:///icons/b.png")
+        fake.iconReady.emit.assert_called_once_with("b.example.com", "file:///icons/b.png", 64)
+        self.assertEqual([entry["sites"] for entry in shown], ["a.example.com", "b.example.com", ""])
         self.assertFalse(fake.fetching_icons)
 
 
@@ -282,15 +478,17 @@ class TesseraClientTests(unittest.TestCase):
     def item(self, path):
         return self.request({"op": "unlock", "password": MASTER}, {"op": "item", "id": path})["ok"]
 
-    def test_used_entries_are_remembered_by_the_vault_and_come_back_as_recent(self):
-        self.add("Mail")
-        bank = self.add("Bank")
-        self.assertEqual({entry["title"]: entry["recent"] for entry in self.client.entries()}, {"Bank": 0, "Mail": 0})
-        before = time.time()
-        self.client.mark_used(bank)
+    def test_new_and_used_entries_come_back_as_recent(self):
+        mail = self.add("Mail")
+        time.sleep(0.01)
+        self.add("Bank")
         recent = {entry["title"]: entry["recent"] for entry in self.client.entries()}
-        self.assertEqual(recent["Mail"], 0)
-        self.assertGreaterEqual(recent["Bank"], before - 1)
+        self.assertGreater(recent["Bank"], recent["Mail"], "the newest entry is the most recent one")
+        self.assertGreater(recent["Mail"], 0)
+        time.sleep(0.01)
+        self.client.mark_used(mail)
+        recent = {entry["title"]: entry["recent"] for entry in self.client.entries()}
+        self.assertGreater(recent["Mail"], recent["Bank"], "using an entry lifts it above a newer one")
 
     def test_unlock_needs_the_right_password_and_a_running_daemon(self):
         with self.assertRaisesRegex(TesseraError, "wrong password"):
@@ -626,6 +824,13 @@ class TargetMetadataTests(unittest.TestCase):
 
 
 class OverlayLogicTests(unittest.TestCase):
+    def test_entries_untouched_for_a_month_are_not_recent(self):
+        now = time.time()
+        fresh = {"used": int((now - 60) * 1000), "modified": 0}
+        old = {"used": int((now - RECENT_SECONDS - 60) * 1000), "modified": int((now - RECENT_SECONDS - 120) * 1000)}
+        self.assertGreater(touched(fresh, now), 0)
+        self.assertEqual(touched(old, now), 0)
+
     def service_dirs(self, *commands):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
@@ -1242,6 +1447,13 @@ class OverlayTests(unittest.TestCase):
         values = {"username": entry.get("username", ""), "urls": entry.get("url", ""), "password": password, "totp": totp, "notes": ""}
         self.root.setEditorValues(entry["path"], values, "snapshot " + entry["path"])
 
+    def descendants(self, item):
+        stack = [item]
+        while stack:
+            current = stack.pop()
+            yield current
+            stack.extend(current.childItems())
+
     def find_item(self, name):
         stack = [self.root.contentItem()]
         while stack:
@@ -1385,6 +1597,29 @@ class OverlayTests(unittest.TestCase):
         QTest.qWait(20)
         self.root.choose("password", "type")
         self.assertEqual(self.selected_values, [("/Work/GitLab", "password", "type")])
+
+    def test_enter_and_a_click_open_the_entry_instead_of_typing_its_password(self):
+        self.root.openOverlay("gitlab.com")
+        QTest.qWait(20)
+        QTest.keyClick(self.root, Qt.Key.Key_Return)
+        self.assertEqual(self.root.property("view"), "details")
+        self.assertEqual(self.selected_values, [], "Enter types nothing")
+        self.root.detailsAction()
+        self.root.openOverlay("")
+        QTest.qWait(20)
+        entry_list = self.root.findChild(QQuickItem, "entryList")
+        self.click(entry_list.itemAtIndex(1))
+        self.assertEqual(self.root.property("view"), "details")
+        self.assertEqual(self.selected_values, [], "a click types nothing")
+        self.root.detailsAction()
+        QTest.keyClick(self.root, Qt.Key.Key_2, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(len(self.selected_values), 1, "the password still has its own key")
+
+    def test_the_generated_passwords_have_their_own_button(self):
+        self.root.openOverlay("")
+        QTest.qWait(20)
+        self.click(self.item("generatedButton"))
+        self.assertEqual(self.root.property("view"), "generated")
 
     def test_fuzzy_search_and_copy_action(self):
         self.root.openOverlay("gh")
@@ -2253,7 +2488,7 @@ class OverlayTests(unittest.TestCase):
         self.root.openOverlay("github")
         QTest.qWait(20)
         self.root.showDetails()
-        self.root.setWebsiteIcon("github.com", QUrl.fromLocalFile(str(path)).toString())
+        self.root.setWebsiteIcon("github.com", QUrl.fromLocalFile(str(path)).toString(), 64)
         QTest.qWait(200)
         details_icon = self.root.findChild(QQuickItem, "detailsIcon")
         self.assertTrue(details_icon.property("hasImage"))
@@ -2262,6 +2497,11 @@ class OverlayTests(unittest.TestCase):
         avatar = entry_list.itemAtIndex(0).findChild(QQuickItem, "entryIcon")
         self.assertTrue(avatar.property("hasImage"))
         self.assertFalse(entry_list.itemAtIndex(0).findChild(QQuickItem, "entryIconLetter").property("visible"))
+        mail = dict(self.entries[0], path="/Mail", title="Mail", site="accounts.google.com", sites="accounts.google.com\ngmail.com", icon="file:///g.png", iconQuality=32)
+        self.root.setEntries([mail], ["Personal", "Work"])
+        self.root.setWebsiteIcon("gmail.com", "file:///gmail.png", 256)
+        self.root.setWebsiteIcon("accounts.google.com", "file:///blurry.png", 16)
+        self.assertEqual(self.root.property("allEntries").toVariant()[0]["icon"], "file:///gmail.png", "the sharper icon of another address of the entry wins")
 
     def test_notes_and_cards_show_their_kind_and_enter_opens_details(self):
         note, card = self.kind_entries()
@@ -2463,12 +2703,15 @@ class OverlayTests(unittest.TestCase):
         self.root.setFreshPassword("abcdef-ghijkl-mnopq1")
         now = time.time() * 1000
         self.root.setGeneratedPasswords([
-            {"id": "kept-1", "password": "kept-secret-1", "place": "Bank", "created": now - 3 * 3600_000},
+            {"id": "kept-1", "password": "kept-secret-1", "place": "Bank", "created": now - 3 * 3600_000, "username": "me@bank"},
             {"id": "kept-2", "password": "kept-secret-2", "place": "", "created": now - 30_000},
         ])
         QTest.qWait(60)
         self.assertEqual(self.root.findChild(QQuickItem, "freshPasswordText").property("text"), "abcdef-ghijkl-mnopq1")
         self.assertEqual(self.root.findChild(QQuickItem, "keptList").property("count"), 2)
+        kept = self.root.findChild(QQuickItem, "keptList").itemAtIndex(0)
+        labels = [child.property("text") for child in self.descendants(kept) if child.property("text")]
+        self.assertTrue(any("Bank" in label and "me@bank" in label for label in labels), labels)
 
         QTest.keyClick(self.root, Qt.Key.Key_Return)
         QTest.keyClick(self.root, Qt.Key.Key_R, Qt.KeyboardModifier.ControlModifier)

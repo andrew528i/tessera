@@ -39,6 +39,7 @@ import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.GeneratedPassword
+import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Avatar
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
@@ -48,15 +49,14 @@ import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 fun GeneratedScreen(onBack: () -> Unit, onSave: (GeneratedPassword) -> Unit, onMessage: (String) -> Unit, onUndoable: (String, suspend () -> Unit) -> Unit) {
     val context = LocalContext.current
-    val generated = TesseraApplication.of(context).generated
-    val items by generated.items.collectAsStateWithLifecycle()
+    val app = TesseraApplication.of(context)
+    val items by app.generated.items.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { generated.load() } }
+    LaunchedEffect(Unit) { runCatching { app.vault.reload() }.onFailure { onMessage(describe(it)) } }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -64,7 +64,7 @@ fun GeneratedScreen(onBack: () -> Unit, onSave: (GeneratedPassword) -> Unit, onM
             Text("Generated passwords", style = MaterialTheme.typography.titleLarge, color = Palette.text)
         }
         Text(
-            "Passwords Tessera created while you filled a form. They stay on this phone, encrypted, for 6 months or until you save them as a login.",
+            "Passwords Tessera made here or on your other devices. They sync encrypted with the vault and stay for 6 months or until a login takes them.",
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.muted,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -91,10 +91,13 @@ fun GeneratedScreen(onBack: () -> Unit, onSave: (GeneratedPassword) -> Unit, onM
                     onSave = { onSave(item) },
                     onDelete = {
                         scope.launch(Dispatchers.Main.immediate) {
-                            withContext(Dispatchers.IO) { generated.remove(item.id) }
-                            onUndoable("Password for ${Matcher.title(context, Target(item.domain, item.packageName))} deleted") {
-                                withContext(Dispatchers.IO) { generated.restore(item) }
-                            }
+                            runCatching { app.vault.forgetGenerated(item.id) }
+                                .onSuccess {
+                                    onUndoable("Password for ${placeOf(context, item)} deleted") {
+                                        app.vault.keepGenerated(item.password, item.domain, item.packageName, item.username)
+                                    }
+                                }
+                                .onFailure { onMessage(describe(it)) }
                         }
                     },
                 )
@@ -106,13 +109,12 @@ fun GeneratedScreen(onBack: () -> Unit, onSave: (GeneratedPassword) -> Unit, onM
 @Composable
 private fun GeneratedRow(item: GeneratedPassword, onCopy: () -> Unit, onSave: () -> Unit, onDelete: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
-    val target = Target(item.domain, item.packageName)
-    val title = Matcher.title(LocalContext.current, target)
-    val place = item.domain ?: item.packageName ?: "Unknown app"
+    val title = placeOf(LocalContext.current, item)
+    val place = item.domain ?: item.packageName ?: "Made on a computer".takeIf { item.place != null } ?: "Unknown app"
     Panel(Modifier.testTag("generated:$title")) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(title, size = 38.dp, website = item.domain)
+                Avatar(title, size = 38.dp, websites = listOfNotNull(item.domain))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -145,3 +147,6 @@ private fun GeneratedRow(item: GeneratedPassword, onCopy: () -> Unit, onSave: ()
         }
     }
 }
+
+private fun placeOf(context: android.content.Context, item: GeneratedPassword): String =
+    if (item.domain == null && item.packageName == null && item.place != null) item.place else Matcher.title(context, Target(item.domain, item.packageName))

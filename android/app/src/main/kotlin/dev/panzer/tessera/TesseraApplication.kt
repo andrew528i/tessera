@@ -53,7 +53,7 @@ class TesseraApplication : Application() {
         settings = Settings(this)
         index = AutofillIndex(this)
         generated = GeneratedPasswords(this)
-        vault = Vault(this, settings, index)
+        vault = Vault(this, settings, index, generated)
         biometric = Biometric(this)
         background = Background(this, settings, vault)
         background.start(scope)

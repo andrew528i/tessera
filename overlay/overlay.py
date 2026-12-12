@@ -62,7 +62,7 @@ class Overlay(QObject):
     unlockRequired = pyqtSignal()
     progress = pyqtSignal(str)
     failed = pyqtSignal(str)
-    iconReady = pyqtSignal(str, str)
+    iconReady = pyqtSignal(str, str, int)
     codesLoaded = pyqtSignal(int, list)
     generatedLoaded = pyqtSignal(int, list)
     freshPasswordReady = pyqtSignal(int, str)
@@ -427,11 +427,17 @@ class Overlay(QObject):
         self.entries_shown = True
         self.root.setProperty("unlockVisible", False)
         print(f"Tessera returned {len(entries)} entries", file=sys.stderr)
+        wanted = set()
         for entry in entries:
-            entry["site"] = site(entry["url"])
+            sites = list(dict.fromkeys(filter(None, map(site, entry["urls"].splitlines()))))
+            best = max(sites, key=self.icons.sharpness, default="")
+            entry["sites"] = "\n".join(sites)
+            entry["site"] = best if self.icons.cached(best) else (sites[0] if sites else "")
             entry["icon"] = self.icons.cached(entry["site"])
+            entry["iconQuality"] = self.icons.sharpness(entry["site"])
+            wanted.update(sites)
         self.root.setEntries(entries, sorted(self.client.groups))
-        self.fetch_icons({entry["site"] for entry in entries})
+        self.fetch_icons(wanted)
         if self._reload_error:
             message = self._reload_error
             self._reload_error = ""
@@ -553,7 +559,7 @@ class Overlay(QObject):
                 for host in missing:
                     icon = self.icons.fetch(host)
                     if icon:
-                        self.iconReady.emit(host, icon)
+                        self.iconReady.emit(host, icon, self.icons.sharpness(host))
             finally:
                 self.fetching_icons = False
 

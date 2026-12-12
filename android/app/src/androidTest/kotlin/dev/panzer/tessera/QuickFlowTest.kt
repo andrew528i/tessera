@@ -78,6 +78,8 @@ class QuickFlowTest {
         try {
             shell("cmd statusbar click-tile $tile")
             find(By.clazz("android.widget.EditText").pkg(app.packageName), "the search field").text = title
+            find(By.text(title).clazz("android.widget.TextView"), "the entry")
+            device.waitForIdle()
             find(By.text(title).clazz("android.widget.TextView"), "the entry").click()
             find(By.desc("Copy Username"), "the username copy button")
             clearClipboard()

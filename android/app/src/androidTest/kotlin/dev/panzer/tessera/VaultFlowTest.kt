@@ -159,7 +159,8 @@ class VaultFlowTest {
         waitGone("device:${hub.name}")
         waitFor("trashList")
 
-        val kept = app.generated.add("Kept-for-later-42", "kept.vaultflow.test", null)
+        val keptId = runBlocking { app.vault.keepGenerated("Kept-for-later-42", "kept.vaultflow.test", null, null) }
+        val kept = app.generated.find(keptId) ?: error("the generated password is not in the history")
         val keptTitle = Matcher.title(Target(kept.domain, kept.packageName))
         compose.onNodeWithTag("generatedList").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitFor("saveGenerated:$keptTitle")

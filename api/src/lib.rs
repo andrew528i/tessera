@@ -177,6 +177,8 @@ pub struct GeneratedView {
     pub password: Secret,
     pub place: Option<String>,
     pub created: u64,
+    #[serde(default)]
+    pub username: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

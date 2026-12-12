@@ -102,5 +102,5 @@ pub fn has_group(groups: &[Group], id: Id) -> bool {
 }
 
 pub fn is_entry(kind: Kind) -> bool {
-    !matches!(kind, Kind::Group | Kind::Usage)
+    kind != Kind::Group && !kind.is_record()
 }

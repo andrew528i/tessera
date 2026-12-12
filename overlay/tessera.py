@@ -4,6 +4,7 @@ import json
 import os
 import socket
 import threading
+import time
 from urllib.parse import parse_qs, parse_qsl, quote, unquote, urlencode, urlsplit
 
 
@@ -101,6 +102,14 @@ class EditConflict(TesseraError):
 SOCKET = os.environ.get("TESSERA_SOCKET", "/run/tessera/tessera.sock")
 UNLOCK_TIMEOUT = 300
 REQUEST_TIMEOUT = 120
+RECENT_SECONDS = 30 * 24 * 60 * 60
+
+
+def touched(entry, now):
+    last = max(entry.get("used") or 0, entry.get("modified") or 0) / 1000
+    return last if now - last < RECENT_SECONDS else 0
+
+
 KIND_FIELDS = {
     "login": ("username", "password", "urls"),
     "note": (),
@@ -270,7 +279,7 @@ class TesseraClient:
             "totpPeriod": entry.get("totp_period") or 30,
             "totpDigits": 6,
             "totpAlgorithm": "SHA1",
-            "recent": (entry.get("used") or 0) / 1000,
+            "recent": touched(entry, time.time()),
         }
 
     def entries(self):
@@ -434,7 +443,13 @@ class TesseraClient:
     def generated(self):
         with self.lock:
             return [
-                {"id": kept["id"], "password": kept["password"], "place": kept.get("place") or "", "created": kept["created"]}
+                {
+                    "id": kept["id"],
+                    "password": kept["password"],
+                    "place": kept.get("place") or "",
+                    "username": kept.get("username") or "",
+                    "created": kept["created"],
+                }
                 for kept in self._call({"op": "generated"})
             ]
 

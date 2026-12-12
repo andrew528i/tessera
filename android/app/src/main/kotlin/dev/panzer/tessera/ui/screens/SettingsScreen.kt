@@ -132,7 +132,6 @@ fun SettingsScreen(
                             subtitle = listOfNotNull(
                                 when {
                                     sync.running -> "Syncing…"
-                                    sync.offline -> "Offline: none of your other devices is on this network"
                                     sync.error != null -> sync.error
                                     else -> null
                                 },
@@ -141,7 +140,7 @@ fun SettingsScreen(
                             onClick = {
                                 if (sync.running) return@SettingRow
                                 scope.launch(Dispatchers.Main.immediate) {
-                                    runCatching { vault.syncNow() }
+                                    runCatching { vault.syncNow(manual = true) }
                                         .onSuccess { onMessage("Synced with ${it.peers} ${if (it.peers == 1u) "device" else "devices"}: ${it.received} received, ${it.sent} sent") }
                                         .onFailure { onMessage(describe(it)) }
                                 }
@@ -554,7 +553,7 @@ fun TrashScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
             trashed.orEmpty().forEach { entry ->
                 Panel {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(entry.title, size = 36.dp, website = entry.urls.firstOrNull())
+                        Avatar(entry.title, size = 36.dp, websites = entry.urls)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(entry.title, color = Palette.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             entry.trashed?.let {

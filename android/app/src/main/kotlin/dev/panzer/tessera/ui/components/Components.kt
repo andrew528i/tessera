@@ -75,16 +75,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
 import uniffi.tessera.Entry
 
 @Composable
-fun Avatar(title: String, size: Dp = 42.dp, website: String? = null) {
+fun Avatar(title: String, size: Dp = 42.dp, websites: List<String> = emptyList()) {
     val context = LocalContext.current
-    val icon by produceState<ImageBitmap?>(null, website) {
-        value = website?.let { WebsiteIcons.load(context, it) }
+    val icon by produceState<ImageBitmap?>(null, websites) {
+        websites.mapNotNull(Search::site).distinct().forEach { site ->
+            val found = WebsiteIcons.load(context, site) ?: return@forEach
+            if (found.width > (value?.width ?: 0)) value = found
+        }
     }
     val shape = RoundedCornerShape(size * 0.28f)
     val base = Modifier.size(size).clip(shape)
@@ -94,7 +98,11 @@ fun Avatar(title: String, size: Dp = 42.dp, website: String? = null) {
     ) {
         val bitmap = icon
         if (bitmap != null) {
-            Image(bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (bitmap.width >= SHARP_ICON) {
+                Image(bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Image(bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(SMALL_ICON_SHARE), contentScale = ContentScale.Fit)
+            }
         } else {
             Text(
                 text = title.trim().firstOrNull()?.uppercase() ?: "?",
@@ -105,6 +113,9 @@ fun Avatar(title: String, size: Dp = 42.dp, website: String? = null) {
         }
     }
 }
+
+private const val SHARP_ICON = 64
+private const val SMALL_ICON_SHARE = 0.6f
 
 @Composable
 fun Mark(size: Dp) {
@@ -398,7 +409,7 @@ fun EntryChoice(entry: Entry, tag: String, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(entry.title, size = 38.dp, website = entry.urls.firstOrNull())
+        Avatar(entry.title, size = 38.dp, websites = entry.urls)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(entry.title, color = Palette.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -9,9 +9,17 @@ sealed interface GroupFilter {
 }
 
 object Search {
-    val byUse: Comparator<Entry> = compareByDescending<Entry> { it.used ?: 0uL }.thenBy { it.title.lowercase() }
+    const val RECENT_MILLIS = 30L * 24 * 60 * 60 * 1000
 
-    fun filter(entries: List<Entry>, query: String, group: GroupFilter): List<Entry> {
+    fun touched(entry: Entry, now: Long): Long {
+        val last = maxOf(entry.used ?: 0uL, entry.modified).toLong()
+        return if (now - last < RECENT_MILLIS) last else 0
+    }
+
+    fun byUse(now: Long = System.currentTimeMillis()): Comparator<Entry> =
+        compareByDescending<Entry> { touched(it, now) }.thenBy { it.title.lowercase() }
+
+    fun filter(entries: List<Entry>, query: String, group: GroupFilter, now: Long = System.currentTimeMillis()): List<Entry> {
         val inGroup = entries.filter {
             when (group) {
                 GroupFilter.All -> true
@@ -20,10 +28,10 @@ object Search {
             }
         }
         val needle = query.trim().lowercase()
-        if (needle.isEmpty()) return inGroup.sortedWith(byUse)
+        if (needle.isEmpty()) return inGroup.sortedWith(byUse(now))
         return inGroup
             .mapNotNull { entry -> score(entry, needle)?.let { entry to it } }
-            .sortedWith(compareBy<Pair<Entry, Int>> { -it.second }.thenBy(byUse) { it.first })
+            .sortedWith(compareBy<Pair<Entry, Int>> { -it.second }.thenBy(byUse(now)) { it.first })
             .map { it.first }
     }
 

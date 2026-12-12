@@ -17,6 +17,7 @@ use tessera_api::{
 };
 use tessera_core::clock::now_millis;
 use tessera_core::crypto::KdfParams;
+use tessera_core::generated::Origin;
 use tessera_core::generator::{self, Style as GeneratorStyle};
 use tessera_core::item::field;
 use tessera_core::totp::Totp;
@@ -291,11 +292,19 @@ impl Session {
                 let kept: Vec<GeneratedView> = vault
                     .generated(now_millis())?
                     .into_iter()
-                    .map(|kept| GeneratedView { id: kept.id, password: kept.password.clone(), place: kept.place.clone(), created: kept.created })
+                    .map(|kept| GeneratedView {
+                        id: kept.id,
+                        password: kept.password.clone(),
+                        place: kept.origin.place.clone().or_else(|| kept.origin.domain.clone()).or_else(|| kept.origin.package.clone()),
+                        created: kept.created,
+                        username: kept.origin.username.clone(),
+                    })
                     .collect();
                 ok(kept)
             }
-            Request::KeepGenerated { password, place } => ok(Created { id: vault.keep_generated(&password, place.as_deref(), now_millis())? }),
+            Request::KeepGenerated { password, place } => {
+                ok(Created { id: vault.keep_generated(&password, &Origin { place, ..Origin::default() }, now_millis())? })
+            }
             Request::ForgetGenerated { id } => {
                 vault.forget_generated(id)?;
                 done()

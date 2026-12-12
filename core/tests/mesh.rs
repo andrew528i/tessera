@@ -8,6 +8,7 @@ use tessera_core::item::field;
 use tessera_core::members::{Claim, DeviceKind};
 use tessera_core::protocol::{Blob, Hello, Page, Welcome};
 use tessera_core::sync::{self, Applied, Remote, Replica, Report};
+use tessera_core::generated::Origin;
 use tessera_core::vault::SILENT_MILLIS;
 use tessera_core::{Change, Error, Header, Item, Kind, Result, Vault};
 
@@ -232,6 +233,25 @@ fn using_an_entry_on_one_device_lifts_it_on_the_others_without_touching_the_entr
     sync(&mut phone, &mut desk);
     phone.unlock(b"brand new").unwrap();
     assert!(phone.vault().used().unwrap().contains_key(&bank));
+}
+
+#[test]
+fn a_password_generated_on_one_device_can_be_found_on_the_others_until_a_login_takes_it() {
+    let mut desk = Device::founder("desk");
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock(PASSWORD).unwrap();
+    let now = tessera_core::clock::now_millis();
+    let origin = Origin { domain: Some("shop.example.com".into()), ..Origin::default() };
+    phone.vault().keep_generated("made-on-the-phone", &origin, now).unwrap();
+    sync(&mut phone, &mut desk);
+    let kept = desk.vault().generated(now).unwrap();
+    assert_eq!(kept.iter().map(|kept| kept.password.as_str()).collect::<Vec<_>>(), ["made-on-the-phone"]);
+    assert_eq!(kept[0].origin.domain.as_deref(), Some("shop.example.com"));
+    assert!(desk.vault().entries().unwrap().is_empty());
+
+    desk.vault().create_item(Kind::Login, &[Change::set(field::TITLE, "Shop"), Change::secret(field::PASSWORD, "made-on-the-phone")]).unwrap();
+    sync(&mut phone, &mut desk);
+    assert!(phone.vault().generated(now).unwrap().is_empty(), "a login that took the password clears it everywhere");
 }
 
 #[test]

@@ -195,7 +195,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(current.entry.title, size = 64.dp, website = current.entry.urls.firstOrNull())
+                Avatar(current.entry.title, size = 64.dp, websites = current.entry.urls)
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text(current.entry.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.headlineMedium, color = Palette.text, modifier = Modifier.testTag("title"))

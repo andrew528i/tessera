@@ -209,7 +209,7 @@ impl Vault {
 
     pub fn items(&mut self) -> Result<impl Iterator<Item = &Item>> {
         self.refresh()?;
-        Ok(self.cache.values().filter(|item| !item.is_purged() && item.kind != Kind::Usage))
+        Ok(self.cache.values().filter(|item| !item.is_purged() && !item.kind.is_record()))
     }
 
     pub fn entries(&mut self) -> Result<Vec<&Item>> {
@@ -229,7 +229,7 @@ impl Vault {
 
     pub fn item(&mut self, id: Id) -> Result<&Item> {
         self.refresh()?;
-        self.cache.get(&id).filter(|item| !item.is_purged() && item.kind != Kind::Usage).ok_or(Error::NotFound)
+        self.cache.get(&id).filter(|item| !item.is_purged() && !item.kind.is_record()).ok_or(Error::NotFound)
     }
 
     pub fn mark_used(&mut self, id: Id) -> Result<()> {
@@ -283,6 +283,11 @@ impl Vault {
             }
             Ok(silent.len())
         })
+    }
+
+    pub(crate) fn records(&mut self, kind: Kind) -> Result<Vec<Item>> {
+        self.refresh()?;
+        Ok(self.cache.values().filter(|item| item.kind == kind && !item.is_purged()).cloned().collect())
     }
 
     pub fn used(&mut self) -> Result<BTreeMap<Id, u64>> {
@@ -553,6 +558,8 @@ impl Vault {
         self.reclaim()?;
         self.purge_expired(now_millis())?;
         self.forget_silent_usage(now_millis())?;
+        self.adopt_local_generated()?;
+        self.forget_old_generated(now_millis())?;
         self.merge_duplicate_groups()
     }
 
@@ -831,7 +838,7 @@ impl Batch<'_> {
 
     fn entry(&self, id: Id) -> Result<Item> {
         let item = self.load(id)?;
-        if matches!(item.kind, Kind::Group | Kind::Usage) {
+        if item.kind == Kind::Group || item.kind.is_record() {
             return Err(Error::NotFound);
         }
         Ok(item)
@@ -883,7 +890,7 @@ impl Batch<'_> {
 }
 
 fn is_entry(item: &Item) -> bool {
-    !matches!(item.kind, Kind::Group | Kind::Usage) && !item.is_purged() && item.trashed_at().is_none()
+    item.kind != Kind::Group && !item.kind.is_record() && !item.is_purged() && item.trashed_at().is_none()
 }
 
 fn usage_id(device: Id) -> Result<Id> {

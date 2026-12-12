@@ -67,9 +67,17 @@ struct View {
     sms: Option<SmsCode>,
 }
 
+const RECENT_MILLIS: u64 = 30 * 24 * 60 * 60 * 1000;
+
+fn touched(entry: &Entry, now: u64) -> u64 {
+    let last = entry.used.unwrap_or(0).max(entry.modified);
+    if now.saturating_sub(last) < RECENT_MILLIS { last } else { 0 }
+}
+
 impl View {
     fn load(&mut self, mut entries: Vec<Entry>, groups: Vec<GroupView>) {
-        entries.sort_by_cached_key(|entry| (std::cmp::Reverse(entry.used), entry.title.to_lowercase()));
+        let now = tessera_core::clock::now_millis();
+        entries.sort_by_cached_key(|entry| (std::cmp::Reverse(touched(entry, now)), entry.title.to_lowercase()));
         self.entries = entries;
         self.groups = groups;
         self.tab = self.tab.min(self.tabs().len() - 1);
@@ -653,14 +661,19 @@ mod tests {
     }
 
     #[test]
-    fn recently_used_entries_come_first_and_the_rest_stay_alphabetical() {
+    fn recently_used_or_new_entries_come_first_and_the_rest_stay_alphabetical() {
+        let now = tessera_core::clock::now_millis();
         let mut view = View::default();
         let mut git = entry(2, "Git", None);
-        git.used = Some(10);
+        git.used = Some(now - 20_000);
         let mut mail = entry(3, "mail", None);
-        mail.used = Some(20);
-        view.load(vec![entry(1, "Bank", None), git, entry(4, "Alpha", None), mail], Vec::new());
-        assert_eq!(titles(&view), ["mail", "Git", "Alpha", "Bank"]);
+        mail.used = Some(now - 10_000);
+        let mut fresh = entry(5, "Zeta", None);
+        fresh.modified = now - 15_000;
+        let mut forgotten = entry(6, "Beta", None);
+        forgotten.used = Some(now - RECENT_MILLIS - 1);
+        view.load(vec![entry(1, "Bank", None), git, entry(4, "Alpha", None), mail, fresh, forgotten], Vec::new());
+        assert_eq!(titles(&view), ["mail", "Zeta", "Git", "Alpha", "Bank", "Beta"]);
         view.query = "git".into();
         assert_eq!(titles(&view), ["Git"]);
     }

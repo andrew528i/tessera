@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use serde::Deserialize;
 use tessera_core::clock::{Stamp, now_millis};
 use tessera_core::crypto::KdfParams;
+use tessera_core::generated::Origin;
 use tessera_core::generator::{self, Style as GeneratorStyle};
 use tessera_core::item::{Value, field};
 use tessera_core::totp::Totp;
@@ -78,7 +79,7 @@ impl Kind {
             CoreKind::Note => Some(Self::Note),
             CoreKind::Card => Some(Self::Card),
             CoreKind::Ssh => Some(Self::Ssh),
-            CoreKind::Group | CoreKind::Usage => None,
+            CoreKind::Group | CoreKind::Usage | CoreKind::Generated => None,
         }
     }
 }
@@ -168,6 +169,17 @@ pub struct SyncResult {
     pub peers: u32,
     pub reached: Vec<String>,
     pub failures: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct GeneratedInfo {
+    pub id: String,
+    pub password: String,
+    pub place: Option<String>,
+    pub domain: Option<String>,
+    pub package_name: Option<String>,
+    pub username: Option<String>,
+    pub created: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -482,6 +494,46 @@ impl Tessera {
             let used = vault.used()?;
             Ok(vault.entries()?.into_iter().filter_map(|item| entry(item, &groups, &used)).collect())
         })
+    }
+
+    pub fn generated(&self) -> Outcome<Vec<GeneratedInfo>> {
+        self.with(|vault| {
+            Ok(vault
+                .generated(now_millis())?
+                .into_iter()
+                .map(|kept| GeneratedInfo {
+                    id: kept.id.to_string(),
+                    password: kept.password.to_string(),
+                    place: kept.origin.place.clone(),
+                    domain: kept.origin.domain.clone(),
+                    package_name: kept.origin.package.clone(),
+                    username: kept.origin.username.clone(),
+                    created: kept.created,
+                })
+                .collect())
+        })
+    }
+
+    pub fn keep_generated(
+        &self,
+        password: String,
+        domain: Option<String>,
+        package_name: Option<String>,
+        username: Option<String>,
+        created: Option<u64>,
+    ) -> Outcome<String> {
+        let origin = Origin { place: None, domain, package: package_name, username };
+        self.with(|vault| Ok(vault.keep_generated(&password, &origin, created.unwrap_or_else(now_millis))?.to_string()))
+    }
+
+    pub fn name_generated(&self, id: String, username: String) -> Outcome<()> {
+        let target = self::id(&id)?;
+        self.with(|vault| Ok(vault.name_generated(target, &username)?))
+    }
+
+    pub fn forget_generated(&self, id: String) -> Outcome<()> {
+        let target = self::id(&id)?;
+        self.with(|vault| Ok(vault.forget_generated(target)?))
     }
 
     pub fn mark_used(&self, id: String) -> Outcome<()> {

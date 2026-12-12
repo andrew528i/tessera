@@ -215,6 +215,7 @@ ColumnLayout {
             required property string id
             required property string password
             required property string place
+            required property string username
             required property double created
             readonly property bool selected: generated.currentIndex === index + 1
             readonly property bool deleting: generated.deleteId === id
@@ -262,7 +263,7 @@ ColumnLayout {
 
                     Label {
                         Layout.fillWidth: true
-                        text: keptRow.deleting ? "Enter or Delete forgets it, Esc keeps it" : keptRow.place || "Unknown window"
+                        text: keptRow.deleting ? "Enter or Delete forgets it, Esc keeps it" : (keptRow.place || "Unknown window") + (keptRow.username ? "  ·  " + keptRow.username : "")
                         color: keptRow.deleting ? generated.dangerColor : theme.windowText
                         font.pixelSize: 13
                         font.weight: Font.DemiBold

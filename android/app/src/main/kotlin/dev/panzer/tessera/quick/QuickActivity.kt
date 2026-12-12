@@ -159,7 +159,7 @@ class QuickActivity : SheetActivity() {
                 copied = null
                 chosen = null
             }, tag = "quickBack")
-            Avatar(details.entry.title, size = 38.dp, website = details.entry.urls.firstOrNull())
+            Avatar(details.entry.title, size = 38.dp, websites = details.entry.urls)
             Spacer(Modifier.width(12.dp))
             Text(details.entry.title, style = MaterialTheme.typography.titleLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             IconAction(Icons.AutoMirrored.Rounded.OpenInNew, "Open in Tessera", {

@@ -76,7 +76,10 @@ class TesseraAutofillService : AutofillService() {
         }
         form.username?.let { name ->
             RecentLogins.remember(form.target, name)
-            scope.launch(Dispatchers.IO) { TesseraApplication.of(this@TesseraAutofillService).generated.noteUsername(form.target.domain, form.target.packageName, name) }
+            scope.launch {
+                runCatching { TesseraApplication.of(this@TesseraAutofillService).vault.noteGeneratedUsername(form.target.domain, form.target.packageName, name) }
+                    .onFailure { Diagnostics.log("autofill", "could not note the login of a generated password", it) }
+            }
         }
         val job = scope.launch {
             val response = try {
@@ -181,11 +184,13 @@ class TesseraAutofillService : AutofillService() {
         if (password != null && !(form.usernames.isEmpty() && form.numeric)) {
             val logins = form.usernames.ifEmpty { if (form.signup) form.hidden + earlier else emptyList() }
             val optional = (logins + form.passwords.filter { it != password }).distinct()
-            val save = SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_USERNAME or SaveInfo.SAVE_DATA_TYPE_PASSWORD, arrayOf(password))
+            val types = if (logins.isEmpty()) SaveInfo.SAVE_DATA_TYPE_PASSWORD else SaveInfo.SAVE_DATA_TYPE_USERNAME or SaveInfo.SAVE_DATA_TYPE_PASSWORD
+            val save = SaveInfo.Builder(types, arrayOf(password))
                 .setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
             if (optional.isNotEmpty()) save.setOptionalIds(optional.toTypedArray())
             form.submit?.let(save::setTriggerId)
             matches.firstOrNull { Matcher.exact(it, form.target) && form.changing }?.let { save.setDescription("Update the password of ${it.title}") }
+            form.network?.let { save.setDescription(if (it.isEmpty()) "Save the Wi-Fi password" else "Save the Wi-Fi password for $it") }
             return save.build()
         }
         if (form.usernames.isNotEmpty() && form.passwords.isEmpty() && form.codes.isEmpty()) {
@@ -201,7 +206,8 @@ class TesseraAutofillService : AutofillService() {
         val chosen = ranked.filter { same(it, earlier) }
         if (chosen.isNotEmpty()) return chosen.take(MAX_MATCHES)
         val recent = RecentLogins.recall(form.target)
-        return ranked.sortedByDescending { same(it, recent) }.take(MAX_MATCHES)
+        val network = form.network?.let(::wifiTitle)
+        return ranked.sortedWith(compareByDescending<uniffi.tessera.Entry> { it.title.equals(network, ignoreCase = true) }.thenByDescending { same(it, recent) }).take(MAX_MATCHES)
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
@@ -215,8 +221,9 @@ class TesseraAutofillService : AutofillService() {
         }
         val form = forms.last().let { last -> last.copy(username = last.username ?: forms.asReversed().firstNotNullOfOrNull { it.username }) }
         val password = form.password
-        Diagnostics.log("autofill", "save target=${form.target.domain ?: form.target.packageName} username=${form.username != null} changing=${form.changing}")
-        if (password.isNullOrEmpty() || looksLikeCode(password, form)) {
+        Diagnostics.log("autofill", "save target=${form.target.domain ?: form.target.packageName} username=${form.username != null} changing=${form.changing} wifi=${form.network != null}")
+        if (password.isNullOrEmpty() || (form.network == null && looksLikeCode(password, form))) {
+            Diagnostics.log("autofill", "nothing to save: ${if (password.isNullOrEmpty()) "no password" else "it looks like a one-time code"}")
             callback.onSuccess()
             return
         }
@@ -225,13 +232,17 @@ class TesseraAutofillService : AutofillService() {
             return
         }
         scope.launch {
-            runCatching { save(this@TesseraAutofillService, form.target, form.username, password, form.current) }
+            runCatching { save(this@TesseraAutofillService, form.target, form.username, password, form.current, form.network) }
                 .onSuccess { message ->
+                    Diagnostics.log("autofill", "saved: $message")
                     RecentLogins.forget(form.target)
                     callback.onSuccess()
                     Toast.makeText(this@TesseraAutofillService, message, Toast.LENGTH_SHORT).show()
                 }
-                .onFailure { callback.onFailure(describe(it)) }
+                .onFailure {
+                    Diagnostics.log("autofill", "could not save", it)
+                    callback.onFailure(describe(it))
+                }
         }
     }
 
@@ -273,13 +284,18 @@ class TesseraAutofillService : AutofillService() {
             return if (any) builder.build() else null
         }
 
-        suspend fun save(context: Context, target: Target, username: String?, password: String, current: String? = null): String {
+        fun wifiTitle(network: String): String = if (network.isEmpty()) "Wi-Fi network" else "Wi-Fi $network"
+
+        suspend fun save(context: Context, target: Target, username: String?, password: String, current: String? = null, network: String? = null): String {
             val app = TesseraApplication.of(context)
             val vault = app.vault
             val name = username?.trim()?.takeIf { it.isNotEmpty() }
             val related = Matcher.rank(vault.entries.value, target)
+            val title = network?.let(::wifiTitle) ?: Matcher.title(context, target)
             suspend fun passwordOf(entry: uniffi.tessera.Entry) = vault.item(entry.id).fields.firstOrNull { it.name == PASSWORD }?.value
             val existing = when {
+                network != null -> vault.entries.value.firstOrNull { it.title.equals(title, ignoreCase = true) && (network.isNotEmpty() || passwordOf(it) == password) }
+                    ?: related.firstOrNull { it.title == Matcher.title(context, target) && passwordOf(it) == password }
                 name != null -> related.firstOrNull { it.username.equals(name, ignoreCase = true) && (Matcher.exact(it, target) || current != null) }
                     ?: related.firstOrNull { it.username.isNullOrEmpty() && Matcher.exact(it, target) && passwordOf(it) == password }
                 current != null -> related.firstOrNull { passwordOf(it) == current }
@@ -287,13 +303,17 @@ class TesseraAutofillService : AutofillService() {
             }
             val message = if (existing != null) {
                 val named = name != null && existing.username.isNullOrEmpty()
+                val renamed = network != null && existing.title != title
                 val changes = listOfNotNull(
                     FieldValue(PASSWORD, password, true).takeIf { passwordOf(existing) != password },
                     FieldValue(USERNAME, name, false).takeIf { named },
+                    FieldValue(TITLE, title, false).takeIf { renamed },
                 )
                 if (changes.isNotEmpty()) vault.update(existing.id, changes, existing.groupId)
+                val shown = if (renamed) title else existing.title
                 when {
-                    changes.any { it.name == PASSWORD } -> "Updated the password of “${existing.title}”"
+                    changes.any { it.name == PASSWORD } -> "Updated the password of “$shown”"
+                    renamed -> "Saved “$shown” to Tessera"
                     named -> "Added the login to “${existing.title}”"
                     else -> "“${existing.title}” already has this password"
                 }
@@ -301,16 +321,15 @@ class TesseraAutofillService : AutofillService() {
                 vault.create(
                     Kind.LOGIN,
                     listOf(
-                        FieldValue(TITLE, Matcher.title(context, target), false),
+                        FieldValue(TITLE, title, false),
                         FieldValue(USERNAME, name, false),
                         FieldValue(PASSWORD, password, true),
                         FieldValue(URLS, Matcher.url(target), false),
                     ),
                     null,
                 )
-                "Saved “${Matcher.title(context, target)}” to Tessera"
+                "Saved “$title” to Tessera"
             }
-            app.generated.saved(password)
             return message
         }
 

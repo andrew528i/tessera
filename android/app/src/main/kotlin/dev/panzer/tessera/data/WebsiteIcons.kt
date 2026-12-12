@@ -3,9 +3,12 @@ package dev.panzer.tessera.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.RectF
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.caverock.androidsvg.SVG
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -18,7 +21,10 @@ import kotlinx.coroutines.withContext
 
 object WebsiteIcons {
     private const val MAX_BYTES = 512 * 1024
-    private const val MIN_SIZE = 32
+    private const val SMALLEST = 16
+    private const val MAX_REDIRECTS = 5
+    private const val RULES = "3"
+    private const val FULL = 192
     private const val RETRY_MILLIS = 7L * 24 * 60 * 60 * 1000
     private val memory = LruCache<String, Bitmap>(128)
     private val locks = ConcurrentHashMap<String, Mutex>()
@@ -48,15 +54,37 @@ object WebsiteIcons {
     }
 
     private fun fetched(context: Context, host: String): Bitmap? {
-        val missing = File(directory(context), "$host.none")
-        if (missing.exists() && System.currentTimeMillis() - missing.lastModified() < RETRY_MILLIS) return null
+        File(directory(context), "$host.none").delete()
+        val missing = File(directory(context), "$host.missing")
+        val fresh = missing.exists() && System.currentTimeMillis() - missing.lastModified() < RETRY_MILLIS
+        if (fresh && runCatching { missing.readText() }.getOrNull() == RULES) return null
         val base = host.split('.').takeLast(2).joinToString(".")
-        val candidates = listOf(host, base).distinct().flatMap { site ->
-            listOf("https://$site/apple-touch-icon.png", "https://$site/apple-touch-icon-precomposed.png", "https://$site/favicon.ico")
+        val candidates = listOf(host, base).distinct().asSequence().flatMap { site ->
+            val visit = visit("https://$site/")
+            val declared = visit?.html?.let { html -> IconLinks.declared(html, visit.address) }.orEmpty()
+            val manifest = visit?.html?.let { html -> IconLinks.manifest(html, visit.address) }
+            val listed = sequence {
+                if (manifest != null) download(manifest.toString())?.let { yieldAll(IconLinks.manifestIcons(String(it, Charsets.UTF_8), manifest)) }
+            }
+            val hosts = (listOf(site) + visit?.hosts.orEmpty()).distinct()
+            declared.asSequence() + listed + hosts.asSequence().flatMap { name ->
+                sequenceOf(
+                    "https://$name/apple-touch-icon.png",
+                    "https://$name/apple-touch-icon-precomposed.png",
+                    "https://$name/favicon.svg",
+                    "https://$name/favicon.ico",
+                )
+            }
         }
-        val bitmap = candidates.firstNotNullOfOrNull { download(it) }
+        var best: Picture? = null
+        for (address in candidates.distinct()) {
+            val found = picture(address) ?: continue
+            if (found.quality > (best?.quality ?: 0)) best = found
+            if (found.quality >= FULL) break
+        }
+        val bitmap = best?.bitmap
         if (bitmap == null) {
-            missing.writeText("")
+            missing.writeText(RULES)
             return null
         }
         File(directory(context), "$host.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -64,7 +92,61 @@ object WebsiteIcons {
         return bitmap
     }
 
-    private fun download(address: String): Bitmap? = runCatching {
+    private class Visit(val html: String?, val address: URL, val hosts: List<String>)
+
+    private fun visit(start: String): Visit? = runCatching {
+        var address = URL(start)
+        val hosts = mutableListOf(address.host)
+        repeat(MAX_REDIRECTS + 1) {
+            val connection = address.openConnection() as HttpURLConnection
+            connection.connectTimeout = 5_000
+            connection.readTimeout = 5_000
+            connection.instanceFollowRedirects = false
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 17) Tessera")
+            try {
+                val code = connection.responseCode
+                if (code in 300..399) {
+                    val next = connection.getHeaderField("Location")?.let { URL(address, it) }
+                    if (next == null || next.protocol != "https") return@runCatching Visit(null, address, hosts)
+                    address = next
+                    hosts += next.host
+                    return@repeat
+                }
+                val html = if (code == HttpURLConnection.HTTP_OK) String(connection.inputStream.use { it.readNBytes(MAX_BYTES) }, Charsets.UTF_8) else null
+                return@runCatching Visit(html, address, hosts)
+            } finally {
+                connection.disconnect()
+            }
+        }
+        Visit(null, address, hosts)
+    }.getOrNull()
+
+    private class Picture(val bitmap: Bitmap, val quality: Int)
+
+    private fun picture(address: String): Picture? {
+        val bytes = download(address) ?: return null
+        val head = String(bytes, 0, minOf(bytes.size, 512), Charsets.UTF_8).trimStart()
+        if (head.startsWith("<svg") || (head.startsWith("<?xml") && "<svg" in head)) {
+            return drawn(String(bytes, Charsets.UTF_8))?.let { Picture(it, FULL) }
+        }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            ?.takeIf { it.width >= SMALLEST && it.height >= SMALLEST && IconLinks.square(it.width, it.height) }
+            ?.let { Picture(it, minOf(it.width, it.height)) }
+    }
+
+    internal fun drawn(text: String): Bitmap? = runCatching {
+        val svg = SVG.getFromString(text)
+        if (svg.documentViewBox == null && svg.documentWidth > 0 && svg.documentHeight > 0) {
+            svg.setDocumentViewBox(0f, 0f, svg.documentWidth, svg.documentHeight)
+        }
+        svg.setDocumentWidth("100%")
+        svg.setDocumentHeight("100%")
+        Bitmap.createBitmap(FULL, FULL, Bitmap.Config.ARGB_8888).also { bitmap ->
+            svg.renderToCanvas(Canvas(bitmap), RectF(0f, 0f, FULL.toFloat(), FULL.toFloat()))
+        }
+    }.getOrNull()
+
+    private fun download(address: String): ByteArray? = runCatching {
         val connection = URL(address).openConnection() as HttpURLConnection
         connection.connectTimeout = 5_000
         connection.readTimeout = 5_000
@@ -77,7 +159,7 @@ object WebsiteIcons {
                 if (buffer.size > MAX_BYTES) return@runCatching null
                 buffer
             }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.takeIf { it.width >= MIN_SIZE && it.height >= MIN_SIZE }
+            bytes
         } finally {
             connection.disconnect()
         }

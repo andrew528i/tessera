@@ -86,7 +86,7 @@ class AutofillActivity : SheetActivity() {
     private lateinit var mode: Mode
 
     override val heading: String get() = when (mode) {
-        Mode.Save -> "Save login for ${Matcher.title(this, form.target)}"
+        Mode.Save -> form.network?.let { if (it.isEmpty()) "Save the Wi-Fi password" else "Save the Wi-Fi password for $it" } ?: "Save login for ${Matcher.title(this, form.target)}"
         Mode.SmsCode -> "Code from SMS"
         else -> "Fill ${Matcher.title(this, form.target)}"
     }
@@ -112,6 +112,7 @@ class AutofillActivity : SheetActivity() {
             password = intent.getStringExtra(SAVED_PASSWORD),
             digits = intent.getBooleanExtra(DIGITS, false),
             current = intent.getStringExtra(SAVED_CURRENT),
+            network = intent.getStringExtra(NETWORK),
         )
         super.onCreate(savedInstanceState)
     }
@@ -303,11 +304,11 @@ class AutofillActivity : SheetActivity() {
         val name = target?.username ?: login.trim().ifEmpty { null }
         lifecycleScope.launch(Dispatchers.Main.immediate) {
             val app = TesseraApplication.of(this@AutofillActivity)
-            withContext(Dispatchers.IO) { app.generated.add(password, form.target.domain, form.target.packageName, name) }
+            runCatching { app.vault.keepGenerated(password, form.target.domain, form.target.packageName, name) }
+                .onFailure { Diagnostics.log("autofill", "could not keep the generated password in the history", it) }
             runCatching {
                 if (target != null) {
                     app.vault.update(target.id, listOf(FieldValue(PASSWORD, password, true)), target.groupId)
-                    app.generated.saved(password)
                 } else {
                     TesseraAutofillService.save(this@AutofillActivity, form.target, name, password)
                 }
@@ -326,14 +327,21 @@ class AutofillActivity : SheetActivity() {
     private fun save() {
         val password = form.password
         if (password.isNullOrEmpty()) {
+            Diagnostics.log("autofill", "the save sheet got no password")
             finish()
             return
         }
         step = Step.Working
         lifecycleScope.launch(Dispatchers.Main.immediate) {
-            runCatching { TesseraAutofillService.save(this@AutofillActivity, form.target, form.username, password, form.current) }
-                .onSuccess { Toast.makeText(this@AutofillActivity, it, Toast.LENGTH_SHORT).show() }
-                .onFailure { Toast.makeText(this@AutofillActivity, describe(it), Toast.LENGTH_LONG).show() }
+            runCatching { TesseraAutofillService.save(this@AutofillActivity, form.target, form.username, password, form.current, form.network) }
+                .onSuccess {
+                    Diagnostics.log("autofill", "saved after unlocking: $it")
+                    Toast.makeText(this@AutofillActivity, it, Toast.LENGTH_SHORT).show()
+                }
+                .onFailure {
+                    Diagnostics.log("autofill", "could not save after unlocking", it)
+                    Toast.makeText(this@AutofillActivity, describe(it), Toast.LENGTH_LONG).show()
+                }
             setResult(RESULT_OK)
             finish()
         }
@@ -441,6 +449,7 @@ class AutofillActivity : SheetActivity() {
         private const val VIA_APP = "viaApp"
         private const val CHANGING = "changing"
         private const val SAVED_CURRENT = "current"
+        private const val NETWORK = "network"
         private const val CODE_WAIT_MILLIS = 3 * 60_000L
         private const val CODE_POLL_MILLIS = 500L
         private val requests = AtomicInteger()
@@ -486,7 +495,8 @@ class AutofillActivity : SheetActivity() {
             intent(context, form, Mode.Save, null)
                 .putExtra(SAVED_USERNAME, form.username)
                 .putExtra(SAVED_PASSWORD, form.password)
-                .putExtra(SAVED_CURRENT, form.current),
+                .putExtra(SAVED_CURRENT, form.current)
+                .putExtra(NETWORK, form.network),
         )
     }
 }

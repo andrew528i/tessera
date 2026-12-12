@@ -34,6 +34,7 @@ pub fn kind(kind: Kind) -> &'static str {
         Kind::Ssh => "ssh key",
         Kind::Group => "group",
         Kind::Usage => "usage",
+        Kind::Generated => "generated password",
     }
 }
 

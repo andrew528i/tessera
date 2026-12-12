@@ -12,6 +12,8 @@ biometric = "1.4.0"
 fragment = "1.9.1"
 camera = "1.7.0"
 zxing = "3.5.4"
+androidsvg = "1.4"
+json = "20260814"
 jna = "5.19.1"
 work = "2.12.0"
 autofill = "1.3.0"
@@ -42,6 +44,8 @@ firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "fir
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+androidsvg = { module = "com.caverock:androidsvg-aar", version.ref = "androidsvg" }
+json = { module = "org.json:json", version.ref = "json" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }

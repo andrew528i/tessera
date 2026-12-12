@@ -38,6 +38,8 @@ class MatcherTest {
     fun theLoginUsedLastComesFirstAmongEqualMatches() {
         val work = login("Work GitHub", "https://github.com").copy(used = 5u)
         assertEquals(listOf("Work GitHub", "GitHub"), Matcher.rank(entries + work, Target("github.com", null)).map { it.title })
+        val created = login("A new GitHub", "https://github.com").copy(modified = System.currentTimeMillis().toULong())
+        assertEquals("a login that was only just created does not push out the one in use", listOf("Work GitHub", "A new GitHub", "GitHub"), Matcher.rank(entries + work + created, Target("github.com", null)).map { it.title })
     }
 
     @Test

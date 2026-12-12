@@ -188,8 +188,9 @@ ApplicationWindow {
             ].concat(common)
         }
         return [
-            { "keys": "Enter", "label": "Password or details", "action": "password" },
+            { "keys": "Enter, click", "label": "Open", "action": "details" },
             { "keys": "Ctrl+1", "label": "Username", "action": "username" },
+            { "keys": "Ctrl+2", "label": "Password", "action": "password" },
             { "keys": "Ctrl+3", "label": "TOTP", "action": "totp" },
             { "keys": "Ctrl+0", "label": "SMS code", "action": "sms" },
             { "keys": "Ctrl+Alt+1…3", "label": "Copy instead", "action": "copy-password" },
@@ -200,7 +201,7 @@ ApplicationWindow {
             { "keys": "Tab / Shift+Tab", "label": "Next group", "action": "next-group" },
             { "keys": "PgUp / PgDn", "label": "Page", "action": "" },
             { "keys": "Ctrl+G", "label": "Manage groups", "action": "groups" },
-            { "keys": "Ctrl+P", "label": "Strong password", "action": "strong-password" },
+            { "keys": "Ctrl+P", "label": "Generated passwords", "action": "strong-password" },
             { "keys": "Esc", "label": "Close", "action": "close" }
         ].concat(common)
     }
@@ -288,11 +289,8 @@ ApplicationWindow {
             totpImportRequested(entry.path, uri)
             return
         }
-        const entry = currentEntry()
-        if (entry && entry.kind !== "login") {
+        if (currentEntry()) {
             showDetails()
-        } else {
-            choose("password")
         }
     }
 
@@ -517,7 +515,7 @@ ApplicationWindow {
     }
 
     function setEntries(entries, groups) {
-        allEntries = entries
+        allEntries = entries.map(entry => Object.assign({ "sites": entry.site || "", "iconQuality": 0 }, entry))
         const groupPaths = groups !== undefined ? groups : availableGroups.map(
             group => group.split(" / ").join("/"))
         rebuildGroups(groupPaths)
@@ -707,7 +705,7 @@ ApplicationWindow {
     }
 
     function setGeneratedPasswords(items) {
-        generatedView.setKept(items.map(item => Object.assign({}, item, { "place": placeTitle(item.place || "") })))
+        generatedView.setKept(items.map(item => Object.assign({}, item, { "place": placeTitle(item.place || ""), "username": item.username || "" })))
     }
 
     function placeTitle(place) {
@@ -776,18 +774,25 @@ ApplicationWindow {
         detailsRequested(entry.path, entry.hasTotp, false, entry.totpPeriod || 30)
     }
 
-    function setWebsiteIcon(site, icon) {
+    function setWebsiteIcon(site, icon, quality) {
+        const better = entry => (entry.site === site && !entry.icon)
+            || (("\n" + (entry.sites || entry.site || "") + "\n").includes("\n" + site + "\n") && quality > (entry.iconQuality || 0))
         for (const entry of allEntries) {
-            if (entry.site === site) {
+            if (better(entry)) {
+                entry.site = site
                 entry.icon = icon
+                entry.iconQuality = quality
             }
         }
         for (let index = 0; index < entries.count; ++index) {
-            if (entries.get(index).site === site) {
+            const shown = entries.get(index)
+            if (better(shown)) {
+                entries.setProperty(index, "site", site)
                 entries.setProperty(index, "icon", icon)
+                entries.setProperty(index, "iconQuality", quality)
             }
         }
-        if (entryDetails.entry.site === site) {
+        if (better(entryDetails.entry)) {
             entryDetails.icon = icon
         }
     }
@@ -1281,6 +1286,19 @@ ApplicationWindow {
                     }
 
                     OverlayButton {
+                        objectName: "generatedButton"
+                        variant: "quiet"
+                        text: "•••"
+                        fontSize: 13
+                        Layout.preferredWidth: 36
+                        Layout.preferredHeight: 28
+                        enabled: !window.loading
+                        onClicked: window.showGenerated()
+                        ToolTip.visible: hovered
+                        ToolTip.text: "Generated passwords (Ctrl+P)"
+                    }
+
+                    OverlayButton {
                         objectName: "manageGroupsButton"
                         variant: "quiet"
                         text: "☰"
@@ -1499,8 +1517,8 @@ ApplicationWindow {
                         onClicked: {
                             list.currentIndex = index
                             search.forceActiveFocus()
+                            window.acceptSelection()
                         }
-                        onDoubleClicked: window.acceptSelection()
                     }
 
                     RowLayout {

@@ -111,6 +111,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
     var filterKey by rememberSaveable { mutableStateOf(ALL_GROUPS) }
     var choosing by remember { mutableStateOf(false) }
     var quick by remember { mutableStateOf<Entry?>(null) }
+    var pulling by remember { mutableStateOf(false) }
     val filter = groupFilter(filterKey)
     LaunchedEffect(groups, filterKey) {
         if (filterKey != ALL_GROUPS && filterKey != UNGROUPED && groups.none { it.id == filterKey }) filterKey = ALL_GROUPS
@@ -132,8 +133,14 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
             SearchField(query) { query = it }
             GroupPills(tabs, entries, groups, filterKey, Modifier.padding(bottom = 10.dp))
             PullToRefreshBox(
-                isRefreshing = sync.running,
-                onRefresh = { scope.launch(Dispatchers.Main.immediate) { runCatching { vault.syncNow() }.onFailure { onMessage(describe(it)) } } },
+                isRefreshing = pulling,
+                onRefresh = {
+                    pulling = true
+                    scope.launch(Dispatchers.Main.immediate) {
+                        runCatching { vault.syncNow(manual = true) }.onFailure { onMessage(describe(it)) }
+                        pulling = false
+                    }
+                },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 HorizontalPager(
@@ -231,7 +238,6 @@ private fun SyncLine(sync: SyncState) {
     )
     val text = when {
         sync.running -> "Syncing…"
-        sync.offline -> "Offline · syncs at home"
         sync.error != null -> "Sync failed · details in Settings"
         stale -> "Last synced " + ago(sync.last, now) + " · see Devices"
         sync.last > 0 -> "Synced " + ago(sync.last, now)
@@ -297,7 +303,7 @@ private fun EntryRow(entry: Entry, showGroup: Boolean, onLongClick: () -> Unit, 
             .testTag("entry:${entry.title}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(entry.title, website = entry.urls.firstOrNull())
+        Avatar(entry.title, websites = entry.urls)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(entry.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

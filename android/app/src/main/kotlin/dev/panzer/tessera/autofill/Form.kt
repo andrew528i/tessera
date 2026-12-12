@@ -20,6 +20,7 @@ data class Form(
     val current: String? = null,
     val submit: AutofillId? = null,
     val hidden: List<AutofillId> = emptyList(),
+    val network: String? = null,
 ) {
     val codeTargets: List<AutofillId> get() = codes.ifEmpty { if (usernames.isEmpty() && numeric) passwords else emptyList() }
 
@@ -38,8 +39,16 @@ data class Form(
             val buttons = mutableListOf<Pair<Int, AssistStructure.ViewNode>>()
             var domain: String? = null
             var focused: AssistStructure.ViewNode? = null
+            var wifi = false
+            var ssid: AssistStructure.ViewNode? = null
+            var heading: String? = null
             fun visit(node: AssistStructure.ViewNode, shown: Boolean) {
                 val visible = shown && node.visibility == View.VISIBLE
+                when (node.idEntry) {
+                    WIFI_FORM -> wifi = true
+                    WIFI_NAME -> if (node.autofillType == View.AUTOFILL_TYPE_TEXT) ssid = node
+                    DIALOG_TITLE -> if (visible) heading = node.text?.toString()?.trim()?.takeIf(String::isNotEmpty)
+                }
                 if (domain == null) node.webDomain?.takeIf { it.isNotBlank() }?.let { domain = it }
                 if (visible && node.autofillId != null && node.autofillType == View.AUTOFILL_TYPE_TEXT) {
                     fields += role(node) to node
@@ -52,6 +61,11 @@ data class Form(
                 for (index in 0 until node.childCount) visit(node.getChildAt(index), visible)
             }
             for (index in 0 until structure.windowNodeCount) visit(structure.getWindowNodeAt(index).rootViewNode, true)
+            if (wifi) {
+                fields.removeAll { it.second === ssid }
+                hidden.clear()
+                if (!quiet) Diagnostics.log("autofill", "a Wi-Fi password form, network name ${if (ssid != null || heading != null) "found" else "missing"}")
+            }
             if (!quiet) describe(structure.activityComponent?.flattenToShortString(), fields, hidden, domain, focused, manual)
             if (manual) {
                 focused?.takeIf { node -> fields.any { it.second === node && it.first == Role.Other } }?.let { node ->
@@ -67,9 +81,9 @@ data class Form(
             if (boxes.isNotEmpty()) fields.replaceAll { field -> if (boxes.any { it === field.second }) Role.Code to field.second else field }
             val passwords = fields.filter { it.first == Role.Password }
             val codes = fields.filter { it.first == Role.Code }
-            var usernames = fields.filter { it.first == Role.Username }
+            var usernames = fields.filter { it.first == Role.Username && !wifi }
             val firstPassword = fields.indexOfFirst { it.first == Role.Password }
-            if (usernames.isEmpty() && passwords.isNotEmpty()) {
+            if (usernames.isEmpty() && passwords.isNotEmpty() && !wifi) {
                 fields.take(firstPassword).lastOrNull { it.first == Role.Other }?.let { usernames = listOf(it) }
             }
             val login = usernames.firstOrNull { it.second === focused }
@@ -93,11 +107,15 @@ data class Form(
                 current = value(passwords.map { it.second }.filter { node -> fresh.none { it === node } }),
                 submit = buttons.firstOrNull { it.first > lastField }?.second?.autofillId ?: buttons.lastOrNull()?.second?.autofillId,
                 hidden = if (usernames.isEmpty()) hidden.map { it.autofillId!! } else emptyList(),
+                network = if (wifi) value(listOfNotNull(ssid)) ?: heading ?: "" else null,
             )
         }
 
         private enum class Role { Username, Password, Code, Other }
 
+        private const val WIFI_FORM = "l_wifidialog"
+        private const val WIFI_NAME = "ssid"
+        private const val DIALOG_TITLE = "alertTitle"
         private const val MIN_BOXES = 4
         private const val MAX_BOXES = 8
         private val codeWords = Regex("""(?<![a-z])(otp|totp|2fa|mfa|sms|code)(?![a-z])|one.?time|verification|two.?factor|authenticator|код|смс|одноразов|двухфактор|аутентификат""")

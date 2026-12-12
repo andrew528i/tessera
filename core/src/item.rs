@@ -32,6 +32,9 @@ pub mod field {
     pub const PASSKEY_KEY: &str = "passkey.key";
     pub const GROUP: &str = "group";
     pub const TRASHED: &str = "trashed";
+    pub const GENERATED_PLACE: &str = "generated.place";
+    pub const GENERATED_DOMAIN: &str = "generated.domain";
+    pub const GENERATED_PACKAGE: &str = "generated.package";
 }
 
 const META_FIELDS: [&str; 2] = [field::GROUP, field::TRASHED];
@@ -70,6 +73,13 @@ pub enum Kind {
     Ssh,
     Group,
     Usage,
+    Generated,
+}
+
+impl Kind {
+    pub fn is_record(self) -> bool {
+        matches!(self, Kind::Usage | Kind::Generated)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Zeroize, ZeroizeOnDrop)]

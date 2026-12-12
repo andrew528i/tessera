@@ -247,7 +247,7 @@ fun EditScreen(
                     id
                 }
             }.onSuccess { saved ->
-                if (generatedId != null) withContext(Dispatchers.IO) { app.generated.remove(generatedId) }
+                if (generatedId != null) runCatching { app.vault.forgetGenerated(generatedId) }
                 onDone(saved)
             }.onFailure { onMessage(describe(it)) }
             busy = false

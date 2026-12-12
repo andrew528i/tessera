@@ -46,9 +46,9 @@ private operator fun SyncResult.plus(other: SyncResult) = SyncResult(
     failures = failures + other.failures,
 )
 
-data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null, val offline: Boolean = false)
+data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null)
 
-class Vault(private val context: Context, private val settings: Settings, private val index: AutofillIndex) {
+class Vault(private val context: Context, private val settings: Settings, private val index: AutofillIndex, private val history: GeneratedPasswords) {
     private val core = Tessera(File(context.filesDir, "vault").path)
     val nearby = Nearby(context)
     private val io = Dispatchers.IO.limitedParallelism(1)
@@ -153,6 +153,39 @@ class Vault(private val context: Context, private val settings: Settings, privat
         _entries.value = entries
         _groups.value = groups
         withContext(Dispatchers.IO) { runCatching { index.save(entries) } }
+        refreshGenerated()
+    }
+
+    private suspend fun refreshGenerated() {
+        val local = withContext(Dispatchers.IO) { history.fromThisPhoneOnly() }
+        local.forEach { old ->
+            runCatching { call { it.keepGenerated(old.password, old.domain, old.packageName, old.username, old.created.toULong()) } }
+                .onFailure { Diagnostics.log("vault", "could not move a generated password into the vault", it) }
+        }
+        val kept = call { it.generated() }.map { GeneratedPassword(it.id, it.password, it.domain, it.packageName, it.created.toLong(), it.username, it.place) }
+        withContext(Dispatchers.IO) { history.replace(kept) }
+    }
+
+    suspend fun keepGenerated(password: String, domain: String?, packageName: String?, username: String?): String {
+        val id = call { it.keepGenerated(password, domain, packageName, username?.trim()?.takeIf(String::isNotEmpty), null) }
+        refreshGenerated()
+        syncSoon(SYNC_DELAY_MILLIS)
+        return id
+    }
+
+    suspend fun forgetGenerated(id: String) {
+        call { it.forgetGenerated(id) }
+        refreshGenerated()
+        syncSoon(SYNC_DELAY_MILLIS)
+    }
+
+    suspend fun noteGeneratedUsername(domain: String?, packageName: String?, username: String) {
+        val name = username.trim().takeIf { it.isNotEmpty() } ?: return
+        if (stage.value != Stage.Unlocked) return
+        val recent = withContext(Dispatchers.IO) { history.recent(domain, packageName) } ?: return
+        if (recent.username == name) return
+        call { it.nameGenerated(recent.id, name) }
+        refreshGenerated()
     }
 
     suspend fun item(id: String): ItemDetails = call { it.item(id) }
@@ -220,8 +253,8 @@ class Vault(private val context: Context, private val settings: Settings, privat
         }
     }
 
-    suspend fun syncNow(): SyncResult {
-        _sync.value = _sync.value.copy(running = true)
+    suspend fun syncNow(manual: Boolean = false): SyncResult {
+        if (manual) _sync.value = _sync.value.copy(running = true)
         return try {
             val result = exchange()
             Diagnostics.log("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
@@ -235,7 +268,8 @@ class Vault(private val context: Context, private val settings: Settings, privat
             throw cancelled
         } catch (error: Throwable) {
             Diagnostics.log("sync", "failed: ${describe(error)}")
-            _sync.value = _sync.value.copy(running = false, error = describe(error), offline = error is NoPeers || error is TesseraException.Network)
+            val away = error is NoPeers || error is TesseraException.Network
+            _sync.value = _sync.value.copy(running = false, error = if (away) null else describe(error))
             throw error
         }
     }

@@ -48,9 +48,25 @@ class SearchTest {
                 else -> entry
             }
         }
-        assertEquals(listOf("Gmail", "Proton Mail", "Bank", "GitHub"), Search.filter(used, "", GroupFilter.All).map { it.title })
-        assertEquals(listOf("Gmail", "Proton Mail"), Search.filter(used, "me@", GroupFilter.All).map { it.title })
-        assertEquals("a better match still beats a more recent one", listOf("Proton Mail", "Gmail"), Search.filter(used, "mail", GroupFilter.All).map { it.title })
+        assertEquals(listOf("Gmail", "Proton Mail", "Bank", "GitHub"), Search.filter(used, "", GroupFilter.All, now = 10_000).map { it.title })
+        assertEquals(listOf("Gmail", "Proton Mail"), Search.filter(used, "me@", GroupFilter.All, now = 10_000).map { it.title })
+        assertEquals("a better match still beats a more recent one", listOf("Proton Mail", "Gmail"), Search.filter(used, "mail", GroupFilter.All, now = 10_000).map { it.title })
+    }
+
+    @Test
+    fun aNewOrChangedEntryComesFirstUntilAMonthPassesWithoutTouchingIt() {
+        val month = Search.RECENT_MILLIS
+        val now = 3 * month
+        val touched = entries.map { entry ->
+            when (entry.title) {
+                "Proton Mail" -> entry.copy(modified = (now - 60_000).toULong())
+                "Gmail" -> entry.copy(modified = (now - month - 1).toULong(), used = (now - month - 1).toULong())
+                "GitHub" -> entry.copy(modified = (now - 3_600_000).toULong(), used = (now - 120_000).toULong())
+                else -> entry
+            }
+        }
+        assertEquals(listOf("Proton Mail", "GitHub", "Bank", "Gmail"), Search.filter(touched, "", GroupFilter.All, now = now).map { it.title })
+        assertEquals("a month later everything is alphabetical again", listOf("Bank", "GitHub", "Gmail", "Proton Mail"), Search.filter(touched, "", GroupFilter.All, now = now + month).map { it.title })
     }
 
     @Test

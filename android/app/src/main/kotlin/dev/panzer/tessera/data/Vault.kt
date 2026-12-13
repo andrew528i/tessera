@@ -1,6 +1,7 @@
 package dev.panzer.tessera.data
 
 import android.content.Context
+import dev.panzer.tessera.ui.USERNAME
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -120,7 +121,15 @@ class Vault(private val context: Context, private val settings: Settings, privat
 
     private suspend fun opened() {
         call { it.purgeExpired() }
+        nameNetworks()
         reload()
+    }
+
+    private suspend fun nameNetworks() {
+        Networks.unnamed(call { it.entries() }).forEach { (entry, network) ->
+            runCatching { call { it.update(entry.id, listOf(FieldValue(USERNAME, network, false))) } }
+                .onFailure { Diagnostics.log("vault", "could not keep the network name of a Wi-Fi entry", it) }
+        }
     }
 
     fun enter() {

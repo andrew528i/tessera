@@ -46,8 +46,9 @@ data class Form(
                 val visible = shown && node.visibility == View.VISIBLE
                 when (node.idEntry) {
                     WIFI_FORM -> wifi = true
-                    WIFI_NAME -> if (node.autofillType == View.AUTOFILL_TYPE_TEXT) ssid = node
+                    WIFI_NAME -> if (visible && node.autofillType == View.AUTOFILL_TYPE_TEXT) ssid = node
                     DIALOG_TITLE -> if (visible) heading = node.text?.toString()?.trim()?.takeIf(String::isNotEmpty)
+                    PAGE_TITLE -> if (visible) heading = node.contentDescription?.toString()?.trim()?.takeIf(String::isNotEmpty)
                 }
                 if (domain == null) node.webDomain?.takeIf { it.isNotBlank() }?.let { domain = it }
                 if (visible && node.autofillId != null && node.autofillType == View.AUTOFILL_TYPE_TEXT) {
@@ -61,10 +62,13 @@ data class Form(
                 for (index in 0 until node.childCount) visit(node.getChildAt(index), visible)
             }
             for (index in 0 until structure.windowNodeCount) visit(structure.getWindowNodeAt(index).rootViewNode, true)
-            if (wifi) {
+            fun value(nodes: List<AssistStructure.ViewNode>) =
+                nodes.firstNotNullOfOrNull { it.autofillValue?.takeIf { value -> value.isText }?.textValue?.toString()?.takeIf(String::isNotEmpty) }
+            val network = if (wifi) (if (ssid != null) value(listOf(ssid)) else heading).orEmpty() else null
+            if (network != null) {
                 fields.removeAll { it.second === ssid }
                 hidden.clear()
-                if (!quiet) Diagnostics.log("autofill", "a Wi-Fi password form, network name ${if (ssid != null || heading != null) "found" else "missing"}")
+                if (!quiet) Diagnostics.log("autofill", "a Wi-Fi password form, network name ${if (network.isEmpty()) "missing" else "found"}")
             }
             if (!quiet) describe(structure.activityComponent?.flattenToShortString(), fields, hidden, domain, focused, manual)
             if (manual) {
@@ -90,8 +94,6 @@ data class Form(
                 ?: usernames.lastOrNull { firstPassword >= 0 && fields.indexOf(it) < firstPassword }
                 ?: usernames.firstOrNull()
             val fresh = freshPasswords(passwords.map { it.second })
-            fun value(nodes: List<AssistStructure.ViewNode>) =
-                nodes.firstNotNullOfOrNull { it.autofillValue?.takeIf { value -> value.isText }?.textValue?.toString()?.takeIf(String::isNotEmpty) }
             val lastField = fields.indexOfLast { it.first == Role.Password || it.first == Role.Username }
             return Form(
                 usernames = listOfNotNull(login?.second?.autofillId),
@@ -107,7 +109,7 @@ data class Form(
                 current = value(passwords.map { it.second }.filter { node -> fresh.none { it === node } }),
                 submit = buttons.firstOrNull { it.first > lastField }?.second?.autofillId ?: buttons.lastOrNull()?.second?.autofillId,
                 hidden = if (usernames.isEmpty()) hidden.map { it.autofillId!! } else emptyList(),
-                network = if (wifi) value(listOfNotNull(ssid)) ?: heading ?: "" else null,
+                network = network,
             )
         }
 
@@ -116,6 +118,7 @@ data class Form(
         private const val WIFI_FORM = "l_wifidialog"
         private const val WIFI_NAME = "ssid"
         private const val DIALOG_TITLE = "alertTitle"
+        private const val PAGE_TITLE = "collapsing_toolbar"
         private const val MIN_BOXES = 4
         private const val MAX_BOXES = 8
         private val codeWords = Regex("""(?<![a-z])(otp|totp|2fa|mfa|sms|code)(?![a-z])|one.?time|verification|two.?factor|authenticator|код|смс|одноразов|двухфактор|аутентификат""")

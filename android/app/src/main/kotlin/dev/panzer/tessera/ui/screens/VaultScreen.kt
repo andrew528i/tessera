@@ -419,7 +419,7 @@ private fun QuickCopy(entry: Entry, onDismiss: () -> Unit, onMessage: (String) -
             Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
                 Text(entry.title, style = MaterialTheme.typography.titleLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 12.dp))
                 val fields = item?.fields?.associateBy { it.name }.orEmpty()
-                quickFields(entry.kind).forEach { spec ->
+                quickFields(entry.kind, entry.tags).forEach { spec ->
                     val value = fields[spec.name]?.value
                     if (!value.isNullOrEmpty()) {
                         KindRow("Copy ${spec.label.lowercase()}", Icons.Rounded.ContentCopy) { copy(spec.label, value, spec.secret) }

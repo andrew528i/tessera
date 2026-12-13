@@ -30,6 +30,7 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.CodeNotifications
 import dev.panzer.tessera.data.Diagnostics
+import dev.panzer.tessera.data.Networks
 import dev.panzer.tessera.data.SmsCodes
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.describe
@@ -48,6 +49,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
+import uniffi.tessera.Tag
 
 class TesseraAutofillService : AutofillService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -206,8 +208,9 @@ class TesseraAutofillService : AutofillService() {
         val chosen = ranked.filter { same(it, earlier) }
         if (chosen.isNotEmpty()) return chosen.take(MAX_MATCHES)
         val recent = RecentLogins.recall(form.target)
-        val network = form.network?.let(::wifiTitle)
-        return ranked.sortedWith(compareByDescending<uniffi.tessera.Entry> { it.title.equals(network, ignoreCase = true) }.thenByDescending { same(it, recent) }).take(MAX_MATCHES)
+        val network = form.network
+        fun ours(entry: uniffi.tessera.Entry) = network != null && (Networks.matches(entry, network) || entry.title.equals(Networks.title(network), ignoreCase = true))
+        return ranked.sortedWith(compareByDescending<uniffi.tessera.Entry> { ours(it) }.thenByDescending { same(it, recent) }).take(MAX_MATCHES)
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
@@ -284,18 +287,15 @@ class TesseraAutofillService : AutofillService() {
             return if (any) builder.build() else null
         }
 
-        fun wifiTitle(network: String): String = if (network.isEmpty()) "Wi-Fi network" else "Wi-Fi $network"
-
         suspend fun save(context: Context, target: Target, username: String?, password: String, current: String? = null, network: String? = null): String {
+            if (network != null) return saveNetwork(context, target, network, password)
             val app = TesseraApplication.of(context)
             val vault = app.vault
             val name = username?.trim()?.takeIf { it.isNotEmpty() }
             val related = Matcher.rank(vault.entries.value, target)
-            val title = network?.let(::wifiTitle) ?: Matcher.title(context, target)
+            val title = Matcher.title(context, target)
             suspend fun passwordOf(entry: uniffi.tessera.Entry) = vault.item(entry.id).fields.firstOrNull { it.name == PASSWORD }?.value
             val existing = when {
-                network != null -> vault.entries.value.firstOrNull { it.title.equals(title, ignoreCase = true) && (network.isNotEmpty() || passwordOf(it) == password) }
-                    ?: related.firstOrNull { it.title == Matcher.title(context, target) && passwordOf(it) == password }
                 name != null -> related.firstOrNull { it.username.equals(name, ignoreCase = true) && (Matcher.exact(it, target) || current != null) }
                     ?: related.firstOrNull { it.username.isNullOrEmpty() && Matcher.exact(it, target) && passwordOf(it) == password }
                 current != null -> related.firstOrNull { passwordOf(it) == current }
@@ -303,17 +303,13 @@ class TesseraAutofillService : AutofillService() {
             }
             val message = if (existing != null) {
                 val named = name != null && existing.username.isNullOrEmpty()
-                val renamed = network != null && existing.title != title
                 val changes = listOfNotNull(
                     FieldValue(PASSWORD, password, true).takeIf { passwordOf(existing) != password },
                     FieldValue(USERNAME, name, false).takeIf { named },
-                    FieldValue(TITLE, title, false).takeIf { renamed },
                 )
                 if (changes.isNotEmpty()) vault.update(existing.id, changes, existing.groupId)
-                val shown = if (renamed) title else existing.title
                 when {
-                    changes.any { it.name == PASSWORD } -> "Updated the password of “$shown”"
-                    renamed -> "Saved “$shown” to Tessera"
+                    changes.any { it.name == PASSWORD } -> "Updated the password of “${existing.title}”"
                     named -> "Added the login to “${existing.title}”"
                     else -> "“${existing.title}” already has this password"
                 }
@@ -331,6 +327,43 @@ class TesseraAutofillService : AutofillService() {
                 "Saved “$title” to Tessera"
             }
             return message
+        }
+
+        private suspend fun saveNetwork(context: Context, target: Target, network: String, password: String): String {
+            val vault = TesseraApplication.of(context).vault
+            val title = Networks.title(network)
+            val settings = Matcher.title(context, target)
+            suspend fun passwordOf(entry: uniffi.tessera.Entry) = vault.item(entry.id).fields.firstOrNull { it.name == PASSWORD }?.value
+            val networks = vault.entries.value.filter { Tag.WIFI in it.tags }
+            val existing = networks.firstOrNull { Networks.matches(it, network) }
+                ?: networks.firstOrNull { it.title.equals(title, ignoreCase = true) && (network.isNotEmpty() || passwordOf(it) == password) }
+                ?: networks.firstOrNull { (it.title == Networks.UNNAMED || it.title == settings) && it.username.isNullOrEmpty() && passwordOf(it) == password }
+            if (existing == null) {
+                vault.create(
+                    Kind.LOGIN,
+                    listOf(
+                        FieldValue(TITLE, title, false),
+                        FieldValue(USERNAME, network.ifEmpty { null }, false),
+                        FieldValue(PASSWORD, password, true),
+                        FieldValue(URLS, Matcher.url(target), false),
+                    ),
+                    null,
+                )
+                return "Saved “$title” to Tessera"
+            }
+            val placeholder = existing.title == Networks.UNNAMED || existing.title == settings
+            val shown = if (placeholder && network.isNotEmpty()) title else existing.title
+            val changes = listOfNotNull(
+                FieldValue(PASSWORD, password, true).takeIf { passwordOf(existing) != password },
+                FieldValue(USERNAME, network, false).takeIf { network.isNotEmpty() && existing.username != network },
+                FieldValue(TITLE, shown, false).takeIf { shown != existing.title },
+            )
+            if (changes.isNotEmpty()) vault.update(existing.id, changes, existing.groupId)
+            return when {
+                changes.any { it.name == PASSWORD } -> "Updated the password of “$shown”"
+                changes.isNotEmpty() -> "Saved “$shown” to Tessera"
+                else -> "“$shown” already has this password"
+            }
         }
 
     }

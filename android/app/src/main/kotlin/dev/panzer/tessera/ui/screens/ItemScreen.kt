@@ -75,6 +75,7 @@ import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.components.veiled
+import dev.panzer.tessera.ui.fieldsOf
 import dev.panzer.tessera.ui.kindFields
 import dev.panzer.tessera.ui.kindNames
 import dev.panzer.tessera.ui.label
@@ -173,7 +174,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
     val current = item ?: return
     val kind = current.entry.kind
     val values = current.fields.associateBy { it.name }
-    val ordered = kindFields.getValue(kind).mapNotNull { spec -> values[spec.name]?.let { spec to it } }
+    val ordered = fieldsOf(kind, current.entry.tags).mapNotNull { spec -> values[spec.name]?.let { spec to it } }
         .filter { it.first.name != TOTP && it.first.name != URLS }
     val custom = current.fields.filter { field ->
         field.name != TITLE && !field.name.startsWith(PASSKEY) && kindFields.values.flatten().none { it.name == field.name }

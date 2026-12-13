@@ -514,6 +514,16 @@ class TesseraClientTests(unittest.TestCase):
         self.assertEqual([entry["tags"] for entry in entries], ["", "totp", "note"])
         self.assertEqual(self.client.groups, {"Work", "Empty"})
 
+    def test_a_wifi_entry_shows_its_network_name(self):
+        router = self.add("Wi-Fi .", username=".", url="androidapp://com.android.settings")
+        mail = self.add("Mail", username="me@example.com", url="https://mail.example.com")
+        tags = {entry["title"]: entry["tags"] for entry in self.client.entries()}
+        self.assertEqual(tags, {"Wi-Fi .": "wifi", "Mail": ""})
+        fields, _ = self.client.details(router)
+        self.assertEqual([(field["label"], field["value"]) for field in fields if field["name"] == "username"], [("Network", ".")])
+        fields, _ = self.client.details(mail)
+        self.assertEqual([field["label"] for field in fields if field["name"] == "username"], ["Username"])
+
     def test_values_come_one_at_a_time(self):
         path = self.add("Mail", username="me", totp=TOTP)
         self.assertEqual(self.client.value(path, "password"), "secret-Mail")

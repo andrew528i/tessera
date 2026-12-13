@@ -12,6 +12,7 @@ CACHE := .cache
 PHONE_CACHE := $(CACHE)/phone
 AVD := tessera
 EMULATOR ?= emulator-5560
+FAKE_NETWORK := .
 export ANDROID_ADB_SERVER_PORT ?= 5039
 RUN := $(if $(ANDROID_HOME),,nix develop $(CURDIR) --command)
 FIREBASE := $(CURDIR)/google-services.json
@@ -54,7 +55,7 @@ check: $(KEYSTORE) rust
 	@$(GRADLE) :app:assembleDebug :app:assembleDebugAndroidTest
 	@$(RUN) bash -euo pipefail -c ' \
 	  cd $(RUST) && cargo build --release --quiet -p tessera-daemon -p tessera-cli; \
-	  stand=$$(mktemp -d -t tessera-stand.XXXXXX); trap "kill \$$(cat $$stand/hub.pid) 2>/dev/null || true; rm -rf $$stand" EXIT; \
+	  stand=$$(mktemp -d -t tessera-stand.XXXXXX); trap "kill \$$(cat $$stand/hub.pid) 2>/dev/null || true; rm -rf $$stand; adb -s $(EMULATOR) shell cmd wifi reset-fake-scans >/dev/null 2>&1 || true; adb -s $(EMULATOR) unroot >/dev/null 2>&1 || true" EXIT; \
 	  $(CURDIR)/stand.sh $$stand $(RUST)/target/release; \
 	  cd $(CURDIR); \
 	  adb -s $(EMULATOR) install -r $(DEBUG_APK) >/dev/null; \
@@ -62,8 +63,12 @@ check: $(KEYSTORE) rust
 	  adb -s $(EMULATOR) shell pm clear $(PACKAGE).debug >/dev/null; \
 	  for _ in $$(seq 50); do adb -s $(EMULATOR) shell dumpsys activity recents | grep -q "A=[0-9]*:$(PACKAGE).debug}" || break; sleep 0.2; done; \
 	  adb -s $(EMULATOR) shell pm grant $(PACKAGE).debug android.permission.ACCESS_LOCAL_NETWORK; \
-	  q=$$(printf "\047"); \
-	  result=$$(adb -s $(EMULATOR) shell "am instrument -w -e link $$q$$(cat $$stand/link)$$q -e link2 $$q$$(cat $$stand/link2)$$q -e link3 $$q$$(cat $$stand/link3)$$q -e password $${q}correct horse battery$$q $(TEST_ARGS) $(TEST_PACKAGE)/androidx.test.runner.AndroidJUnitRunner"); \
+	  q=$$(printf "\047"); fake=""; \
+	  if adb -s $(EMULATOR) root 2>/dev/null | grep -qv "cannot"; then \
+	    adb -s $(EMULATOR) wait-for-device; \
+	    adb -s $(EMULATOR) shell "cmd wifi add-fake-scan $(FAKE_NETWORK) 80:01:02:03:04:05 $${q}[WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]$$q 2437 -40 && cmd wifi start-faking-scans" >/dev/null && fake="-e fakeNetwork $(FAKE_NETWORK)"; \
+	  fi; \
+	  result=$$(adb -s $(EMULATOR) shell "am instrument -w -e link $$q$$(cat $$stand/link)$$q -e link2 $$q$$(cat $$stand/link2)$$q -e link3 $$q$$(cat $$stand/link3)$$q -e password $${q}correct horse battery$$q $$fake $(TEST_ARGS) $(TEST_PACKAGE)/androidx.test.runner.AndroidJUnitRunner"); \
 	  printf "%s\n" "$$result"; \
 	  ! printf "%s\n" "$$result" | grep -qE "FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed"'
 

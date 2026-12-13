@@ -92,6 +92,7 @@ import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.veiled
+import dev.panzer.tessera.ui.fieldsOf
 import dev.panzer.tessera.ui.kindFields
 import dev.panzer.tessera.ui.kindNames
 import dev.panzer.tessera.ui.theme.Mono
@@ -103,6 +104,7 @@ import kotlinx.coroutines.withContext
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
 import uniffi.tessera.Style
+import uniffi.tessera.Tag
 
 private data class CustomField(val name: String, val value: String, val protected: Boolean)
 
@@ -143,6 +145,7 @@ fun EditScreen(
     var newField by remember { mutableStateOf(false) }
     var discarding by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
+    var tags by remember { mutableStateOf(emptyList<Tag>()) }
     val titleFocus = remember { FocusRequester() }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         when {
@@ -180,6 +183,7 @@ fun EditScreen(
         if (id == null) return@LaunchedEffect
         runCatching { vault.item(id) }.onSuccess { item ->
             kind = item.entry.kind
+            tags = item.entry.tags
             group = item.entry.groupId
             originalGroup = item.entry.groupId
             item.fields.forEach { field ->
@@ -283,7 +287,7 @@ fun EditScreen(
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             TesseraTextField(value = title, onValueChange = { title = it }, label = "Title", capitalize = true, tag = "edit:title", focusRequester = titleFocus)
-            kindFields.getValue(kind).forEach { spec ->
+            fieldsOf(kind, tags).forEach { spec ->
                 if (spec.name == URLS) {
                     WebsitesField(values[URLS]) { values[URLS] = it }
                     return@forEach

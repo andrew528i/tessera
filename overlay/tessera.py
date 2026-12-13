@@ -343,6 +343,7 @@ class TesseraClient:
         with self.lock:
             item, values = self._values(path)
         protected = {field["name"] for field in item["fields"] if field.get("protected")}
+        labels = dict(LABELS, username="Network") if "wifi" in item["entry"].get("tags", []) else LABELS
         custom = sorted(name for name in values if name.startswith(CUSTOM_PREFIX))
         known = [name for name in DETAIL_ORDER if name in values]
         rest = sorted(name for name in values if name not in HIDDEN_FIELDS and name not in known and name not in custom)
@@ -353,7 +354,7 @@ class TesseraClient:
                 continue
             fields.append({
                 "name": name,
-                "label": LABELS.get(name) or name.removeprefix(CUSTOM_PREFIX),
+                "label": labels.get(name) or name.removeprefix(CUSTOM_PREFIX),
                 "value": value,
                 "secret": name in SECRET_FIELDS or name in protected,
                 "multiline": name in MULTILINE_FIELDS or "\n" in value,

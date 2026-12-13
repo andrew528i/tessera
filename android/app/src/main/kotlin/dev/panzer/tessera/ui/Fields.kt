@@ -2,6 +2,7 @@ package dev.panzer.tessera.ui
 
 import androidx.compose.ui.text.input.KeyboardType
 import uniffi.tessera.Kind
+import uniffi.tessera.Tag
 
 const val TITLE = "title"
 const val USERNAME = "username"
@@ -68,4 +69,8 @@ fun label(name: String, kind: Kind): String =
 
 fun spacedCode(code: String): String = code.chunked((code.length + 1) / 2).joinToString(" ")
 
-fun quickFields(kind: Kind): List<FieldSpec> = kindFields.getValue(kind).filter { !it.multiline && it.name != TOTP }
+fun fieldsOf(kind: Kind, tags: List<Tag> = emptyList()): List<FieldSpec> = kindFields.getValue(kind).map {
+    if (it.name == USERNAME && Tag.WIFI in tags) it.copy(label = "Network", keyboard = KeyboardType.Text) else it
+}
+
+fun quickFields(kind: Kind, tags: List<Tag> = emptyList()): List<FieldSpec> = fieldsOf(kind, tags).filter { !it.multiline && it.name != TOTP }

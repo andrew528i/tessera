@@ -169,7 +169,7 @@ class QuickActivity : SheetActivity() {
         }
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val values = details.fields.associate { it.name to it.value }
-            quickFields(details.entry.kind).forEach { spec ->
+            quickFields(details.entry.kind, details.entry.tags).forEach { spec ->
                 val value = values[spec.name]
                 if (!value.isNullOrEmpty()) {
                     QuickRow(spec.label, if (spec.secret) "•".repeat(10) else value, spec.monospace, "quickCopy:${spec.name}") {

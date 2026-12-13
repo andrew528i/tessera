@@ -50,8 +50,8 @@ class WebAutofillTest {
             ?: device.wait(Until.findObject(By.desc(label)), 5_000)
             ?: error("no \"$label\" input, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
 
-    private fun pick(text: String): UiObject2 =
-        device.wait(Until.findObject(By.text(text)), 15_000)
+    private fun pick(text: String, substring: Boolean = false): UiObject2 =
+        device.wait(Until.findObject(if (substring) By.textContains(text) else By.text(text)), 15_000)
             ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
 
     private fun dismiss() {
@@ -123,7 +123,8 @@ class WebAutofillTest {
         page("signup")
         input("Create a password").click()
         pick("Strong password").click()
-        assertEquals("a new account does not start from the login used a minute ago", "", device.wait(Until.findObject(By.clazz("android.widget.EditText").pkg(app.packageName)), 15_000)?.text.orEmpty())
+        pick("Use this password")
+        assertEquals("a new account does not start from the login used a minute ago", "", device.findObject(By.clazz("android.widget.EditText").pkg(app.packageName))?.text.orEmpty())
         pick("Use this password").click()
         val made = device.wait(Until.findObject(By.textStartsWith("web: email= password=")), 15_000)?.text
             ?.substringAfter("password=")?.substringBefore(' ') ?: error("the page did not get the password")
@@ -134,6 +135,35 @@ class WebAutofillTest {
             Thread.sleep(200)
         }
         assertEquals("kept-pass", runBlocking { app.vault.item(existing) }.fields.first { it.name == "password" }.value)
+        device.pressBack()
+    }
+
+    @Test
+    fun anEmailTypedBeforeTheStrongPasswordJoinsTheSameLogin() {
+        val email = "typed${System.nanoTime()}@shop.example.com"
+        page("signup")
+        input("Email").click()
+        dismiss()
+        type("email", email)
+        input("Create a password").click()
+        pick("Strong password").click()
+        pick("Already typed it on the page?", substring = true)
+        pick("Use this password").click()
+        val filled = System.currentTimeMillis() + 15_000
+        while (echo().substringAfter("password=", "").substringBefore(' ').isEmpty()) {
+            assertTrue("the page gets the password, it shows ${echo()}", System.currentTimeMillis() < filled)
+            Thread.sleep(150)
+        }
+        val made = echo().substringAfter("password=").substringBefore(' ')
+        pick("Create account").click()
+        device.wait(Until.findObject(By.res("android:id/autofill_save_yes")), 10_000)?.click()
+        val deadline = System.currentTimeMillis() + 15_000
+        while (true) {
+            val holding = app.vault.entries.value.filter { entry -> runBlocking { app.vault.item(entry.id) }.fields.any { it.name == "password" && it.value == made } }
+            if (holding.size == 1 && holding.single().username == email) break
+            assertTrue("one login holds the email and the password, found ${holding.map { it.username }}", System.currentTimeMillis() < deadline)
+            Thread.sleep(200)
+        }
         device.pressBack()
     }
 

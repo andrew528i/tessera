@@ -275,15 +275,20 @@ class AutofillActivity : SheetActivity() {
                     }
                 }
             }
-            if (!changing || (decided && updating == null)) TesseraTextField(
-                value = login,
-                onValueChange = { login = it },
-                label = "Your email or login there, optional",
-                keyboardType = KeyboardType.Email,
-                imeAction = ImeAction.Done,
-                onDone = { if (generated.isNotEmpty()) usePassword(generated) },
-                tag = "generatedLogin",
-            )
+            if (!changing || (decided && updating == null)) {
+                TesseraTextField(
+                    value = login,
+                    onValueChange = { login = it },
+                    label = "Your email or login there, optional",
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Done,
+                    onDone = { if (generated.isNotEmpty()) usePassword(generated) },
+                    tag = "generatedLogin",
+                )
+                if (form.usernames.isNotEmpty() && login.isEmpty()) {
+                    Text("Already typed it on the page? Leave this empty, it is added when you send the form.", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                }
+            }
             Text(
                 "Tessera saves the login right away, so the password is never lost even if you stop halfway.",
                 style = MaterialTheme.typography.bodyMedium,

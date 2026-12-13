@@ -97,16 +97,12 @@ fun Avatar(title: String, size: Dp = 42.dp, websites: List<String> = emptyList()
     val shape = RoundedCornerShape(size * 0.28f)
     val base = Modifier.size(size).clip(shape)
     Box(
-        modifier = if (icon != null) base.background(Color.White).border(1.dp, Palette.outline, shape) else base.background(Palette.tile(title)),
+        modifier = if (icon != null) base else base.background(Palette.tile(title)),
         contentAlignment = Alignment.Center,
     ) {
         val bitmap = icon
         if (bitmap != null) {
-            if (bitmap.width >= SHARP_ICON) {
-                Image(bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            } else {
-                Image(bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(SMALL_ICON_SHARE), contentScale = ContentScale.Fit)
-            }
+            Image(bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
             Text(
                 text = title.trim().firstOrNull()?.uppercase() ?: "?",
@@ -117,9 +113,6 @@ fun Avatar(title: String, size: Dp = 42.dp, websites: List<String> = emptyList()
         }
     }
 }
-
-private const val SHARP_ICON = 64
-private const val SMALL_ICON_SHARE = 0.6f
 
 @Composable
 fun Mark(size: Dp) {

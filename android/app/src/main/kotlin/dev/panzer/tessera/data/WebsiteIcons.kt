@@ -35,7 +35,7 @@ object WebsiteIcons {
         val app = context.applicationContext as dev.panzer.tessera.TesseraApplication
         if (!app.settings.values.first().websiteIcons) return null
         return locks.getOrPut(host) { Mutex() }.withLock {
-            memory.get(host)?.asImageBitmap() ?: withContext(Dispatchers.IO) { cached(context, host) ?: fetched(context, host) }
+            memory.get(host)?.asImageBitmap() ?: withContext(Dispatchers.IO) { (cached(context, host) ?: fetched(context, host))?.let(IconTiles::tile) }
                 ?.also { memory.put(host, it) }
                 ?.asImageBitmap()
         }

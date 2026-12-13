@@ -1,0 +1,14 @@
+target/
+result
+result-*
+.direnv/
+__pycache__/
+
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/.cache/
+android/signing/
+android/google-services.json

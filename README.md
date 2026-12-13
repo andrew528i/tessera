@@ -17,24 +17,21 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/vault.png" width="200" alt="Vault">
-  <img src="docs/screenshots/autofill.png" width="200" alt="Autofill in Chrome">
-  <img src="docs/screenshots/strong-password.png" width="200" alt="Strong password for a sign-up form">
-  <img src="docs/screenshots/save-wifi.png" width="200" alt="Saving a Wi-Fi password">
+  <img src="docs/screenshots/hero.png" width="100%" alt="Tessera on a phone: the vault, autofill in Chrome, a strong password for a sign-up and a saved Wi-Fi network">
 </p>
 
 ## Why Tessera
 
 - **Your devices are the vault.** Every phone and computer keeps a full encrypted copy and syncs with the others over your own network. There is no server to trust, breach or pay for, and any device can bring in a new one, even if all the others are gone.
 - **Post-quantum by design.** Devices talk over TLS 1.3 with ML-KEM-1024 key exchange and ML-DSA-87 identities, and the list of devices is signed with ML-DSA-87. No RSA or elliptic curves anywhere in the protocol.
-- **It fills things in for you.** Inline suggestions above the keyboard in apps and browsers, a strong password on every sign-up form, one tap to save new logins and Wi-Fi passwords, one-time codes from SMS, passkeys, and a desktop picker one shortcut away.
+- **It fills things in for you.** Suggestions right under the field or above the keyboard, in apps and browsers, a strong password on every sign-up form, one tap to save new logins and Wi-Fi passwords, one-time codes from SMS, passkeys, and a desktop picker one shortcut away.
 - **Nothing is lost.** Edits made on different devices at the same time merge field by field, older versions stay in each entry's history, deleted entries wait 30 days in the trash, and an encrypted backup brings everything back on a new phone.
 
 ## Features
 
 **Phone (Android)**
 
-- Autofill service with inline suggestions over the keyboard, for apps and for websites in Chrome, Vanadium and other browsers
+- Autofill for apps and websites in Chrome, Vanadium and other browsers, as a list under the field or as chips above the keyboard, whichever your keyboard supports
 - Strong password suggestion on sign-up and password-change forms, kept in a history until a login takes it, so a password is never lost halfway through a sign-up
 - Save prompts for new and changed logins, and for Wi-Fi passwords typed in Settings, named after the network
 - Passkeys and passwords for apps through Credential Manager
@@ -57,45 +54,29 @@
 
 - A full mesh: every device syncs with every other one it can reach, found by its key over mDNS, without fixed host names
 - Pairing by QR code or link, valid for five minutes and for one device
-- Encrypted backups to a single file, restore on a fresh device, merge into a vault in use, and a reset that removes the device from the vault before erasing it
+- Encrypted backups to a single file, restore on a fresh device, merge into a vault in use, and a reset of Tessera on a device that takes it out of the vault and clears only Tessera's own data
 
 ## Screenshots
 
 **Getting started**
 
-| | | | |
-|:-:|:-:|:-:|:-:|
-| <img src="docs/screenshots/welcome.png" width="190"> | <img src="docs/screenshots/create.png" width="190"> | <img src="docs/screenshots/join.png" width="190"> | <img src="docs/screenshots/restore.png" width="190"> |
-| Start fresh, join or restore | A new vault on the phone | Join with a QR code or link | Bring back a backup |
+<img src="docs/screenshots/getting-started.png" width="100%" alt="Start a new vault, join one with a QR code, or restore a backup">
 
 **Every day**
 
-| | | | |
-|:-:|:-:|:-:|:-:|
-| <img src="docs/screenshots/vault.png" width="190"> | <img src="docs/screenshots/tag-filter.png" width="190"> | <img src="docs/screenshots/entry.png" width="190"> | <img src="docs/screenshots/wifi-entry.png" width="190"> |
-| Icons, tags and groups | Tag filter while searching | Entry with a live TOTP | A saved Wi-Fi network |
+<img src="docs/screenshots/every-day.png" width="100%" alt="The vault with website icons, tags and groups, the tag filter, an entry with a live 2FA code and a saved Wi-Fi network">
 
 **Autofill**
 
-| | | | |
-|:-:|:-:|:-:|:-:|
-| <img src="docs/screenshots/autofill.png" width="190"> | <img src="docs/screenshots/strong-password.png" width="190"> | <img src="docs/screenshots/save-login.png" width="190"> | <img src="docs/screenshots/save-wifi.png" width="190"> |
-| Suggestion above the keyboard | Strong password on sign-up | Save a new login | Save a Wi-Fi password |
+<img src="docs/screenshots/autofill.png" width="100%" alt="Logins offered under the field in Chrome, a strong password for a sign-up, saved at once, and a Wi-Fi password saved from Settings">
 
 **Settings and devices**
 
-| | | | |
-|:-:|:-:|:-:|:-:|
-| <img src="docs/screenshots/setup.png" width="190"> | <img src="docs/screenshots/settings.png" width="190"> | <img src="docs/screenshots/devices.png" width="190"> | <img src="docs/screenshots/reset.png" width="190"> |
-| One-screen setup | Backup and reset | Devices of the vault | Leave and erase this phone |
+<img src="docs/screenshots/settings.png" width="100%" alt="One-screen setup, settings with backup and reset, the devices of the vault and the reset dialog">
 
 **Desktop overlay**
 
-<p>
-  <img src="docs/screenshots/overlay-list.png" width="32%" alt="Overlay list">
-  <img src="docs/screenshots/overlay-tags.png" width="32%" alt="Overlay search with tags">
-  <img src="docs/screenshots/overlay-entry.png" width="32%" alt="Overlay entry">
-</p>
+<img src="docs/screenshots/desktop.png" width="100%" alt="The overlay on KDE Plasma: the list with icons and tags, and an entry with a live one-time code">
 
 ## How it works
 
@@ -203,7 +184,7 @@ The overlay comes as a Home Manager module. Bind a global shortcut to `qdbus dev
 - **Back up:** Settings, Export an encrypted backup on the phone, or `tessera export backup.tessera` on a computer. The file opens with the master password at the time of export.
 - **Restore:** on a fresh phone choose Restore from a backup. The restored vault starts with that phone alone; add your other devices to it as usual.
 - **Merge:** Settings, Import a backup, or `tessera import backup.tessera`, adds the entries of a backup to the vault in use. Entries already there are kept, newer edits win and exact copies are skipped.
-- **Move a device to another vault:** back it up, reset it in Settings, join the other vault, and import the backup there.
+- **Move a device to another vault:** back it up, choose Reset Tessera in Settings, join the other vault, and import the backup there.
 
 ## Development
 
@@ -236,6 +217,7 @@ Everything is tested, from the core to the screens:
 - Android 11 and newer, and a release on Google Play
 - An optional relay that keeps encrypted changes for devices that are never on the same network, without ever seeing a password
 - Import from other password managers
+- The desktop picker on other Linux desktops and on macOS
 
 ## License
 

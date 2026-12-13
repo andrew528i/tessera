@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The example TOTP secret from Google's Key URI format documentation, used by the parser tests"
+regexes = ['''HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ''']

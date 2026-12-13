@@ -53,7 +53,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.autofill.Matcher
+import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.data.Clipboard
+import dev.panzer.tessera.data.Networks
+import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.PASSKEY
@@ -88,6 +92,7 @@ import kotlinx.coroutines.launch
 import uniffi.tessera.AttachmentInfo
 import uniffi.tessera.Code
 import uniffi.tessera.ItemDetails
+import uniffi.tessera.Tag
 import uniffi.tessera.TesseraException
 import uniffi.tessera.Version
 
@@ -180,7 +185,8 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
         field.name != TITLE && !field.name.startsWith(PASSKEY) && kindFields.values.flatten().none { it.name == field.name }
     }
     val passkey = values[PASSKEY_RP]?.value?.let { rp -> listOfNotNull(rp, values[PASSKEY_NAME]?.value?.ifEmpty { null }).joinToString("  ·  ") }
-    val urls = current.entry.urls
+    val urls = current.entry.urls.filter { Search.app(it) == null }
+    val apps = current.entry.urls.mapNotNull(Search::app).filterNot { Tag.WIFI in current.entry.tags && it == Networks.SETTINGS }
 
     Column(
         modifier = Modifier
@@ -262,6 +268,35 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }.onFailure {
                                             app.expectingReturn = false
                                             onMessage("No app on this phone can open $target")
+                                        }
+                                    },
+                                    trailing = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = Palette.faint, modifier = Modifier.padding(end = 12.dp).size(18.dp)) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (apps.isNotEmpty()) {
+                Column {
+                    SectionLabel("Apps")
+                    Panel {
+                        Column {
+                            apps.forEachIndexed { index, app ->
+                                if (index > 0) Divider()
+                                val name = Matcher.title(context, Target(null, app))
+                                FieldRow(
+                                    label = app,
+                                    value = name,
+                                    protected = false,
+                                    onCopy = { copy("App", app, false) },
+                                    onClick = {
+                                        val launch = context.packageManager.getLaunchIntentForPackage(app)
+                                        if (launch == null) {
+                                            onMessage("$name is not installed on this phone")
+                                        } else {
+                                            TesseraApplication.of(context).expectingReturn = true
+                                            context.startActivity(launch)
                                         }
                                     },
                                     trailing = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = Palette.faint, modifier = Modifier.padding(end = 12.dp).size(18.dp)) },

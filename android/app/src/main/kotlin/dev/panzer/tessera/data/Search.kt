@@ -11,6 +11,7 @@ sealed interface GroupFilter {
 
 object Search {
     const val RECENT_MILLIS = 30L * 24 * 60 * 60 * 1000
+    private const val APP_SCHEME = "androidapp://"
 
     fun touched(entry: Entry, now: Long): Long {
         val last = maxOf(entry.used ?: 0uL, entry.modified).toLong()
@@ -54,6 +55,9 @@ object Search {
             else -> null
         }
     }
+
+    fun app(url: String): String? =
+        url.trim().takeIf { it.startsWith(APP_SCHEME, ignoreCase = true) }?.substring(APP_SCHEME.length)?.trim()?.takeIf { it.isNotEmpty() }
 
     fun site(url: String?): String? {
         if (url == null || url.trim().lowercase().startsWith("androidapp://")) return null

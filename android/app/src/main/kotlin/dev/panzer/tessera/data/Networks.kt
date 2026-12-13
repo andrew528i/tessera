@@ -6,6 +6,7 @@ import uniffi.tessera.Tag
 object Networks {
     private const val PREFIX = "Wi-Fi "
     const val UNNAMED = "Wi-Fi network"
+    const val SETTINGS = "com.android.settings"
 
     fun title(network: String): String = if (network.isEmpty()) UNNAMED else PREFIX + network
 

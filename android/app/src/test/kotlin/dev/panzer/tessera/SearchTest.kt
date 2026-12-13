@@ -130,4 +130,13 @@ class SearchTest {
         assertEquals("one letter is too little to mean a tag", false, Search.filter(tagged, "n", GroupFilter.All).any { it.title == "Recipes" })
         assertEquals(Tag.entries.size, Tag.entries.map(Tags::label).toSet().size)
     }
+
+    @Test
+    fun appLinksAreToldApartFromWebsites() {
+        assertEquals("com.discord", Search.app("androidapp://com.discord"))
+        assertEquals("com.android.settings", Search.app(" ANDROIDAPP://com.android.settings "))
+        assertNull(Search.app("https://discord.com"))
+        assertNull(Search.app("androidapp://"))
+        assertNull(Search.app("discord.com"))
+    }
 }

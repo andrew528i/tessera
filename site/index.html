@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tessera: a password manager that lives on your own devices</title>
+  <meta name="description" content="Tessera keeps your passwords on your own phone and computers and syncs them directly, with post-quantum encryption. No account or cloud needed. Open source.">
+  <meta property="og:title" content="Tessera: a password manager that lives on your own devices">
+  <meta property="og:description" content="Your phone and computers sync directly, with post-quantum encryption. No account or cloud needed.">
+  <meta property="og:image" content="https://andrew528i.github.io/tessera/images/social.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="images/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#"><img src="images/logo.svg" alt="" width="28" height="28">Tessera</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#security">Security</a>
+      <a href="#desktop">Desktop</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/andrew528i/tessera">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <img class="hero-logo" src="images/logo.svg" alt="" width="72" height="72">
+      <h1>Your passwords live on your devices,<br><span>not in someone's cloud</span></h1>
+      <p class="lead">Tessera is a password manager for Android and Linux. Every phone and computer you add keeps a full encrypted copy and syncs with the others directly, with post-quantum encryption. No account or cloud needed.</p>
+      <div class="actions">
+        <span class="button primary disabled" title="Tessera is in testing on Google Play">Google Play: coming soon</span>
+        <a class="button" href="https://github.com/andrew528i/tessera">Source on GitHub</a>
+      </div>
+      <img class="hero-shot" src="images/hero.png" alt="Tessera on a phone: the vault, autofill in Chrome, a strong password for a sign-up and a saved Wi-Fi network">
+    </section>
+
+    <section id="features" class="features">
+      <h2>Everything a password manager should do</h2>
+      <div class="grid">
+        <article>
+          <h3>Autofill everywhere</h3>
+          <p>Logins appear right under the field or above the keyboard, in apps and in Chrome, Vanadium and other browsers.</p>
+        </article>
+        <article>
+          <h3>A strong password for every sign-up</h3>
+          <p>Tessera offers one on every new account and saves it at once, so a password is never lost halfway through a form.</p>
+        </article>
+        <article>
+          <h3>Two-factor codes built in</h3>
+          <p>Live one-time codes with a countdown next to the login they belong to, and passkeys through Credential Manager.</p>
+        </article>
+        <article>
+          <h3>More than logins</h3>
+          <p>Cards, secure notes, SSH keys, files and Wi-Fi passwords, with sharp website icons fetched from the sites themselves.</p>
+        </article>
+        <article>
+          <h3>Nothing is lost</h3>
+          <p>Edits on different devices merge field by field, older versions stay in history, the trash keeps entries for 30 days, and an encrypted backup restores everything.</p>
+        </article>
+        <article>
+          <h3>Private by default</h3>
+          <p>No ads, no analytics, no tracking. Fingerprint unlock, auto-lock, blocked screenshots and a blurred preview in recent apps.</p>
+        </article>
+      </div>
+      <img class="wide" src="images/every-day.png" alt="The vault with website icons, tags and groups, the tag filter, an entry with a live 2FA code and a saved Wi-Fi network">
+      <img class="wide" src="images/autofill.png" alt="Logins offered under the field in Chrome, a strong password for a sign-up, saved at once, and a Wi-Fi password saved from Settings">
+    </section>
+
+    <section id="security" class="security">
+      <h2>Built so that nobody else can read your vault</h2>
+      <div class="columns">
+        <div>
+          <h3>Your devices are the vault</h3>
+          <p>There is no Tessera server holding your passwords. Your phone and computers find each other on your network and sync directly. Any of them can bring in a new device with a QR code, even if all the others are gone.</p>
+        </div>
+        <div>
+          <h3>Post-quantum from end to end</h3>
+          <p>Devices talk over TLS 1.3 with ML-KEM-1024 key exchange and ML-DSA-87 identities, and the list of devices is signed by the vault. The vault is locked with Argon2id and AES-256, and your master password never leaves the device.</p>
+        </div>
+        <div>
+          <h3>Open source</h3>
+          <p>Every line of the app, the sync protocol and the desktop tools is on GitHub under MIT and GPL-3.0, tested from the cryptography core to the screens. Read our <a href="https://github.com/andrew528i/tessera/blob/master/PRIVACY.md">privacy policy</a> and <a href="https://github.com/andrew528i/tessera/blob/master/SECURITY.md">how to report a vulnerability</a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="desktop" class="desktop">
+      <h2>On your computer too</h2>
+      <p class="lead">A small daemon for Linux keeps the same vault on your computer, with a command line, a terminal UI, an ssh-agent and, on KDE Plasma, a picker that types logins into any window with one shortcut.</p>
+      <img class="wide" src="images/desktop.png" alt="The desktop picker with the list of entries and an entry with a live one-time code">
+    </section>
+
+    <section id="faq" class="faq">
+      <h2>Questions</h2>
+      <details>
+        <summary>Do I need a computer?</summary>
+        <p>No. Create a vault on your phone and use it on its own. Add a computer or another phone whenever you like.</p>
+      </details>
+      <details>
+        <summary>What if I lose my phone?</summary>
+        <p>Your other devices still have the whole vault and can add a new phone. With only one device, keep an encrypted backup: Settings, Backup.</p>
+      </details>
+      <details>
+        <summary>Can you recover my master password?</summary>
+        <p>No, and nobody else can. It never leaves your devices, so choose one you will remember.</p>
+      </details>
+      <details>
+        <summary>Does it work away from home?</summary>
+        <p>Yes. Every device keeps a full copy and works offline. Devices sync whenever they are on the same network again.</p>
+      </details>
+      <details>
+        <summary>Which Android versions are supported?</summary>
+        <p>Android 13 and newer. Passkeys and Credential Manager need Android 14.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <img src="images/logo.svg" alt="" width="20" height="20">
+    <span>Tessera</span>
+    <a href="https://github.com/andrew528i/tessera">GitHub</a>
+    <a href="https://github.com/andrew528i/tessera/blob/master/PRIVACY.md">Privacy</a>
+    <a href="https://github.com/andrew528i/tessera/issues">Feedback</a>
+  </footer>
+</body>
+</html>

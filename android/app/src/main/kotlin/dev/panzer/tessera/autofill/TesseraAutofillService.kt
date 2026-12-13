@@ -1,5 +1,6 @@
 package dev.panzer.tessera.autofill
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.app.slice.Slice
 import android.content.Context
@@ -26,6 +27,7 @@ import android.widget.Toast
 import android.widget.inline.InlinePresentationSpec
 import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.v1.InlineSuggestionUi
+import dev.panzer.tessera.BuildConfig
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.CodeNotifications
@@ -170,7 +172,7 @@ class TesseraAutofillService : AutofillService() {
         }
         if (generating && !form.signup && matches.isEmpty() && recent == null) builder.addDataset(strong())
         builder.addDataset(AutofillActivity.authenticated(this, inline.pinned("Tessera", "Pick another login"), filling, AutofillActivity.Mode.Pick, null))
-        if (codeTargets.isNotEmpty() && sms == null) {
+        if (codeTargets.isNotEmpty() && sms == null && BuildConfig.SMS) {
             builder.addDataset(AutofillActivity.authenticated(this, inline.next("Code from SMS", "Waiting for the message", dimmed = true), codeFields, AutofillActivity.Mode.SmsCode, null))
         }
         saveInfo(form, matches, previous.flatMap { it.usernames + it.hidden })?.let(builder::setSaveInfo)
@@ -376,6 +378,7 @@ class Suggestions(private val context: Context, private val specs: List<InlinePr
 
     fun next(title: String, subtitle: String, dimmed: Boolean = false): Presentations = build(title, subtitle, pinned = false, dimmed = dimmed)
 
+    @SuppressLint("RestrictedApi")
     private fun build(title: String, subtitle: String, pinned: Boolean, dimmed: Boolean): Presentations {
         val menu = RemoteViews(context.packageName, R.layout.autofill_item).apply {
             setTextViewText(R.id.title, title)

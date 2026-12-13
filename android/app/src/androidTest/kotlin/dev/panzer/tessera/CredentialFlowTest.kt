@@ -1,6 +1,7 @@
 package dev.panzer.tessera
 
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -93,6 +94,7 @@ class CredentialFlowTest {
         val link = arguments.getString("link")
         val password = arguments.getString("password")
         assumeTrue("needs a test hub, run make check", link != null && password != null)
+        assumeTrue("Credential Manager providers start with Android 14", Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         runBlocking {
             if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Emulator")
             if (app.vault.stage.value != Stage.Unlocked) {

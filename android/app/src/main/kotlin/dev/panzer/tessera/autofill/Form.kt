@@ -203,8 +203,11 @@ data class Form(
             return hints.any { "currentpassword" in it || "current-password" in it } || "current-password" in autocomplete || currentWords.containsMatchIn(words(node))
         }
 
+        private fun attributes(node: AssistStructure.ViewNode): Map<String, String> =
+            node.htmlInfo?.attributes.orEmpty().associate { it.first.lowercase() to it.second.orEmpty().lowercase() }
+
         private fun words(node: AssistStructure.ViewNode): String {
-            val attributes = node.htmlInfo?.attributes.orEmpty().associate { it.first.lowercase() to it.second.lowercase() }
+            val attributes = attributes(node)
             return listOfNotNull(
                 node.idEntry,
                 node.hint,
@@ -223,7 +226,7 @@ data class Form(
 
         private fun role(node: AssistStructure.ViewNode): Role {
             val hints = node.autofillHints.orEmpty().map { it.lowercase() }
-            val attributes = node.htmlInfo?.attributes.orEmpty().associate { it.first.lowercase() to it.second.lowercase() }
+            val attributes = attributes(node)
             val autocomplete = attributes["autocomplete"].orEmpty()
             val type = attributes["type"].orEmpty()
             val words = words(node)

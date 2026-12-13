@@ -36,7 +36,7 @@ android {
 
     defaultConfig {
         applicationId = "dev.panzer.tessera"
-        minSdk = 37
+        minSdk = 33
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
@@ -58,6 +58,26 @@ android {
             keyAlias = "tessera"
             keyPassword = providers.gradleProperty("tessera.keystorePassword").get()
         }
+        create("upload") {
+            storeFile = file(providers.gradleProperty("tessera.uploadKeystore").get())
+            storePassword = providers.gradleProperty("tessera.uploadKeystorePassword").get()
+            keyAlias = "tessera"
+            keyPassword = providers.gradleProperty("tessera.uploadKeystorePassword").get()
+        }
+    }
+
+    flavorDimensions += "store"
+    productFlavors {
+        create("full") {
+            dimension = "store"
+            signingConfig = signingConfigs.getByName("release")
+            buildConfigField("boolean", "SMS", "true")
+        }
+        create("play") {
+            dimension = "store"
+            signingConfig = signingConfigs.getByName("upload")
+            buildConfigField("boolean", "SMS", "false")
+        }
     }
 
     buildTypes {
@@ -68,7 +88,6 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
         }
     }
 

@@ -1,6 +1,8 @@
 package dev.panzer.tessera.data
 
+import android.app.KeyguardManager
 import android.content.Context
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
@@ -13,6 +15,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 class SealedFile(context: Context, name: String, private val alias: String) {
     private val file = File(context.filesDir, name)
+    private val keyguard = context.getSystemService(KeyguardManager::class.java)
     private val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
     @Synchronized
@@ -50,7 +53,7 @@ class SealedFile(context: Context, name: String, private val alias: String) {
             .setKeySize(256)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .setUnlockedDeviceRequired(true)
+            .setUnlockedDeviceRequired(Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM || keyguard.isDeviceSecure)
             .setIsStrongBoxBacked(strongBox)
             .build()
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)

@@ -15,7 +15,7 @@ class OrientationTest {
     @Test
     fun everyScreenStaysUpright() {
         val activities = context.packageManager
-            .getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_ACTIVITIES.toLong()))
+            .getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of((PackageManager.GET_ACTIVITIES or PackageManager.MATCH_DISABLED_COMPONENTS).toLong()))
             .activities
             .orEmpty()
             .filter { it.name.startsWith("${TesseraApplication::class.java.packageName}.") }

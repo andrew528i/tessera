@@ -104,7 +104,7 @@ class WifiSaveTest {
         device.wait(Until.findObject(By.text("Pick another login")), 2_000)?.let { device.pressBack() }
         shell("input text $secretValue")
         find(By.res("android", "button1"), "the Save button").click()
-        find(By.text("Save password to Tessera"), "the offer to save only a password")
+        find(By.textStartsWith("Save password to Tessera"), "the offer to save only a password")
         find(By.res("android", "autofill_save_yes"), "the offer to save to Tessera").click()
         find(By.text("Save the Wi-Fi password for $network"), "the Tessera sheet named after the network")
         find(By.clazz("android.widget.EditText").pkg(app.packageName), "the master password field").click()

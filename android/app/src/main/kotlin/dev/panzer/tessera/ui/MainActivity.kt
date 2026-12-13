@@ -2,7 +2,6 @@ package dev.panzer.tessera.ui
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -50,7 +49,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
@@ -61,6 +59,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
+import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.describe
@@ -103,7 +102,7 @@ class MainActivity : FragmentActivity() {
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         pairingLink = link(intent)
         openItem = intent?.getStringExtra(OPEN_ITEM)
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
+        if (Permissions.missing(this, Manifest.permission.ACCESS_LOCAL_NETWORK).isNotEmpty()) {
             askNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
         val app = TesseraApplication.of(this)

@@ -178,7 +178,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            if (grants.telephony) {
+            if (grants.smsCodes) {
                 val sms = rememberPermissionRequest(activity, Manifest.permission.RECEIVE_SMS) {
                     scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsCodes(true) }
                 }

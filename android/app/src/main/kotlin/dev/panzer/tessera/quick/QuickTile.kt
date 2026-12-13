@@ -1,6 +1,9 @@
 package dev.panzer.tessera.quick
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.content.Intent
+import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
@@ -14,7 +17,19 @@ class QuickTile : TileService() {
     }
 
     override fun onClick() {
-        val open = PendingIntent.getActivity(this, 0, QuickActivity.intent(this), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        if (isLocked) unlockAndRun { startActivityAndCollapse(open) } else startActivityAndCollapse(open)
+        if (isLocked) unlockAndRun(::open) else open()
+    }
+
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
+    private fun collapseAndStart(intent: Intent) = startActivityAndCollapse(intent)
+
+    private fun open() {
+        val intent = QuickActivity.intent(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        } else {
+            collapseAndStart(intent)
+        }
     }
 }

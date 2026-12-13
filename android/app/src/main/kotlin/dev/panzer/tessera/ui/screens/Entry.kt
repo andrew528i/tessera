@@ -1,7 +1,6 @@
 package dev.panzer.tessera.ui.screens
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,7 +45,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -56,6 +54,7 @@ import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Biometric
 import dev.panzer.tessera.data.FingerprintsChanged
+import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.PrimaryButton
@@ -292,8 +291,7 @@ fun PairScreen(initialLink: String?) {
             PrimaryButton(
                 text = "Scan the QR code",
                 onClick = {
-                    val missing = listOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_LOCAL_NETWORK)
-                        .filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
+                    val missing = Permissions.missing(context, Manifest.permission.CAMERA, Manifest.permission.ACCESS_LOCAL_NETWORK)
                     if (missing.isEmpty()) scanning = true else permissions.launch(missing.toTypedArray())
                 },
                 tag = "scan",

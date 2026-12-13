@@ -54,6 +54,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.panzer.tessera.BuildConfig
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.CodeNotifications
@@ -71,7 +72,7 @@ class Grants(private val activity: FragmentActivity) {
     val autofill: Boolean = activity.getSystemService(AutofillManager::class.java).hasEnabledAutofillServices()
     val sms: Boolean = SmsReceiver.allowed(activity)
     val notifications: Boolean = CodeNotifications.allowed(activity)
-    val telephony: Boolean = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
+    val smsCodes: Boolean = BuildConfig.SMS && activity.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
 
     fun chooseAutofill() {
         TesseraApplication.of(activity).expectingReturn = true
@@ -134,7 +135,7 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
     BackHandler(onBack = finish)
     val smsOn = grants.sms && settings.smsCodes
     val notificationsOn = grants.notifications && settings.smsNotification
-    val everything = grants.autofill && (!grants.telephony || smsOn && notificationsOn)
+    val everything = grants.autofill && (!grants.smsCodes || smsOn && notificationsOn)
 
     Column(
         Modifier
@@ -165,7 +166,7 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
             onAction = grants::chooseAutofill,
             tag = "setupAutofill",
         )
-        if (grants.telephony) {
+        if (grants.smsCodes) {
             SetupItem(
                 icon = Icons.Rounded.Sms,
                 title = "Codes from SMS",

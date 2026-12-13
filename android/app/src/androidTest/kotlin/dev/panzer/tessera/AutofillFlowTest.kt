@@ -164,10 +164,8 @@ class AutofillFlowTest {
             field("Password").text = "fresh-pass-1"
             filled("newbie@example.com/fresh-pass-1//")
             pick("Sign in").click()
-            device.wait(Until.findObject(By.textContains("Save")), 15_000)?.let { prompt ->
-                device.findObjects(By.clazz("android.widget.Button")).firstOrNull { it.text.equals("Save", ignoreCase = true) }?.click()
-                    ?: prompt.click()
-            } ?: error("the save prompt did not appear")
+            device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("Save", java.util.regex.Pattern.CASE_INSENSITIVE))), 15_000)?.click()
+                ?: error("the save prompt did not appear")
             val deadline = System.currentTimeMillis() + 15_000
             while (app.vault.entries.value.none { it.username == "newbie@example.com" }) {
                 assertTrue("the new login was not saved", System.currentTimeMillis() < deadline)

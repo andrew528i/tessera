@@ -1,5 +1,6 @@
 package dev.panzer.tessera
 
+import android.content.pm.PackageManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -84,7 +85,11 @@ class VaultFlowTest {
         compose.onNodeWithTag("unlock").performClick()
         waitFor("setup")
         compose.onNodeWithTag("setupAutofill").assertIsDisplayed()
-        compose.onNodeWithTag("setupSms").assertIsDisplayed()
+        if (InstrumentationRegistry.getInstrumentation().targetContext.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)) {
+            compose.onNodeWithTag("setupSms").assertIsDisplayed()
+        } else {
+            compose.onNodeWithTag("setupSms").assertDoesNotExist()
+        }
         compose.onNodeWithTag("setupDone").performScrollTo().performClick()
         waitFor("entries")
         compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("entry:GitHub"))

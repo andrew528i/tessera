@@ -536,6 +536,12 @@ class TesseraClientTests(unittest.TestCase):
             self.client.value(bare, "username")
         with self.assertRaisesRegex(TesseraError, "Unsupported"):
             self.client.value(bare, "notes")
+        card = self.save("Bank", kind="card", **{"card.number": "4111 1111 1111 1111", "card.expiry": "08/29", "card.cvv": "123"})
+        self.assertEqual(self.client.value(card, "card.number"), "4111 1111 1111 1111")
+        self.assertEqual(self.client.value(card, "card.expiry"), "08/29")
+        self.assertEqual(self.client.value(card, "card.cvv"), "123")
+        with self.assertRaisesRegex(TesseraError, "no pin"):
+            self.client.value(card, "card.pin")
 
     def test_every_website_is_edited_gets_https_and_moves_between_groups(self):
         path = self.add("Mail", "Work", url="one.example.com")
@@ -1068,10 +1074,18 @@ class OverlayLogicTests(unittest.TestCase):
         fake.root = SimpleNamespace(setDetails=Mock(), setDetailsTotp=Mock(), setProperty=Mock())
         fake.client.unlocked = True
         fake.reading_value = True
+        fake.mark_used = Mock()
         with patch("overlay.QTimer"):
             Overlay._details_loaded(fake, 2, "/Note", [], [], "654321", True, 99.0)
         fake.root.setDetailsTotp.assert_called_once_with("/Note", "654321", 99.0)
         fake.root.setDetails.assert_not_called()
+        fake.mark_used.assert_not_called()
+
+        fake.details_generation = 3
+        fake.reading_value = True
+        with patch("overlay.QTimer"):
+            Overlay._details_loaded(fake, 3, "/Note", fields, attachments, "654321", False, 99.0)
+        fake.mark_used.assert_called_once_with("/Note")
 
     def test_mutation_failure_reloads_entries_and_preserves_error(self):
         fake = SimpleNamespace(
@@ -1635,6 +1649,22 @@ class OverlayTests(unittest.TestCase):
         QTest.qWait(20)
         self.root.choose("password", "type")
         self.assertEqual(self.selected_values, [("/Work/GitLab", "password", "type")])
+
+    def test_number_hotkeys_follow_the_kind_of_the_entry(self):
+        card = {"title": "Visa", "url": "", "username": "", "group": "", "path": "/Visa", "kind": "card",
+                "hasPassword": False, "hasTotp": False, "totpPeriod": 30, "recent": 0, "tags": "card"}
+        self.root.setEntries(self.entries + [card], ["Personal", "Work"])
+        self.root.openOverlay("Visa")
+        QTest.qWait(20)
+        self.root.chooseSlot(1, "type")
+        self.root.chooseSlot(5, "copy")
+        self.assertEqual(self.selected_values, [("/Visa", "card.number", "type"), ("/Visa", "card.pin", "copy")])
+        self.selected_values.clear()
+        self.root.openOverlay("octocat")
+        QTest.qWait(20)
+        self.root.chooseSlot(2, "type")
+        self.root.chooseSlot(4, "type")
+        self.assertEqual(self.selected_values, [("/Work/GitHub", "password", "type")], "logins have no fourth value")
 
     def test_enter_and_a_click_open_the_entry_instead_of_typing_its_password(self):
         self.root.openOverlay("gitlab.com")
@@ -2350,8 +2380,13 @@ class OverlayTests(unittest.TestCase):
         save = self.root.findChild(QQuickItem, "saveEntryButton")
         combo.setProperty("editText", "Work")
         title.setProperty("text", "GitHub")
-        self.assertEqual(form.property("validationError"), "An entry with this group and title already exists")
+        self.assertEqual(form.property("validationError"), "An entry of this type with this group and title already exists")
         self.assertFalse(save.property("enabled"))
+
+        self.click(self.item("entryKindButton:card"))
+        self.assertEqual(form.property("validationError"), "", "a card may share the title of a login in the same group")
+        self.click(self.item("entryKindButton:login"))
+        self.assertEqual(form.property("validationError"), "An entry of this type with this group and title already exists")
 
         title.setProperty("text", "Unique")
         self.root.findChild(QQuickItem, "entryPasswordField").setProperty("text", "secret")

@@ -138,14 +138,19 @@ ApplicationWindow {
                 { "keys": "Ctrl+E", "label": "Edit", "action": "edit" },
                 { "keys": "Ctrl+Enter", "label": "Open URL", "action": "open" },
                 { "keys": "Enter", "label": entryDetails.entry.kind === "login" ? "Type password" : "Copy " + (entryDetails.primaryLabel || "value"), "action": "details-enter" },
+            ].concat(entryDetails.entry.kind === "card" ? [
+                { "keys": "Ctrl+1…5", "label": "Type number, expiry, CVV, holder, PIN", "action": "" },
+                { "keys": "Ctrl+Alt+1…5", "label": "Copy them instead", "action": "" }
+            ] : [
                 { "keys": "Ctrl+1", "label": "Type username", "action": "username" },
-                { "keys": "Ctrl+3", "label": "Type TOTP", "action": "totp" },
+                { "keys": "Ctrl+3", "label": "Type TOTP", "action": "totp" }
+            ]).concat([
                 { "keys": "Ctrl+Alt+C", "label": "Copy secret", "action": "copy-details-secret" },
                 { "keys": "Ctrl+Alt+T", "label": "Copy TOTP", "action": "copy-details-totp" },
                 { "keys": "Del, Enter", "label": "Delete", "action": "delete-entry" },
                 { "keys": "PgUp / PgDn", "label": "Scroll", "action": "" },
                 { "keys": "Esc / Ctrl+D", "label": "Back", "action": "back" }
-            ].concat(common)
+            ]).concat(common)
         }
         if (currentView === "editor") {
             const login = entryForm.kind === "login"
@@ -190,11 +195,20 @@ ApplicationWindow {
         }
         return [
             { "keys": "Enter, click", "label": "Open", "action": "details" },
+        ].concat(currentEntry()?.kind === "card" ? [
+            { "keys": "Ctrl+1", "label": "Card number", "action": "slot-1" },
+            { "keys": "Ctrl+2", "label": "Expiry", "action": "slot-2" },
+            { "keys": "Ctrl+3", "label": "CVV", "action": "slot-3" },
+            { "keys": "Ctrl+4", "label": "Card holder", "action": "slot-4" },
+            { "keys": "Ctrl+5", "label": "PIN", "action": "slot-5" },
+            { "keys": "Ctrl+Alt+1…5", "label": "Copy instead", "action": "" }
+        ] : [
             { "keys": "Ctrl+1", "label": "Username", "action": "username" },
             { "keys": "Ctrl+2", "label": "Password", "action": "password" },
             { "keys": "Ctrl+3", "label": "TOTP", "action": "totp" },
+            { "keys": "Ctrl+Alt+1…3", "label": "Copy instead", "action": "copy-password" }
+        ]).concat([
             { "keys": "Ctrl+0", "label": "SMS code", "action": "sms" },
-            { "keys": "Ctrl+Alt+1…3", "label": "Copy instead", "action": "copy-password" },
             { "keys": "Ctrl+Enter", "label": "Open URL", "action": "open" },
             { "keys": "Ctrl+N", "label": "New entry", "action": "new" },
             { "keys": "Ctrl+E", "label": "Edit", "action": "edit-current" },
@@ -204,7 +218,7 @@ ApplicationWindow {
             { "keys": "Ctrl+G", "label": "Manage groups", "action": "groups" },
             { "keys": "Ctrl+P", "label": "Generated passwords", "action": "strong-password" },
             { "keys": "Esc", "label": "Close", "action": "close" }
-        ].concat(common)
+        ]).concat(common)
     }
 
     function copyValue(value, message, validUntil = 0, sensitive = false) {
@@ -225,6 +239,11 @@ ApplicationWindow {
         case "copy-username": choose("username", "copy"); break
         case "copy-password": choose("password", "copy"); break
         case "copy-totp": choose("totp", "copy"); break
+        case "slot-1": chooseSlot(1); break
+        case "slot-2": chooseSlot(2); break
+        case "slot-3": chooseSlot(3); break
+        case "slot-4": chooseSlot(4); break
+        case "slot-5": chooseSlot(5); break
         case "open": openEntryUrl(); break
         case "new": startAdd(); break
         case "details": detailsAction(); break
@@ -417,6 +436,9 @@ ApplicationWindow {
         const otherFits = allEntries.some(entry => Search.contextScore(entry, context) > 0)
         return usedFits || !otherFits ? usedEntryPath : ""
     }
+
+    readonly property var loginSlots: ["username", "password", "totp"]
+    readonly property var cardSlots: ["card.number", "card.expiry", "card.cvv", "card.holder", "card.pin"]
 
     function rememberUse(path) {
         usedEntryPath = path
@@ -671,6 +693,28 @@ ApplicationWindow {
             ? entries.get(list.currentIndex) : null
     }
 
+    function chooseSlot(slot, action = "type") {
+        const entry = view === "details" ? entryDetails.entry : currentEntry()
+        if (view !== "generated" && entry && entry.kind === "card") {
+            chooseCardField(cardSlots[slot - 1], action)
+        } else if (slot <= loginSlots.length) {
+            choose(loginSlots[slot - 1], action)
+        }
+    }
+
+    function chooseCardField(field, action) {
+        const entry = view === "details" ? entryDetails.entry : currentEntry()
+        if (!entry || loading || unlockVisible || (view !== "list" && view !== "details")) {
+            return
+        }
+        status = ""
+        if (view === "list") {
+            searchAccepted(search.text)
+        }
+        rememberUse(entry.path)
+        valueSelected(entry.path, field, action, 30)
+    }
+
     function choose(field, action = "type") {
         if (view === "generated") {
             if (field === "password") {
@@ -874,8 +918,9 @@ ApplicationWindow {
         } else {
             const displayGroup = group.split("/").join(" / ")
             for (const entry of allEntries) {
-                if (entry.path !== entryForm.originalPath && entry.group === displayGroup && entry.title === title) {
-                    error = "An entry with this group and title already exists"
+                if (entry.path !== entryForm.originalPath && entry.group === displayGroup && entry.title === title
+                    && (entry.kind || "login") === entryForm.kind) {
+                    error = "An entry of this type with this group and title already exists"
                     break
                 }
             }
@@ -1847,12 +1892,16 @@ ApplicationWindow {
         onTriggered: window.helpVisible = true
     }
 
-    Shortcut { sequence: "Ctrl+1"; onActivated: window.choose("username") }
-    Shortcut { sequence: "Ctrl+2"; onActivated: window.choose("password") }
-    Shortcut { sequence: "Ctrl+3"; onActivated: window.choose("totp") }
-    Shortcut { sequence: "Ctrl+Alt+1"; onActivated: window.choose("username", "copy") }
-    Shortcut { sequence: "Ctrl+Alt+2"; onActivated: window.choose("password", "copy") }
-    Shortcut { sequence: "Ctrl+Alt+3"; onActivated: window.choose("totp", "copy") }
+    Shortcut { sequence: "Ctrl+1"; onActivated: window.chooseSlot(1) }
+    Shortcut { sequence: "Ctrl+2"; onActivated: window.chooseSlot(2) }
+    Shortcut { sequence: "Ctrl+3"; onActivated: window.chooseSlot(3) }
+    Shortcut { sequence: "Ctrl+4"; onActivated: window.chooseSlot(4) }
+    Shortcut { sequence: "Ctrl+5"; onActivated: window.chooseSlot(5) }
+    Shortcut { sequence: "Ctrl+Alt+1"; onActivated: window.chooseSlot(1, "copy") }
+    Shortcut { sequence: "Ctrl+Alt+2"; onActivated: window.chooseSlot(2, "copy") }
+    Shortcut { sequence: "Ctrl+Alt+3"; onActivated: window.chooseSlot(3, "copy") }
+    Shortcut { sequence: "Ctrl+Alt+4"; onActivated: window.chooseSlot(4, "copy") }
+    Shortcut { sequence: "Ctrl+Alt+5"; onActivated: window.chooseSlot(5, "copy") }
     Shortcut { sequence: "Ctrl+0"; onActivated: window.chooseSms("type") }
     Shortcut { sequence: "Ctrl+Alt+0"; onActivated: window.chooseSms("copy") }
     Shortcut { sequence: "Ctrl+Alt+C"; enabled: window.view === "details"; onActivated: entryDetails.copyPrimary() }

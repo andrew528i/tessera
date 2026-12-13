@@ -312,7 +312,7 @@ class TesseraClient:
 
     def value(self, path, field):
         with self.lock:
-            if field not in ("username", "password", "totp", "totpUri"):
+            if field not in ("username", "password", "totp", "totpUri") + KIND_FIELDS["card"]:
                 raise TesseraError("Unsupported entry field")
             if field == "totp":
                 value = self._call({"op": "totp", "id": path})["code"]
@@ -321,7 +321,7 @@ class TesseraClient:
             else:
                 value = self._reveal(path, field)
             if not value and field != "totpUri":
-                raise TesseraError(f"The entry has no {field}")
+                raise TesseraError(f"The entry has no {LABELS.get(field, field).lower()}")
             return value
 
     def _values(self, path):

@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import QApplication
 
 from icons import IconStore, site
 from qr_import import read_totp_uri
-from tessera import TesseraClient, TesseraError, UnlockRequired, normalize_totp, totp_configuration
+from tessera import SECRET_FIELDS, TesseraClient, TesseraError, UnlockRequired, normalize_totp, totp_configuration
 from typer import RemoteTyper
 
 
@@ -590,7 +590,7 @@ class Overlay(QObject):
         if path:
             self.mark_used(path)
         if action == "copy":
-            self.copy_value(value, field in ("password", "totp", "sms"))
+            self.copy_value(value, field in SECRET_FIELDS or field == "sms")
             return
         self.typing_active = True
         self.typing_started = False
@@ -767,6 +767,7 @@ class Overlay(QObject):
             self.root.setDetailsTotp(path, totp, valid_until)
         else:
             self.root.setDetails(path, fields, attachments, totp, valid_until)
+            self.mark_used(path)
         QTimer.singleShot(0, self._refresh_queued_details)
 
     def _details_failed(self, token, path, message):

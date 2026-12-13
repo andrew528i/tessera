@@ -13,6 +13,7 @@ PHONE_CACHE := $(CACHE)/phone
 AVD := tessera
 EMULATOR ?= emulator-5560
 FAKE_NETWORK := .
+START_TEST := dev.panzer.tessera.StartFlowTest
 export ANDROID_ADB_SERVER_PORT ?= 5039
 RUN := $(if $(ANDROID_HOME),,nix develop $(CURDIR) --command)
 FIREBASE := $(CURDIR)/google-services.json
@@ -60,15 +61,25 @@ check: $(KEYSTORE) rust
 	  cd $(CURDIR); \
 	  adb -s $(EMULATOR) install -r $(DEBUG_APK) >/dev/null; \
 	  adb -s $(EMULATOR) install -r $(TEST_APK) >/dev/null; \
-	  adb -s $(EMULATOR) shell pm clear $(PACKAGE).debug >/dev/null; \
-	  for _ in $$(seq 50); do adb -s $(EMULATOR) shell dumpsys activity recents | grep -q "A=[0-9]*:$(PACKAGE).debug}" || break; sleep 0.2; done; \
-	  adb -s $(EMULATOR) shell pm grant $(PACKAGE).debug android.permission.ACCESS_LOCAL_NETWORK; \
+	  fresh() { \
+	    adb -s $(EMULATOR) shell pm clear $(PACKAGE).debug >/dev/null; \
+	    for _ in $$(seq 50); do adb -s $(EMULATOR) shell dumpsys activity recents | grep -q "A=[0-9]*:$(PACKAGE).debug}" || break; sleep 0.2; done; \
+	    adb -s $(EMULATOR) shell pm grant $(PACKAGE).debug android.permission.ACCESS_LOCAL_NETWORK; \
+	  }; \
+	  fresh; \
 	  q=$$(printf "\047"); fake=""; \
 	  if adb -s $(EMULATOR) root 2>/dev/null | grep -qv "cannot"; then \
 	    adb -s $(EMULATOR) wait-for-device; \
 	    adb -s $(EMULATOR) shell "cmd wifi add-fake-scan $(FAKE_NETWORK) 80:01:02:03:04:05 $${q}[WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]$$q 2437 -40 && cmd wifi start-faking-scans" >/dev/null && fake="-e fakeNetwork $(FAKE_NETWORK)"; \
 	  fi; \
-	  result=$$(adb -s $(EMULATOR) shell "am instrument -w -e link $$q$$(cat $$stand/link)$$q -e link2 $$q$$(cat $$stand/link2)$$q -e link3 $$q$$(cat $$stand/link3)$$q -e password $${q}correct horse battery$$q $$fake $(TEST_ARGS) $(TEST_PACKAGE)/androidx.test.runner.AndroidJUnitRunner"); \
+	  run() { adb -s $(EMULATOR) shell "am instrument -w -e link $$q$$(cat $$stand/link)$$q -e link2 $$q$$(cat $$stand/link2)$$q -e link3 $$q$$(cat $$stand/link3)$$q -e password $${q}correct horse battery$$q $$fake $$* $(TEST_PACKAGE)/androidx.test.runner.AndroidJUnitRunner"; }; \
+	  if [ -n "$(TEST_ARGS)" ]; then \
+	    result=$$(run $(TEST_ARGS)); \
+	  else \
+	    result=$$(run -e fresh 1 -e class $(START_TEST)); \
+	    fresh; \
+	    printf -v result "%s\n%s" "$$result" "$$(run -e notClass $(START_TEST))"; \
+	  fi; \
 	  printf "%s\n" "$$result"; \
 	  ! printf "%s\n" "$$result" | grep -qE "FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed"'
 

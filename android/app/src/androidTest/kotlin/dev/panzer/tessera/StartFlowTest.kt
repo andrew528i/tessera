@@ -1,0 +1,114 @@
+package dev.panzer.tessera
+
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.printToString
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.panzer.tessera.data.Addresses
+import dev.panzer.tessera.data.Stage
+import dev.panzer.tessera.ui.MainActivity
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import uniffi.tessera.FieldValue
+import uniffi.tessera.Kind
+import uniffi.tessera.Target
+import uniffi.tessera.Tessera
+
+@RunWith(AndroidJUnit4::class)
+class StartFlowTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val app = context.applicationContext as TesseraApplication
+
+    private fun SemanticsNodeInteractionsProvider.exists(tag: String) =
+        onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(tag: String, millis: Long = 60_000) {
+        try {
+            compose.waitUntil(millis) { compose.exists(tag) }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("\"$tag\" did not appear, the screen shows:\n" + compose.onRoot().printToString(), timeout)
+        }
+    }
+
+    @Test
+    fun aFreshPhoneStartsItsOwnVaultAndBringsInAnotherDevice() {
+        assumeTrue("needs a freshly installed app, run make check", InstrumentationRegistry.getArguments().getString("fresh") != null)
+        assertEquals(Stage.Unpaired, app.vault.stage.value)
+        val password = "correct horse battery"
+
+        waitFor("createVault")
+        compose.onNodeWithTag("joinVault").performClick()
+        waitFor("link")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor("createVault")
+        compose.onNodeWithTag("createVault").performClick()
+
+        waitFor("newPassword")
+        compose.onNodeWithTag("newPassword").performTextInput("short")
+        compose.onNodeWithTag("repeatPassword").performTextInput("short")
+        compose.onNodeWithTag("create").assertIsNotEnabled()
+        compose.onNodeWithTag("newPassword").performTextClearance()
+        compose.onNodeWithTag("newPassword").performTextInput(password)
+        waitFor("passwordMismatch")
+        compose.onNodeWithTag("create").assertIsNotEnabled()
+        compose.onNodeWithTag("repeatPassword").performTextClearance()
+        compose.onNodeWithTag("repeatPassword").performTextInput(password)
+        compose.waitUntil(5_000) { !compose.exists("passwordMismatch") }
+        compose.onNodeWithTag("deviceName").performTextClearance()
+        compose.onNodeWithTag("deviceName").performTextInput("Start phone")
+        compose.onNodeWithTag("create").assertIsEnabled().performClick()
+
+        waitFor("setup")
+        assertEquals(Stage.Unlocked, app.vault.stage.value)
+        compose.onNodeWithTag("setupDone").performScrollTo().performClick()
+        waitFor("entries")
+        val mine = runBlocking { app.vault.devices() }.single()
+        assertTrue("this phone is the only device: $mine", mine.`this` && mine.name == "Start phone" && !mine.desktop)
+
+        runBlocking { app.vault.create(Kind.LOGIN, listOf(FieldValue("title", "Made on the phone", false), FieldValue("password", "phone-only", true)), null) }
+        compose.onNodeWithTag("lock").performClick()
+        waitFor("password")
+        compose.onNodeWithTag("password").performTextInput(password)
+        compose.onNodeWithTag("password").performImeAction()
+        waitFor("entry:Made on the phone")
+
+        val host = Addresses.wifi(context) ?: "127.0.0.1"
+        val invite = runBlocking { app.vault.invite(host, "Laptop") }
+        val directory = File(context.cacheDir, "start-laptop").apply { deleteRecursively() }
+        val laptop = Tessera(directory.path)
+        try {
+            val inviter = laptop.inviteHost(invite.link)
+            assertEquals(mine.fingerprint, inviter.fingerprint)
+            val target = Target(inviter.fingerprint, "phone", runBlocking { Addresses.resolve(inviter.address) }!!)
+            laptop.pair(invite.link, "Laptop", target.address)
+            laptop.unlock(password)
+            assertTrue("the new device gets the vault from the phone", laptop.entries().any { it.title == "Made on the phone" })
+            assertEquals(setOf("Start phone", "Laptop"), laptop.peers().map { it.name }.toSet())
+        } finally {
+            laptop.lock()
+            directory.deleteRecursively()
+        }
+    }
+}

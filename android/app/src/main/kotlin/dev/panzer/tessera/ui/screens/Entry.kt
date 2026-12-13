@@ -3,6 +3,7 @@ package dev.panzer.tessera.ui.screens
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +73,94 @@ private fun Brand(subtitle: String) {
         Text("Tessera", style = MaterialTheme.typography.displaySmall, color = Palette.text)
         Spacer(Modifier.height(8.dp))
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun StartScreen(activity: FragmentActivity, initialLink: String?) {
+    var choice by rememberSaveable { mutableStateOf(if (initialLink.isNullOrBlank()) Start.Choose else Start.Join) }
+    LaunchedEffect(initialLink) { if (!initialLink.isNullOrBlank()) choice = Start.Join }
+    if (choice != Start.Choose) BackHandler { choice = Start.Choose }
+    when (choice) {
+        Start.Choose -> Welcome(onCreate = { choice = Start.Create }, onJoin = { choice = Start.Join })
+        Start.Create -> CreateScreen(activity)
+        Start.Join -> PairScreen(initialLink)
+    }
+}
+
+private enum class Start { Choose, Create, Join }
+
+@Composable
+private fun Welcome(onCreate: () -> Unit, onJoin: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+    ) {
+        Brand("Your passwords live encrypted on your own devices and sync between them directly")
+        Spacer(Modifier.height(8.dp))
+        PrimaryButton(text = "Create a new vault", onClick = onCreate, tag = "createVault")
+        QuietButton("I already use Tessera on another device", onClick = onJoin, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "joinVault")
+    }
+}
+
+@Composable
+private fun CreateScreen(activity: FragmentActivity) {
+    val app = TesseraApplication.of(activity)
+    val scope = rememberCoroutineScope()
+    val settings by app.settings.values.collectAsStateWithLifecycle<AppSettings?>(null)
+    var password by remember { mutableStateOf("") }
+    var repeat by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(Build.MODEL ?: "Phone") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val long = password.length >= MIN_PASSWORD
+    val same = repeat == password
+
+    fun create() {
+        if (!long || !same || busy) return
+        busy = true
+        error = null
+        scope.launch(Dispatchers.Main.immediate) {
+            runCatching {
+                app.vault.createVault(password, name.trim().ifEmpty { "Phone" })
+                keepFingerprint(activity, settings)
+                app.vault.enter()
+            }.onFailure { error = describe(it) }
+            busy = false
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Brand("Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe")
+        TesseraTextField(value = password, onValueChange = { password = it }, label = "Master password, at least $MIN_PASSWORD characters", secret = true, tag = "newPassword")
+        TesseraTextField(value = repeat, onValueChange = { repeat = it }, label = "Repeat the master password", secret = true, tag = "repeatPassword")
+        if (repeat.isNotEmpty() && !same) Text("The passwords do not match", color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("passwordMismatch"))
+        TesseraTextField(value = name, onValueChange = { name = it }, label = "Name of this phone", imeAction = ImeAction.Done, onDone = { create() }, tag = "deviceName")
+        error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("createError")) }
+        PrimaryButton(text = "Create the vault", onClick = { create() }, enabled = long && same, busy = busy, tag = "create")
+    }
+}
+
+private const val MIN_PASSWORD = 8
+
+private suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSettings?) {
+    val app = TesseraApplication.of(activity)
+    val biometric = app.biometric
+    if (settings?.biometric != true || !biometric.available || biometric.enrolled) return
+    runCatching {
+        val outcome = biometric.authenticate(activity, biometric.encrypter(), "Keep fingerprint unlock on")
+        if (outcome is Biometric.Outcome.Passed) biometric.store(outcome.cipher, app.vault.keySecret())
     }
 }
 
@@ -198,12 +287,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
             runCatching {
                 vault.unlock(password)
                 password = ""
-                if (settings?.biometric == true && biometric.available && !biometric.enrolled) {
-                    runCatching {
-                        val outcome = biometric.authenticate(activity, biometric.encrypter(), "Keep fingerprint unlock on")
-                        if (outcome is Biometric.Outcome.Passed) biometric.store(outcome.cipher, vault.keySecret())
-                    }
-                }
+                keepFingerprint(activity, settings)
                 onUnlocked()
             }.onFailure { error = describe(it) }
             busy = false

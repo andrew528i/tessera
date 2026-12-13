@@ -8,7 +8,7 @@ use tessera_core::generated::Origin;
 use tessera_core::generator::{self, Style as GeneratorStyle};
 use tessera_core::item::{Value, field};
 use tessera_core::totp::Totp;
-use tessera_core::members::{Claim, DeviceKind, Member, sign_device};
+use tessera_core::members::{Claim, DeviceKind, Member, device_name, sign_device};
 use tessera_core::sync::{self, Replica};
 use tessera_core::{Change, Error, Id, Item, Keys, Kind as CoreKind, Tag as CoreTag, Vault, files};
 use tessera_net::invites::INVITE_MILLIS;
@@ -311,6 +311,10 @@ impl Tessera {
 
     pub fn fingerprint(&self) -> String {
         self.identity.fingerprint()
+    }
+
+    pub fn create_vault(&self, password: String, name: String) -> Outcome<()> {
+        self.found(&Zeroizing::new(password), &name, KdfParams::recommended()?)
     }
 
     pub fn invite_host(&self, link: String) -> Outcome<Target> {
@@ -749,9 +753,7 @@ impl Tessera {
     pub fn change_password(&self, current: String, new: String) -> Outcome<()> {
         let current = Zeroizing::new(current);
         let new = Zeroizing::new(new);
-        if new.chars().count() < 8 {
-            return Err(TesseraError::Invalid { detail: "The master password needs at least 8 characters".into() });
-        }
+        check_password(&new)?;
         let mut vault = Vault::unlock(&self.replica, current.as_bytes())?;
         vault.change_password(new.as_bytes(), KdfParams::recommended()?)?;
         *lock(&self.vault) = Some(vault);
@@ -782,6 +784,19 @@ impl Tessera {
             .transpose()
     }
 
+    fn found(&self, password: &str, name: &str, kdf: KdfParams) -> Outcome<()> {
+        if Vault::is_set_up(&self.replica)? {
+            return Err(TesseraError::Invalid { detail: "This phone already holds a vault".into() });
+        }
+        check_password(password)?;
+        let name = device_name(name)?;
+        let mut vault = Vault::create(&self.replica, password.as_bytes(), kdf)?;
+        let statement = vault.sign_claim(Claim::Add { fingerprint: self.fingerprint(), name, kind: DeviceKind::Mobile })?;
+        vault.add_statements(&[statement])?;
+        *lock(&self.vault) = Some(vault);
+        self.publish_profile()
+    }
+
     fn sign(&self, claim: Claim) -> Outcome<()> {
         self.with(|vault| {
             if !vault.keys().can_sign() {
@@ -810,6 +825,13 @@ impl Tessera {
         replica.add_statement(&statement)?;
         Ok(())
     }
+}
+
+fn check_password(password: &str) -> Outcome<()> {
+    if password.chars().count() < 8 {
+        return Err(TesseraError::Invalid { detail: "The master password needs at least 8 characters".into() });
+    }
+    Ok(())
 }
 
 const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
@@ -895,5 +917,35 @@ mod tests {
         });
         finished.recv_timeout(std::time::Duration::from_secs(30)).expect("serving must never deadlock");
         worker.join().unwrap();
+    }
+
+    #[test]
+    fn a_phone_starts_its_own_vault_and_brings_in_another_phone() {
+        let kdf = || KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let folder = |directory: &tempfile::TempDir| Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let (one, two) = (tempfile::TempDir::new().unwrap(), tempfile::TempDir::new().unwrap());
+        let first = folder(&one);
+        assert!(matches!(first.found("short", "Pixel", kdf()), Err(TesseraError::Invalid { .. })));
+        assert!(matches!(first.found("correct horse battery", " ", kdf()), Err(TesseraError::Invalid { .. })));
+        assert!(!first.is_set_up().unwrap(), "a refused vault leaves nothing behind");
+
+        first.found("correct horse battery", "Pixel", kdf()).unwrap();
+        assert!(first.is_set_up().unwrap() && first.is_unlocked());
+        let me = first.peers().unwrap().into_iter().find(|peer| peer.this).unwrap();
+        assert_eq!((me.name.as_str(), me.desktop), ("Pixel", false));
+        assert!(matches!(first.found("correct horse battery", "Pixel", kdf()), Err(TesseraError::Invalid { .. })));
+        let title = FieldValue { name: field::TITLE.into(), value: Some("Mail".into()), protected: false };
+        let password = FieldValue { name: field::PASSWORD.into(), value: Some("secret".into()), protected: true };
+        first.create(Kind::Login, vec![title, password], None).unwrap();
+
+        let address = first.serve("127.0.0.1".into()).unwrap();
+        let link = first.invite(Some("Pixel 2".into())).unwrap().link;
+        let second = folder(&two);
+        second.pair(link, "Pixel 2".into(), Some(address)).unwrap();
+        first.stop_serving();
+        second.unlock("correct horse battery".into()).unwrap();
+        assert_eq!(second.entries().unwrap().iter().map(|entry| entry.title.as_str()).collect::<Vec<_>>(), ["Mail"]);
+        let names: Vec<String> = second.peers().unwrap().into_iter().map(|peer| peer.name).collect();
+        assert!(names.contains(&"Pixel".to_owned()) && names.contains(&"Pixel 2".to_owned()), "{names:?}");
     }
 }

@@ -105,6 +105,11 @@ class Vault(private val context: Context, private val settings: Settings, privat
         _stage.value = Stage.Locked
     }
 
+    suspend fun createVault(password: String, name: String) {
+        call { it.createVault(password, name) }
+        opened()
+    }
+
     suspend fun unlock(password: String) {
         call { it.unlock(password) }
         opened()

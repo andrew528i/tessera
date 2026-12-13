@@ -73,10 +73,10 @@ import dev.panzer.tessera.ui.screens.EditScreen
 import dev.panzer.tessera.ui.screens.GeneratedScreen
 import dev.panzer.tessera.ui.screens.GroupsScreen
 import dev.panzer.tessera.ui.screens.ItemScreen
-import dev.panzer.tessera.ui.screens.PairScreen
 import dev.panzer.tessera.ui.screens.RecoveryDialog
 import dev.panzer.tessera.ui.screens.SettingsScreen
 import dev.panzer.tessera.ui.screens.SetupScreen
+import dev.panzer.tessera.ui.screens.StartScreen
 import dev.panzer.tessera.ui.screens.TrashScreen
 import dev.panzer.tessera.ui.screens.UnlockPanel
 import dev.panzer.tessera.ui.screens.UnlockScreen
@@ -181,7 +181,7 @@ private fun Root(activity: FragmentActivity, pairingLink: String?, openItem: Str
     ) { current ->
         Screen {
             when (current) {
-                Stage.Unpaired -> PairScreen(pairingLink)
+                Stage.Unpaired -> StartScreen(activity, pairingLink)
                 Stage.Locked -> UnlockScreen(activity)
                 Stage.Unlocked -> {
                     Box(if (gated) Modifier.fillMaxSize().clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup() else Modifier.fillMaxSize()) {

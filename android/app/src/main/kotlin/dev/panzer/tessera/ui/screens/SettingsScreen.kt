@@ -339,6 +339,7 @@ fun SettingsScreen(
                     }
                 }
             }
+            BackupSettings(onMessage)
         }
     }
 

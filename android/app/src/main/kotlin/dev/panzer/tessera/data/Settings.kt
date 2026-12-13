@@ -103,4 +103,9 @@ class Settings(private val context: Context) {
     suspend fun setSmsRelay(value: Boolean) = context.store.edit { it[Keys.smsRelay] = value }
 
     suspend fun setSetupSeen(value: Int) = context.store.edit { it[Keys.setupSeen] = value }
+
+    suspend fun forgetVault() = context.store.edit {
+        it.remove(Keys.lastSync)
+        it.remove(Keys.setupSeen)
+    }
 }

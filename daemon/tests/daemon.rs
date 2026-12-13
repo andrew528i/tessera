@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
-    ApiError, Client, Code, Created, DeviceView, Entry, ErrorCode, FieldInput, Generated, GeneratedView, InviteView, ItemView, Request,
-    Revealed, SmsCode, Status, Style, SyncReport,
+    ApiError, Client, Code, Created, DeviceView, Entry, ErrorCode, Exported, FieldInput, Generated, GeneratedView, ImportReport, InviteView,
+    ItemView, Request, Revealed, SmsCode, Status, Style, SyncReport,
 };
 use tessera_core::Kind;
 use tessera_core::members::DeviceKind;
@@ -362,4 +362,32 @@ fn generated_passwords_are_kept_until_a_login_takes_them() {
 
     desk.call::<()>(&Request::Lock).unwrap();
     assert_eq!(desk.call::<Vec<GeneratedView>>(&Request::Generated).unwrap_err().code, ErrorCode::Locked);
+}
+
+#[test]
+fn a_backup_from_one_desktop_merges_into_another_once() {
+    let first = Daemon::start(None);
+    let mut desk = first.client();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    desk.call::<Created>(&Request::Create { kind: Kind::Note, fields: vec![input(field::TITLE, "Recovery codes")], group: None }).unwrap();
+    let wrong = desk.call::<Exported>(&Request::Export { password: secret("wrong horse battery") }).unwrap_err();
+    assert_eq!(wrong.code, ErrorCode::WrongPassword);
+    let exported: Exported = desk.call(&Request::Export { password: secret("correct horse battery") }).unwrap();
+
+    let second = Daemon::start(None);
+    let mut laptop = second.client();
+    laptop.call::<()>(&Request::Init { password: secret("another master password") }).unwrap();
+    laptop.call::<Created>(&Request::Create { kind: Kind::Note, fields: vec![input(field::TITLE, "Shopping")], group: None }).unwrap();
+    let refused = laptop
+        .call::<ImportReport>(&Request::Import { data: exported.data.clone(), password: secret("another master password") })
+        .unwrap_err();
+    assert_eq!(refused.code, ErrorCode::WrongPassword, "a backup opens with the password it was made with");
+    let broken = laptop.call::<ImportReport>(&Request::Import { data: secret("not base64!"), password: secret("x") }).unwrap_err();
+    assert_eq!(broken.code, ErrorCode::Invalid);
+    let report: ImportReport =
+        laptop.call(&Request::Import { data: exported.data.clone(), password: secret("correct horse battery") }).unwrap();
+    assert_eq!(report, ImportReport { added: 1, merged: 0, skipped: 0 });
+    let again: ImportReport = laptop.call(&Request::Import { data: exported.data, password: secret("correct horse battery") }).unwrap();
+    assert_eq!(again.added, 0);
+    assert_eq!(titles(&mut laptop), ["Recovery codes", "Shopping"]);
 }

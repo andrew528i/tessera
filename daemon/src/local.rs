@@ -12,8 +12,8 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use serde_json::Value;
 use tessera_api::{
-    ApiError, Code, Created, DeviceView, ErrorCode, FieldInput, File, Generated, GeneratedView, GroupView, InviteView, Request,
-    Response, Revealed, Secret, SmsCode, Status, Style, read_line,
+    ApiError, Code, Created, DeviceView, ErrorCode, Exported, FieldInput, File, Generated, GeneratedView, GroupView, ImportReport,
+    InviteView, Request, Response, Revealed, Secret, SmsCode, Status, Style, read_line,
 };
 use tessera_core::clock::now_millis;
 use tessera_core::crypto::KdfParams;
@@ -23,7 +23,7 @@ use tessera_core::item::field;
 use tessera_core::totp::Totp;
 use tessera_core::members::{Claim, DeviceKind};
 use tessera_core::sync::{self, Replica};
-use tessera_core::{Change, Error, Item, Vault};
+use tessera_core::{Change, Error, Item, Vault, backup};
 use tessera_net::invites::INVITE_MILLIS;
 use tessera_net::{Invite, PeerClient};
 use zeroize::Zeroizing;
@@ -341,6 +341,18 @@ impl Session {
                 self.shared.wake.notify_one();
                 ok(recovered)
             }
+            Request::Export { password } => {
+                let data = vault.backup(password.as_bytes(), KdfParams::recommended()?, now_millis())?;
+                ok(Exported { data: Zeroizing::new(STANDARD.encode(&data)) })
+            }
+            Request::Import { data, password } => {
+                let bytes = STANDARD
+                    .decode(data.as_bytes())
+                    .map_err(|_| ApiError::new(ErrorCode::Invalid, "the backup is not base64"))?;
+                let (_, opened) = backup::open(&bytes, password.as_bytes())?;
+                let imported = vault.import(&opened)?;
+                ok(ImportReport { added: imported.added, merged: imported.merged, skipped: imported.skipped })
+            }
             Request::Status
             | Request::Init { .. }
             | Request::Unlock { .. }
@@ -527,6 +539,7 @@ fn mutates(request: &Request) -> bool {
             | Request::Attach { .. }
             | Request::Detach { .. }
             | Request::Revert { .. }
+            | Request::Import { .. }
     )
 }
 

@@ -1,6 +1,6 @@
 use std::io::IsTerminal;
 
-use tessera_api::Entry;
+use tessera_api::{Entry, ImportReport};
 use tessera_core::Kind;
 
 pub fn date(millis: u64) -> String {
@@ -101,9 +101,35 @@ pub fn size(bytes: u64) -> String {
     }
 }
 
+pub fn imported(report: &ImportReport) -> String {
+    let added = match report.added {
+        0 => None,
+        1 => Some("added 1 entry".to_owned()),
+        count => Some(format!("added {count} entries")),
+    };
+    let merged = (report.merged > 0).then(|| format!("updated {}", report.merged));
+    let skipped = (report.skipped > 0).then(|| format!("{} already here", report.skipped));
+    let parts: Vec<String> = [added, merged, skipped].into_iter().flatten().collect();
+    let Some(first) = parts.first() else {
+        return "The backup holds nothing new".to_owned();
+    };
+    let mut text = parts.join(", ");
+    text.replace_range(..1, &first[..1].to_uppercase());
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn import_reports_say_only_what_happened() {
+        let report = |added, merged, skipped| imported(&ImportReport { added, merged, skipped });
+        assert_eq!(report(1, 0, 0), "Added 1 entry");
+        assert_eq!(report(3, 2, 4), "Added 3 entries, updated 2, 4 already here");
+        assert_eq!(report(0, 0, 18), "18 already here");
+        assert_eq!(report(0, 0, 0), "The backup holds nothing new");
+    }
 
     #[test]
     fn dates_are_local_minutes() {

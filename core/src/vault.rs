@@ -5,6 +5,7 @@ use aws_lc_rs::digest;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
+use crate::backup;
 use crate::clock::{Stamp, now_millis};
 use crate::crypto::KdfParams;
 use crate::error::{Error, Result, invalid};
@@ -521,6 +522,73 @@ impl Vault {
         }
     }
 
+    pub fn backup(&mut self, password: &[u8], kdf: KdfParams, now: u64) -> Result<Vec<u8>> {
+        self.header()?.unlock(password)?;
+        self.refresh()?;
+        let items: Vec<Item> = self.cache.values().filter(|item| !item.is_purged() && item.kind != Kind::Usage).cloned().collect();
+        let mut files = Vec::new();
+        for item in &items {
+            for (id, _) in item.live_attachments() {
+                if let Some(BlobRow { data: Some(data), epoch, deleted: false, .. }) = replica::load_blob(&self.db, *id)? {
+                    files.push(backup::File { id: *id, data: self.keys.open_attachment(*id, epoch, &data)?.to_vec() });
+                }
+            }
+        }
+        backup::seal(&backup::Backup { items, files }, password, kdf, now)
+    }
+
+    pub fn import(&mut self, backup: &backup::Backup) -> Result<backup::Imported> {
+        self.refresh()?;
+        let groups: BTreeMap<String, Id> =
+            live_groups(&self.cache).map(|group| (group.value(field::TITLE).unwrap_or_default().to_owned(), group.id)).collect();
+        let present: BTreeSet<Content> = self.cache.values().filter(|item| is_entry(item)).map(content).collect();
+        let known: BTreeSet<Id> = self.cache.values().filter(|item| !item.is_purged()).map(|item| item.id).collect();
+        let gone: BTreeSet<Id> = self.cache.values().filter(|item| item.is_purged()).map(|item| item.id).collect();
+        let mut renamed: BTreeMap<String, Id> = BTreeMap::new();
+        let mut imported = backup::Imported { skipped: backup.items.iter().filter(|item| gone.contains(&item.id)).count(), ..Default::default() };
+        self.write(|batch| {
+            let usable = backup.items.iter().filter(|item| !item.is_purged() && item.kind != Kind::Usage && !gone.contains(&item.id));
+            let (folders, items): (Vec<&Item>, Vec<&Item>) = usable.partition(|item| item.kind == Kind::Group);
+            for folder in folders {
+                let name = folder.value(field::TITLE).unwrap_or_default();
+                match groups.get(name) {
+                    Some(existing) if *existing != folder.id && !known.contains(&folder.id) => {
+                        renamed.insert(folder.id.to_string(), *existing);
+                    }
+                    _ => {
+                        merge_into(batch, folder.clone(), &known)?;
+                    }
+                }
+            }
+            for original in items {
+                let mut item = original.clone();
+                if let Some(group) = item.value(field::GROUP).and_then(|group| renamed.get(group)).copied()
+                    && let Some(current) = item.fields.get_mut(field::GROUP)
+                {
+                    current.value = Some(group.to_string());
+                }
+                if !known.contains(&item.id) && is_entry(&item) && present.contains(&content(&item)) {
+                    imported.skipped += 1;
+                    continue;
+                }
+                for (id, _) in item.live_attachments() {
+                    if replica::load_blob(&batch.tx, *id)?.is_none()
+                        && let Some(data) = backup.file(*id)
+                    {
+                        batch.put_blob(*id, data)?;
+                    }
+                }
+                match merge_into(batch, item, &known)? {
+                    Merge::Added => imported.added += 1,
+                    Merge::Updated => imported.merged += 1,
+                    Merge::Same => imported.skipped += 1,
+                }
+            }
+            Ok(())
+        })?;
+        Ok(imported)
+    }
+
     pub fn needs_recovery(&mut self) -> Result<bool> {
         self.refresh()?;
         Ok(!self.foreign.is_empty() && !replica::orphans(&self.db)?.is_empty())
@@ -887,6 +955,42 @@ impl Batch<'_> {
         let epoch = replica::load_blob(&self.tx, id)?.map_or(self.keys.epoch(), |row| row.epoch);
         replica::drop_blob(&self.tx, id, epoch)
     }
+}
+
+enum Merge {
+    Added,
+    Updated,
+    Same,
+}
+
+fn merge_into(batch: &mut Batch<'_>, item: Item, known: &BTreeSet<Id>) -> Result<Merge> {
+    if !known.contains(&item.id) {
+        batch.save(item)?;
+        return Ok(Merge::Added);
+    }
+    let current = batch.load(item.id)?;
+    let mut merged = current.clone();
+    merged.merge(&item)?;
+    if merged == current {
+        return Ok(Merge::Same);
+    }
+    batch.save(merged)?;
+    Ok(Merge::Updated)
+}
+
+type Content = [u8; 32];
+
+fn content(item: &Item) -> Content {
+    let values: BTreeMap<&str, &str> = item
+        .fields
+        .iter()
+        .filter(|(name, _)| name.as_str() != field::GROUP && name.as_str() != field::TRASHED)
+        .filter_map(|(name, value)| value.value.as_deref().map(|value| (name.as_str(), value)))
+        .collect();
+    let canonical = Zeroizing::new(serde_json::to_vec(&(item.kind, values)).unwrap_or_default());
+    let mut out = [0; 32];
+    out.copy_from_slice(digest::digest(&digest::SHA256, &canonical).as_ref());
+    out
 }
 
 fn is_entry(item: &Item) -> bool {

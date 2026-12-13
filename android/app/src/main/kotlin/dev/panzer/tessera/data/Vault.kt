@@ -20,11 +20,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import uniffi.tessera.AttachmentInfo
 import uniffi.tessera.Code
 import uniffi.tessera.Entry
 import uniffi.tessera.FieldValue
 import uniffi.tessera.GroupInfo
+import uniffi.tessera.ImportResult
 import uniffi.tessera.ItemDetails
 import uniffi.tessera.InviteInfo
 import uniffi.tessera.Kind
@@ -50,7 +52,8 @@ private operator fun SyncResult.plus(other: SyncResult) = SyncResult(
 data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null)
 
 class Vault(private val context: Context, private val settings: Settings, private val index: AutofillIndex, private val history: GeneratedPasswords) {
-    private val core = Tessera(File(context.filesDir, "vault").path)
+    private val directory = File(context.filesDir, "vault").path
+    private var core = Tessera(directory)
     val nearby = Nearby(context)
     private val io = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -108,6 +111,41 @@ class Vault(private val context: Context, private val settings: Settings, privat
     suspend fun createVault(password: String, name: String) {
         call { it.createVault(password, name) }
         opened()
+    }
+
+    fun backupCreated(backup: ByteArray): Long? = runCatching { core.backupCreated(backup).toLong() }.getOrNull()
+
+    suspend fun restoreVault(backup: ByteArray, password: String, name: String): ImportResult {
+        val restored = call { it.restoreVault(backup, password, name) }
+        opened()
+        return restored
+    }
+
+    suspend fun exportBackup(password: String): ByteArray = call { it.exportBackup(password) }
+
+    suspend fun importBackup(backup: ByteArray, password: String): ImportResult = changed { it.importBackup(backup, password) }
+
+    suspend fun reset(password: String) {
+        call { it.leave(password) }
+        if (call { it.peers() }.any { !it.`this` }) {
+            withTimeoutOrNull(RESET_SYNC_MILLIS) { runCatching { exchange() } }
+        }
+        pendingSync?.cancel()
+        runCatching { stopServing() }
+        withContext(io) {
+            core.wipe()
+            core = Tessera(directory)
+        }
+        withContext(Dispatchers.IO) {
+            index.clear()
+            history.clear()
+        }
+        settings.forgetVault()
+        Diagnostics.log("vault", "this phone left its vault and was reset")
+        forget()
+        _sync.value = SyncState()
+        _gated.value = false
+        _stage.value = Stage.Unpaired
     }
 
     suspend fun unlock(password: String) {
@@ -392,5 +430,6 @@ class Vault(private val context: Context, private val settings: Settings, privat
 
     private companion object {
         const val SYNC_DELAY_MILLIS = 1_500L
+        const val RESET_SYNC_MILLIS = 15_000L
     }
 }

@@ -13,7 +13,7 @@ PHONE_CACHE := $(CACHE)/phone
 AVD := tessera
 EMULATOR ?= emulator-5560
 FAKE_NETWORK := .
-START_TEST := dev.panzer.tessera.StartFlowTest
+FRESH_TESTS := dev.panzer.tessera.StartFlowTest,dev.panzer.tessera.BackupFlowTest
 export ANDROID_ADB_SERVER_PORT ?= 5039
 RUN := $(if $(ANDROID_HOME),,nix develop $(CURDIR) --command)
 FIREBASE := $(CURDIR)/google-services.json
@@ -76,9 +76,9 @@ check: $(KEYSTORE) rust
 	  if [ -n "$(TEST_ARGS)" ]; then \
 	    result=$$(run $(TEST_ARGS)); \
 	  else \
-	    result=$$(run -e fresh 1 -e class $(START_TEST)); \
+	    result=$$(run -e fresh 1 -e class $(FRESH_TESTS)); \
 	    fresh; \
-	    printf -v result "%s\n%s" "$$result" "$$(run -e notClass $(START_TEST))"; \
+	    printf -v result "%s\n%s" "$$result" "$$(run -e notClass $(FRESH_TESTS))"; \
 	  fi; \
 	  printf "%s\n" "$$result"; \
 	  ! printf "%s\n" "$$result" | grep -qE "FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed"'

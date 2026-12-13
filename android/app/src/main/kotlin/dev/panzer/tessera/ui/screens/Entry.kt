@@ -82,16 +82,17 @@ fun StartScreen(activity: FragmentActivity, initialLink: String?) {
     LaunchedEffect(initialLink) { if (!initialLink.isNullOrBlank()) choice = Start.Join }
     if (choice != Start.Choose) BackHandler { choice = Start.Choose }
     when (choice) {
-        Start.Choose -> Welcome(onCreate = { choice = Start.Create }, onJoin = { choice = Start.Join })
+        Start.Choose -> Welcome(onCreate = { choice = Start.Create }, onJoin = { choice = Start.Join }, onRestore = { choice = Start.Restore })
         Start.Create -> CreateScreen(activity)
         Start.Join -> PairScreen(initialLink)
+        Start.Restore -> RestoreScreen(activity)
     }
 }
 
-private enum class Start { Choose, Create, Join }
+private enum class Start { Choose, Create, Join, Restore }
 
 @Composable
-private fun Welcome(onCreate: () -> Unit, onJoin: () -> Unit) {
+private fun Welcome(onCreate: () -> Unit, onJoin: () -> Unit, onRestore: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -103,6 +104,83 @@ private fun Welcome(onCreate: () -> Unit, onJoin: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         PrimaryButton(text = "Create a new vault", onClick = onCreate, tag = "createVault")
         QuietButton("I already use Tessera on another device", onClick = onJoin, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "joinVault")
+        QuietButton("Restore from a backup", onClick = onRestore, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "restoreVault")
+    }
+}
+
+@Composable
+private fun RestoreScreen(activity: FragmentActivity) {
+    val app = TesseraApplication.of(activity)
+    val scope = rememberCoroutineScope()
+    val settings by app.settings.values.collectAsStateWithLifecycle<AppSettings?>(null)
+    var picked by remember { mutableStateOf<PickedBackup?>(null) }
+    var password by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(Build.MODEL ?: "Phone") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(Unit) { onDispose { picked?.let { it.data.fill(0) } } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        error = null
+        scope.launch(Dispatchers.Main.immediate) {
+            runCatching { readBackup(activity, uri) }
+                .onSuccess { backup ->
+                    picked?.let { it.data.fill(0) }
+                    picked = backup
+                }
+                .onFailure { error = describe(it) }
+        }
+    }
+
+    fun restore() {
+        val backup = picked ?: return
+        if (busy || password.isEmpty()) return
+        busy = true
+        error = null
+        scope.launch(Dispatchers.Main.immediate) {
+            runCatching {
+                app.vault.restoreVault(backup.data, password, name.trim().ifEmpty { "Phone" })
+                keepFingerprint(activity, settings)
+                app.vault.enter()
+            }.onFailure { error = describe(it) }
+            busy = false
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Brand("Bring back a vault from a backup file. It starts here as a new vault, and you can add your other devices to it afterwards")
+        val chosen = picked
+        if (chosen == null) {
+            PrimaryButton(
+                text = "Choose the backup file",
+                onClick = {
+                    app.expectingReturn = true
+                    pick.launch(arrayOf("*/*"))
+                },
+                tag = "chooseBackup",
+            )
+        } else {
+            Column(Modifier.testTag("pickedBackup")) {
+                Text(chosen.name, style = MaterialTheme.typography.titleMedium, color = Palette.text)
+                Text("Made ${backupDate(activity, chosen.created)}", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                QuietButton("Choose another file", onClick = {
+                    app.expectingReturn = true
+                    pick.launch(arrayOf("*/*"))
+                }, tag = "chooseAnotherBackup")
+            }
+            TesseraTextField(password, { password = it }, "Master password of the backup", secret = true, tag = "backupPassword")
+            TesseraTextField(name, { name = it }, "Name of this phone", imeAction = ImeAction.Done, onDone = { restore() }, tag = "deviceName")
+        }
+        error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("restoreError")) }
+        if (chosen != null) PrimaryButton(text = "Restore the vault", onClick = { restore() }, enabled = password.isNotEmpty(), busy = busy, tag = "restore")
     }
 }
 

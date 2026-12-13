@@ -1,0 +1,155 @@
+use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
+
+use crate::crypto::KdfParams;
+use crate::error::{Error, Result, invalid};
+use crate::id::Id;
+use crate::item::Item;
+
+const MAGIC: &[u8; 8] = b"TESSERA\x1a";
+const FORMAT: u8 = 1;
+const PURPOSE: &[u8] = b"tessera backup";
+const MAX_HEADER: usize = 4096;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Info {
+    pub created: u64,
+    kdf: KdfParams,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct Backup {
+    pub items: Vec<Item>,
+    pub files: Vec<File>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct File {
+    pub id: Id,
+    #[serde(with = "crate::encoding::base64")]
+    pub data: Vec<u8>,
+}
+
+impl Drop for File {
+    fn drop(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.data);
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Imported {
+    pub added: usize,
+    pub merged: usize,
+    pub skipped: usize,
+}
+
+impl Backup {
+    pub fn file(&self, id: Id) -> Option<&[u8]> {
+        self.files.iter().find(|file| file.id == id).map(|file| file.data.as_slice())
+    }
+}
+
+pub fn seal(backup: &Backup, password: &[u8], kdf: KdfParams, created: u64) -> Result<Vec<u8>> {
+    let header = serde_json::to_vec(&Info { created, kdf }).map_err(|_| Error::Corrupt)?;
+    let mut out = Vec::with_capacity(header.len() + 64);
+    out.extend_from_slice(MAGIC);
+    out.push(FORMAT);
+    out.extend_from_slice(&(header.len() as u32).to_le_bytes());
+    out.extend_from_slice(&header);
+    let plain = Zeroizing::new(serde_json::to_vec(backup).map_err(|_| Error::Corrupt)?);
+    let key = Info::from_slice(&header)?.kdf.stretch(password)?.derive(PURPOSE)?;
+    let sealed = key.seal(&out, &plain)?;
+    out.extend_from_slice(&sealed);
+    Ok(out)
+}
+
+pub fn info(bytes: &[u8]) -> Result<Info> {
+    split(bytes).map(|(info, _, _)| info)
+}
+
+pub fn open(bytes: &[u8], password: &[u8]) -> Result<(Info, Backup)> {
+    let (info, aad, sealed) = split(bytes)?;
+    let key = info.kdf.stretch(password)?.derive(PURPOSE)?;
+    let plain = key.open(aad, sealed).map_err(|_| Error::WrongPassword)?;
+    let backup = serde_json::from_slice(&plain).map_err(|_| Error::Corrupt)?;
+    Ok((info, backup))
+}
+
+fn split(bytes: &[u8]) -> Result<(Info, &[u8], &[u8])> {
+    if bytes.get(..MAGIC.len()) != Some(MAGIC.as_slice()) {
+        return Err(invalid("this is not a Tessera backup"));
+    }
+    let format = *bytes.get(MAGIC.len()).ok_or(Error::Corrupt)?;
+    if format != FORMAT {
+        return Err(invalid(format!("this backup was made by a newer Tessera (format {format})")));
+    }
+    let start = MAGIC.len() + 1 + 4;
+    let length = bytes.get(MAGIC.len() + 1..start).ok_or(Error::Corrupt)?;
+    let length = u32::from_le_bytes(length.try_into().map_err(|_| Error::Corrupt)?) as usize;
+    if length > MAX_HEADER {
+        return Err(Error::Corrupt);
+    }
+    let header = bytes.get(start..start + length).ok_or(Error::Corrupt)?;
+    let info = Info::from_slice(header)?;
+    let (aad, sealed) = bytes.split_at(start + length);
+    Ok((info, aad, sealed))
+}
+
+impl Info {
+    fn from_slice(bytes: &[u8]) -> Result<Self> {
+        let info: Self = serde_json::from_slice(bytes).map_err(|_| Error::Corrupt)?;
+        info.kdf.check()?;
+        Ok(info)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::clock::Stamp;
+    use crate::item::{Kind, field};
+
+    fn kdf() -> KdfParams {
+        KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap()
+    }
+
+    fn sample() -> Backup {
+        let mut item = Item::new(Id([1; 16]), Kind::Login, Stamp { millis: 1, counter: 0, device: Id([2; 16]) });
+        item.set(field::TITLE, Some("Mail".into()), false, Stamp { millis: 2, counter: 0, device: Id([2; 16]) });
+        item.set(field::PASSWORD, Some("secret".into()), true, Stamp { millis: 2, counter: 0, device: Id([2; 16]) });
+        Backup { items: vec![item], files: vec![File { id: Id([3; 16]), data: b"file".to_vec() }] }
+    }
+
+    #[test]
+    fn a_backup_opens_only_with_its_password_and_keeps_everything() {
+        let sealed = seal(&sample(), b"correct horse battery", kdf(), 42).unwrap();
+        assert_eq!(info(&sealed).unwrap().created, 42);
+        assert!(!sealed.windows(6).any(|window| window == b"secret"), "nothing readable leaks into the file");
+        assert!(matches!(open(&sealed, b"wrong horse battery"), Err(Error::WrongPassword)));
+        let (opened, backup) = open(&sealed, b"correct horse battery").unwrap();
+        assert_eq!(opened.created, 42);
+        assert_eq!(backup.items, sample().items);
+        assert_eq!(backup.file(Id([3; 16])), Some(b"file".as_slice()));
+        assert_eq!(backup.file(Id([4; 16])), None);
+    }
+
+    #[test]
+    fn damaged_or_foreign_files_are_refused() {
+        let sealed = seal(&sample(), b"correct horse battery", kdf(), 42).unwrap();
+        let mut flipped = sealed.clone();
+        *flipped.last_mut().unwrap() ^= 1;
+        assert!(matches!(open(&flipped, b"correct horse battery"), Err(Error::WrongPassword)));
+        let mut dated = sealed.clone();
+        let at = dated.windows(2).position(|window| window == b"42").unwrap();
+        dated[at] = b'7';
+        assert!(open(&dated, b"correct horse battery").is_err(), "the plain header is bound to the sealed part");
+        assert!(matches!(info(b"PK\x03\x04 a zip file"), Err(Error::Invalid(_))));
+        assert!(matches!(info(&sealed[..10]), Err(Error::Corrupt)));
+        let mut newer = sealed.clone();
+        newer[MAGIC.len()] = FORMAT + 1;
+        assert!(matches!(info(&newer), Err(Error::Invalid(message)) if message.contains("newer")));
+        let mut huge = sealed;
+        huge[MAGIC.len() + 1..MAGIC.len() + 5].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(matches!(info(&huge), Err(Error::Corrupt)));
+    }
+}

@@ -22,8 +22,10 @@ import dev.panzer.tessera.data.Settings
 import dev.panzer.tessera.data.Vault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class TesseraApplication : Application() {
     lateinit var settings: Settings
@@ -90,6 +92,11 @@ class TesseraApplication : Application() {
         if (expectingReturn && leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > RETURN_GRACE_MILLIS) vault.gate()
         expectingReturn = false
         leftAt = 0
+    }
+
+    suspend fun reset(password: String) = withContext(NonCancellable) {
+        vault.reset(password)
+        biometric.disable()
     }
 
     companion object {

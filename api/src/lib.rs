@@ -54,6 +54,8 @@ pub enum Request {
     RenameDevice { fingerprint: String, name: String },
     RemoveDevice { fingerprint: String },
     Recover { password: Secret },
+    Export { password: Secret },
+    Import { data: Secret, password: Secret },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -166,6 +168,18 @@ pub struct Created {
 pub struct File {
     pub name: String,
     pub data: Secret,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Exported {
+    pub data: Secret,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportReport {
+    pub added: usize,
+    pub merged: usize,
+    pub skipped: usize,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

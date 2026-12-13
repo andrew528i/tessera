@@ -10,7 +10,7 @@ use tessera_core::item::{Value, field};
 use tessera_core::totp::Totp;
 use tessera_core::members::{Claim, DeviceKind, Member, device_name, sign_device};
 use tessera_core::sync::{self, Replica};
-use tessera_core::{Change, Error, Id, Item, Keys, Kind as CoreKind, Tag as CoreTag, Vault, files};
+use tessera_core::{Change, Error, Id, Item, Keys, Kind as CoreKind, Tag as CoreTag, Vault, backup, files};
 use tessera_net::invites::INVITE_MILLIS;
 use tessera_net::{Codes, Identity, Invite, Invites, PeerClient, PeerService, Trust, serve};
 use tokio::runtime::Runtime;
@@ -189,6 +189,19 @@ pub struct Code {
     pub period: u64,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, uniffi::Record)]
+pub struct ImportResult {
+    pub added: u32,
+    pub merged: u32,
+    pub skipped: u32,
+}
+
+impl From<backup::Imported> for ImportResult {
+    fn from(imported: backup::Imported) -> Self {
+        Self { added: imported.added as u32, merged: imported.merged as u32, skipped: imported.skipped as u32 }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, uniffi::Record)]
 pub struct SyncResult {
     pub received: u32,
@@ -247,6 +260,7 @@ struct Serving {
 
 #[derive(uniffi::Object)]
 pub struct Tessera {
+    directory: PathBuf,
     replica: PathBuf,
     legacy: PathBuf,
     identity: Arc<Identity>,
@@ -286,15 +300,16 @@ impl Tessera {
     pub fn new(directory: String) -> Outcome<Arc<Self>> {
         let directory = Path::new(&directory);
         std::fs::create_dir_all(directory).map_err(|error| TesseraError::Internal { detail: error.to_string() })?;
-        let identity = Identity::load_or_create(&directory.join("identity.pk8"))?;
+        let identity = Identity::load_or_create(&directory.join(IDENTITY_FILE))?;
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
             .build()
             .map_err(|error| TesseraError::Internal { detail: error.to_string() })?;
         Ok(Arc::new(Self {
-            replica: directory.join("replica.db"),
-            legacy: directory.join("peer.json"),
+            directory: directory.to_owned(),
+            replica: directory.join(REPLICA_FILE),
+            legacy: directory.join(LEGACY_FILE),
             identity: Arc::new(identity),
             runtime,
             vault: Mutex::new(None),
@@ -315,6 +330,41 @@ impl Tessera {
 
     pub fn create_vault(&self, password: String, name: String) -> Outcome<()> {
         self.found(&Zeroizing::new(password), &name, KdfParams::recommended()?)
+    }
+
+    pub fn backup_created(&self, backup: Vec<u8>) -> Outcome<u64> {
+        Ok(backup::info(&backup)?.created)
+    }
+
+    pub fn restore_vault(&self, backup: Vec<u8>, password: String, name: String) -> Outcome<ImportResult> {
+        self.restore_from(&backup, &Zeroizing::new(password), &name, KdfParams::recommended()?)
+    }
+
+    pub fn export_backup(&self, password: String) -> Outcome<Vec<u8>> {
+        self.export(&Zeroizing::new(password), KdfParams::recommended()?)
+    }
+
+    pub fn import_backup(&self, backup: Vec<u8>, password: String) -> Outcome<ImportResult> {
+        let (_, opened) = backup::open(&backup, Zeroizing::new(password).as_bytes())?;
+        self.with(|vault| Ok(vault.import(&opened)?.into()))
+    }
+
+    pub fn leave(&self, password: String) -> Outcome<()> {
+        let password = Zeroizing::new(password);
+        let mut vault = Vault::unlock(&self.replica, password.as_bytes())?;
+        let me = self.identity.fingerprint();
+        if vault.members()?.contains(&me) {
+            let statement = vault.sign_claim(Claim::Remove { fingerprint: me })?;
+            vault.add_statements(&[statement])?;
+        }
+        Ok(())
+    }
+
+    pub fn wipe(&self) -> Outcome<()> {
+        self.stop_serving();
+        let _guard = lock(&self.syncing);
+        self.lock();
+        self.remove(&[VAULT_FILES, &[IDENTITY_FILE]].concat())
     }
 
     pub fn invite_host(&self, link: String) -> Outcome<Target> {
@@ -797,6 +847,39 @@ impl Tessera {
         self.publish_profile()
     }
 
+    fn export(&self, password: &str, kdf: KdfParams) -> Outcome<Vec<u8>> {
+        self.with(|vault| Ok(vault.backup(password.as_bytes(), kdf, now_millis())?))
+    }
+
+    fn restore_from(&self, backup: &[u8], password: &str, name: &str, kdf: KdfParams) -> Outcome<ImportResult> {
+        if Vault::is_set_up(&self.replica)? {
+            return Err(TesseraError::Invalid { detail: "This phone already holds a vault".into() });
+        }
+        let (_, opened) = backup::open(backup, password.as_bytes())?;
+        self.found(password, name, kdf)?;
+        let imported = self.with(|vault| Ok(vault.import(&opened)?));
+        match imported {
+            Ok(imported) => Ok(imported.into()),
+            Err(error) => {
+                self.lock();
+                self.remove(VAULT_FILES)?;
+                Err(error)
+            }
+        }
+    }
+
+    fn remove(&self, names: &[&str]) -> Outcome<()> {
+        for name in names {
+            match std::fs::remove_file(self.directory.join(name)) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(TesseraError::Internal { detail: error.to_string() });
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
     fn sign(&self, claim: Claim) -> Outcome<()> {
         self.with(|vault| {
             if !vault.keys().can_sign() {
@@ -826,6 +909,11 @@ impl Tessera {
         Ok(())
     }
 }
+
+const REPLICA_FILE: &str = "replica.db";
+const LEGACY_FILE: &str = "peer.json";
+const VAULT_FILES: &[&str] = &[REPLICA_FILE, "replica.db-wal", "replica.db-shm", "replica.db-journal", LEGACY_FILE];
+const IDENTITY_FILE: &str = "identity.pk8";
 
 fn check_password(password: &str) -> Outcome<()> {
     if password.chars().count() < 8 {
@@ -947,5 +1035,70 @@ mod tests {
         assert_eq!(second.entries().unwrap().iter().map(|entry| entry.title.as_str()).collect::<Vec<_>>(), ["Mail"]);
         let names: Vec<String> = second.peers().unwrap().into_iter().map(|peer| peer.name).collect();
         assert!(names.contains(&"Pixel".to_owned()) && names.contains(&"Pixel 2".to_owned()), "{names:?}");
+    }
+
+    #[test]
+    fn a_backup_restores_an_independent_vault_and_merges_into_one_in_use() {
+        let kdf = || KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let folder = |directory: &tempfile::TempDir| Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let title = |value: &str| FieldValue { name: field::TITLE.into(), value: Some(value.into()), protected: false };
+        let (one, two, three) = (tempfile::TempDir::new().unwrap(), tempfile::TempDir::new().unwrap(), tempfile::TempDir::new().unwrap());
+        let source = folder(&one);
+        source.found("correct horse battery", "Pixel", kdf()).unwrap();
+        source.create(Kind::Note, vec![title("Recovery codes")], None).unwrap();
+        assert!(matches!(source.export("wrong horse battery", kdf()), Err(TesseraError::WrongPassword)));
+        let backup = source.export("correct horse battery", kdf()).unwrap();
+        assert!(source.backup_created(backup.clone()).unwrap() > 0);
+        assert!(matches!(source.backup_created(b"not a backup".to_vec()), Err(TesseraError::Invalid { .. })));
+
+        let fresh = folder(&two);
+        assert!(matches!(fresh.restore_from(&backup, "wrong horse battery", "Pixel 9", kdf()), Err(TesseraError::WrongPassword)));
+        assert!(!fresh.is_set_up().unwrap(), "a failed restore leaves the phone untouched");
+        let restored = fresh.restore_from(&backup, "correct horse battery", "Pixel 9", kdf()).unwrap();
+        assert_eq!(restored, ImportResult { added: 1, merged: 0, skipped: 0 });
+        assert!(fresh.is_unlocked());
+        assert_eq!(fresh.entries().unwrap().iter().map(|entry| entry.title.as_str()).collect::<Vec<_>>(), ["Recovery codes"]);
+        let devices: Vec<String> = fresh.peers().unwrap().into_iter().map(|peer| peer.name).collect();
+        assert_eq!(devices, ["Pixel 9"], "the restored vault starts with this phone alone");
+        assert!(matches!(fresh.restore_from(&backup, "correct horse battery", "Pixel 9", kdf()), Err(TesseraError::Invalid { .. })));
+
+        let busy = folder(&three);
+        busy.found("another master password", "Laptop", kdf()).unwrap();
+        busy.create(Kind::Note, vec![title("Shopping")], None).unwrap();
+        assert!(matches!(busy.import_backup(backup.clone(), "another master password".into()), Err(TesseraError::WrongPassword)));
+        assert_eq!(busy.import_backup(backup.clone(), "correct horse battery".into()).unwrap().added, 1);
+        assert_eq!(busy.import_backup(backup, "correct horse battery".into()).unwrap().added, 0);
+        let mut titles: Vec<String> = busy.entries().unwrap().into_iter().map(|entry| entry.title).collect();
+        titles.sort();
+        assert_eq!(titles, ["Recovery codes", "Shopping"]);
+    }
+
+    #[test]
+    fn a_reset_phone_leaves_the_device_list_and_comes_back_as_a_new_device() {
+        let kdf = || KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let folder = |directory: &tempfile::TempDir| Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let (one, two) = (tempfile::TempDir::new().unwrap(), tempfile::TempDir::new().unwrap());
+        let first = folder(&one);
+        first.found("correct horse battery", "Pixel", kdf()).unwrap();
+        let address = first.serve("127.0.0.1".into()).unwrap();
+        let link = first.invite(Some("Pixel 2".into())).unwrap().link;
+        let second = folder(&two);
+        second.pair(link, "Pixel 2".into(), Some(address.clone())).unwrap();
+        let old = second.fingerprint();
+        let target = Target { fingerprint: first.fingerprint(), name: "Pixel".into(), address };
+
+        assert!(matches!(second.leave("wrong horse battery".into()), Err(TesseraError::WrongPassword)));
+        second.leave("correct horse battery".into()).unwrap();
+        second.sync(vec![target]).unwrap();
+        first.stop_serving();
+        let names: Vec<String> = first.peers().unwrap().into_iter().map(|peer| peer.name).collect();
+        assert_eq!(names, ["Pixel"], "the first phone learns that the second one left");
+
+        second.wipe().unwrap();
+        let left: Vec<_> = std::fs::read_dir(two.path()).unwrap().map(|entry| entry.unwrap().file_name()).collect();
+        assert!(left.is_empty(), "nothing of the old vault or key is left: {left:?}");
+        assert!(!second.is_set_up().unwrap());
+        let again = folder(&two);
+        assert_ne!(again.fingerprint(), old, "the phone joins anywhere as a new device");
     }
 }

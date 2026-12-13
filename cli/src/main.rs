@@ -14,8 +14,8 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use qrcode::QrCode;
 use qrcode::render::unicode::Dense1x2;
 use tessera_api::{
-    ApiError, Client, Code, Created, DeviceView, Entry, ErrorCode, FieldInput, File, Generated, GroupView, InviteView,
-    ItemView, Request, Revealed, Secret, SmsCode, Status, Style, SyncReport, VersionView,
+    ApiError, Client, Code, Created, DeviceView, Entry, ErrorCode, Exported, FieldInput, File, Generated, GroupView, ImportReport,
+    InviteView, ItemView, Request, Revealed, Secret, SmsCode, Status, Style, SyncReport, VersionView,
 };
 use tessera_core::item::{field, is_secret_field};
 use tessera_core::protocol::{MAX_ATTACHMENT, MAX_DEVICE_NAME};
@@ -129,6 +129,10 @@ enum Command {
     Sync,
     #[command(about = "Bring back changes made on this device while the password was also changed elsewhere")]
     Recover,
+    #[command(about = "Save an encrypted backup of the whole vault; it opens with the current master password")]
+    Export { file: PathBuf },
+    #[command(about = "Add the entries of a backup to this vault; entries already here are kept and merged")]
+    Import { file: PathBuf },
     #[command(about = "Browse the vault in the terminal and copy values to the clipboard")]
     Tui,
     #[command(about = "Manage the devices that share this vault")]
@@ -324,6 +328,16 @@ fn run(cli: Cli) -> Outcome {
             let mut client = ready(socket, &Command::Tui)?;
             if tui::unlock(&mut client)? { tui::run(&mut client) } else { Ok(()) }
         }
+        Command::Export { file } => {
+            let mut client = ready(socket, &Command::Export { file: file.clone() })?;
+            let password = prompt("Master password: ")?;
+            call::<()>(&mut client, &Request::Unlock { password: password.clone() })?;
+            let exported: Exported = call(&mut client, &Request::Export { password })?;
+            let bytes = Zeroizing::new(STANDARD.decode(exported.data.as_bytes()).map_err(|error| error.to_string())?);
+            tessera_core::files::write_private(&file, &bytes).map_err(|error| error.to_string())?;
+            println!("Saved an encrypted backup to {}; it opens with the current master password", file.display());
+            Ok(())
+        }
         Command::Passwd => {
             let mut client = ready(socket, &Command::Passwd)?;
             let current = prompt("Current master password: ")?;
@@ -419,7 +433,21 @@ fn unlocked_command(client: &mut Client, command: Command) -> Outcome {
             Ok(())
         }
         Command::Device { command } => device(client, command.unwrap_or(DeviceCommand::List)),
-        Command::Status | Command::Init | Command::Pair { .. } | Command::Generate { .. } | Command::Passwd | Command::Tui => {
+        Command::Import { file } => {
+            let bytes = std::fs::read(&file).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
+            let password = prompt("Master password the backup was made with: ")?;
+            let data = Zeroizing::new(STANDARD.encode(&bytes));
+            let report: ImportReport = call(client, &Request::Import { data, password })?;
+            println!("{}", output::imported(&report));
+            Ok(())
+        }
+        Command::Status
+        | Command::Init
+        | Command::Pair { .. }
+        | Command::Generate { .. }
+        | Command::Passwd
+        | Command::Tui
+        | Command::Export { .. } => {
             unreachable!("handled before unlocking")
         }
     }
@@ -867,6 +895,8 @@ fn check(command: &Command) -> Outcome {
             Ok(())
         }
         Command::Save { output: Some(target), .. } if target.exists() => Err(format!("{} already exists", target.display())),
+        Command::Export { file } if file.exists() => Err(format!("{} already exists", file.display())),
+        Command::Import { file } => readable(file).map(drop),
         Command::Revert { version: 0, .. } => Err("versions are counted from 1, see `tessera history`".to_owned()),
         Command::Device { command: Some(DeviceCommand::Add { name: Some(name) } | DeviceCommand::Rename { name, .. }) } => {
             let length = name.trim().chars().count();

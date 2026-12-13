@@ -6,11 +6,11 @@
 
 <p align="center">
   A password manager that keeps your vault on your own devices and syncs them directly.<br>
-  No account, no cloud, post-quantum cryptography end to end.
+  No account or cloud needed, post-quantum cryptography end to end.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Android-17-3D8BFD" alt="Android 17">
+  <img src="https://img.shields.io/badge/Android-13%2B-3D8BFD" alt="Android 13 and newer">
   <img src="https://img.shields.io/badge/Linux-NixOS%20%C2%B7%20KDE%20Plasma-3D8BFD" alt="Linux">
   <img src="https://img.shields.io/badge/crypto-ML--KEM--1024%20%C2%B7%20ML--DSA--87-6FC28B" alt="Post-quantum">
   <img src="https://img.shields.io/badge/license-MIT%20%C2%B7%20GPL--3.0-8C919A" alt="License">
@@ -22,7 +22,7 @@
 
 ## Why Tessera
 
-- **Your devices are the vault.** Every phone and computer keeps a full encrypted copy and syncs with the others over your own network. There is no server to trust, breach or pay for, and any device can bring in a new one, even if all the others are gone.
+- **Your devices are the vault.** Every phone and computer keeps a full encrypted copy and syncs with the others over your own network. Sync needs no server at all, and any device can bring in a new one, even if all the others are gone.
 - **Post-quantum by design.** Devices talk over TLS 1.3 with ML-KEM-1024 key exchange and ML-DSA-87 identities, and the list of devices is signed with ML-DSA-87. No RSA or elliptic curves anywhere in the protocol.
 - **It fills things in for you.** Suggestions right under the field or above the keyboard, in apps and browsers, a strong password on every sign-up form, one tap to save new logins and Wi-Fi passwords, one-time codes from SMS, passkeys, and a desktop picker one shortcut away.
 - **Nothing is lost.** Edits made on different devices at the same time merge field by field, older versions stay in each entry's history, deleted entries wait 30 days in the trash, and an encrypted backup brings everything back on a new phone.
@@ -34,8 +34,8 @@
 - Autofill for apps and websites in Chrome, Vanadium and other browsers, as a list under the field or as chips above the keyboard, whichever your keyboard supports
 - Strong password suggestion on sign-up and password-change forms, kept in a history until a login takes it, so a password is never lost halfway through a sign-up
 - Save prompts for new and changed logins, and for Wi-Fi passwords typed in Settings, named after the network
-- Passkeys and passwords for apps through Credential Manager
-- One-time codes from SMS suggested above the keyboard for five minutes, never stored
+- Passkeys and passwords for apps through Credential Manager on Android 14 and newer
+- One-time codes from SMS suggested above the keyboard for five minutes, never stored (not in the Google Play build, see below)
 - TOTP codes with a live countdown, attachments, cards, SSH keys and secure notes
 - Tags computed on the fly (2FA, Passkey, Wi-Fi, App, Files, Note, Card, SSH key) with a filter that appears only while you search
 - Sharp website icons fetched from the sites themselves, never through a third party
@@ -123,13 +123,18 @@ Please report security issues privately, see [SECURITY.md](SECURITY.md).
 
 ### Phone
 
-The app currently targets Android 17. Build and install it with the development shell, which brings the Android SDK, the NDK and the Rust toolchain:
+The app runs on Android 13 and newer. It comes in two builds that differ in one thing:
+
+- `full` reads one-time codes from incoming SMS. This is the APK you build yourself.
+- `play` leaves SMS out, because Google Play only lets SMS apps read messages. Everything else is the same.
+
+Build and install it with the development shell, which brings the Android SDK, the NDK and the Rust toolchain:
 
 ```sh
 cd android
 nix develop
-make build                    # signed release APK in app/build/outputs/apk/release
-make install PHONE=<address>  # or plug the phone in over USB
+make build                    # full APK in app/build/outputs/apk/full/release, Play bundle in app/build/outputs/bundle/playRelease
+make install PHONE=<address>  # installs the full APK, or plug the phone in over USB
 ```
 
 On first start, create a new vault, join one from another device, or restore a backup. Then choose Tessera as the preferred service in Settings, Passwords, passkeys and accounts.
@@ -210,11 +215,11 @@ Everything is tested, from the core to the screens:
 | Android device tests on an emulator | `make -C android check` | 27 |
 | NixOS VM with several desktops | `nix flake check` | 1 |
 
-`make check` runs a local test hub, starts the app on a freshly cleared emulator for the first-start flows, and then drives every screen, real autofill in a WebView and in apps, Credential Manager, passkeys, Wi-Fi saving from Settings and the system file picker for backups.
+`make check` runs a local test hub, starts the app on a freshly cleared emulator for the first-start flows, and then drives every screen, real autofill in a WebView and in apps, Credential Manager, passkeys, Wi-Fi saving from Settings and the system file picker for backups. `make check EMULATOR_API=33` runs the same tests on Android 13, the oldest version the app supports.
 
 ## Roadmap
 
-- Android 11 and newer, and a release on Google Play
+- A release on Google Play
 - An optional relay that keeps encrypted changes for devices that are never on the same network, without ever seeing a password
 - Import from other password managers
 - The desktop picker on other Linux desktops and on macOS

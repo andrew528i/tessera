@@ -1,0 +1,33 @@
+# Privacy policy
+
+Tessera is a password manager that keeps your data on your own devices. There is no Tessera account and no Tessera server, so there is nobody on our side who could read, sell or lose your data.
+
+## What stays on your devices
+
+- **Your vault.** Logins, passwords, notes, cards, SSH keys, passkeys, one-time code secrets and attachments are encrypted with your master password and stored only on the devices you add to the vault.
+- **Sync.** Your devices talk to each other directly over your own network, encrypted end to end. No copy of the vault passes through anyone else.
+- **Backups.** An encrypted backup is written only to the file you pick, and it opens only with your master password.
+- **Codes from SMS.** The build from GitHub can read an incoming SMS to suggest the one-time code in it. The code is kept in memory for five minutes and never saved. The Google Play build does not read SMS at all.
+- **Camera.** The camera is used only to scan the QR code that adds a device, and the picture never leaves the phone.
+- **Diagnostics.** The app keeps a short technical log in its own storage on the phone to help with bug reports. It notes things like which website or app asked for autofill and the name of the entry that was offered, but never a password, code or other secret, and it is never sent anywhere. You can share it yourself if you want help.
+
+## What leaves your devices
+
+- **Website icons.** To show a website's icon, the app asks that website for it directly, the same way a browser does. The website sees a request from your device, nothing about your vault.
+- **Wake-ups through Firebase Cloud Messaging.** While background sync is on, which it is by default and you can change in Settings, the phone gets a push token from Google's Firebase Cloud Messaging and shares it only with your own computers, so they can wake the phone up when something changes. A wake-up message carries no vault data. Google's handling of it is covered by the [Google Privacy Policy](https://policies.google.com/privacy).
+
+Tessera has no ads, no analytics and no tracking, and it does not collect, sell or share personal data.
+
+## Deleting your data
+
+Settings, This phone, Reset Tessera takes the phone out of the vault and deletes everything Tessera stored on it. Uninstalling the app does the same. Your other devices keep their copies until you reset them too.
+
+## Children
+
+Tessera is not directed at children under 13.
+
+## Changes and contact
+
+Changes to this policy are published in this file, and its history is public in the repository. Questions go to [GitHub issues](https://github.com/andrew528i/tessera/issues), and security reports follow [SECURITY.md](SECURITY.md).
+
+Last updated: 13 December 2026.

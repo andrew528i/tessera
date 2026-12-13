@@ -133,8 +133,8 @@ fun BackupSettings(onMessage: (String) -> Unit) {
         SectionLabel("This phone")
         Panel {
             SettingRow(
-                "Reset this phone",
-                "Leave the vault and erase everything Tessera keeps here",
+                "Reset Tessera",
+                "Take this phone out of the vault and clear Tessera's own data. Other apps and files stay as they are",
                 onClick = { resetting = true },
                 tag = "resetPhone",
                 color = Palette.danger,
@@ -265,12 +265,12 @@ private fun ResetDialog(onExport: () -> Unit, onDone: () -> Unit) {
             onDismissRequest = { if (!busy) onDone() },
             modifier = Modifier.veiled(),
             containerColor = Palette.surface,
-            title = { Text("Reset this phone?") },
+            title = { Text("Reset Tessera?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (alone) {
                         Text(
-                            "This phone is the only device of this vault. Every password on it will be lost for good unless you export a backup first.",
+                            "This phone is the only device of this vault, so its passwords will be gone for good unless you export a backup first. Only Tessera's data is cleared, nothing else on the phone.",
                             color = Palette.danger,
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.testTag("resetAlone"),
@@ -278,7 +278,7 @@ private fun ResetDialog(onExport: () -> Unit, onDone: () -> Unit) {
                         QuietButton("Export a backup first", onClick = onExport, tag = "resetExport")
                     } else {
                         Text(
-                            "This phone leaves the vault and forgets everything Tessera keeps here. Your passwords stay on your other devices, and you can add this phone again later.",
+                            "Tessera on this phone leaves the vault and clears its own data. Your passwords stay on your other devices, nothing else on the phone is touched, and you can add the phone again later.",
                             color = Palette.muted,
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -289,7 +289,7 @@ private fun ResetDialog(onExport: () -> Unit, onDone: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = { confirm() }, enabled = !busy && password.isNotEmpty() && others != null, modifier = Modifier.testTag("resetConfirm")) {
-                    Text(if (busy) "Erasing…" else "Erase this phone", color = Palette.danger)
+                    Text(if (busy) "Resetting…" else "Reset Tessera", color = Palette.danger)
                 }
             },
             dismissButton = { TextButton(onClick = onDone, enabled = !busy) { Text("Cancel") } },

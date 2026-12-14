@@ -68,9 +68,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -80,6 +82,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.GroupFilter
@@ -114,7 +117,8 @@ import uniffi.tessera.Tag
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onSettings: () -> Unit, onMessage: (String) -> Unit) {
-    val vault = TesseraApplication.of(LocalContext.current).vault
+    val context = LocalContext.current
+    val vault = TesseraApplication.of(context).vault
     val entries by vault.entries.collectAsStateWithLifecycle()
     val groups by vault.groups.collectAsStateWithLifecycle()
     val sync by vault.sync.collectAsStateWithLifecycle()
@@ -135,6 +139,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
     }
     val tabs = rememberGroupTabs(groups, filterKey) { filterKey = it }
 
+    val add = stringResource(R.string.vault_add)
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 12.dp)) {
@@ -143,8 +148,8 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                         Text("Tessera", style = MaterialTheme.typography.displaySmall, color = Palette.text)
                         SyncLine(sync)
                     }
-                    IconAction(Icons.Rounded.Lock, "Lock", onClick = { vault.lock() }, tint = Palette.muted, tag = "lock")
-                    IconAction(Icons.Rounded.Settings, "Settings", onClick = onSettings, tint = Palette.muted, tag = "settings")
+                    IconAction(Icons.Rounded.Lock, stringResource(R.string.vault_lock), onClick = { vault.lock() }, tint = Palette.muted, tag = "lock")
+                    IconAction(Icons.Rounded.Settings, stringResource(R.string.vault_settings), onClick = onSettings, tint = Palette.muted, tag = "settings")
                 }
             }
             SearchField(query, onFocus = { searching = it }) { query = it }
@@ -155,7 +160,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                 onRefresh = {
                     pulling = true
                     scope.launch(Dispatchers.Main.immediate) {
-                        runCatching { vault.syncNow(manual = true) }.onFailure { onMessage(describe(it)) }
+                        runCatching { vault.syncNow(manual = true) }.onFailure { onMessage(describe(context, it)) }
                         pulling = false
                     }
                 },
@@ -168,7 +173,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
                     val key = tabs.key(page)
-                    val visible = Search.filter(entries, query, if (narrowed) GroupFilter.All else groupFilter(key), tag)
+                    val visible = Search.filter(entries, query, if (narrowed) GroupFilter.All else groupFilter(key), tag, label = { Tags.label(context, it) })
                     val named = groups.firstOrNull { it.id == key }?.name
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().testTag(if (page == tabs.pager.currentPage) "entries" else "entries:$key"),
@@ -178,11 +183,11 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                             item {
                                 Empty(
                                     when {
-                                        entries.isEmpty() -> "Nothing here yet. Tap + to add your first password."
-                                        query.isNotBlank() -> "Nothing matches “${query.trim()}”"
-                                        tag != null -> "Nothing tagged ${Tags.label(tag)}"
-                                        named != null -> "Nothing in $named yet. Tap + to add something here."
-                                        else -> "Nothing in General yet"
+                                        entries.isEmpty() -> stringResource(R.string.vault_empty)
+                                        query.isNotBlank() -> stringResource(R.string.vault_no_matches, query.trim())
+                                        tag != null -> stringResource(R.string.vault_nothing_tagged, Tags.label(context, tag))
+                                        named != null -> stringResource(R.string.vault_empty_group, named)
+                                        else -> stringResource(R.string.vault_empty_general)
                                     },
                                 )
                             }
@@ -202,11 +207,11 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                 .size(62.dp)
                 .clip(CircleShape)
                 .background(Palette.accent)
-                .clickable(role = Role.Button, onClickLabel = "Add") { choosing = true }
+                .clickable(role = Role.Button, onClickLabel = add) { choosing = true }
                 .testTag("add"),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.Add, contentDescription = "Add", tint = Color.White, modifier = Modifier.size(30.dp))
+            Icon(Icons.Rounded.Add, contentDescription = add, tint = Color.White, modifier = Modifier.size(30.dp))
         }
     }
 
@@ -216,14 +221,14 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
         Ungated {
             ModalBottomSheet(onDismissRequest = { choosing = false }, modifier = Modifier.veiled(), containerColor = Palette.surface) {
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
-                    Text("New", style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.padding(bottom = 12.dp))
+                    Text(stringResource(R.string.vault_new), style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.padding(bottom = 12.dp))
                     listOf(
                         Kind.LOGIN to Icons.Rounded.Key,
                         Kind.NOTE to Icons.Rounded.StickyNote2,
                         Kind.CARD to Icons.Rounded.CreditCard,
                         Kind.SSH to Icons.Rounded.Terminal,
                     ).forEach { (kind, icon) ->
-                        KindRow(kindNames.getValue(kind), icon) {
+                        KindRow(stringResource(kindNames.getValue(kind)), icon) {
                             choosing = false
                             onCreate(kind, (filter as? GroupFilter.Group)?.id)
                         }
@@ -236,6 +241,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
 
 @Composable
 private fun SyncLine(sync: SyncState) {
+    val context = LocalContext.current
     val now = rememberNow()
     var fresh by remember { mutableStateOf(false) }
     LaunchedEffect(sync.last) {
@@ -256,11 +262,11 @@ private fun SyncLine(sync: SyncState) {
         label = "sync",
     )
     val text = when {
-        sync.running -> "Syncing…"
-        sync.error != null -> "Sync failed · details in Settings"
-        stale -> "Last synced " + ago(sync.last, now) + " · see Devices"
-        sync.last > 0 -> "Synced " + ago(sync.last, now)
-        else -> "Not synced yet"
+        sync.running -> stringResource(R.string.sync_running)
+        sync.error != null -> stringResource(R.string.sync_failed)
+        stale -> stringResource(R.string.sync_stale, ago(context, sync.last, now))
+        sync.last > 0 -> stringResource(R.string.sync_synced, ago(context, sync.last, now))
+        else -> stringResource(R.string.sync_never)
     }
     Text(
         text = text,
@@ -275,6 +281,7 @@ private fun SyncLine(sync: SyncState) {
 @Composable
 private fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (String) -> Unit) {
     val focus = LocalFocusManager.current
+    val search = stringResource(R.string.vault_search)
     Row(
         modifier = Modifier
             .padding(horizontal = 20.dp, vertical = 4.dp)
@@ -288,7 +295,7 @@ private fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (St
         Icon(Icons.Rounded.Search, contentDescription = null, tint = Palette.faint, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text("Search", color = Palette.faint, fontSize = 17.sp)
+            if (query.isEmpty()) Text(search, color = Palette.faint, fontSize = 17.sp)
             BasicTextField(
                 value = query,
                 onValueChange = onChange,
@@ -297,13 +304,13 @@ private fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (St
                 cursorBrush = SolidColor(Palette.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().onFocusChanged { onFocus(it.isFocused) }.semantics { contentDescription = "Search" }.testTag("search"),
+                modifier = Modifier.fillMaxWidth().onFocusChanged { onFocus(it.isFocused) }.semantics { contentDescription = search }.testTag("search"),
             )
         }
         if (query.isNotEmpty()) {
             Icon(
                 Icons.Rounded.Close,
-                contentDescription = "Clear search",
+                contentDescription = stringResource(R.string.vault_clear_search),
                 tint = Palette.muted,
                 modifier = Modifier.size(20.dp).clickable(role = Role.Button) { onChange("") }.testTag("clearSearch"),
             )
@@ -317,7 +324,7 @@ private fun EntryRow(entry: Entry, showGroup: Boolean, onLongClick: () -> Unit, 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClickLabel = "Open", onLongClickLabel = "Copy", onLongClick = onLongClick, onClick = onClick)
+            .combinedClickable(onClickLabel = stringResource(R.string.vault_open), onLongClickLabel = stringResource(R.string.vault_copy), onLongClick = onLongClick, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp)
             .testTag("entry:${entry.title}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -325,7 +332,7 @@ private fun EntryRow(entry: Entry, showGroup: Boolean, onLongClick: () -> Unit, 
         Avatar(entry.title, websites = entry.urls)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(entry.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(entry.title.ifBlank { stringResource(R.string.vault_untitled) }, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             EntrySubtitle(entry.tags, entry.username ?: entry.urls.firstNotNullOfOrNull { Search.site(it) })
         }
         if (showGroup) entry.groupName?.let { Badge(it) }
@@ -400,17 +407,18 @@ private fun KindRow(title: String, icon: ImageVector, onClick: () -> Unit) {
 @Composable
 private fun QuickCopy(entry: Entry, onDismiss: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val view = LocalView.current
     val vault = TesseraApplication.of(context).vault
     val scope = rememberCoroutineScope()
     var item by remember(entry.id) { mutableStateOf<ItemDetails?>(null) }
-    LaunchedEffect(entry.id) { runCatching { vault.item(entry.id) }.onSuccess { item = it }.onFailure { onMessage(describe(it)); onDismiss() } }
+    LaunchedEffect(entry.id) { runCatching { vault.item(entry.id) }.onSuccess { item = it }.onFailure { onMessage(describe(context, it)); onDismiss() } }
 
     fun copy(label: String, value: String, sensitive: Boolean) {
         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
         Clipboard.copy(context, value, sensitive)
         vault.markUsed(entry.id)
-        onMessage(Clipboard.copied(label, sensitive))
+        onMessage(Clipboard.copied(context, label, sensitive))
         onDismiss()
     }
 
@@ -422,13 +430,15 @@ private fun QuickCopy(entry: Entry, onDismiss: () -> Unit, onMessage: (String) -
                 quickFields(entry.kind, entry.tags).forEach { spec ->
                     val value = fields[spec.name]?.value
                     if (!value.isNullOrEmpty()) {
-                        KindRow("Copy ${spec.label.lowercase()}", Icons.Rounded.ContentCopy) { copy(spec.label, value, spec.secret) }
+                        val label = stringResource(spec.label)
+                        val lowercase = resources.getBoolean(R.bool.lowercase_field_names)
+                        KindRow(stringResource(R.string.vault_copy_field, if (lowercase) inSentence(label) else label), Icons.Rounded.ContentCopy) { copy(label, value, spec.secret) }
                     }
                 }
                 if (entry.hasTotp) {
-                    KindRow("Copy one-time code", Icons.Rounded.ContentCopy) {
+                    KindRow(stringResource(R.string.vault_copy_code), Icons.Rounded.ContentCopy) {
                         scope.launch(Dispatchers.Main.immediate) {
-                            runCatching { vault.totp(entry.id) }.onSuccess { copy("One-time code", it.code, true) }.onFailure { onMessage(describe(it)) }
+                            runCatching { vault.totp(entry.id) }.onSuccess { copy(resources.getString(R.string.vault_one_time_code), it.code, true) }.onFailure { onMessage(describe(context, it)) }
                         }
                     }
                 }
@@ -441,3 +451,5 @@ private fun QuickCopy(entry: Entry, onDismiss: () -> Unit, onMessage: (String) -
 private const val FRESH_MILLIS = 1600L
 private const val STALE_MILLIS = 3 * 24 * 60 * 60_000L
 
+private fun inSentence(label: String): String =
+    if (label.getOrNull(1)?.isUpperCase() == true) label else label.replaceFirstChar { it.lowercase() }

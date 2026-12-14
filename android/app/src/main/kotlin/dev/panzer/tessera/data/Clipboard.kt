@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
+import dev.panzer.tessera.R
 
 object Clipboard {
     const val CLEAR_AFTER_MILLIS = 30_000L
@@ -14,8 +15,8 @@ object Clipboard {
     private val handler = Handler(Looper.getMainLooper())
     private var generation = 0
 
-    fun copied(label: String, sensitive: Boolean): String =
-        if (sensitive) "$label copied · clears in ${CLEAR_AFTER_MILLIS / 1000} s" else "$label copied"
+    fun copied(context: Context, label: String, sensitive: Boolean): String =
+        if (sensitive) context.getString(R.string.copied_sensitive, label, CLEAR_AFTER_MILLIS / 1000) else context.getString(R.string.copied, label)
 
     fun copy(context: Context, text: String, sensitive: Boolean) {
         val manager = context.getSystemService(ClipboardManager::class.java)

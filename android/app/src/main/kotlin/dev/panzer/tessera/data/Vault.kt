@@ -319,9 +319,9 @@ class Vault(private val context: Context, private val settings: Settings, privat
             _sync.value = _sync.value.copy(running = false)
             throw cancelled
         } catch (error: Throwable) {
-            Diagnostics.log("sync", "failed: ${describe(error)}")
+            Diagnostics.log("sync", "failed: ${error.message ?: error.javaClass.simpleName}")
             val away = error is NoPeers || error is TesseraException.Network
-            _sync.value = _sync.value.copy(running = false, error = if (away) null else describe(error))
+            _sync.value = _sync.value.copy(running = false, error = if (away) null else describe(context, error))
             throw error
         }
     }

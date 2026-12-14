@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Поиск в Tessera</string>
+    <string name="widget_description">Поиск в Tessera и копирование пароля или кода</string>
+    <string name="widget_search_description">Поиск в Tessera</string>
+    <string name="widget_search_hint">Поиск паролей</string>
+
+    <string name="error_wrong_password">Неверный пароль</string>
+    <string name="error_locked">Хранилище заблокировано</string>
+    <string name="error_rekeyed">Мастер-пароль изменён на другом устройстве. Разблокируйте новым паролем.</string>
+    <string name="error_not_found">Этого уже нет</string>
+    <string name="error_network">Другие ваши устройства недоступны. Всё сохраняется на телефоне и синхронизируется дома.</string>
+    <string name="error_corrupt">Данные хранилища повреждены</string>
+    <string name="error_no_peers">Вы не в домашней сети. Всё сохраняется на телефоне и синхронизируется дома.</string>
+    <string name="error_new_fingerprint">Добавлен новый отпечаток. Один раз разблокируйте мастер-паролем.</string>
+    <string name="error_broken_fingerprint_key">Телефон потерял ключ отпечатка. Один раз разблокируйте мастер-паролем, чтобы настроить его заново.</string>
+
+    <string name="core_device_name_taken">Устройство с именем %1$s уже есть</string>
+    <string name="core_connect_wifi_first">Сначала подключите телефон к той же сети Wi-Fi, что и новое устройство</string>
+    <string name="core_totp_hotp">Коды HOTP на основе счётчика не поддерживаются, только TOTP на основе времени</string>
+    <string name="core_device_name_length">Имя устройства: от 1 до %1$s печатных символов</string>
+    <string name="core_file_limit">Файл должен быть не больше %1$s MiB</string>
+    <string name="core_group_name_length">Название группы не длиннее %1$s символов</string>
+    <string name="core_group_name_slash">Название группы не может содержать /</string>
+    <string name="core_neither_holds_vault">Ни на одном из устройств ещё нет хранилища</string>
+    <string name="core_totp_time_based">Поддерживаются только коды TOTP на основе времени</string>
+    <string name="core_remove_from_another">Удалите этот телефон с другого устройства</string>
+    <string name="core_different_vault">На том устройстве другое хранилище</string>
+    <string name="core_device_list_full">Список устройств заполнен</string>
+    <string name="core_export_no_secret">В экспорте нет секрета</string>
+    <string name="core_file_not_downloaded">Файл ещё не загружен, синхронизируйте это устройство с другим</string>
+    <string name="core_file_too_large">Файл слишком большой</string>
+    <string name="core_file_needs_name">У файла должно быть имя</string>
+    <string name="core_authenticator_export_empty">В экспорте Google Authenticator нет данных</string>
+    <string name="core_authenticator_export_damaged">Экспорт Google Authenticator повреждён</string>
+    <string name="core_group_exists">Группа %1$s уже существует</string>
+    <string name="core_group_needs_name">У группы должно быть название</string>
+    <string name="core_master_password_short">Мастер-пароль должен содержать не менее 8 символов</string>
+    <string name="core_unknown_device">Другое устройство не знает об этом устройстве</string>
+    <string name="core_not_rekeyed">Другое устройство не входит в хранилище с новым мастер-паролем</string>
+    <string name="core_pairing_code_wrong">Код подключения неверный или устарел</string>
+    <string name="core_history_restarted">Устройство-отправитель начало историю заново, синхронизируйте ещё раз</string>
+    <string name="core_totp_no_secret">У кода 2FA нет секрета</string>
+    <string name="core_totp_link_encoding">Ссылка 2FA не в кодировке UTF-8</string>
+    <string name="core_totp_period_range">Период 2FA должен быть от 1 до 300 секунд</string>
+    <string name="core_totp_period_number">Период 2FA должен быть числом</string>
+    <string name="core_totp_secret_base32">Секрет 2FA не в формате base32</string>
+    <string name="core_totp_secret_short">Секрет 2FA слишком короткий</string>
+    <string name="core_backup_newer">Эта резервная копия создана более новой версией Tessera (формат %1$s)</string>
+    <string name="core_device_holds_vault">На этом устройстве уже есть хранилище</string>
+    <string name="core_device_holds_no_vault">На этом устройстве ещё нет хранилища</string>
+    <string name="core_not_a_backup">Это не резервная копия Tessera</string>
+    <string name="core_not_a_pairing_link">Это не ссылка для подключения к Tessera</string>
+    <string name="core_phone_holds_vault">На этом телефоне уже есть хранилище</string>
+    <string name="core_totp_digits_range">Коды 2FA содержат от 6 до 8 цифр</string>
+    <string name="core_totp_digits_number">Количество цифр 2FA должно быть числом</string>
+    <string name="core_unlock_to_sign">Один раз разблокируйте мастер-паролем, чтобы подписать изменения хранилища</string>
+    <string name="core_unlock_to_add_device">Разблокируйте мастер-паролем, чтобы добавить устройство</string>
+    <string name="core_unlock_to_manage_devices">Разблокируйте мастер-паролем, чтобы управлять устройствами</string>
+    <string name="core_totp_algorithm">Алгоритм 2FA не поддерживается</string>
+    <string name="core_totp_algorithm_named">Алгоритм 2FA %1$s не поддерживается</string>
+
+    <string name="just_now">только что</string>
+    <string name="copied">Скопировано: %1$s</string>
+    <string name="copied_sensitive">Скопировано: %1$s · очистится через %2$d с</string>
+    <string name="biometric_use_password">Ввести пароль</string>
+
+    <string name="tag_note">Заметка</string>
+    <string name="tag_card">Карта</string>
+    <string name="tag_ssh">SSH-ключ</string>
+    <string name="tag_wifi">Wi-Fi</string>
+    <string name="tag_app">Приложение</string>
+    <string name="tag_totp">2FA</string>
+    <string name="tag_passkey">Ключ доступа</string>
+    <string name="tag_files">Файлы</string>
+</resources>

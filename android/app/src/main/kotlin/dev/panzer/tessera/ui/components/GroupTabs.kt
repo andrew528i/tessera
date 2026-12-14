@@ -18,7 +18,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.panzer.tessera.R
 import dev.panzer.tessera.data.GroupFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -72,9 +74,9 @@ fun GroupPills(tabs: GroupTabs, entries: List<Entry>, groups: List<GroupInfo>, s
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier,
     ) {
-        item { Pill("All  ${entries.size}", selected == ALL_GROUPS, { tabs.show(ALL_GROUPS) }, tag = "group:all") }
+        item { Pill(stringResource(R.string.group_all_count, entries.size), selected == ALL_GROUPS, { tabs.show(ALL_GROUPS) }, tag = "group:all") }
         if (groups.isNotEmpty()) {
-            item { Pill("General  ${entries.count { it.groupId == null }}", selected == UNGROUPED, { tabs.show(UNGROUPED) }, tag = "group:none") }
+            item { Pill(stringResource(R.string.group_general_count, entries.count { it.groupId == null }), selected == UNGROUPED, { tabs.show(UNGROUPED) }, tag = "group:none") }
         }
         items(groups, key = { it.id }) { group ->
             Pill("${group.name}  ${entries.count { it.groupId == group.id }}", selected == group.id, { tabs.show(group.id) }, tag = "group:${group.name}")

@@ -1,0 +1,26 @@
+Tessera ist ein Passwort-Manager, der deinen Tresor auf deinen eigenen Geräten aufbewahrt und sie direkt miteinander synchronisiert. Du brauchst weder Konto noch Cloud, deine Passwörter bleiben bei dir.
+
+<b>Deine Geräte sind der Tresor</b>
+Jedes Smartphone und jeder Computer, den du hinzufügst, hat eine vollständige verschlüsselte Kopie und synchronisiert sich mit den anderen über dein eigenes Netzwerk. Jedes davon kann per QR-Code ein neues Gerät aufnehmen, selbst wenn alle anderen weg sind.
+
+<b>Post-Quanten-Sicherheit von Grund auf</b>
+Die Geräte kommunizieren über TLS 1.3 mit ML-KEM-1024-Schlüsselaustausch und ML-DSA-87-Identitäten, und der Tresor selbst ist mit Argon2id und AES-256 verschlossen. Dein Master-Passwort verlässt nie das Gerät.
+
+<b>Autofill erledigt das für dich</b>
+• Logins direkt unter dem Feld oder über der Tastatur, in Apps und in Chrome, Vanadium und anderen Browsern
+• Ein starkes Passwort für jedes Registrierungsformular, sofort gespeichert, damit es nie auf halbem Weg verloren geht
+• Ein Tippen speichert neue und geänderte Logins sowie WLAN-Passwörter, die du in den Einstellungen eingibst
+• Passkeys und Passwörter für Apps über Credential Manager ab Android 14
+• Zwei-Faktor-Codes mit Live-Countdown
+
+<b>Alles an einem Ort</b>
+Logins, sichere Notizen, Karten, SSH-Schlüssel und Dateien, mit scharfen Website-Icons direkt von den Websites selbst. Tags wie 2FA, Passkey und WLAN kommen von allein dazu, und ein Schnellfilter findet alles mit wenigen Fingertipps. Eine Kachel in den Schnelleinstellungen und ein Widget auf dem Startbildschirm durchsuchen den Tresor, ohne die App zu öffnen.
+
+<b>Nichts geht verloren</b>
+Änderungen, die gleichzeitig auf verschiedenen Geräten gemacht werden, werden Feld für Feld zusammengeführt, ältere Versionen bleiben im Verlauf jedes Eintrags, gelöschte Einträge warten 30 Tage im Papierkorb, und ein verschlüsseltes Backup holt auf einem neuen Smartphone alles zurück.
+
+<b>Privat von Haus aus</b>
+Keine Werbung, keine Analyse, kein Tracking. Entsperren per Fingerabdruck, automatische Sperre, blockierte Screenshots und eine unscharfe Vorschau in den letzten Apps.
+
+<b>Auf deinem Computer</b>
+Tessera läuft auch unter Linux, mit Kommandozeile, Terminal-UI, ssh-agent und einem Desktop-Overlay für KDE Plasma. Es ist Open Source: github.com/andrew528i/tessera

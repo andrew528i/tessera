@@ -46,7 +46,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,6 +59,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.Clipboard
@@ -81,7 +84,9 @@ import uniffi.tessera.PeerInfo
 
 @Composable
 fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> Unit) {
-    val vault = TesseraApplication.of(LocalContext.current).vault
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val vault = TesseraApplication.of(context).vault
     val scope = rememberCoroutineScope()
     var devices by remember { mutableStateOf<List<PeerInfo>?>(null) }
     var chosen by remember { mutableStateOf<PeerInfo?>(null) }
@@ -108,24 +113,24 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                 devices = it
                 failed = null
             }
-            .onFailure { failed = describe(it) }
+            .onFailure { failed = describe(context, it) }
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack, tag = "back")
-            Text("Devices", style = MaterialTheme.typography.titleLarge, color = Palette.text)
+            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.devices_back), onBack, tag = "back")
+            Text(stringResource(R.string.devices_title), style = MaterialTheme.typography.titleLarge, color = Palette.text)
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
-                "Every device keeps a full encrypted copy and syncs with the others. Any of them can add a new device, even if all the rest are gone.",
+                stringResource(R.string.devices_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.muted,
             )
-            PrimaryButton(text = "Add a device", onClick = onAdd, tag = "addDevice")
+            PrimaryButton(text = stringResource(R.string.devices_add), onClick = onAdd, tag = "addDevice")
             Column {
-                SectionLabel(devices?.let { "In this vault · ${it.size}" } ?: "In this vault")
-                failed?.let { Text("Couldn't load the devices: $it", color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp)) }
+                SectionLabel(devices?.let { stringResource(R.string.devices_in_vault_count, it.size) } ?: stringResource(R.string.devices_in_vault))
+                failed?.let { Text(stringResource(R.string.devices_load_failed, it), color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp)) }
                 if (devices == null && failed == null) CircularProgressIndicator(Modifier.size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
                 if (!devices.isNullOrEmpty()) Panel {
                     Column {
@@ -146,11 +151,11 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
             scope.launch(Dispatchers.Main.immediate) {
                 runCatching { if (removing) vault.removeDevice(device.fingerprint) else vault.renameDevice(device.fingerprint, name.trim()) }
                     .onSuccess {
-                        onMessage(if (removing) "${device.name} removed" else "Renamed to ${name.trim()}")
+                        onMessage(if (removing) resources.getString(R.string.devices_removed, device.name) else resources.getString(R.string.devices_renamed, name.trim()))
                         chosen = null
                         revision++
                     }
-                    .onFailure { onMessage(describe(it)) }
+                    .onFailure { onMessage(describe(context, it)) }
             }
         }
         Ungated {
@@ -158,12 +163,12 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                 onDismissRequest = { chosen = null },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text(if (removing) "Remove ${device.name}?" else device.name, color = Palette.text) },
+                title = { Text(if (removing) stringResource(R.string.devices_remove_title, device.name) else device.name, color = Palette.text) },
                 text = {
                     if (removing) {
-                        Text("It stops syncing for good. To use it again, reset Tessera on it and add it as a new device.", color = Palette.muted)
+                        Text(stringResource(R.string.devices_remove_text), color = Palette.muted)
                     } else {
-                        TesseraTextField(name, { name = it }, "Name", imeAction = ImeAction.Done, onDone = { if (name.isNotBlank()) confirm() }, tag = "deviceRename")
+                        TesseraTextField(name, { name = it }, stringResource(R.string.devices_name), imeAction = ImeAction.Done, onDone = { if (name.isNotBlank()) confirm() }, tag = "deviceRename")
                     }
                 },
                 confirmButton = {
@@ -171,16 +176,16 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                         onClick = { confirm() },
                         enabled = removing || name.isNotBlank(),
                         modifier = Modifier.testTag(if (removing) "confirmRemoveDevice" else "saveDeviceName"),
-                    ) { Text(if (removing) "Remove" else "Save", color = if (removing) Palette.danger else Palette.accent) }
+                    ) { Text(if (removing) stringResource(R.string.devices_remove) else stringResource(R.string.devices_save), color = if (removing) Palette.danger else Palette.accent) }
                 },
                 dismissButton = {
                     Row {
                         if (!device.`this`) {
                             TextButton(onClick = { removing = !removing }, modifier = Modifier.testTag("removeDevice")) {
-                                Text(if (removing) "Back" else "Remove…", color = if (removing) Palette.muted else Palette.danger)
+                                Text(if (removing) stringResource(R.string.devices_back) else stringResource(R.string.devices_remove_more), color = if (removing) Palette.muted else Palette.danger)
                             }
                         }
-                        if (!removing) TextButton(onClick = { chosen = null }) { Text("Cancel", color = Palette.muted) }
+                        if (!removing) TextButton(onClick = { chosen = null }) { Text(stringResource(R.string.devices_cancel), color = Palette.muted) }
                     }
                 },
             )
@@ -190,6 +195,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
 
 @Composable
 private fun DeviceRow(device: PeerInfo, answered: String?, onClick: () -> Unit) {
+    val context = LocalContext.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -205,10 +211,10 @@ private fun DeviceRow(device: PeerInfo, answered: String?, onClick: () -> Unit) 
             val seen = device.seen
             Text(
                 when {
-                    device.`this` -> "This phone"
-                    answered != null -> "Online now"
-                    seen != null -> "Synced " + ago(seen.toLong(), System.currentTimeMillis())
-                    else -> "Not synced with this phone yet"
+                    device.`this` -> stringResource(R.string.devices_this_phone)
+                    answered != null -> stringResource(R.string.devices_online)
+                    seen != null -> stringResource(R.string.devices_synced, ago(context, seen.toLong(), System.currentTimeMillis()))
+                    else -> stringResource(R.string.devices_never_synced)
                 },
                 color = if (answered != null) Palette.synced else Palette.muted,
                 style = MaterialTheme.typography.bodyMedium,
@@ -242,6 +248,7 @@ private const val PROBE_MILLIS = 10_000L
 @Composable
 fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val vault = TesseraApplication.of(context).vault
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
@@ -271,11 +278,11 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
         scope.launch(Dispatchers.Main.immediate) {
             val host = Addresses.wifi(context)
             if (host == null) {
-                error = "Connect to the same Wi-Fi as the new device"
+                error = resources.getString(R.string.devices_same_wifi)
             } else {
                 runCatching { vault.invite(host, name.trim().ifEmpty { null }) }
                     .onSuccess { invite = it }
-                    .onFailure { error = describe(it) }
+                    .onFailure { error = describe(context, it) }
             }
             busy = false
         }
@@ -283,31 +290,31 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack, tag = "back")
-            Text("Add a device", style = MaterialTheme.typography.titleLarge, color = Palette.text)
+            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.devices_back), onBack, tag = "back")
+            Text(stringResource(R.string.devices_add), style = MaterialTheme.typography.titleLarge, color = Palette.text)
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val current = invite
             joined?.let { name ->
-                Text("$name joined the vault and is syncing now.", color = Palette.accent, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("deviceJoined"))
+                Text(stringResource(R.string.devices_joined, name), color = Palette.accent, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("deviceJoined"))
             }
             if (current == null || current.expires.toLong() <= now) {
                 Text(
-                    "The new device has to be on the same Wi-Fi as this phone. It gets everything from here, even if your other devices are off.",
+                    stringResource(R.string.devices_invite_intro),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.muted,
                 )
-                TesseraTextField(name, { name = it }, "Name of the new device, optional", tag = "newDeviceName")
+                TesseraTextField(name, { name = it }, stringResource(R.string.devices_new_name), tag = "newDeviceName")
                 error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("inviteError")) }
-                if (current != null) Text("The last code expired. Show a new one when the other device is ready.", color = Palette.warning, style = MaterialTheme.typography.bodyMedium)
-                PrimaryButton(text = if (current == null) "Show the code" else "Show a new code", onClick = { create() }, busy = busy, tag = "showInvite")
+                if (current != null) Text(stringResource(R.string.devices_invite_expired), color = Palette.warning, style = MaterialTheme.typography.bodyMedium)
+                PrimaryButton(text = if (current == null) stringResource(R.string.devices_show_code) else stringResource(R.string.devices_show_new_code), onClick = { create() }, busy = busy, tag = "showInvite")
             } else {
                 val bitmap = remember(current.link) { qr(current.link) }
                 Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(18.dp)) {
-                    Image(bitmap.asImageBitmap(), contentDescription = "Pairing code", filterQuality = FilterQuality.None, modifier = Modifier.fillMaxSize().testTag("inviteCode"))
+                    Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.devices_pairing_code), filterQuality = FilterQuality.None, modifier = Modifier.fillMaxSize().testTag("inviteCode"))
                 }
                 Text(
-                    "Scan it in Tessera on the other phone. On a computer run this while Tessera stays open here:",
+                    stringResource(R.string.devices_invite_scan),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.muted,
                 )
@@ -320,10 +327,10 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val left = (current.expires.toLong() - now).coerceAtLeast(0) / 1000
-                    Text("Works once, %d:%02d left".format(left / 60, left % 60), color = Palette.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    QuietButton("Copy command", onClick = {
+                    Text(stringResource(R.string.devices_invite_left, left / 60, left % 60), color = Palette.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    QuietButton(stringResource(R.string.devices_copy_command), onClick = {
                         Clipboard.copy(context, "tessera pair '${current.link}'", sensitive = true)
-                        onMessage(Clipboard.copied("Command", true))
+                        onMessage(Clipboard.copied(context, resources.getString(R.string.devices_command), true))
                     }, tag = "copyInvite")
                 }
             }

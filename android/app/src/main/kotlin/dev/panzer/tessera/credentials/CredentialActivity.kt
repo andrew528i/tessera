@@ -25,6 +25,7 @@ import androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCreden
 import androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentialDomException
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.lifecycle.lifecycleScope
+import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.autofill.TesseraAutofillService
 import dev.panzer.tessera.data.describe
@@ -43,9 +44,9 @@ class CredentialActivity : SheetActivity() {
 
     override val heading: String
         get() = when (mode) {
-            Mode.Save -> "Save to Tessera"
-            Mode.SavePasskey -> "Save a passkey"
-            Mode.Unlock, Mode.Get, Mode.Passkey -> "Sign in with Tessera"
+            Mode.Save -> getString(R.string.credentials_save)
+            Mode.SavePasskey -> getString(R.string.credentials_save_passkey)
+            Mode.Unlock, Mode.Get, Mode.Passkey -> getString(R.string.credentials_sign_in)
         }
 
     override val verifies: Boolean get() = mode == Mode.Passkey || mode == Mode.SavePasskey
@@ -69,7 +70,7 @@ class CredentialActivity : SheetActivity() {
             }.onSuccess { result ->
                 if (result != null) setResult(RESULT_OK, result)
             }.onFailure {
-                Toast.makeText(this@CredentialActivity, describe(it), Toast.LENGTH_LONG).show()
+                Toast.makeText(this@CredentialActivity, describe(this@CredentialActivity, it), Toast.LENGTH_LONG).show()
             }
             finish()
         }
@@ -85,7 +86,7 @@ class CredentialActivity : SheetActivity() {
         PendingIntentHandler.retrieveProviderGetCredentialRequest(intent) ?: return null
         val id = intent.getStringExtra(ENTRY) ?: return null
         val fields = TesseraApplication.of(this).vault.item(id).fields.associate { it.name to it.value }
-        val password = fields[PASSWORD] ?: throw IllegalStateException("This login has no password")
+        val password = fields[PASSWORD] ?: throw IllegalStateException(getString(R.string.credentials_no_password))
         val credential = PasswordCredential(fields[USERNAME].orEmpty(), password)
         TesseraApplication.of(this).vault.markUsed(id)
         return Intent().also { PendingIntentHandler.setGetCredentialResponse(it, GetCredentialResponse(credential)) }
@@ -124,7 +125,7 @@ class CredentialActivity : SheetActivity() {
             val caller = Passkeys.caller(this, request.callingAppInfo, created.clientDataHash)
             val (passkey, json) = WebAuthn.register(created.requestJson, caller, Passkeys.stored(vault).map { it.passkey })
             val title = Passkeys.save(vault, passkey)
-            Toast.makeText(this, "Passkey saved to “$title”", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.credentials_passkey_saved, title), Toast.LENGTH_SHORT).show()
             Intent().also { PendingIntentHandler.setCreateCredentialResponse(it, CreatePublicKeyCredentialResponse(json)) }
         } catch (refused: WebAuthnException) {
             Intent().also { PendingIntentHandler.setCreateCredentialException(it, CreatePublicKeyCredentialDomException(domError(refused), refused.message)) }

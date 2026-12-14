@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_back">Zurück</string>
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_cancel">Abbrechen</string>
+    <string name="settings_close">Schließen</string>
+    <string name="settings_save">Speichern</string>
+    <string name="settings_delete">Löschen</string>
+    <string name="settings_delete_forever">Endgültig löschen</string>
+
+    <string name="settings_sync_section">Synchronisierung</string>
+    <string name="settings_sync_now">Jetzt synchronisieren</string>
+    <string name="settings_syncing">Wird synchronisiert…</string>
+    <string name="settings_last_synced">Zuletzt synchronisiert %1$s</string>
+    <string name="settings_sync_hint">Synchronisiert im Heimnetz mit deinen anderen Geräten</string>
+    <plurals name="settings_synced_with">
+        <item quantity="one">Mit %1$d Gerät synchronisiert: %2$d empfangen, %3$d gesendet</item>
+        <item quantity="other">Mit %1$d Geräten synchronisiert: %2$d empfangen, %3$d gesendet</item>
+    </plurals>
+    <string name="settings_devices">Geräte</string>
+    <string name="settings_devices_subtitle">Computer oder Smartphone hinzufügen, umbenennen oder entfernen</string>
+    <string name="settings_background_sync">Synchronisierung im Hintergrund</string>
+    <string name="settings_background_sync_subtitle">Lädt zu Hause verschlüsselte Änderungen herunter, auch wenn Tessera gesperrt ist</string>
+
+    <string name="settings_autofill_section">Autofill</string>
+    <string name="settings_autofill_on">Tessera füllt Passwörter aus</string>
+    <string name="settings_autofill_off">Tessera für Autofill verwenden</string>
+    <string name="settings_autofill_on_subtitle">In Apps und im Browser. In Vanadium zusätzlich Einstellungen → Autofill-Dienste → Autofill mit einem anderen Dienst aktivieren.</string>
+    <string name="settings_autofill_off_subtitle">Tippen, um Tessera als Autofill-Dienst auszuwählen</string>
+    <string name="settings_setup">Berechtigungen und Einrichtung</string>
+    <string name="settings_setup_subtitle">Alles, was Tessera auf diesem Smartphone nutzen darf, an einem Ort</string>
+
+    <string name="settings_sms_section">Codes aus SMS</string>
+    <string name="settings_sms_codes">Codes aus SMS vorschlagen</string>
+    <string name="settings_sms_codes_subtitle">Über der Tastatur, 5 Minuten lang nach Eingang der Nachricht, auch wenn Tessera gesperrt ist</string>
+    <string name="settings_sms_notification">Aus einer Benachrichtigung kopieren</string>
+    <string name="settings_sms_notification_subtitle">Für Apps, deren Codefeld Autofill nicht erreicht. Der Code selbst wird nicht angezeigt.</string>
+    <string name="settings_sms_relay">An den Computer zu Hause senden</string>
+    <string name="settings_sms_relay_subtitle">Über dieselbe verschlüsselte Verbindung wie die Synchronisierung. Computer vergessen Codes nach 5 Minuten.</string>
+
+    <string name="settings_security_section">Sicherheit</string>
+    <string name="settings_fingerprint">Mit Fingerabdruck entsperren</string>
+    <string name="settings_fingerprint_missing">Auf diesem Smartphone ist kein Fingerabdruck eingerichtet. Tippe, um einen in den Android-Einstellungen hinzuzufügen.</string>
+    <string name="settings_fingerprint_subtitle">Der Schlüssel liegt im Sicherheitschip des Smartphones</string>
+    <string name="settings_fingerprint_turn_on">Entsperren per Fingerabdruck aktivieren</string>
+    <string name="settings_block_screenshots">Screenshots blockieren</string>
+    <string name="settings_block_screenshots_subtitle">Blendet Tessera in Screenshots und den letzten Apps aus</string>
+    <string name="settings_auto_lock">Automatisch sperren</string>
+    <string name="settings_auto_lock_subtitle_fingerprint">Nachdem du Tessera verlässt oder einen Login ausfüllst, und sofort, wenn sich der Bildschirm ausschaltet. Beim Zurückkehren wird immer dein Fingerabdruck verlangt.</string>
+    <string name="settings_auto_lock_subtitle_password">Nachdem du Tessera verlässt oder einen Login ausfüllst, und sofort, wenn sich der Bildschirm ausschaltet. Beim Zurückkehren wird immer dein Master-Passwort verlangt.</string>
+    <string name="settings_auto_lock_value">%1$d Min.</string>
+    <string name="settings_auto_lock_after">Automatisch sperren nach</string>
+    <plurals name="settings_auto_lock_choice">
+        <item quantity="one">%1$d Minute</item>
+        <item quantity="other">%1$d Minuten</item>
+    </plurals>
+    <string name="settings_change_password">Master-Passwort ändern</string>
+    <string name="settings_change_password_subtitle">Ändert es auf allen Geräten</string>
+    <string name="settings_lock_now">Jetzt sperren</string>
+
+    <string name="settings_appearance_section">Darstellung</string>
+    <string name="settings_website_icons">Website-Symbole</string>
+    <string name="settings_website_icons_subtitle">Direkt von der jeweiligen Website geladen, nie über Dritte, und auf dem Smartphone gespeichert</string>
+
+    <string name="settings_organize_section">Organisieren</string>
+    <string name="settings_groups">Gruppen</string>
+    <plurals name="settings_groups_count">
+        <item quantity="one">%1$d Gruppe</item>
+        <item quantity="other">%1$d Gruppen</item>
+    </plurals>
+    <string name="settings_generated">Generierte Passwörter</string>
+    <string name="settings_generated_empty">Für Registrierungen erstellte Passwörter, bereit zum Speichern als Login</string>
+    <plurals name="settings_generated_unsaved">
+        <item quantity="one">%1$d Passwort noch nicht als Login gespeichert</item>
+        <item quantity="other">%1$d Passwörter noch nicht als Login gespeichert</item>
+    </plurals>
+    <string name="settings_trash">Papierkorb</string>
+    <string name="settings_trash_kept">Einträge bleiben dort 30 Tage</string>
+    <string name="settings_trash_empty_kept">Leer. Einträge bleiben dort 30 Tage</string>
+    <plurals name="settings_trash_count">
+        <item quantity="one">%1$d Eintrag, jeweils 30 Tage aufbewahrt</item>
+        <item quantity="other">%1$d Einträge, jeweils 30 Tage aufbewahrt</item>
+    </plurals>
+
+    <string name="settings_password_changed">Master-Passwort geändert. Aktiviere das Entsperren per Fingerabdruck unten wieder.</string>
+    <string name="settings_current_password">Aktuelles Passwort</string>
+    <string name="settings_new_password">Neues Passwort</string>
+    <string name="settings_password_short">Mindestens 8 Zeichen</string>
+    <string name="settings_repeat_password">Wiederholen</string>
+    <string name="settings_passwords_differ">Die beiden Passwörter sind verschieden</string>
+    <string name="settings_password_spreads">Deine anderen Geräte übernehmen es bei der nächsten Synchronisierung.</string>
+    <string name="settings_changing">Wird geändert…</string>
+    <string name="settings_change">Ändern</string>
+
+    <string name="settings_groups_hint">Gruppen sind optional. Einträge ohne Gruppe stehen unter Allgemein.</string>
+    <plurals name="settings_group_items">
+        <item quantity="one">%1$d Eintrag</item>
+        <item quantity="other">%1$d Einträge</item>
+    </plurals>
+    <string name="settings_rename">Umbenennen</string>
+    <string name="settings_new_group_button">+ Neue Gruppe</string>
+    <string name="settings_group_created">%1$s erstellt</string>
+    <string name="settings_group_renamed">Umbenannt in %1$s</string>
+    <string name="settings_new_group">Neue Gruppe</string>
+    <string name="settings_rename_group">Gruppe umbenennen</string>
+    <string name="settings_group_name">Name</string>
+    <string name="settings_delete_group">%1$s löschen?</string>
+    <string name="settings_delete_group_text">Die Einträge bleiben erhalten, nur ohne Gruppe.</string>
+    <string name="settings_group_deleted">%1$s gelöscht. Die Einträge stehen jetzt unter Allgemein.</string>
+
+    <string name="settings_trash_is_empty">Der Papierkorb ist leer</string>
+    <string name="settings_empty_trash">Papierkorb leeren</string>
+    <string name="settings_trash_gone_today">Gelöscht %1$s · verschwindet heute</string>
+    <plurals name="settings_trash_gone_in">
+        <item quantity="one">Gelöscht %1$s · verschwindet in %2$d Tag</item>
+        <item quantity="other">Gelöscht %1$s · verschwindet in %2$d Tagen</item>
+    </plurals>
+    <string name="settings_restore">Wiederherstellen</string>
+    <string name="settings_restored">%1$s wiederhergestellt</string>
+    <string name="settings_empty_trash_title">Papierkorb leeren?</string>
+    <plurals name="settings_empty_trash_text">
+        <item quantity="one">%1$d Eintrag verschwindet von allen Geräten und kann nicht wiederhergestellt werden.</item>
+        <item quantity="other">%1$d Einträge verschwinden von allen Geräten und können nicht wiederhergestellt werden.</item>
+    </plurals>
+    <string name="settings_trash_emptied">Papierkorb geleert</string>
+    <string name="settings_purge_title">%1$s endgültig löschen?</string>
+    <string name="settings_purge_text">Der Eintrag verschwindet von allen Geräten und kann nicht wiederhergestellt werden.</string>
+    <string name="settings_purged">%1$s gelöscht</string>
+
+    <string name="backup_unreadable">Die Datei konnte nicht gelesen werden</string>
+    <string name="backup_not_a_backup">%1$s ist kein Tessera-Backup</string>
+    <plurals name="backup_import_added">
+        <item quantity="one">%1$d Eintrag hinzugefügt</item>
+        <item quantity="other">%1$d Einträge hinzugefügt</item>
+    </plurals>
+    <string name="backup_import_updated">%1$d aktualisiert</string>
+    <string name="backup_import_already_here">%1$d bereits vorhanden</string>
+    <string name="backup_import_nothing_new">Das Backup enthält nichts Neues</string>
+    <string name="backup_import_separator">", "</string>
+    <string name="backup_unwritable">Die Datei konnte nicht geschrieben werden</string>
+    <string name="backup_saved">Backup gespeichert. Es lässt sich mit deinem aktuellen Master-Passwort öffnen.</string>
+    <string name="backup_section">Backup</string>
+    <string name="backup_export_row">Verschlüsseltes Backup exportieren</string>
+    <string name="backup_export_row_subtitle">Eine Datei mit allen Einträgen, Gruppen, Dateien und früheren Versionen, gesichert mit deinem Master-Passwort</string>
+    <string name="backup_import_row">Backup importieren</string>
+    <string name="backup_import_row_subtitle">Die Einträge einer Backup-Datei zu diesem Tresor hinzufügen</string>
+    <string name="backup_phone_section">Dieses Smartphone</string>
+    <string name="backup_reset">Tessera zurücksetzen</string>
+    <string name="backup_reset_subtitle">Dieses Smartphone aus dem Tresor entfernen und die Daten von Tessera löschen. Andere Apps und Dateien bleiben unverändert</string>
+    <string name="backup_export_title">Backup exportieren</string>
+    <string name="backup_export_text">Das Backup enthält alles aus diesem Tresor und lässt sich mit dem Master-Passwort öffnen, das du jetzt eingibst. Bewahre es an einem Ort auf, an den nur du herankommst.</string>
+    <string name="backup_export">Exportieren</string>
+    <string name="backup_encrypting">Wird verschlüsselt…</string>
+    <string name="backup_import_text">%1$s, erstellt am %2$s. Die Einträge werden diesem Tresor hinzugefügt und gelangen auf deine anderen Geräte. Hier wird nichts gelöscht, und neuere Änderungen bleiben erhalten.</string>
+    <string name="backup_import">Importieren</string>
+    <string name="backup_importing">Wird importiert…</string>
+    <string name="backup_import_password">Master-Passwort des Backups</string>
+    <string name="backup_master_password">Master-Passwort</string>
+    <string name="backup_cancel">Abbrechen</string>
+    <string name="backup_reset_title">Tessera zurücksetzen?</string>
+    <string name="backup_reset_alone">Dieses Smartphone ist das einzige Gerät dieses Tresors. Seine Passwörter sind also endgültig weg, wenn du nicht vorher ein Backup exportierst. Nur die Daten von Tessera werden gelöscht, sonst nichts auf dem Smartphone.</string>
+    <string name="backup_reset_export_first">Zuerst Backup exportieren</string>
+    <string name="backup_reset_others">Tessera auf diesem Smartphone verlässt den Tresor und löscht seine eigenen Daten. Deine Passwörter bleiben auf deinen anderen Geräten, sonst wird auf dem Smartphone nichts angerührt, und du kannst es später wieder hinzufügen.</string>
+    <string name="backup_resetting">Wird zurückgesetzt…</string>
+
+    <string name="devices_back">Zurück</string>
+    <string name="devices_title">Geräte</string>
+    <string name="devices_intro">Jedes Gerät hat eine vollständige verschlüsselte Kopie und synchronisiert sich mit den anderen. Jedes davon kann ein neues Gerät hinzufügen, auch wenn alle anderen weg sind.</string>
+    <string name="devices_add">Gerät hinzufügen</string>
+    <string name="devices_in_vault">In diesem Tresor</string>
+    <string name="devices_in_vault_count">In diesem Tresor · %1$d</string>
+    <string name="devices_load_failed">Geräte konnten nicht geladen werden: %1$s</string>
+    <string name="devices_removed">%1$s entfernt</string>
+    <string name="devices_renamed">Umbenannt in %1$s</string>
+    <string name="devices_remove_title">%1$s entfernen?</string>
+    <string name="devices_remove_text">Das Gerät synchronisiert dann nie mehr. Um es wieder zu nutzen, setze Tessera darauf zurück und füge es als neues Gerät hinzu.</string>
+    <string name="devices_name">Name</string>
+    <string name="devices_remove">Entfernen</string>
+    <string name="devices_save">Speichern</string>
+    <string name="devices_remove_more">Entfernen…</string>
+    <string name="devices_cancel">Abbrechen</string>
+    <string name="devices_this_phone">Dieses Smartphone</string>
+    <string name="devices_online">Jetzt online</string>
+    <string name="devices_synced">Synchronisiert %1$s</string>
+    <string name="devices_never_synced">Noch nicht mit diesem Smartphone synchronisiert</string>
+    <string name="devices_same_wifi">Mit demselben WLAN wie das neue Gerät verbinden</string>
+    <string name="devices_joined">%1$s ist dem Tresor beigetreten und synchronisiert jetzt.</string>
+    <string name="devices_invite_intro">Das neue Gerät muss im selben WLAN wie dieses Smartphone sein. Es bekommt alles von hier, auch wenn deine anderen Geräte aus sind.</string>
+    <string name="devices_new_name">Name des neuen Geräts, optional</string>
+    <string name="devices_invite_expired">Der letzte Code ist abgelaufen. Zeig einen neuen an, sobald das andere Gerät bereit ist.</string>
+    <string name="devices_show_code">Code anzeigen</string>
+    <string name="devices_show_new_code">Neuen Code anzeigen</string>
+    <string name="devices_pairing_code">Kopplungscode</string>
+    <string name="devices_invite_scan">Scanne ihn in Tessera auf dem anderen Smartphone. Auf einem Computer führe Folgendes aus, während Tessera hier geöffnet bleibt:</string>
+    <string name="devices_invite_left">Einmal gültig, noch %1$d:%2$02d</string>
+    <string name="devices_copy_command">Befehl kopieren</string>
+    <string name="devices_command">Befehl</string>
+
+    <string name="generated_back">Zurück</string>
+    <string name="generated_title">Generierte Passwörter</string>
+    <string name="generated_intro">Passwörter, die Tessera hier oder auf deinen anderen Geräten erstellt hat. Sie werden verschlüsselt mit dem Tresor synchronisiert und bleiben 6 Monate oder bis ein Login sie übernimmt.</string>
+    <string name="generated_empty">Hier ist nichts. Tippe auf „Starkes Passwort“ über der Tastatur, wenn du dich irgendwo registrierst.</string>
+    <string name="generated_copied">Passwort kopiert</string>
+    <string name="generated_deleted">Passwort für %1$s gelöscht</string>
+    <string name="generated_made_on_computer">Auf einem Computer erstellt</string>
+    <string name="generated_unknown_app">Unbekannte App</string>
+    <string name="generated_delete">Löschen</string>
+    <string name="generated_hide">Ausblenden</string>
+    <string name="generated_show">Anzeigen</string>
+    <string name="generated_copy">Kopieren</string>
+    <string name="generated_save_as_login">Als Login speichern</string>
+
+    <string name="recovery_title">Änderungen wiederherstellen</string>
+    <string name="recovery_text">Das Master-Passwort wurde gleichzeitig auf zwei Geräten geändert. Einige Änderungen auf diesem Smartphone wurden mit dem anderen Passwort gespeichert. Gib es einmal ein, um sie zurückzuholen.</string>
+    <string name="recovery_password">Das andere Master-Passwort</string>
+    <plurals name="recovery_recovered">
+        <item quantity="one">%1$d Eintrag wiederhergestellt</item>
+        <item quantity="other">%1$d Einträge wiederhergestellt</item>
+    </plurals>
+    <string name="recovery_recover">Wiederherstellen</string>
+    <string name="recovery_later">Später</string>
+</resources>

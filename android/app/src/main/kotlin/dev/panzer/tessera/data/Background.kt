@@ -125,7 +125,7 @@ class FetchWorker(context: Context, parameters: WorkerParameters) : CoroutineWor
     override suspend fun doWork(): Result {
         runCatching { TesseraApplication.of(applicationContext).background.run() }
             .onSuccess { Diagnostics.log("background", "fetched $it changes") }
-            .onFailure { Diagnostics.log("background", "fetch skipped: ${describe(it)}") }
+            .onFailure { Diagnostics.log("background", "fetch skipped: ${it.message ?: it.javaClass.simpleName}") }
         return Result.success()
     }
 }

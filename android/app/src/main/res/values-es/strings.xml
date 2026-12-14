@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Búsqueda de Tessera</string>
+    <string name="widget_description">Busca en Tessera y copia una contraseña o un código</string>
+    <string name="widget_search_description">Buscar en Tessera</string>
+    <string name="widget_search_hint">Buscar contraseñas</string>
+
+    <string name="error_wrong_password">Contraseña incorrecta</string>
+    <string name="error_locked">La bóveda está bloqueada</string>
+    <string name="error_rekeyed">La contraseña maestra se cambió en otro dispositivo. Desbloquea con la nueva.</string>
+    <string name="error_not_found">Ya no está disponible</string>
+    <string name="error_network">Tus otros dispositivos no están al alcance. Todo se queda en el teléfono y se sincroniza en casa.</string>
+    <string name="error_corrupt">Los datos de la bóveda están dañados</string>
+    <string name="error_no_peers">No estás en la red de casa. Todo se queda en el teléfono y se sincroniza en casa.</string>
+    <string name="error_new_fingerprint">Se añadió una huella nueva. Desbloquea una vez con la contraseña maestra.</string>
+    <string name="error_broken_fingerprint_key">El teléfono perdió la clave de la huella. Desbloquea una vez con la contraseña maestra para configurarla de nuevo.</string>
+
+    <string name="core_device_name_taken">Ya hay otro dispositivo llamado %1$s</string>
+    <string name="core_connect_wifi_first">Primero conecta el teléfono a la misma red Wi-Fi que el nuevo dispositivo</string>
+    <string name="core_totp_hotp">Los códigos HOTP basados en contador no son compatibles, solo los TOTP basados en tiempo</string>
+    <string name="core_device_name_length">El nombre del dispositivo debe tener entre 1 y %1$s caracteres imprimibles</string>
+    <string name="core_file_limit">Los archivos pueden ocupar como máximo %1$s MiB</string>
+    <string name="core_group_name_length">El nombre del grupo puede tener como máximo %1$s caracteres</string>
+    <string name="core_group_name_slash">El nombre del grupo no puede contener /</string>
+    <string name="core_neither_holds_vault">Ninguno de los dos dispositivos tiene una bóveda todavía</string>
+    <string name="core_totp_time_based">Solo son compatibles los códigos TOTP basados en tiempo</string>
+    <string name="core_remove_from_another">Quita este teléfono desde otro dispositivo</string>
+    <string name="core_different_vault">Ese dispositivo tiene otra bóveda</string>
+    <string name="core_device_list_full">La lista de dispositivos está llena</string>
+    <string name="core_export_no_secret">La exportación no contiene ningún secreto</string>
+    <string name="core_file_not_downloaded">El archivo aún no se ha descargado. Sincroniza este dispositivo con otro</string>
+    <string name="core_file_too_large">El archivo es demasiado grande</string>
+    <string name="core_file_needs_name">El archivo necesita un nombre</string>
+    <string name="core_authenticator_export_empty">La exportación de Google Authenticator no contiene datos</string>
+    <string name="core_authenticator_export_damaged">La exportación de Google Authenticator está dañada</string>
+    <string name="core_group_exists">El grupo %1$s ya existe</string>
+    <string name="core_group_needs_name">El grupo necesita un nombre</string>
+    <string name="core_master_password_short">La contraseña maestra debe tener al menos 8 caracteres</string>
+    <string name="core_unknown_device">El otro dispositivo no reconoce a este</string>
+    <string name="core_not_rekeyed">El otro dispositivo no forma parte de la bóveda con su nueva contraseña maestra</string>
+    <string name="core_pairing_code_wrong">El código de vinculación es incorrecto o ha caducado</string>
+    <string name="core_history_restarted">El dispositivo de origen reinició su historial. Vuelve a sincronizar</string>
+    <string name="core_totp_no_secret">El código 2FA no tiene secreto</string>
+    <string name="core_totp_link_encoding">El enlace 2FA no está en UTF-8</string>
+    <string name="core_totp_period_range">El periodo 2FA debe ser de 1 a 300 segundos</string>
+    <string name="core_totp_period_number">El periodo 2FA debe ser un número</string>
+    <string name="core_totp_secret_base32">El secreto 2FA no es base32 válido</string>
+    <string name="core_totp_secret_short">El secreto 2FA es demasiado corto</string>
+    <string name="core_backup_newer">Esta copia de seguridad se hizo con una versión más reciente de Tessera (formato %1$s)</string>
+    <string name="core_device_holds_vault">Este dispositivo ya tiene una bóveda</string>
+    <string name="core_device_holds_no_vault">Este dispositivo aún no tiene ninguna bóveda</string>
+    <string name="core_not_a_backup">Esto no es una copia de seguridad de Tessera</string>
+    <string name="core_not_a_pairing_link">Esto no es un enlace de vinculación de Tessera</string>
+    <string name="core_phone_holds_vault">Este teléfono ya tiene una bóveda</string>
+    <string name="core_totp_digits_range">Los códigos 2FA tienen de 6 a 8 dígitos</string>
+    <string name="core_totp_digits_number">Los dígitos 2FA deben ser un número</string>
+    <string name="core_unlock_to_sign">Desbloquea una vez con la contraseña maestra para firmar en nombre de la bóveda</string>
+    <string name="core_unlock_to_add_device">Desbloquea con la contraseña maestra para añadir un dispositivo</string>
+    <string name="core_unlock_to_manage_devices">Desbloquea con la contraseña maestra para gestionar los dispositivos</string>
+    <string name="core_totp_algorithm">Algoritmo 2FA no compatible</string>
+    <string name="core_totp_algorithm_named">Algoritmo 2FA no compatible: %1$s</string>
+
+    <string name="just_now">ahora mismo</string>
+    <string name="copied">Copiado: %1$s</string>
+    <string name="copied_sensitive">Copiado: %1$s · se borra en %2$d s</string>
+    <string name="biometric_use_password">Usar contraseña</string>
+
+    <string name="tag_note">Nota</string>
+    <string name="tag_card">Tarjeta</string>
+    <string name="tag_ssh">Clave SSH</string>
+    <string name="tag_wifi">Wi-Fi</string>
+    <string name="tag_app">App</string>
+    <string name="tag_totp">2FA</string>
+    <string name="tag_passkey">Llave de acceso</string>
+    <string name="tag_files">Archivos</string>
+</resources>

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_fill">Remplir %1$s</string>
+    <string name="autofill_save_login">Enregistrer l\'identifiant pour %1$s</string>
+    <string name="autofill_save_wifi">Enregistrer le mot de passe Wi-Fi</string>
+    <string name="autofill_save_wifi_named">Enregistrer le mot de passe Wi-Fi de %1$s</string>
+    <string name="autofill_update_password_of">Mettre à jour le mot de passe de %1$s</string>
+
+    <string name="autofill_search">Rechercher</string>
+    <string name="autofill_no_logins_yet">Aucun identifiant pour l\'instant. Ajoutez-en un dans Tessera, ou enregistrez celui-ci après vous être connecté.</string>
+    <string name="autofill_no_logins_match">Aucun identifiant ne correspond</string>
+    <string name="autofill_no_logins_in_group">Aucun identifiant dans ce groupe</string>
+    <string name="autofill_pick_another">Choisir un autre identifiant</string>
+    <string name="autofill_code_copied">Code à usage unique copié</string>
+    <string name="autofill_nothing_to_fill">Cet identifiant n\'a rien pour ces champs</string>
+
+    <string name="autofill_strong_password">Mot de passe fort</string>
+    <string name="autofill_strong_password_for">Mot de passe fort pour %1$s</string>
+    <string name="autofill_creates_and_saves">Tessera le crée et l\'enregistre</string>
+    <string name="autofill_generated_password">Mot de passe généré</string>
+    <string name="autofill_generated_by">Généré par Tessera</string>
+    <string name="autofill_password_made">Mot de passe créé %1$s</string>
+    <string name="autofill_which_login">Quel identifiant reçoit le nouveau mot de passe ?</string>
+    <string name="autofill_no_login">Sans nom d\'utilisateur</string>
+    <string name="autofill_new_login">Un nouvel identifiant</string>
+    <string name="autofill_keep_old">Garder l\'ancien tel quel</string>
+    <string name="autofill_login_label">Votre e-mail ou nom d\'utilisateur sur ce site (facultatif)</string>
+    <string name="autofill_already_typed">Vous l\'avez déjà saisi sur la page ? Laissez ce champ vide, il sera ajouté à l\'envoi du formulaire.</string>
+    <string name="autofill_saved_right_away">Tessera enregistre l\'identifiant immédiatement : le mot de passe n\'est jamais perdu, même si vous vous arrêtez en cours de route.</string>
+    <string name="autofill_another_password">Un autre</string>
+    <string name="autofill_use_password">Utiliser ce mot de passe</string>
+
+    <string name="autofill_saved">« %1$s » enregistré dans Tessera</string>
+    <string name="autofill_updated_password">Mot de passe de « %1$s » mis à jour</string>
+    <string name="autofill_added_login">Identifiant ajouté à « %1$s »</string>
+    <string name="autofill_already_has_password">« %1$s » a déjà ce mot de passe</string>
+
+    <string name="autofill_waiting_for_sms">En attente du SMS…</string>
+    <string name="autofill_waiting_for_sms_hint">Tessera remplit le code ici dès que le message arrive. Laissez cet écran ouvert, ou fermez-le et choisissez le code depuis la notification.</string>
+    <string name="autofill_waiting_for_message">En attente du message</string>
+    <string name="autofill_cancel">Annuler</string>
+    <plurals name="autofill_no_code">
+        <item quantity="one">Aucun code reçu en %1$d minute</item>
+        <item quantity="many">Aucun code reçu en %1$d minutes</item>
+        <item quantity="other">Aucun code reçu en %1$d minutes</item>
+    </plurals>
+    <plurals name="autofill_sms_code_digits">
+        <item quantity="one">%1$d chiffre · %2$s</item>
+        <item quantity="many">%1$d chiffres · %2$s</item>
+        <item quantity="other">%1$d chiffres · %2$s</item>
+    </plurals>
+
+    <string name="sms_code">Code reçu par SMS</string>
+    <string name="sms_code_from">Code de %1$s</string>
+    <string name="sms_code_copied">Code de %1$s copié</string>
+    <string name="sms_channel_name">Codes reçus par SMS</string>
+    <string name="sms_channel_description">Permet de copier un code de validation dès sa réception</string>
+    <string name="sms_tap_to_copy">Appuyez pour le copier</string>
+    <string name="sms_copy">Copier</string>
+
+    <string name="credentials_sign_in">Se connecter avec Tessera</string>
+    <string name="credentials_save">Enregistrer dans Tessera</string>
+    <string name="credentials_save_passkey">Enregistrer une clé d\'accès</string>
+    <string name="credentials_unlock">Déverrouiller Tessera</string>
+    <string name="credentials_no_password">Cet identifiant n\'a pas de mot de passe</string>
+    <string name="credentials_passkey_saved">Clé d\'accès enregistrée dans « %1$s »</string>
+
+    <string name="quick_search">Rechercher</string>
+    <string name="quick_empty_vault">Le coffre-fort est encore vide</string>
+    <string name="quick_no_matches">Aucun résultat</string>
+    <string name="quick_back">Retour</string>
+    <string name="quick_open">Ouvrir dans Tessera</string>
+    <string name="quick_one_time_code">Code à usage unique</string>
+    <string name="quick_copy">Copier %1$s</string>
+</resources>

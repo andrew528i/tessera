@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_fill">Compila %1$s</string>
+    <string name="autofill_save_login">Salva login per %1$s</string>
+    <string name="autofill_save_wifi">Salva la password Wi-Fi</string>
+    <string name="autofill_save_wifi_named">Salva la password Wi-Fi di %1$s</string>
+    <string name="autofill_update_password_of">Aggiorna la password di %1$s</string>
+
+    <string name="autofill_search">Cerca</string>
+    <string name="autofill_no_logins_yet">Ancora nessun login. Aggiungine uno in Tessera, oppure salva questo dopo aver effettuato l\'accesso.</string>
+    <string name="autofill_no_logins_match">Nessun login corrispondente</string>
+    <string name="autofill_no_logins_in_group">Nessun login in questo gruppo</string>
+    <string name="autofill_pick_another">Scegli un altro login</string>
+    <string name="autofill_code_copied">Codice monouso copiato</string>
+    <string name="autofill_nothing_to_fill">Questo login non ha niente per questi campi</string>
+
+    <string name="autofill_strong_password">Password forte</string>
+    <string name="autofill_strong_password_for">Password forte per %1$s</string>
+    <string name="autofill_creates_and_saves">Tessera la crea e la salva</string>
+    <string name="autofill_generated_password">Password generata</string>
+    <string name="autofill_generated_by">Generata da Tessera</string>
+    <string name="autofill_password_made">Password creata %1$s</string>
+    <string name="autofill_which_login">Quale login riceve la nuova password?</string>
+    <string name="autofill_no_login">Nessun login</string>
+    <string name="autofill_new_login">Un nuovo login</string>
+    <string name="autofill_keep_old">Lascia com\'è quello vecchio</string>
+    <string name="autofill_login_label">La tua email o il tuo login lì, facoltativo</string>
+    <string name="autofill_already_typed">L\'hai già digitato nella pagina? Lascia vuoto, verrà aggiunto quando invii il modulo.</string>
+    <string name="autofill_saved_right_away">Tessera salva subito il login, così la password non va mai persa, anche se ti fermi a metà.</string>
+    <string name="autofill_another_password">Un\'altra</string>
+    <string name="autofill_use_password">Usa questa password</string>
+
+    <string name="autofill_saved">“%1$s” salvato in Tessera</string>
+    <string name="autofill_updated_password">Password di “%1$s” aggiornata</string>
+    <string name="autofill_added_login">Login aggiunto a “%1$s”</string>
+    <string name="autofill_already_has_password">“%1$s” ha già questa password</string>
+
+    <string name="autofill_waiting_for_sms">In attesa dell\'SMS…</string>
+    <string name="autofill_waiting_for_sms_hint">Tessera inserisce qui il codice appena arriva il messaggio. Tieni aperta questa finestra, oppure chiudila e prendi il codice dalla notifica.</string>
+    <string name="autofill_waiting_for_message">In attesa del messaggio</string>
+    <string name="autofill_cancel">Annulla</string>
+    <plurals name="autofill_no_code">
+        <item quantity="one">Nessun codice arrivato in %1$d minuto</item>
+        <item quantity="many">Nessun codice arrivato in %1$d minuti</item>
+        <item quantity="other">Nessun codice arrivato in %1$d minuti</item>
+    </plurals>
+    <plurals name="autofill_sms_code_digits">
+        <item quantity="one">%1$d cifra · %2$s</item>
+        <item quantity="many">%1$d cifre · %2$s</item>
+        <item quantity="other">%1$d cifre · %2$s</item>
+    </plurals>
+
+    <string name="sms_code">Codice dall\'SMS</string>
+    <string name="sms_code_from">Codice da %1$s</string>
+    <string name="sms_code_copied">Codice da %1$s copiato</string>
+    <string name="sms_channel_name">Codici dagli SMS</string>
+    <string name="sms_channel_description">Ti permette di copiare un codice di verifica appena arriva</string>
+    <string name="sms_tap_to_copy">Tocca per copiarlo</string>
+    <string name="sms_copy">Copia</string>
+
+    <string name="credentials_sign_in">Accedi con Tessera</string>
+    <string name="credentials_save">Salva in Tessera</string>
+    <string name="credentials_save_passkey">Salva una passkey</string>
+    <string name="credentials_unlock">Sblocca Tessera</string>
+    <string name="credentials_no_password">Questo login non ha una password</string>
+    <string name="credentials_passkey_saved">Passkey salvata in “%1$s”</string>
+
+    <string name="quick_search">Cerca</string>
+    <string name="quick_empty_vault">Ancora niente nella cassaforte</string>
+    <string name="quick_no_matches">Nessun risultato</string>
+    <string name="quick_back">Indietro</string>
+    <string name="quick_open">Apri in Tessera</string>
+    <string name="quick_one_time_code">Codice monouso</string>
+    <string name="quick_copy">Copia %1$s</string>
+</resources>

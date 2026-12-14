@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_back">Назад</string>
+    <string name="settings_title">Настройки</string>
+    <string name="settings_cancel">Отмена</string>
+    <string name="settings_close">Закрыть</string>
+    <string name="settings_save">Сохранить</string>
+    <string name="settings_delete">Удалить</string>
+    <string name="settings_delete_forever">Удалить навсегда</string>
+
+    <string name="settings_sync_section">Синхронизация</string>
+    <string name="settings_sync_now">Синхронизировать</string>
+    <string name="settings_syncing">Синхронизация…</string>
+    <string name="settings_last_synced">Последняя синхронизация: %1$s</string>
+    <string name="settings_sync_hint">Синхронизируется с другими вашими устройствами в домашней сети</string>
+    <plurals name="settings_synced_with">
+        <item quantity="one">Синхронизировано с %1$d устройством: получено %2$d, отправлено %3$d</item>
+        <item quantity="few">Синхронизировано с %1$d устройствами: получено %2$d, отправлено %3$d</item>
+        <item quantity="many">Синхронизировано с %1$d устройствами: получено %2$d, отправлено %3$d</item>
+        <item quantity="other">Синхронизировано с %1$d устройствами: получено %2$d, отправлено %3$d</item>
+    </plurals>
+    <string name="settings_devices">Устройства</string>
+    <string name="settings_devices_subtitle">Добавить компьютер или телефон, переименовать или удалить устройство</string>
+    <string name="settings_background_sync">Фоновая синхронизация</string>
+    <string name="settings_background_sync_subtitle">Загружает зашифрованные изменения дома, даже когда Tessera заблокирована</string>
+
+    <string name="settings_autofill_section">Автозаполнение</string>
+    <string name="settings_autofill_on">Tessera заполняет пароли</string>
+    <string name="settings_autofill_off">Использовать Tessera для автозаполнения</string>
+    <string name="settings_autofill_on_subtitle">В приложениях и браузере. В Vanadium также включите Настройки → Сервисы автозаполнения → Автозаполнение с помощью другого сервиса.</string>
+    <string name="settings_autofill_off_subtitle">Нажмите, чтобы выбрать Tessera сервисом автозаполнения</string>
+    <string name="settings_setup">Разрешения и настройка</string>
+    <string name="settings_setup_subtitle">Всё, что Tessera может использовать на этом телефоне, в одном месте</string>
+
+    <string name="settings_sms_section">Коды из SMS</string>
+    <string name="settings_sms_codes">Предлагать коды из SMS</string>
+    <string name="settings_sms_codes_subtitle">Над клавиатурой в течение 5 минут после получения сообщения, даже когда Tessera заблокирована</string>
+    <string name="settings_sms_notification">Копировать из уведомления</string>
+    <string name="settings_sms_notification_subtitle">Для приложений, где автозаполнение не достаёт до поля кода. Сам код не показывается.</string>
+    <string name="settings_sms_relay">Отправлять на компьютер дома</string>
+    <string name="settings_sms_relay_subtitle">По тому же зашифрованному каналу, что и синхронизация. Компьютеры забывают коды через 5 минут.</string>
+
+    <string name="settings_security_section">Безопасность</string>
+    <string name="settings_fingerprint">Разблокировка по отпечатку</string>
+    <string name="settings_fingerprint_missing">На этом телефоне не настроен отпечаток. Нажмите, чтобы добавить его в настройках Android.</string>
+    <string name="settings_fingerprint_subtitle">Ключ хранится в защищённом чипе телефона</string>
+    <string name="settings_fingerprint_turn_on">Включить разблокировку по отпечатку</string>
+    <string name="settings_block_screenshots">Запретить скриншоты</string>
+    <string name="settings_block_screenshots_subtitle">Скрывает Tessera на скриншотах и в списке недавних приложений</string>
+    <string name="settings_auto_lock">Автоблокировка</string>
+    <string name="settings_auto_lock_subtitle_fingerprint">После выхода из Tessera или заполнения логина, а при выключении экрана сразу. При возвращении всегда запрашивается отпечаток.</string>
+    <string name="settings_auto_lock_subtitle_password">После выхода из Tessera или заполнения логина, а при выключении экрана сразу. При возвращении всегда запрашивается мастер-пароль.</string>
+    <string name="settings_auto_lock_value">%1$d мин</string>
+    <string name="settings_auto_lock_after">Блокировать через</string>
+    <plurals name="settings_auto_lock_choice">
+        <item quantity="one">%1$d минуту</item>
+        <item quantity="few">%1$d минуты</item>
+        <item quantity="many">%1$d минут</item>
+        <item quantity="other">%1$d минуты</item>
+    </plurals>
+    <string name="settings_change_password">Изменить мастер-пароль</string>
+    <string name="settings_change_password_subtitle">Он изменится на всех устройствах</string>
+    <string name="settings_lock_now">Заблокировать сейчас</string>
+
+    <string name="settings_appearance_section">Внешний вид</string>
+    <string name="settings_website_icons">Значки сайтов</string>
+    <string name="settings_website_icons_subtitle">Загружаются напрямую с каждого сайта, без посредников, и хранятся на телефоне</string>
+
+    <string name="settings_organize_section">Управление</string>
+    <string name="settings_groups">Группы</string>
+    <plurals name="settings_groups_count">
+        <item quantity="one">%1$d группа</item>
+        <item quantity="few">%1$d группы</item>
+        <item quantity="many">%1$d групп</item>
+        <item quantity="other">%1$d группы</item>
+    </plurals>
+    <string name="settings_generated">Созданные пароли</string>
+    <string name="settings_generated_empty">Пароли, созданные для форм регистрации, которые можно сохранить как логины</string>
+    <plurals name="settings_generated_unsaved">
+        <item quantity="one">%1$d пароль ещё не сохранён как логин</item>
+        <item quantity="few">%1$d пароля ещё не сохранены как логины</item>
+        <item quantity="many">%1$d паролей ещё не сохранены как логины</item>
+        <item quantity="other">%1$d пароля ещё не сохранены как логины</item>
+    </plurals>
+    <string name="settings_trash">Корзина</string>
+    <string name="settings_trash_kept">Записи хранятся в ней 30 дней</string>
+    <string name="settings_trash_empty_kept">Пусто. Записи хранятся в ней 30 дней</string>
+    <plurals name="settings_trash_count">
+        <item quantity="one">%1$d запись, каждая хранится 30 дней</item>
+        <item quantity="few">%1$d записи, каждая хранится 30 дней</item>
+        <item quantity="many">%1$d записей, каждая хранится 30 дней</item>
+        <item quantity="other">%1$d записи, каждая хранится 30 дней</item>
+    </plurals>
+
+    <string name="settings_password_changed">Мастер-пароль изменён. Снова включите разблокировку по отпечатку ниже.</string>
+    <string name="settings_current_password">Текущий пароль</string>
+    <string name="settings_new_password">Новый пароль</string>
+    <string name="settings_password_short">Не менее 8 символов</string>
+    <string name="settings_repeat_password">Повторите пароль</string>
+    <string name="settings_passwords_differ">Пароли не совпадают</string>
+    <string name="settings_password_spreads">Другие ваши устройства перейдут на него при следующей синхронизации.</string>
+    <string name="settings_changing">Изменение…</string>
+    <string name="settings_change">Изменить</string>
+
+    <string name="settings_groups_hint">Группы необязательны. Записи без группы находятся в «Общих».</string>
+    <plurals name="settings_group_items">
+        <item quantity="one">%1$d запись</item>
+        <item quantity="few">%1$d записи</item>
+        <item quantity="many">%1$d записей</item>
+        <item quantity="other">%1$d записи</item>
+    </plurals>
+    <string name="settings_rename">Переименовать</string>
+    <string name="settings_new_group_button">+ Новая группа</string>
+    <string name="settings_group_created">Группа «%1$s» создана</string>
+    <string name="settings_group_renamed">Новое название: %1$s</string>
+    <string name="settings_new_group">Новая группа</string>
+    <string name="settings_rename_group">Переименовать группу</string>
+    <string name="settings_group_name">Название</string>
+    <string name="settings_delete_group">Удалить группу «%1$s»?</string>
+    <string name="settings_delete_group_text">Её записи останутся, но без группы.</string>
+    <string name="settings_group_deleted">Группа «%1$s» удалена. Её записи теперь в «Общих».</string>
+
+    <string name="settings_trash_is_empty">Корзина пуста</string>
+    <string name="settings_empty_trash">Очистить корзину</string>
+    <string name="settings_trash_gone_today">Удалено %1$s · исчезнет сегодня</string>
+    <plurals name="settings_trash_gone_in">
+        <item quantity="one">Удалено %1$s · исчезнет через %2$d день</item>
+        <item quantity="few">Удалено %1$s · исчезнет через %2$d дня</item>
+        <item quantity="many">Удалено %1$s · исчезнет через %2$d дней</item>
+        <item quantity="other">Удалено %1$s · исчезнет через %2$d дня</item>
+    </plurals>
+    <string name="settings_restore">Восстановить</string>
+    <string name="settings_restored">Восстановлено: %1$s</string>
+    <string name="settings_empty_trash_title">Очистить корзину?</string>
+    <plurals name="settings_empty_trash_text">
+        <item quantity="one">%1$d запись исчезнет со всех устройств, и её нельзя будет вернуть.</item>
+        <item quantity="few">%1$d записи исчезнут со всех устройств, и их нельзя будет вернуть.</item>
+        <item quantity="many">%1$d записей исчезнут со всех устройств, и их нельзя будет вернуть.</item>
+        <item quantity="other">%1$d записи исчезнут со всех устройств, и их нельзя будет вернуть.</item>
+    </plurals>
+    <string name="settings_trash_emptied">Корзина очищена</string>
+    <string name="settings_purge_title">Удалить «%1$s» навсегда?</string>
+    <string name="settings_purge_text">Запись исчезнет со всех устройств, и её нельзя будет вернуть.</string>
+    <string name="settings_purged">Удалено: %1$s</string>
+
+    <string name="backup_unreadable">Не удалось прочитать файл</string>
+    <string name="backup_not_a_backup">%1$s не является резервной копией Tessera</string>
+    <plurals name="backup_import_added">
+        <item quantity="one">добавлена %1$d запись</item>
+        <item quantity="few">добавлены %1$d записи</item>
+        <item quantity="many">добавлено %1$d записей</item>
+        <item quantity="other">добавлено %1$d записи</item>
+    </plurals>
+    <string name="backup_import_updated">обновлено: %1$d</string>
+    <string name="backup_import_already_here">уже есть: %1$d</string>
+    <string name="backup_import_nothing_new">В резервной копии нет ничего нового</string>
+    <string name="backup_import_separator">", "</string>
+    <string name="backup_unwritable">Не удалось записать файл</string>
+    <string name="backup_saved">Резервная копия сохранена. Она открывается текущим мастер-паролем.</string>
+    <string name="backup_section">Резервная копия</string>
+    <string name="backup_export_row">Экспортировать зашифрованную копию</string>
+    <string name="backup_export_row_subtitle">Один файл со всеми записями, группами, файлами и предыдущими версиями, защищённый мастер-паролем</string>
+    <string name="backup_import_row">Импортировать резервную копию</string>
+    <string name="backup_import_row_subtitle">Добавить записи из файла резервной копии в это хранилище</string>
+    <string name="backup_phone_section">Этот телефон</string>
+    <string name="backup_reset">Сбросить Tessera</string>
+    <string name="backup_reset_subtitle">Отключить этот телефон от хранилища и удалить данные Tessera. Другие приложения и файлы останутся как есть</string>
+    <string name="backup_export_title">Экспорт резервной копии</string>
+    <string name="backup_export_text">Резервная копия содержит всё хранилище и открывается мастер-паролем, который вы сейчас введёте. Храните её там, куда есть доступ только у вас.</string>
+    <string name="backup_export">Экспортировать</string>
+    <string name="backup_encrypting">Шифрование…</string>
+    <string name="backup_import_text">%1$s, создана %2$s. Её записи будут добавлены в это хранилище и попадут на другие ваши устройства. Здесь ничего не удалится, а более новые изменения сохранятся.</string>
+    <string name="backup_import">Импортировать</string>
+    <string name="backup_importing">Импорт…</string>
+    <string name="backup_import_password">Мастер-пароль резервной копии</string>
+    <string name="backup_master_password">Мастер-пароль</string>
+    <string name="backup_cancel">Отмена</string>
+    <string name="backup_reset_title">Сбросить Tessera?</string>
+    <string name="backup_reset_alone">Других устройств в этом хранилище нет, поэтому пароли пропадут навсегда, если сначала не экспортировать резервную копию. Удаляются только данные Tessera, остальное на телефоне не затрагивается.</string>
+    <string name="backup_reset_export_first">Сначала экспортировать копию</string>
+    <string name="backup_reset_others">Tessera на этом телефоне отключится от хранилища и удалит свои данные. Пароли останутся на других ваших устройствах, остальное на телефоне не затрагивается, а телефон можно будет подключить снова позже.</string>
+    <string name="backup_resetting">Сброс…</string>
+
+    <string name="devices_back">Назад</string>
+    <string name="devices_title">Устройства</string>
+    <string name="devices_intro">Каждое устройство хранит полную зашифрованную копию и синхронизируется с остальными. Любое из них может добавить новое устройство, даже если всех остальных уже нет.</string>
+    <string name="devices_add">Добавить устройство</string>
+    <string name="devices_in_vault">В этом хранилище</string>
+    <string name="devices_in_vault_count">В этом хранилище · %1$d</string>
+    <string name="devices_load_failed">Не удалось загрузить устройства: %1$s</string>
+    <string name="devices_removed">Устройство %1$s удалено</string>
+    <string name="devices_renamed">Новое название: %1$s</string>
+    <string name="devices_remove_title">Удалить %1$s?</string>
+    <string name="devices_remove_text">Устройство перестанет синхронизироваться навсегда. Чтобы снова использовать его, сбросьте на нём Tessera и добавьте как новое устройство.</string>
+    <string name="devices_name">Название</string>
+    <string name="devices_remove">Удалить</string>
+    <string name="devices_save">Сохранить</string>
+    <string name="devices_remove_more">Удалить…</string>
+    <string name="devices_cancel">Отмена</string>
+    <string name="devices_this_phone">Этот телефон</string>
+    <string name="devices_online">Сейчас в сети</string>
+    <string name="devices_synced">Синхронизировано %1$s</string>
+    <string name="devices_never_synced">Ещё не синхронизировано с этим телефоном</string>
+    <string name="devices_same_wifi">Подключитесь к той же сети Wi-Fi, что и новое устройство</string>
+    <string name="devices_joined">Устройство %1$s подключено к хранилищу и синхронизируется.</string>
+    <string name="devices_invite_intro">Новое устройство должно быть в той же сети Wi-Fi, что и этот телефон. Оно получит всё отсюда, даже если другие ваши устройства выключены.</string>
+    <string name="devices_new_name">Название нового устройства (необязательно)</string>
+    <string name="devices_invite_expired">Срок действия кода истёк. Покажите новый, когда другое устройство будет готово.</string>
+    <string name="devices_show_code">Показать код</string>
+    <string name="devices_show_new_code">Показать новый код</string>
+    <string name="devices_pairing_code">Код подключения</string>
+    <string name="devices_invite_scan">Отсканируйте его в Tessera на другом телефоне. На компьютере выполните эту команду, не закрывая Tessera здесь:</string>
+    <string name="devices_invite_left">Одноразовый, осталось %1$d:%2$02d</string>
+    <string name="devices_copy_command">Копировать команду</string>
+    <string name="devices_command">Команда</string>
+
+    <string name="generated_back">Назад</string>
+    <string name="generated_title">Созданные пароли</string>
+    <string name="generated_intro">Пароли, созданные Tessera здесь или на других ваших устройствах. Они синхронизируются в зашифрованном виде вместе с хранилищем и хранятся 6 месяцев или пока их не заберёт логин.</string>
+    <string name="generated_empty">Здесь пусто. Нажмите «Надёжный пароль» над клавиатурой, когда регистрируетесь где-нибудь.</string>
+    <string name="generated_copied">Пароль скопирован</string>
+    <string name="generated_deleted">Пароль для %1$s удалён</string>
+    <string name="generated_made_on_computer">Создан на компьютере</string>
+    <string name="generated_unknown_app">Неизвестное приложение</string>
+    <string name="generated_delete">Удалить</string>
+    <string name="generated_hide">Скрыть</string>
+    <string name="generated_show">Показать</string>
+    <string name="generated_copy">Копировать</string>
+    <string name="generated_save_as_login">Сохранить как логин</string>
+
+    <string name="recovery_title">Восстановление изменений</string>
+    <string name="recovery_text">Мастер-пароль был изменён на двух устройствах одновременно. Часть изменений на этом телефоне сохранена под другим паролем. Введите его один раз, чтобы вернуть их.</string>
+    <string name="recovery_password">Другой мастер-пароль</string>
+    <plurals name="recovery_recovered">
+        <item quantity="one">Восстановлена %1$d запись</item>
+        <item quantity="few">Восстановлены %1$d записи</item>
+        <item quantity="many">Восстановлено %1$d записей</item>
+        <item quantity="other">Восстановлено %1$d записи</item>
+    </plurals>
+    <string name="recovery_recover">Восстановить</string>
+    <string name="recovery_later">Позже</string>
+</resources>

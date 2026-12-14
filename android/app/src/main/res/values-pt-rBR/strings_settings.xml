@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_back">Voltar</string>
+    <string name="settings_title">Configurações</string>
+    <string name="settings_cancel">Cancelar</string>
+    <string name="settings_close">Fechar</string>
+    <string name="settings_save">Salvar</string>
+    <string name="settings_delete">Excluir</string>
+    <string name="settings_delete_forever">Excluir para sempre</string>
+
+    <string name="settings_sync_section">Sincronização</string>
+    <string name="settings_sync_now">Sincronizar agora</string>
+    <string name="settings_syncing">Sincronizando…</string>
+    <string name="settings_last_synced">Última sincronização %1$s</string>
+    <string name="settings_sync_hint">Sincroniza com seus outros dispositivos na rede de casa</string>
+    <plurals name="settings_synced_with">
+        <item quantity="one">Sincronizado com %1$d dispositivo: recebidos %2$d, enviados %3$d</item>
+        <item quantity="many">Sincronizado com %1$d dispositivos: recebidos %2$d, enviados %3$d</item>
+        <item quantity="other">Sincronizado com %1$d dispositivos: recebidos %2$d, enviados %3$d</item>
+    </plurals>
+    <string name="settings_devices">Dispositivos</string>
+    <string name="settings_devices_subtitle">Adicione um computador ou celular, renomeie ou remova</string>
+    <string name="settings_background_sync">Sincronização em segundo plano</string>
+    <string name="settings_background_sync_subtitle">Baixa as alterações criptografadas em casa, mesmo com o Tessera bloqueado</string>
+
+    <string name="settings_autofill_section">Preenchimento automático</string>
+    <string name="settings_autofill_on">O Tessera preenche as senhas</string>
+    <string name="settings_autofill_off">Usar o Tessera no preenchimento automático</string>
+    <string name="settings_autofill_on_subtitle">Em apps e no navegador. No Vanadium, ative também Configurações → Serviços de preenchimento automático → Preencher automaticamente usando outro serviço.</string>
+    <string name="settings_autofill_off_subtitle">Toque para escolher o Tessera como serviço de preenchimento automático</string>
+    <string name="settings_setup">Permissões e configuração</string>
+    <string name="settings_setup_subtitle">Tudo o que o Tessera pode usar neste celular, em um só lugar</string>
+
+    <string name="settings_sms_section">Códigos de SMS</string>
+    <string name="settings_sms_codes">Sugerir códigos de SMS</string>
+    <string name="settings_sms_codes_subtitle">Acima do teclado por 5 minutos após a chegada da mensagem, mesmo com o Tessera bloqueado</string>
+    <string name="settings_sms_notification">Copiar de uma notificação</string>
+    <string name="settings_sms_notification_subtitle">Para apps cujo campo de código o preenchimento automático não alcança. O código em si não é mostrado.</string>
+    <string name="settings_sms_relay">Enviar para o computador de casa</string>
+    <string name="settings_sms_relay_subtitle">Pela mesma conexão criptografada da sincronização. Os computadores esquecem os códigos após 5 minutos.</string>
+
+    <string name="settings_security_section">Segurança</string>
+    <string name="settings_fingerprint">Desbloquear com impressão digital</string>
+    <string name="settings_fingerprint_missing">Nenhuma impressão digital configurada neste celular. Toque para adicionar uma nas configurações do Android.</string>
+    <string name="settings_fingerprint_subtitle">A chave fica no chip de segurança do celular</string>
+    <string name="settings_fingerprint_turn_on">Ativar desbloqueio por impressão digital</string>
+    <string name="settings_block_screenshots">Bloquear capturas de tela</string>
+    <string name="settings_block_screenshots_subtitle">Oculta o Tessera em capturas de tela e nos apps recentes</string>
+    <string name="settings_auto_lock">Bloqueio automático</string>
+    <string name="settings_auto_lock_subtitle_fingerprint">Depois que você sai do Tessera ou preenche um login, e na hora em que a tela apaga. Ao voltar, sempre pede sua impressão digital.</string>
+    <string name="settings_auto_lock_subtitle_password">Depois que você sai do Tessera ou preenche um login, e na hora em que a tela apaga. Ao voltar, sempre pede sua senha mestra.</string>
+    <string name="settings_auto_lock_value">%1$d min</string>
+    <string name="settings_auto_lock_after">Bloquear automaticamente após</string>
+    <plurals name="settings_auto_lock_choice">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="many">%1$d minutos</item>
+        <item quantity="other">%1$d minutos</item>
+    </plurals>
+    <string name="settings_change_password">Alterar senha mestra</string>
+    <string name="settings_change_password_subtitle">Altera em todos os dispositivos</string>
+    <string name="settings_lock_now">Bloquear agora</string>
+
+    <string name="settings_appearance_section">Aparência</string>
+    <string name="settings_website_icons">Ícones dos sites</string>
+    <string name="settings_website_icons_subtitle">Baixados direto de cada site, nunca por terceiros, e guardados no celular</string>
+
+    <string name="settings_organize_section">Organizar</string>
+    <string name="settings_groups">Grupos</string>
+    <plurals name="settings_groups_count">
+        <item quantity="one">%1$d grupo</item>
+        <item quantity="many">%1$d grupos</item>
+        <item quantity="other">%1$d grupos</item>
+    </plurals>
+    <string name="settings_generated">Senhas geradas</string>
+    <string name="settings_generated_empty">Senhas criadas para formulários de cadastro, prontas para salvar como logins</string>
+    <plurals name="settings_generated_unsaved">
+        <item quantity="one">%1$d senha ainda não salva como login</item>
+        <item quantity="many">%1$d senhas ainda não salvas como login</item>
+        <item quantity="other">%1$d senhas ainda não salvas como login</item>
+    </plurals>
+    <string name="settings_trash">Lixeira</string>
+    <string name="settings_trash_kept">Os itens ficam lá por 30 dias</string>
+    <string name="settings_trash_empty_kept">Vazia. Os itens ficam lá por 30 dias</string>
+    <plurals name="settings_trash_count">
+        <item quantity="one">%1$d item, guardado por 30 dias</item>
+        <item quantity="many">%1$d itens, cada um guardado por 30 dias</item>
+        <item quantity="other">%1$d itens, cada um guardado por 30 dias</item>
+    </plurals>
+
+    <string name="settings_password_changed">Senha mestra alterada. Ative de novo o desbloqueio por impressão digital abaixo.</string>
+    <string name="settings_current_password">Senha atual</string>
+    <string name="settings_new_password">Nova senha</string>
+    <string name="settings_password_short">Pelo menos 8 caracteres</string>
+    <string name="settings_repeat_password">Repita a senha</string>
+    <string name="settings_passwords_differ">As duas senhas são diferentes</string>
+    <string name="settings_password_spreads">Seus outros dispositivos passam a usá-la na próxima sincronização.</string>
+    <string name="settings_changing">Alterando…</string>
+    <string name="settings_change">Alterar</string>
+
+    <string name="settings_groups_hint">Grupos são opcionais. Itens sem grupo ficam em Geral.</string>
+    <plurals name="settings_group_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="many">%1$d itens</item>
+        <item quantity="other">%1$d itens</item>
+    </plurals>
+    <string name="settings_rename">Renomear</string>
+    <string name="settings_new_group_button">+ Novo grupo</string>
+    <string name="settings_group_created">Grupo %1$s criado</string>
+    <string name="settings_group_renamed">Renomeado para %1$s</string>
+    <string name="settings_new_group">Novo grupo</string>
+    <string name="settings_rename_group">Renomear grupo</string>
+    <string name="settings_group_name">Nome</string>
+    <string name="settings_delete_group">Excluir %1$s?</string>
+    <string name="settings_delete_group_text">Os itens dele continuam, sem grupo.</string>
+    <string name="settings_group_deleted">Grupo %1$s excluído. Os itens dele agora estão em Geral.</string>
+
+    <string name="settings_trash_is_empty">A lixeira está vazia</string>
+    <string name="settings_empty_trash">Esvaziar lixeira</string>
+    <string name="settings_trash_gone_today">Excluído %1$s · some hoje</string>
+    <plurals name="settings_trash_gone_in">
+        <item quantity="one">Excluído %1$s · some em %2$d dia</item>
+        <item quantity="many">Excluído %1$s · some em %2$d dias</item>
+        <item quantity="other">Excluído %1$s · some em %2$d dias</item>
+    </plurals>
+    <string name="settings_restore">Restaurar</string>
+    <string name="settings_restored">%1$s restaurado</string>
+    <string name="settings_empty_trash_title">Esvaziar a lixeira?</string>
+    <plurals name="settings_empty_trash_text">
+        <item quantity="one">%1$d item some de todos os dispositivos e não pode ser recuperado.</item>
+        <item quantity="many">%1$d itens somem de todos os dispositivos e não podem ser recuperados.</item>
+        <item quantity="other">%1$d itens somem de todos os dispositivos e não podem ser recuperados.</item>
+    </plurals>
+    <string name="settings_trash_emptied">Lixeira esvaziada</string>
+    <string name="settings_purge_title">Excluir %1$s para sempre?</string>
+    <string name="settings_purge_text">Ele some de todos os dispositivos e não pode ser recuperado.</string>
+    <string name="settings_purged">%1$s excluído</string>
+
+    <string name="backup_unreadable">Não foi possível ler o arquivo</string>
+    <string name="backup_not_a_backup">%1$s não é um backup do Tessera</string>
+    <plurals name="backup_import_added">
+        <item quantity="one">%1$d item adicionado</item>
+        <item quantity="many">%1$d itens adicionados</item>
+        <item quantity="other">%1$d itens adicionados</item>
+    </plurals>
+    <string name="backup_import_updated">atualizados: %1$d</string>
+    <string name="backup_import_already_here">já existentes: %1$d</string>
+    <string name="backup_import_nothing_new">O backup não tem nada novo</string>
+    <string name="backup_import_separator">", "</string>
+    <string name="backup_unwritable">Não foi possível gravar o arquivo</string>
+    <string name="backup_saved">Backup salvo. Ele abre com sua senha mestra atual.</string>
+    <string name="backup_section">Backup</string>
+    <string name="backup_export_row">Exportar um backup criptografado</string>
+    <string name="backup_export_row_subtitle">Um arquivo com todos os itens, grupos, arquivos e versões anteriores, protegido com sua senha mestra</string>
+    <string name="backup_import_row">Importar um backup</string>
+    <string name="backup_import_row_subtitle">Adicione os itens de um arquivo de backup a este cofre</string>
+    <string name="backup_phone_section">Este celular</string>
+    <string name="backup_reset">Redefinir o Tessera</string>
+    <string name="backup_reset_subtitle">Remova este celular do cofre e apague os dados do próprio Tessera. Outros apps e arquivos continuam como estão</string>
+    <string name="backup_export_title">Exportar um backup</string>
+    <string name="backup_export_text">O backup contém tudo o que está neste cofre e abre com a senha mestra que você digitar agora. Guarde-o em um lugar que só você possa acessar.</string>
+    <string name="backup_export">Exportar</string>
+    <string name="backup_encrypting">Criptografando…</string>
+    <string name="backup_import_text">%1$s, criado em %2$s. Os itens dele são adicionados a este cofre e chegam aos seus outros dispositivos. Nada aqui é excluído, e as alterações mais recentes são mantidas.</string>
+    <string name="backup_import">Importar</string>
+    <string name="backup_importing">Importando…</string>
+    <string name="backup_import_password">Senha mestra do backup</string>
+    <string name="backup_master_password">Senha mestra</string>
+    <string name="backup_cancel">Cancelar</string>
+    <string name="backup_reset_title">Redefinir o Tessera?</string>
+    <string name="backup_reset_alone">Este celular é o único dispositivo deste cofre, então as senhas dele serão perdidas para sempre, a menos que você exporte um backup antes. Só os dados do Tessera são apagados, nada mais no celular.</string>
+    <string name="backup_reset_export_first">Exportar um backup antes</string>
+    <string name="backup_reset_others">O Tessera neste celular sai do cofre e apaga os próprios dados. Suas senhas continuam nos seus outros dispositivos, nada mais no celular é alterado, e você pode adicionar o celular de novo depois.</string>
+    <string name="backup_resetting">Redefinindo…</string>
+
+    <string name="devices_back">Voltar</string>
+    <string name="devices_title">Dispositivos</string>
+    <string name="devices_intro">Cada dispositivo guarda uma cópia completa criptografada e sincroniza com os outros. Qualquer um deles pode adicionar um novo dispositivo, mesmo que todos os outros tenham sumido.</string>
+    <string name="devices_add">Adicionar um dispositivo</string>
+    <string name="devices_in_vault">Neste cofre</string>
+    <string name="devices_in_vault_count">Neste cofre · %1$d</string>
+    <string name="devices_load_failed">Não foi possível carregar os dispositivos: %1$s</string>
+    <string name="devices_removed">%1$s removido</string>
+    <string name="devices_renamed">Renomeado para %1$s</string>
+    <string name="devices_remove_title">Remover %1$s?</string>
+    <string name="devices_remove_text">Ele para de sincronizar de vez. Para usá-lo de novo, redefina o Tessera nele e adicione-o como um novo dispositivo.</string>
+    <string name="devices_name">Nome</string>
+    <string name="devices_remove">Remover</string>
+    <string name="devices_save">Salvar</string>
+    <string name="devices_remove_more">Remover…</string>
+    <string name="devices_cancel">Cancelar</string>
+    <string name="devices_this_phone">Este celular</string>
+    <string name="devices_online">On-line agora</string>
+    <string name="devices_synced">Sincronizado %1$s</string>
+    <string name="devices_never_synced">Ainda não sincronizado com este celular</string>
+    <string name="devices_same_wifi">Conecte-se ao mesmo Wi-Fi do novo dispositivo</string>
+    <string name="devices_joined">%1$s entrou no cofre e já está sincronizando.</string>
+    <string name="devices_invite_intro">O novo dispositivo precisa estar no mesmo Wi-Fi que este celular. Ele recebe tudo daqui, mesmo que seus outros dispositivos estejam desligados.</string>
+    <string name="devices_new_name">Nome do novo dispositivo, opcional</string>
+    <string name="devices_invite_expired">O último código expirou. Mostre um novo quando o outro dispositivo estiver pronto.</string>
+    <string name="devices_show_code">Mostrar o código</string>
+    <string name="devices_show_new_code">Mostrar um novo código</string>
+    <string name="devices_pairing_code">Código de vinculação</string>
+    <string name="devices_invite_scan">Escaneie o código no Tessera do outro celular. Em um computador, execute isto com o Tessera aberto aqui:</string>
+    <string name="devices_invite_left">Vale uma vez, faltam %1$d:%2$02d</string>
+    <string name="devices_copy_command">Copiar comando</string>
+    <string name="devices_command">Comando</string>
+
+    <string name="generated_back">Voltar</string>
+    <string name="generated_title">Senhas geradas</string>
+    <string name="generated_intro">Senhas que o Tessera criou aqui ou nos seus outros dispositivos. Elas são sincronizadas criptografadas com o cofre e ficam por 6 meses ou até um login usá-las.</string>
+    <string name="generated_empty">Nada aqui. Toque em “Senha forte” acima do teclado quando se cadastrar em algum lugar.</string>
+    <string name="generated_copied">Senha copiada</string>
+    <string name="generated_deleted">Senha de %1$s excluída</string>
+    <string name="generated_made_on_computer">Criada em um computador</string>
+    <string name="generated_unknown_app">App desconhecido</string>
+    <string name="generated_delete">Excluir</string>
+    <string name="generated_hide">Ocultar</string>
+    <string name="generated_show">Mostrar</string>
+    <string name="generated_copy">Copiar</string>
+    <string name="generated_save_as_login">Salvar como login</string>
+
+    <string name="recovery_title">Recuperar alterações</string>
+    <string name="recovery_text">A senha mestra foi alterada em dois dispositivos ao mesmo tempo. Algumas alterações neste celular foram salvas com a outra senha. Digite-a uma vez para recuperá-las.</string>
+    <string name="recovery_password">A outra senha mestra</string>
+    <plurals name="recovery_recovered">
+        <item quantity="one">%1$d item recuperado</item>
+        <item quantity="many">%1$d itens recuperados</item>
+        <item quantity="other">%1$d itens recuperados</item>
+    </plurals>
+    <string name="recovery_recover">Recuperar</string>
+    <string name="recovery_later">Depois</string>
+</resources>

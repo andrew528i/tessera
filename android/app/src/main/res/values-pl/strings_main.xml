@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_undo">Cofnij</string>
+
+    <string name="start_subtitle">Twoje hasła są zaszyfrowane na Twoich własnych urządzeniach i synchronizują się bezpośrednio między nimi</string>
+    <string name="start_create">Utwórz nowy sejf</string>
+    <string name="start_join">Używam już Tessery na innym urządzeniu</string>
+    <string name="start_restore">Przywróć z kopii zapasowej</string>
+    <string name="start_device_name">Nazwa tego telefonu</string>
+
+    <string name="restore_subtitle">Odtwórz sejf z pliku kopii zapasowej. Powstanie tu jako nowy sejf, a potem możesz dodać do niego pozostałe urządzenia</string>
+    <string name="restore_choose">Wybierz plik kopii zapasowej</string>
+    <string name="restore_made">Utworzono %1$s</string>
+    <string name="restore_choose_another">Wybierz inny plik</string>
+    <string name="restore_password">Hasło główne kopii zapasowej</string>
+    <string name="restore_button">Przywróć sejf</string>
+
+    <string name="create_subtitle">Wybierz hasło główne. Otwiera sejf na każdym urządzeniu, a jeśli je zgubisz, nikt go nie odzyska, więc przechowuj je w bezpiecznym miejscu</string>
+    <plurals name="create_password">
+        <item quantity="one">Hasło główne, co najmniej %1$d znak</item>
+        <item quantity="few">Hasło główne, co najmniej %1$d znaki</item>
+        <item quantity="many">Hasło główne, co najmniej %1$d znaków</item>
+        <item quantity="other">Hasło główne, co najmniej %1$d znaku</item>
+    </plurals>
+    <string name="create_repeat">Powtórz hasło główne</string>
+    <string name="create_mismatch">Hasła się nie zgadzają</string>
+    <string name="create_button">Utwórz sejf</string>
+
+    <string name="pair_subtitle">Dołącz do sejfu z dowolnego swojego urządzenia: na komputerze uruchom tessera device add, a na telefonie otwórz Ustawienia → Urządzenia, a potem zeskanuj kod</string>
+    <string name="pair_cancel_scanning">Anuluj skanowanie</string>
+    <string name="pair_scan">Zeskanuj kod QR</string>
+    <string name="pair_or_paste">lub wklej link</string>
+    <string name="pair_link">Link do połączenia</string>
+    <string name="pair_button">Połącz</string>
+
+    <string name="unlock_subtitle">Odblokuj hasłem głównym</string>
+    <string name="unlock_prompt_title">Odblokuj Tesserę</string>
+    <string name="unlock_keep_fingerprint">Zachowaj odblokowanie odciskiem palca</string>
+    <string name="unlock_password">Hasło główne</string>
+    <string name="unlock_button">Odblokuj</string>
+    <string name="unlock_use_fingerprint">Użyj odcisku palca</string>
+
+    <string name="vault_lock">Zablokuj</string>
+    <string name="vault_settings">Ustawienia</string>
+    <string name="vault_empty">Nic tu jeszcze nie ma. Stuknij +, aby dodać pierwsze hasło.</string>
+    <string name="vault_no_matches">Brak wyników dla „%1$s”</string>
+    <string name="vault_nothing_tagged">Nic z tagiem %1$s</string>
+    <string name="vault_empty_group">W grupie %1$s nic jeszcze nie ma. Stuknij +, aby coś tu dodać.</string>
+    <string name="vault_empty_general">W grupie Ogólne nic jeszcze nie ma</string>
+    <string name="vault_add">Dodaj</string>
+    <string name="vault_new">Nowy wpis</string>
+    <string name="vault_search">Szukaj</string>
+    <string name="vault_clear_search">Wyczyść wyszukiwanie</string>
+    <string name="vault_open">Otwórz</string>
+    <string name="vault_copy">Kopiuj</string>
+    <string name="vault_untitled">Bez nazwy</string>
+    <string name="vault_copy_field">Kopiuj: %1$s</string>
+    <string name="vault_copy_code">Kopiuj kod jednorazowy</string>
+    <string name="vault_one_time_code">Kod jednorazowy</string>
+
+    <string name="sync_running">Synchronizowanie…</string>
+    <string name="sync_failed">Synchronizacja nie powiodła się · szczegóły w Ustawieniach</string>
+    <string name="sync_stale">Ostatnia synchronizacja %1$s · zobacz Urządzenia</string>
+    <string name="sync_synced">Zsynchronizowano %1$s</string>
+    <string name="sync_never">Jeszcze nie zsynchronizowano</string>
+
+    <string name="setup_back">Wstecz</string>
+    <string name="setup_title">Konfiguracja Tessery</string>
+    <string name="setup_intro">Kilka przełączników pozwala Tesserze wypełniać pola za Ciebie. Każdy z nich możesz później zmienić w Ustawieniach.</string>
+    <string name="setup_autofill_title">Autouzupełnianie</string>
+    <string name="setup_autofill_text">Wypełnia loginy i kody jednorazowe w aplikacjach i w przeglądarce.</string>
+    <string name="setup_choose">Wybierz</string>
+    <string name="setup_sms_title">Kody z SMS-ów</string>
+    <string name="setup_sms_text">Podsuwa kod weryfikacyjny nad klawiaturą, gdy tylko nadejdzie, a gdy jesteś w domu, także na komputerze. Kody są trzymane w pamięci przez 5 minut i nigdy nie są zapisywane.</string>
+    <string name="setup_notifications_title">Powiadomienia</string>
+    <string name="setup_notifications_text">Pokazuje ciche powiadomienie do skopiowania kodu w aplikacjach, w których autouzupełnianie nie sięga pola kodu.</string>
+    <string name="setup_turn_on">Włącz</string>
+    <string name="setup_allow">Zezwól</string>
+    <string name="setup_done">Gotowe</string>
+    <string name="setup_continue">Dalej</string>
+    <string name="setup_blocked_help">Android już o to nie pyta. Otwórz Informacje o aplikacji → Uprawnienia i zezwól tam. Jeśli opcja jest wyszarzona, najpierw stuknij ⋮ w Informacjach o aplikacji → Zezwól na ustawienia z ograniczonym dostępem.</string>
+    <string name="setup_app_info">Informacje o aplikacji</string>
+
+    <string name="sheet_pair_first">Najpierw połącz Tesserę z jednym ze swoich urządzeń</string>
+</resources>

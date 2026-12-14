@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_undo">Annuler</string>
+
+    <string name="start_subtitle">Vos mots de passe restent chiffrés sur vos propres appareils et se synchronisent directement entre eux</string>
+    <string name="start_create">Créer un coffre-fort</string>
+    <string name="start_join">J\'utilise déjà Tessera sur un autre appareil</string>
+    <string name="start_restore">Restaurer une sauvegarde</string>
+    <string name="start_device_name">Nom de ce téléphone</string>
+
+    <string name="restore_subtitle">Récupérez un coffre-fort à partir d\'un fichier de sauvegarde. Il démarre ici comme un nouveau coffre-fort, et vous pourrez y ajouter vos autres appareils ensuite</string>
+    <string name="restore_choose">Choisir le fichier de sauvegarde</string>
+    <string name="restore_made">Créée le %1$s</string>
+    <string name="restore_choose_another">Choisir un autre fichier</string>
+    <string name="restore_password">Mot de passe principal de la sauvegarde</string>
+    <string name="restore_button">Restaurer le coffre-fort</string>
+
+    <string name="create_subtitle">Choisissez un mot de passe principal. Il ouvre le coffre-fort sur tous vos appareils, et personne ne peut le récupérer en cas de perte : conservez-le en lieu sûr</string>
+    <plurals name="create_password">
+        <item quantity="one">Mot de passe principal, au moins %1$d caractère</item>
+        <item quantity="many">Mot de passe principal, au moins %1$d caractères</item>
+        <item quantity="other">Mot de passe principal, au moins %1$d caractères</item>
+    </plurals>
+    <string name="create_repeat">Confirmer le mot de passe principal</string>
+    <string name="create_mismatch">Les mots de passe ne correspondent pas</string>
+    <string name="create_button">Créer le coffre-fort</string>
+
+    <string name="pair_subtitle">Rejoignez votre coffre-fort depuis n\'importe lequel de vos appareils : exécutez tessera device add sur un ordinateur ou ouvrez Paramètres → Appareils sur un téléphone, puis scannez le code</string>
+    <string name="pair_cancel_scanning">Annuler le scan</string>
+    <string name="pair_scan">Scanner le code QR</string>
+    <string name="pair_or_paste">ou collez le lien</string>
+    <string name="pair_link">Lien d\'association</string>
+    <string name="pair_button">Associer</string>
+
+    <string name="unlock_subtitle">Déverrouillez avec votre mot de passe principal</string>
+    <string name="unlock_prompt_title">Déverrouiller Tessera</string>
+    <string name="unlock_keep_fingerprint">Garder le déverrouillage par empreinte</string>
+    <string name="unlock_password">Mot de passe principal</string>
+    <string name="unlock_button">Déverrouiller</string>
+    <string name="unlock_use_fingerprint">Utiliser l\'empreinte</string>
+
+    <string name="vault_lock">Verrouiller</string>
+    <string name="vault_settings">Paramètres</string>
+    <string name="vault_empty">Rien ici pour l\'instant. Appuyez sur + pour ajouter votre premier mot de passe.</string>
+    <string name="vault_no_matches">Aucun résultat pour « %1$s »</string>
+    <string name="vault_nothing_tagged">Aucun élément avec l\'étiquette %1$s</string>
+    <string name="vault_empty_group">Rien dans %1$s pour l\'instant. Appuyez sur + pour ajouter quelque chose ici.</string>
+    <string name="vault_empty_general">Rien dans Général pour l\'instant</string>
+    <string name="vault_add">Ajouter</string>
+    <string name="vault_new">Nouveau</string>
+    <string name="vault_search">Rechercher</string>
+    <string name="vault_clear_search">Effacer la recherche</string>
+    <string name="vault_open">Ouvrir</string>
+    <string name="vault_copy">Copier</string>
+    <string name="vault_untitled">Sans titre</string>
+    <string name="vault_copy_field">Copier %1$s</string>
+    <string name="vault_copy_code">Copier le code à usage unique</string>
+    <string name="vault_one_time_code">Code à usage unique</string>
+
+    <string name="sync_running">Synchronisation…</string>
+    <string name="sync_failed">Échec de la synchronisation · détails dans Paramètres</string>
+    <string name="sync_stale">Dernière synchronisation %1$s · voir Appareils</string>
+    <string name="sync_synced">Synchronisé %1$s</string>
+    <string name="sync_never">Pas encore synchronisé</string>
+
+    <string name="setup_back">Retour</string>
+    <string name="setup_title">Configurer Tessera</string>
+    <string name="setup_intro">Quelques options permettent à Tessera de remplir les champs à votre place. Vous pourrez les modifier plus tard dans Paramètres.</string>
+    <string name="setup_autofill_title">Saisie automatique</string>
+    <string name="setup_autofill_text">Remplit les identifiants et les codes à usage unique dans les applis et le navigateur.</string>
+    <string name="setup_choose">Choisir</string>
+    <string name="setup_sms_title">Codes reçus par SMS</string>
+    <string name="setup_sms_text">Propose un code de validation au-dessus du clavier dès sa réception, et sur votre ordinateur quand vous êtes à la maison. Les codes restent en mémoire 5 minutes et ne sont jamais enregistrés.</string>
+    <string name="setup_notifications_title">Notifications</string>
+    <string name="setup_notifications_text">Affiche une notification discrète pour copier le code, pour les applis dont le champ de code est hors de portée de la saisie automatique.</string>
+    <string name="setup_turn_on">Activer</string>
+    <string name="setup_allow">Autoriser</string>
+    <string name="setup_done">Terminé</string>
+    <string name="setup_continue">Continuer</string>
+    <string name="setup_blocked_help">Android ne le demande plus. Ouvrez Infos sur l\'appli → Autorisations et autorisez-le là. Si l\'option est grisée, appuyez d\'abord sur ⋮ dans Infos sur l\'appli → Autoriser les paramètres restreints.</string>
+    <string name="setup_app_info">Infos sur l\'appli</string>
+
+    <string name="sheet_pair_first">Associez d\'abord Tessera à l\'un de vos appareils</string>
+</resources>

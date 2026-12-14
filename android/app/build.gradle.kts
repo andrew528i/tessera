@@ -98,6 +98,11 @@ android {
         }
     }
 
+    androidResources {
+        generateLocaleConfig = true
+        localeFilters += listOf("en", "ru", "de", "es", "pt-rBR", "fr", "pl", "it", "ja")
+    }
+
     packaging {
         jniLibs {
             useLegacyPackaging = true

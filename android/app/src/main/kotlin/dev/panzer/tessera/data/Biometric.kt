@@ -5,11 +5,13 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
+import androidx.annotation.StringRes
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import dev.panzer.tessera.R
 import java.io.File
 import java.security.GeneralSecurityException
 import java.security.KeyStore
@@ -51,10 +53,10 @@ class Biometric(private val context: Context) {
             cipher
         } catch (_: KeyPermanentlyInvalidatedException) {
             disable()
-            throw FingerprintsChanged(NEW_FINGERPRINT)
+            throw FingerprintsChanged(R.string.error_new_fingerprint)
         } catch (_: GeneralSecurityException) {
             disable()
-            throw FingerprintsChanged(BROKEN_KEY)
+            throw FingerprintsChanged(R.string.error_broken_fingerprint_key)
         }
     }
 
@@ -123,7 +125,7 @@ class Biometric(private val context: Context) {
             )
             val info = BiometricPrompt.PromptInfo.Builder()
                 .setTitle(title)
-                .setNegativeButtonText("Use password")
+                .setNegativeButtonText(context.getString(R.string.biometric_use_password))
                 .setAllowedAuthenticators(BIOMETRIC_STRONG)
                 .build()
             prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
@@ -136,9 +138,7 @@ class Biometric(private val context: Context) {
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_LENGTH = 12
         const val TAG_BITS = 128
-        const val NEW_FINGERPRINT = "A new fingerprint was added. Unlock with the master password once."
-        const val BROKEN_KEY = "The phone lost the fingerprint key. Unlock with the master password once to set it up again."
     }
 }
 
-class FingerprintsChanged(message: String) : Exception(message)
+class FingerprintsChanged(@StringRes val reason: Int) : Exception()

@@ -128,7 +128,16 @@ class SearchTest {
         assertEquals(listOf("Office"), Search.filter(tagged, "totp", GroupFilter.All).map { it.title })
         assertEquals(listOf("Recipes"), Search.filter(tagged, "note", GroupFilter.All).map { it.title })
         assertEquals("one letter is too little to mean a tag", false, Search.filter(tagged, "n", GroupFilter.All).any { it.title == "Recipes" })
-        assertEquals(Tag.entries.size, Tag.entries.map(Tags::label).toSet().size)
+        assertEquals(Tag.entries.size, Tag.entries.map(Tags::name).toSet().size)
+    }
+
+    @Test
+    fun tagsMatchByTheirTranslatedNamesToo() {
+        val tagged = entries + listOf(entry("5", "Visa", tags = listOf(Tag.CARD)), entry("6", "Router", tags = listOf(Tag.WIFI)))
+        val russian = mapOf(Tag.CARD to "Карта", Tag.WIFI to "Wi-Fi")
+        assertEquals(listOf("Visa"), Search.filter(tagged, "карт", GroupFilter.All, label = { russian[it] }).map { it.title })
+        assertEquals("the English name keeps working", listOf("Visa"), Search.filter(tagged, "card", GroupFilter.All, label = { russian[it] }).map { it.title })
+        assertEquals(emptyList<String>(), Search.filter(tagged, "карт", GroupFilter.All).map { it.title })
     }
 
     @Test

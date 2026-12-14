@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="settings_back">Back</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_close">Close</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_delete">Delete</string>
+    <string name="settings_delete_forever">Delete forever</string>
+
+    <string name="settings_sync_section">Sync</string>
+    <string name="settings_sync_now">Sync now</string>
+    <string name="settings_syncing">Syncing…</string>
+    <string name="settings_last_synced">Last synced %1$s</string>
+    <string name="settings_sync_hint">Syncs with your other devices on the home network</string>
+    <plurals name="settings_synced_with">
+        <item quantity="one">Synced with %1$d device: %2$d received, %3$d sent</item>
+        <item quantity="other">Synced with %1$d devices: %2$d received, %3$d sent</item>
+    </plurals>
+    <string name="settings_devices">Devices</string>
+    <string name="settings_devices_subtitle">Add a computer or a phone, rename or remove one</string>
+    <string name="settings_background_sync">Background sync</string>
+    <string name="settings_background_sync_subtitle">Downloads encrypted changes at home, even while Tessera is locked</string>
+
+    <string name="settings_autofill_section">Autofill</string>
+    <string name="settings_autofill_on">Tessera fills passwords</string>
+    <string name="settings_autofill_off">Use Tessera for autofill</string>
+    <string name="settings_autofill_on_subtitle">In apps and in the browser. In Vanadium also turn on Settings → Autofill services → Autofill using another service.</string>
+    <string name="settings_autofill_off_subtitle">Tap to choose Tessera as the autofill service</string>
+    <string name="settings_setup">Permissions and setup</string>
+    <string name="settings_setup_subtitle">Everything Tessera may use on this phone, in one place</string>
+
+    <string name="settings_sms_section">Codes from SMS</string>
+    <string name="settings_sms_codes">Suggest codes from SMS</string>
+    <string name="settings_sms_codes_subtitle">Above the keyboard for 5 minutes after the message arrives, also while Tessera is locked</string>
+    <string name="settings_sms_notification">Copy from a notification</string>
+    <string name="settings_sms_notification_subtitle">For apps whose code field autofill cannot reach. The code itself is not shown.</string>
+    <string name="settings_sms_relay">Send to the computer at home</string>
+    <string name="settings_sms_relay_subtitle">Over the same encrypted link as sync. Computers forget codes after 5 minutes.</string>
+
+    <string name="settings_security_section">Security</string>
+    <string name="settings_fingerprint">Unlock with fingerprint</string>
+    <string name="settings_fingerprint_missing">No fingerprint is set up on this phone. Tap to add one in Android settings.</string>
+    <string name="settings_fingerprint_subtitle">The key lives in the phone\'s secure chip</string>
+    <string name="settings_fingerprint_turn_on">Turn on fingerprint unlock</string>
+    <string name="settings_block_screenshots">Block screenshots</string>
+    <string name="settings_block_screenshots_subtitle">Hides Tessera in screenshots and recent apps</string>
+    <string name="settings_auto_lock">Auto-lock</string>
+    <string name="settings_auto_lock_subtitle_fingerprint">After you leave Tessera or fill a login, and at once when the screen turns off. Coming back always asks for your fingerprint.</string>
+    <string name="settings_auto_lock_subtitle_password">After you leave Tessera or fill a login, and at once when the screen turns off. Coming back always asks for your master password.</string>
+    <string name="settings_auto_lock_value">%1$d min</string>
+    <string name="settings_auto_lock_after">Auto-lock after</string>
+    <plurals name="settings_auto_lock_choice">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="settings_change_password">Change master password</string>
+    <string name="settings_change_password_subtitle">Changes it on every device</string>
+    <string name="settings_lock_now">Lock now</string>
+
+    <string name="settings_appearance_section">Appearance</string>
+    <string name="settings_website_icons">Website icons</string>
+    <string name="settings_website_icons_subtitle">Downloaded straight from each site, never through a third party, and kept on the phone</string>
+
+    <string name="settings_organize_section">Organize</string>
+    <string name="settings_groups">Groups</string>
+    <plurals name="settings_groups_count">
+        <item quantity="one">%1$d group</item>
+        <item quantity="other">%1$d groups</item>
+    </plurals>
+    <string name="settings_generated">Generated passwords</string>
+    <string name="settings_generated_empty">Passwords made for sign-up forms, ready to save as logins</string>
+    <plurals name="settings_generated_unsaved">
+        <item quantity="one">%1$d password not saved as a login yet</item>
+        <item quantity="other">%1$d passwords not saved as a login yet</item>
+    </plurals>
+    <string name="settings_trash">Trash</string>
+    <string name="settings_trash_kept">Items stay there for 30 days</string>
+    <string name="settings_trash_empty_kept">Empty. Items stay there for 30 days</string>
+    <plurals name="settings_trash_count">
+        <item quantity="one">%1$d item, each kept for 30 days</item>
+        <item quantity="other">%1$d items, each kept for 30 days</item>
+    </plurals>
+
+    <string name="settings_password_changed">Master password changed. Turn fingerprint unlock back on below.</string>
+    <string name="settings_current_password">Current password</string>
+    <string name="settings_new_password">New password</string>
+    <string name="settings_password_short">At least 8 characters</string>
+    <string name="settings_repeat_password">Repeat it</string>
+    <string name="settings_passwords_differ">The two passwords differ</string>
+    <string name="settings_password_spreads">Your other devices switch to it when they sync next.</string>
+    <string name="settings_changing">Changing…</string>
+    <string name="settings_change">Change</string>
+
+    <string name="settings_groups_hint">Groups are optional. Items without a group are in General.</string>
+    <plurals name="settings_group_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="settings_rename">Rename</string>
+    <string name="settings_new_group_button">+ New group</string>
+    <string name="settings_group_created">Created %1$s</string>
+    <string name="settings_group_renamed">Renamed to %1$s</string>
+    <string name="settings_new_group">New group</string>
+    <string name="settings_rename_group">Rename group</string>
+    <string name="settings_group_name">Name</string>
+    <string name="settings_delete_group">Delete %1$s?</string>
+    <string name="settings_delete_group_text">Its items stay, without a group.</string>
+    <string name="settings_group_deleted">Deleted %1$s. Its items are in General now.</string>
+
+    <string name="settings_trash_is_empty">The trash is empty</string>
+    <string name="settings_empty_trash">Empty trash</string>
+    <string name="settings_trash_gone_today">Deleted %1$s · gone today</string>
+    <plurals name="settings_trash_gone_in">
+        <item quantity="one">Deleted %1$s · gone in %2$d day</item>
+        <item quantity="other">Deleted %1$s · gone in %2$d days</item>
+    </plurals>
+    <string name="settings_restore">Restore</string>
+    <string name="settings_restored">Restored %1$s</string>
+    <string name="settings_empty_trash_title">Empty the trash?</string>
+    <plurals name="settings_empty_trash_text">
+        <item quantity="one">%1$d item disappears from every device and cannot be brought back.</item>
+        <item quantity="other">%1$d items disappear from every device and cannot be brought back.</item>
+    </plurals>
+    <string name="settings_trash_emptied">Trash emptied</string>
+    <string name="settings_purge_title">Delete %1$s forever?</string>
+    <string name="settings_purge_text">It disappears from every device and cannot be brought back.</string>
+    <string name="settings_purged">Deleted %1$s</string>
+
+    <string name="backup_unreadable">The file could not be read</string>
+    <string name="backup_not_a_backup">%1$s is not a Tessera backup</string>
+    <plurals name="backup_import_added">
+        <item quantity="one">added %1$d entry</item>
+        <item quantity="other">added %1$d entries</item>
+    </plurals>
+    <string name="backup_import_updated">updated %1$d</string>
+    <string name="backup_import_already_here" tools:ignore="PluralsCandidate">%1$d already here</string>
+    <string name="backup_import_nothing_new">The backup holds nothing new</string>
+    <string name="backup_import_separator">", "</string>
+    <string name="backup_unwritable">The file could not be written</string>
+    <string name="backup_saved">Backup saved. It opens with your current master password.</string>
+    <string name="backup_section">Backup</string>
+    <string name="backup_export_row">Export an encrypted backup</string>
+    <string name="backup_export_row_subtitle">One file with every entry, group, file and earlier version, locked with your master password</string>
+    <string name="backup_import_row">Import a backup</string>
+    <string name="backup_import_row_subtitle">Add the entries of a backup file to this vault</string>
+    <string name="backup_phone_section">This phone</string>
+    <string name="backup_reset">Reset Tessera</string>
+    <string name="backup_reset_subtitle">Take this phone out of the vault and clear Tessera\'s own data. Other apps and files stay as they are</string>
+    <string name="backup_export_title">Export a backup</string>
+    <string name="backup_export_text">The backup holds everything in this vault and opens with the master password you enter now. Keep it somewhere only you can reach.</string>
+    <string name="backup_export">Export</string>
+    <string name="backup_encrypting">Encrypting…</string>
+    <string name="backup_import_text">%1$s, made %2$s. Its entries are added to this vault and reach your other devices. Nothing here is deleted, and newer changes are kept.</string>
+    <string name="backup_import">Import</string>
+    <string name="backup_importing">Importing…</string>
+    <string name="backup_import_password">Master password of the backup</string>
+    <string name="backup_master_password">Master password</string>
+    <string name="backup_cancel">Cancel</string>
+    <string name="backup_reset_title">Reset Tessera?</string>
+    <string name="backup_reset_alone">This phone is the only device of this vault, so its passwords will be gone for good unless you export a backup first. Only Tessera\'s data is cleared, nothing else on the phone.</string>
+    <string name="backup_reset_export_first">Export a backup first</string>
+    <string name="backup_reset_others">Tessera on this phone leaves the vault and clears its own data. Your passwords stay on your other devices, nothing else on the phone is touched, and you can add the phone again later.</string>
+    <string name="backup_resetting">Resetting…</string>
+
+    <string name="devices_back">Back</string>
+    <string name="devices_title">Devices</string>
+    <string name="devices_intro">Every device keeps a full encrypted copy and syncs with the others. Any of them can add a new device, even if all the rest are gone.</string>
+    <string name="devices_add">Add a device</string>
+    <string name="devices_in_vault">In this vault</string>
+    <string name="devices_in_vault_count">In this vault · %1$d</string>
+    <string name="devices_load_failed">Couldn\'t load the devices: %1$s</string>
+    <string name="devices_removed">%1$s removed</string>
+    <string name="devices_renamed">Renamed to %1$s</string>
+    <string name="devices_remove_title">Remove %1$s?</string>
+    <string name="devices_remove_text">It stops syncing for good. To use it again, reset Tessera on it and add it as a new device.</string>
+    <string name="devices_name">Name</string>
+    <string name="devices_remove">Remove</string>
+    <string name="devices_save">Save</string>
+    <string name="devices_remove_more">Remove…</string>
+    <string name="devices_cancel">Cancel</string>
+    <string name="devices_this_phone">This phone</string>
+    <string name="devices_online">Online now</string>
+    <string name="devices_synced">Synced %1$s</string>
+    <string name="devices_never_synced">Not synced with this phone yet</string>
+    <string name="devices_same_wifi">Connect to the same Wi-Fi as the new device</string>
+    <string name="devices_joined">%1$s joined the vault and is syncing now.</string>
+    <string name="devices_invite_intro">The new device has to be on the same Wi-Fi as this phone. It gets everything from here, even if your other devices are off.</string>
+    <string name="devices_new_name">Name of the new device, optional</string>
+    <string name="devices_invite_expired">The last code expired. Show a new one when the other device is ready.</string>
+    <string name="devices_show_code">Show the code</string>
+    <string name="devices_show_new_code">Show a new code</string>
+    <string name="devices_pairing_code">Pairing code</string>
+    <string name="devices_invite_scan">Scan it in Tessera on the other phone. On a computer run this while Tessera stays open here:</string>
+    <string name="devices_invite_left" tools:ignore="PluralsCandidate">Works once, %1$d:%2$02d left</string>
+    <string name="devices_copy_command">Copy command</string>
+    <string name="devices_command">Command</string>
+
+    <string name="generated_back">Back</string>
+    <string name="generated_title">Generated passwords</string>
+    <string name="generated_intro">Passwords Tessera made here or on your other devices. They sync encrypted with the vault and stay for 6 months or until a login takes them.</string>
+    <string name="generated_empty">Nothing here. Tap “Strong password” above the keyboard when you sign up somewhere.</string>
+    <string name="generated_copied">Password copied</string>
+    <string name="generated_deleted">Password for %1$s deleted</string>
+    <string name="generated_made_on_computer">Made on a computer</string>
+    <string name="generated_unknown_app">Unknown app</string>
+    <string name="generated_delete">Delete</string>
+    <string name="generated_hide">Hide</string>
+    <string name="generated_show">Show</string>
+    <string name="generated_copy">Copy</string>
+    <string name="generated_save_as_login">Save as login</string>
+
+    <string name="recovery_title">Recover changes</string>
+    <string name="recovery_text">The master password was changed on two devices at the same moment. Some changes on this phone were saved under the other password. Enter it once to bring them back.</string>
+    <string name="recovery_password">The other master password</string>
+    <plurals name="recovery_recovered">
+        <item quantity="one">Recovered %1$d entry</item>
+        <item quantity="other">Recovered %1$d entries</item>
+    </plurals>
+    <string name="recovery_recover">Recover</string>
+    <string name="recovery_later">Later</string>
+</resources>

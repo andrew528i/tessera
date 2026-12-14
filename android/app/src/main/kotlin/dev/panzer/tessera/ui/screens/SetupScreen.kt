@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -55,6 +56,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.panzer.tessera.BuildConfig
+import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.CodeNotifications
@@ -111,9 +113,6 @@ fun rememberPermissionRequest(activity: FragmentActivity, permission: String, on
     return PermissionRequest(blocked) { launcher.launch(permission) }
 }
 
-const val BLOCKED_HELP = "Android no longer asks for this. Open App info → Permissions and allow it there. " +
-    "If it is greyed out, first tap ⋮ in App info → Allow restricted settings."
-
 @Composable
 fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
     val app = TesseraApplication.of(activity)
@@ -148,32 +147,31 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, "Back", finish, tag = "setupBack")
-            Text("Set up Tessera", style = MaterialTheme.typography.headlineMedium, color = Palette.text)
+            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.setup_back), finish, tag = "setupBack")
+            Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineMedium, color = Palette.text)
         }
         Text(
-            "A few switches let Tessera fill things in for you. You can change any of them later in Settings.",
+            stringResource(R.string.setup_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.muted,
         )
         Spacer(Modifier.height(4.dp))
         SetupItem(
             icon = Icons.Rounded.Key,
-            title = "Autofill",
-            text = "Fills logins and one-time codes in apps and in the browser.",
+            title = stringResource(R.string.setup_autofill_title),
+            text = stringResource(R.string.setup_autofill_text),
             done = grants.autofill,
-            action = "Choose",
+            action = stringResource(R.string.setup_choose),
             onAction = grants::chooseAutofill,
             tag = "setupAutofill",
         )
         if (grants.smsCodes) {
             SetupItem(
                 icon = Icons.Rounded.Sms,
-                title = "Codes from SMS",
-                text = "Offers a verification code above the keyboard as soon as it arrives, and on your computer when you are at home. " +
-                    "Codes stay in memory for 5 minutes and are never saved.",
+                title = stringResource(R.string.setup_sms_title),
+                text = stringResource(R.string.setup_sms_text),
                 done = smsOn,
-                action = if (grants.sms) "Turn on" else "Allow",
+                action = stringResource(if (grants.sms) R.string.setup_turn_on else R.string.setup_allow),
                 onAction = {
                     if (grants.sms) scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsCodes(true) } else sms.launch()
                 },
@@ -183,10 +181,10 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
             )
             SetupItem(
                 icon = Icons.Rounded.Notifications,
-                title = "Notifications",
-                text = "Shows a quiet notification to copy the code, for apps whose code field autofill cannot reach.",
+                title = stringResource(R.string.setup_notifications_title),
+                text = stringResource(R.string.setup_notifications_text),
                 done = notificationsOn,
-                action = if (grants.notifications) "Turn on" else "Allow",
+                action = stringResource(if (grants.notifications) R.string.setup_turn_on else R.string.setup_allow),
                 onAction = {
                     if (grants.notifications) scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsNotification(true) } else notifications.launch()
                 },
@@ -196,7 +194,7 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        PrimaryButton(text = if (everything) "Done" else "Continue", onClick = finish, tag = "setupDone")
+        PrimaryButton(text = stringResource(if (everything) R.string.setup_done else R.string.setup_continue), onClick = finish, tag = "setupDone")
     }
 }
 
@@ -228,13 +226,13 @@ private fun SetupItem(
                     Text(text, style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
                     if (blocked) {
                         Spacer(Modifier.height(8.dp))
-                        Text(BLOCKED_HELP, style = MaterialTheme.typography.bodyMedium, color = Palette.warning)
+                        Text(stringResource(R.string.setup_blocked_help), style = MaterialTheme.typography.bodyMedium, color = Palette.warning)
                     }
                 }
             }
             if (!done) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    if (blocked) QuietButton("App info", onClick = onAppInfo, tag = "${tag}AppInfo")
+                    if (blocked) QuietButton(stringResource(R.string.setup_app_info), onClick = onAppInfo, tag = "${tag}AppInfo")
                     QuietButton(action, onClick = onAction, tag = "${tag}Action")
                 }
             }

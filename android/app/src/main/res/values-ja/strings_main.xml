@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_undo">元に戻す</string>
+
+    <string name="start_subtitle">パスワードは暗号化されてあなた自身のデバイスに保存され、デバイス間で直接同期されます</string>
+    <string name="start_create">新しい保管庫を作成</string>
+    <string name="start_join">別のデバイスで Tessera を使用中</string>
+    <string name="start_restore">バックアップから復元</string>
+    <string name="start_device_name">このスマートフォンの名前</string>
+
+    <string name="restore_subtitle">バックアップファイルから保管庫を復元します。ここでは新しい保管庫として始まり、あとから他のデバイスを追加できます</string>
+    <string name="restore_choose">バックアップファイルを選択</string>
+    <string name="restore_made">作成日時：%1$s</string>
+    <string name="restore_choose_another">別のファイルを選択</string>
+    <string name="restore_password">バックアップのマスターパスワード</string>
+    <string name="restore_button">保管庫を復元</string>
+
+    <string name="create_subtitle">マスターパスワードを決めてください。すべてのデバイスで保管庫を開くのに使います。忘れると誰にも復元できないため、安全な場所に控えておいてください</string>
+    <plurals name="create_password">
+        <item quantity="other">マスターパスワード（%1$d 文字以上）</item>
+    </plurals>
+    <string name="create_repeat">マスターパスワードを再入力</string>
+    <string name="create_mismatch">パスワードが一致しません</string>
+    <string name="create_button">保管庫を作成</string>
+
+    <string name="pair_subtitle">お使いのいずれかのデバイスから保管庫に参加します。パソコンでは tessera device add を実行し、スマートフォンでは [設定] → [デバイス] を開いて、表示されたコードをスキャンしてください</string>
+    <string name="pair_cancel_scanning">スキャンをキャンセル</string>
+    <string name="pair_scan">QR コードをスキャン</string>
+    <string name="pair_or_paste">またはリンクを貼り付け</string>
+    <string name="pair_link">ペアリングリンク</string>
+    <string name="pair_button">ペアリング</string>
+
+    <string name="unlock_subtitle">マスターパスワードでロック解除</string>
+    <string name="unlock_prompt_title">Tessera のロック解除</string>
+    <string name="unlock_keep_fingerprint">指紋でのロック解除を維持</string>
+    <string name="unlock_password">マスターパスワード</string>
+    <string name="unlock_button">ロック解除</string>
+    <string name="unlock_use_fingerprint">指紋を使用</string>
+
+    <string name="vault_lock">ロック</string>
+    <string name="vault_settings">設定</string>
+    <string name="vault_empty">まだ何もありません。+ をタップして最初のパスワードを追加しましょう。</string>
+    <string name="vault_no_matches">「%1$s」に一致する項目はありません</string>
+    <string name="vault_nothing_tagged">「%1$s」の項目はありません</string>
+    <string name="vault_empty_group">%1$s にはまだ何もありません。+ をタップして追加しましょう。</string>
+    <string name="vault_empty_general">「一般」にはまだ何もありません</string>
+    <string name="vault_add">追加</string>
+    <string name="vault_new">新規作成</string>
+    <string name="vault_search">検索</string>
+    <string name="vault_clear_search">検索をクリア</string>
+    <string name="vault_open">開く</string>
+    <string name="vault_copy">コピー</string>
+    <string name="vault_untitled">無題</string>
+    <string name="vault_copy_field">%1$sをコピー</string>
+    <string name="vault_copy_code">ワンタイムコードをコピー</string>
+    <string name="vault_one_time_code">ワンタイムコード</string>
+
+    <string name="sync_running">同期中…</string>
+    <string name="sync_failed">同期に失敗しました · 詳細は設定で確認</string>
+    <string name="sync_stale">最終同期：%1$s · デバイスを確認</string>
+    <string name="sync_synced">同期済み：%1$s</string>
+    <string name="sync_never">未同期</string>
+
+    <string name="setup_back">戻る</string>
+    <string name="setup_title">Tessera の設定</string>
+    <string name="setup_intro">いくつかのスイッチをオンにすると、Tessera が入力を代わりに行います。どれもあとから設定で変更できます。</string>
+    <string name="setup_autofill_title">自動入力</string>
+    <string name="setup_autofill_text">アプリやブラウザでログイン情報とワンタイムコードを入力します。</string>
+    <string name="setup_choose">選択</string>
+    <string name="setup_sms_title">SMS のコード</string>
+    <string name="setup_sms_text">確認コードが届くとすぐにキーボードの上に表示します。自宅にいるときはパソコンにも表示します。コードは 5 分間だけメモリに保持され、保存されることはありません。</string>
+    <string name="setup_notifications_title">通知</string>
+    <string name="setup_notifications_text">自動入力が届かないコード欄があるアプリ向けに、コードをコピーできる控えめな通知を表示します。</string>
+    <string name="setup_turn_on">オンにする</string>
+    <string name="setup_allow">許可</string>
+    <string name="setup_done">完了</string>
+    <string name="setup_continue">続行</string>
+    <string name="setup_blocked_help">Android ではこの許可を求められなくなりました。[アプリ情報] → [権限] を開いて許可してください。グレー表示の場合は、先に [アプリ情報] で ⋮ → [制限付き設定を許可] をタップしてください。</string>
+    <string name="setup_app_info">アプリ情報</string>
+
+    <string name="sheet_pair_first">先に Tessera をお使いのいずれかのデバイスとペアリングしてください</string>
+</resources>

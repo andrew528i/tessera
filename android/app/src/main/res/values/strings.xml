@@ -1,4 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name" translatable="false">Tessera</string>
+    <string name="widget_label">Tessera search</string>
     <string name="widget_description">Search Tessera and copy a password or code</string>
+    <string name="widget_search_description">Search Tessera</string>
+    <string name="widget_search_hint">Search passwords</string>
+
+    <string name="error_wrong_password">Wrong password</string>
+    <string name="error_locked">The vault is locked</string>
+    <string name="error_rekeyed">The master password was changed on another device. Unlock with the new one.</string>
+    <string name="error_not_found">It is no longer there</string>
+    <string name="error_network">Your other devices are out of reach. Everything stays on the phone and syncs at home.</string>
+    <string name="error_corrupt">The vault data is damaged</string>
+    <string name="error_no_peers">Not on your home network. Everything stays on the phone and syncs at home.</string>
+    <string name="error_new_fingerprint">A new fingerprint was added. Unlock with the master password once.</string>
+    <string name="error_broken_fingerprint_key">The phone lost the fingerprint key. Unlock with the master password once to set it up again.</string>
+
+    <string name="core_device_name_taken">Another device is already called %1$s</string>
+    <string name="core_connect_wifi_first">Connect the phone to the same Wi-Fi as the new device first</string>
+    <string name="core_totp_hotp">Counter-based HOTP codes are not supported, only time-based TOTP</string>
+    <string name="core_device_name_length">Device names have 1 to %1$s printable characters</string>
+    <string name="core_file_limit">Files are limited to %1$s MiB</string>
+    <string name="core_group_name_length">Group names are limited to %1$s characters</string>
+    <string name="core_group_name_slash">Group names cannot contain /</string>
+    <string name="core_neither_holds_vault">Neither device holds a vault yet</string>
+    <string name="core_totp_time_based">Only time-based TOTP codes are supported</string>
+    <string name="core_remove_from_another">Remove this phone from another device</string>
+    <string name="core_different_vault">That device holds a different vault</string>
+    <string name="core_device_list_full">The device list is full</string>
+    <string name="core_export_no_secret">The export has no secret</string>
+    <string name="core_file_not_downloaded">The file is not downloaded yet, sync this device with another one</string>
+    <string name="core_file_too_large">The file is too large</string>
+    <string name="core_file_needs_name">The file needs a name</string>
+    <string name="core_authenticator_export_empty">The Google Authenticator export has no data</string>
+    <string name="core_authenticator_export_damaged">The Google Authenticator export is damaged</string>
+    <string name="core_group_exists">The group %1$s already exists</string>
+    <string name="core_group_needs_name">The group needs a name</string>
+    <string name="core_master_password_short">The master password needs at least 8 characters</string>
+    <string name="core_unknown_device">The other device does not know this one</string>
+    <string name="core_not_rekeyed">The other device is not part of the vault under its new master password</string>
+    <string name="core_pairing_code_wrong">The pairing code is wrong or expired</string>
+    <string name="core_history_restarted">The sending device restarted its history, sync again</string>
+    <string name="core_totp_no_secret">The 2FA code has no secret</string>
+    <string name="core_totp_link_encoding">The 2FA link is not UTF-8</string>
+    <string name="core_totp_period_range">The 2FA period must be 1 to 300 seconds</string>
+    <string name="core_totp_period_number">The 2FA period must be a number</string>
+    <string name="core_totp_secret_base32">The 2FA secret is not valid base32</string>
+    <string name="core_totp_secret_short">The 2FA secret is too short</string>
+    <string name="core_backup_newer">This backup was made by a newer Tessera (format %1$s)</string>
+    <string name="core_device_holds_vault">This device already holds a vault</string>
+    <string name="core_device_holds_no_vault">This device holds no vault yet</string>
+    <string name="core_not_a_backup">This is not a Tessera backup</string>
+    <string name="core_not_a_pairing_link">This is not a Tessera pairing link</string>
+    <string name="core_phone_holds_vault">This phone already holds a vault</string>
+    <string name="core_totp_digits_range">2FA codes have 6 to 8 digits</string>
+    <string name="core_totp_digits_number">2FA digits must be a number</string>
+    <string name="core_unlock_to_sign">Unlock with the master password once to sign for the vault</string>
+    <string name="core_unlock_to_add_device">Unlock with the master password to add a device</string>
+    <string name="core_unlock_to_manage_devices">Unlock with the master password to manage devices</string>
+    <string name="core_totp_algorithm">Unsupported 2FA algorithm</string>
+    <string name="core_totp_algorithm_named">Unsupported 2FA algorithm %1$s</string>
+
+    <string name="just_now">just now</string>
+    <string name="copied">%1$s copied</string>
+    <string name="copied_sensitive">%1$s copied · clears in %2$d s</string>
+    <string name="biometric_use_password">Use password</string>
+
+    <string name="tag_note">Note</string>
+    <string name="tag_card">Card</string>
+    <string name="tag_ssh">SSH key</string>
+    <string name="tag_wifi">Wi-Fi</string>
+    <string name="tag_app">App</string>
+    <string name="tag_totp">2FA</string>
+    <string name="tag_passkey">Passkey</string>
+    <string name="tag_files">Files</string>
 </resources>

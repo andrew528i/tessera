@@ -1,16 +1,115 @@
 package dev.panzer.tessera.data
 
+import android.content.Context
+import dev.panzer.tessera.R
 import uniffi.tessera.TesseraException
 
-fun describe(error: Throwable): String = when (error) {
-    is TesseraException.WrongPassword -> "Wrong password"
-    is TesseraException.Locked -> "The vault is locked"
-    is TesseraException.Rekeyed -> "The master password was changed on another device. Unlock with the new one."
-    is TesseraException.NotFound -> "It is no longer there"
-    is TesseraException.Invalid -> error.detail.replaceFirstChar { it.uppercase() }
-    is TesseraException.Network -> "Your other devices are out of reach. Everything stays on the phone and syncs at home."
-    is TesseraException.Corrupt -> "The vault data is damaged"
-    is TesseraException.Internal -> error.detail.replaceFirstChar { it.uppercase() }
-    is NoPeers -> "Not on your home network. Everything stays on the phone and syncs at home."
+fun describe(context: Context, error: Throwable): String = when (error) {
+    is TesseraException.WrongPassword -> context.getString(R.string.error_wrong_password)
+    is TesseraException.Locked -> context.getString(R.string.error_locked)
+    is TesseraException.Rekeyed -> context.getString(R.string.error_rekeyed)
+    is TesseraException.NotFound -> context.getString(R.string.error_not_found)
+    is TesseraException.Invalid -> CoreMessages.describe(context, error.detail)
+    is TesseraException.Network -> context.getString(R.string.error_network)
+    is TesseraException.Corrupt -> context.getString(R.string.error_corrupt)
+    is TesseraException.Internal -> CoreMessages.describe(context, error.detail)
+    is NoPeers -> context.getString(R.string.error_no_peers)
+    is FingerprintsChanged -> context.getString(error.reason)
     else -> error.message ?: error.javaClass.simpleName
+}
+
+object CoreMessages {
+    val translated: Map<String, Int> = mapOf(
+        "Another device is already called {}" to R.string.core_device_name_taken,
+        "Connect the phone to the same Wi-Fi as the new device first" to R.string.core_connect_wifi_first,
+        "counter-based HOTP codes are not supported, only time-based TOTP" to R.string.core_totp_hotp,
+        "device names have 1 to {} printable characters" to R.string.core_device_name_length,
+        "files are limited to {} MiB" to R.string.core_file_limit,
+        "group names are limited to {} characters" to R.string.core_group_name_length,
+        "group names cannot contain /" to R.string.core_group_name_slash,
+        "neither device holds a vault yet" to R.string.core_neither_holds_vault,
+        "only time-based TOTP codes are supported" to R.string.core_totp_time_based,
+        "Remove this phone from another device" to R.string.core_remove_from_another,
+        "that device holds a different vault" to R.string.core_different_vault,
+        "the device list is full" to R.string.core_device_list_full,
+        "the export has no secret" to R.string.core_export_no_secret,
+        "the file is not downloaded yet, sync this device with another one" to R.string.core_file_not_downloaded,
+        "the file is too large" to R.string.core_file_too_large,
+        "the file needs a name" to R.string.core_file_needs_name,
+        "the Google Authenticator export has no data" to R.string.core_authenticator_export_empty,
+        "the Google Authenticator export is damaged" to R.string.core_authenticator_export_damaged,
+        "the group {} already exists" to R.string.core_group_exists,
+        "the group needs a name" to R.string.core_group_needs_name,
+        "The master password needs at least 8 characters" to R.string.core_master_password_short,
+        "the other device does not know this one" to R.string.core_unknown_device,
+        "the other device is not part of the vault under its new master password" to R.string.core_not_rekeyed,
+        "the pairing code is wrong or expired" to R.string.core_pairing_code_wrong,
+        "the sending device restarted its history, sync again" to R.string.core_history_restarted,
+        "the TOTP has no secret" to R.string.core_totp_no_secret,
+        "the TOTP link is not UTF-8" to R.string.core_totp_link_encoding,
+        "the TOTP period must be 1 to 300 seconds" to R.string.core_totp_period_range,
+        "the TOTP period must be a number" to R.string.core_totp_period_number,
+        "the TOTP secret is not valid base32" to R.string.core_totp_secret_base32,
+        "the TOTP secret is too short" to R.string.core_totp_secret_short,
+        "this backup was made by a newer Tessera (format {})" to R.string.core_backup_newer,
+        "this device already holds a vault" to R.string.core_device_holds_vault,
+        "this device holds no vault yet" to R.string.core_device_holds_no_vault,
+        "this is not a Tessera backup" to R.string.core_not_a_backup,
+        "this is not a Tessera pairing link" to R.string.core_not_a_pairing_link,
+        "This phone already holds a vault" to R.string.core_phone_holds_vault,
+        "TOTP codes have 6 to 8 digits" to R.string.core_totp_digits_range,
+        "TOTP digits must be a number" to R.string.core_totp_digits_number,
+        "unlock with the master password once to sign for the vault" to R.string.core_unlock_to_sign,
+        "Unlock with the master password to add a device" to R.string.core_unlock_to_add_device,
+        "Unlock with the master password to manage devices" to R.string.core_unlock_to_manage_devices,
+        "unsupported TOTP algorithm" to R.string.core_totp_algorithm,
+        "unsupported TOTP algorithm {}" to R.string.core_totp_algorithm_named,
+    )
+
+    val internal: Set<String> = setOf(
+        "a device fingerprint is malformed",
+        "a device profile is malformed",
+        "a device signs its own profile",
+        "a device signs only its own profile",
+        "a generated password has 1 to {} bytes",
+        "a malformed file state was offered",
+        "a malformed file was offered",
+        "a malformed version was offered",
+        "an entry has too many concurrent versions",
+        "an entry was edited on more devices than a vault can hold",
+        "a PIN has {} to {} digits",
+        "a place has at most {} printable characters",
+        "Argon2 iterations {} are out of range",
+        "Argon2 memory {} KiB is out of range",
+        "Argon2 parallelism {} is out of range",
+        "Argon2 salt has a wrong length",
+        "bad",
+        "broken percent escape",
+        "cannot read {}: {}",
+        "cannot write {}: {}",
+        "codes have 4 to 10 digits",
+        "file chunks are mixed up",
+        "groups are created with create_group",
+        "not an id: {}",
+        "passwords have {} to {} characters",
+        "senders have up to {} printable characters",
+        "that device offers a vault header no key of this vault signed",
+        "the device key is not ML-DSA-87",
+        "the file ended early",
+        "the statement is not valid for this vault",
+        "the vault already has a signing key",
+        "unknown field {}",
+        "unsupported vault format {}",
+    )
+
+    private val patterns: List<Pair<Regex, Int>> = translated.map { (template, message) ->
+        Regex(template.split("{}").joinToString("(.+)") { Regex.escape(it) }, RegexOption.IGNORE_CASE) to message
+    }
+
+    fun match(detail: String): Pair<Int, List<String>>? = patterns.firstNotNullOfOrNull { (pattern, message) ->
+        pattern.matchEntire(detail.trim())?.let { message to it.groupValues.drop(1) }
+    }
+
+    fun describe(context: Context, detail: String): String =
+        match(detail)?.let { (message, values) -> context.getString(message, *values.toTypedArray()) } ?: detail.replaceFirstChar { it.uppercase() }
 }

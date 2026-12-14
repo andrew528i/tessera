@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Ricerca Tessera</string>
+    <string name="widget_description">Cerca in Tessera e copia una password o un codice</string>
+    <string name="widget_search_description">Cerca in Tessera</string>
+    <string name="widget_search_hint">Cerca password</string>
+
+    <string name="error_wrong_password">Password errata</string>
+    <string name="error_locked">La cassaforte è bloccata</string>
+    <string name="error_rekeyed">La password principale è stata cambiata su un altro dispositivo. Sblocca con quella nuova.</string>
+    <string name="error_not_found">Non c\'è più</string>
+    <string name="error_network">Gli altri tuoi dispositivi non sono raggiungibili. Tutto resta sul telefono e si sincronizza a casa.</string>
+    <string name="error_corrupt">I dati della cassaforte sono danneggiati</string>
+    <string name="error_no_peers">Non sei sulla rete di casa. Tutto resta sul telefono e si sincronizza a casa.</string>
+    <string name="error_new_fingerprint">È stata aggiunta una nuova impronta. Sblocca una volta con la password principale.</string>
+    <string name="error_broken_fingerprint_key">Il telefono ha perso la chiave dell\'impronta. Sblocca una volta con la password principale per configurarla di nuovo.</string>
+
+    <string name="core_device_name_taken">C\'è già un dispositivo chiamato %1$s</string>
+    <string name="core_connect_wifi_first">Prima connetti il telefono alla stessa rete Wi-Fi del nuovo dispositivo</string>
+    <string name="core_totp_hotp">I codici HOTP basati su contatore non sono supportati, solo i TOTP basati sul tempo</string>
+    <string name="core_device_name_length">I nomi dei dispositivi hanno da 1 a %1$s caratteri stampabili</string>
+    <string name="core_file_limit">I file possono essere al massimo di %1$s MiB</string>
+    <string name="core_group_name_length">I nomi dei gruppi possono avere al massimo %1$s caratteri</string>
+    <string name="core_group_name_slash">I nomi dei gruppi non possono contenere /</string>
+    <string name="core_neither_holds_vault">Nessuno dei due dispositivi ha ancora una cassaforte</string>
+    <string name="core_totp_time_based">Sono supportati solo i codici TOTP basati sul tempo</string>
+    <string name="core_remove_from_another">Rimuovi questo telefono da un altro dispositivo</string>
+    <string name="core_different_vault">Quel dispositivo ha una cassaforte diversa</string>
+    <string name="core_device_list_full">L\'elenco dei dispositivi è pieno</string>
+    <string name="core_export_no_secret">L\'esportazione non contiene alcun segreto</string>
+    <string name="core_file_not_downloaded">Il file non è ancora stato scaricato, sincronizza questo dispositivo con un altro</string>
+    <string name="core_file_too_large">Il file è troppo grande</string>
+    <string name="core_file_needs_name">Il file deve avere un nome</string>
+    <string name="core_authenticator_export_empty">L\'esportazione di Google Authenticator non contiene dati</string>
+    <string name="core_authenticator_export_damaged">L\'esportazione di Google Authenticator è danneggiata</string>
+    <string name="core_group_exists">Il gruppo %1$s esiste già</string>
+    <string name="core_group_needs_name">Il gruppo deve avere un nome</string>
+    <string name="core_master_password_short">La password principale deve avere almeno 8 caratteri</string>
+    <string name="core_unknown_device">L\'altro dispositivo non conosce questo</string>
+    <string name="core_not_rekeyed">L\'altro dispositivo non fa parte della cassaforte con la nuova password principale</string>
+    <string name="core_pairing_code_wrong">Il codice di associazione è errato o scaduto</string>
+    <string name="core_history_restarted">Il dispositivo che invia ha ricominciato la sua cronologia, sincronizza di nuovo</string>
+    <string name="core_totp_no_secret">Il codice 2FA non ha un segreto</string>
+    <string name="core_totp_link_encoding">Il link 2FA non è in UTF-8</string>
+    <string name="core_totp_period_range">Il periodo 2FA deve essere tra 1 e 300 secondi</string>
+    <string name="core_totp_period_number">Il periodo 2FA deve essere un numero</string>
+    <string name="core_totp_secret_base32">Il segreto 2FA non è un base32 valido</string>
+    <string name="core_totp_secret_short">Il segreto 2FA è troppo corto</string>
+    <string name="core_backup_newer">Questo backup è stato creato da una versione più recente di Tessera (formato %1$s)</string>
+    <string name="core_device_holds_vault">Questo dispositivo ha già una cassaforte</string>
+    <string name="core_device_holds_no_vault">Questo dispositivo non ha ancora una cassaforte</string>
+    <string name="core_not_a_backup">Questo non è un backup di Tessera</string>
+    <string name="core_not_a_pairing_link">Questo non è un link di associazione di Tessera</string>
+    <string name="core_phone_holds_vault">Questo telefono ha già una cassaforte</string>
+    <string name="core_totp_digits_range">I codici 2FA hanno da 6 a 8 cifre</string>
+    <string name="core_totp_digits_number">Le cifre 2FA devono essere un numero</string>
+    <string name="core_unlock_to_sign">Sblocca una volta con la password principale per firmare per la cassaforte</string>
+    <string name="core_unlock_to_add_device">Sblocca con la password principale per aggiungere un dispositivo</string>
+    <string name="core_unlock_to_manage_devices">Sblocca con la password principale per gestire i dispositivi</string>
+    <string name="core_totp_algorithm">Algoritmo 2FA non supportato</string>
+    <string name="core_totp_algorithm_named">Algoritmo 2FA non supportato: %1$s</string>
+
+    <string name="just_now">adesso</string>
+    <string name="copied">%1$s: copiato</string>
+    <string name="copied_sensitive">%1$s: copiato · si cancella tra %2$d s</string>
+    <string name="biometric_use_password">Usa password</string>
+
+    <string name="tag_note">Nota</string>
+    <string name="tag_card">Carta</string>
+    <string name="tag_ssh">Chiave SSH</string>
+    <string name="tag_wifi">Wi-Fi</string>
+    <string name="tag_app">App</string>
+    <string name="tag_totp">2FA</string>
+    <string name="tag_passkey">Passkey</string>
+    <string name="tag_files">File</string>
+</resources>

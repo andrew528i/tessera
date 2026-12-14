@@ -42,6 +42,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,10 +52,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Biometric
-import dev.panzer.tessera.data.FingerprintsChanged
 import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Mark
@@ -99,11 +101,11 @@ private fun Welcome(onCreate: () -> Unit, onJoin: () -> Unit, onRestore: () -> U
             .padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
     ) {
-        Brand("Your passwords live encrypted on your own devices and sync between them directly")
+        Brand(stringResource(R.string.start_subtitle))
         Spacer(Modifier.height(8.dp))
-        PrimaryButton(text = "Create a new vault", onClick = onCreate, tag = "createVault")
-        QuietButton("I already use Tessera on another device", onClick = onJoin, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "joinVault")
-        QuietButton("Restore from a backup", onClick = onRestore, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "restoreVault")
+        PrimaryButton(text = stringResource(R.string.start_create), onClick = onCreate, tag = "createVault")
+        QuietButton(stringResource(R.string.start_join), onClick = onJoin, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "joinVault")
+        QuietButton(stringResource(R.string.start_restore), onClick = onRestore, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "restoreVault")
     }
 }
 
@@ -127,7 +129,7 @@ private fun RestoreScreen(activity: FragmentActivity) {
                     picked?.let { it.data.fill(0) }
                     picked = backup
                 }
-                .onFailure { error = describe(it) }
+                .onFailure { error = describe(activity, it) }
         }
     }
 
@@ -141,7 +143,7 @@ private fun RestoreScreen(activity: FragmentActivity) {
                 app.vault.restoreVault(backup.data, password, name.trim().ifEmpty { "Phone" })
                 keepFingerprint(activity, settings)
                 app.vault.enter()
-            }.onFailure { error = describe(it) }
+            }.onFailure { error = describe(activity, it) }
             busy = false
         }
     }
@@ -155,11 +157,11 @@ private fun RestoreScreen(activity: FragmentActivity) {
             .padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Brand("Bring back a vault from a backup file. It starts here as a new vault, and you can add your other devices to it afterwards")
+        Brand(stringResource(R.string.restore_subtitle))
         val chosen = picked
         if (chosen == null) {
             PrimaryButton(
-                text = "Choose the backup file",
+                text = stringResource(R.string.restore_choose),
                 onClick = {
                     app.expectingReturn = true
                     pick.launch(arrayOf("*/*"))
@@ -169,17 +171,17 @@ private fun RestoreScreen(activity: FragmentActivity) {
         } else {
             Column(Modifier.testTag("pickedBackup")) {
                 Text(chosen.name, style = MaterialTheme.typography.titleMedium, color = Palette.text)
-                Text("Made ${backupDate(activity, chosen.created)}", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-                QuietButton("Choose another file", onClick = {
+                Text(stringResource(R.string.restore_made, backupDate(activity, chosen.created)), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                QuietButton(stringResource(R.string.restore_choose_another), onClick = {
                     app.expectingReturn = true
                     pick.launch(arrayOf("*/*"))
                 }, tag = "chooseAnotherBackup")
             }
-            TesseraTextField(password, { password = it }, "Master password of the backup", secret = true, tag = "backupPassword")
-            TesseraTextField(name, { name = it }, "Name of this phone", imeAction = ImeAction.Done, onDone = { restore() }, tag = "deviceName")
+            TesseraTextField(password, { password = it }, stringResource(R.string.restore_password), secret = true, tag = "backupPassword")
+            TesseraTextField(name, { name = it }, stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { restore() }, tag = "deviceName")
         }
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("restoreError")) }
-        if (chosen != null) PrimaryButton(text = "Restore the vault", onClick = { restore() }, enabled = password.isNotEmpty(), busy = busy, tag = "restore")
+        if (chosen != null) PrimaryButton(text = stringResource(R.string.restore_button), onClick = { restore() }, enabled = password.isNotEmpty(), busy = busy, tag = "restore")
     }
 }
 
@@ -205,7 +207,7 @@ private fun CreateScreen(activity: FragmentActivity) {
                 app.vault.createVault(password, name.trim().ifEmpty { "Phone" })
                 keepFingerprint(activity, settings)
                 app.vault.enter()
-            }.onFailure { error = describe(it) }
+            }.onFailure { error = describe(activity, it) }
             busy = false
         }
     }
@@ -219,13 +221,13 @@ private fun CreateScreen(activity: FragmentActivity) {
             .padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Brand("Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe")
-        TesseraTextField(value = password, onValueChange = { password = it }, label = "Master password, at least $MIN_PASSWORD characters", secret = true, tag = "newPassword")
-        TesseraTextField(value = repeat, onValueChange = { repeat = it }, label = "Repeat the master password", secret = true, tag = "repeatPassword")
-        if (repeat.isNotEmpty() && !same) Text("The passwords do not match", color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("passwordMismatch"))
-        TesseraTextField(value = name, onValueChange = { name = it }, label = "Name of this phone", imeAction = ImeAction.Done, onDone = { create() }, tag = "deviceName")
+        Brand(stringResource(R.string.create_subtitle))
+        TesseraTextField(value = password, onValueChange = { password = it }, label = pluralStringResource(R.plurals.create_password, MIN_PASSWORD, MIN_PASSWORD), secret = true, tag = "newPassword")
+        TesseraTextField(value = repeat, onValueChange = { repeat = it }, label = stringResource(R.string.create_repeat), secret = true, tag = "repeatPassword")
+        if (repeat.isNotEmpty() && !same) Text(stringResource(R.string.create_mismatch), color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("passwordMismatch"))
+        TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { create() }, tag = "deviceName")
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("createError")) }
-        PrimaryButton(text = "Create the vault", onClick = { create() }, enabled = long && same, busy = busy, tag = "create")
+        PrimaryButton(text = stringResource(R.string.create_button), onClick = { create() }, enabled = long && same, busy = busy, tag = "create")
     }
 }
 
@@ -236,7 +238,7 @@ private suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSet
     val biometric = app.biometric
     if (settings?.biometric != true || !biometric.available || biometric.enrolled) return
     runCatching {
-        val outcome = biometric.authenticate(activity, biometric.encrypter(), "Keep fingerprint unlock on")
+        val outcome = biometric.authenticate(activity, biometric.encrypter(), activity.getString(R.string.unlock_keep_fingerprint))
         if (outcome is Biometric.Outcome.Passed) biometric.store(outcome.cipher, app.vault.keySecret())
     }
 }
@@ -260,7 +262,7 @@ fun PairScreen(initialLink: String?) {
         error = null
         scope.launch(Dispatchers.Main.immediate) {
             runCatching { vault.pair(link, name.trim().ifEmpty { "Phone" }) }
-                .onFailure { error = describe(it) }
+                .onFailure { error = describe(context, it) }
             busy = false
         }
     }
@@ -276,7 +278,7 @@ fun PairScreen(initialLink: String?) {
             .padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Brand("Join your vault from any of your devices: run tessera device add on a computer or open Settings → Devices on a phone, then scan the code")
+        Brand(stringResource(R.string.pair_subtitle))
         if (scanning) {
             QrScanner(
                 onResult = { scanned ->
@@ -286,10 +288,10 @@ fun PairScreen(initialLink: String?) {
                 },
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.large),
             )
-            QuietButton("Cancel scanning", onClick = { scanning = false }, modifier = Modifier.align(Alignment.CenterHorizontally))
+            QuietButton(stringResource(R.string.pair_cancel_scanning), onClick = { scanning = false }, modifier = Modifier.align(Alignment.CenterHorizontally))
         } else {
             PrimaryButton(
-                text = "Scan the QR code",
+                text = stringResource(R.string.pair_scan),
                 onClick = {
                     val missing = Permissions.missing(context, Manifest.permission.CAMERA, Manifest.permission.ACCESS_LOCAL_NETWORK)
                     if (missing.isEmpty()) scanning = true else permissions.launch(missing.toTypedArray())
@@ -299,20 +301,20 @@ fun PairScreen(initialLink: String?) {
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, tint = Palette.faint, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
-                Text("or paste the link", style = MaterialTheme.typography.bodyMedium, color = Palette.faint)
+                Text(stringResource(R.string.pair_or_paste), style = MaterialTheme.typography.bodyMedium, color = Palette.faint)
             }
         }
-        TesseraTextField(value = link, onValueChange = { link = it }, label = "Pairing link", monospace = true, tag = "link")
-        TesseraTextField(value = name, onValueChange = { name = it }, label = "Name of this phone", imeAction = ImeAction.Done, onDone = { pair() }, tag = "deviceName")
+        TesseraTextField(value = link, onValueChange = { link = it }, label = stringResource(R.string.pair_link), monospace = true, tag = "link")
+        TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { pair() }, tag = "deviceName")
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("pairError")) }
-        PrimaryButton(text = "Pair", onClick = { pair() }, enabled = link.isNotBlank(), busy = busy, tag = "pair")
+        PrimaryButton(text = stringResource(R.string.pair_button), onClick = { pair() }, enabled = link.isNotBlank(), busy = busy, tag = "pair")
     }
 }
 
 @Composable
 fun UnlockScreen(activity: FragmentActivity) {
     val vault = TesseraApplication.of(activity).vault
-    UnlockPanel(activity, "Unlock with your master password") { vault.enter() }
+    UnlockPanel(activity, stringResource(R.string.unlock_subtitle)) { vault.enter() }
 }
 
 @Composable
@@ -340,7 +342,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
         scope.launch(Dispatchers.Main.immediate) {
             runCatching {
                 val cipher = biometric.decrypter() ?: return@launch
-                val outcome = biometric.authenticate(activity, cipher, "Unlock Tessera")
+                val outcome = biometric.authenticate(activity, cipher, activity.getString(R.string.unlock_prompt_title))
                 if (outcome !is Biometric.Outcome.Passed) {
                     passwordFocus.requestFocus()
                     return@launch
@@ -349,7 +351,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
                 vault.unlockWith(biometric.open(outcome.cipher))
                 onUnlocked()
             }.onFailure {
-                error = if (it is FingerprintsChanged) it.message else describe(it)
+                error = describe(activity, it)
                 if (it is uniffi.tessera.TesseraException.Rekeyed) biometric.disable()
             }
             busy = false
@@ -365,7 +367,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
                 password = ""
                 keepFingerprint(activity, settings)
                 onUnlocked()
-            }.onFailure { error = describe(it) }
+            }.onFailure { error = describe(activity, it) }
             busy = false
         }
     }
@@ -389,7 +391,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
         TesseraTextField(
             value = password,
             onValueChange = { password = it },
-            label = "Master password",
+            label = stringResource(R.string.unlock_password),
             secret = true,
             imeAction = ImeAction.Go,
             onDone = { if (password.isNotEmpty()) withPassword() },
@@ -397,11 +399,11 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
             focusRequester = passwordFocus,
         )
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unlockError")) }
-        PrimaryButton(text = "Unlock", onClick = { withPassword() }, enabled = password.isNotEmpty(), busy = busy, tag = "unlock")
+        PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { withPassword() }, enabled = password.isNotEmpty(), busy = busy, tag = "unlock")
         if (canUseBiometric) {
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Palette.accent)
-                QuietButton("Use fingerprint", onClick = { withFingerprint() }, tag = "fingerprint")
+                QuietButton(stringResource(R.string.unlock_use_fingerprint), onClick = { withFingerprint() }, tag = "fingerprint")
             }
         }
     }

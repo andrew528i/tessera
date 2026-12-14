@@ -1,6 +1,7 @@
 package dev.panzer.tessera.autofill
 
 import android.content.Context
+import dev.panzer.tessera.R
 import dev.panzer.tessera.data.Search
 import uniffi.tessera.Entry
 import uniffi.tessera.Kind
@@ -60,12 +61,13 @@ object Matcher {
         val app = target.packageName?.takeIf { target.domain == null }?.let { name ->
             runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(name, 0)).toString() }.getOrNull()
         }
-        return app?.trim()?.takeIf { it.isNotEmpty() && it != target.packageName } ?: title(target)
+        return app?.trim()?.takeIf { it.isNotEmpty() && it != target.packageName } ?: named(target) ?: context.getString(R.string.kind_login)
     }
 
-    fun title(target: Target): String = target.domain?.removePrefix("www.")?.let { base(it).substringBefore('.').replaceFirstChar(Char::uppercase) }
+    fun title(target: Target): String = named(target) ?: "Login"
+
+    private fun named(target: Target): String? = target.domain?.removePrefix("www.")?.let { base(it).substringBefore('.').replaceFirstChar(Char::uppercase) }
         ?: target.packageName?.split('.')?.firstOrNull { it.length > 2 && it !in noise }?.replaceFirstChar(Char::uppercase)
-        ?: "Login"
 
     fun url(target: Target): String = listOfNotNull(
         target.domain?.let { "https://${it.removePrefix("www.")}" },

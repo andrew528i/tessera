@@ -50,7 +50,7 @@ class SmsReceiver : BroadcastReceiver() {
             if (settings.smsNotification) CodeNotifications.show(context, code)
             if (settings.smsRelay && app.vault.isPaired()) {
                 val relayed = withTimeoutOrNull(RELAY_MILLIS) { runCatching { app.vault.relayCode(code) } }
-                Diagnostics.log("sms", if (relayed?.isSuccess == true) "relayed to the computers" else "stayed on this phone: ${relayed?.exceptionOrNull()?.let(::describe) ?: "the computers took too long"}")
+                Diagnostics.log("sms", if (relayed?.isSuccess == true) "relayed to the computers" else "stayed on this phone: ${relayed?.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName } ?: "the computers took too long"}")
             }
             return code
         }

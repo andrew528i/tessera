@@ -43,11 +43,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Biometric
@@ -135,7 +137,7 @@ abstract class SheetActivity : FragmentActivity() {
         when {
             !needsUnlock -> proceed()
             app.vault.stage.value == Stage.Unpaired -> {
-                Toast.makeText(this, "Pair Tessera with one of your devices first", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, R.string.sheet_pair_first, Toast.LENGTH_LONG).show()
                 finish()
             }
             app.vault.stage.value == Stage.Unlocked && !verifies && !(showsVault && app.vault.gated.value) -> proceed()
@@ -150,8 +152,8 @@ abstract class SheetActivity : FragmentActivity() {
         val cipher = try {
             app.biometric.decrypter()
         } catch (changed: FingerprintsChanged) {
-            Diagnostics.log("unlock", changed.message.orEmpty())
-            error = changed.message
+            Diagnostics.log("unlock", resources.getResourceEntryName(changed.reason))
+            error = describe(this, changed)
             null
         }
         if (cipher == null) {
@@ -169,7 +171,7 @@ abstract class SheetActivity : FragmentActivity() {
                     .onFailure {
                         Diagnostics.log("unlock", "fingerprint unlock failed", it)
                         if (it is TesseraException.Rekeyed) app.biometric.disable()
-                        error = describe(it)
+                        error = describe(this, it)
                         step = Step.Password
                     }
             }
@@ -218,7 +220,7 @@ abstract class SheetActivity : FragmentActivity() {
                         app.vault.enter()
                         proceed()
                     }
-                    .onFailure { error = describe(it) }
+                    .onFailure { error = describe(this@SheetActivity, it) }
                 busy = false
             }
         }
@@ -228,7 +230,7 @@ abstract class SheetActivity : FragmentActivity() {
             TesseraTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = "Master password",
+                label = stringResource(R.string.unlock_password),
                 secret = true,
                 imeAction = ImeAction.Go,
                 onDone = { unlock() },
@@ -236,11 +238,11 @@ abstract class SheetActivity : FragmentActivity() {
                 focusRequester = focus,
             )
             error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
-            PrimaryButton(text = "Unlock", onClick = { unlock() }, enabled = password.isNotEmpty(), busy = busy, tag = "sheetUnlock")
+            PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { unlock() }, enabled = password.isNotEmpty(), busy = busy, tag = "sheetUnlock")
             if (canUseFingerprint) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Palette.accent)
-                    QuietButton("Use fingerprint", onClick = { lifecycleScope.launch(Dispatchers.Main.immediate) { fingerprint() } })
+                    QuietButton(stringResource(R.string.unlock_use_fingerprint), onClick = { lifecycleScope.launch(Dispatchers.Main.immediate) { fingerprint() } })
                 }
             }
         }

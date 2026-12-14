@@ -21,7 +21,14 @@ object Search {
     fun byUse(now: Long = System.currentTimeMillis()): Comparator<Entry> =
         compareByDescending<Entry> { touched(it, now) }.thenBy { it.title.lowercase() }
 
-    fun filter(entries: List<Entry>, query: String, group: GroupFilter, tag: Tag? = null, now: Long = System.currentTimeMillis()): List<Entry> {
+    fun filter(
+        entries: List<Entry>,
+        query: String,
+        group: GroupFilter,
+        tag: Tag? = null,
+        now: Long = System.currentTimeMillis(),
+        label: (Tag) -> String? = { null },
+    ): List<Entry> {
         val inGroup = entries.filter {
             val grouped = when (group) {
                 GroupFilter.All -> true
@@ -33,12 +40,12 @@ object Search {
         val needle = query.trim().lowercase()
         if (needle.isEmpty()) return inGroup.sortedWith(byUse(now))
         return inGroup
-            .mapNotNull { entry -> score(entry, needle)?.let { entry to it } }
+            .mapNotNull { entry -> score(entry, needle, label)?.let { entry to it } }
             .sortedWith(compareBy<Pair<Entry, Int>> { -it.second }.thenBy(byUse(now)) { it.first })
             .map { it.first }
     }
 
-    fun score(entry: Entry, needle: String): Int? {
+    fun score(entry: Entry, needle: String, label: (Tag) -> String? = { null }): Int? {
         val title = entry.title.lowercase()
         val username = entry.username?.lowercase().orEmpty()
         val hosts = entry.urls.map { host(it) }
@@ -51,7 +58,7 @@ object Search {
             username.startsWith(needle) -> 40
             username.contains(needle) || hosts.any { it.contains(needle) } -> 30
             entry.groupName?.lowercase()?.contains(needle) == true -> 10
-            entry.tags.any { Tags.matches(it, needle) } -> 5
+            entry.tags.any { Tags.matches(it, needle, label(it)) } -> 5
             else -> null
         }
     }

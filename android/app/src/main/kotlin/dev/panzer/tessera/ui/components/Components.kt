@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -78,6 +79,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import uniffi.tessera.Tag
+import dev.panzer.tessera.R
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.WebsiteIcons
@@ -261,7 +263,7 @@ fun TesseraTextField(
                 IconButton(onClick = { revealed = !revealed }) {
                     Icon(
                         if (revealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        contentDescription = if (revealed) "Hide" else "Show",
+                        contentDescription = if (revealed) stringResource(R.string.field_hide) else stringResource(R.string.field_show),
                         tint = Palette.muted,
                     )
                 }
@@ -313,14 +315,14 @@ fun FieldRow(
             IconButton(onClick = { revealed = !revealed }) {
                 Icon(
                     if (revealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                    contentDescription = if (revealed) "Hide $label" else "Show $label",
+                    contentDescription = if (revealed) stringResource(R.string.field_hide_named, label) else stringResource(R.string.field_show_named, label),
                     tint = Palette.muted,
                 )
             }
         }
         if (onCopy != null) {
             IconButton(onClick = onCopy) {
-                Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy $label", tint = Palette.accent)
+                Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.field_copy_named, label), tint = Palette.accent)
             }
         }
         trailing?.invoke()
@@ -394,7 +396,10 @@ fun SettingRow(title: String, subtitle: String?, onClick: (() -> Unit)?, trailin
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
             }
         }
-        trailing?.invoke()
+        if (trailing != null) {
+            Spacer(Modifier.width(12.dp))
+            trailing()
+        }
     }
 }
 
@@ -443,7 +448,7 @@ fun TagLabel(tag: Tag) {
             .testTag("tag:${tag.name.lowercase()}"),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = Tags.label(tag), color = tint, style = TagText, maxLines = 1)
+        Text(text = stringResource(Tags.name(tag)), color = tint, style = TagText, maxLines = 1)
     }
 }
 
@@ -469,7 +474,7 @@ fun TagChip(tag: Tag, count: Int, selected: Boolean, onClick: () -> Unit) {
             .testTag("tagFilter:${tag.name.lowercase()}"),
     ) {
         Text(
-            "${Tags.label(tag)}  $count",
+            "${stringResource(Tags.name(tag))}  $count",
             style = MaterialTheme.typography.labelLarge,
             color = if (selected) Palette.onSelected else tint,
             maxLines = 1,

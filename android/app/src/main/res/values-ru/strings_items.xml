@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="field_title">Название</string>
+    <string name="field_username">Имя пользователя</string>
+    <string name="field_network">Сеть</string>
+    <string name="field_password">Пароль</string>
+    <string name="field_websites">Сайты</string>
+    <string name="field_totp_secret">Секрет 2FA</string>
+    <string name="field_notes">Заметки</string>
+    <string name="field_note">Заметка</string>
+    <string name="field_card_holder">Владелец карты</string>
+    <string name="field_card_number">Номер карты</string>
+    <string name="field_card_expiry">Срок действия, ММ/ГГ</string>
+    <string name="field_card_cvv">CVV</string>
+    <string name="field_card_pin">PIN-код</string>
+    <string name="field_ssh_public">Открытый ключ</string>
+    <string name="field_ssh_private">Закрытый ключ</string>
+    <string name="field_ssh_passphrase">Кодовая фраза</string>
+
+    <string name="field_show">Показать</string>
+    <string name="field_hide">Скрыть</string>
+    <string name="field_show_named">Показать: %1$s</string>
+    <string name="field_hide_named">Скрыть: %1$s</string>
+    <string name="field_copy_named">Копировать: %1$s</string>
+
+    <string name="kind_login">Логин</string>
+    <string name="kind_note">Защищённая заметка</string>
+    <string name="kind_card">Карта</string>
+    <string name="kind_ssh">SSH-ключ</string>
+
+    <string name="group_all_count">Все  %1$d</string>
+    <string name="group_general_count">Общие  %1$d</string>
+
+    <string name="entry_general">Общие</string>
+    <string name="entry_cancel">Отмена</string>
+    <string name="entry_remove">Удалить</string>
+    <string name="entry_remove_named">Удалить %1$s</string>
+
+    <string name="item_back">Назад</string>
+    <string name="item_edit">Изменить</string>
+    <string name="item_untitled">Без названия</string>
+    <string name="item_one_time_code">Одноразовый код</string>
+    <string name="item_totp_broken">Секрет 2FA недействителен. Измените запись, чтобы исправить его.</string>
+    <string name="item_passkey">Ключ доступа</string>
+    <string name="item_website">Сайт</string>
+    <string name="item_no_app_for_link">На этом телефоне нет приложения, которое может открыть %1$s</string>
+    <string name="item_apps">Приложения</string>
+    <string name="item_app">Приложение</string>
+    <string name="item_app_not_installed">Приложение %1$s не установлено на этом телефоне</string>
+    <string name="item_more">Дополнительно</string>
+    <string name="item_edited_ago">Изменено %1$s</string>
+
+    <string name="item_files">Файлы</string>
+    <string name="item_save_file">Сохранить %1$s</string>
+    <string name="item_saved_file">Сохранено: %1$s</string>
+    <string name="item_attach_file">Прикрепить файл</string>
+    <string name="item_attaching">Прикрепление…</string>
+    <string name="item_attached_file">Прикреплено: %1$s</string>
+    <string name="item_file_limit">Можно прикреплять файлы до 10 МБ</string>
+    <string name="item_size_bytes">%1$d Б</string>
+    <string name="item_size_kib">%1$.1f KiB</string>
+    <string name="item_size_mib">%1$.1f MiB</string>
+    <string name="item_remove_file_question">Удалить %1$s?</string>
+    <string name="item_remove_file_explanation">Другие ваши устройства тоже удалят его при синхронизации.</string>
+    <string name="item_removed_file">Удалено: %1$s</string>
+
+    <string name="item_move_to_trash">Переместить в корзину</string>
+    <string name="item_move_to_trash_question">Переместить в корзину?</string>
+    <string name="item_trash_explanation">Запись будет храниться в корзине 30 дней, её можно восстановить в разделе Настройки → Корзина.</string>
+    <string name="item_moved_to_trash">Перемещено в корзину: %1$s</string>
+
+    <string name="item_history">История (%1$d)</string>
+    <string name="item_loading_history">Загрузка истории…</string>
+    <string name="item_earlier_versions">Предыдущие версии</string>
+    <string name="item_tap_to_copy">Нажмите на значение, чтобы скопировать его</string>
+    <string name="item_same_as_now">Совпадает с текущей</string>
+    <string name="item_different_from_now">Отличия от текущей: %1$s</string>
+    <string name="item_was_this">%1$s · было так</string>
+    <string name="item_restore_version">Восстановить эту версию</string>
+    <string name="item_restore_question">Восстановить эту версию?</string>
+    <string name="item_restore_explanation">Запись вернётся к тому состоянию. Текущая версия останется в истории.</string>
+    <string name="item_restore">Восстановить</string>
+    <string name="item_restored">Восстановлено</string>
+
+    <string name="edit_heading">Редактирование</string>
+    <string name="edit_new_login">Новый логин</string>
+    <string name="edit_new_note">Новая защищённая заметка</string>
+    <string name="edit_new_card">Новая карта</string>
+    <string name="edit_new_ssh">Новый SSH-ключ</string>
+    <string name="edit_save">Сохранить</string>
+    <string name="edit_add_something">Сначала заполните что-нибудь</string>
+    <string name="edit_generate">Сгенерировать</string>
+    <string name="edit_add_field">Добавить поле</string>
+    <string name="edit_add_website">Добавить сайт</string>
+    <string name="edit_remove_website">Удалить сайт</string>
+
+    <string name="edit_group">Группа</string>
+    <string name="edit_pending_group">%1$s · новая</string>
+    <string name="edit_new_group_pill">+ Новая группа</string>
+    <string name="edit_new_group">Новая группа</string>
+    <string name="edit_name">Название</string>
+    <string name="edit_create">Создать</string>
+
+    <string name="edit_new_field">Новое поле</string>
+    <string name="edit_field_exists">В этой записи уже есть поле с таким названием</string>
+    <string name="edit_hidden_value">Скрытое значение</string>
+    <string name="edit_add">Добавить</string>
+
+    <string name="edit_scan_totp">Сканировать QR-код 2FA</string>
+    <string name="edit_scan_hint">Сайт показывает его при включении двухфакторной аутентификации</string>
+    <string name="edit_scan_not_totp">Это не код 2FA. Отсканируйте QR-код из настроек двухфакторной аутентификации на сайте.</string>
+    <string name="edit_totp_added">Секрет 2FA добавлен</string>
+    <string name="edit_totp_invalid">Секрет 2FA недействителен: %1$s</string>
+    <string name="edit_camera_needed">Tessera нужен доступ к камере, чтобы отсканировать код</string>
+    <string name="edit_camera_off">Доступ к камере для Tessera отключён</string>
+    <string name="edit_camera_off_explanation">Android больше не запрашивает это разрешение. Откройте «О приложении» → «Разрешения» → «Камера» и разрешите доступ там.</string>
+    <string name="edit_open_app_info">Открыть «О приложении»</string>
+    <string name="edit_not_now">Не сейчас</string>
+
+    <string name="edit_discard_question">Отменить изменения?</string>
+    <string name="edit_discard_new">Эта запись ещё не сохранена.</string>
+    <string name="edit_discard_existing">Изменения в этой записи не сохранены.</string>
+    <string name="edit_discard">Не сохранять</string>
+    <string name="edit_keep_editing">Продолжить</string>
+
+    <string name="generator_title">Создать пароль</string>
+    <string name="generator_strong">Надёжный</string>
+    <string name="generator_letters">Буквы</string>
+    <string name="generator_symbols">Символы</string>
+    <string name="generator_pin">PIN-код</string>
+    <string name="generator_length">Длина %1$d</string>
+    <string name="generator_strong_hint">Легко ввести, 20 символов, как надёжные пароли Apple</string>
+    <string name="generator_another">Ещё вариант</string>
+    <string name="generator_copy">Копировать</string>
+    <string name="generator_copied">Скопировано</string>
+    <string name="generator_use">Использовать этот пароль</string>
+</resources>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Busca do Tessera</string>
+    <string name="widget_description">Pesquise no Tessera e copie uma senha ou um código</string>
+    <string name="widget_search_description">Pesquisar no Tessera</string>
+    <string name="widget_search_hint">Pesquisar senhas</string>
+
+    <string name="error_wrong_password">Senha incorreta</string>
+    <string name="error_locked">O cofre está bloqueado</string>
+    <string name="error_rekeyed">A senha mestra foi alterada em outro dispositivo. Desbloqueie com a nova.</string>
+    <string name="error_not_found">Isso não existe mais</string>
+    <string name="error_network">Seus outros dispositivos estão fora de alcance. Tudo fica no celular e é sincronizado em casa.</string>
+    <string name="error_corrupt">Os dados do cofre estão danificados</string>
+    <string name="error_no_peers">Você não está na rede de casa. Tudo fica no celular e é sincronizado em casa.</string>
+    <string name="error_new_fingerprint">Uma nova impressão digital foi adicionada. Desbloqueie uma vez com a senha mestra.</string>
+    <string name="error_broken_fingerprint_key">O celular perdeu a chave da impressão digital. Desbloqueie uma vez com a senha mestra para configurá-la de novo.</string>
+
+    <string name="core_device_name_taken">Já existe um dispositivo chamado %1$s</string>
+    <string name="core_connect_wifi_first">Primeiro conecte o celular ao mesmo Wi-Fi do novo dispositivo</string>
+    <string name="core_totp_hotp">Códigos HOTP baseados em contador não são compatíveis, apenas TOTP baseados em tempo</string>
+    <string name="core_device_name_length">Nomes de dispositivo têm de 1 a %1$s caracteres imprimíveis</string>
+    <string name="core_file_limit">Os arquivos são limitados a %1$s MiB</string>
+    <string name="core_group_name_length">Nomes de grupo são limitados a %1$s caracteres</string>
+    <string name="core_group_name_slash">Nomes de grupo não podem conter /</string>
+    <string name="core_neither_holds_vault">Nenhum dos dois dispositivos tem um cofre ainda</string>
+    <string name="core_totp_time_based">Apenas códigos TOTP baseados em tempo são compatíveis</string>
+    <string name="core_remove_from_another">Remova este celular a partir de outro dispositivo</string>
+    <string name="core_different_vault">Esse dispositivo tem outro cofre</string>
+    <string name="core_device_list_full">A lista de dispositivos está cheia</string>
+    <string name="core_export_no_secret">A exportação não contém nenhum segredo</string>
+    <string name="core_file_not_downloaded">O arquivo ainda não foi baixado, sincronize este dispositivo com outro</string>
+    <string name="core_file_too_large">O arquivo é grande demais</string>
+    <string name="core_file_needs_name">O arquivo precisa de um nome</string>
+    <string name="core_authenticator_export_empty">A exportação do Google Authenticator não tem dados</string>
+    <string name="core_authenticator_export_damaged">A exportação do Google Authenticator está danificada</string>
+    <string name="core_group_exists">O grupo %1$s já existe</string>
+    <string name="core_group_needs_name">O grupo precisa de um nome</string>
+    <string name="core_master_password_short">A senha mestra precisa ter pelo menos 8 caracteres</string>
+    <string name="core_unknown_device">O outro dispositivo não reconhece este</string>
+    <string name="core_not_rekeyed">O outro dispositivo não faz parte do cofre com a nova senha mestra</string>
+    <string name="core_pairing_code_wrong">O código de vinculação está incorreto ou expirou</string>
+    <string name="core_history_restarted">O dispositivo de origem reiniciou o histórico, sincronize de novo</string>
+    <string name="core_totp_no_secret">O código 2FA não tem segredo</string>
+    <string name="core_totp_link_encoding">O link 2FA não está em UTF-8</string>
+    <string name="core_totp_period_range">O período do 2FA deve ser de 1 a 300 segundos</string>
+    <string name="core_totp_period_number">O período do 2FA deve ser um número</string>
+    <string name="core_totp_secret_base32">O segredo 2FA não é base32 válido</string>
+    <string name="core_totp_secret_short">O segredo 2FA é curto demais</string>
+    <string name="core_backup_newer">Este backup foi feito por uma versão mais recente do Tessera (formato %1$s)</string>
+    <string name="core_device_holds_vault">Este dispositivo já tem um cofre</string>
+    <string name="core_device_holds_no_vault">Este dispositivo ainda não tem um cofre</string>
+    <string name="core_not_a_backup">Isto não é um backup do Tessera</string>
+    <string name="core_not_a_pairing_link">Isto não é um link de vinculação do Tessera</string>
+    <string name="core_phone_holds_vault">Este celular já tem um cofre</string>
+    <string name="core_totp_digits_range">Códigos 2FA têm de 6 a 8 dígitos</string>
+    <string name="core_totp_digits_number">Os dígitos do 2FA devem ser um número</string>
+    <string name="core_unlock_to_sign">Desbloqueie uma vez com a senha mestra para assinar pelo cofre</string>
+    <string name="core_unlock_to_add_device">Desbloqueie com a senha mestra para adicionar um dispositivo</string>
+    <string name="core_unlock_to_manage_devices">Desbloqueie com a senha mestra para gerenciar dispositivos</string>
+    <string name="core_totp_algorithm">Algoritmo 2FA não compatível</string>
+    <string name="core_totp_algorithm_named">Algoritmo 2FA não compatível: %1$s</string>
+
+    <string name="just_now">agora mesmo</string>
+    <string name="copied">Copiado: %1$s</string>
+    <string name="copied_sensitive">Copiado: %1$s · apagado em %2$d s</string>
+    <string name="biometric_use_password">Usar senha</string>
+
+    <string name="tag_note">Nota</string>
+    <string name="tag_card">Cartão</string>
+    <string name="tag_ssh">Chave SSH</string>
+    <string name="tag_wifi">Wi-Fi</string>
+    <string name="tag_app">App</string>
+    <string name="tag_totp">2FA</string>
+    <string name="tag_passkey">Chave de acesso</string>
+    <string name="tag_files">Arquivos</string>
+</resources>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Recherche Tessera</string>
+    <string name="widget_description">Recherchez dans Tessera et copiez un mot de passe ou un code</string>
+    <string name="widget_search_description">Rechercher dans Tessera</string>
+    <string name="widget_search_hint">Rechercher des mots de passe</string>
+
+    <string name="error_wrong_password">Mot de passe incorrect</string>
+    <string name="error_locked">Le coffre-fort est verrouillé</string>
+    <string name="error_rekeyed">Le mot de passe principal a été modifié sur un autre appareil. Déverrouillez avec le nouveau.</string>
+    <string name="error_not_found">Cela n\'existe plus</string>
+    <string name="error_network">Vos autres appareils sont hors de portée. Tout reste sur le téléphone et se synchronise à la maison.</string>
+    <string name="error_corrupt">Les données du coffre-fort sont endommagées</string>
+    <string name="error_no_peers">Vous n\'êtes pas sur votre réseau domestique. Tout reste sur le téléphone et se synchronise à la maison.</string>
+    <string name="error_new_fingerprint">Une nouvelle empreinte a été ajoutée. Déverrouillez une fois avec le mot de passe principal.</string>
+    <string name="error_broken_fingerprint_key">Le téléphone a perdu la clé d\'empreinte. Déverrouillez une fois avec le mot de passe principal pour la reconfigurer.</string>
+
+    <string name="core_device_name_taken">Un autre appareil s\'appelle déjà %1$s</string>
+    <string name="core_connect_wifi_first">Connectez d\'abord le téléphone au même Wi-Fi que le nouvel appareil</string>
+    <string name="core_totp_hotp">Les codes HOTP basés sur un compteur ne sont pas pris en charge, seulement les codes TOTP basés sur le temps</string>
+    <string name="core_device_name_length">Les noms d\'appareil comportent de 1 à %1$s caractères imprimables</string>
+    <string name="core_file_limit">Les fichiers sont limités à %1$s MiB</string>
+    <string name="core_group_name_length">Les noms de groupe sont limités à %1$s caractères</string>
+    <string name="core_group_name_slash">Les noms de groupe ne peuvent pas contenir /</string>
+    <string name="core_neither_holds_vault">Aucun des deux appareils n\'a encore de coffre-fort</string>
+    <string name="core_totp_time_based">Seuls les codes TOTP basés sur le temps sont pris en charge</string>
+    <string name="core_remove_from_another">Retirez ce téléphone depuis un autre appareil</string>
+    <string name="core_different_vault">Cet appareil contient un autre coffre-fort</string>
+    <string name="core_device_list_full">La liste des appareils est pleine</string>
+    <string name="core_export_no_secret">L\'export ne contient aucun secret</string>
+    <string name="core_file_not_downloaded">Le fichier n\'est pas encore téléchargé, synchronisez cet appareil avec un autre</string>
+    <string name="core_file_too_large">Le fichier est trop volumineux</string>
+    <string name="core_file_needs_name">Le fichier doit avoir un nom</string>
+    <string name="core_authenticator_export_empty">L\'export Google Authenticator ne contient aucune donnée</string>
+    <string name="core_authenticator_export_damaged">L\'export Google Authenticator est endommagé</string>
+    <string name="core_group_exists">Le groupe %1$s existe déjà</string>
+    <string name="core_group_needs_name">Le groupe doit avoir un nom</string>
+    <string name="core_master_password_short">Le mot de passe principal doit comporter au moins 8 caractères</string>
+    <string name="core_unknown_device">L\'autre appareil ne connaît pas celui-ci</string>
+    <string name="core_not_rekeyed">L\'autre appareil ne fait pas partie du coffre-fort avec son nouveau mot de passe principal</string>
+    <string name="core_pairing_code_wrong">Le code d\'association est incorrect ou a expiré</string>
+    <string name="core_history_restarted">L\'appareil émetteur a réinitialisé son historique, synchronisez à nouveau</string>
+    <string name="core_totp_no_secret">Le code 2FA n\'a pas de secret</string>
+    <string name="core_totp_link_encoding">Le lien 2FA n\'est pas en UTF-8</string>
+    <string name="core_totp_period_range">La période 2FA doit être comprise entre 1 et 300 secondes</string>
+    <string name="core_totp_period_number">La période 2FA doit être un nombre</string>
+    <string name="core_totp_secret_base32">Le secret 2FA n\'est pas un base32 valide</string>
+    <string name="core_totp_secret_short">Le secret 2FA est trop court</string>
+    <string name="core_backup_newer">Cette sauvegarde a été créée par une version plus récente de Tessera (format %1$s)</string>
+    <string name="core_device_holds_vault">Cet appareil contient déjà un coffre-fort</string>
+    <string name="core_device_holds_no_vault">Cet appareil n\'a pas encore de coffre-fort</string>
+    <string name="core_not_a_backup">Ce n\'est pas une sauvegarde Tessera</string>
+    <string name="core_not_a_pairing_link">Ce n\'est pas un lien d\'association Tessera</string>
+    <string name="core_phone_holds_vault">Ce téléphone contient déjà un coffre-fort</string>
+    <string name="core_totp_digits_range">Les codes 2FA comportent de 6 à 8 chiffres</string>
+    <string name="core_totp_digits_number">Le nombre de chiffres 2FA doit être une valeur numérique</string>
+    <string name="core_unlock_to_sign">Déverrouillez une fois avec le mot de passe principal pour signer au nom du coffre-fort</string>
+    <string name="core_unlock_to_add_device">Déverrouillez avec le mot de passe principal pour ajouter un appareil</string>
+    <string name="core_unlock_to_manage_devices">Déverrouillez avec le mot de passe principal pour gérer les appareils</string>
+    <string name="core_totp_algorithm">Algorithme 2FA non pris en charge</string>
+    <string name="core_totp_algorithm_named">Algorithme 2FA non pris en charge : %1$s</string>
+
+    <string name="just_now">à l\'instant</string>
+    <string name="copied">Copié : %1$s</string>
+    <string name="copied_sensitive">Copié : %1$s · effacé dans %2$d s</string>
+    <string name="biometric_use_password">Utiliser le mot de passe</string>
+
+    <string name="tag_note">Note</string>
+    <string name="tag_card">Carte</string>
+    <string name="tag_ssh">Clé SSH</string>
+    <string name="tag_wifi">Wi-Fi</string>
+    <string name="tag_app">Appli</string>
+    <string name="tag_totp">2FA</string>
+    <string name="tag_passkey">Clé d\'accès</string>
+    <string name="tag_files">Fichiers</string>
+</resources>

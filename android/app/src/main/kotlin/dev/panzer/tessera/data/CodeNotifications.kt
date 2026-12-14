@@ -31,8 +31,8 @@ object CodeNotifications {
         if (!allowed(context)) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Codes from SMS", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Lets you copy a verification code as soon as it arrives"
+            NotificationChannel(CHANNEL, context.getString(R.string.sms_channel_name), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = context.getString(R.string.sms_channel_description)
                 setSound(null, null)
                 enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_PRIVATE
@@ -45,20 +45,20 @@ object CodeNotifications {
             Intent(context, CopyCodeReceiver::class.java).putExtra(CODE, code.code).putExtra(SENDER, code.sender).putExtra(ID, id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val title = "Code from ${code.sender}"
+        val title = context.getString(R.string.sms_code_from, code.sender)
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_autofill)
             .setContentTitle(title)
-            .setContentText("Tap to copy it")
+            .setContentText(context.getString(R.string.sms_tap_to_copy))
             .setCategory(Notification.CATEGORY_STATUS)
             .setContentIntent(copy)
-            .addAction(Notification.Action.Builder(null, "Copy", copy).build())
+            .addAction(Notification.Action.Builder(null, context.getString(R.string.sms_copy), copy).build())
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setTimeoutAfter(VISIBLE_MILLIS)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(
-                Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_autofill).setContentTitle("Code from SMS").build(),
+                Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_autofill).setContentTitle(context.getString(R.string.sms_code)).build(),
             )
             .build()
         manager.notify(id, notification)
@@ -70,7 +70,7 @@ object CodeNotifications {
             Clipboard.copy(context, code, sensitive = true)
             SmsCodes.markUsed(code)
             context.getSystemService(NotificationManager::class.java).cancel(intent.getIntExtra(ID, 0))
-            Toast.makeText(context, "Code from ${intent.getStringExtra(SENDER).orEmpty()} copied", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.sms_code_copied, intent.getStringExtra(SENDER).orEmpty()), Toast.LENGTH_SHORT).show()
         }
     }
 }

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_undo">Отменить</string>
+
+    <string name="start_subtitle">Ваши пароли хранятся в зашифрованном виде на ваших устройствах и синхронизируются между ними напрямую</string>
+    <string name="start_create">Создать хранилище</string>
+    <string name="start_join">Я уже пользуюсь Tessera на другом устройстве</string>
+    <string name="start_restore">Восстановить из резервной копии</string>
+    <string name="start_device_name">Название этого телефона</string>
+
+    <string name="restore_subtitle">Верните хранилище из файла резервной копии. Здесь оно появится как новое, а другие устройства можно будет добавить к нему позже</string>
+    <string name="restore_choose">Выбрать файл резервной копии</string>
+    <string name="restore_made">Создана %1$s</string>
+    <string name="restore_choose_another">Выбрать другой файл</string>
+    <string name="restore_password">Мастер-пароль резервной копии</string>
+    <string name="restore_button">Восстановить хранилище</string>
+
+    <string name="create_subtitle">Придумайте мастер-пароль. Он открывает хранилище на всех устройствах, и восстановить его в случае потери никто не сможет, поэтому храните его в надёжном месте</string>
+    <plurals name="create_password">
+        <item quantity="one">Мастер-пароль, не менее %1$d символа</item>
+        <item quantity="few">Мастер-пароль, не менее %1$d символов</item>
+        <item quantity="many">Мастер-пароль, не менее %1$d символов</item>
+        <item quantity="other">Мастер-пароль, не менее %1$d символа</item>
+    </plurals>
+    <string name="create_repeat">Повторите мастер-пароль</string>
+    <string name="create_mismatch">Пароли не совпадают</string>
+    <string name="create_button">Создать хранилище</string>
+
+    <string name="pair_subtitle">Подключите телефон к хранилищу с любого вашего устройства: выполните tessera device add на компьютере или откройте Настройки → Устройства на телефоне, затем отсканируйте код</string>
+    <string name="pair_cancel_scanning">Отменить сканирование</string>
+    <string name="pair_scan">Сканировать QR-код</string>
+    <string name="pair_or_paste">или вставьте ссылку</string>
+    <string name="pair_link">Ссылка для подключения</string>
+    <string name="pair_button">Подключить</string>
+
+    <string name="unlock_subtitle">Разблокируйте мастер-паролем</string>
+    <string name="unlock_prompt_title">Разблокировка Tessera</string>
+    <string name="unlock_keep_fingerprint">Сохранить разблокировку по отпечатку</string>
+    <string name="unlock_password">Мастер-пароль</string>
+    <string name="unlock_button">Разблокировать</string>
+    <string name="unlock_use_fingerprint">По отпечатку</string>
+
+    <string name="vault_lock">Заблокировать</string>
+    <string name="vault_settings">Настройки</string>
+    <string name="vault_empty">Здесь пока пусто. Нажмите +, чтобы добавить первый пароль.</string>
+    <string name="vault_no_matches">По запросу «%1$s» ничего не найдено</string>
+    <string name="vault_nothing_tagged">Нет записей с тегом «%1$s»</string>
+    <string name="vault_empty_group">В группе «%1$s» пока пусто. Нажмите +, чтобы добавить запись.</string>
+    <string name="vault_empty_general">В «Общих» пока пусто</string>
+    <string name="vault_add">Добавить</string>
+    <string name="vault_new">Новая запись</string>
+    <string name="vault_search">Поиск</string>
+    <string name="vault_clear_search">Очистить поиск</string>
+    <string name="vault_open">Открыть</string>
+    <string name="vault_copy">Копировать</string>
+    <string name="vault_untitled">Без названия</string>
+    <string name="vault_copy_field">Копировать %1$s</string>
+    <string name="vault_copy_code">Копировать одноразовый код</string>
+    <string name="vault_one_time_code">Одноразовый код</string>
+
+    <string name="sync_running">Синхронизация…</string>
+    <string name="sync_failed">Ошибка синхронизации · подробности в настройках</string>
+    <string name="sync_stale">Синхронизировано %1$s · см. «Устройства»</string>
+    <string name="sync_synced">Синхронизировано %1$s</string>
+    <string name="sync_never">Ещё не синхронизировано</string>
+
+    <string name="setup_back">Назад</string>
+    <string name="setup_title">Настройка Tessera</string>
+    <string name="setup_intro">Несколько переключателей позволят Tessera заполнять данные за вас. Любой из них можно изменить позже в настройках.</string>
+    <string name="setup_autofill_title">Автозаполнение</string>
+    <string name="setup_autofill_text">Заполняет логины и одноразовые коды в приложениях и браузере.</string>
+    <string name="setup_choose">Выбрать</string>
+    <string name="setup_sms_title">Коды из SMS</string>
+    <string name="setup_sms_text">Предлагает код подтверждения над клавиатурой, как только он придёт, а дома и на компьютере. Коды хранятся в памяти 5 минут и никогда не сохраняются.</string>
+    <string name="setup_notifications_title">Уведомления</string>
+    <string name="setup_notifications_text">Показывает тихое уведомление, чтобы скопировать код, в приложениях, где автозаполнение не достаёт до поля кода.</string>
+    <string name="setup_turn_on">Включить</string>
+    <string name="setup_allow">Разрешить</string>
+    <string name="setup_done">Готово</string>
+    <string name="setup_continue">Продолжить</string>
+    <string name="setup_blocked_help">Android больше не запрашивает это разрешение. Откройте «О приложении» → «Разрешения» и разрешите его там. Если пункт неактивен, сначала нажмите ⋮ в разделе «О приложении» → «Разрешить ограниченные настройки».</string>
+    <string name="setup_app_info">О приложении</string>
+
+    <string name="sheet_pair_first">Сначала подключите Tessera к одному из ваших устройств</string>
+</resources>

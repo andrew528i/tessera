@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="field_title">タイトル</string>
+    <string name="field_username">ユーザー名</string>
+    <string name="field_network">ネットワーク</string>
+    <string name="field_password">パスワード</string>
+    <string name="field_websites">ウェブサイト</string>
+    <string name="field_totp_secret">2FA シークレット</string>
+    <string name="field_notes">メモ</string>
+    <string name="field_note">メモ</string>
+    <string name="field_card_holder">カード名義人</string>
+    <string name="field_card_number">カード番号</string>
+    <string name="field_card_expiry">有効期限（MM/YY）</string>
+    <string name="field_card_cvv">CVV</string>
+    <string name="field_card_pin">PIN</string>
+    <string name="field_ssh_public">公開鍵</string>
+    <string name="field_ssh_private">秘密鍵</string>
+    <string name="field_ssh_passphrase">パスフレーズ</string>
+
+    <string name="field_show">表示</string>
+    <string name="field_hide">非表示</string>
+    <string name="field_show_named">%1$sを表示</string>
+    <string name="field_hide_named">%1$sを非表示</string>
+    <string name="field_copy_named">%1$sをコピー</string>
+
+    <string name="kind_login">ログイン</string>
+    <string name="kind_note">セキュアメモ</string>
+    <string name="kind_card">カード</string>
+    <string name="kind_ssh">SSH 鍵</string>
+
+    <string name="group_all_count">すべて  %1$d</string>
+    <string name="group_general_count">一般  %1$d</string>
+
+    <string name="entry_general">一般</string>
+    <string name="entry_cancel">キャンセル</string>
+    <string name="entry_remove">削除</string>
+    <string name="entry_remove_named">%1$sを削除</string>
+
+    <string name="item_back">戻る</string>
+    <string name="item_edit">編集</string>
+    <string name="item_untitled">無題</string>
+    <string name="item_one_time_code">ワンタイムコード</string>
+    <string name="item_totp_broken">2FA シークレットが無効です。項目を編集して修正してください。</string>
+    <string name="item_passkey">パスキー</string>
+    <string name="item_website">ウェブサイト</string>
+    <string name="item_no_app_for_link">%1$s を開けるアプリがこのスマートフォンにありません</string>
+    <string name="item_apps">アプリ</string>
+    <string name="item_app">アプリ</string>
+    <string name="item_app_not_installed">%1$s はこのスマートフォンにインストールされていません</string>
+    <string name="item_more">その他</string>
+    <string name="item_edited_ago">最終編集：%1$s</string>
+
+    <string name="item_files">ファイル</string>
+    <string name="item_save_file">%1$s を保存</string>
+    <string name="item_saved_file">%1$s を保存しました</string>
+    <string name="item_attach_file">ファイルを添付</string>
+    <string name="item_attaching">添付中…</string>
+    <string name="item_attached_file">%1$s を添付しました</string>
+    <string name="item_file_limit">10 MB までのファイルを添付できます</string>
+    <string name="item_size_bytes">%1$d B</string>
+    <string name="item_size_kib">%1$.1f KiB</string>
+    <string name="item_size_mib">%1$.1f MiB</string>
+    <string name="item_remove_file_question">%1$s を削除しますか？</string>
+    <string name="item_remove_file_explanation">他のデバイスでも、同期時に削除されます。</string>
+    <string name="item_removed_file">%1$s を削除しました</string>
+
+    <string name="item_move_to_trash">ゴミ箱に移動</string>
+    <string name="item_move_to_trash_question">ゴミ箱に移動しますか？</string>
+    <string name="item_trash_explanation">ゴミ箱に 30 日間保管され、[設定] → [ゴミ箱] から復元できます。</string>
+    <string name="item_moved_to_trash">%1$sをゴミ箱に移動しました</string>
+
+    <string name="item_history">履歴（%1$d）</string>
+    <string name="item_loading_history">履歴を読み込み中…</string>
+    <string name="item_earlier_versions">以前のバージョン</string>
+    <string name="item_tap_to_copy">値をタップしてコピー</string>
+    <string name="item_same_as_now">現在と同じ</string>
+    <string name="item_different_from_now">現在との違い：%1$s</string>
+    <string name="item_was_this">%1$s · 変更前</string>
+    <string name="item_restore_version">このバージョンを復元</string>
+    <string name="item_restore_question">このバージョンを復元しますか？</string>
+    <string name="item_restore_explanation">項目は当時の状態に戻ります。現在のバージョンは履歴に残ります。</string>
+    <string name="item_restore">復元</string>
+    <string name="item_restored">復元しました</string>
+
+    <string name="edit_heading">編集</string>
+    <string name="edit_new_login">新しいログイン</string>
+    <string name="edit_new_note">新しいセキュアメモ</string>
+    <string name="edit_new_card">新しいカード</string>
+    <string name="edit_new_ssh">新しい SSH 鍵</string>
+    <string name="edit_save">保存</string>
+    <string name="edit_add_something">先に何か入力してください</string>
+    <string name="edit_generate">生成</string>
+    <string name="edit_add_field">フィールドを追加</string>
+    <string name="edit_add_website">ウェブサイトを追加</string>
+    <string name="edit_remove_website">ウェブサイトを削除</string>
+
+    <string name="edit_group">グループ</string>
+    <string name="edit_pending_group">%1$s · 新規</string>
+    <string name="edit_new_group_pill">+ 新しいグループ</string>
+    <string name="edit_new_group">新しいグループ</string>
+    <string name="edit_name">名前</string>
+    <string name="edit_create">作成</string>
+
+    <string name="edit_new_field">新しいフィールド</string>
+    <string name="edit_field_exists">この項目には同じ名前のフィールドがすでにあります</string>
+    <string name="edit_hidden_value">値を非表示にする</string>
+    <string name="edit_add">追加</string>
+
+    <string name="edit_scan_totp">2FA の QR コードをスキャン</string>
+    <string name="edit_scan_hint">サイトで 2 段階認証をオンにすると表示されます</string>
+    <string name="edit_scan_not_totp">2FA のコードではありません。サイトの 2 段階認証の設定に表示される QR コードを使ってください。</string>
+    <string name="edit_totp_added">2FA シークレットを追加しました</string>
+    <string name="edit_totp_invalid">2FA シークレットが無効です：%1$s</string>
+    <string name="edit_camera_needed">コードをスキャンするには、Tessera にカメラへのアクセスを許可してください</string>
+    <string name="edit_camera_off">Tessera のカメラはオフになっています</string>
+    <string name="edit_camera_off_explanation">Android ではこの許可を求められなくなりました。[アプリ情報] → [権限] → [カメラ] を開いて許可してください。</string>
+    <string name="edit_open_app_info">アプリ情報を開く</string>
+    <string name="edit_not_now">後で</string>
+
+    <string name="edit_discard_question">変更を破棄しますか？</string>
+    <string name="edit_discard_new">この項目はまだ保存されていません。</string>
+    <string name="edit_discard_existing">この項目の変更はまだ保存されていません。</string>
+    <string name="edit_discard">破棄</string>
+    <string name="edit_keep_editing">編集を続ける</string>
+
+    <string name="generator_title">パスワードを生成</string>
+    <string name="generator_strong">強力</string>
+    <string name="generator_letters">英字</string>
+    <string name="generator_symbols">記号</string>
+    <string name="generator_pin">PIN</string>
+    <string name="generator_length">長さ %1$d</string>
+    <string name="generator_strong_hint">入力しやすい 20 文字。Apple の強力なパスワードと同じ形式です</string>
+    <string name="generator_another">再生成</string>
+    <string name="generator_copy">コピー</string>
+    <string name="generator_copied">コピーしました</string>
+    <string name="generator_use">このパスワードを使用</string>
+</resources>

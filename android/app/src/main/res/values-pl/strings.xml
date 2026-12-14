@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Wyszukiwanie w Tesserze</string>
+    <string name="widget_description">Przeszukaj Tesserę i skopiuj hasło lub kod</string>
+    <string name="widget_search_description">Szukaj w Tesserze</string>
+    <string name="widget_search_hint">Szukaj haseł</string>
+
+    <string name="error_wrong_password">Nieprawidłowe hasło</string>
+    <string name="error_locked">Sejf jest zablokowany</string>
+    <string name="error_rekeyed">Hasło główne zostało zmienione na innym urządzeniu. Odblokuj nowym hasłem.</string>
+    <string name="error_not_found">Tego już tu nie ma</string>
+    <string name="error_network">Twoje pozostałe urządzenia są poza zasięgiem. Wszystko zostaje na telefonie i zsynchronizuje się w domu.</string>
+    <string name="error_corrupt">Dane sejfu są uszkodzone</string>
+    <string name="error_no_peers">Nie jesteś w sieci domowej. Wszystko zostaje na telefonie i zsynchronizuje się w domu.</string>
+    <string name="error_new_fingerprint">Dodano nowy odcisk palca. Odblokuj raz hasłem głównym.</string>
+    <string name="error_broken_fingerprint_key">Telefon utracił klucz odcisku palca. Odblokuj raz hasłem głównym, aby skonfigurować go ponownie.</string>
+
+    <string name="core_device_name_taken">Inne urządzenie ma już nazwę %1$s</string>
+    <string name="core_connect_wifi_first">Najpierw połącz telefon z tą samą siecią Wi-Fi co nowe urządzenie</string>
+    <string name="core_totp_hotp">Kody HOTP oparte na liczniku nie są obsługiwane, tylko kody TOTP oparte na czasie</string>
+    <string name="core_device_name_length">Nazwa urządzenia może mieć od 1 do %1$s drukowalnych znaków</string>
+    <string name="core_file_limit">Pliki mogą mieć maksymalnie %1$s MiB</string>
+    <string name="core_group_name_length">Nazwa grupy może mieć maksymalnie %1$s znaków</string>
+    <string name="core_group_name_slash">Nazwa grupy nie może zawierać znaku /</string>
+    <string name="core_neither_holds_vault">Żadne z urządzeń nie ma jeszcze sejfu</string>
+    <string name="core_totp_time_based">Obsługiwane są tylko kody TOTP oparte na czasie</string>
+    <string name="core_remove_from_another">Usuń ten telefon z poziomu innego urządzenia</string>
+    <string name="core_different_vault">To urządzenie ma inny sejf</string>
+    <string name="core_device_list_full">Lista urządzeń jest pełna</string>
+    <string name="core_export_no_secret">Eksport nie zawiera klucza tajnego</string>
+    <string name="core_file_not_downloaded">Plik nie został jeszcze pobrany, zsynchronizuj to urządzenie z innym</string>
+    <string name="core_file_too_large">Plik jest za duży</string>
+    <string name="core_file_needs_name">Plik musi mieć nazwę</string>
+    <string name="core_authenticator_export_empty">Eksport z Google Authenticator nie zawiera danych</string>
+    <string name="core_authenticator_export_damaged">Eksport z Google Authenticator jest uszkodzony</string>
+    <string name="core_group_exists">Grupa %1$s już istnieje</string>
+    <string name="core_group_needs_name">Grupa musi mieć nazwę</string>
+    <string name="core_master_password_short">Hasło główne musi mieć co najmniej 8 znaków</string>
+    <string name="core_unknown_device">Drugie urządzenie nie zna tego urządzenia</string>
+    <string name="core_not_rekeyed">Drugie urządzenie nie należy do sejfu z nowym hasłem głównym</string>
+    <string name="core_pairing_code_wrong">Kod połączenia jest nieprawidłowy lub wygasł</string>
+    <string name="core_history_restarted">Urządzenie wysyłające zaczęło historię od nowa, zsynchronizuj ponownie</string>
+    <string name="core_totp_no_secret">Kod 2FA nie ma klucza tajnego</string>
+    <string name="core_totp_link_encoding">Link 2FA nie jest w kodowaniu UTF-8</string>
+    <string name="core_totp_period_range">Okres 2FA musi wynosić od 1 do 300 sekund</string>
+    <string name="core_totp_period_number">Okres 2FA musi być liczbą</string>
+    <string name="core_totp_secret_base32">Klucz tajny 2FA nie jest prawidłowym ciągiem base32</string>
+    <string name="core_totp_secret_short">Klucz tajny 2FA jest za krótki</string>
+    <string name="core_backup_newer">Ta kopia zapasowa pochodzi z nowszej wersji Tessery (format %1$s)</string>
+    <string name="core_device_holds_vault">To urządzenie ma już sejf</string>
+    <string name="core_device_holds_no_vault">To urządzenie nie ma jeszcze sejfu</string>
+    <string name="core_not_a_backup">To nie jest kopia zapasowa Tessery</string>
+    <string name="core_not_a_pairing_link">To nie jest link do połączenia z Tesserą</string>
+    <string name="core_phone_holds_vault">Ten telefon ma już sejf</string>
+    <string name="core_totp_digits_range">Kody 2FA mają od 6 do 8 cyfr</string>
+    <string name="core_totp_digits_number">Liczba cyfr 2FA musi być liczbą</string>
+    <string name="core_unlock_to_sign">Odblokuj raz hasłem głównym, aby podpisać zmiany w sejfie</string>
+    <string name="core_unlock_to_add_device">Odblokuj hasłem głównym, aby dodać urządzenie</string>
+    <string name="core_unlock_to_manage_devices">Odblokuj hasłem głównym, aby zarządzać urządzeniami</string>
+    <string name="core_totp_algorithm">Nieobsługiwany algorytm 2FA</string>
+    <string name="core_totp_algorithm_named">Nieobsługiwany algorytm 2FA %1$s</string>
+
+    <string name="just_now">przed chwilą</string>
+    <string name="copied">Skopiowano: %1$s</string>
+    <string name="copied_sensitive">Skopiowano: %1$s · zniknie za %2$d s</string>
+    <string name="biometric_use_password">Użyj hasła</string>
+
+    <string name="tag_note">Notatka</string>
+    <string name="tag_card">Karta</string>
+    <string name="tag_ssh">Klucz SSH</string>
+    <string name="tag_wifi">Wi-Fi</string>
+    <string name="tag_app">Aplikacja</string>
+    <string name="tag_totp">2FA</string>
+    <string name="tag_passkey">Klucz dostępu</string>
+    <string name="tag_files">Pliki</string>
+</resources>

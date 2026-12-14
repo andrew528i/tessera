@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="field_title">Title</string>
+    <string name="field_username">Username</string>
+    <string name="field_network">Network</string>
+    <string name="field_password">Password</string>
+    <string name="field_websites">Websites</string>
+    <string name="field_totp_secret">2FA secret</string>
+    <string name="field_notes">Notes</string>
+    <string name="field_note">Note</string>
+    <string name="field_card_holder">Card holder</string>
+    <string name="field_card_number">Card number</string>
+    <string name="field_card_expiry">Expiry, MM/YY</string>
+    <string name="field_card_cvv">CVV</string>
+    <string name="field_card_pin">PIN</string>
+    <string name="field_ssh_public">Public key</string>
+    <string name="field_ssh_private">Private key</string>
+    <string name="field_ssh_passphrase">Passphrase</string>
+
+    <string name="field_show">Show</string>
+    <string name="field_hide">Hide</string>
+    <string name="field_show_named">Show %1$s</string>
+    <string name="field_hide_named">Hide %1$s</string>
+    <string name="field_copy_named">Copy %1$s</string>
+
+    <string name="kind_login">Login</string>
+    <string name="kind_note">Secure note</string>
+    <string name="kind_card">Card</string>
+    <string name="kind_ssh">SSH key</string>
+
+    <string name="group_all_count">All  %1$d</string>
+    <string name="group_general_count">General  %1$d</string>
+
+    <string name="entry_general">General</string>
+    <string name="entry_cancel">Cancel</string>
+    <string name="entry_remove">Remove</string>
+    <string name="entry_remove_named">Remove %1$s</string>
+
+    <string name="item_back">Back</string>
+    <string name="item_edit">Edit</string>
+    <string name="item_untitled">Untitled</string>
+    <string name="item_one_time_code">One-time code</string>
+    <string name="item_totp_broken">The 2FA secret is not valid. Edit the entry to fix it.</string>
+    <string name="item_passkey">Passkey</string>
+    <string name="item_website">Website</string>
+    <string name="item_no_app_for_link">No app on this phone can open %1$s</string>
+    <string name="item_apps">Apps</string>
+    <string name="item_app">App</string>
+    <string name="item_app_not_installed">%1$s is not installed on this phone</string>
+    <string name="item_more">More</string>
+    <string name="item_edited_ago">Edited %1$s</string>
+
+    <string name="item_files">Files</string>
+    <string name="item_save_file">Save %1$s</string>
+    <string name="item_saved_file">Saved %1$s</string>
+    <string name="item_attach_file">Attach a file</string>
+    <string name="item_attaching">Attaching…</string>
+    <string name="item_attached_file">Attached %1$s</string>
+    <string name="item_file_limit">Files up to 10 MB can be attached</string>
+    <string name="item_size_bytes">%1$d B</string>
+    <string name="item_size_kib">%1$.1f KiB</string>
+    <string name="item_size_mib">%1$.1f MiB</string>
+    <string name="item_remove_file_question">Remove %1$s?</string>
+    <string name="item_remove_file_explanation">Your other devices remove it too when they sync.</string>
+    <string name="item_removed_file">Removed %1$s</string>
+
+    <string name="item_move_to_trash">Move to trash</string>
+    <string name="item_move_to_trash_question">Move to trash?</string>
+    <string name="item_trash_explanation">It stays in the trash for 30 days and can be restored from Settings → Trash.</string>
+    <string name="item_moved_to_trash">%1$s moved to trash</string>
+
+    <string name="item_history">History (%1$d)</string>
+    <string name="item_loading_history">Loading history…</string>
+    <string name="item_earlier_versions">Earlier versions</string>
+    <string name="item_tap_to_copy">Tap a value to copy it</string>
+    <string name="item_same_as_now">Same as now</string>
+    <string name="item_different_from_now">Different from now: %1$s</string>
+    <string name="item_was_this">%1$s · was this</string>
+    <string name="item_restore_version">Restore this version</string>
+    <string name="item_restore_question">Restore this version?</string>
+    <string name="item_restore_explanation">The entry goes back to how it was then. The current version stays in the history.</string>
+    <string name="item_restore">Restore</string>
+    <string name="item_restored">Restored</string>
+
+    <string name="edit_heading">Edit</string>
+    <string name="edit_new_login">New login</string>
+    <string name="edit_new_note">New secure note</string>
+    <string name="edit_new_card">New card</string>
+    <string name="edit_new_ssh">New SSH key</string>
+    <string name="edit_save">Save</string>
+    <string name="edit_add_something">Add something first</string>
+    <string name="edit_generate">Generate</string>
+    <string name="edit_add_field">Add a field</string>
+    <string name="edit_add_website">Add a website</string>
+    <string name="edit_remove_website">Remove website</string>
+
+    <string name="edit_group">Group</string>
+    <string name="edit_pending_group">%1$s · new</string>
+    <string name="edit_new_group_pill">+ New group</string>
+    <string name="edit_new_group">New group</string>
+    <string name="edit_name">Name</string>
+    <string name="edit_create">Create</string>
+
+    <string name="edit_new_field">New field</string>
+    <string name="edit_field_exists">This entry already has a field with that name</string>
+    <string name="edit_hidden_value">Hidden value</string>
+    <string name="edit_add">Add</string>
+
+    <string name="edit_scan_totp">Scan the 2FA QR code</string>
+    <string name="edit_scan_hint">The site shows it when you turn on two-factor sign-in</string>
+    <string name="edit_scan_not_totp">That is not a 2FA code. Try the QR code from the site\'s two-factor settings.</string>
+    <string name="edit_totp_added">2FA secret added</string>
+    <string name="edit_totp_invalid">The 2FA secret is not valid: %1$s</string>
+    <string name="edit_camera_needed">Tessera needs the camera to scan the code</string>
+    <string name="edit_camera_off">Camera is off for Tessera</string>
+    <string name="edit_camera_off_explanation">Android no longer asks for it. Open App info → Permissions → Camera and allow it there.</string>
+    <string name="edit_open_app_info">Open App info</string>
+    <string name="edit_not_now">Not now</string>
+
+    <string name="edit_discard_question">Discard changes?</string>
+    <string name="edit_discard_new">This entry has not been saved yet.</string>
+    <string name="edit_discard_existing">Your edits to this entry have not been saved.</string>
+    <string name="edit_discard">Discard</string>
+    <string name="edit_keep_editing">Keep editing</string>
+
+    <string name="generator_title">Generate a password</string>
+    <string name="generator_strong">Strong</string>
+    <string name="generator_letters">Letters</string>
+    <string name="generator_symbols">Symbols</string>
+    <string name="generator_pin">PIN</string>
+    <string name="generator_length">Length %1$d</string>
+    <string name="generator_strong_hint">Easy to type, 20 characters, like Apple\'s strong passwords</string>
+    <string name="generator_another">Another one</string>
+    <string name="generator_copy">Copy</string>
+    <string name="generator_copied">Copied</string>
+    <string name="generator_use">Use this password</string>
+</resources>

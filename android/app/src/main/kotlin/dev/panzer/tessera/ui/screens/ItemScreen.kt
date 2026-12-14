@@ -1,5 +1,6 @@
 package dev.panzer.tessera.ui.screens
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.text.format.DateUtils
@@ -47,11 +48,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
@@ -100,6 +104,7 @@ import uniffi.tessera.Version
 @Composable
 fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (String) -> Unit, onUndoable: (String, suspend () -> Unit) -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val view = androidx.compose.ui.platform.LocalView.current
     val vault = TesseraApplication.of(context).vault
     val entries by vault.entries.collectAsStateWithLifecycle()
@@ -137,7 +142,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                     val data = vault.attachment(id, attachment)
                     context.contentResolver.openOutputStream(uri)?.use { it.write(data) }
                     data.fill(0)
-                }.onSuccess { onMessage("Saved ${attachment.name}") }.onFailure { onMessage(describe(it)) }
+                }.onSuccess { onMessage(resources.getString(R.string.item_saved_file, attachment.name)) }.onFailure { onMessage(describe(context, it)) }
             }
         }
     }
@@ -152,18 +157,18 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                         if (!cursor.moveToFirst()) null else
                             (if (nameColumn >= 0) cursor.getString(nameColumn) else null) to (if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) cursor.getLong(sizeColumn) else null)
                     } ?: (null to null)
-                    if (size != null && size > MAX_ATTACHMENT_BYTES) throw IllegalArgumentException("Files up to 10 MB can be attached")
+                    if (size != null && size > MAX_ATTACHMENT_BYTES) throw IllegalArgumentException(resources.getString(R.string.item_file_limit))
                     val data = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
                     if (data.size > MAX_ATTACHMENT_BYTES) {
                         data.fill(0)
-                        throw IllegalArgumentException("Files up to 10 MB can be attached")
+                        throw IllegalArgumentException(resources.getString(R.string.item_file_limit))
                     }
                     val name = shown ?: "file"
                     vault.attach(id, name, data)
                     data.fill(0)
                     item = vault.item(id)
                     name
-                }.onSuccess { onMessage("Attached $it") }.onFailure { onMessage(describe(it)) }
+                }.onSuccess { onMessage(resources.getString(R.string.item_attached_file, it)) }.onFailure { onMessage(describe(context, it)) }
                 attaching = false
             }
         }
@@ -173,7 +178,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
         view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
         Clipboard.copy(context, value, sensitive)
         vault.markUsed(id)
-        onMessage(Clipboard.copied(label, sensitive))
+        onMessage(Clipboard.copied(context, label, sensitive))
     }
 
     val current = item ?: return
@@ -197,18 +202,18 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
             .padding(bottom = 32.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack, tag = "back")
+            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.item_back), onBack, tag = "back")
             Spacer(Modifier.weight(1f))
-            IconAction(Icons.Rounded.Edit, "Edit", onEdit, tint = Palette.accent, tag = "edit")
+            IconAction(Icons.Rounded.Edit, stringResource(R.string.item_edit), onEdit, tint = Palette.accent, tag = "edit")
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(current.entry.title, size = 64.dp, websites = current.entry.urls)
                 Spacer(Modifier.width(16.dp))
                 Column {
-                    Text(current.entry.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.headlineMedium, color = Palette.text, modifier = Modifier.testTag("title"))
+                    Text(current.entry.title.ifBlank { stringResource(R.string.item_untitled) }, style = MaterialTheme.typography.headlineMedium, color = Palette.text, modifier = Modifier.testTag("title"))
                     Text(
-                        listOfNotNull(kindNames[kind], current.entry.groupName ?: "General").joinToString("  ·  "),
+                        listOfNotNull(kindNames[kind]?.let { stringResource(it) }, current.entry.groupName ?: stringResource(R.string.entry_general)).joinToString("  ·  "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Palette.muted,
                     )
@@ -224,34 +229,35 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                     Column {
                         ordered.forEachIndexed { index, (spec, field) ->
                             if (index > 0) Divider()
+                            val label = stringResource(spec.label)
                             FieldRow(
-                                label = spec.label,
+                                label = label,
                                 value = field.value,
                                 protected = field.protected,
                                 monospace = spec.monospace,
-                                onCopy = { copy(spec.label, field.value, field.protected) },
+                                onCopy = { copy(label, field.value, field.protected) },
                                 modifier = Modifier.testTag("field:${spec.name}"),
                                 masked = if (spec.name == CARD_NUMBER && field.value.length > 4) "•••• " + field.value.filter(Char::isDigit).takeLast(4) else "••••••••••••",
                             )
                         }
                         code?.let { totp ->
                             if (ordered.isNotEmpty()) Divider()
-                            TotpRow(totp) { copy("One-time code", totp.code, true) }
+                            TotpRow(totp) { copy(resources.getString(R.string.item_one_time_code), totp.code, true) }
                         }
                         if (code == null && totpBroken) {
                             if (ordered.isNotEmpty()) Divider()
-                            FieldRow("One-time code", "The 2FA secret is not valid. Edit the entry to fix it.", protected = false, onCopy = null, modifier = Modifier.testTag("totpBroken"))
+                            FieldRow(stringResource(R.string.item_one_time_code), stringResource(R.string.item_totp_broken), protected = false, onCopy = null, modifier = Modifier.testTag("totpBroken"))
                         }
                         passkey?.let { shown ->
                             if (ordered.isNotEmpty() || code != null) Divider()
-                            FieldRow("Passkey", shown, protected = false, onCopy = null, modifier = Modifier.testTag("field:passkey"))
+                            FieldRow(stringResource(R.string.item_passkey), shown, protected = false, onCopy = null, modifier = Modifier.testTag("field:passkey"))
                         }
                     }
                 }
             }
             if (urls.isNotEmpty()) {
                 Column {
-                    SectionLabel("Websites")
+                    SectionLabel(stringResource(R.string.field_websites))
                     Panel {
                         Column {
                             urls.forEachIndexed { index, url ->
@@ -260,14 +266,14 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                                     label = Uri.parse(if ("://" in url) url else "https://$url").host ?: url,
                                     value = url,
                                     protected = false,
-                                    onCopy = { copy("Website", url, false) },
+                                    onCopy = { copy(resources.getString(R.string.item_website), url, false) },
                                     onClick = {
                                         val target = if ("://" in url) url else "https://$url"
                                         val app = TesseraApplication.of(context)
                                         app.expectingReturn = true
                                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }.onFailure {
                                             app.expectingReturn = false
-                                            onMessage("No app on this phone can open $target")
+                                            onMessage(resources.getString(R.string.item_no_app_for_link, target))
                                         }
                                     },
                                     trailing = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = Palette.faint, modifier = Modifier.padding(end = 12.dp).size(18.dp)) },
@@ -279,7 +285,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
             }
             if (apps.isNotEmpty()) {
                 Column {
-                    SectionLabel("Apps")
+                    SectionLabel(stringResource(R.string.item_apps))
                     Panel {
                         Column {
                             apps.forEachIndexed { index, app ->
@@ -289,11 +295,11 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                                     label = app,
                                     value = name,
                                     protected = false,
-                                    onCopy = { copy("App", app, false) },
+                                    onCopy = { copy(resources.getString(R.string.item_app), app, false) },
                                     onClick = {
                                         val launch = context.packageManager.getLaunchIntentForPackage(app)
                                         if (launch == null) {
-                                            onMessage("$name is not installed on this phone")
+                                            onMessage(resources.getString(R.string.item_app_not_installed, name))
                                         } else {
                                             TesseraApplication.of(context).expectingReturn = true
                                             context.startActivity(launch)
@@ -308,12 +314,12 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
             }
             if (custom.isNotEmpty()) {
                 Column {
-                    SectionLabel("More")
+                    SectionLabel(stringResource(R.string.item_more))
                     Panel {
                         Column {
                             custom.forEachIndexed { index, field ->
                                 if (index > 0) Divider()
-                                val name = label(field.name, kind)
+                                val name = label(context, field.name, kind)
                                 FieldRow(name, field.value, field.protected, onCopy = { copy(name, field.value, field.protected) })
                             }
                         }
@@ -321,13 +327,13 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                 }
             }
             Column {
-                SectionLabel("Files")
+                SectionLabel(stringResource(R.string.item_files))
                 Panel {
                     Column {
                         current.attachments.forEach { file ->
                             FieldRow(
                                 label = file.name,
-                                value = formatSize(file.size),
+                                value = formatSize(context, file.size),
                                 protected = false,
                                 onCopy = null,
                                 onClick = {
@@ -337,12 +343,12 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                                 },
                                 modifier = Modifier.testTag("file:${file.name}"),
                                 trailing = {
-                                    IconAction(Icons.Rounded.Download, "Save ${file.name}", onClick = {
+                                    IconAction(Icons.Rounded.Download, stringResource(R.string.item_save_file, file.name), onClick = {
                                         saving = file
                                         TesseraApplication.of(context).expectingReturn = true
                                         save.launch(file.name)
                                     }, tint = Palette.accent)
-                                    IconAction(Icons.Rounded.DeleteOutline, "Remove ${file.name}", onClick = { removing = file }, tint = Palette.muted, tag = "removeFile:${file.name}")
+                                    IconAction(Icons.Rounded.DeleteOutline, stringResource(R.string.entry_remove_named, file.name), onClick = { removing = file }, tint = Palette.muted, tag = "removeFile:${file.name}")
                                 },
                             )
                             Divider()
@@ -360,29 +366,29 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                                 Icon(Icons.Rounded.AttachFile, contentDescription = null, tint = Palette.accent)
                             }
                             Spacer(Modifier.width(10.dp))
-                            Text(if (attaching) "Attaching…" else "Attach a file", color = Palette.accent, style = MaterialTheme.typography.labelLarge)
+                            Text(if (attaching) stringResource(R.string.item_attaching) else stringResource(R.string.item_attach_file), color = Palette.accent, style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
             }
             Text(
-                "Edited " + ago(current.entry.modified.toLong(), now),
+                stringResource(R.string.item_edited_ago, ago(context, current.entry.modified.toLong(), now)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.faint,
             )
             Row {
                 if (current.history > 0u) {
-                    QuietButton(if (loadingHistory) "Loading history…" else "History (${current.history})", onClick = {
+                    QuietButton(if (loadingHistory) stringResource(R.string.item_loading_history) else stringResource(R.string.item_history, current.history.toInt()), onClick = {
                         if (loadingHistory) return@QuietButton
                         loadingHistory = true
                         scope.launch(Dispatchers.Main.immediate) {
-                            runCatching { vault.history(id) }.onSuccess { history = it }.onFailure { onMessage(describe(it)) }
+                            runCatching { vault.history(id) }.onSuccess { history = it }.onFailure { onMessage(describe(context, it)) }
                             loadingHistory = false
                         }
                     }, tag = "history")
                 }
                 Spacer(Modifier.weight(1f))
-                QuietButton("Move to trash", onClick = { confirmTrash = true }, color = Palette.danger, tag = "trash")
+                QuietButton(stringResource(R.string.item_move_to_trash), onClick = { confirmTrash = true }, color = Palette.danger, tag = "trash")
             }
         }
     }
@@ -393,8 +399,8 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                 onDismissRequest = { confirmTrash = false },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text("Move to trash?") },
-                text = { Text("It stays in the trash for 30 days and can be restored from Settings → Trash.") },
+                title = { Text(stringResource(R.string.item_move_to_trash_question)) },
+                text = { Text(stringResource(R.string.item_trash_explanation)) },
                 confirmButton = {
                     TextButton(onClick = {
                         confirmTrash = false
@@ -403,13 +409,13 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                             runCatching { vault.trash(id) }
                                 .onSuccess {
                                     onBack()
-                                    onUndoable("$title moved to trash") { vault.restore(id) }
+                                    onUndoable(resources.getString(R.string.item_moved_to_trash, title)) { vault.restore(id) }
                                 }
-                                .onFailure { onMessage(describe(it)) }
+                                .onFailure { onMessage(describe(context, it)) }
                         }
-                    }, modifier = Modifier.testTag("confirmTrash")) { Text("Move to trash", color = Palette.danger) }
+                    }, modifier = Modifier.testTag("confirmTrash")) { Text(stringResource(R.string.item_move_to_trash), color = Palette.danger) }
                 },
-                dismissButton = { TextButton(onClick = { confirmTrash = false }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { confirmTrash = false }) { Text(stringResource(R.string.entry_cancel)) } },
             )
         }
     }
@@ -420,20 +426,20 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                 onDismissRequest = { restoring = null },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text("Restore this version?") },
-                text = { Text("The entry goes back to how it was then. The current version stays in the history.", color = Palette.muted) },
+                title = { Text(stringResource(R.string.item_restore_question)) },
+                text = { Text(stringResource(R.string.item_restore_explanation), color = Palette.muted) },
                 confirmButton = {
                     TextButton(onClick = {
                         restoring = null
                         history = null
                         scope.launch(Dispatchers.Main.immediate) {
                             runCatching { vault.revert(id, version) }
-                                .onSuccess { onMessage("Restored") }
-                                .onFailure { onMessage(describe(it)) }
+                                .onSuccess { onMessage(resources.getString(R.string.item_restored)) }
+                                .onFailure { onMessage(describe(context, it)) }
                         }
-                    }, modifier = Modifier.testTag("confirmRestore")) { Text("Restore") }
+                    }, modifier = Modifier.testTag("confirmRestore")) { Text(stringResource(R.string.item_restore)) }
                 },
-                dismissButton = { TextButton(onClick = { restoring = null }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { restoring = null }) { Text(stringResource(R.string.entry_cancel)) } },
             )
         }
     }
@@ -444,8 +450,8 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                 onDismissRequest = { removing = null },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text("Remove ${file.name}?") },
-                text = { Text("Your other devices remove it too when they sync.", color = Palette.muted) },
+                title = { Text(stringResource(R.string.item_remove_file_question, file.name)) },
+                text = { Text(stringResource(R.string.item_remove_file_explanation), color = Palette.muted) },
                 confirmButton = {
                     TextButton(onClick = {
                         removing = null
@@ -453,11 +459,11 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                             runCatching {
                                 vault.detach(id, file.id)
                                 item = vault.item(id)
-                            }.onSuccess { onMessage("Removed ${file.name}") }.onFailure { onMessage(describe(it)) }
+                            }.onSuccess { onMessage(resources.getString(R.string.item_removed_file, file.name)) }.onFailure { onMessage(describe(context, it)) }
                         }
-                    }, modifier = Modifier.testTag("confirmRemoveFile")) { Text("Remove", color = Palette.danger) }
+                    }, modifier = Modifier.testTag("confirmRemoveFile")) { Text(stringResource(R.string.entry_remove), color = Palette.danger) }
                 },
-                dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.entry_cancel)) } },
             )
         }
     }
@@ -469,9 +475,9 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                 sheetNote = null
             }, modifier = Modifier.veiled(), containerColor = Palette.surface) {
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp).verticalScroll(rememberScrollState())) {
-                    Text("Earlier versions", style = MaterialTheme.typography.titleLarge, color = Palette.text)
+                    Text(stringResource(R.string.item_earlier_versions), style = MaterialTheme.typography.titleLarge, color = Palette.text)
                     Text(
-                        sheetNote ?: "Tap a value to copy it",
+                        sheetNote ?: stringResource(R.string.item_tap_to_copy),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (sheetNote != null) Palette.accent else Palette.muted,
                         modifier = Modifier.padding(top = 4.dp),
@@ -492,25 +498,25 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                                 val differs = shown.filter { values[it.name]?.value != it.value }.map { it.name }.toSet() +
                                     current.fields.filter { field -> !field.name.startsWith(PASSKEY) && shown.none { it.name == field.name } }.map { it.name }
                                 Text(
-                                    if (differs.isEmpty()) "Same as now" else "Different from now: " + differs.joinToString(", ") { if (it == TITLE) "Title" else label(it, kind) },
+                                    if (differs.isEmpty()) stringResource(R.string.item_same_as_now) else stringResource(R.string.item_different_from_now, differs.joinToString(", ") { if (it == TITLE) resources.getString(R.string.field_title) else label(context, it, kind) }),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (differs.isEmpty()) Palette.faint else Palette.warning,
                                     modifier = Modifier.padding(horizontal = 18.dp),
                                 )
                                 shown.forEach { field ->
-                                    val name = if (field.name == TITLE) "Title" else label(field.name, kind)
+                                    val name = if (field.name == TITLE) stringResource(R.string.field_title) else label(context, field.name, kind)
                                     FieldRow(
-                                        if (field.name in differs) "$name · was this" else name,
+                                        if (field.name in differs) stringResource(R.string.item_was_this, name) else name,
                                         field.value,
                                         field.protected,
                                         onCopy = {
                                             view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
                                             Clipboard.copy(context, field.value, field.protected)
-                                            sheetNote = Clipboard.copied(name, field.protected)
+                                            sheetNote = Clipboard.copied(context, name, field.protected)
                                         },
                                     )
                                 }
-                                if (differs.isNotEmpty()) QuietButton("Restore this version", onClick = { restoring = version })
+                                if (differs.isNotEmpty()) QuietButton(stringResource(R.string.item_restore_version), onClick = { restoring = version })
                             }
                         }
                     }
@@ -527,7 +533,7 @@ private fun TotpRow(code: Code, onCopy: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("One-time code", style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+            Text(stringResource(R.string.item_one_time_code), style = MaterialTheme.typography.labelMedium, color = Palette.muted)
             Spacer(Modifier.height(4.dp))
             Text(
                 spacedCode(code.code),
@@ -540,15 +546,15 @@ private fun TotpRow(code: Code, onCopy: () -> Unit) {
         }
         Countdown(code.remaining.toLong(), code.period.toLong(), size = 34.dp)
         IconButton(onClick = onCopy) {
-            Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy One-time code", tint = Palette.accent)
+            Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.field_copy_named, stringResource(R.string.item_one_time_code)), tint = Palette.accent)
         }
     }
 }
 
 private const val MAX_ATTACHMENT_BYTES = 10L * 1024 * 1024
 
-private fun formatSize(bytes: ULong): String = when {
-    bytes < 1024u -> "$bytes B"
-    bytes < 1_048_576u -> "%.1f KiB".format(bytes.toDouble() / 1024)
-    else -> "%.1f MiB".format(bytes.toDouble() / 1_048_576)
+private fun formatSize(context: Context, bytes: ULong): String = when {
+    bytes < 1024u -> context.getString(R.string.item_size_bytes, bytes.toLong())
+    bytes < 1_048_576u -> context.getString(R.string.item_size_kib, bytes.toDouble() / 1024)
+    else -> context.getString(R.string.item_size_mib, bytes.toDouble() / 1_048_576)
 }

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_undo">Undo</string>
+
+    <string name="start_subtitle">Your passwords live encrypted on your own devices and sync between them directly</string>
+    <string name="start_create">Create a new vault</string>
+    <string name="start_join">I already use Tessera on another device</string>
+    <string name="start_restore">Restore from a backup</string>
+    <string name="start_device_name">Name of this phone</string>
+
+    <string name="restore_subtitle">Bring back a vault from a backup file. It starts here as a new vault, and you can add your other devices to it afterwards</string>
+    <string name="restore_choose">Choose the backup file</string>
+    <string name="restore_made">Made %1$s</string>
+    <string name="restore_choose_another">Choose another file</string>
+    <string name="restore_password">Master password of the backup</string>
+    <string name="restore_button">Restore the vault</string>
+
+    <string name="create_subtitle">Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</string>
+    <plurals name="create_password">
+        <item quantity="one">Master password, at least %1$d character</item>
+        <item quantity="other">Master password, at least %1$d characters</item>
+    </plurals>
+    <string name="create_repeat">Repeat the master password</string>
+    <string name="create_mismatch">The passwords do not match</string>
+    <string name="create_button">Create the vault</string>
+
+    <string name="pair_subtitle">Join your vault from any of your devices: run tessera device add on a computer or open Settings → Devices on a phone, then scan the code</string>
+    <string name="pair_cancel_scanning">Cancel scanning</string>
+    <string name="pair_scan">Scan the QR code</string>
+    <string name="pair_or_paste">or paste the link</string>
+    <string name="pair_link">Pairing link</string>
+    <string name="pair_button">Pair</string>
+
+    <string name="unlock_subtitle">Unlock with your master password</string>
+    <string name="unlock_prompt_title">Unlock Tessera</string>
+    <string name="unlock_keep_fingerprint">Keep fingerprint unlock on</string>
+    <string name="unlock_password">Master password</string>
+    <string name="unlock_button">Unlock</string>
+    <string name="unlock_use_fingerprint">Use fingerprint</string>
+
+    <string name="vault_lock">Lock</string>
+    <string name="vault_settings">Settings</string>
+    <string name="vault_empty">Nothing here yet. Tap + to add your first password.</string>
+    <string name="vault_no_matches">Nothing matches “%1$s”</string>
+    <string name="vault_nothing_tagged">Nothing tagged %1$s</string>
+    <string name="vault_empty_group">Nothing in %1$s yet. Tap + to add something here.</string>
+    <string name="vault_empty_general">Nothing in General yet</string>
+    <string name="vault_add">Add</string>
+    <string name="vault_new">New</string>
+    <string name="vault_search">Search</string>
+    <string name="vault_clear_search">Clear search</string>
+    <string name="vault_open">Open</string>
+    <string name="vault_copy">Copy</string>
+    <string name="vault_untitled">Untitled</string>
+    <string name="vault_copy_field">Copy %1$s</string>
+    <string name="vault_copy_code">Copy one-time code</string>
+    <string name="vault_one_time_code">One-time code</string>
+
+    <string name="sync_running">Syncing…</string>
+    <string name="sync_failed">Sync failed · details in Settings</string>
+    <string name="sync_stale">Last synced %1$s · see Devices</string>
+    <string name="sync_synced">Synced %1$s</string>
+    <string name="sync_never">Not synced yet</string>
+
+    <string name="setup_back">Back</string>
+    <string name="setup_title">Set up Tessera</string>
+    <string name="setup_intro">A few switches let Tessera fill things in for you. You can change any of them later in Settings.</string>
+    <string name="setup_autofill_title">Autofill</string>
+    <string name="setup_autofill_text">Fills logins and one-time codes in apps and in the browser.</string>
+    <string name="setup_choose">Choose</string>
+    <string name="setup_sms_title">Codes from SMS</string>
+    <string name="setup_sms_text">Offers a verification code above the keyboard as soon as it arrives, and on your computer when you are at home. Codes stay in memory for 5 minutes and are never saved.</string>
+    <string name="setup_notifications_title">Notifications</string>
+    <string name="setup_notifications_text">Shows a quiet notification to copy the code, for apps whose code field autofill cannot reach.</string>
+    <string name="setup_turn_on">Turn on</string>
+    <string name="setup_allow">Allow</string>
+    <string name="setup_done">Done</string>
+    <string name="setup_continue">Continue</string>
+    <string name="setup_blocked_help">Android no longer asks for this. Open App info → Permissions and allow it there. If it is greyed out, first tap ⋮ in App info → Allow restricted settings.</string>
+    <string name="setup_app_info">App info</string>
+
+    <string name="sheet_pair_first">Pair Tessera with one of your devices first</string>
+</resources>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Tessera 検索</string>
+    <string name="widget_description">Tessera を検索してパスワードやコードをコピー</string>
+    <string name="widget_search_description">Tessera を検索</string>
+    <string name="widget_search_hint">パスワードを検索</string>
+
+    <string name="error_wrong_password">パスワードが違います</string>
+    <string name="error_locked">保管庫はロックされています</string>
+    <string name="error_rekeyed">マスターパスワードが別のデバイスで変更されました。新しいパスワードでロック解除してください。</string>
+    <string name="error_not_found">すでに存在しません</string>
+    <string name="error_network">他のデバイスに接続できません。データはすべてスマートフォンに残り、自宅で同期されます。</string>
+    <string name="error_corrupt">保管庫のデータが破損しています</string>
+    <string name="error_no_peers">自宅のネットワークに接続していません。データはすべてスマートフォンに残り、自宅で同期されます。</string>
+    <string name="error_new_fingerprint">新しい指紋が追加されました。一度マスターパスワードでロック解除してください。</string>
+    <string name="error_broken_fingerprint_key">スマートフォンから指紋用の鍵が失われました。一度マスターパスワードでロック解除すると、再設定されます。</string>
+
+    <string name="core_device_name_taken">%1$s という名前のデバイスがすでにあります</string>
+    <string name="core_connect_wifi_first">先にスマートフォンを新しいデバイスと同じ Wi-Fi に接続してください</string>
+    <string name="core_totp_hotp">カウンター方式の HOTP コードには対応していません。時間ベースの TOTP のみ使用できます</string>
+    <string name="core_device_name_length">デバイス名は表示可能な文字で 1〜%1$s 文字にしてください</string>
+    <string name="core_file_limit">ファイルは %1$s MiB までです</string>
+    <string name="core_group_name_length">グループ名は %1$s 文字までです</string>
+    <string name="core_group_name_slash">グループ名に / は使用できません</string>
+    <string name="core_neither_holds_vault">どちらのデバイスにもまだ保管庫がありません</string>
+    <string name="core_totp_time_based">時間ベースの TOTP コードのみ対応しています</string>
+    <string name="core_remove_from_another">このスマートフォンは別のデバイスから削除してください</string>
+    <string name="core_different_vault">そのデバイスには別の保管庫があります</string>
+    <string name="core_device_list_full">デバイスリストがいっぱいです</string>
+    <string name="core_export_no_secret">エクスポートにシークレットが含まれていません</string>
+    <string name="core_file_not_downloaded">ファイルはまだダウンロードされていません。このデバイスを別のデバイスと同期してください</string>
+    <string name="core_file_too_large">ファイルが大きすぎます</string>
+    <string name="core_file_needs_name">ファイル名を入力してください</string>
+    <string name="core_authenticator_export_empty">Google Authenticator のエクスポートにデータがありません</string>
+    <string name="core_authenticator_export_damaged">Google Authenticator のエクスポートが破損しています</string>
+    <string name="core_group_exists">グループ %1$s はすでに存在します</string>
+    <string name="core_group_needs_name">グループ名を入力してください</string>
+    <string name="core_master_password_short">マスターパスワードは 8 文字以上にしてください</string>
+    <string name="core_unknown_device">相手のデバイスがこのデバイスを認識していません</string>
+    <string name="core_not_rekeyed">相手のデバイスは新しいマスターパスワードの保管庫に参加していません</string>
+    <string name="core_pairing_code_wrong">ペアリングコードが間違っているか、有効期限が切れています</string>
+    <string name="core_history_restarted">送信側のデバイスが履歴をリセットしました。もう一度同期してください</string>
+    <string name="core_totp_no_secret">2FA コードにシークレットがありません</string>
+    <string name="core_totp_link_encoding">2FA リンクが UTF-8 ではありません</string>
+    <string name="core_totp_period_range">2FA の間隔は 1〜300 秒にしてください</string>
+    <string name="core_totp_period_number">2FA の間隔は数値で指定してください</string>
+    <string name="core_totp_secret_base32">2FA シークレットが有効な base32 ではありません</string>
+    <string name="core_totp_secret_short">2FA シークレットが短すぎます</string>
+    <string name="core_backup_newer">このバックアップは新しいバージョンの Tessera で作成されています（形式 %1$s）</string>
+    <string name="core_device_holds_vault">このデバイスにはすでに保管庫があります</string>
+    <string name="core_device_holds_no_vault">このデバイスにはまだ保管庫がありません</string>
+    <string name="core_not_a_backup">Tessera のバックアップではありません</string>
+    <string name="core_not_a_pairing_link">Tessera のペアリングリンクではありません</string>
+    <string name="core_phone_holds_vault">このスマートフォンにはすでに保管庫があります</string>
+    <string name="core_totp_digits_range">2FA コードは 6〜8 桁です</string>
+    <string name="core_totp_digits_number">2FA の桁数は数値で指定してください</string>
+    <string name="core_unlock_to_sign">保管庫の署名のため、一度マスターパスワードでロック解除してください</string>
+    <string name="core_unlock_to_add_device">デバイスを追加するにはマスターパスワードでロック解除してください</string>
+    <string name="core_unlock_to_manage_devices">デバイスを管理するにはマスターパスワードでロック解除してください</string>
+    <string name="core_totp_algorithm">対応していない 2FA アルゴリズムです</string>
+    <string name="core_totp_algorithm_named">対応していない 2FA アルゴリズムです：%1$s</string>
+
+    <string name="just_now">たった今</string>
+    <string name="copied">%1$sをコピーしました</string>
+    <string name="copied_sensitive">%1$sをコピーしました · %2$d 秒後に消去</string>
+    <string name="biometric_use_password">パスワードを使用</string>
+
+    <string name="tag_note">メモ</string>
+    <string name="tag_card">カード</string>
+    <string name="tag_ssh">SSH 鍵</string>
+    <string name="tag_wifi">Wi-Fi</string>
+    <string name="tag_app">アプリ</string>
+    <string name="tag_totp">2FA</string>
+    <string name="tag_passkey">パスキー</string>
+    <string name="tag_files">ファイル</string>
+</resources>

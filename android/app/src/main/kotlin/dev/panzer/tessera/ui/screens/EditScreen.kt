@@ -8,6 +8,7 @@ import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -58,8 +59,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -70,6 +73,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
@@ -120,6 +124,7 @@ fun EditScreen(
     newGroupId: String? = null,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val app = TesseraApplication.of(context)
     val vault = app.vault
     val groups by vault.groups.collectAsStateWithLifecycle()
@@ -151,7 +156,7 @@ fun EditScreen(
         when {
             granted -> scanning = true
             (context as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == false -> cameraBlocked = true
-            else -> onMessage("Tessera needs the camera to scan the code")
+            else -> onMessage(resources.getString(R.string.edit_camera_needed))
         }
     }
     val dirty = title.trim() != baseline[TITLE].orEmpty() ||
@@ -201,7 +206,7 @@ fun EditScreen(
                 .filter { name -> name != TITLE && !name.startsWith(PASSKEY) && kindFields.getValue(item.entry.kind).none { it.name == name } }
             loaded = true
         }.onFailure {
-            onMessage(describe(it))
+            onMessage(describe(context, it))
             onCancel()
         }
     }
@@ -213,7 +218,7 @@ fun EditScreen(
     fun fallbackTitle(): String =
         Websites.lines(values[URLS]).firstNotNullOfOrNull { Search.site(it) }?.let { Matcher.title(Target(it, null)) }
             ?: values[USERNAME]?.trim()?.takeIf { it.isNotEmpty() }
-            ?: kindNames.getValue(kind)
+            ?: resources.getString(kindNames.getValue(kind))
 
     fun save() {
         if (id != null && !dirty) {
@@ -221,14 +226,14 @@ fun EditScreen(
             return
         }
         if (id == null && empty) {
-            onMessage("Add something first")
+            onMessage(resources.getString(R.string.edit_add_something))
             return
         }
         busy = true
         scope.launch(Dispatchers.Main.immediate) {
             runCatching {
                 values[TOTP]?.trim()?.takeIf { it.isNotEmpty() }?.let { secret ->
-                    runCatching { vault.checkTotp(secret) }.onFailure { throw IllegalArgumentException("The 2FA secret is not valid: ${describe(it)}") }
+                    runCatching { vault.checkTotp(secret) }.onFailure { throw IllegalArgumentException(resources.getString(R.string.edit_totp_invalid, describe(context, it))) }
                 }
                 val specs = kindFields.getValue(kind)
                 val fields = buildList {
@@ -253,7 +258,7 @@ fun EditScreen(
             }.onSuccess { saved ->
                 if (generatedId != null) runCatching { app.vault.forgetGenerated(generatedId) }
                 onDone(saved)
-            }.onFailure { onMessage(describe(it)) }
+            }.onFailure { onMessage(describe(context, it)) }
             busy = false
         }
     }
@@ -272,9 +277,9 @@ fun EditScreen(
             .padding(bottom = 32.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, "Cancel", { leave() }, tag = "cancel")
+            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.entry_cancel), { leave() }, tag = "cancel")
             Text(
-                if (id == null) "New ${kindNames.getValue(kind).lowercase()}" else "Edit",
+                stringResource(if (id == null) newTitle(kind) else R.string.edit_heading),
                 style = MaterialTheme.typography.titleLarge,
                 color = Palette.text,
                 modifier = Modifier.weight(1f),
@@ -282,11 +287,11 @@ fun EditScreen(
             if (busy) {
                 CircularProgressIndicator(modifier = Modifier.padding(end = 20.dp).size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
             } else {
-                QuietButton("Save", onClick = { save() }, tag = "save")
+                QuietButton(stringResource(R.string.edit_save), onClick = { save() }, tag = "save")
             }
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            TesseraTextField(value = title, onValueChange = { title = it }, label = "Title", capitalize = true, tag = "edit:title", focusRequester = titleFocus)
+            TesseraTextField(value = title, onValueChange = { title = it }, label = stringResource(R.string.field_title), capitalize = true, tag = "edit:title", focusRequester = titleFocus)
             fieldsOf(kind, tags).forEach { spec ->
                 if (spec.name == URLS) {
                     WebsitesField(values[URLS]) { values[URLS] = it }
@@ -295,7 +300,7 @@ fun EditScreen(
                 TesseraTextField(
                     value = values[spec.name].orEmpty(),
                     onValueChange = { values[spec.name] = it },
-                    label = spec.label,
+                    label = stringResource(spec.label),
                     secret = spec.secret && !spec.multiline,
                     singleLine = !spec.multiline,
                     monospace = spec.monospace,
@@ -303,11 +308,11 @@ fun EditScreen(
                     tag = "edit:${spec.name}",
                     trailing = when (spec.name) {
                         PASSWORD -> {
-                            { IconAction(Icons.Rounded.AutoAwesome, "Generate", onClick = { generating = true }, tint = Palette.accent, tag = "generate") }
+                            { IconAction(Icons.Rounded.AutoAwesome, stringResource(R.string.edit_generate), onClick = { generating = true }, tint = Palette.accent, tag = "generate") }
                         }
                         TOTP -> {
                             {
-                                IconAction(Icons.Rounded.QrCodeScanner, "Scan the 2FA QR code", onClick = {
+                                IconAction(Icons.Rounded.QrCodeScanner, stringResource(R.string.edit_scan_totp), onClick = {
                                     if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) scanning = true
                                     else camera.launch(Manifest.permission.CAMERA)
                                 }, tint = Palette.accent, tag = "scanTotp")
@@ -323,15 +328,15 @@ fun EditScreen(
                     onValueChange = { custom[index] = field.copy(value = it) },
                     label = field.name,
                     secret = field.protected,
-                    trailing = { IconAction(Icons.Rounded.Close, "Remove ${field.name}", onClick = { custom.removeAt(index) }, tint = Palette.muted) },
+                    trailing = { IconAction(Icons.Rounded.Close, stringResource(R.string.entry_remove_named, field.name), onClick = { custom.removeAt(index) }, tint = Palette.muted) },
                 )
             }
-            QuietButton("Add a field", onClick = { newField = true }, tag = "addField")
+            QuietButton(stringResource(R.string.edit_add_field), onClick = { newField = true }, tag = "addField")
             Column {
-                SectionLabel("Group")
+                SectionLabel(stringResource(R.string.edit_group))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
-                        Pill("General", group == null && pendingGroup == null, {
+                        Pill(stringResource(R.string.entry_general), group == null && pendingGroup == null, {
                             group = null
                             pendingGroup = null
                         }, tag = "pick:none")
@@ -342,8 +347,8 @@ fun EditScreen(
                             pendingGroup = null
                         }, tag = "pick:${option.name}")
                     }
-                    pendingGroup?.let { name -> item { Pill("$name · new", true, {}, tag = "pick:pending") } }
-                    item { Pill("+ New group", false, { newGroup = "" }, tag = "pick:new") }
+                    pendingGroup?.let { name -> item { Pill(stringResource(R.string.edit_pending_group, name), true, {}, tag = "pick:pending") } }
+                    item { Pill(stringResource(R.string.edit_new_group_pill), false, { newGroup = "" }, tag = "pick:new") }
                 }
             }
         }
@@ -356,14 +361,14 @@ fun EditScreen(
                     Modifier.fillMaxWidth().padding(20.dp).veiled().clip(MaterialTheme.shapes.large).background(Palette.surface).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Text("Scan the 2FA QR code", style = MaterialTheme.typography.titleLarge, color = Palette.text)
-                    Text(scanNote ?: "The site shows it when you turn on two-factor sign-in", color = if (scanNote != null) Palette.warning else Palette.muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.edit_scan_totp), style = MaterialTheme.typography.titleLarge, color = Palette.text)
+                    Text(scanNote ?: stringResource(R.string.edit_scan_hint), color = if (scanNote != null) Palette.warning else Palette.muted, style = MaterialTheme.typography.bodyMedium)
                     key(scanAttempt) {
                         QrScanner(
                             onResult = { scanned ->
                                 scope.launch(Dispatchers.Main.immediate) {
                                     if (runCatching { vault.checkTotp(scanned) }.isFailure) {
-                                        scanNote = "That is not a 2FA code. Try the QR code from the site's two-factor settings."
+                                        scanNote = resources.getString(R.string.edit_scan_not_totp)
                                         scanAttempt++
                                         return@launch
                                     }
@@ -373,13 +378,13 @@ fun EditScreen(
                                     val (issuer, account) = otpauthLabel(scanned)
                                     if (title.isBlank() && issuer != null) title = issuer
                                     if (kind == Kind.LOGIN && values[USERNAME].isNullOrBlank() && account != null) values[USERNAME] = account
-                                    onMessage("2FA secret added")
+                                    onMessage(resources.getString(R.string.edit_totp_added))
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium),
                         )
                     }
-                    QuietButton("Cancel", onClick = { scanning = false }, modifier = Modifier.align(Alignment.End))
+                    QuietButton(stringResource(R.string.entry_cancel), onClick = { scanning = false }, modifier = Modifier.align(Alignment.End))
                 }
             }
         }
@@ -391,15 +396,15 @@ fun EditScreen(
                 onDismissRequest = { discarding = false },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text("Discard changes?") },
-                text = { Text(if (id == null) "This entry has not been saved yet." else "Your edits to this entry have not been saved.", color = Palette.muted) },
+                title = { Text(stringResource(R.string.edit_discard_question)) },
+                text = { Text(if (id == null) stringResource(R.string.edit_discard_new) else stringResource(R.string.edit_discard_existing), color = Palette.muted) },
                 confirmButton = {
                     TextButton(onClick = {
                         discarding = false
                         onCancel()
-                    }, modifier = Modifier.testTag("discard")) { Text("Discard", color = Palette.danger) }
+                    }, modifier = Modifier.testTag("discard")) { Text(stringResource(R.string.edit_discard), color = Palette.danger) }
                 },
-                dismissButton = { TextButton(onClick = { discarding = false }) { Text("Keep editing") } },
+                dismissButton = { TextButton(onClick = { discarding = false }) { Text(stringResource(R.string.edit_keep_editing)) } },
             )
         }
     }
@@ -430,15 +435,15 @@ fun EditScreen(
                 onDismissRequest = { cameraBlocked = false },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text("Camera is off for Tessera") },
-                text = { Text("Android no longer asks for it. Open App info → Permissions → Camera and allow it there.", color = Palette.muted) },
+                title = { Text(stringResource(R.string.edit_camera_off)) },
+                text = { Text(stringResource(R.string.edit_camera_off_explanation), color = Palette.muted) },
                 confirmButton = {
                     TextButton(onClick = {
                         cameraBlocked = false
                         Grants(context as FragmentActivity).appInfo()
-                    }) { Text("Open App info") }
+                    }) { Text(stringResource(R.string.edit_open_app_info)) }
                 },
-                dismissButton = { TextButton(onClick = { cameraBlocked = false }) { Text("Not now") } },
+                dismissButton = { TextButton(onClick = { cameraBlocked = false }) { Text(stringResource(R.string.edit_not_now)) } },
             )
         }
     }
@@ -449,12 +454,12 @@ fun EditScreen(
                 onDismissRequest = { newGroup = null },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text("New group") },
+                title = { Text(stringResource(R.string.edit_new_group)) },
                 text = {
                     TesseraTextField(
                         value = name,
                         onValueChange = { newGroup = it },
-                        label = "Name",
+                        label = stringResource(R.string.edit_name),
                         capitalize = true,
                         imeAction = ImeAction.Done,
                         onDone = { if (name.isNotBlank()) createGroup(name) },
@@ -462,9 +467,9 @@ fun EditScreen(
                     )
                 },
                 confirmButton = {
-                    TextButton(onClick = { createGroup(name) }, enabled = name.isNotBlank(), modifier = Modifier.testTag("createGroup")) { Text("Create") }
+                    TextButton(onClick = { createGroup(name) }, enabled = name.isNotBlank(), modifier = Modifier.testTag("createGroup")) { Text(stringResource(R.string.edit_create)) }
                 },
-                dismissButton = { TextButton(onClick = { newGroup = null }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { newGroup = null }) { Text(stringResource(R.string.entry_cancel)) } },
             )
         }
     }
@@ -477,13 +482,13 @@ fun EditScreen(
                 onDismissRequest = { newField = false },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text("New field") },
+                title = { Text(stringResource(R.string.edit_new_field)) },
                 text = {
                     Column {
                         TesseraTextField(
                             value = name,
                             onValueChange = { name = it },
-                            label = "Name",
+                            label = stringResource(R.string.edit_name),
                             capitalize = true,
                             imeAction = ImeAction.Done,
                             onDone = {
@@ -495,11 +500,11 @@ fun EditScreen(
                             tag = "fieldName",
                         )
                         if (custom.any { it.name == name.trim() }) {
-                            Text("This entry already has a field with that name", color = Palette.danger, style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.edit_field_exists), color = Palette.danger, style = MaterialTheme.typography.bodySmall)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = hidden, onCheckedChange = { hidden = it }, colors = CheckboxDefaults.colors(checkedColor = Palette.accent))
-                            Text("Hidden value", color = Palette.text)
+                            Text(stringResource(R.string.edit_hidden_value), color = Palette.text)
                         }
                     }
                 },
@@ -507,9 +512,9 @@ fun EditScreen(
                     TextButton(onClick = {
                         custom += CustomField(name.trim(), "", hidden)
                         newField = false
-                    }, enabled = name.isNotBlank() && custom.none { it.name == name.trim() }) { Text("Add") }
+                    }, enabled = name.isNotBlank() && custom.none { it.name == name.trim() }) { Text(stringResource(R.string.edit_add)) }
                 },
-                dismissButton = { TextButton(onClick = { newField = false }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { newField = false }) { Text(stringResource(R.string.entry_cancel)) } },
             )
         }
     }
@@ -554,7 +559,7 @@ fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
     Ungated {
         ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.veiled(), containerColor = Palette.surface) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Generate a password", style = MaterialTheme.typography.titleLarge, color = Palette.text)
+                Text(stringResource(R.string.generator_title), style = MaterialTheme.typography.titleLarge, color = Palette.text)
                 Text(
                     password,
                     fontFamily = Mono,
@@ -569,12 +574,17 @@ fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
                         .testTag("generated"),
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(Style.STRONG to "Strong", Style.LETTERS to "Letters", Style.SYMBOLS to "Symbols", Style.PIN to "PIN").forEach { (option, name) ->
-                        Pill(name, current == option, { choose(option, lengths[option] ?: if (option == Style.PIN) 6f else 20f) }, tag = "style:$name")
+                    listOf(
+                        Triple(Style.STRONG, "Strong", R.string.generator_strong),
+                        Triple(Style.LETTERS, "Letters", R.string.generator_letters),
+                        Triple(Style.SYMBOLS, "Symbols", R.string.generator_symbols),
+                        Triple(Style.PIN, "PIN", R.string.generator_pin),
+                    ).forEach { (option, name, text) ->
+                        Pill(stringResource(text), current == option, { choose(option, lengths[option] ?: if (option == Style.PIN) 6f else 20f) }, tag = "style:$name")
                     }
                 }
                 if (current != Style.STRONG) {
-                    Text("Length ${length.toInt()}", color = Palette.muted, style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.generator_length, length.toInt()), color = Palette.muted, style = MaterialTheme.typography.labelMedium)
                     Slider(
                         value = length.coerceIn(range),
                         onValueChange = { length = it },
@@ -583,19 +593,19 @@ fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
                         colors = SliderDefaults.colors(thumbColor = Palette.accent, activeTrackColor = Palette.accent, inactiveTrackColor = Palette.outline),
                     )
                 } else {
-                    Text("Easy to type, 20 characters, like Apple's strong passwords", color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.generator_strong_hint), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    QuietButton("Another one", onClick = { nonce++ }, tag = "regenerate")
+                    QuietButton(stringResource(R.string.generator_another), onClick = { nonce++ }, tag = "regenerate")
                     Spacer(Modifier.weight(1f))
-                    QuietButton(if (copied) "Copied" else "Copy", onClick = {
+                    QuietButton(if (copied) stringResource(R.string.generator_copied) else stringResource(R.string.generator_copy), onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                         Clipboard.copy(context, password, sensitive = true)
                         copied = true
                     }, tag = "copyGenerated")
                 }
                 Spacer(Modifier.height(4.dp))
-                PrimaryButton(text = "Use this password", onClick = { onUse(password) }, enabled = password.isNotEmpty(), tag = "usePassword")
+                PrimaryButton(text = stringResource(R.string.generator_use), onClick = { onUse(password) }, enabled = password.isNotEmpty(), tag = "usePassword")
             }
         }
     }
@@ -612,19 +622,19 @@ private fun WebsitesField(text: String?, onChange: (String) -> Unit) {
             TesseraTextField(
                 value = row,
                 onValueChange = { value -> replaced { it[index] = value.replace("\n", "").trimStart() } },
-                label = if (index == 0) "Websites" else "",
+                label = if (index == 0) stringResource(R.string.field_websites) else "",
                 keyboardType = KeyboardType.Uri,
                 tag = "edit:urls:$index",
                 focusRequester = if (index == rows.lastIndex) newest else null,
                 trailing = if (rows.size > 1 || row.isNotEmpty()) {
-                    { IconAction(Icons.Rounded.Close, "Remove website", onClick = { replaced { it.removeAt(index) } }, tint = Palette.muted, tag = "removeWebsite:$index") }
+                    { IconAction(Icons.Rounded.Close, stringResource(R.string.edit_remove_website), onClick = { replaced { it.removeAt(index) } }, tint = Palette.muted, tag = "removeWebsite:$index") }
                 } else {
                     null
                 },
             )
         }
         QuietButton(
-            "Add a website",
+            stringResource(R.string.edit_add_website),
             onClick = {
                 onChange(rows.joinToString("\n") + "\n")
                 added = true
@@ -638,6 +648,14 @@ private fun WebsitesField(text: String?, onChange: (String) -> Unit) {
             added = false
         }
     }
+}
+
+@StringRes
+private fun newTitle(kind: Kind): Int = when (kind) {
+    Kind.LOGIN -> R.string.edit_new_login
+    Kind.NOTE -> R.string.edit_new_note
+    Kind.CARD -> R.string.edit_new_card
+    Kind.SSH -> R.string.edit_new_ssh
 }
 
 private fun otpauthLabel(text: String): Pair<String?, String?> {

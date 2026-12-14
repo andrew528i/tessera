@@ -13,8 +13,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.TesseraTextField
@@ -26,7 +29,9 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun RecoveryDialog(onDone: () -> Unit, onMessage: (String) -> Unit) {
-    val vault = TesseraApplication.of(LocalContext.current).vault
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val vault = TesseraApplication.of(context).vault
     val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -36,14 +41,14 @@ fun RecoveryDialog(onDone: () -> Unit, onMessage: (String) -> Unit) {
             onDismissRequest = { if (!busy) onDone() },
             modifier = Modifier.veiled(),
             containerColor = Palette.surface,
-            title = { Text("Recover changes", color = Palette.text) },
+            title = { Text(stringResource(R.string.recovery_title), color = Palette.text) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        "The master password was changed on two devices at the same moment. Some changes on this phone were saved under the other password. Enter it once to bring them back.",
+                        stringResource(R.string.recovery_text),
                         color = Palette.muted,
                     )
-                    TesseraTextField(password, { password = it }, "The other master password", secret = true, tag = "recoveryPassword")
+                    TesseraTextField(password, { password = it }, stringResource(R.string.recovery_password), secret = true, tag = "recoveryPassword")
                     error?.let { Text(it, color = Palette.danger) }
                 }
             },
@@ -56,17 +61,17 @@ fun RecoveryDialog(onDone: () -> Unit, onMessage: (String) -> Unit) {
                         scope.launch(Dispatchers.Main.immediate) {
                             runCatching { vault.recover(password) }
                                 .onSuccess {
-                                    onMessage("Recovered $it ${if (it == 1) "entry" else "entries"}")
+                                    onMessage(resources.getQuantityString(R.plurals.recovery_recovered, it, it))
                                     onDone()
                                 }
-                                .onFailure { error = describe(it) }
+                                .onFailure { error = describe(context, it) }
                             busy = false
                         }
                     },
                     modifier = Modifier.testTag("recover"),
-                ) { Text("Recover", color = Palette.accent) }
+                ) { Text(stringResource(R.string.recovery_recover), color = Palette.accent) }
             },
-            dismissButton = { TextButton(onClick = onDone, enabled = !busy) { Text("Later", color = Palette.muted) } },
+            dismissButton = { TextButton(onClick = onDone, enabled = !busy) { Text(stringResource(R.string.recovery_later), color = Palette.muted) } },
         )
     }
 }

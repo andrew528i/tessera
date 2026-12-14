@@ -25,6 +25,7 @@ import androidx.credentials.provider.CreateEntry
 import androidx.credentials.provider.CredentialProviderService
 import androidx.credentials.provider.PasswordCredentialEntry
 import androidx.credentials.provider.ProviderClearCredentialStateRequest
+import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.data.Stage
@@ -47,7 +48,7 @@ class TesseraCredentialService : CredentialProviderService() {
         when {
             !supported || vault.stage.value == Stage.Unpaired -> callback.onResult(BeginGetCredentialResponse())
             vault.stage.value != Stage.Unlocked -> callback.onResult(
-                BeginGetCredentialResponse(authenticationActions = listOf(AuthenticationAction(UNLOCK, CredentialActivity.unlocking(this)))),
+                BeginGetCredentialResponse(authenticationActions = listOf(AuthenticationAction(getString(R.string.credentials_unlock), CredentialActivity.unlocking(this)))),
             )
             else -> scope.launch {
                 runCatching { credentials(this@TesseraCredentialService, request) }
@@ -88,7 +89,6 @@ class TesseraCredentialService : CredentialProviderService() {
     }
 
     companion object {
-        private const val UNLOCK = "Unlock Tessera"
         private const val ACCOUNT = "Tessera"
         private const val MAX_ENTRIES = 8
 

@@ -31,14 +31,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.data.Search
+import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.MainActivity
 import dev.panzer.tessera.ui.SheetActivity
@@ -93,11 +96,11 @@ class QuickActivity : SheetActivity() {
         var query by remember { mutableStateOf("") }
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
-        val found = Search.filter(entries.filter { quickFields(it.kind).isNotEmpty() || it.hasTotp }, query, GroupFilter.All)
+        val found = Search.filter(entries.filter { quickFields(it.kind).isNotEmpty() || it.hasTotp }, query, GroupFilter.All, label = { Tags.label(this, it) })
         TesseraTextField(
             query,
             { query = it },
-            "Search",
+            stringResource(R.string.quick_search),
             modifier = Modifier.padding(horizontal = 20.dp),
             imeAction = ImeAction.Search,
             onDone = {
@@ -111,7 +114,7 @@ class QuickActivity : SheetActivity() {
         )
         if (found.isEmpty()) {
             Text(
-                if (entries.isEmpty()) "Nothing in the vault yet" else "Nothing matches",
+                if (entries.isEmpty()) stringResource(R.string.quick_empty_vault) else stringResource(R.string.quick_no_matches),
                 color = Palette.muted,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp).testTag("quickEmpty"),
@@ -135,7 +138,7 @@ class QuickActivity : SheetActivity() {
         var code by remember(id) { mutableStateOf<Code?>(null) }
         LaunchedEffect(id) {
             runCatching { vault.item(id) }.onSuccess { item = it }.onFailure {
-                copied = describe(it)
+                copied = describe(this@QuickActivity, it)
                 chosen = null
             }
         }
@@ -151,18 +154,18 @@ class QuickActivity : SheetActivity() {
             view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
             Clipboard.copy(this, value, sensitive)
             vault.markUsed(id)
-            copied = "$label copied"
+            copied = getString(R.string.copied, label)
         }
 
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, "Back", {
+            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.quick_back), {
                 copied = null
                 chosen = null
             }, tag = "quickBack")
             Avatar(details.entry.title, size = 38.dp, websites = details.entry.urls)
             Spacer(Modifier.width(12.dp))
             Text(details.entry.title, style = MaterialTheme.typography.titleLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            IconAction(Icons.AutoMirrored.Rounded.OpenInNew, "Open in Tessera", {
+            IconAction(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.quick_open), {
                 startActivity(Intent(this@QuickActivity, MainActivity::class.java).putExtra(MainActivity.OPEN_ITEM, id))
                 finish()
             }, tint = Palette.accent, tag = "quickOpen")
@@ -172,15 +175,17 @@ class QuickActivity : SheetActivity() {
             quickFields(details.entry.kind, details.entry.tags).forEach { spec ->
                 val value = values[spec.name]
                 if (!value.isNullOrEmpty()) {
-                    QuickRow(spec.label, if (spec.secret) "•".repeat(10) else value, spec.monospace, "quickCopy:${spec.name}") {
-                        copy(spec.label, value, spec.secret)
+                    val label = stringResource(spec.label)
+                    QuickRow(label, if (spec.secret) "•".repeat(10) else value, spec.monospace, "quickCopy:${spec.name}") {
+                        copy(label, value, spec.secret)
                     }
                 }
             }
             code?.let { current ->
-                QuickRow("One-time code", spacedCode(current.code), true, "quickCode", trailing = {
+                val label = stringResource(R.string.quick_one_time_code)
+                QuickRow(label, spacedCode(current.code), true, "quickCode", trailing = {
                     Countdown(current.remaining.toLong(), current.period.toLong())
-                }) { copy("One-time code", current.code, true) }
+                }) { copy(label, current.code, true) }
             }
         }
     }
@@ -200,7 +205,7 @@ class QuickActivity : SheetActivity() {
                 )
             }
             trailing?.invoke()
-            IconAction(Icons.Rounded.ContentCopy, "Copy $label", onCopy, tint = Palette.accent, tag = tag)
+            IconAction(Icons.Rounded.ContentCopy, stringResource(R.string.quick_copy, label), onCopy, tint = Palette.accent, tag = tag)
         }
     }
 

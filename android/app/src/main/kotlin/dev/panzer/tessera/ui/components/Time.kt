@@ -1,5 +1,9 @@
 package dev.panzer.tessera.ui.components
 
+import android.content.Context
+import android.icu.text.DisplayContext
+import android.icu.text.RelativeDateTimeFormatter
+import android.icu.util.ULocale
 import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -7,13 +11,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import dev.panzer.tessera.R
 import kotlinx.coroutines.delay
 
 private const val TICK_MILLIS = 30_000L
 
-fun ago(millis: Long, now: Long): String =
-    if (now - millis < DateUtils.MINUTE_IN_MILLIS) "just now"
-    else DateUtils.getRelativeTimeSpanString(millis, now, DateUtils.MINUTE_IN_MILLIS).toString()
+fun ago(context: Context, millis: Long, now: Long): String {
+    val elapsed = now - millis
+    if (elapsed < DateUtils.MINUTE_IN_MILLIS) return context.getString(R.string.just_now)
+    if (elapsed >= DateUtils.WEEK_IN_MILLIS) return DateUtils.getRelativeTimeSpanString(millis, now, DateUtils.MINUTE_IN_MILLIS).toString()
+    val (amount, unit) = when {
+        elapsed < DateUtils.HOUR_IN_MILLIS -> elapsed / DateUtils.MINUTE_IN_MILLIS to RelativeDateTimeFormatter.RelativeUnit.MINUTES
+        elapsed < DateUtils.DAY_IN_MILLIS -> elapsed / DateUtils.HOUR_IN_MILLIS to RelativeDateTimeFormatter.RelativeUnit.HOURS
+        else -> elapsed / DateUtils.DAY_IN_MILLIS to RelativeDateTimeFormatter.RelativeUnit.DAYS
+    }
+    val formatter = RelativeDateTimeFormatter.getInstance(
+        ULocale.forLocale(context.resources.configuration.locales[0]),
+        null,
+        RelativeDateTimeFormatter.Style.LONG,
+        DisplayContext.CAPITALIZATION_FOR_MIDDLE_OF_SENTENCE,
+    )
+    return formatter.format(amount.toDouble(), RelativeDateTimeFormatter.Direction.LAST, unit)
+}
 
 @Composable
 fun rememberNow(): Long {

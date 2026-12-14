@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_back">戻る</string>
+    <string name="settings_title">設定</string>
+    <string name="settings_cancel">キャンセル</string>
+    <string name="settings_close">閉じる</string>
+    <string name="settings_save">保存</string>
+    <string name="settings_delete">削除</string>
+    <string name="settings_delete_forever">完全に削除</string>
+
+    <string name="settings_sync_section">同期</string>
+    <string name="settings_sync_now">今すぐ同期</string>
+    <string name="settings_syncing">同期中…</string>
+    <string name="settings_last_synced">最終同期：%1$s</string>
+    <string name="settings_sync_hint">自宅のネットワークで他のデバイスと同期します</string>
+    <plurals name="settings_synced_with">
+        <item quantity="other">%1$d 台のデバイスと同期：受信 %2$d 件、送信 %3$d 件</item>
+    </plurals>
+    <string name="settings_devices">デバイス</string>
+    <string name="settings_devices_subtitle">パソコンやスマートフォンの追加、名前の変更、削除</string>
+    <string name="settings_background_sync">バックグラウンド同期</string>
+    <string name="settings_background_sync_subtitle">Tessera がロック中でも、自宅で暗号化された変更をダウンロードします</string>
+
+    <string name="settings_autofill_section">自動入力</string>
+    <string name="settings_autofill_on">Tessera がパスワードを入力します</string>
+    <string name="settings_autofill_off">Tessera で自動入力</string>
+    <string name="settings_autofill_on_subtitle">アプリとブラウザで使えます。Vanadium では [設定] → [自動入力サービス] → [別のサービスを使用して自動入力] もオンにしてください。</string>
+    <string name="settings_autofill_off_subtitle">タップして Tessera を自動入力サービスに選択</string>
+    <string name="settings_setup">権限と設定</string>
+    <string name="settings_setup_subtitle">このスマートフォンで Tessera が使えるものをまとめて管理</string>
+
+    <string name="settings_sms_section">SMS のコード</string>
+    <string name="settings_sms_codes">SMS のコードを候補に表示</string>
+    <string name="settings_sms_codes_subtitle">メッセージ受信から 5 分間キーボードの上に表示します。Tessera がロック中でも表示されます</string>
+    <string name="settings_sms_notification">通知からコピー</string>
+    <string name="settings_sms_notification_subtitle">自動入力が届かないコード欄があるアプリ向けです。コード自体は表示されません。</string>
+    <string name="settings_sms_relay">自宅のパソコンに送信</string>
+    <string name="settings_sms_relay_subtitle">同期と同じ暗号化された接続で送信します。パソコンは 5 分後にコードを消去します。</string>
+
+    <string name="settings_security_section">セキュリティ</string>
+    <string name="settings_fingerprint">指紋でロック解除</string>
+    <string name="settings_fingerprint_missing">このスマートフォンには指紋が登録されていません。タップして Android の設定で追加してください。</string>
+    <string name="settings_fingerprint_subtitle">鍵はスマートフォンのセキュリティチップに保存されます</string>
+    <string name="settings_fingerprint_turn_on">指紋でのロック解除をオンにする</string>
+    <string name="settings_block_screenshots">スクリーンショットをブロック</string>
+    <string name="settings_block_screenshots_subtitle">スクリーンショットと最近使ったアプリで Tessera を非表示にします</string>
+    <string name="settings_auto_lock">自動ロック</string>
+    <string name="settings_auto_lock_subtitle_fingerprint">Tessera を離れたときやログインを入力したあとにロックし、画面がオフになるとすぐにロックします。戻るときは必ず指紋が必要です。</string>
+    <string name="settings_auto_lock_subtitle_password">Tessera を離れたときやログインを入力したあとにロックし、画面がオフになるとすぐにロックします。戻るときは必ずマスターパスワードが必要です。</string>
+    <string name="settings_auto_lock_value">%1$d 分</string>
+    <string name="settings_auto_lock_after">自動ロックまでの時間</string>
+    <plurals name="settings_auto_lock_choice">
+        <item quantity="other">%1$d 分</item>
+    </plurals>
+    <string name="settings_change_password">マスターパスワードを変更</string>
+    <string name="settings_change_password_subtitle">すべてのデバイスで変更されます</string>
+    <string name="settings_lock_now">今すぐロック</string>
+
+    <string name="settings_appearance_section">表示</string>
+    <string name="settings_website_icons">ウェブサイトのアイコン</string>
+    <string name="settings_website_icons_subtitle">第三者を介さず各サイトから直接ダウンロードし、スマートフォンに保存します</string>
+
+    <string name="settings_organize_section">整理</string>
+    <string name="settings_groups">グループ</string>
+    <plurals name="settings_groups_count">
+        <item quantity="other">%1$d 個のグループ</item>
+    </plurals>
+    <string name="settings_generated">生成したパスワード</string>
+    <string name="settings_generated_empty">登録フォーム用に作成したパスワード。ログインとして保存できます</string>
+    <plurals name="settings_generated_unsaved">
+        <item quantity="other">ログインとして未保存のパスワード：%1$d 件</item>
+    </plurals>
+    <string name="settings_trash">ゴミ箱</string>
+    <string name="settings_trash_kept">項目は 30 日間保管されます</string>
+    <string name="settings_trash_empty_kept">空です。項目は 30 日間保管されます</string>
+    <plurals name="settings_trash_count">
+        <item quantity="other">%1$d 件（それぞれ 30 日間保管）</item>
+    </plurals>
+
+    <string name="settings_password_changed">マスターパスワードを変更しました。下で指紋でのロック解除をもう一度オンにしてください。</string>
+    <string name="settings_current_password">現在のパスワード</string>
+    <string name="settings_new_password">新しいパスワード</string>
+    <string name="settings_password_short">8 文字以上</string>
+    <string name="settings_repeat_password">もう一度入力</string>
+    <string name="settings_passwords_differ">2 つのパスワードが一致しません</string>
+    <string name="settings_password_spreads">他のデバイスでは次回の同期時に切り替わります。</string>
+    <string name="settings_changing">変更中…</string>
+    <string name="settings_change">変更</string>
+
+    <string name="settings_groups_hint">グループの使用は任意です。グループのない項目は「一般」に入ります。</string>
+    <plurals name="settings_group_items">
+        <item quantity="other">%1$d 件</item>
+    </plurals>
+    <string name="settings_rename">名前を変更</string>
+    <string name="settings_new_group_button">+ 新しいグループ</string>
+    <string name="settings_group_created">%1$s を作成しました</string>
+    <string name="settings_group_renamed">%1$s に名前を変更しました</string>
+    <string name="settings_new_group">新しいグループ</string>
+    <string name="settings_rename_group">グループ名を変更</string>
+    <string name="settings_group_name">名前</string>
+    <string name="settings_delete_group">%1$s を削除しますか？</string>
+    <string name="settings_delete_group_text">グループ内の項目は、グループなしで残ります。</string>
+    <string name="settings_group_deleted">%1$s を削除しました。グループ内の項目は「一般」に移動しました。</string>
+
+    <string name="settings_trash_is_empty">ゴミ箱は空です</string>
+    <string name="settings_empty_trash">ゴミ箱を空にする</string>
+    <string name="settings_trash_gone_today">削除：%1$s · 今日完全に削除</string>
+    <plurals name="settings_trash_gone_in">
+        <item quantity="other">削除：%1$s · %2$d 日後に完全に削除</item>
+    </plurals>
+    <string name="settings_restore">復元</string>
+    <string name="settings_restored">%1$s を復元しました</string>
+    <string name="settings_empty_trash_title">ゴミ箱を空にしますか？</string>
+    <plurals name="settings_empty_trash_text">
+        <item quantity="other">%1$d 件の項目がすべてのデバイスから削除され、元に戻せなくなります。</item>
+    </plurals>
+    <string name="settings_trash_emptied">ゴミ箱を空にしました</string>
+    <string name="settings_purge_title">%1$s を完全に削除しますか？</string>
+    <string name="settings_purge_text">すべてのデバイスから削除され、元に戻せなくなります。</string>
+    <string name="settings_purged">%1$s を削除しました</string>
+
+    <string name="backup_unreadable">ファイルを読み込めませんでした</string>
+    <string name="backup_not_a_backup">%1$s は Tessera のバックアップではありません</string>
+    <plurals name="backup_import_added">
+        <item quantity="other">%1$d 件を追加</item>
+    </plurals>
+    <string name="backup_import_updated">%1$d 件を更新</string>
+    <string name="backup_import_already_here">%1$d 件は登録済み</string>
+    <string name="backup_import_nothing_new">バックアップに新しい項目はありません</string>
+    <string name="backup_import_separator">、</string>
+    <string name="backup_unwritable">ファイルに書き込めませんでした</string>
+    <string name="backup_saved">バックアップを保存しました。現在のマスターパスワードで開けます。</string>
+    <string name="backup_section">バックアップ</string>
+    <string name="backup_export_row">暗号化バックアップをエクスポート</string>
+    <string name="backup_export_row_subtitle">すべての項目、グループ、ファイル、以前のバージョンを 1 つのファイルにまとめ、マスターパスワードで保護します</string>
+    <string name="backup_import_row">バックアップをインポート</string>
+    <string name="backup_import_row_subtitle">バックアップファイルの項目をこの保管庫に追加します</string>
+    <string name="backup_phone_section">このスマートフォン</string>
+    <string name="backup_reset">Tessera をリセット</string>
+    <string name="backup_reset_subtitle">このスマートフォンを保管庫から外し、Tessera のデータを消去します。他のアプリやファイルはそのまま残ります</string>
+    <string name="backup_export_title">バックアップをエクスポート</string>
+    <string name="backup_export_text">バックアップにはこの保管庫のすべてが含まれ、ここで入力するマスターパスワードで開けます。自分だけがアクセスできる場所に保管してください。</string>
+    <string name="backup_export">エクスポート</string>
+    <string name="backup_encrypting">暗号化中…</string>
+    <string name="backup_import_text">%1$s（%2$s 作成）。項目はこの保管庫に追加され、他のデバイスにも反映されます。ここにあるものは削除されず、より新しい変更はそのまま残ります。</string>
+    <string name="backup_import">インポート</string>
+    <string name="backup_importing">インポート中…</string>
+    <string name="backup_import_password">バックアップのマスターパスワード</string>
+    <string name="backup_master_password">マスターパスワード</string>
+    <string name="backup_cancel">キャンセル</string>
+    <string name="backup_reset_title">Tessera をリセットしますか？</string>
+    <string name="backup_reset_alone">この保管庫のデバイスはこのスマートフォンだけです。先にバックアップをエクスポートしないと、パスワードは完全に失われます。消去されるのは Tessera のデータだけで、スマートフォンの他のデータには影響しません。</string>
+    <string name="backup_reset_export_first">先にバックアップをエクスポート</string>
+    <string name="backup_reset_others">このスマートフォンの Tessera は保管庫から外れ、データを消去します。パスワードは他のデバイスに残り、スマートフォンの他のデータには影響しません。あとでこのスマートフォンを再び追加することもできます。</string>
+    <string name="backup_resetting">リセット中…</string>
+
+    <string name="devices_back">戻る</string>
+    <string name="devices_title">デバイス</string>
+    <string name="devices_intro">各デバイスが暗号化された完全なコピーを持ち、互いに同期します。他のデバイスがすべて失われても、どのデバイスからでも新しいデバイスを追加できます。</string>
+    <string name="devices_add">デバイスを追加</string>
+    <string name="devices_in_vault">この保管庫のデバイス</string>
+    <string name="devices_in_vault_count">この保管庫のデバイス · %1$d</string>
+    <string name="devices_load_failed">デバイスを読み込めませんでした：%1$s</string>
+    <string name="devices_removed">%1$s を削除しました</string>
+    <string name="devices_renamed">%1$s に名前を変更しました</string>
+    <string name="devices_remove_title">%1$s を削除しますか？</string>
+    <string name="devices_remove_text">このデバイスとは今後同期されません。再び使うには、そのデバイスで Tessera をリセットし、新しいデバイスとして追加してください。</string>
+    <string name="devices_name">名前</string>
+    <string name="devices_remove">削除</string>
+    <string name="devices_save">保存</string>
+    <string name="devices_remove_more">削除…</string>
+    <string name="devices_cancel">キャンセル</string>
+    <string name="devices_this_phone">このスマートフォン</string>
+    <string name="devices_online">オンライン</string>
+    <string name="devices_synced">最終同期：%1$s</string>
+    <string name="devices_never_synced">このスマートフォンとはまだ同期していません</string>
+    <string name="devices_same_wifi">新しいデバイスと同じ Wi-Fi に接続してください</string>
+    <string name="devices_joined">%1$s が保管庫に参加し、同期を開始しました。</string>
+    <string name="devices_invite_intro">新しいデバイスはこのスマートフォンと同じ Wi-Fi に接続している必要があります。他のデバイスの電源がオフでも、ここからすべてのデータを受け取れます。</string>
+    <string name="devices_new_name">新しいデバイスの名前（省略可）</string>
+    <string name="devices_invite_expired">前回のコードは期限切れです。相手のデバイスの準備ができたら、新しいコードを表示してください。</string>
+    <string name="devices_show_code">コードを表示</string>
+    <string name="devices_show_new_code">新しいコードを表示</string>
+    <string name="devices_pairing_code">ペアリングコード</string>
+    <string name="devices_invite_scan">もう一方のスマートフォンの Tessera でスキャンしてください。パソコンの場合は、この画面で Tessera を開いたまま次のコマンドを実行してください：</string>
+    <string name="devices_invite_left">1 回のみ有効 · 残り %1$d:%2$02d</string>
+    <string name="devices_copy_command">コマンドをコピー</string>
+    <string name="devices_command">コマンド</string>
+
+    <string name="generated_back">戻る</string>
+    <string name="generated_title">生成したパスワード</string>
+    <string name="generated_intro">このスマートフォンや他のデバイスで Tessera が作成したパスワードです。保管庫と一緒に暗号化して同期され、6 か月間、またはログインに使われるまで保持されます。</string>
+    <string name="generated_empty">まだありません。サービスに登録するときに、キーボードの上の「強力なパスワード」をタップしてください。</string>
+    <string name="generated_copied">パスワードをコピーしました</string>
+    <string name="generated_deleted">%1$s のパスワードを削除しました</string>
+    <string name="generated_made_on_computer">パソコンで作成</string>
+    <string name="generated_unknown_app">不明なアプリ</string>
+    <string name="generated_delete">削除</string>
+    <string name="generated_hide">非表示</string>
+    <string name="generated_show">表示</string>
+    <string name="generated_copy">コピー</string>
+    <string name="generated_save_as_login">ログインとして保存</string>
+
+    <string name="recovery_title">変更を復元</string>
+    <string name="recovery_text">2 台のデバイスで同時にマスターパスワードが変更されました。このスマートフォンの一部の変更は、もう一方のパスワードで保存されています。そのパスワードを一度入力すると、変更を復元できます。</string>
+    <string name="recovery_password">もう一方のマスターパスワード</string>
+    <plurals name="recovery_recovered">
+        <item quantity="other">%1$d 件の項目を復元しました</item>
+    </plurals>
+    <string name="recovery_recover">復元</string>
+    <string name="recovery_later">後で</string>
+</resources>

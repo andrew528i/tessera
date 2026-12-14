@@ -1,0 +1,26 @@
+Tessera to menedżer haseł, który trzyma Twój sejf na Twoich własnych urządzeniach i synchronizuje je bezpośrednio. Nie potrzebujesz konta ani chmury, a Twoje hasła zostają u Ciebie.
+
+<b>Twoje urządzenia są sejfem</b>
+Każdy dodany telefon i komputer przechowuje pełną zaszyfrowaną kopię i synchronizuje się z pozostałymi przez Twoją własną sieć. Każde z nich może dołączyć nowe urządzenie kodem QR, nawet jeśli wszystkich pozostałych już nie ma.
+
+<b>Postkwantowy od podstaw</b>
+Urządzenia łączą się przez TLS 1.3 z wymianą kluczy ML-KEM-1024 i tożsamościami ML-DSA-87, a sam sejf jest zabezpieczony za pomocą Argon2id i AES-256. Hasło główne nigdy nie opuszcza urządzenia.
+
+<b>Autouzupełnianie zrobi to za Ciebie</b>
+• Dane logowania podpowiadane tuż pod polem lub nad klawiaturą, w aplikacjach oraz w Chrome, Vanadium i innych przeglądarkach
+• Silne hasło w każdym formularzu rejestracji, zapisywane od razu, żeby nigdy nie zginęło w połowie
+• Jedno dotknięcie, by zapisać nowe i zmienione dane logowania oraz hasła Wi-Fi wpisane w Ustawieniach
+• Klucze dostępu i hasła do aplikacji przez Credential Manager w systemie Android 14 i nowszych
+• Kody weryfikacji dwuetapowej z odliczaniem na żywo
+
+<b>Wszystko w jednym miejscu</b>
+Dane logowania, bezpieczne notatki, karty, klucze SSH i pliki, z wyraźnymi ikonami pobieranymi prosto ze stron. Tagi takie jak 2FA, Klucz dostępu i Wi-Fi dodają się same, a szybki filtr znajduje wszystko w kilku dotknięciach. Kafelek w Szybkich ustawieniach i widżet na ekranie głównym przeszukują sejf bez otwierania aplikacji.
+
+<b>Nic nie ginie</b>
+Zmiany wprowadzone jednocześnie na różnych urządzeniach są scalane pole po polu, starsze wersje zostają w historii każdego wpisu, usunięte wpisy czekają 30 dni w koszu, a zaszyfrowana kopia zapasowa przywraca wszystko na nowym telefonie.
+
+<b>Prywatność domyślnie</b>
+Bez reklam, analityki i śledzenia. Odblokowanie odciskiem palca, automatyczna blokada, blokada zrzutów ekranu i rozmyty podgląd na liście ostatnich aplikacji.
+
+<b>Na komputerze</b>
+Tessera działa też w systemie Linux, z wierszem poleceń, interfejsem terminalowym, ssh-agent i nakładką na pulpit dla KDE Plasma. Kod jest otwarty: github.com/andrew528i/tessera

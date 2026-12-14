@@ -38,13 +38,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AUTO_LOCK_CHOICES
 import dev.panzer.tessera.data.AppSettings
@@ -72,7 +77,7 @@ import uniffi.tessera.GroupInfo
 @Composable
 private fun Header(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconAction(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack, tag = "back")
+        IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back), onBack, tag = "back")
         Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text)
     }
 }
@@ -121,38 +126,38 @@ fun SettingsScreen(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 32.dp),
     ) {
-        Header("Settings", onBack)
+        Header(stringResource(R.string.settings_title), onBack)
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Column {
-                SectionLabel("Sync")
+                SectionLabel(stringResource(R.string.settings_sync_section))
                 Panel {
                     Column {
                         SettingRow(
-                            title = "Sync now",
+                            title = stringResource(R.string.settings_sync_now),
                             subtitle = listOfNotNull(
                                 when {
-                                    sync.running -> "Syncing…"
+                                    sync.running -> stringResource(R.string.settings_syncing)
                                     sync.error != null -> sync.error
                                     else -> null
                                 },
-                                if (sync.last > 0) "Last synced " + ago(sync.last, now) else if (sync.error == null && !sync.running) "Syncs with your other devices on the home network" else null,
+                                if (sync.last > 0) stringResource(R.string.settings_last_synced, ago(activity, sync.last, now)) else if (sync.error == null && !sync.running) stringResource(R.string.settings_sync_hint) else null,
                             ).joinToString(". "),
                             onClick = {
                                 if (sync.running) return@SettingRow
                                 scope.launch(Dispatchers.Main.immediate) {
                                     runCatching { vault.syncNow(manual = true) }
-                                        .onSuccess { onMessage("Synced with ${it.peers} ${if (it.peers == 1u) "device" else "devices"}: ${it.received} received, ${it.sent} sent") }
-                                        .onFailure { onMessage(describe(it)) }
+                                        .onSuccess { onMessage(activity.resources.getQuantityString(R.plurals.settings_synced_with, it.peers.toInt(), it.peers.toInt(), it.received.toInt(), it.sent.toInt())) }
+                                        .onFailure { onMessage(describe(activity, it)) }
                                 }
                             },
                             tag = "syncNow",
                         )
                         Divider()
-                        SettingRow("Devices", "Add a computer or a phone, rename or remove one", onClick = onDevices, tag = "devices")
+                        SettingRow(stringResource(R.string.settings_devices), stringResource(R.string.settings_devices_subtitle), onClick = onDevices, tag = "devices")
                         Divider()
                         SettingRow(
-                            title = "Background sync",
-                            subtitle = "Downloads encrypted changes at home, even while Tessera is locked",
+                            title = stringResource(R.string.settings_background_sync),
+                            subtitle = stringResource(R.string.settings_background_sync_subtitle),
                             onClick = null,
                             trailing = {
                                 Toggle(settings.backgroundSync, { scope.launch(Dispatchers.Main.immediate) { app.settings.setBackgroundSync(it) } }, tag = "backgroundSyncToggle")
@@ -163,18 +168,18 @@ fun SettingsScreen(
             }
             val grants = rememberGrants(activity)
             Column {
-                SectionLabel("Autofill")
+                SectionLabel(stringResource(R.string.settings_autofill_section))
                 Panel {
                     Column {
                         SettingRow(
-                            title = if (grants.autofill) "Tessera fills passwords" else "Use Tessera for autofill",
-                            subtitle = if (grants.autofill) "In apps and in the browser. In Vanadium also turn on Settings → Autofill services → Autofill using another service."
-                            else "Tap to choose Tessera as the autofill service",
+                            title = if (grants.autofill) stringResource(R.string.settings_autofill_on) else stringResource(R.string.settings_autofill_off),
+                            subtitle = if (grants.autofill) stringResource(R.string.settings_autofill_on_subtitle)
+                            else stringResource(R.string.settings_autofill_off_subtitle),
                             onClick = grants::chooseAutofill,
                             tag = "autofill",
                         )
                         Divider()
-                        SettingRow("Permissions and setup", "Everything Tessera may use on this phone, in one place", onClick = onSetup, tag = "openSetup")
+                        SettingRow(stringResource(R.string.settings_setup), stringResource(R.string.settings_setup_subtitle), onClick = onSetup, tag = "openSetup")
                     }
                 }
             }
@@ -186,14 +191,14 @@ fun SettingsScreen(
                     scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsNotification(true) }
                 }
                 Column {
-                    SectionLabel("Codes from SMS")
+                    SectionLabel(stringResource(R.string.settings_sms_section))
                     Panel {
                         Column {
                             SettingRow(
-                                title = "Suggest codes from SMS",
+                                title = stringResource(R.string.settings_sms_codes),
                                 subtitle = when {
-                                    sms.blocked && !grants.sms -> BLOCKED_HELP
-                                    else -> "Above the keyboard for 5 minutes after the message arrives, also while Tessera is locked"
+                                    sms.blocked && !grants.sms -> stringResource(R.string.setup_blocked_help)
+                                    else -> stringResource(R.string.settings_sms_codes_subtitle)
                                 },
                                 onClick = if (sms.blocked && !grants.sms) grants::appInfo else null,
                                 trailing = {
@@ -207,10 +212,10 @@ fun SettingsScreen(
                             )
                             Divider()
                             SettingRow(
-                                title = "Copy from a notification",
+                                title = stringResource(R.string.settings_sms_notification),
                                 subtitle = when {
-                                    notifications.blocked && !grants.notifications -> BLOCKED_HELP
-                                    else -> "For apps whose code field autofill cannot reach. The code itself is not shown."
+                                    notifications.blocked && !grants.notifications -> stringResource(R.string.setup_blocked_help)
+                                    else -> stringResource(R.string.settings_sms_notification_subtitle)
                                 },
                                 onClick = if (notifications.blocked && !grants.notifications) grants::appInfo else null,
                                 trailing = {
@@ -224,8 +229,8 @@ fun SettingsScreen(
                             )
                             Divider()
                             SettingRow(
-                                title = "Send to the computer at home",
-                                subtitle = "Over the same encrypted link as sync. Computers forget codes after 5 minutes.",
+                                title = stringResource(R.string.settings_sms_relay),
+                                subtitle = stringResource(R.string.settings_sms_relay_subtitle),
                                 onClick = null,
                                 trailing = {
                                     Toggle(settings.smsRelay, { scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsRelay(it) } }, tag = "smsRelayToggle")
@@ -236,13 +241,13 @@ fun SettingsScreen(
                 }
             }
             Column {
-                SectionLabel("Security")
+                SectionLabel(stringResource(R.string.settings_security_section))
                 Panel {
                     Column {
                         if (!biometric.available) {
                             SettingRow(
-                                title = "Unlock with fingerprint",
-                                subtitle = "No fingerprint is set up on this phone. Tap to add one in Android settings.",
+                                title = stringResource(R.string.settings_fingerprint),
+                                subtitle = stringResource(R.string.settings_fingerprint_missing),
                                 onClick = {
                                     app.expectingReturn = true
                                     activity.startActivity(Intent(android.provider.Settings.ACTION_BIOMETRIC_ENROLL))
@@ -250,19 +255,19 @@ fun SettingsScreen(
                                 tag = "enrollFingerprint",
                             )
                         } else SettingRow(
-                            title = "Unlock with fingerprint",
-                            subtitle = "The key lives in the phone's secure chip",
+                            title = stringResource(R.string.settings_fingerprint),
+                            subtitle = stringResource(R.string.settings_fingerprint_subtitle),
                             onClick = null,
                             trailing = {
                                 Toggle(settings.biometric && biometric.enrolled, { enabled ->
                                     scope.launch(Dispatchers.Main.immediate) {
                                         if (enabled) {
                                             runCatching {
-                                                val outcome = biometric.authenticate(activity, biometric.encrypter(), "Turn on fingerprint unlock")
+                                                val outcome = biometric.authenticate(activity, biometric.encrypter(), activity.getString(R.string.settings_fingerprint_turn_on))
                                                 if (outcome !is Biometric.Outcome.Passed) return@launch
                                                 biometric.store(outcome.cipher, vault.keySecret())
                                                 app.settings.setBiometric(true)
-                                            }.onFailure { onMessage(describe(it)) }
+                                            }.onFailure { onMessage(describe(activity, it)) }
                                         } else {
                                             biometric.disable()
                                             app.settings.setBiometric(false)
@@ -273,33 +278,33 @@ fun SettingsScreen(
                         )
                         Divider()
                         SettingRow(
-                            title = "Block screenshots",
-                            subtitle = "Hides Tessera in screenshots and recent apps",
+                            title = stringResource(R.string.settings_block_screenshots),
+                            subtitle = stringResource(R.string.settings_block_screenshots_subtitle),
                             onClick = null,
                             trailing = { Toggle(settings.secureScreen, { scope.launch(Dispatchers.Main.immediate) { app.settings.setSecureScreen(it) } }, tag = "secureToggle") },
                         )
                         Divider()
                         SettingRow(
-                            title = "Auto-lock",
-                            subtitle = "After you leave Tessera or fill a login, and at once when the screen turns off. Coming back always asks for your " +
-                                if (settings.biometric && biometric.enrolled) "fingerprint." else "master password.",
+                            title = stringResource(R.string.settings_auto_lock),
+                            subtitle = if (settings.biometric && biometric.enrolled) stringResource(R.string.settings_auto_lock_subtitle_fingerprint)
+                            else stringResource(R.string.settings_auto_lock_subtitle_password),
                             onClick = { pickingLock = true },
-                            trailing = { Text("${settings.autoLockMinutes} min", color = Palette.accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 12.dp)) },
+                            trailing = { Text(stringResource(R.string.settings_auto_lock_value, settings.autoLockMinutes), color = Palette.accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 12.dp)) },
                             tag = "autoLock",
                         )
                         Divider()
-                        SettingRow("Change master password", "Changes it on every device", onClick = { changing = true }, tag = "changePassword")
+                        SettingRow(stringResource(R.string.settings_change_password), stringResource(R.string.settings_change_password_subtitle), onClick = { changing = true }, tag = "changePassword")
                         Divider()
-                        SettingRow("Lock now", null, onClick = { vault.lock() }, tag = "lockNow")
+                        SettingRow(stringResource(R.string.settings_lock_now), null, onClick = { vault.lock() }, tag = "lockNow")
                     }
                 }
             }
             Column {
-                SectionLabel("Appearance")
+                SectionLabel(stringResource(R.string.settings_appearance_section))
                 Panel {
                     SettingRow(
-                        title = "Website icons",
-                        subtitle = "Downloaded straight from each site, never through a third party, and kept on the phone",
+                        title = stringResource(R.string.settings_website_icons),
+                        subtitle = stringResource(R.string.settings_website_icons_subtitle),
                         onClick = null,
                         trailing = {
                             Toggle(settings.websiteIcons, { enabled ->
@@ -313,25 +318,25 @@ fun SettingsScreen(
                 }
             }
             Column {
-                SectionLabel("Organize")
+                SectionLabel(stringResource(R.string.settings_organize_section))
                 Panel {
                     Column {
-                        SettingRow("Groups", count(groups.size, "group"), onClick = onGroups, tag = "groups")
+                        SettingRow(stringResource(R.string.settings_groups), pluralStringResource(R.plurals.settings_groups_count, groups.size, groups.size), onClick = onGroups, tag = "groups")
                         Divider()
                         SettingRow(
-                            "Generated passwords",
-                            if (generated.isEmpty()) "Passwords made for sign-up forms, ready to save as logins"
-                            else "${count(generated.size, "password")} not saved as a login yet",
+                            stringResource(R.string.settings_generated),
+                            if (generated.isEmpty()) stringResource(R.string.settings_generated_empty)
+                            else pluralStringResource(R.plurals.settings_generated_unsaved, generated.size, generated.size),
                             onClick = onGenerated,
                             tag = "generatedList",
                         )
                         Divider()
                         SettingRow(
-                            "Trash",
+                            stringResource(R.string.settings_trash),
                             when (val size = trashCount) {
-                                null -> "Items stay there for 30 days"
-                                0 -> "Empty. Items stay there for 30 days"
-                                else -> "${count(size, "item")}, each kept for 30 days"
+                                null -> stringResource(R.string.settings_trash_kept)
+                                0 -> stringResource(R.string.settings_trash_empty_kept)
+                                else -> pluralStringResource(R.plurals.settings_trash_count, size, size)
                             },
                             onClick = onTrash,
                             tag = "trashList",
@@ -349,7 +354,7 @@ fun SettingsScreen(
                 onDismissRequest = { pickingLock = false },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text("Auto-lock after") },
+                title = { Text(stringResource(R.string.settings_auto_lock_after)) },
                 text = {
                     Column {
                         AUTO_LOCK_CHOICES.forEach { minutes ->
@@ -367,12 +372,12 @@ fun SettingsScreen(
                             ) {
                                 RadioButton(selected = settings.autoLockMinutes == minutes, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = Palette.accent))
                                 Spacer(Modifier.width(12.dp))
-                                Text(if (minutes == 1) "1 minute" else "$minutes minutes", color = Palette.text)
+                                Text(pluralStringResource(R.plurals.settings_auto_lock_choice, minutes, minutes), color = Palette.text)
                             }
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = { pickingLock = false }) { Text("Close") } },
+                confirmButton = { TextButton(onClick = { pickingLock = false }) { Text(stringResource(R.string.settings_close)) } },
             )
         }
     }
@@ -385,7 +390,9 @@ fun SettingsScreen(
 
 @Composable
 private fun ChangePassword(onDone: (String?) -> Unit) {
-    val app = TesseraApplication.of(androidx.compose.ui.platform.LocalContext.current)
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val app = TesseraApplication.of(context)
     val scope = rememberCoroutineScope()
     var current by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
@@ -402,9 +409,9 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
                 .onSuccess {
                     app.biometric.disable()
                     app.settings.setBiometric(false)
-                    onDone("Master password changed. Turn fingerprint unlock back on below.")
+                    onDone(resources.getString(R.string.settings_password_changed))
                 }
-                .onFailure { error = describe(it) }
+                .onFailure { error = describe(context, it) }
             busy = false
         }
     }
@@ -414,15 +421,15 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
             onDismissRequest = { if (!busy) onDone(null) },
             modifier = Modifier.veiled(),
             containerColor = Palette.surface,
-            title = { Text("Change master password") },
+            title = { Text(stringResource(R.string.settings_change_password)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TesseraTextField(current, { current = it }, "Current password", secret = true, tag = "currentPassword")
-                    TesseraTextField(new, { new = it }, "New password", secret = true, tag = "newPassword")
-                    if (new.isNotEmpty() && new.length < 8) Text("At least 8 characters", color = Palette.warning, style = MaterialTheme.typography.bodySmall)
-                    TesseraTextField(repeat, { repeat = it }, "Repeat it", secret = true, imeAction = ImeAction.Done, onDone = { if (ready()) change() }, tag = "repeatPassword")
-                    if (repeat.isNotEmpty() && repeat != new) Text("The two passwords differ", color = Palette.warning, style = MaterialTheme.typography.bodySmall)
-                    Text("Your other devices switch to it when they sync next.", color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
+                    TesseraTextField(current, { current = it }, stringResource(R.string.settings_current_password), secret = true, tag = "currentPassword")
+                    TesseraTextField(new, { new = it }, stringResource(R.string.settings_new_password), secret = true, tag = "newPassword")
+                    if (new.isNotEmpty() && new.length < 8) Text(stringResource(R.string.settings_password_short), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
+                    TesseraTextField(repeat, { repeat = it }, stringResource(R.string.settings_repeat_password), secret = true, imeAction = ImeAction.Done, onDone = { if (ready()) change() }, tag = "repeatPassword")
+                    if (repeat.isNotEmpty() && repeat != new) Text(stringResource(R.string.settings_passwords_differ), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_password_spreads), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
                     error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
                 }
             },
@@ -431,16 +438,18 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
                     enabled = ready(),
                     onClick = { change() },
                     modifier = Modifier.testTag("confirmChange"),
-                ) { Text(if (busy) "Changing…" else "Change") }
+                ) { Text(if (busy) stringResource(R.string.settings_changing) else stringResource(R.string.settings_change)) }
             },
-            dismissButton = { TextButton(onClick = { onDone(null) }, enabled = !busy) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { onDone(null) }, enabled = !busy) { Text(stringResource(R.string.settings_cancel)) } },
         )
     }
 }
 
 @Composable
 fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
-    val vault = TesseraApplication.of(androidx.compose.ui.platform.LocalContext.current).vault
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val vault = TesseraApplication.of(context).vault
     val groups by vault.groups.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<GroupInfo?>(null) }
@@ -448,9 +457,9 @@ fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
     var deleting by remember { mutableStateOf<GroupInfo?>(null) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-        Header("Groups", onBack)
+        Header(stringResource(R.string.settings_groups), onBack)
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Groups are optional. Items without a group are in General.", color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.settings_groups_hint), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
             if (groups.isNotEmpty()) {
                 Panel {
                     Column {
@@ -458,12 +467,12 @@ fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                             if (index > 0) Divider()
                             SettingRow(
                                 title = group.name,
-                                subtitle = "${group.count} item" + if (group.count == 1u) "" else "s",
+                                subtitle = pluralStringResource(R.plurals.settings_group_items, group.count.toInt(), group.count.toInt()),
                                 onClick = { editing = group },
                                 trailing = {
                                     Row {
-                                        QuietButton("Rename", onClick = { editing = group }, tag = "renameGroup:${group.name}")
-                                        QuietButton("Delete", onClick = { deleting = group }, color = Palette.danger, tag = "deleteGroup:${group.name}")
+                                        QuietButton(stringResource(R.string.settings_rename), onClick = { editing = group }, tag = "renameGroup:${group.name}")
+                                        QuietButton(stringResource(R.string.settings_delete), onClick = { deleting = group }, color = Palette.danger, tag = "deleteGroup:${group.name}")
                                     }
                                 },
                                 tag = "groupRow:${group.name}",
@@ -472,7 +481,7 @@ fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                     }
                 }
             }
-            QuietButton("+ New group", onClick = { creating = true }, tag = "newGroup")
+            QuietButton(stringResource(R.string.settings_new_group_button), onClick = { creating = true }, tag = "newGroup")
         }
     }
 
@@ -484,8 +493,8 @@ fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
             editing = null
             scope.launch(Dispatchers.Main.immediate) {
                 runCatching { if (target == null) vault.createGroup(name.trim()) else vault.renameGroup(target.id, name.trim()) }
-                    .onSuccess { onMessage(if (target == null) "Created ${name.trim()}" else "Renamed to ${name.trim()}") }
-                    .onFailure { onMessage(describe(it)) }
+                    .onSuccess { onMessage(if (target == null) resources.getString(R.string.settings_group_created, name.trim()) else resources.getString(R.string.settings_group_renamed, name.trim())) }
+                    .onFailure { onMessage(describe(context, it)) }
             }
         }
         Ungated {
@@ -493,12 +502,12 @@ fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 onDismissRequest = { creating = false; editing = null },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text(if (editing == null) "New group" else "Rename group") },
-                text = { TesseraTextField(name, { name = it }, "Name", capitalize = true, imeAction = ImeAction.Done, onDone = { if (name.isNotBlank()) save() }, tag = "groupName") },
+                title = { Text(if (editing == null) stringResource(R.string.settings_new_group) else stringResource(R.string.settings_rename_group)) },
+                text = { TesseraTextField(name, { name = it }, stringResource(R.string.settings_group_name), capitalize = true, imeAction = ImeAction.Done, onDone = { if (name.isNotBlank()) save() }, tag = "groupName") },
                 confirmButton = {
-                    TextButton(enabled = name.isNotBlank(), onClick = { save() }, modifier = Modifier.testTag("saveGroup")) { Text("Save") }
+                    TextButton(enabled = name.isNotBlank(), onClick = { save() }, modifier = Modifier.testTag("saveGroup")) { Text(stringResource(R.string.settings_save)) }
                 },
-                dismissButton = { TextButton(onClick = { creating = false; editing = null }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { creating = false; editing = null }) { Text(stringResource(R.string.settings_cancel)) } },
             )
         }
     }
@@ -509,19 +518,19 @@ fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 onDismissRequest = { deleting = null },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text("Delete ${group.name}?") },
-                text = { Text("Its items stay, without a group.") },
+                title = { Text(stringResource(R.string.settings_delete_group, group.name)) },
+                text = { Text(stringResource(R.string.settings_delete_group_text)) },
                 confirmButton = {
                     TextButton(onClick = {
                         deleting = null
                         scope.launch(Dispatchers.Main.immediate) {
                             runCatching { vault.deleteGroup(group.id) }
-                                .onSuccess { onMessage("Deleted ${group.name}. Its items are in General now.") }
-                                .onFailure { onMessage(describe(it)) }
+                                .onSuccess { onMessage(resources.getString(R.string.settings_group_deleted, group.name)) }
+                                .onFailure { onMessage(describe(context, it)) }
                         }
-                    }, modifier = Modifier.testTag("confirmDeleteGroup")) { Text("Delete", color = Palette.danger) }
+                    }, modifier = Modifier.testTag("confirmDeleteGroup")) { Text(stringResource(R.string.settings_delete), color = Palette.danger) }
                 },
-                dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.settings_cancel)) } },
             )
         }
     }
@@ -529,7 +538,9 @@ fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
 
 @Composable
 fun TrashScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
-    val vault = TesseraApplication.of(androidx.compose.ui.platform.LocalContext.current).vault
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val vault = TesseraApplication.of(context).vault
     val scope = rememberCoroutineScope()
     var purging by remember { mutableStateOf<Entry?>(null) }
     var trashed by remember { mutableStateOf<List<Entry>?>(null) }
@@ -539,17 +550,17 @@ fun TrashScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
     LaunchedEffect(refresh) {
         runCatching { vault.trashed() }.onSuccess { trashed = it }.onFailure {
             trashed = emptyList()
-            onMessage(describe(it))
+            onMessage(describe(context, it))
         }
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-        Header("Trash", onBack)
+        Header(stringResource(R.string.settings_trash), onBack)
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when {
                 trashed == null -> CircularProgressIndicator(Modifier.size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
-                trashed.orEmpty().isEmpty() -> Text("The trash is empty", color = Palette.muted, modifier = Modifier.testTag("trashEmpty"))
-                else -> QuietButton("Empty trash", onClick = { emptying = true }, color = Palette.danger, tag = "emptyTrash")
+                trashed.orEmpty().isEmpty() -> Text(stringResource(R.string.settings_trash_is_empty), color = Palette.muted, modifier = Modifier.testTag("trashEmpty"))
+                else -> QuietButton(stringResource(R.string.settings_empty_trash), onClick = { emptying = true }, color = Palette.danger, tag = "emptyTrash")
             }
             trashed.orEmpty().forEach { entry ->
                 Panel {
@@ -560,20 +571,20 @@ fun TrashScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                             entry.trashed?.let {
                                 val left = ((it.toLong() + TRASH_DAYS * DateUtils.DAY_IN_MILLIS - System.currentTimeMillis()) / DateUtils.DAY_IN_MILLIS).coerceAtLeast(0)
                                 Text(
-                                    "Deleted " + ago(it.toLong(), now) +
-                                        " · gone " + if (left == 0L) "today" else "in $left ${if (left == 1L) "day" else "days"}",
+                                    if (left == 0L) stringResource(R.string.settings_trash_gone_today, ago(context, it.toLong(), now))
+                                    else pluralStringResource(R.plurals.settings_trash_gone_in, left.toInt(), ago(context, it.toLong(), now), left.toInt()),
                                     color = Palette.muted,
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
                         }
-                        QuietButton("Restore", onClick = {
+                        QuietButton(stringResource(R.string.settings_restore), onClick = {
                             scope.launch(Dispatchers.Main.immediate) {
-                                runCatching { vault.restore(entry.id) }.onSuccess { onMessage("Restored ${entry.title}") }.onFailure { onMessage(describe(it)) }
+                                runCatching { vault.restore(entry.id) }.onSuccess { onMessage(resources.getString(R.string.settings_restored, entry.title)) }.onFailure { onMessage(describe(context, it)) }
                                 refresh++
                             }
                         }, tag = "restore:${entry.title}")
-                        QuietButton("Delete", color = Palette.danger, onClick = { purging = entry }, tag = "purge:${entry.title}")
+                        QuietButton(stringResource(R.string.settings_delete), color = Palette.danger, onClick = { purging = entry }, tag = "purge:${entry.title}")
                     }
                 }
             }
@@ -586,21 +597,21 @@ fun TrashScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 onDismissRequest = { emptying = false },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text("Empty the trash?") },
-                text = { Text("${count(trashed.orEmpty().size, "item")} disappear from every device and cannot be brought back.", color = Palette.muted) },
+                title = { Text(stringResource(R.string.settings_empty_trash_title)) },
+                text = { Text(pluralStringResource(R.plurals.settings_empty_trash_text, trashed.orEmpty().size, trashed.orEmpty().size), color = Palette.muted) },
                 confirmButton = {
                     TextButton(onClick = {
                         emptying = false
                         scope.launch(Dispatchers.Main.immediate) {
                             val gone = trashed.orEmpty()
                             runCatching { gone.forEach { vault.purge(it.id) } }
-                                .onSuccess { onMessage("Trash emptied") }
-                                .onFailure { onMessage(describe(it)) }
+                                .onSuccess { onMessage(resources.getString(R.string.settings_trash_emptied)) }
+                                .onFailure { onMessage(describe(context, it)) }
                             refresh++
                         }
-                    }, modifier = Modifier.testTag("confirmEmptyTrash")) { Text("Delete forever", color = Palette.danger) }
+                    }, modifier = Modifier.testTag("confirmEmptyTrash")) { Text(stringResource(R.string.settings_delete_forever), color = Palette.danger) }
                 },
-                dismissButton = { TextButton(onClick = { emptying = false }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { emptying = false }) { Text(stringResource(R.string.settings_cancel)) } },
             )
         }
     }
@@ -611,23 +622,21 @@ fun TrashScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 onDismissRequest = { purging = null },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text("Delete ${entry.title} forever?") },
-                text = { Text("It disappears from every device and cannot be brought back.", color = Palette.muted) },
+                title = { Text(stringResource(R.string.settings_purge_title, entry.title)) },
+                text = { Text(stringResource(R.string.settings_purge_text), color = Palette.muted) },
                 confirmButton = {
                     TextButton(onClick = {
                         purging = null
                         scope.launch(Dispatchers.Main.immediate) {
-                            runCatching { vault.purge(entry.id) }.onSuccess { onMessage("Deleted ${entry.title}") }.onFailure { onMessage(describe(it)) }
+                            runCatching { vault.purge(entry.id) }.onSuccess { onMessage(resources.getString(R.string.settings_purged, entry.title)) }.onFailure { onMessage(describe(context, it)) }
                             refresh++
                         }
-                    }, modifier = Modifier.testTag("confirmPurge")) { Text("Delete forever", color = Palette.danger) }
+                    }, modifier = Modifier.testTag("confirmPurge")) { Text(stringResource(R.string.settings_delete_forever), color = Palette.danger) }
                 },
-                dismissButton = { TextButton(onClick = { purging = null }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { purging = null }) { Text(stringResource(R.string.settings_cancel)) } },
             )
         }
     }
 }
 
 private const val TRASH_DAYS = 30L
-
-private fun count(size: Int, noun: String): String = if (size == 1) "1 $noun" else "$size ${noun}s"

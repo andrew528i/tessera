@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="field_title">Título</string>
+    <string name="field_username">Usuario</string>
+    <string name="field_network">Red</string>
+    <string name="field_password">Contraseña</string>
+    <string name="field_websites">Sitios web</string>
+    <string name="field_totp_secret">Secreto 2FA</string>
+    <string name="field_notes">Notas</string>
+    <string name="field_note">Nota</string>
+    <string name="field_card_holder">Titular</string>
+    <string name="field_card_number">Número de tarjeta</string>
+    <string name="field_card_expiry">Vencimiento, MM/AA</string>
+    <string name="field_card_cvv">CVV</string>
+    <string name="field_card_pin">PIN</string>
+    <string name="field_ssh_public">Clave pública</string>
+    <string name="field_ssh_private">Clave privada</string>
+    <string name="field_ssh_passphrase">Frase de contraseña</string>
+
+    <string name="field_show">Mostrar</string>
+    <string name="field_hide">Ocultar</string>
+    <string name="field_show_named">Mostrar %1$s</string>
+    <string name="field_hide_named">Ocultar %1$s</string>
+    <string name="field_copy_named">Copiar %1$s</string>
+
+    <string name="kind_login">Inicio de sesión</string>
+    <string name="kind_note">Nota segura</string>
+    <string name="kind_card">Tarjeta</string>
+    <string name="kind_ssh">Clave SSH</string>
+
+    <string name="group_all_count">Todo  %1$d</string>
+    <string name="group_general_count">General  %1$d</string>
+
+    <string name="entry_general">General</string>
+    <string name="entry_cancel">Cancelar</string>
+    <string name="entry_remove">Quitar</string>
+    <string name="entry_remove_named">Quitar %1$s</string>
+
+    <string name="item_back">Atrás</string>
+    <string name="item_edit">Editar</string>
+    <string name="item_untitled">Sin título</string>
+    <string name="item_one_time_code">Código de un solo uso</string>
+    <string name="item_totp_broken">El secreto 2FA no es válido. Edita el elemento para corregirlo.</string>
+    <string name="item_passkey">Llave de acceso</string>
+    <string name="item_website">Sitio web</string>
+    <string name="item_no_app_for_link">Ninguna app de este teléfono puede abrir %1$s</string>
+    <string name="item_apps">Apps</string>
+    <string name="item_app">App</string>
+    <string name="item_app_not_installed">La app %1$s no está instalada en este teléfono</string>
+    <string name="item_more">Más</string>
+    <string name="item_edited_ago">Editado %1$s</string>
+
+    <string name="item_files">Archivos</string>
+    <string name="item_save_file">Guardar %1$s</string>
+    <string name="item_saved_file">Guardado: %1$s</string>
+    <string name="item_attach_file">Adjuntar un archivo</string>
+    <string name="item_attaching">Adjuntando…</string>
+    <string name="item_attached_file">Adjuntado: %1$s</string>
+    <string name="item_file_limit">Puedes adjuntar archivos de hasta 10 MB</string>
+    <string name="item_size_bytes">%1$d B</string>
+    <string name="item_size_kib">%1$.1f KiB</string>
+    <string name="item_size_mib">%1$.1f MiB</string>
+    <string name="item_remove_file_question">¿Quitar %1$s?</string>
+    <string name="item_remove_file_explanation">Tus otros dispositivos también lo quitarán al sincronizar.</string>
+    <string name="item_removed_file">Quitado: %1$s</string>
+
+    <string name="item_move_to_trash">Mover a la papelera</string>
+    <string name="item_move_to_trash_question">¿Mover a la papelera?</string>
+    <string name="item_trash_explanation">Se queda en la papelera 30 días y puedes restaurarlo desde Ajustes → Papelera.</string>
+    <string name="item_moved_to_trash">%1$s se movió a la papelera</string>
+
+    <string name="item_history">Historial (%1$d)</string>
+    <string name="item_loading_history">Cargando historial…</string>
+    <string name="item_earlier_versions">Versiones anteriores</string>
+    <string name="item_tap_to_copy">Toca un valor para copiarlo</string>
+    <string name="item_same_as_now">Igual que ahora</string>
+    <string name="item_different_from_now">Distinto de ahora: %1$s</string>
+    <string name="item_was_this">%1$s · era esto</string>
+    <string name="item_restore_version">Restaurar esta versión</string>
+    <string name="item_restore_question">¿Restaurar esta versión?</string>
+    <string name="item_restore_explanation">El elemento vuelve a quedar como estaba entonces. La versión actual se conserva en el historial.</string>
+    <string name="item_restore">Restaurar</string>
+    <string name="item_restored">Restaurado</string>
+
+    <string name="edit_heading">Editar</string>
+    <string name="edit_new_login">Nuevo inicio de sesión</string>
+    <string name="edit_new_note">Nueva nota segura</string>
+    <string name="edit_new_card">Nueva tarjeta</string>
+    <string name="edit_new_ssh">Nueva clave SSH</string>
+    <string name="edit_save">Guardar</string>
+    <string name="edit_add_something">Primero añade algún dato</string>
+    <string name="edit_generate">Generar</string>
+    <string name="edit_add_field">Añadir un campo</string>
+    <string name="edit_add_website">Añadir un sitio web</string>
+    <string name="edit_remove_website">Quitar sitio web</string>
+
+    <string name="edit_group">Grupo</string>
+    <string name="edit_pending_group">%1$s · nuevo</string>
+    <string name="edit_new_group_pill">+ Nuevo grupo</string>
+    <string name="edit_new_group">Nuevo grupo</string>
+    <string name="edit_name">Nombre</string>
+    <string name="edit_create">Crear</string>
+
+    <string name="edit_new_field">Nuevo campo</string>
+    <string name="edit_field_exists">Este elemento ya tiene un campo con ese nombre</string>
+    <string name="edit_hidden_value">Valor oculto</string>
+    <string name="edit_add">Añadir</string>
+
+    <string name="edit_scan_totp">Escanear el código QR de 2FA</string>
+    <string name="edit_scan_hint">El sitio lo muestra cuando activas la verificación en dos pasos</string>
+    <string name="edit_scan_not_totp">Eso no es un código 2FA. Prueba con el código QR de los ajustes de verificación en dos pasos del sitio.</string>
+    <string name="edit_totp_added">Secreto 2FA añadido</string>
+    <string name="edit_totp_invalid">El secreto 2FA no es válido: %1$s</string>
+    <string name="edit_camera_needed">Tessera necesita la cámara para escanear el código</string>
+    <string name="edit_camera_off">La cámara está desactivada para Tessera</string>
+    <string name="edit_camera_off_explanation">Android ya no lo pregunta. Abre Información de la app → Permisos → Cámara y permítelo ahí.</string>
+    <string name="edit_open_app_info">Abrir Información de la app</string>
+    <string name="edit_not_now">Ahora no</string>
+
+    <string name="edit_discard_question">¿Descartar los cambios?</string>
+    <string name="edit_discard_new">Este elemento aún no se ha guardado.</string>
+    <string name="edit_discard_existing">Los cambios en este elemento no se han guardado.</string>
+    <string name="edit_discard">Descartar</string>
+    <string name="edit_keep_editing">Seguir editando</string>
+
+    <string name="generator_title">Generar una contraseña</string>
+    <string name="generator_strong">Segura</string>
+    <string name="generator_letters">Letras</string>
+    <string name="generator_symbols">Símbolos</string>
+    <string name="generator_pin">PIN</string>
+    <string name="generator_length">Longitud %1$d</string>
+    <string name="generator_strong_hint">Fácil de escribir, 20 caracteres, como las contraseñas seguras de Apple</string>
+    <string name="generator_another">Otra</string>
+    <string name="generator_copy">Copiar</string>
+    <string name="generator_copied">Copiada</string>
+    <string name="generator_use">Usar esta contraseña</string>
+</resources>

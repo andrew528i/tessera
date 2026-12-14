@@ -1,0 +1,26 @@
+Tessera è un gestore di password che conserva la tua cassaforte sui tuoi dispositivi e li sincronizza direttamente. Non ti servono account né cloud, le tue password restano con te.
+
+<b>I tuoi dispositivi sono la cassaforte</b>
+Ogni telefono e computer che aggiungi conserva una copia cifrata completa e si sincronizza con gli altri sulla tua rete. Ognuno di essi può aggiungere un nuovo dispositivo con un codice QR, anche se tutti gli altri non ci sono più.
+
+<b>Post-quantistico fin dalla progettazione</b>
+I dispositivi comunicano tramite TLS 1.3 con scambio di chiavi ML-KEM-1024 e identità ML-DSA-87, e la cassaforte stessa è protetta con Argon2id e AES-256. La tua password principale non lascia mai il dispositivo.
+
+<b>La compilazione automatica pensa a tutto</b>
+• Credenziali suggerite proprio sotto il campo o sopra la tastiera, nelle app e in Chrome, Vanadium e altri browser
+• Una password robusta in ogni modulo di registrazione, salvata subito così non va mai persa a metà strada
+• Un tocco per salvare credenziali nuove e modificate, e le password Wi-Fi digitate nelle Impostazioni
+• Passkey e password per le app tramite Credential Manager su Android 14 e versioni successive
+• Codici a due fattori con conto alla rovescia in tempo reale
+
+<b>Tutto in un unico posto</b>
+Credenziali, note sicure, carte, chiavi SSH e file, con icone nitide scaricate direttamente dai siti. Tag come 2FA, Passkey e Wi-Fi vengono aggiunti da soli, e un filtro rapido trova qualsiasi cosa in un paio di tocchi. Un riquadro nelle Impostazioni rapide e un widget nella schermata Home cercano nella cassaforte senza aprire l'app.
+
+<b>Non si perde nulla</b>
+Le modifiche fatte contemporaneamente su dispositivi diversi vengono unite campo per campo, le versioni precedenti restano nella cronologia di ogni elemento, gli elementi eliminati restano 30 giorni nel cestino e un backup cifrato riporta tutto su un nuovo telefono.
+
+<b>Privato per impostazione predefinita</b>
+Niente pubblicità, niente analisi, niente tracciamento. Sblocco con impronta digitale, blocco automatico, screenshot bloccati e anteprima sfocata tra le app recenti.
+
+<b>Sul tuo computer</b>
+Tessera funziona anche su Linux, con riga di comando, interfaccia da terminale, ssh-agent e un overlay desktop per KDE Plasma. È open source: github.com/andrew528i/tessera

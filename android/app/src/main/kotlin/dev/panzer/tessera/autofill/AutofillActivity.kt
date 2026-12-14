@@ -40,12 +40,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.CodeNotifications
@@ -53,6 +55,7 @@ import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.SmsCodes
+import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.PASSWORD
 import dev.panzer.tessera.ui.SheetActivity
@@ -86,9 +89,9 @@ class AutofillActivity : SheetActivity() {
     private lateinit var mode: Mode
 
     override val heading: String get() = when (mode) {
-        Mode.Save -> form.network?.let { if (it.isEmpty()) "Save the Wi-Fi password" else "Save the Wi-Fi password for $it" } ?: "Save login for ${Matcher.title(this, form.target)}"
-        Mode.SmsCode -> "Code from SMS"
-        else -> "Fill ${Matcher.title(this, form.target)}"
+        Mode.Save -> form.network?.let { if (it.isEmpty()) getString(R.string.autofill_save_wifi) else getString(R.string.autofill_save_wifi_named, it) } ?: getString(R.string.autofill_save_login, Matcher.title(this, form.target))
+        Mode.SmsCode -> getString(R.string.sms_code)
+        else -> getString(R.string.autofill_fill, Matcher.title(this, form.target))
     }
 
     override val needsUnlock: Boolean get() = mode != Mode.SmsCode
@@ -166,13 +169,14 @@ class AutofillActivity : SheetActivity() {
                 found
             }
             if (code == null) {
-                Toast.makeText(this@AutofillActivity, "No code came in ${CODE_WAIT_MILLIS / 60_000} minutes", Toast.LENGTH_SHORT).show()
+                val minutes = (CODE_WAIT_MILLIS / 60_000).toInt()
+                Toast.makeText(this@AutofillActivity, resources.getQuantityString(R.plurals.autofill_no_code, minutes, minutes), Toast.LENGTH_SHORT).show()
                 finish()
                 return@launch
             }
             SmsCodes.markUsed(code.code)
             CodeNotifications.cancel(this@AutofillActivity, code.code)
-            val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next("Code from SMS", code.sender)
+            val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.sms_code), code.sender)
             TesseraAutofillService.filled(presentations, form, null, null, code.code)?.let { dataset ->
                 setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset))
             }
@@ -205,14 +209,14 @@ class AutofillActivity : SheetActivity() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
                 Spacer(Modifier.width(14.dp))
-                Text("Waiting for the SMS…", style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.testTag("waitingForCode"))
+                Text(stringResource(R.string.autofill_waiting_for_sms), style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.testTag("waitingForCode"))
             }
             Text(
-                "Tessera fills the code here as soon as the message arrives. Keep this open, or close it and pick the code from the notification.",
+                stringResource(R.string.autofill_waiting_for_sms_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.muted,
             )
-            QuietButton("Cancel", onClick = { finish() }, modifier = Modifier.align(Alignment.End))
+            QuietButton(stringResource(R.string.autofill_cancel), onClick = { finish() }, modifier = Modifier.align(Alignment.End))
         }
     }
 
@@ -224,7 +228,7 @@ class AutofillActivity : SheetActivity() {
                 finish()
                 return@launch
             }
-            val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next("Generated password", "Tessera")
+            val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.autofill_generated_password), "Tessera")
             TesseraAutofillService.filled(presentations, form, kept.username, kept.password, null)?.let { dataset ->
                 setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset))
             }
@@ -252,7 +256,7 @@ class AutofillActivity : SheetActivity() {
     private fun Generator() {
         val app = TesseraApplication.of(this)
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Strong password for ${Matcher.title(this@AutofillActivity, form.target)}", style = MaterialTheme.typography.titleLarge, color = Palette.text)
+            Text(stringResource(R.string.autofill_strong_password_for, Matcher.title(this@AutofillActivity, form.target)), style = MaterialTheme.typography.titleLarge, color = Palette.text)
             Text(
                 generated,
                 style = MaterialTheme.typography.titleMedium,
@@ -261,15 +265,15 @@ class AutofillActivity : SheetActivity() {
                 modifier = Modifier.fillMaxWidth().background(Palette.raised, MaterialTheme.shapes.small).padding(16.dp).testTag("generatedPassword"),
             )
             if (changing && updates.isNotEmpty()) {
-                Text("Which login gets the new password?", style = MaterialTheme.typography.labelLarge, color = Palette.muted)
+                Text(stringResource(R.string.autofill_which_login), style = MaterialTheme.typography.labelLarge, color = Palette.muted)
                 Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                     updates.forEach { entry ->
-                        Choice(entry.title, entry.username ?: "No login", decided && updating == entry.id, "update:${entry.title}") {
+                        Choice(entry.title, entry.username ?: stringResource(R.string.autofill_no_login), decided && updating == entry.id, "update:${entry.title}") {
                             updating = entry.id
                             decided = true
                         }
                     }
-                    Choice("A new login", "Keep the old one as it is", decided && updating == null, "update:new") {
+                    Choice(stringResource(R.string.autofill_new_login), stringResource(R.string.autofill_keep_old), decided && updating == null, "update:new") {
                         updating = null
                         decided = true
                     }
@@ -279,27 +283,27 @@ class AutofillActivity : SheetActivity() {
                 TesseraTextField(
                     value = login,
                     onValueChange = { login = it },
-                    label = "Your email or login there, optional",
+                    label = stringResource(R.string.autofill_login_label),
                     keyboardType = KeyboardType.Email,
                     imeAction = ImeAction.Done,
                     onDone = { if (generated.isNotEmpty()) usePassword(generated) },
                     tag = "generatedLogin",
                 )
                 if (form.usernames.isNotEmpty() && login.isEmpty()) {
-                    Text("Already typed it on the page? Leave this empty, it is added when you send the form.", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                    Text(stringResource(R.string.autofill_already_typed), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
                 }
             }
             Text(
-                "Tessera saves the login right away, so the password is never lost even if you stop halfway.",
+                stringResource(R.string.autofill_saved_right_away),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.muted,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                QuietButton("Another one", onClick = {
+                QuietButton(stringResource(R.string.autofill_another_password), onClick = {
                     lifecycleScope.launch(Dispatchers.Main.immediate) { generated = app.vault.generate(Style.STRONG, 0) }
                 }, tag = "anotherPassword")
             }
-            PrimaryButton(text = "Use this password", onClick = { usePassword(generated) }, enabled = generated.isNotEmpty() && (!changing || decided), tag = "usePassword")
+            PrimaryButton(text = stringResource(R.string.autofill_use_password), onClick = { usePassword(generated) }, enabled = generated.isNotEmpty() && (!changing || decided), tag = "usePassword")
         }
     }
 
@@ -321,7 +325,7 @@ class AutofillActivity : SheetActivity() {
                 .onSuccess { Diagnostics.log("autofill", "saved the generated password for ${form.target.domain ?: form.target.packageName} username=${name != null}") }
                 .onFailure { Diagnostics.log("autofill", "kept the generated password in the history only", it) }
             name?.let { RecentLogins.remember(form.target, it) }
-            val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next("Strong password", "Tessera")
+            val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.autofill_strong_password), "Tessera")
             TesseraAutofillService.filled(presentations, form.copy(codes = emptyList(), usernames = form.usernames.takeIf { name != null && !changing }.orEmpty()), name, password, null)?.let { dataset ->
                 setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset))
             }
@@ -345,7 +349,7 @@ class AutofillActivity : SheetActivity() {
                 }
                 .onFailure {
                     Diagnostics.log("autofill", "could not save after unlocking", it)
-                    Toast.makeText(this@AutofillActivity, describe(it), Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@AutofillActivity, describe(this@AutofillActivity, it), Toast.LENGTH_LONG).show()
                 }
             setResult(RESULT_OK)
             finish()
@@ -362,7 +366,7 @@ class AutofillActivity : SheetActivity() {
                 val code = if (item.entry.hasTotp) vault.totp(id).code else null
                 if (code != null && form.codes.isEmpty()) {
                     Clipboard.copy(this@AutofillActivity, code, sensitive = true)
-                    Toast.makeText(this@AutofillActivity, "One-time code copied", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@AutofillActivity, getString(R.string.autofill_code_copied), Toast.LENGTH_SHORT).show()
                 }
                 val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(item.entry.title, item.entry.username ?: "Tessera")
                 TesseraAutofillService.filled(presentations, form, fields[USERNAME], fields[PASSWORD], code)
@@ -371,10 +375,10 @@ class AutofillActivity : SheetActivity() {
                     vault.markUsed(id)
                     setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset))
                 } else {
-                    Toast.makeText(this@AutofillActivity, "This login has nothing for these fields", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@AutofillActivity, getString(R.string.autofill_nothing_to_fill), Toast.LENGTH_SHORT).show()
                 }
             }.onFailure {
-                Toast.makeText(this@AutofillActivity, describe(it), Toast.LENGTH_LONG).show()
+                Toast.makeText(this@AutofillActivity, describe(this@AutofillActivity, it), Toast.LENGTH_LONG).show()
             }
             finish()
         }
@@ -391,13 +395,13 @@ class AutofillActivity : SheetActivity() {
         val matches = remember(logins) { Matcher.hinted(logins, form.target) }
         val tabs = rememberGroupTabs(groups, group) { group = it }
         fun shown(key: String): List<Entry> {
-            if (query.isNotBlank()) return Search.filter(logins, query, GroupFilter.All)
+            if (query.isNotBlank()) return Search.filter(logins, query, GroupFilter.All, label = { Tags.label(this@AutofillActivity, it) })
             val inGroup = Search.filter(logins, "", groupFilter(key))
             return matches.filter { it in inGroup } + inGroup.filter { it !in matches }
         }
         Column(Modifier.heightIn(max = 560.dp)) {
             Text(
-                "Fill ${Matcher.title(this@AutofillActivity, form.target)}",
+                stringResource(R.string.autofill_fill, Matcher.title(this@AutofillActivity, form.target)),
                 style = MaterialTheme.typography.titleLarge,
                 color = Palette.text,
                 modifier = Modifier.padding(start = 20.dp, bottom = 12.dp),
@@ -405,7 +409,7 @@ class AutofillActivity : SheetActivity() {
             TesseraTextField(
                 query,
                 { query = it },
-                "Search",
+                stringResource(R.string.autofill_search),
                 modifier = Modifier.padding(horizontal = 20.dp),
                 imeAction = ImeAction.Search,
                 onDone = { shown(tabs.key(tabs.pager.currentPage)).firstOrNull()?.let { onPick(it.id) } },
@@ -424,9 +428,9 @@ class AutofillActivity : SheetActivity() {
                         item {
                             Text(
                                 when {
-                                    logins.isEmpty() -> "No logins yet. Add one in Tessera, or save this one after you sign in."
-                                    query.isNotBlank() -> "No logins match"
-                                    else -> "No logins in this group"
+                                    logins.isEmpty() -> stringResource(R.string.autofill_no_logins_yet)
+                                    query.isNotBlank() -> stringResource(R.string.autofill_no_logins_match)
+                                    else -> stringResource(R.string.autofill_no_logins_in_group)
                                 },
                                 color = Palette.muted,
                                 style = MaterialTheme.typography.bodyMedium,

@@ -47,6 +47,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
@@ -57,6 +58,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Permissions
@@ -200,7 +202,7 @@ private fun Gate(activity: FragmentActivity) {
     LaunchedEffect(Unit) { focus.clearFocus(force = true) }
     BackHandler { activity.moveTaskToBack(true) }
     Box(Modifier.fillMaxSize().background(Palette.background).pointerInput(Unit) {}.testTag("gate")) {
-        UnlockPanel(activity, "Unlock with your master password") { vault.ungate() }
+        UnlockPanel(activity, stringResource(R.string.unlock_subtitle)) { vault.ungate() }
     }
 }
 
@@ -218,8 +220,8 @@ private fun Unlocked(activity: FragmentActivity, openItem: String?, onOpened: ()
     val undoable: (String, suspend () -> Unit) -> Unit = { text, undo ->
         scope.launch(Dispatchers.Main.immediate) {
             snackbar.currentSnackbarData?.dismiss()
-            if (snackbar.showSnackbar(text, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
-                runCatching { undo() }.onFailure { snackbar.showSnackbar(describe(it)) }
+            if (snackbar.showSnackbar(text, actionLabel = activity.getString(R.string.main_undo), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                runCatching { undo() }.onFailure { snackbar.showSnackbar(describe(activity, it)) }
             }
         }
     }

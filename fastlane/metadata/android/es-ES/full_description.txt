@@ -1,0 +1,26 @@
+Tessera es un gestor de contraseñas que guarda tu bóveda en tus propios dispositivos y los sincroniza directamente. No necesitas cuenta ni nube: tus contraseñas se quedan contigo.
+
+<b>Tus dispositivos son la bóveda</b>
+Cada móvil y ordenador que añades guarda una copia cifrada completa y se sincroniza con los demás a través de tu propia red. Cualquiera de ellos puede incorporar un dispositivo nuevo con un código QR, aunque todos los demás hayan desaparecido.
+
+<b>Poscuántico desde el diseño</b>
+Los dispositivos se comunican mediante TLS 1.3 con intercambio de claves ML-KEM-1024 e identidades ML-DSA-87, y la propia bóveda está protegida con Argon2id y AES-256. Tu contraseña maestra nunca sale del dispositivo.
+
+<b>Autocompleta por ti</b>
+• Inicios de sesión sugeridos justo debajo del campo o encima del teclado, en apps y en Chrome, Vanadium y otros navegadores
+• Una contraseña segura en cada formulario de registro, guardada al instante para que nunca se pierda a medias
+• Un toque para guardar inicios de sesión nuevos y modificados, y contraseñas de Wi-Fi escritas en Ajustes
+• Llaves de acceso y contraseñas para apps mediante Credential Manager en Android 14 y posteriores
+• Códigos de doble factor con cuenta atrás en directo
+
+<b>Todo en un mismo lugar</b>
+Inicios de sesión, notas seguras, tarjetas, claves SSH y archivos, con iconos nítidos descargados de los propios sitios web. Etiquetas como 2FA, Llave de acceso y Wi-Fi se añaden solas, y un filtro rápido encuentra cualquier cosa en un par de toques. Un icono en Ajustes rápidos y un widget en la pantalla de inicio buscan en la bóveda sin abrir la app.
+
+<b>No se pierde nada</b>
+Los cambios hechos a la vez en distintos dispositivos se combinan campo a campo, las versiones anteriores quedan en el historial de cada elemento, los elementos eliminados esperan 30 días en la papelera y una copia de seguridad cifrada lo recupera todo en un móvil nuevo.
+
+<b>Privado por defecto</b>
+Sin anuncios, sin analíticas, sin rastreo. Desbloqueo con huella, bloqueo automático, capturas de pantalla bloqueadas y vista previa difuminada en aplicaciones recientes.
+
+<b>En tu ordenador</b>
+Tessera también funciona en Linux, con línea de comandos, interfaz de terminal, ssh-agent y una superposición de escritorio para KDE Plasma. Es de código abierto: github.com/andrew528i/tessera

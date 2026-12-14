@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_undo">Rückgängig</string>
+
+    <string name="start_subtitle">Deine Passwörter liegen verschlüsselt auf deinen eigenen Geräten und werden direkt zwischen ihnen synchronisiert</string>
+    <string name="start_create">Neuen Tresor erstellen</string>
+    <string name="start_join">Ich nutze Tessera schon auf einem anderen Gerät</string>
+    <string name="start_restore">Aus einem Backup wiederherstellen</string>
+    <string name="start_device_name">Name dieses Smartphones</string>
+
+    <string name="restore_subtitle">Hol einen Tresor aus einer Backup-Datei zurück. Er beginnt hier als neuer Tresor, und du kannst danach deine anderen Geräte hinzufügen</string>
+    <string name="restore_choose">Backup-Datei auswählen</string>
+    <string name="restore_made">Erstellt am %1$s</string>
+    <string name="restore_choose_another">Andere Datei auswählen</string>
+    <string name="restore_password">Master-Passwort des Backups</string>
+    <string name="restore_button">Tresor wiederherstellen</string>
+
+    <string name="create_subtitle">Wähle ein Master-Passwort. Es öffnet den Tresor auf jedem Gerät, und niemand kann es wiederherstellen, wenn es verloren geht. Bewahre es also sicher auf</string>
+    <plurals name="create_password">
+        <item quantity="one">Master-Passwort, mindestens %1$d Zeichen</item>
+        <item quantity="other">Master-Passwort, mindestens %1$d Zeichen</item>
+    </plurals>
+    <string name="create_repeat">Master-Passwort wiederholen</string>
+    <string name="create_mismatch">Die Passwörter stimmen nicht überein</string>
+    <string name="create_button">Tresor erstellen</string>
+
+    <string name="pair_subtitle">Verbinde dich von einem deiner Geräte aus mit deinem Tresor: Führe auf einem Computer tessera device add aus oder öffne auf einem Smartphone Einstellungen → Geräte und scanne dann den Code</string>
+    <string name="pair_cancel_scanning">Scannen abbrechen</string>
+    <string name="pair_scan">QR-Code scannen</string>
+    <string name="pair_or_paste">oder Link einfügen</string>
+    <string name="pair_link">Kopplungslink</string>
+    <string name="pair_button">Koppeln</string>
+
+    <string name="unlock_subtitle">Mit deinem Master-Passwort entsperren</string>
+    <string name="unlock_prompt_title">Tessera entsperren</string>
+    <string name="unlock_keep_fingerprint">Entsperren per Fingerabdruck beibehalten</string>
+    <string name="unlock_password">Master-Passwort</string>
+    <string name="unlock_button">Entsperren</string>
+    <string name="unlock_use_fingerprint">Fingerabdruck verwenden</string>
+
+    <string name="vault_lock">Sperren</string>
+    <string name="vault_settings">Einstellungen</string>
+    <string name="vault_empty">Noch nichts hier. Tippe auf +, um dein erstes Passwort hinzuzufügen.</string>
+    <string name="vault_no_matches">Keine Treffer für „%1$s“</string>
+    <string name="vault_nothing_tagged">Nichts mit dem Tag %1$s</string>
+    <string name="vault_empty_group">Noch nichts in %1$s. Tippe auf +, um hier etwas hinzuzufügen.</string>
+    <string name="vault_empty_general">Noch nichts in Allgemein</string>
+    <string name="vault_add">Hinzufügen</string>
+    <string name="vault_new">Neu</string>
+    <string name="vault_search">Suchen</string>
+    <string name="vault_clear_search">Suche löschen</string>
+    <string name="vault_open">Öffnen</string>
+    <string name="vault_copy">Kopieren</string>
+    <string name="vault_untitled">Ohne Titel</string>
+    <string name="vault_copy_field">%1$s kopieren</string>
+    <string name="vault_copy_code">Einmalcode kopieren</string>
+    <string name="vault_one_time_code">Einmalcode</string>
+
+    <string name="sync_running">Wird synchronisiert…</string>
+    <string name="sync_failed">Synchronisierung fehlgeschlagen · Details in den Einstellungen</string>
+    <string name="sync_stale">Zuletzt synchronisiert %1$s · siehe Geräte</string>
+    <string name="sync_synced">Synchronisiert %1$s</string>
+    <string name="sync_never">Noch nicht synchronisiert</string>
+
+    <string name="setup_back">Zurück</string>
+    <string name="setup_title">Tessera einrichten</string>
+    <string name="setup_intro">Mit ein paar Schaltern kann Tessera Dinge für dich ausfüllen. Du kannst jeden davon später in den Einstellungen ändern.</string>
+    <string name="setup_autofill_title">Autofill</string>
+    <string name="setup_autofill_text">Füllt Logins und Einmalcodes in Apps und im Browser aus.</string>
+    <string name="setup_choose">Auswählen</string>
+    <string name="setup_sms_title">Codes aus SMS</string>
+    <string name="setup_sms_text">Schlägt einen Bestätigungscode über der Tastatur vor, sobald er ankommt, und zu Hause auch auf deinem Computer. Codes bleiben 5 Minuten im Arbeitsspeicher und werden nie dauerhaft gespeichert.</string>
+    <string name="setup_notifications_title">Benachrichtigungen</string>
+    <string name="setup_notifications_text">Zeigt eine lautlose Benachrichtigung zum Kopieren des Codes, für Apps, deren Codefeld Autofill nicht erreicht.</string>
+    <string name="setup_turn_on">Aktivieren</string>
+    <string name="setup_allow">Zulassen</string>
+    <string name="setup_done">Fertig</string>
+    <string name="setup_continue">Weiter</string>
+    <string name="setup_blocked_help">Android fragt nicht mehr danach. Öffne App-Info → Berechtigungen und erlaube es dort. Ist die Option ausgegraut, tippe zuerst in App-Info auf ⋮ → Eingeschränkte Einstellungen zulassen.</string>
+    <string name="setup_app_info">App-Info</string>
+
+    <string name="sheet_pair_first">Kopple Tessera zuerst mit einem deiner Geräte</string>
+</resources>

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_undo">Deshacer</string>
+
+    <string name="start_subtitle">Tus contraseñas se guardan cifradas en tus propios dispositivos y se sincronizan directamente entre ellos</string>
+    <string name="start_create">Crear una bóveda nueva</string>
+    <string name="start_join">Ya uso Tessera en otro dispositivo</string>
+    <string name="start_restore">Restaurar desde una copia de seguridad</string>
+    <string name="start_device_name">Nombre de este teléfono</string>
+
+    <string name="restore_subtitle">Recupera una bóveda desde un archivo de copia de seguridad. Aquí empieza como una bóveda nueva y luego puedes añadirle tus otros dispositivos</string>
+    <string name="restore_choose">Elegir el archivo de copia de seguridad</string>
+    <string name="restore_made">Creada el %1$s</string>
+    <string name="restore_choose_another">Elegir otro archivo</string>
+    <string name="restore_password">Contraseña maestra de la copia de seguridad</string>
+    <string name="restore_button">Restaurar la bóveda</string>
+
+    <string name="create_subtitle">Elige una contraseña maestra. Abre la bóveda en todos tus dispositivos y nadie puede recuperarla si la pierdes, así que guárdala en un lugar seguro</string>
+    <plurals name="create_password">
+        <item quantity="one">Contraseña maestra, mínimo %1$d carácter</item>
+        <item quantity="many">Contraseña maestra, mínimo %1$d caracteres</item>
+        <item quantity="other">Contraseña maestra, mínimo %1$d caracteres</item>
+    </plurals>
+    <string name="create_repeat">Repite la contraseña maestra</string>
+    <string name="create_mismatch">Las contraseñas no coinciden</string>
+    <string name="create_button">Crear la bóveda</string>
+
+    <string name="pair_subtitle">Únete a tu bóveda desde cualquiera de tus dispositivos: ejecuta tessera device add en una computadora o abre Ajustes → Dispositivos en un teléfono y luego escanea el código</string>
+    <string name="pair_cancel_scanning">Cancelar escaneo</string>
+    <string name="pair_scan">Escanear el código QR</string>
+    <string name="pair_or_paste">o pega el enlace</string>
+    <string name="pair_link">Enlace de vinculación</string>
+    <string name="pair_button">Vincular</string>
+
+    <string name="unlock_subtitle">Desbloquea con tu contraseña maestra</string>
+    <string name="unlock_prompt_title">Desbloquear Tessera</string>
+    <string name="unlock_keep_fingerprint">Mantener el desbloqueo con huella</string>
+    <string name="unlock_password">Contraseña maestra</string>
+    <string name="unlock_button">Desbloquear</string>
+    <string name="unlock_use_fingerprint">Usar huella</string>
+
+    <string name="vault_lock">Bloquear</string>
+    <string name="vault_settings">Ajustes</string>
+    <string name="vault_empty">Aún no hay nada. Toca + para añadir tu primera contraseña.</string>
+    <string name="vault_no_matches">No hay resultados para “%1$s”</string>
+    <string name="vault_nothing_tagged">Nada con la etiqueta %1$s</string>
+    <string name="vault_empty_group">Aún no hay nada en %1$s. Toca + para añadir algo aquí.</string>
+    <string name="vault_empty_general">Aún no hay nada en General</string>
+    <string name="vault_add">Añadir</string>
+    <string name="vault_new">Nuevo</string>
+    <string name="vault_search">Buscar</string>
+    <string name="vault_clear_search">Borrar búsqueda</string>
+    <string name="vault_open">Abrir</string>
+    <string name="vault_copy">Copiar</string>
+    <string name="vault_untitled">Sin título</string>
+    <string name="vault_copy_field">Copiar %1$s</string>
+    <string name="vault_copy_code">Copiar código de un solo uso</string>
+    <string name="vault_one_time_code">Código de un solo uso</string>
+
+    <string name="sync_running">Sincronizando…</string>
+    <string name="sync_failed">Error de sincronización · detalles en Ajustes</string>
+    <string name="sync_stale">Última sincronización: %1$s · ver Dispositivos</string>
+    <string name="sync_synced">Sincronizado %1$s</string>
+    <string name="sync_never">Aún no sincronizado</string>
+
+    <string name="setup_back">Atrás</string>
+    <string name="setup_title">Configurar Tessera</string>
+    <string name="setup_intro">Con unos pocos interruptores, Tessera puede rellenar datos por ti. Puedes cambiar cualquiera más tarde en Ajustes.</string>
+    <string name="setup_autofill_title">Autocompletar</string>
+    <string name="setup_autofill_text">Rellena inicios de sesión y códigos de un solo uso en apps y en el navegador.</string>
+    <string name="setup_choose">Elegir</string>
+    <string name="setup_sms_title">Códigos de SMS</string>
+    <string name="setup_sms_text">Te ofrece el código de verificación encima del teclado en cuanto llega, y también en tu computadora cuando estás en casa. Los códigos se quedan en memoria 5 minutos y nunca se guardan.</string>
+    <string name="setup_notifications_title">Notificaciones</string>
+    <string name="setup_notifications_text">Muestra una notificación discreta para copiar el código en las apps cuyo campo de código no alcanza el autocompletado.</string>
+    <string name="setup_turn_on">Activar</string>
+    <string name="setup_allow">Permitir</string>
+    <string name="setup_done">Listo</string>
+    <string name="setup_continue">Continuar</string>
+    <string name="setup_blocked_help">Android ya no lo pregunta. Abre Información de la app → Permisos y permítelo ahí. Si aparece atenuado, primero toca ⋮ en Información de la app → Permitir ajustes restringidos.</string>
+    <string name="setup_app_info">Información de la app</string>
+
+    <string name="sheet_pair_first">Primero vincula Tessera con uno de tus dispositivos</string>
+</resources>

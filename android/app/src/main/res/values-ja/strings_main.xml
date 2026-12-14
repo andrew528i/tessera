@@ -51,8 +51,6 @@
     <string name="vault_open">開く</string>
     <string name="vault_copy">コピー</string>
     <string name="vault_untitled">無題</string>
-    <string name="vault_copy_field">%1$sをコピー</string>
-    <string name="vault_copy_code">ワンタイムコードをコピー</string>
     <string name="vault_one_time_code">ワンタイムコード</string>
 
     <string name="sync_running">同期中…</string>

@@ -32,7 +32,7 @@
 **Phone (Android)**
 
 - Autofill for apps and websites in Chrome, Vanadium and other browsers, as a list under the field or as chips above the keyboard, whichever your keyboard supports
-- Touch and hold a login in the picker and slide to its username, password or current one-time code to fill just that field, for sign-ins that ask for one thing per screen
+- Touch and hold an entry and slide to the field you need: in the vault list it is copied, in the autofill picker it goes into the field you came from, for sign-ins that ask for one thing per screen
 - Strong password suggestion on sign-up and password-change forms, kept in a history until a login takes it, so a password is never lost halfway through a sign-up
 - Save prompts for new and changed logins, and for Wi-Fi passwords typed in Settings, named after the network
 - Passkeys and passwords for apps through Credential Manager on Android 14 and newer

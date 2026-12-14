@@ -1,5 +1,6 @@
 package dev.panzer.tessera.ui.screens
 
+import android.content.Context
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -11,7 +12,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,7 +40,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
@@ -48,7 +47,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -71,7 +69,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -100,6 +97,8 @@ import dev.panzer.tessera.ui.components.GroupPills
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.TagChip
 import dev.panzer.tessera.ui.components.UNGROUPED
+import dev.panzer.tessera.ui.components.HoldChoice
+import dev.panzer.tessera.ui.components.HoldMenu
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.groupFilter
@@ -107,13 +106,13 @@ import dev.panzer.tessera.ui.components.rememberGroupTabs
 import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.kindNames
+import dev.panzer.tessera.ui.TOTP
 import dev.panzer.tessera.ui.quickFields
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.tessera.Entry
-import uniffi.tessera.ItemDetails
 import uniffi.tessera.Kind
 import uniffi.tessera.Tag
 
@@ -131,7 +130,6 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
     var tagName by rememberSaveable { mutableStateOf<String?>(null) }
     var searching by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
-    var quick by remember { mutableStateOf<Entry?>(null) }
     var pulling by remember { mutableStateOf(false) }
     val filter = groupFilter(filterKey)
     val tags = remember(entries) { entries.flatMap { it.tags }.distinct().sorted() }
@@ -196,7 +194,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                             }
                         }
                         items(visible, key = { it.id }) { entry ->
-                            EntryRow(entry, showGroup = key == ALL_GROUPS || narrowed, onLongClick = { quick = entry }) { onOpen(entry.id) }
+                            EntryRow(entry, showGroup = key == ALL_GROUPS || narrowed, onMessage = onMessage) { onOpen(entry.id) }
                         }
                     }
                 }
@@ -218,7 +216,6 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
         }
     }
 
-    quick?.let { entry -> QuickCopy(entry, onDismiss = { quick = null }, onMessage = onMessage) }
 
     if (choosing) {
         Ungated {
@@ -325,23 +322,58 @@ private fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (St
     Spacer(Modifier.height(12.dp))
 }
 
+private class Copyable(val name: String, val label: String, val value: String, val secret: Boolean)
+
+private suspend fun copyable(context: Context, entry: Entry): List<Copyable> {
+    val vault = TesseraApplication.of(context).vault
+    val fields = vault.item(entry.id).fields.associate { it.name to it.value }
+    val plain = quickFields(entry.kind, entry.tags).mapNotNull { spec ->
+        fields[spec.name]?.takeIf { it.isNotEmpty() }?.let { Copyable(spec.name, context.getString(spec.label), it, spec.secret) }
+    }
+    val code = if (entry.hasTotp) Copyable(TOTP, context.getString(R.string.vault_one_time_code), vault.totp(entry.id).code, true) else null
+    return plain + listOfNotNull(code)
+}
+
 @Composable
-private fun EntryRow(entry: Entry, showGroup: Boolean, onLongClick: () -> Unit, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(onClickLabel = stringResource(R.string.vault_open), onLongClickLabel = stringResource(R.string.vault_copy), onLongClick = onLongClick, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp)
-            .testTag("entry:${entry.title}"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Avatar(entry.title, websites = entry.urls)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(entry.title.ifBlank { stringResource(R.string.vault_untitled) }, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            EntrySubtitle(entry.tags, entry.username ?: entry.urls.firstNotNullOfOrNull { Search.site(it) })
+private fun EntryRow(entry: Entry, showGroup: Boolean, onMessage: (String) -> Unit, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    var copies by remember { mutableStateOf<List<Copyable>>(emptyList()) }
+    HoldMenu(
+        actionLabel = stringResource(R.string.vault_copy),
+        choices = {
+            copies = runCatching { copyable(context, entry) }.getOrElse {
+                onMessage(describe(context, it))
+                emptyList()
+            }
+            copies.map { HoldChoice(it.label, if (it.secret && it.name != TOTP) HIDDEN else it.value, it.secret, "copy:${it.name}") }
+        },
+        onChoose = { index ->
+            copies.getOrNull(index)?.let { copy ->
+                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                Clipboard.copy(context, copy.value, copy.secret)
+                TesseraApplication.of(context).vault.markUsed(entry.id)
+                onMessage(Clipboard.copied(context, copy.label, copy.secret))
+            }
+        },
+    ) { hold ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(hold)
+                .clickable(onClickLabel = stringResource(R.string.vault_open), onClick = onClick)
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+                .testTag("entry:${entry.title}"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Avatar(entry.title, websites = entry.urls)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(entry.title.ifBlank { stringResource(R.string.vault_untitled) }, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                EntrySubtitle(entry.tags, entry.username ?: entry.urls.firstNotNullOfOrNull { Search.site(it) })
+            }
+            if (showGroup) entry.groupName?.let { Badge(it) }
         }
-        if (showGroup) entry.groupName?.let { Badge(it) }
     }
 }
 
@@ -409,53 +441,6 @@ private fun KindRow(title: String, icon: ImageVector, onClick: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun QuickCopy(entry: Entry, onDismiss: () -> Unit, onMessage: (String) -> Unit) {
-    val context = LocalContext.current
-    val resources = LocalResources.current
-    val view = LocalView.current
-    val vault = TesseraApplication.of(context).vault
-    val scope = rememberCoroutineScope()
-    var item by remember(entry.id) { mutableStateOf<ItemDetails?>(null) }
-    LaunchedEffect(entry.id) { runCatching { vault.item(entry.id) }.onSuccess { item = it }.onFailure { onMessage(describe(context, it)); onDismiss() } }
-
-    fun copy(label: String, value: String, sensitive: Boolean) {
-        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-        Clipboard.copy(context, value, sensitive)
-        vault.markUsed(entry.id)
-        onMessage(Clipboard.copied(context, label, sensitive))
-        onDismiss()
-    }
-
-    Ungated {
-        ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.veiled(), containerColor = Palette.surface) {
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
-                Text(entry.title, style = MaterialTheme.typography.titleLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 12.dp))
-                val fields = item?.fields?.associateBy { it.name }.orEmpty()
-                quickFields(entry.kind, entry.tags).forEach { spec ->
-                    val value = fields[spec.name]?.value
-                    if (!value.isNullOrEmpty()) {
-                        val label = stringResource(spec.label)
-                        val lowercase = resources.getBoolean(R.bool.lowercase_field_names)
-                        KindRow(stringResource(R.string.vault_copy_field, if (lowercase) inSentence(label) else label), Icons.Rounded.ContentCopy) { copy(label, value, spec.secret) }
-                    }
-                }
-                if (entry.hasTotp) {
-                    KindRow(stringResource(R.string.vault_copy_code), Icons.Rounded.ContentCopy) {
-                        scope.launch(Dispatchers.Main.immediate) {
-                            runCatching { vault.totp(entry.id) }.onSuccess { copy(resources.getString(R.string.vault_one_time_code), it.code, true) }.onFailure { onMessage(describe(context, it)) }
-                        }
-                    }
-                }
-                if (item == null) CircularProgressIndicator(Modifier.padding(8.dp).size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
-            }
-        }
-    }
-}
-
+private const val HIDDEN = "••••••••"
 private const val FRESH_MILLIS = 1600L
 private const val STALE_MILLIS = 3 * 24 * 60 * 60_000L
-
-private fun inSentence(label: String): String =
-    if (label.getOrNull(1)?.isUpperCase() == true) label else label.replaceFirstChar { it.lowercase() }

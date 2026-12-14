@@ -2,10 +2,6 @@ package dev.panzer.tessera
 
 import android.app.Notification
 import android.app.NotificationManager
-import android.graphics.Point
-import android.os.SystemClock
-import android.view.InputDevice
-import android.view.MotionEvent
 import android.service.notification.StatusBarNotification
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,7 +31,6 @@ class AutofillFlowTest {
 
     private companion object {
         const val MAX_SCREENS = 4
-        const val STEPS = 12
     }
 
     private val arguments = InstrumentationRegistry.getArguments()
@@ -89,26 +84,6 @@ class AutofillFlowTest {
     private fun leave() {
         device.pressBack()
         device.pressBack()
-    }
-
-    private fun holdAndSlide(from: UiObject2, to: String) {
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val pressed = SystemClock.uptimeMillis()
-        fun touch(action: Int, point: Point) {
-            val event = MotionEvent.obtain(pressed, SystemClock.uptimeMillis(), action, point.x.toFloat(), point.y.toFloat(), 0)
-            event.source = InputDevice.SOURCE_TOUCHSCREEN
-            automation.injectInputEvent(event, true)
-            event.recycle()
-        }
-        val start = from.visibleCenter
-        touch(MotionEvent.ACTION_DOWN, start)
-        val choice = device.wait(Until.findObject(By.text(to)), 5_000) ?: error("holding the login showed no \"$to\"")
-        val end = choice.visibleCenter
-        repeat(STEPS) { step ->
-            touch(MotionEvent.ACTION_MOVE, Point(start.x + (end.x - start.x) * (step + 1) / STEPS, start.y + (end.y - start.y) * (step + 1) / STEPS))
-            Thread.sleep(16)
-        }
-        touch(MotionEvent.ACTION_UP, end)
     }
 
     @Test
@@ -283,7 +258,7 @@ class AutofillFlowTest {
             form("username,password")
             field("Username").click()
             pick("Pick another login").click()
-            holdAndSlide(pick("Team chat"), "Password")
+            holdAndSlide(pick("Team chat").visibleCenter) { pick("Password").visibleCenter }
             filled("chat-pass-9///")
             leave()
 

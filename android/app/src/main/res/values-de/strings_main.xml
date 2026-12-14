@@ -52,8 +52,6 @@
     <string name="vault_open">Öffnen</string>
     <string name="vault_copy">Kopieren</string>
     <string name="vault_untitled">Ohne Titel</string>
-    <string name="vault_copy_field">%1$s kopieren</string>
-    <string name="vault_copy_code">Einmalcode kopieren</string>
     <string name="vault_one_time_code">Einmalcode</string>
 
     <string name="sync_running">Wird synchronisiert…</string>

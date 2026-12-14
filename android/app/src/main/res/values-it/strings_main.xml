@@ -53,8 +53,6 @@
     <string name="vault_open">Apri</string>
     <string name="vault_copy">Copia</string>
     <string name="vault_untitled">Senza titolo</string>
-    <string name="vault_copy_field">Copia %1$s</string>
-    <string name="vault_copy_code">Copia codice monouso</string>
     <string name="vault_one_time_code">Codice monouso</string>
 
     <string name="sync_running">Sincronizzazione…</string>

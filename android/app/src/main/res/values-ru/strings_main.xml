@@ -54,8 +54,6 @@
     <string name="vault_open">Открыть</string>
     <string name="vault_copy">Копировать</string>
     <string name="vault_untitled">Без названия</string>
-    <string name="vault_copy_field">Копировать %1$s</string>
-    <string name="vault_copy_code">Копировать одноразовый код</string>
     <string name="vault_one_time_code">Одноразовый код</string>
 
     <string name="sync_running">Синхронизация…</string>

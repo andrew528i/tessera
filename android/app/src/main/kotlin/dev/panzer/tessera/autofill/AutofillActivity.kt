@@ -13,10 +13,6 @@ import android.view.autofill.AutofillManager
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,35 +29,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toSize
-import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dev.panzer.tessera.R
@@ -81,6 +65,8 @@ import dev.panzer.tessera.ui.USERNAME
 import dev.panzer.tessera.ui.components.ALL_GROUPS
 import dev.panzer.tessera.ui.components.EntryChoice
 import dev.panzer.tessera.ui.components.GroupPills
+import dev.panzer.tessera.ui.components.HoldChoice
+import dev.panzer.tessera.ui.components.HoldMenu
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
@@ -501,63 +487,15 @@ class AutofillActivity : SheetActivity() {
 
     @Composable
     private fun HeldEntry(entry: Entry, onPick: (String) -> Unit) {
-        var held by remember { mutableStateOf<Held?>(null) }
-        var hovered by remember { mutableStateOf<Int?>(null) }
-        var origin by remember { mutableStateOf(Offset.Zero) }
-        val bounds = remember { mutableStateMapOf<Int, Rect>() }
-        fun under(point: Offset) = bounds.entries.firstOrNull { it.value.contains(point) }?.key
-        Box {
-            EntryChoice(
-                entry,
-                tag = "choose:${entry.title}",
-                modifier = Modifier
-                    .onGloballyPositioned { origin = it.positionOnScreen() }
-                    .pointerInput(entry.id) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
-                            hovered = null
-                            bounds.clear()
-                            lifecycleScope.launch(Dispatchers.Main.immediate) {
-                                runCatching { choices(entry) }
-                                    .onSuccess { found -> held = Held(entry, found).takeIf { found.isNotEmpty() } }
-                                    .onFailure { Diagnostics.log("autofill", "could not list the fields of ${entry.title}", it) }
-                            }
-                            do {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                event.changes.firstOrNull { it.id == down.id }?.let { change -> hovered = under(origin + change.position) }
-                                event.changes.forEach { it.consume() }
-                            } while (event.changes.any { it.pressed })
-                            val chosen = hovered?.let { index -> held?.choices?.getOrNull(index) }
-                            hovered = null
-                            if (chosen != null) fillOne(entry, chosen)
-                        }
-                    },
-            ) { onPick(entry.id) }
-            DropdownMenu(
-                expanded = held != null,
-                onDismissRequest = { held = null },
-                offset = DpOffset(20.dp, 0.dp),
-                properties = PopupProperties(focusable = false),
-                containerColor = Palette.raised,
-            ) {
-                held?.choices?.forEachIndexed { index, choice ->
-                    DropdownMenuItem(
-                        text = {
-                            Column {
-                                Text(choice.label, style = MaterialTheme.typography.labelLarge, color = Palette.muted)
-                                Text(choice.shown, style = MaterialTheme.typography.titleMedium, color = Palette.text, fontFamily = if (choice.part == Part.Username) null else Mono)
-                            }
-                        },
-                        onClick = { fillOne(entry, choice) },
-                        modifier = Modifier
-                            .background(if (hovered == index) Palette.accent.copy(alpha = 0.18f) else Palette.raised)
-                            .onGloballyPositioned { bounds[index] = Rect(it.positionOnScreen(), it.size.toSize()) }
-                            .testTag("fill:${choice.part.name.lowercase()}"),
-                    )
-                }
-            }
-        }
+        var found by remember { mutableStateOf<List<Choice>>(emptyList()) }
+        HoldMenu(
+            actionLabel = stringResource(R.string.autofill_which_field),
+            choices = {
+                found = runCatching { choices(entry) }.onFailure { Diagnostics.log("autofill", "could not list the fields of ${entry.title}", it) }.getOrDefault(emptyList())
+                found.map { HoldChoice(it.label, it.shown, it.part != Part.Username, "fill:${it.part.name.lowercase()}") }
+            },
+            onChoose = { index -> found.getOrNull(index)?.let { fillOne(entry, it) } },
+        ) { modifier -> EntryChoice(entry, tag = "choose:${entry.title}", modifier = modifier) { onPick(entry.id) } }
     }
 
     @Composable

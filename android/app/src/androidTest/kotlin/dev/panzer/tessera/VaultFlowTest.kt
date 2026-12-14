@@ -1,5 +1,6 @@
 package dev.panzer.tessera
 
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -24,6 +25,9 @@ import androidx.compose.ui.test.printToString
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.ui.MainActivity
@@ -98,6 +102,25 @@ class VaultFlowTest {
         compose.onNodeWithTag("group:Work").assertIsDisplayed()
 
         compose.onNode(hasTestTag("tag:totp") and hasAnyAncestor(hasTestTag("entry:GitHub")), useUnmergedTree = true).assertIsDisplayed()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        fun copied(): String? {
+            var text: String? = null
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                text = compose.activity.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
+            }
+            return text
+        }
+        fun shown(text: String) = device.wait(Until.findObject(By.text(text)), 5_000) ?: error("no \"$text\" on screen")
+        holdAndSlide(shown("GitHub").visibleCenter) {
+            waitFor("copy:totp", millis = 5_000)
+            shown("One-time code").visibleCenter
+        }
+        compose.waitUntil(5_000) { copied()?.matches(Regex("""\d{6}""")) == true }
+        compose.onNodeWithTag("entry:GitHub").performSemanticsAction(SemanticsActions.OnLongClick)
+        waitFor("copy:username", millis = 5_000)
+        compose.onNodeWithTag("copy:username").performClick()
+        compose.waitUntil(5_000) { copied() == "octocat" }
+        assertTrue("copying from the list keeps the list", compose.exists("entries"))
         compose.onNode(hasTestTag("tag:note") and hasAnyAncestor(hasTestTag("entry:Wi-Fi")), useUnmergedTree = true).assertExists()
         assertTrue("the tag filter stays hidden until the search is used", !compose.exists("tagFilter"))
         compose.onNodeWithTag("search").performClick()

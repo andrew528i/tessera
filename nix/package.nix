@@ -20,6 +20,7 @@ rustPlatform.buildRustPackage {
       ../core
       ../daemon
       ../ffi
+      ../icons
       ../net
     ]) ../core/fuzz;
   };

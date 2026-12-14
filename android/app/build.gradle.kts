@@ -139,7 +139,6 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     implementation(libs.zxing.core)
-    implementation(libs.androidsvg)
     implementation("${libs.jna.get()}@aar")
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

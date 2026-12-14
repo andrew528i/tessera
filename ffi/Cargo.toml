@@ -15,6 +15,7 @@ path = "src/bindgen.rs"
 
 [dependencies]
 tessera-core = { path = "../core" }
+tessera-icons = { path = "../icons" }
 tessera-net = { path = "../net" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

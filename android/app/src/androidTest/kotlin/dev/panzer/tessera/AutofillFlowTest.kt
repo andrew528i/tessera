@@ -242,11 +242,14 @@ class AutofillFlowTest {
 
             form("username,password,morph")
             field("Username").click()
+            pick("robot@chat.test · Username, password")
             pick("Team chat").click()
             filled("robot@chat.test/chat-pass-9//")
             pick("Sign in").click()
             filled("/chat-pass-9//")
+            dismiss()
             field("Password").click()
+            dismiss()
             field("Verification code").click()
             pick("Team chat").click()
             pick("What goes in this field?")
@@ -265,8 +268,14 @@ class AutofillFlowTest {
             form("username,password")
             field("Password").click()
             pick("Pick another login").click()
-            pick("Team chat").longClick()
-            pick("Username").click()
+            val held = pick("Team chat").visibleCenter
+            holdAndSlide(held) {
+                pick("Username")
+                held
+            }
+            assertTrue("letting go away from the menu closes it", device.wait(Until.gone(By.text("Username")), 5_000))
+            assertTrue("and fills nothing, the picker stays open", device.hasObject(By.text("Pick another login").pkg(app.packageName)) || device.hasObject(By.text("Team chat")))
+            holdAndSlide(pick("Team chat").visibleCenter) { pick("Username").visibleCenter }
             filled("/robot@chat.test//")
             leave()
         } finally {

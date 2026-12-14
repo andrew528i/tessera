@@ -154,7 +154,7 @@ class TesseraAutofillService : AutofillService() {
         val matches = candidates(known, form, earlier)
         val filling = form.copy(passwords = form.stored)
         matches.forEach { entry ->
-            val presentation = inline.next(entry.title, entry.username ?: "Tessera")
+            val presentation = inline.next(entry.title, fills(entry, filling))
             val id = ENTRY_DATASET + entry.id + ENTRY_SEPARATOR + entry.username.orEmpty()
             val dataset = if (!unlocked || entry.hasTotp) {
                 AutofillActivity.authenticated(this, presentation, filling, AutofillActivity.Mode.Entry, entry.id, id = id)
@@ -181,6 +181,19 @@ class TesseraAutofillService : AutofillService() {
             putString(STATE_PACKAGE, form.target.packageName)
         })
         return builder.build()
+    }
+
+    private fun fills(entry: uniffi.tessera.Entry, form: Form): String {
+        val lowercase = resources.getBoolean(R.bool.lowercase_field_names)
+        val parts = listOfNotNull(
+            R.string.field_username.takeIf { form.usernames.isNotEmpty() && entry.username != null },
+            R.string.field_password.takeIf { form.passwords.isNotEmpty() && entry.hasPassword },
+            R.string.item_one_time_code.takeIf { form.codes.isNotEmpty() && entry.hasTotp },
+        ).mapIndexed { index, id ->
+            val name = getString(id)
+            if (index > 0 && lowercase && name.getOrNull(1)?.isUpperCase() != true) name.replaceFirstChar { it.lowercase() } else name
+        }
+        return listOfNotNull(entry.username, parts.joinToString(", ").ifEmpty { null }).joinToString(" · ").ifEmpty { "Tessera" }
     }
 
     private fun saveInfo(form: Form, matches: List<uniffi.tessera.Entry>, earlier: List<AutofillId>): SaveInfo? {

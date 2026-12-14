@@ -113,6 +113,7 @@ class VaultFlowTest {
         fun shown(text: String) = device.wait(Until.findObject(By.text(text)), 5_000) ?: error("no \"$text\" on screen")
         holdAndSlide(shown("GitHub").visibleCenter) {
             waitFor("copy:totp", millis = 5_000)
+            waitFor("remaining", millis = 5_000)
             shown("One-time code").visibleCenter
         }
         compose.waitUntil(5_000) { copied()?.matches(Regex("""\d{6}""")) == true }

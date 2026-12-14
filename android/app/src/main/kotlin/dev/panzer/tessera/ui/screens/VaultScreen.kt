@@ -322,7 +322,7 @@ private fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (St
     Spacer(Modifier.height(12.dp))
 }
 
-private class Copyable(val name: String, val label: String, val value: String, val secret: Boolean)
+private class Copyable(val name: String, val label: String, val value: String, val secret: Boolean, val expiresAt: Long? = null, val period: Long = 30)
 
 private suspend fun copyable(context: Context, entry: Entry): List<Copyable> {
     val vault = TesseraApplication.of(context).vault
@@ -330,7 +330,12 @@ private suspend fun copyable(context: Context, entry: Entry): List<Copyable> {
     val plain = quickFields(entry.kind, entry.tags).mapNotNull { spec ->
         fields[spec.name]?.takeIf { it.isNotEmpty() }?.let { Copyable(spec.name, context.getString(spec.label), it, spec.secret) }
     }
-    val code = if (entry.hasTotp) Copyable(TOTP, context.getString(R.string.vault_one_time_code), vault.totp(entry.id).code, true) else null
+    val code = if (entry.hasTotp) {
+        val current = vault.totp(entry.id)
+        Copyable(TOTP, context.getString(R.string.vault_one_time_code), current.code, true, System.currentTimeMillis() + current.remaining.toLong() * 1000, current.period.toLong())
+    } else {
+        null
+    }
     return plain + listOfNotNull(code)
 }
 
@@ -338,6 +343,7 @@ private suspend fun copyable(context: Context, entry: Entry): List<Copyable> {
 private fun EntryRow(entry: Entry, showGroup: Boolean, onMessage: (String) -> Unit, onClick: () -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
+    val scope = rememberCoroutineScope()
     var copies by remember { mutableStateOf<List<Copyable>>(emptyList()) }
     HoldMenu(
         actionLabel = stringResource(R.string.vault_copy),
@@ -346,14 +352,21 @@ private fun EntryRow(entry: Entry, showGroup: Boolean, onMessage: (String) -> Un
                 onMessage(describe(context, it))
                 emptyList()
             }
-            copies.map { HoldChoice(it.label, if (it.secret && it.name != TOTP) HIDDEN else it.value, it.secret, "copy:${it.name}") }
+            copies.map { HoldChoice(it.label, if (it.secret && it.name != TOTP) HIDDEN else it.value, it.secret, "copy:${it.name}", it.expiresAt, it.period) }
         },
         onChoose = { index ->
             copies.getOrNull(index)?.let { copy ->
-                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                Clipboard.copy(context, copy.value, copy.secret)
-                TesseraApplication.of(context).vault.markUsed(entry.id)
-                onMessage(Clipboard.copied(context, copy.label, copy.secret))
+                scope.launch(Dispatchers.Main.immediate) {
+                    val vault = TesseraApplication.of(context).vault
+                    runCatching { if (copy.name == TOTP) vault.totp(entry.id).code else copy.value }
+                        .onSuccess { value ->
+                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                            Clipboard.copy(context, value, copy.secret)
+                            vault.markUsed(entry.id)
+                            onMessage(Clipboard.copied(context, copy.label, copy.secret))
+                        }
+                        .onFailure { onMessage(describe(context, it)) }
+                }
             }
         },
     ) { hold ->

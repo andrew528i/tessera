@@ -29,7 +29,7 @@ jobs:
       - name: Assemble the site
         run: |
           mkdir -p _site/images
-          cp site/index.html site/style.css _site/
+          cp site/* _site/
           cp docs/logo.svg docs/screenshots/hero.png docs/screenshots/every-day.png docs/screenshots/autofill.png docs/screenshots/desktop.png _site/images/
           cp docs/social.png _site/images/social.png
       - uses: actions/configure-pages@v5

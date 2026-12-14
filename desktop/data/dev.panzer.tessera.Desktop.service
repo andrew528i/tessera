@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=dev.panzer.tessera.Desktop
+Exec=@out@/bin/tessera-desktop --service

@@ -1,0 +1,250 @@
+import QtQuick
+import QtTest
+
+TestCase {
+    id: testCase
+    when: windowShown
+
+    readonly property var phoneTiles: ["#4a6178", "#4f6b5c", "#7a5c45", "#746843", "#46696e", "#5f6670", "#6e504a", "#56664a", "#3f5a73", "#6b6250"]
+    readonly property string totpUri: "otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP"
+
+    property var root: null
+    property var entries: []
+    property var selectedValues: []
+    property var copiedValues: []
+    property var copyMetadata: []
+    property var openedUrls: []
+    property var detailRequests: []
+    property var totpImports: []
+    property var generatedValues: []
+    property var savedEntries: []
+    property var savedSnapshots: []
+    property var unlockPasswords: []
+    property var deletedEntries: []
+    property var createdGroups: []
+    property var renamedGroups: []
+    property var deletedGroups: []
+    property var smsSelections: []
+    property var generatedRequests: []
+    property var generatedUses: []
+    property var generatedForgets: []
+    property var closeRequests: []
+
+    function now() {
+        return Date.now() / 1000
+    }
+
+    function initialEntries() {
+        return [
+            {
+                "title": "GitHub",
+                "url": "https://github.com",
+                "username": "octocat",
+                "group": "Work",
+                "path": "/Work/GitHub",
+                "kind": "login",
+                "hasPassword": true,
+                "hasTotp": true,
+                "totpPeriod": 30,
+                "recent": 0,
+                "tags": "totp"
+            },
+            {
+                "title": "GitLab",
+                "url": "https://gitlab.com",
+                "username": "developer",
+                "group": "Work",
+                "path": "/Work/GitLab",
+                "kind": "login",
+                "hasPassword": true,
+                "hasTotp": false,
+                "totpPeriod": 30,
+                "recent": 0
+            },
+            {
+                "title": "Mail",
+                "url": "https://mail.example.com",
+                "username": "person@example.com",
+                "group": "Personal",
+                "path": "/Personal/Mail",
+                "kind": "login",
+                "hasPassword": true,
+                "hasTotp": false,
+                "totpPeriod": 30,
+                "recent": 0
+            }
+        ]
+    }
+
+    function record(signal, name, shape) {
+        signal.connect(function() {
+            testCase[name].push(shape(...arguments))
+        })
+    }
+
+    function recordSave(request) {
+        const copy = JSON.parse(JSON.stringify(request))
+        savedSnapshots.push(copy.snapshot)
+        delete copy.snapshot
+        savedEntries.push(copy)
+    }
+
+    function init() {
+        for (const name of ["selectedValues", "copiedValues", "copyMetadata", "openedUrls", "detailRequests", "totpImports",
+                            "generatedValues", "savedEntries", "savedSnapshots", "unlockPasswords", "deletedEntries",
+                            "createdGroups", "renamedGroups", "deletedGroups", "smsSelections", "generatedRequests",
+                            "generatedUses", "generatedForgets", "closeRequests"]) {
+            testCase[name] = []
+        }
+        const component = Qt.createComponent(Qt.resolvedUrl("../Overlay.qml"))
+        verify(component.status === Component.Ready, component.errorString())
+        root = component.createObject(null)
+        verify(root !== null, "cannot create Overlay.qml")
+        record(root.valueSelected, "selectedValues", (path, field, action) => [path, field, action])
+        record(root.copyValueRequested, "copiedValues", (value, message) => [value, message])
+        record(root.copyValueRequested, "copyMetadata", (value, message, validUntil, sensitive) => [validUntil, sensitive])
+        record(root.urlOpenRequested, "openedUrls", url => url)
+        record(root.detailsRequested, "detailRequests", (path, hasTotp, silent) => [path, hasTotp, silent])
+        record(root.totpImportRequested, "totpImports", (path, uri) => [path, uri])
+        record(root.generateRequested, "generatedValues", (...values) => values)
+        record(root.unlockRequested, "unlockPasswords", password => password)
+        record(root.entryDeleteRequested, "deletedEntries", path => path)
+        record(root.groupCreateRequested, "createdGroups", path => path)
+        record(root.groupRenameRequested, "renamedGroups", (oldPath, newPath) => [oldPath, newPath])
+        record(root.groupDeleteRequested, "deletedGroups", path => path)
+        record(root.smsCodeSelected, "smsSelections", (code, action) => [code, action])
+        record(root.generatedRequested, "generatedRequests", () => "list")
+        record(root.freshPasswordRequested, "generatedRequests", () => "fresh")
+        record(root.generatedUseRequested, "generatedUses", (...values) => values)
+        record(root.generatedForgetRequested, "generatedForgets", id => id)
+        record(root.closeRequested, "closeRequests", () => true)
+        root.saveEntryRequested.connect(recordSave)
+        entries = initialEntries()
+        root.setTargetContext("", "", "")
+        root.setEntries(entries, ["Personal", "Work"])
+        open("")
+    }
+
+    function cleanup() {
+        root.hide()
+        root.destroy()
+        root = null
+    }
+
+    function open(searchText) {
+        root.openOverlay(searchText)
+        settle()
+    }
+
+    function settle() {
+        wait(0)
+        verify(waitForPolish(root), "the layout is polished")
+        tryVerify(() => root.active && root.panelHeight === root.targetHeight, 5000, "the panel settles")
+        verify(waitForPolish(root), "the layout is polished")
+    }
+
+    function login(title, options = {}) {
+        const value = (name, fallback) => options[name] !== undefined ? options[name] : fallback
+        return {
+            "originalPath": value("path", ""), "kind": "login", "group": value("group", ""), "title": title,
+            "values": {
+                "notes": "", "totp": value("totp", ""), "username": value("username", ""), "password": value("password", ""),
+                "urls": value("url", "")
+            },
+            "period": value("period", 30), "digits": value("digits", 6), "algorithm": value("algorithm", "SHA1")
+        }
+    }
+
+    function field(name, label, value, secret = false, multiline = false) {
+        return { "name": name, "label": label, "value": value, "secret": secret, "multiline": multiline }
+    }
+
+    function githubFields() {
+        return [
+            field("username", "Username", "octocat"),
+            field("password", "Password", "secret", true),
+            field("website:1", "Website", "https://github.com")
+        ]
+    }
+
+    function loadEditor(entry, password = "secret", totp = "") {
+        const values = { "username": entry.username || "", "urls": entry.url || "", "password": password, "totp": totp, "notes": "" }
+        root.setEditorValues(entry.path, values, "snapshot " + entry.path)
+    }
+
+    function descendants(item) {
+        const found = []
+        const stack = [item]
+        while (stack.length > 0) {
+            const current = stack.pop()
+            found.push(current)
+            stack.push(...current.children)
+        }
+        return found
+    }
+
+    function findItem(name, inside) {
+        return descendants(inside || root.contentItem).find(current => current.objectName === name) || null
+    }
+
+    function item(name) {
+        const found = findItem(name)
+        verify(found !== null, "no item named " + name)
+        return found
+    }
+
+    function child(name) {
+        return findChild(root, name)
+    }
+
+    function withChanges(base, changes) {
+        return Object.assign({}, base, changes)
+    }
+
+    function kindEntries() {
+        const base = { "username": "", "url": "", "group": "", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0 }
+        const note = withChanges(base, { "title": "Wi-Fi", "path": "/Wi-Fi", "kind": "note", "hasTotp": true, "tags": "note,totp" })
+        const card = withChanges(base, { "title": "Visa", "path": "/Visa", "kind": "card", "group": "Personal", "tags": "card" })
+        return [note, card]
+    }
+
+    function detailsText(name) {
+        return item("detailsValue:" + name).text
+    }
+
+    function clickAt(target, x, y) {
+        settle()
+        mouseClick(target, x, y)
+    }
+
+    function click(target) {
+        verify(target, "nothing to click")
+        clickAt(target, target.width / 2, target.height / 2)
+    }
+
+    function entryPaths() {
+        const entryList = child("entryList")
+        const paths = []
+        for (let index = 0; index < entryList.count; ++index) {
+            paths.push(entryList.itemAtIndex(index).path)
+        }
+        return paths
+    }
+
+    function verifyOuterGrid() {
+        const column = child("mainColumn")
+        compare(column.x, 16)
+        compare(column.y, 14)
+        compare(column.width, root.width - 32)
+        compare(root.panelHeight - (column.y + column.height), 14)
+    }
+
+    function phoneTile(title) {
+        const text = title.trim().toLowerCase()
+        let value = 0
+        for (let index = 0; index < text.length; ++index) {
+            value = (Math.imul(31, value) + text.charCodeAt(index)) | 0
+        }
+        return phoneTiles[((value % phoneTiles.length) + phoneTiles.length) % phoneTiles.length]
+    }
+}

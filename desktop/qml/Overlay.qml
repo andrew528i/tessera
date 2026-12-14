@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Window
 import "Search.js" as Search
@@ -1180,6 +1180,7 @@ ApplicationWindow {
                     Qt.callLater(window.focusCurrentField)
                 }
                 onOpenRequested: window.urlOpenRequested(entry.url)
+                onWebsiteOpenRequested: url => window.urlOpenRequested(url)
                 onEditRequested: window.startEdit(entry)
                 onDeleteRequested: function(path) {
                     window.pendingEntryPath = window.neighbourOf(path)

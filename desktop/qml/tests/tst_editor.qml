@@ -1,0 +1,409 @@
+import QtQuick
+import QtTest
+
+OverlayTestCase {
+    name: "OverlayEditor"
+
+    function test_editor_draft_survives_hide_and_reopen() {
+        root.startAdd()
+        compare(root.view, "editor")
+        root.generatedPassword("generated-secret")
+        root.hide()
+        open("")
+        compare(root.view, "editor")
+        root.discardEditor()
+        compare(root.view, "list")
+    }
+
+    function test_details_and_edit_password_loading() {
+        root.showDetails()
+        compare(root.view, "details")
+        root.startEdit(entries[0])
+        compare(root.view, "editor")
+        verify(root.loading)
+        loadEditor(entries[0])
+        verify(!root.loading)
+        root.discardEditor()
+    }
+
+    function test_editor_qr_button_hides_overlay_and_fills_current_draft() {
+        const original = "otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP"
+        const imported = "otpauth://totp/Imported?secret=KRSXG5DSMRVXIZLT&period=45&digits=8&algorithm=SHA256"
+        root.startEdit(entries[0])
+        loadEditor(entries[0], "secret", original)
+        const button = child("entryTotpQrButton")
+        const icon = findChild(button, "buttonIcon")
+        tryCompare(icon, "progress", 1.0)
+        let captures = 0
+        root.editorTotpCaptureRequested.connect(() => ++captures)
+        click(button)
+        compare(captures, 1)
+
+        root.loading = true
+        root.hide()
+        root.setEditorTotp(imported)
+        root.showStatus("TOTP imported from the screen. Review and save the entry.")
+        settle()
+        const form = child("entryForm")
+        verify(root.visible)
+        compare(form.totpUri, imported)
+        compare(form.originalSnapshot, "snapshot /Work/GitHub")
+        compare(child("entryPasswordField").text, "secret")
+        compare(child("entryTotpPeriod").value, 45)
+        compare(child("entryTotpDigits").value, 8)
+        compare(child("entryTotpAlgorithm").currentText, "SHA256")
+    }
+
+    function test_add_button_generator_collapse_and_password_visibility() {
+        const add = child("addEntryButton")
+        verify(add !== null)
+        click(add)
+        compare(root.view, "editor")
+        const form = child("entryForm")
+        const panel = child("generatorSettingsPanel")
+        verify(!panel.visible)
+
+        click(child("generatePasswordButton"))
+        compare(generatedValues, [[24, true, true, true, true, true]])
+        const collapsedHeight = root.panelHeight
+        click(child("generatorSettingsButton"))
+        settle()
+        verify(panel.visible)
+        verify(root.panelHeight > collapsedHeight, root.panelHeight + " > " + collapsedHeight)
+
+        verify(form.showPassword, "a generated password is shown so it can be checked")
+        click(child("passwordShowButton"))
+        verify(!form.showPassword)
+        click(child("passwordShowButton"))
+        verify(form.showPassword)
+    }
+
+    function test_editor_tab_and_backtab_move_between_fields() {
+        root.startAdd()
+        compare(root.view, "editor")
+        const title = child("entryTitleField")
+        const username = child("entryUsernameField")
+        const password = child("entryPasswordField")
+        const url = child("entryUrlField")
+        const group = child("entryGroupField")
+        title.forceActiveFocus()
+        verify(title.activeFocus)
+
+        for (const expected of [group, username, password, url]) {
+            keyClick(Qt.Key_Tab)
+            tryVerify(() => expected.activeFocus, 5000, expected.objectName)
+        }
+        for (const expected of [password, username, group]) {
+            keyClick(Qt.Key_Tab, Qt.ShiftModifier)
+            tryVerify(() => expected.activeFocus, 5000, expected.objectName)
+        }
+        keyClick(Qt.Key_Tab, Qt.ShiftModifier)
+        tryVerify(() => title.activeFocus, 5000, title.objectName)
+        compare(root.view, "editor")
+    }
+
+    function test_save_and_cancel_discards_the_form() {
+        click(child("addEntryButton"))
+        child("entryTitleField").text = "New login"
+        child("entryPasswordField").text = "secret"
+        click(child("saveEntryButton"))
+        compare(savedEntries, [login("New login", { "password": "secret" })])
+
+        click(child("laterButton"))
+        compare(root.view, "editor", "a changed draft needs a second press")
+        verify(root.status.includes("again"), root.status)
+        click(child("laterButton"))
+        compare(root.view, "list")
+        verify(!root.editorDraftAvailable)
+        click(child("addEntryButton"))
+        compare(root.view, "editor")
+        compare(child("entryTitleField").text, "")
+    }
+
+    function test_several_websites_are_typed_one_per_line() {
+        click(child("addEntryButton"))
+        settle()
+        child("entryTitleField").text = "Mail"
+        const websites = child("entryUrlField")
+        websites.forceActiveFocus()
+        for (const character of "a.example.com") {
+            keyClick(character)
+        }
+        keyClick(Qt.Key_Return)
+        for (const character of "b.example.com") {
+            keyClick(character)
+        }
+        compare(websites.text, "a.example.com\nb.example.com")
+        click(child("saveEntryButton"))
+        compare(savedEntries, [login("Mail", { "url": "a.example.com\nb.example.com" })])
+    }
+
+    function test_totp_editor_accepts_uri_options_and_deletes_existing_totp() {
+        click(child("addEntryButton"))
+        child("entryTitleField").text = "TOTP login"
+        child("entryPasswordField").text = "secret"
+        const totp = child("entryTotpField")
+        totp.forceActiveFocus()
+        const uri = "otpauth://totp/Example?secret=KRSXG5DSMRVXIZLT&period=45&digits=7&algorithm=SHA512"
+        totp.text = uri
+        tryCompare(child("entryTotpPeriod"), "value", 45)
+        compare(child("entryTotpDigits").value, 7)
+        compare(child("entryTotpAlgorithm").currentText, "SHA512")
+        click(child("saveEntryButton"))
+        compare(savedEntries, [
+            login("TOTP login", { "password": "secret", "totp": uri, "period": 45, "digits": 7, "algorithm": "SHA512" })
+        ])
+
+        savedEntries = []
+        root.discardEditor()
+        root.startEdit(entries[0])
+        const original = "otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP"
+        loadEditor(entries[0], "secret", original)
+        compare(totp.text, original)
+        totp.text = ""
+        click(child("saveEntryButton"))
+        compare(savedEntries, [
+            login("GitHub", { "path": "/Work/GitHub", "group": "Work", "username": "octocat", "password": "secret", "url": "https://github.com" })
+        ])
+        compare(savedSnapshots[savedSnapshots.length - 1], "snapshot /Work/GitHub")
+    }
+
+    function test_escape_inside_editor_field_returns_to_list_with_draft() {
+        click(child("addEntryButton"))
+        const title = child("entryTitleField")
+        title.text = "Preserve me"
+        title.forceActiveFocus()
+        keyClick(Qt.Key_Escape)
+        compare(root.view, "list")
+        verify(root.editorDraftAvailable)
+        click(child("addEntryButton"))
+        compare(title.text, "Preserve me")
+    }
+
+    function test_add_after_edit_cancel_is_always_a_fresh_entry() {
+        root.startEdit(entries[0])
+        loadEditor(entries[0], "old-secret")
+        click(child("laterButton"))
+        compare(root.view, "list")
+        click(child("addEntryButton"))
+
+        const form = child("entryForm")
+        compare(root.view, "editor")
+        verify(form.creating)
+        compare(form.originalPath, "")
+        compare(child("entryTitleField").text, "")
+        compare(child("entryPasswordField").text, "")
+    }
+
+    function test_pending_edit_cannot_leak_into_a_new_entry() {
+        root.startEdit(entries[0])
+        click(child("laterButton"))
+        verify(root.loading)
+        const add = child("addEntryButton")
+        verify(!add.enabled)
+
+        loadEditor(entries[0], "old-secret")
+        verify(!root.loading)
+        click(add)
+        verify(child("entryForm").creating)
+        compare(child("entryTitleField").text, "")
+        compare(child("entryPasswordField").text, "")
+    }
+
+    function test_root_entry_keeps_an_empty_group_when_editing() {
+        const rootEntry = {
+            "title": "Root entry",
+            "url": "",
+            "username": "",
+            "group": "",
+            "path": "/Root entry",
+            "kind": "login",
+            "hasPassword": true,
+            "hasTotp": false
+        }
+        root.startEdit(rootEntry)
+        loadEditor(rootEntry)
+        compare(child("entryGroupField").editText, "General")
+        const save = child("saveEntryButton")
+        verify(save.enabled)
+        click(save)
+        compare(savedEntries, [login("Root entry", { "path": "/Root entry", "password": "secret" })])
+    }
+
+    function test_existing_entry_can_move_to_root() {
+        root.startEdit(entries[0])
+        loadEditor(entries[0])
+        child("entryGroupField").editText = "General"
+        const save = child("saveEntryButton")
+        verify(save.enabled)
+        click(save)
+        compare(savedEntries, [
+            login("GitHub", { "path": "/Work/GitHub", "username": "octocat", "password": "secret", "url": "https://github.com" })
+        ])
+    }
+
+    function test_group_select_is_editable_and_used_for_new_entries() {
+        root.setEntries(entries, ["Empty", "Personal", "Work"])
+        click(child("addEntryButton"))
+        const combo = child("entryGroupField")
+        const form = child("entryForm")
+        compare(combo.editText, "General")
+        compare(form.groupOptions, ["General", "Empty", "Personal", "Work"])
+        combo.editText = "Personal"
+        child("entryTitleField").text = "Selected group"
+        child("entryPasswordField").text = "secret"
+        click(child("saveEntryButton"))
+        compare(savedEntries, [login("Selected group", { "group": "Personal", "password": "secret" })])
+    }
+
+    function test_editor_live_validation_prevents_invalid_saves() {
+        click(child("addEntryButton"))
+        const form = child("entryForm")
+        const combo = child("entryGroupField")
+        const title = child("entryTitleField")
+        const save = child("saveEntryButton")
+        combo.editText = "Work"
+        title.text = "GitHub"
+        compare(form.validationError, "An entry of this type with this group and title already exists")
+        verify(!save.enabled)
+
+        click(item("entryKindButton:card"))
+        compare(form.validationError, "", "a card may share the title of a login in the same group")
+        click(item("entryKindButton:login"))
+        compare(form.validationError, "An entry of this type with this group and title already exists")
+
+        title.text = "Unique"
+        child("entryPasswordField").text = "secret"
+        compare(form.validationError, "")
+        verify(save.enabled)
+        combo.editText = ""
+        compare(form.validationError, "")
+        verify(save.enabled)
+        combo.editText = "General"
+        click(save)
+        compare(savedEntries, [login("Unique", { "password": "secret" })])
+    }
+
+    function test_edit_validation_allows_clearing_existing_url() {
+        root.startEdit(entries[0])
+        loadEditor(entries[0])
+        child("entryUrlField").text = ""
+        const form = child("entryForm")
+        compare(form.validationError, "")
+        const save = child("saveEntryButton")
+        verify(save.enabled)
+        click(save)
+        compare(savedSnapshots, ["snapshot /Work/GitHub"])
+        compare(savedEntries, [login("GitHub", { "path": "/Work/GitHub", "group": "Work", "username": "octocat", "password": "secret" })])
+    }
+
+    function test_editor_creates_each_kind_with_its_own_fields() {
+        root.startAdd()
+        const form = child("entryForm")
+        const title = child("entryTitleField")
+        const username = child("entryUsernameField")
+        const totp = child("entryTotpField")
+        const addTotp = child("addTotpButton")
+        const save = child("saveEntryButton")
+        verify(totp.visible)
+        verify(!addTotp.visible)
+
+        click(item("entryKindButton:card"))
+        compare(form.kind, "card")
+        verify(!username.visible)
+        verify(!totp.visible)
+        verify(addTotp.visible)
+        title.text = "Visa"
+        const number = child("entryCardNumberField").parent
+        verify(!number.shown)
+        click(child("entryCardNumberFieldShow"))
+        verify(number.shown)
+        for (const [name, value] of [["entryCardHolderField", "J DOE"], ["entryCardNumberField", "4111 1111 1111 1111"],
+                                     ["entryCardExpiryField", "04/29"], ["entryCardCvvField", "123"], ["entryCardPinField", "0000"],
+                                     ["entryUrlField", "bank.example.com"], ["entryNotesField", "Daily card"]]) {
+            child(name).text = value
+        }
+        child("entryFormFlick").reveal(addTotp)
+        click(addTotp)
+        verify(totp.visible)
+        click(save)
+        compare(savedEntries, [{
+            "originalPath": "", "kind": "card", "group": "", "title": "Visa",
+            "values": {
+                "notes": "Daily card", "totp": "", "card.holder": "J DOE", "card.number": "4111 1111 1111 1111",
+                "card.expiry": "04/29", "card.cvv": "123", "card.pin": "0000", "urls": "bank.example.com"
+            },
+            "period": 30, "digits": 6, "algorithm": "SHA1"
+        }])
+
+        root.discardEditor()
+        root.startAdd()
+        compare(form.kind, "login")
+        click(item("entryKindButton:ssh"))
+        const privateKey = child("entrySshPrivateField")
+        verify(!privateKey.visible)
+        click(child("privateKeyShowButton"))
+        verify(privateKey.visible)
+        title.text = "Deploy"
+        child("entrySshPublicField").text = "ssh-ed25519 AAAA deploy\n"
+        privateKey.text = "-----BEGIN KEY-----\nabc\n-----END KEY-----\n"
+        child("entrySshPassphraseField").text = "pass"
+        click(save)
+        compare(savedEntries[savedEntries.length - 1].values, {
+            "notes": "", "totp": "", "ssh.public": "ssh-ed25519 AAAA deploy",
+            "ssh.private": "-----BEGIN KEY-----\nabc\n-----END KEY-----", "ssh.passphrase": "pass"
+        })
+
+        root.discardEditor()
+        root.startAdd()
+        click(item("entryKindButton:note"))
+        title.text = "Wi-Fi"
+        child("entryNotesField").text = "ASUS\ncorrect horse"
+        click(save)
+        compare(savedEntries[savedEntries.length - 1].kind, "note")
+        compare(savedEntries[savedEntries.length - 1].values, { "notes": "ASUS\ncorrect horse", "totp": "" })
+    }
+
+    function test_editing_keeps_the_kind_and_loads_every_field() {
+        const card = kindEntries()[1]
+        root.setEntries(entries.concat([card]), ["Personal", "Work"])
+        root.startEdit(card)
+        const form = child("entryForm")
+        compare(form.kind, "card")
+        verify(!form.creating)
+        verify(!item("entryKindButton:login").visible)
+        root.setEditorValues("/Visa", {
+            "card.holder": "J DOE", "card.number": "4111", "card.expiry": "04/29", "card.cvv": "", "card.pin": "",
+            "urls": "https://bank.example.com", "notes": "", "totp": totpUri
+        }, "snapshot /Visa")
+        compare(child("entryUrlField").text, "https://bank.example.com")
+        verify(child("entryTotpField").visible)
+        child("entryCardCvvField").text = "999"
+        click(child("saveEntryButton"))
+        compare(savedEntries, [{
+            "originalPath": "/Visa", "kind": "card", "group": "Personal", "title": "Visa",
+            "values": {
+                "notes": "", "totp": totpUri, "card.holder": "J DOE", "card.number": "4111", "card.expiry": "04/29",
+                "card.cvv": "999", "card.pin": "", "urls": "https://bank.example.com"
+            },
+            "period": 30, "digits": 6, "algorithm": "SHA1"
+        }])
+        compare(savedSnapshots, ["snapshot /Visa"])
+    }
+
+    function test_an_edit_kept_with_escape_resumes_and_discard_asks_twice() {
+        const entry = root.currentEntry()
+        root.startEdit(entry)
+        root.setEditorValues(entry.path, { "username": "octocat", "password": "secret" }, "snapshot")
+        child("entryTitleField").text = "GitHub work"
+        keyClick(Qt.Key_Escape)
+        compare(root.view, "list")
+        root.startEdit(root.currentEntry())
+        compare(child("entryTitleField").text, "GitHub work")
+        keyClick(Qt.Key_W, Qt.ControlModifier)
+        compare(root.view, "editor")
+        keyClick(Qt.Key_W, Qt.ControlModifier)
+        compare(root.view, "list")
+        compare(root.status, "Draft discarded")
+    }
+}

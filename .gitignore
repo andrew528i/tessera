@@ -2,7 +2,7 @@ target/
 result
 result-*
 .direnv/
-__pycache__/
+.qmlls.ini
 
 android/.gradle/
 android/.kotlin/

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Tessera
+GenericName=Password manager
+Comment=Type and copy passwords and one-time codes
+Exec=@out@/bin/tessera-desktop
+Icon=dev.panzer.tessera.Desktop
+Terminal=false
+Categories=Utility;Security;
+Keywords=password;passwords;totp;2fa;vault;
+StartupNotify=false

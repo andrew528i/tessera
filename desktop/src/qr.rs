@@ -1,0 +1,69 @@
+use std::path::Path;
+
+use crate::platform;
+
+pub fn scan(interactive: bool) -> Result<Option<String>, String> {
+    let Some(capture) = platform::screenshot(interactive)? else {
+        return Ok(None);
+    };
+    let read = read(&capture, if interactive { "in the selected area" } else { "on the screen" });
+    if let Err(error) = std::fs::remove_file(&capture) {
+        eprintln!("Cannot remove the screen capture {}: {error}", capture.display());
+    }
+    read.map(Some)
+}
+
+fn read(capture: &Path, place: &str) -> Result<String, String> {
+    let picture = image::open(capture).map_err(|_| "The screen capture is empty.".to_owned())?.to_luma8();
+    let mut prepared = rqrr::PreparedImage::prepare(picture);
+    let uri = prepared
+        .detect_grids()
+        .iter()
+        .find_map(|grid| grid.decode().ok().map(|(_, content)| content))
+        .ok_or_else(|| format!("No QR code was found {place}."))?;
+    let uri = uri.trim().to_owned();
+    if !uri.to_lowercase().starts_with("otpauth://totp/") {
+        return Err("The QR code does not contain a TOTP configuration.".into());
+    }
+    Ok(uri)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn code(text: &str, directory: &Path) -> std::path::PathBuf {
+        let path = directory.join("code.png");
+        let matrix = qrcode::QrCode::new(text.as_bytes()).unwrap();
+        let width = matrix.width();
+        let scale = 8;
+        let side = (width + 8) * scale;
+        let picture = image::GrayImage::from_fn(side as u32, side as u32, |x, y| {
+            let (column, row) = ((x as usize / scale).wrapping_sub(4), (y as usize / scale).wrapping_sub(4));
+            let dark = column < width && row < width && matrix[(column, row)] == qrcode::Color::Dark;
+            image::Luma([if dark { 0 } else { 255 }])
+        });
+        picture.save(&path).unwrap();
+        path
+    }
+
+    #[test]
+    fn a_totp_qr_code_is_read_from_the_capture() {
+        let directory = tempfile::tempdir().unwrap();
+        let uri = "otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP";
+        assert_eq!(read(&code(uri, directory.path()), "on the screen").unwrap(), uri);
+    }
+
+    #[test]
+    fn other_codes_and_empty_captures_are_explained() {
+        let directory = tempfile::tempdir().unwrap();
+        assert_eq!(
+            read(&code("https://example.com", directory.path()), "on the screen").unwrap_err(),
+            "The QR code does not contain a TOTP configuration."
+        );
+        let blank = directory.path().join("blank.png");
+        image::GrayImage::from_pixel(64, 64, image::Luma([255])).save(&blank).unwrap();
+        assert_eq!(read(&blank, "in the selected area").unwrap_err(), "No QR code was found in the selected area.");
+        assert_eq!(read(&directory.path().join("missing.png"), "on the screen").unwrap_err(), "The screen capture is empty.");
+    }
+}

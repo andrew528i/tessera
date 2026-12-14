@@ -1,0 +1,1516 @@
+use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::thread;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use serde_json::Value;
+use zeroize::Zeroizing;
+
+use crate::client::{Client, Editable, Failure, Outcome, SECRET_FIELDS};
+use crate::generator::{self, Recipe};
+use crate::icons::{self, WebsiteIcons};
+use crate::{qr, totp};
+
+pub const IDLE_TIMEOUT: Duration = Duration::from_secs(24 * 60 * 60);
+const SEARCH_MEMORY: Duration = Duration::from_secs(300);
+const TOTP_MARGIN: f64 = 4.0;
+const TYPING_DELAY: Duration = Duration::from_millis(200);
+const CAPTURE_DELAY: Duration = Duration::from_millis(200);
+const CLIPBOARD_LIFETIME: Duration = Duration::from_secs(15);
+const TYPING_STATUS: &str = "Typing in progress…";
+
+pub type Reply = Box<dyn FnOnce(&mut Controller) + Send>;
+pub type Work = Box<dyn FnOnce(&dyn Fn(Reply)) + Send>;
+type Details = (Vec<Value>, Vec<Value>, Zeroizing<String>, f64);
+
+pub enum Update {
+    Hide,
+    Open(String),
+    TargetContext { caption: String, class: String, desktop: String },
+    ShowUnlock,
+    ClearSecrets,
+    Entries { entries: Vec<Value>, groups: Vec<String> },
+    Error(String),
+    Status(String),
+    SmsCodes(Vec<Value>),
+    Generated(Vec<Value>),
+    FreshPassword(Zeroizing<String>),
+    TotpImport(String),
+    Details { path: String, fields: Vec<Value>, attachments: Vec<Value>, totp: Zeroizing<String>, valid_until: f64 },
+    DetailsTotp { path: String, totp: Zeroizing<String>, valid_until: f64 },
+    EditorValues { path: String, editable: Editable },
+    EditorTotp(String),
+    EntrySaved(String),
+    MutationFinished(String),
+    PasswordGenerated(String),
+    WebsiteIcon { site: String, url: String, quality: u32 },
+    Loading(bool),
+    StatusText(String),
+    StatusError(bool),
+    UnlockVisible(bool),
+}
+
+pub enum Effect {
+    Ui(Update),
+    Work(Work),
+    Later(Duration, Reply),
+    Soon(Reply),
+    MarkUsed(String),
+    Copy { value: Zeroizing<String>, secret: bool },
+    ClearClipboard(Zeroizing<String>),
+    Type { text: Zeroizing<String>, expected: String, valid_until: f64 },
+    CancelTyping,
+    OpenUrl(String),
+    HandOver(String),
+}
+
+pub trait Clock: Send {
+    fn wall(&self) -> f64;
+    fn uptime(&self) -> Duration;
+}
+
+#[derive(Default)]
+pub struct Window {
+    pub visible: bool,
+    pub view: String,
+    pub status: String,
+}
+
+pub struct Controller {
+    pub window: Window,
+    pub follows_windows: bool,
+    pub current_target: Arc<Mutex<String>>,
+    client: Arc<Client>,
+    icons: Arc<WebsiteIcons>,
+    clock: Box<dyn Clock>,
+    effects: Vec<Effect>,
+    last_search: String,
+    last_search_time: Option<Duration>,
+    last_activity: Duration,
+    fetching_icons: bool,
+    fetching_codes: bool,
+    loading_entries: bool,
+    refreshing: bool,
+    refresh_again: bool,
+    entries_shown: bool,
+    reading_value: bool,
+    pending_value: bool,
+    value_generation: u64,
+    typing_active: bool,
+    session_generation: u64,
+    details_generation: u64,
+    editor_qr_generation: u64,
+    editor_qr_active: bool,
+    details_path: String,
+    details_has_totp: bool,
+    details_period: i32,
+    details_refresh_pending: bool,
+    locking: bool,
+    reload_error: String,
+    clipboard_value: Option<Zeroizing<String>>,
+    clipboard_generation: u64,
+}
+
+impl Controller {
+    pub fn new(client: Arc<Client>, icons: Arc<WebsiteIcons>, clock: Box<dyn Clock>) -> Self {
+        let last_activity = clock.uptime();
+        Self {
+            window: Window::default(),
+            follows_windows: false,
+            current_target: Arc::default(),
+            client,
+            icons,
+            clock,
+            effects: Vec::new(),
+            last_search: String::new(),
+            last_search_time: None,
+            last_activity,
+            fetching_icons: false,
+            fetching_codes: false,
+            loading_entries: false,
+            refreshing: false,
+            refresh_again: false,
+            entries_shown: false,
+            reading_value: false,
+            pending_value: false,
+            value_generation: 0,
+            typing_active: false,
+            session_generation: 0,
+            details_generation: 0,
+            editor_qr_generation: 0,
+            editor_qr_active: false,
+            details_path: String::new(),
+            details_has_totp: false,
+            details_period: 30,
+            details_refresh_pending: false,
+            locking: false,
+            reload_error: String::new(),
+            clipboard_value: None,
+            clipboard_generation: 0,
+        }
+    }
+
+    pub fn take_effects(&mut self) -> Vec<Effect> {
+        std::mem::take(&mut self.effects)
+    }
+
+    pub fn clipboard(&self) -> Option<&Zeroizing<String>> {
+        self.clipboard_value.as_ref()
+    }
+
+    pub fn client(&self) -> &Arc<Client> {
+        &self.client
+    }
+
+    pub fn show(&mut self) {
+        self.last_activity = self.clock.uptime();
+        self.cancel_pending_value();
+        if self.window.visible {
+            self.ui(Update::Hide);
+            return;
+        }
+        if self.last_search_time.is_none_or(|time| self.clock.uptime().saturating_sub(time) > SEARCH_MEMORY) {
+            self.last_search.clear();
+        }
+        self.ui(Update::Open(self.last_search.clone()));
+        if self.typing_active {
+            self.ui(Update::Loading(true));
+            self.ui(Update::StatusText(TYPING_STATUS.into()));
+            return;
+        }
+        if self.locking || !self.client.unlocked() {
+            self.unlock_required();
+        } else if !self.reading_value {
+            self.load_entries(self.entries_shown);
+        }
+        self.load_codes();
+    }
+
+    pub fn close(&mut self) {
+        self.cancel_pending_value();
+        self.ui(Update::Hide);
+    }
+
+    pub fn lock(&mut self) {
+        self.lock_session(true);
+    }
+
+    pub fn screen_locked(&mut self) {
+        self.lock_session(false);
+    }
+
+    pub fn target_changed(&mut self, window: String, caption: String, class: String, desktop: String) {
+        let mut current = self.current_target.lock().unwrap_or_else(PoisonError::into_inner);
+        if *current != window {
+            self.last_search.clear();
+        }
+        *current = window;
+        drop(current);
+        self.ui(Update::TargetContext { caption, class, desktop });
+    }
+
+    pub fn remember_search(&mut self, text: String) {
+        self.last_search = text;
+        self.last_search_time = Some(self.clock.uptime());
+    }
+
+    pub fn unlock(&mut self, password: Zeroizing<String>) {
+        if self.locking || self.loading_entries || password.is_empty() {
+            return;
+        }
+        let token = self.session_generation;
+        self.loading_entries = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText("Unlocking the vault…".into()));
+        let client = self.client.clone();
+        self.work(
+            move || client.unlock(&password),
+            move |controller, unlocked| {
+                if token != controller.session_generation {
+                    let client = controller.client.clone();
+                    thread::spawn(move || client.lock_session());
+                    return;
+                }
+                match unlocked {
+                    Ok(()) => {
+                        eprintln!("Vault unlocked. Loading entries…");
+                        controller.ui(Update::StatusText("Vault unlocked. Loading entries…".into()));
+                        controller.request_entries(token);
+                    }
+                    Err(failure) => {
+                        controller.client.lock_session();
+                        controller.failed(failure.message());
+                    }
+                }
+            },
+        );
+    }
+
+    pub fn load_entries(&mut self, quiet: bool) {
+        if self.locking {
+            return;
+        }
+        if self.loading_entries || self.refreshing {
+            self.refresh_again = true;
+            return;
+        }
+        if quiet {
+            self.refreshing = true;
+        } else {
+            self.loading_entries = true;
+            self.ui(Update::Loading(true));
+            if self.reload_error.is_empty() {
+                self.ui(Update::StatusError(false));
+                self.ui(Update::StatusText("Loading entries…".into()));
+            }
+        }
+        self.request_entries(self.session_generation);
+    }
+
+    pub fn select_value(&mut self, path: String, field: String, action: String, totp_period: i32) {
+        if self.value_busy(&action) {
+            return;
+        }
+        self.value_generation += 1;
+        self.pending_value = true;
+        self.reading_value = true;
+        let token = self.value_generation;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText("Reading the selected value…".into()));
+        let period = f64::from(totp_period.clamp(1, 300));
+        let client = self.client.clone();
+        let (asked, read, typed) = (path.clone(), field.clone(), field == "totp" && action == "type");
+        self.work(
+            move || {
+                if typed {
+                    let left = period - epoch() % period;
+                    if left < TOTP_MARGIN {
+                        thread::sleep(Duration::from_secs_f64(left + 0.25));
+                    }
+                }
+                let started = epoch();
+                let value = client.value(&asked, &read)?;
+                Ok((value, if read == "totp" { next_period(started, period) } else { 0.0 }))
+            },
+            move |controller, read: Outcome<(Zeroizing<String>, f64)>| match read {
+                Ok((value, valid_until)) => controller.value_fetched(token, &path, &field, value, &action, valid_until),
+                Err(failure) => controller.value_failed(token, failure),
+            },
+        );
+    }
+
+    pub fn select_sms(&mut self, code: Zeroizing<String>, action: String) {
+        if self.value_busy(&action) {
+            return;
+        }
+        self.value_generation += 1;
+        self.pending_value = true;
+        self.value_fetched(self.value_generation, "", "sms", code, &action, 0.0);
+    }
+
+    pub fn use_generated(&mut self, id: String, password: Zeroizing<String>, place: String, action: String) {
+        if self.value_busy(&action) {
+            return;
+        }
+        self.value_generation += 1;
+        self.pending_value = true;
+        self.reading_value = true;
+        let token = self.value_generation;
+        self.ui(Update::Loading(true));
+        if !id.is_empty() {
+            self.value_fetched(token, "", "password", password, &action, 0.0);
+            return;
+        }
+        let client = self.client.clone();
+        self.work(
+            move || client.keep_generated(&password, &place).map(|_| password),
+            move |controller, kept| match kept {
+                Ok(password) => controller.value_fetched(token, "", "password", password, &action, 0.0),
+                Err(failure) => controller.value_failed(token, failure),
+            },
+        );
+    }
+
+    pub fn copy_with_message(&mut self, value: Zeroizing<String>, message: String, valid_until: f64, sensitive: bool) {
+        if value.is_empty() {
+            self.ui(Update::Status("There is no value to copy.".into()));
+            return;
+        }
+        if valid_until > 0.0 && self.clock.wall() >= valid_until {
+            self.ui(Update::Status("The TOTP expired. Request a new code; nothing was copied.".into()));
+            return;
+        }
+        self.copy_value(value, sensitive);
+        if !message.is_empty() {
+            self.ui(Update::Status(message));
+        }
+    }
+
+    pub fn clear_clipboard(&mut self) {
+        self.clipboard_generation += 1;
+        if let Some(value) = self.clipboard_value.take() {
+            self.effects.push(Effect::ClearClipboard(value));
+        }
+    }
+
+    pub fn open_url(&mut self, url: String) {
+        if !url.is_empty() {
+            self.ui(Update::Hide);
+            self.effects.push(Effect::OpenUrl(url));
+        }
+    }
+
+    pub fn import_totp(&mut self, value: &str) {
+        let settings = totp::settings(value);
+        let normalized = match totp::normalize(value, "Imported TOTP", settings.period.into(), settings.digits.into(), &settings.algorithm) {
+            Ok(normalized) => normalized,
+            Err(failure) => {
+                self.ui(Update::Error(format!("Cannot import TOTP from QR: {failure}")));
+                return;
+            }
+        };
+        self.last_activity = self.clock.uptime();
+        self.cancel_pending_value();
+        if self.locking || !self.client.unlocked() {
+            self.unlock_required();
+        } else if !self.loading_entries {
+            self.load_entries(false);
+        }
+        self.ui(Update::TotpImport(normalized));
+    }
+
+    pub fn load_details(&mut self, path: String, has_totp: bool, silent: bool, totp_period: i32) {
+        if self.loading_entries || self.locking || (silent && path != self.details_path) {
+            return;
+        }
+        if self.reading_value {
+            if silent && path == self.details_path {
+                self.details_refresh_pending = true;
+            }
+            return;
+        }
+        if !silent {
+            self.details_path = path.clone();
+        }
+        self.details_has_totp = has_totp;
+        self.details_period = totp_period.clamp(1, 300);
+        self.details_refresh_pending = false;
+        self.details_generation += 1;
+        self.reading_value = true;
+        let (token, period) = (self.details_generation, f64::from(self.details_period));
+        if !silent {
+            self.ui(Update::Loading(true));
+        }
+        let (client, asked) = (self.client.clone(), path.clone());
+        self.work(
+            move || -> Outcome<Details> {
+                let (fields, attachments) = if silent { (Vec::new(), Vec::new()) } else { client.details(&asked)? };
+                let started = epoch();
+                let totp = if has_totp { client.value(&asked, "totp")? } else { Zeroizing::new(String::new()) };
+                Ok((fields, attachments, totp, if has_totp { next_period(started, period) } else { 0.0 }))
+            },
+            move |controller, loaded| controller.details_answered(token, path, silent, loaded),
+        );
+    }
+
+    pub fn edit_entry(&mut self, path: String) {
+        if self.locking || self.reading_value || self.loading_entries {
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        let (client, asked) = (self.client.clone(), path.clone());
+        self.work(
+            move || client.editable(&asked),
+            move |controller, editable| {
+                if token != controller.session_generation {
+                    return;
+                }
+                match editable {
+                    Ok(editable) if controller.client.unlocked() => {
+                        controller.reading_value = false;
+                        controller.ui(Update::EditorValues { path, editable });
+                    }
+                    Ok(_) => {}
+                    Err(failure) if failure.locked() => {
+                        controller.reading_value = false;
+                        controller.unlock_required();
+                    }
+                    Err(failure) => controller.failed(failure.message()),
+                }
+            },
+        );
+    }
+
+    pub fn capture_editor_totp(&mut self) {
+        if self.editor_qr_active || self.locking || self.reading_value || self.loading_entries || self.window.view != "editor" {
+            return;
+        }
+        self.editor_qr_generation += 1;
+        self.editor_qr_active = true;
+        self.reading_value = true;
+        self.last_activity = self.clock.uptime();
+        let token = self.editor_qr_generation;
+        self.ui(Update::Loading(true));
+        self.ui(Update::Hide);
+        self.work(
+            || {
+                thread::sleep(CAPTURE_DELAY);
+                qr::scan(false).and_then(|uri| uri.ok_or_else(|| "Could not capture the QR code.".to_owned()))
+            },
+            move |controller, captured| controller.editor_totp_captured(token, captured),
+        );
+    }
+
+    pub fn import_totp_into_entry(&mut self, path: String, uri: String) {
+        self.mutate(move |client| client.import_totp(&path, &uri).map(drop), "TOTP imported from QR");
+    }
+
+    pub fn delete_entry(&mut self, path: String) {
+        self.mutate(move |client| client.delete_entry(&path), "Entry deleted");
+    }
+
+    pub fn create_group(&mut self, name: String) {
+        self.mutate(move |client| client.create_group(&name), "Group created");
+    }
+
+    pub fn rename_group(&mut self, old_name: String, new_name: String) {
+        self.mutate(move |client| client.rename_group(&old_name, &new_name), "Group renamed");
+    }
+
+    pub fn delete_group(&mut self, name: String) {
+        self.mutate(move |client| client.delete_group(&name), "Group deleted");
+    }
+
+    pub fn save_entry(&mut self, request: Value) {
+        if self.locking || self.reading_value || self.loading_entries {
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText("Saving the entry…".into()));
+        let client = self.client.clone();
+        self.work(
+            move || client.save_entry(&request),
+            move |controller, saved| {
+                if token != controller.session_generation {
+                    return;
+                }
+                match saved {
+                    Ok(path) if controller.client.unlocked() => {
+                        controller.reading_value = false;
+                        controller.ui(Update::EntrySaved(path));
+                        controller.load_entries(true);
+                    }
+                    Ok(_) => {}
+                    Err(failure) if failure.locked() => {
+                        controller.reading_value = false;
+                        controller.unlock_required();
+                    }
+                    Err(failure) => controller.mutation_failed(token, failure.message()),
+                }
+            },
+        );
+    }
+
+    pub fn load_generated(&mut self) {
+        let client = self.client.clone();
+        self.generated_work(move || client.generated(), |controller, items| controller.ui(Update::Generated(items)));
+    }
+
+    pub fn fresh_password(&mut self) {
+        let client = self.client.clone();
+        self.generated_work(move || client.strong_password(), |controller, password| controller.ui(Update::FreshPassword(password)));
+    }
+
+    pub fn forget_generated(&mut self, id: String) {
+        let client = self.client.clone();
+        self.generated_work(
+            move || {
+                client.forget_generated(&id)?;
+                client.generated()
+            },
+            |controller, items| controller.ui(Update::Generated(items)),
+        );
+    }
+
+    pub fn generate_password(&mut self, recipe: &Recipe) {
+        let value = generator::generate(recipe);
+        if !value.is_empty() {
+            self.ui(Update::PasswordGenerated(value));
+        }
+    }
+
+    pub fn load_codes(&mut self) {
+        if !self.window.visible || self.fetching_codes || self.locking || !self.client.unlocked() {
+            return;
+        }
+        self.fetching_codes = true;
+        let (token, client) = (self.session_generation, self.client.clone());
+        self.work(
+            move || client.codes(),
+            move |controller, codes| {
+                controller.fetching_codes = false;
+                match codes {
+                    Ok(codes) if controller.current_session(token) => controller.ui(Update::SmsCodes(codes)),
+                    Ok(_) => {}
+                    Err(failure) => eprintln!("SMS codes are not available: {failure}"),
+                }
+            },
+        );
+    }
+
+    pub fn check_inactivity(&mut self) {
+        if self.locking || (!self.client.unlocked() && !self.loading_entries) {
+            return;
+        }
+        if self.clock.uptime().saturating_sub(self.last_activity) >= IDLE_TIMEOUT {
+            self.lock_session(false);
+        }
+    }
+
+    pub fn hand_over_if_idle(&mut self, newer: Option<String>) {
+        if let Some(command) = newer
+            && !self.busy()
+        {
+            self.effects.push(Effect::HandOver(command));
+        }
+    }
+
+    pub fn typing_done(&mut self, typed: Result<(), String>) {
+        self.typing_finished();
+        if let Err(message) = typed {
+            self.failed(&message);
+        }
+    }
+
+    pub fn icon_ready(&mut self, site: String, url: String, quality: u32) {
+        self.ui(Update::WebsiteIcon { site, url, quality });
+    }
+
+    fn busy(&self) -> bool {
+        self.window.visible || self.typing_active || self.pending_value || self.reading_value || self.clipboard_value.is_some()
+    }
+
+    fn ui(&mut self, update: Update) {
+        match &update {
+            Update::Hide => self.window.visible = false,
+            Update::Open(_) => self.window.visible = true,
+            Update::StatusText(status) | Update::Status(status) | Update::Error(status) => self.window.status.clone_from(status),
+            _ => {}
+        }
+        self.effects.push(Effect::Ui(update));
+    }
+
+    fn work<T: Send + 'static>(&mut self, job: impl FnOnce() -> T + Send + 'static, then: impl FnOnce(&mut Controller, T) + Send + 'static) {
+        self.effects.push(Effect::Work(Box::new(move |deliver: &dyn Fn(Reply)| {
+            let result = job();
+            deliver(Box::new(move |controller: &mut Controller| then(controller, result)));
+        })));
+    }
+
+    fn later(&mut self, delay: Duration, then: impl FnOnce(&mut Controller) + Send + 'static) {
+        self.effects.push(Effect::Later(delay, Box::new(then)));
+    }
+
+    fn cancel_pending_value(&mut self) {
+        self.value_generation += 1;
+        if self.typing_active {
+            self.effects.push(Effect::CancelTyping);
+            self.typing_finished();
+        }
+        if self.pending_value {
+            self.pending_value = false;
+            self.reading_value = false;
+            self.ui(Update::Loading(false));
+        }
+    }
+
+    fn unlock_required(&mut self) {
+        self.clear_clipboard();
+        self.ui(Update::ShowUnlock);
+    }
+
+    fn lock_session(&mut self, show_unlock: bool) {
+        self.session_generation += 1;
+        self.details_generation += 1;
+        self.editor_qr_generation += 1;
+        self.editor_qr_active = false;
+        self.details_path.clear();
+        self.details_refresh_pending = false;
+        let token = self.session_generation;
+        self.cancel_pending_value();
+        self.loading_entries = false;
+        self.refreshing = false;
+        self.refresh_again = false;
+        self.entries_shown = false;
+        self.reading_value = false;
+        self.locking = true;
+        self.reload_error.clear();
+        self.client.cancel();
+        self.clear_clipboard();
+        self.ui(Update::ClearSecrets);
+        self.ui(if show_unlock { Update::ShowUnlock } else { Update::Hide });
+        let client = self.client.clone();
+        self.work(
+            move || client.lock_session(),
+            move |controller, ()| {
+                if token == controller.session_generation {
+                    controller.locking = false;
+                }
+            },
+        );
+    }
+
+    fn request_entries(&mut self, token: u64) {
+        let client = self.client.clone();
+        self.work(move || client.entries(), move |controller, entries| controller.entries_answered(token, entries));
+    }
+
+    fn entries_answered(&mut self, token: u64, entries: Outcome<(Vec<Value>, Vec<String>)>) {
+        if token != self.session_generation {
+            return;
+        }
+        match entries {
+            Ok((entries, groups)) => self.entries_loaded(token, entries, groups),
+            Err(failure) if failure.locked() => {
+                self.loading_entries = false;
+                self.refreshing = false;
+                self.unlock_required();
+            }
+            Err(failure) => {
+                self.client.lock_session();
+                self.failed(failure.message());
+            }
+        }
+    }
+
+    fn entries_loaded(&mut self, token: u64, mut entries: Vec<Value>, groups: Vec<String>) {
+        if token != self.session_generation || !self.client.unlocked() {
+            return;
+        }
+        self.loading_entries = false;
+        self.refreshing = false;
+        self.entries_shown = true;
+        self.ui(Update::UnlockVisible(false));
+        eprintln!("Tessera returned {} entries", entries.len());
+        let mut wanted = BTreeSet::new();
+        for entry in &mut entries {
+            let site = entry["urls"].as_str().unwrap_or_default().lines().map(icons::site).find(|site| !site.is_empty()).unwrap_or_default();
+            entry["icon"] = Value::from(self.icons.shown(&site));
+            entry["iconQuality"] = Value::from(0);
+            entry["sites"] = Value::from(site.clone());
+            entry["site"] = Value::from(site.clone());
+            if !site.is_empty() {
+                wanted.insert(site);
+            }
+        }
+        self.ui(Update::Entries { entries, groups });
+        self.fetch_icons(wanted);
+        if !self.reload_error.is_empty() {
+            let message = std::mem::take(&mut self.reload_error);
+            self.ui(Update::Error(message));
+        }
+        if self.refresh_again {
+            self.refresh_again = false;
+            self.load_entries(true);
+        }
+    }
+
+    fn fetch_icons(&mut self, sites: BTreeSet<String>) {
+        if self.fetching_icons || sites.is_empty() {
+            return;
+        }
+        self.fetching_icons = true;
+        let icons = self.icons.clone();
+        self.effects.push(Effect::Work(Box::new(move |deliver: &dyn Fn(Reply)| {
+            let vpn = crate::platform::on_vpn();
+            for site in sites {
+                if let Some(tile) = icons.update(&site, vpn) {
+                    deliver(Box::new(move |controller: &mut Controller| controller.icon_ready(tile.site, tile.url, tile.quality)));
+                }
+            }
+            deliver(Box::new(|controller: &mut Controller| controller.fetching_icons = false));
+        })));
+    }
+
+    fn generated_work<T: Send + 'static>(
+        &mut self,
+        job: impl FnOnce() -> Outcome<T> + Send + 'static,
+        then: impl FnOnce(&mut Controller, T) + Send + 'static,
+    ) {
+        let token = self.session_generation;
+        self.work(job, move |controller, outcome| match outcome {
+            Ok(value) if controller.current_session(token) => then(controller, value),
+            Ok(_) => {}
+            Err(failure) if failure.locked() => controller.unlock_required(),
+            Err(failure) => controller.failed(failure.message()),
+        });
+    }
+
+    fn current_session(&self, token: u64) -> bool {
+        token == self.session_generation && self.client.unlocked() && !self.locking
+    }
+
+    fn value_busy(&self, action: &str) -> bool {
+        self.locking || self.reading_value || self.loading_entries || self.typing_active || !["type", "copy"].contains(&action)
+    }
+
+    fn value_fetched(&mut self, token: u64, path: &str, field: &str, value: Zeroizing<String>, action: &str, valid_until: f64) {
+        if token != self.value_generation || !self.pending_value {
+            return;
+        }
+        self.pending_value = false;
+        self.reading_value = false;
+        self.ui(Update::Loading(false));
+        if action == "type" && ["password", "totp"].contains(&field) && value.contains(['\t', '\n', '\r']) {
+            self.failed("Auto-Type is disabled for password or TOTP values containing Tab or line breaks. Copy the value explicitly.");
+            return;
+        }
+        if field == "totp" && self.clock.wall() >= valid_until {
+            self.failed("The TOTP expired before it could be used. Request a new code.");
+            return;
+        }
+        self.ui(Update::Hide);
+        if !path.is_empty() {
+            self.mark_used(path.to_owned());
+        }
+        if action == "copy" {
+            self.copy_value(value, SECRET_FIELDS.contains(&field) || field == "sms");
+            return;
+        }
+        self.typing_active = true;
+        let expected = self.current_target.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        self.later(TYPING_DELAY, move |controller| controller.type_value(token, expected, value, valid_until));
+    }
+
+    fn value_failed(&mut self, token: u64, failure: Failure) {
+        if token != self.value_generation || !self.pending_value {
+            return;
+        }
+        self.pending_value = false;
+        self.reading_value = false;
+        if failure.locked() {
+            self.unlock_required();
+        } else {
+            self.failed(failure.message());
+        }
+    }
+
+    fn mark_used(&mut self, path: String) {
+        self.effects.push(Effect::MarkUsed(path));
+    }
+
+    fn type_value(&mut self, token: u64, expected: String, value: Zeroizing<String>, valid_until: f64) {
+        if token != self.value_generation {
+            self.typing_active = false;
+            return;
+        }
+        if valid_until > 0.0 && self.clock.wall() >= valid_until {
+            self.typing_active = false;
+            self.ui(Update::Status("The TOTP expired. Auto-Type stopped; nothing was copied.".into()));
+            return;
+        }
+        let current = self.current_target.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        if self.follows_windows && (expected.is_empty() || expected != current) {
+            self.typing_active = false;
+            let message = if expected.is_empty() { "Target window is unknown." } else { "Window changed." };
+            eprintln!("Auto-Type stopped: {message} expected={expected:?} current={current:?}");
+            self.ui(Update::Status(format!("{message} Auto-Type stopped; nothing was copied.")));
+            return;
+        }
+        self.effects.push(Effect::Type { text: value, expected, valid_until });
+    }
+
+    fn typing_finished(&mut self) {
+        self.typing_active = false;
+        if !self.reading_value && !self.loading_entries {
+            self.ui(Update::Loading(false));
+        }
+        if self.window.status == TYPING_STATUS {
+            self.ui(Update::StatusText(String::new()));
+        }
+    }
+
+    fn copy_value(&mut self, value: Zeroizing<String>, secret: bool) {
+        if value.is_empty() {
+            return;
+        }
+        self.effects.push(Effect::Copy { value: value.clone(), secret });
+        self.clipboard_value = Some(value);
+        self.clipboard_generation += 1;
+        let generation = self.clipboard_generation;
+        self.later(CLIPBOARD_LIFETIME, move |controller| {
+            if generation == controller.clipboard_generation {
+                controller.clear_clipboard();
+            }
+        });
+    }
+
+    fn details_answered(&mut self, token: u64, path: String, silent: bool, loaded: Outcome<Details>) {
+        if token != self.details_generation || path != self.details_path || self.locking {
+            return;
+        }
+        match loaded {
+            Ok(_) if !self.client.unlocked() => {}
+            Ok((fields, attachments, totp, valid_until)) => {
+                self.reading_value = false;
+                if silent {
+                    self.ui(Update::DetailsTotp { path, totp, valid_until });
+                } else {
+                    self.ui(Update::Loading(false));
+                    self.ui(Update::Details { path: path.clone(), fields, attachments, totp, valid_until });
+                    self.mark_used(path);
+                }
+                self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
+            }
+            Err(failure) if failure.locked() => {
+                self.reading_value = false;
+                self.details_refresh_pending = false;
+                self.unlock_required();
+            }
+            Err(failure) => {
+                self.reading_value = false;
+                self.failed(failure.message());
+                self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
+            }
+        }
+    }
+
+    fn refresh_queued_details(&mut self) {
+        if !self.details_refresh_pending
+            || self.reading_value
+            || self.loading_entries
+            || self.locking
+            || !self.client.unlocked()
+            || self.details_path.is_empty()
+        {
+            return;
+        }
+        self.details_refresh_pending = false;
+        self.load_details(self.details_path.clone(), self.details_has_totp, true, self.details_period);
+    }
+
+    fn editor_totp_captured(&mut self, token: u64, captured: Result<String, String>) {
+        if token != self.editor_qr_generation {
+            return;
+        }
+        self.editor_qr_active = false;
+        self.reading_value = false;
+        self.last_activity = self.clock.uptime();
+        if self.window.view != "editor" {
+            return;
+        }
+        match captured {
+            Ok(uri) => {
+                self.ui(Update::EditorTotp(uri));
+                self.ui(Update::Status("TOTP imported from the screen. Review and save the entry.".into()));
+            }
+            Err(error) => self.ui(Update::Error(error)),
+        }
+    }
+
+    fn mutate(&mut self, operation: impl FnOnce(&Client) -> Outcome<()> + Send + 'static, message: &'static str) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText(format!("{message}…")));
+        let client = self.client.clone();
+        self.work(
+            move || operation(&client),
+            move |controller, done| {
+                if token != controller.session_generation {
+                    return;
+                }
+                match done {
+                    Ok(()) => controller.mutation_finished(token, message),
+                    Err(failure) if failure.locked() => {
+                        controller.reading_value = false;
+                        controller.unlock_required();
+                    }
+                    Err(failure) => controller.mutation_failed(token, failure.message()),
+                }
+            },
+        );
+    }
+
+    fn mutation_finished(&mut self, token: u64, message: &str) {
+        if token != self.session_generation || !self.client.unlocked() {
+            return;
+        }
+        self.reading_value = false;
+        self.ui(Update::MutationFinished(message.to_owned()));
+        self.load_entries(true);
+    }
+
+    fn mutation_failed(&mut self, token: u64, message: &str) {
+        if token != self.session_generation || self.locking {
+            return;
+        }
+        self.reading_value = false;
+        self.reload_error = message.to_owned();
+        self.ui(Update::Error(message.to_owned()));
+        if !self.client.unlocked() {
+            self.unlock_required();
+            return;
+        }
+        self.load_entries(false);
+    }
+
+    fn failed(&mut self, message: &str) {
+        self.value_generation += 1;
+        self.reload_error.clear();
+        self.pending_value = false;
+        self.loading_entries = false;
+        self.refreshing = false;
+        self.reading_value = false;
+        if !self.client.unlocked() {
+            self.unlock_required();
+        }
+        let message = if message.is_empty() { "Tessera request failed" } else { message };
+        eprintln!("Desktop error: {message}");
+        self.ui(Update::Error(message.to_owned()));
+    }
+}
+
+pub fn epoch() -> f64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64()
+}
+
+fn next_period(started: f64, period: f64) -> f64 {
+    ((started / period).floor() + 1.0) * period
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use serde_json::json;
+    use tempfile::TempDir;
+
+    use super::*;
+    use crate::testing::{Daemon, FakeClock};
+
+    const NOW: f64 = 2_000_000_000.0;
+
+    struct Fixture {
+        controller: Controller,
+        clock: FakeClock,
+        cache: TempDir,
+        _daemon: Option<Daemon>,
+    }
+
+    impl Fixture {
+        fn new(daemon: Option<Daemon>) -> Self {
+            let cache = tempfile::tempdir().unwrap();
+            let client = daemon.as_ref().map_or_else(|| Client::new(cache.path().join("missing.sock")), Daemon::client);
+            let clock = FakeClock::at(NOW);
+            let controller = Controller::new(Arc::new(client), Arc::new(WebsiteIcons::new(cache.path())), Box::new(clock.clone()));
+            Self { controller, clock, cache, _daemon: daemon }
+        }
+
+        fn offline() -> Self {
+            Self::new(None)
+        }
+
+        fn unlocked() -> Self {
+            Self::new(Some(Daemon::start()))
+        }
+
+        fn settle(&mut self) -> Vec<Effect> {
+            let mut seen = Vec::new();
+            loop {
+                let effects = self.controller.take_effects();
+                if effects.is_empty() {
+                    return seen;
+                }
+                for effect in effects {
+                    match effect {
+                        Effect::Work(work) => {
+                            let replies = Mutex::new(Vec::new());
+                            work(&|reply| replies.lock().unwrap().push(reply));
+                            for reply in replies.into_inner().unwrap() {
+                                reply(&mut self.controller);
+                            }
+                        }
+                        Effect::Soon(reply) => reply(&mut self.controller),
+                        other => seen.push(other),
+                    }
+                }
+            }
+        }
+    }
+
+    fn updates(effects: &[Effect]) -> Vec<String> {
+        effects
+            .iter()
+            .filter_map(|effect| match effect {
+                Effect::Ui(update) => Some(match update {
+                    Update::Hide => "hide".to_owned(),
+                    Update::Open(search) => format!("open {search}"),
+                    Update::TargetContext { caption, class, desktop } => format!("context {caption} {class} {desktop}"),
+                    Update::ShowUnlock => "unlock".to_owned(),
+                    Update::ClearSecrets => "clear secrets".to_owned(),
+                    Update::Entries { entries, .. } => format!("entries {}", entries.len()),
+                    Update::Error(message) => format!("error {message}"),
+                    Update::Status(message) => format!("status {message}"),
+                    Update::SmsCodes(_) => "sms".to_owned(),
+                    Update::Generated(_) => "generated".to_owned(),
+                    Update::FreshPassword(_) => "fresh".to_owned(),
+                    Update::TotpImport(uri) => format!("import {uri}"),
+                    Update::Details { path, .. } => format!("details {path}"),
+                    Update::DetailsTotp { path, totp, .. } => format!("details totp {path} {}", totp.as_str()),
+                    Update::EditorValues { path, .. } => format!("editor {path}"),
+                    Update::EditorTotp(uri) => format!("editor totp {uri}"),
+                    Update::EntrySaved(path) => format!("saved {path}"),
+                    Update::MutationFinished(message) => format!("done {message}"),
+                    Update::PasswordGenerated(_) => "password".to_owned(),
+                    Update::WebsiteIcon { site, .. } => format!("icon {site}"),
+                    Update::Loading(loading) => format!("loading {loading}"),
+                    Update::StatusText(status) => format!("text {status}"),
+                    Update::StatusError(error) => format!("status error {error}"),
+                    Update::UnlockVisible(visible) => format!("unlock visible {visible}"),
+                }),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn copies(effects: &[Effect]) -> Vec<(String, bool)> {
+        effects
+            .iter()
+            .filter_map(|effect| if let Effect::Copy { value, secret } = effect { Some((value.to_string(), *secret)) } else { None })
+            .collect()
+    }
+
+    fn typed(effects: &[Effect]) -> Vec<String> {
+        effects.iter().filter_map(|effect| if let Effect::Type { text, .. } = effect { Some(text.to_string()) } else { None }).collect()
+    }
+
+    fn marked(effects: &[Effect]) -> Vec<String> {
+        effects.iter().filter_map(|effect| if let Effect::MarkUsed(path) = effect { Some(path.clone()) } else { None }).collect()
+    }
+
+    fn cleared(effects: &[Effect]) -> Vec<String> {
+        effects.iter().filter_map(|effect| if let Effect::ClearClipboard(value) = effect { Some(value.to_string()) } else { None }).collect()
+    }
+
+    fn secret(value: &str) -> Zeroizing<String> {
+        Zeroizing::new(value.to_owned())
+    }
+
+    fn pending(controller: &mut Controller) -> u64 {
+        controller.value_generation += 1;
+        controller.pending_value = true;
+        controller.reading_value = true;
+        controller.value_generation
+    }
+
+    fn later(effects: Vec<Effect>) -> Vec<Reply> {
+        effects.into_iter().filter_map(|effect| if let Effect::Later(_, reply) = effect { Some(reply) } else { None }).collect()
+    }
+
+    fn target(controller: &Controller, window: &str) {
+        *controller.current_target.lock().unwrap() = window.to_owned();
+    }
+
+    #[test]
+    fn the_idle_timeout_is_a_day() {
+        assert_eq!(IDLE_TIMEOUT, Duration::from_secs(86_400));
+    }
+
+    #[test]
+    fn target_changed_forgets_the_last_search_only_for_another_window() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        target(controller, "window-id");
+        controller.remember_search("github".into());
+        controller.target_changed("window-id".into(), "New caption".into(), "browser".into(), "browser.desktop".into());
+        assert_eq!(controller.last_search, "github");
+        assert_eq!(updates(&controller.take_effects()), ["context New caption browser browser.desktop"]);
+        controller.target_changed("other-window".into(), "Other".into(), "editor".into(), "editor.desktop".into());
+        assert_eq!((controller.current_target.lock().unwrap().as_str(), controller.last_search.as_str()), ("other-window", ""));
+        assert_eq!(updates(&controller.take_effects()), ["context Other editor editor.desktop"]);
+    }
+
+    #[test]
+    fn a_quiet_refresh_leaves_the_list_usable_and_queues_a_second_one() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.load_entries(true);
+        assert!(controller.refreshing && !controller.loading_entries);
+        let effects = controller.take_effects();
+        assert!(updates(&effects).is_empty());
+        assert_eq!(effects.iter().filter(|effect| matches!(effect, Effect::Work(_))).count(), 1);
+        controller.load_entries(true);
+        assert!(controller.refresh_again);
+        assert!(controller.take_effects().is_empty());
+    }
+
+    #[test]
+    fn the_app_hands_over_to_a_newer_install_only_when_idle() {
+        let newer = || Some("/nix/store/new/bin/tessera-desktop".to_owned());
+        let handed = |controller: &mut Controller| {
+            controller.hand_over_if_idle(newer());
+            controller.take_effects().iter().any(|effect| matches!(effect, Effect::HandOver(_)))
+        };
+        let mut fixture = Fixture::offline();
+        assert!(handed(&mut fixture.controller));
+        fixture.controller.hand_over_if_idle(None);
+        assert!(fixture.controller.take_effects().is_empty());
+        let busy: [fn(&mut Controller); 5] = [
+            |controller| controller.window.visible = true,
+            |controller| controller.typing_active = true,
+            |controller| controller.pending_value = true,
+            |controller| controller.reading_value = true,
+            |controller| controller.clipboard_value = Some(secret("secret")),
+        ];
+        for (index, make_busy) in busy.into_iter().enumerate() {
+            let mut fixture = Fixture::offline();
+            make_busy(&mut fixture.controller);
+            assert!(!handed(&mut fixture.controller), "busy state {index}");
+        }
+    }
+
+    #[test]
+    fn a_changed_or_lost_target_fails_closed_without_clipboard_fallback() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.follows_windows = true;
+        controller.value_generation = 1;
+        target(controller, "new-window");
+        controller.type_value(1, "old-window".into(), secret("secret"), 0.0);
+        let effects = controller.take_effects();
+        assert!(copies(&effects).is_empty() && typed(&effects).is_empty());
+        assert!(updates(&effects).last().unwrap().contains("nothing was copied"));
+        for (expected, current) in [("old-window", ""), ("", "")] {
+            target(controller, current);
+            controller.type_value(1, expected.into(), secret("secret"), 0.0);
+            let effects = controller.take_effects();
+            assert!(copies(&effects).is_empty() && typed(&effects).is_empty(), "{expected:?} {current:?}");
+        }
+        target(controller, "old-window");
+        controller.type_value(1, "old-window".into(), secret("secret"), 0.0);
+        let effects = controller.take_effects();
+        assert_eq!(typed(&effects), ["secret"]);
+        assert!(copies(&effects).is_empty());
+    }
+
+    #[test]
+    fn without_window_tracking_auto_type_goes_to_the_window_that_gets_focus() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.value_generation = 1;
+        controller.type_value(1, String::new(), secret("secret"), 0.0);
+        assert_eq!(typed(&controller.take_effects()), ["secret"]);
+    }
+
+    #[test]
+    fn a_cancelled_action_never_reaches_the_typer() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.value_generation = 2;
+        target(controller, "window");
+        controller.type_value(1, "window".into(), secret("secret"), 0.0);
+        assert!(typed(&controller.take_effects()).is_empty());
+    }
+
+    #[test]
+    fn a_copy_marks_the_entry_used_and_hides_the_window() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        let token = pending(controller);
+        controller.value_fetched(token, "/Work/GitHub", "password", secret("secret"), "copy", 0.0);
+        let effects = controller.take_effects();
+        assert_eq!(marked(&effects), ["/Work/GitHub"]);
+        assert_eq!(copies(&effects), [("secret".to_owned(), true)]);
+        assert!(updates(&effects).contains(&"hide".to_owned()));
+    }
+
+    #[test]
+    fn auto_type_refuses_control_characters_in_passwords_and_codes() {
+        for field in ["password", "totp"] {
+            let mut fixture = Fixture::offline();
+            let controller = &mut fixture.controller;
+            let token = pending(controller);
+            controller.value_fetched(token, "/Work/GitHub", field, secret("one\ttwo\n"), "type", NOW + 30.0);
+            let effects = controller.take_effects();
+            assert!(updates(&effects).iter().any(|update| update.starts_with("error Auto-Type is disabled")), "{field}");
+            assert!(marked(&effects).is_empty() && !updates(&effects).contains(&"hide".to_owned()), "{field}");
+        }
+    }
+
+    #[test]
+    fn an_expired_code_is_not_copied() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        let token = pending(controller);
+        controller.value_fetched(token, "/Work/GitHub", "totp", secret("123456"), "copy", NOW - 1.0);
+        let effects = controller.take_effects();
+        assert!(copies(&effects).is_empty() && marked(&effects).is_empty());
+        assert!(updates(&effects).iter().any(|update| update.starts_with("error The TOTP expired")));
+        controller.copy_with_message(secret("123456"), "TOTP copied".into(), NOW - 1.0, true);
+        let effects = controller.take_effects();
+        assert!(copies(&effects).is_empty());
+        assert!(updates(&effects)[0].contains("expired"));
+    }
+
+    #[test]
+    fn showing_counts_as_activity_and_only_a_day_of_idleness_locks() {
+        let mut fixture = Fixture::offline();
+        fixture.clock.pass(Duration::from_secs(100));
+        fixture.controller.show();
+        assert_eq!(fixture.controller.last_activity, Duration::from_secs(100));
+        fixture.controller.unlock(secret("password"));
+        fixture.controller.take_effects();
+        fixture.clock.pass(IDLE_TIMEOUT - Duration::from_secs(1));
+        fixture.controller.check_inactivity();
+        assert!(!fixture.controller.locking);
+        fixture.clock.pass(Duration::from_secs(1));
+        fixture.controller.check_inactivity();
+        assert!(fixture.controller.locking);
+        assert_eq!(updates(&fixture.controller.take_effects()), ["clear secrets", "hide"]);
+    }
+
+    #[test]
+    fn secrets_and_codes_are_copied_with_the_secret_hint_and_public_values_without() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        let token = pending(controller);
+        controller.value_fetched(token, "", "password", secret("secret"), "copy", 0.0);
+        controller.select_sms(secret("482913"), "copy".into());
+        controller.copy_with_message(secret("public"), String::new(), 0.0, false);
+        assert_eq!(copies(&controller.take_effects()), [("secret".to_owned(), true), ("482913".to_owned(), true), ("public".to_owned(), false)]);
+    }
+
+    #[test]
+    fn sms_codes_are_typed_like_other_values_but_not_while_typing() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.select_sms(secret("482913"), "copy".into());
+        let effects = controller.take_effects();
+        assert_eq!(copies(&effects), [("482913".to_owned(), true)]);
+        assert!(updates(&effects).contains(&"hide".to_owned()) && marked(&effects).is_empty());
+        controller.typing_active = true;
+        controller.select_sms(secret("482913"), "type".into());
+        assert!(controller.take_effects().is_empty());
+    }
+
+    #[test]
+    fn the_clipboard_is_cleared_once_and_never_by_an_older_timer() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.copy_with_message(secret("first"), String::new(), 0.0, true);
+        let first = later(controller.take_effects());
+        controller.copy_with_message(secret("second"), String::new(), 0.0, true);
+        let second = later(controller.take_effects());
+        for reply in first {
+            reply(controller);
+        }
+        assert!(cleared(&controller.take_effects()).is_empty(), "the timer of the first copy leaves the second alone");
+        for reply in second {
+            reply(controller);
+        }
+        assert_eq!(cleared(&controller.take_effects()), ["second"]);
+        controller.clear_clipboard();
+        assert!(cleared(&controller.take_effects()).is_empty());
+    }
+
+    #[test]
+    fn locking_clears_secrets_and_the_clipboard_and_ignores_late_answers() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.copy_with_message(secret("secret"), String::new(), 0.0, true);
+        controller.take_effects();
+        controller.edit_entry("/Mail".into());
+        let edit = controller.take_effects();
+        controller.lock();
+        let effects = controller.take_effects();
+        assert_eq!(cleared(&effects), ["secret"]);
+        assert_eq!(updates(&effects), ["clear secrets", "unlock"]);
+        assert!(controller.locking);
+        for effect in edit {
+            if let Effect::Work(work) = effect {
+                let replies = Mutex::new(Vec::new());
+                work(&|reply| replies.lock().unwrap().push(reply));
+                for reply in replies.into_inner().unwrap() {
+                    reply(controller);
+                }
+            }
+        }
+        assert!(updates(&controller.take_effects()).is_empty(), "the edit answer of the old session is dropped");
+    }
+
+    #[test]
+    fn a_queued_code_refresh_waits_for_the_current_read() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.reading_value = true;
+        controller.details_path = "/Work/GitHub".into();
+        controller.load_details("/Work/GitHub".into(), true, true, 30);
+        assert!(controller.details_refresh_pending);
+        assert!(controller.take_effects().is_empty());
+        controller.details_generation = 2;
+        controller.details_path = "/Work/New".into();
+        controller.details_answered(1, "/Work/Old".into(), true, Ok((Vec::new(), Vec::new(), secret("123456"), NOW + 30.0)));
+        assert!(controller.reading_value);
+        assert!(controller.take_effects().is_empty());
+    }
+
+    #[test]
+    fn the_editor_qr_button_hides_the_window_and_fills_the_draft() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.window.view = "list".into();
+        controller.capture_editor_totp();
+        assert!(controller.take_effects().is_empty(), "only the editor scans the screen");
+        controller.window.view = "editor".into();
+        controller.capture_editor_totp();
+        let effects = controller.take_effects();
+        assert_eq!(updates(&effects), ["loading true", "hide"]);
+        assert!(controller.editor_qr_active);
+        controller.capture_editor_totp();
+        assert!(controller.take_effects().is_empty(), "one capture at a time");
+        let uri = "otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP".to_owned();
+        controller.editor_totp_captured(controller.editor_qr_generation, Ok(uri.clone()));
+        assert!(!controller.editor_qr_active && !controller.reading_value);
+        assert_eq!(
+            updates(&controller.take_effects()),
+            [format!("editor totp {uri}"), "status TOTP imported from the screen. Review and save the entry.".into()]
+        );
+    }
+
+    #[test]
+    fn a_window_changed_typing_is_reported_once_typing_ends() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.typing_active = true;
+        controller.window.status = TYPING_STATUS.into();
+        controller.typing_done(Err("Window changed during Auto-Type. Typing stopped.".into()));
+        assert!(!controller.typing_active);
+        assert_eq!(
+            updates(&controller.take_effects()),
+            ["loading false", "text ", "unlock", "error Window changed during Auto-Type. Typing stopped."]
+        );
+    }
+
+    #[test]
+    fn details_load_fields_once_and_refresh_only_the_code() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client
+            .save_entry(
+                &json!({ "kind": "note", "title": "Note", "values": { "notes": "text", "totp": "otpauth://totp/Note?secret=JBSWY3DPEHPK3PXP" } }),
+            )
+            .unwrap();
+        fixture.controller.load_details(path.clone(), true, false, 30);
+        let effects = fixture.settle();
+        assert_eq!(updates(&effects), ["loading true".to_owned(), "loading false".to_owned(), format!("details {path}")]);
+        assert_eq!(marked(&effects), std::slice::from_ref(&path));
+        fixture.controller.load_details(path.clone(), true, true, 30);
+        let effects = fixture.settle();
+        let refreshed = updates(&effects);
+        assert_eq!(refreshed.len(), 1);
+        assert!(refreshed[0].starts_with(&format!("details totp {path} ")));
+        assert!(marked(&effects).is_empty(), "a code refresh is not a use");
+        fixture.controller.reading_value = true;
+        fixture.controller.load_details(path.clone(), true, true, 30);
+        fixture.controller.reading_value = false;
+        fixture.controller.refresh_queued_details();
+        assert!(updates(&fixture.settle())[0].starts_with("details totp"));
+    }
+
+    #[test]
+    fn a_failed_change_reloads_the_entries_and_keeps_its_error() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.delete_group("Missing".into());
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.contains(&"error The group no longer exists".to_owned()));
+        assert_eq!(shown.last().unwrap(), "error The group no longer exists", "the error is shown again over the reloaded list");
+        assert!(shown.contains(&"entries 0".to_owned()));
+        assert!(!fixture.controller.reading_value);
+    }
+
+    #[test]
+    fn a_fresh_password_is_kept_before_it_is_typed_or_copied() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.use_generated(String::new(), secret("fresh-secret"), "Shop".into(), "copy".into());
+        let effects = fixture.settle();
+        assert_eq!(copies(&effects), [("fresh-secret".to_owned(), true)]);
+        let kept = fixture.controller.client.generated().unwrap();
+        assert_eq!((&kept[0]["password"], &kept[0]["place"]), (&json!("fresh-secret"), &json!("Shop")));
+        fixture.controller.use_generated(kept[0]["id"].as_str().unwrap().into(), secret("fresh-secret"), "Shop".into(), "copy".into());
+        assert_eq!(copies(&fixture.settle()), [("fresh-secret".to_owned(), true)]);
+        assert_eq!(fixture.controller.client.generated().unwrap().len(), 1, "a kept password is not kept twice");
+        fixture.controller.client.lock_session();
+        fixture.controller.use_generated(String::new(), secret("lost-secret"), "Shop".into(), "type".into());
+        let effects = fixture.settle();
+        assert!(typed(&effects).is_empty() && copies(&effects).is_empty());
+        assert!(updates(&effects).contains(&"unlock".to_owned()));
+    }
+
+    #[test]
+    fn an_edit_releases_the_read_so_the_entry_can_be_saved() {
+        let mut fixture = Fixture::unlocked();
+        let path = fixture.controller.client.save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "password": "old" } })).unwrap();
+        fixture.controller.edit_entry(path.clone());
+        assert_eq!(updates(&fixture.settle()), ["loading true".to_owned(), format!("editor {path}")]);
+        assert!(!fixture.controller.reading_value);
+        let snapshot = fixture.controller.client.editable(&path).unwrap().snapshot;
+        fixture
+            .controller
+            .save_entry(json!({ "originalPath": path, "kind": "login", "title": "Mail", "values": { "password": "new" }, "snapshot": snapshot }));
+        assert!(updates(&fixture.settle()).contains(&format!("saved {path}")));
+        assert_eq!(fixture.controller.client.value(&path, "password").unwrap().as_str(), "new");
+    }
+
+    #[test]
+    fn the_list_shows_the_icon_of_the_first_website_and_fetches_only_new_ones() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        for (title, urls) in
+            [("A", "androidapp://com.example.a\nhttps://a.example.com\nhttps://b.example.com"), ("B", ""), ("C", "https://a.example.com/login")]
+        {
+            client.save_entry(&json!({ "kind": "login", "title": title, "values": { "urls": urls } })).unwrap();
+        }
+        let tiles = fixture.cache.path().join("tiles");
+        std::fs::create_dir_all(&tiles).unwrap();
+        image::RgbaImage::from_pixel(8, 8, image::Rgba([1, 2, 3, 255])).save(tiles.join("a.example.com.png")).unwrap();
+        fixture.controller.load_entries(false);
+        let mut shown = Vec::new();
+        for effect in fixture.settle() {
+            if let Effect::Ui(Update::Entries { entries, .. }) = effect {
+                shown = entries
+                    .iter()
+                    .map(|entry| {
+                        (
+                            entry["title"].clone(),
+                            entry["site"].clone(),
+                            entry["sites"].clone(),
+                            entry["icon"].as_str().unwrap_or_default().ends_with("a.example.com.png?q=0"),
+                        )
+                    })
+                    .collect();
+            }
+        }
+        assert_eq!(
+            shown,
+            [
+                (json!("A"), json!("a.example.com"), json!("a.example.com"), true),
+                (json!("B"), json!(""), json!(""), false),
+                (json!("C"), json!("a.example.com"), json!("a.example.com"), true),
+            ]
+        );
+        assert!(!fixture.controller.fetching_icons);
+    }
+}

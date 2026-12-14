@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 ColumnLayout {
@@ -288,6 +288,7 @@ ColumnLayout {
             result["card.expiry"] = expiryField.text
             result["card.cvv"] = cvvField.text
             result["card.pin"] = pinField.text
+            result["urls"] = urlField.text.trim()
         } else if (kind === "ssh") {
             result["ssh.public"] = publicKeyField.text.trim()
             result["ssh.private"] = privateKeyField.text.trim()
@@ -377,7 +378,7 @@ ColumnLayout {
         if (kind === "login") {
             fields.push(usernameField, passwordField, urlField.area)
         } else if (kind === "card") {
-            fields.push(holderField, numberField.input, expiryField, cvvField.input, pinField.input)
+            fields.push(holderField, numberField.input, expiryField, cvvField.input, pinField.input, urlField.area)
         } else if (kind === "ssh") {
             fields.push(publicKeyField.area)
             if (showPrivateKey) {
@@ -815,11 +816,6 @@ ColumnLayout {
                         }
                     }
                 }
-                FieldRow {
-                    label: "Websites"
-                    tall: true
-                    LongField { id: urlField; name: "entryUrlField"; placeholder: "example.com, one per line"; lines: 2 }
-                }
             }
 
             Card {
@@ -845,6 +841,17 @@ ColumnLayout {
                 FieldRow {
                     label: "PIN"
                     SecretField { id: pinField; name: "entryCardPinField" }
+                }
+            }
+
+            Card {
+                visible: form.kind === "login" || form.kind === "card"
+
+                FieldRow {
+                    label: "Websites"
+                    first: true
+                    tall: true
+                    LongField { id: urlField; name: "entryUrlField"; placeholder: "one website per line"; lines: 2 }
                 }
             }
 

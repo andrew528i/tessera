@@ -9,13 +9,13 @@ function report() {
         targetCaption = (target.caption || "").toString()
     }
     if (targetWindow) {
-        callDBus("dev.panzer.tessera.Overlay", "/Overlay", "dev.panzer.tessera.Overlay",
+        callDBus("dev.panzer.tessera.Desktop", "/Desktop", "dev.panzer.tessera.Desktop",
                  "targetChanged", targetWindow, targetCaption, targetResourceClass, targetDesktopFileName)
     }
 }
 
 function updateTarget(window) {
-    if (window && window !== target && window.normalWindow && window.desktopFileName !== "dev.panzer.tessera.Overlay") {
+    if (window && window !== target && window.normalWindow && window.desktopFileName !== "dev.panzer.tessera.Desktop") {
         if (target) {
             target.captionChanged.disconnect(report)
         }
@@ -36,7 +36,7 @@ workspace.windowRemoved.connect(function(window) {
 })
 updateTarget(workspace.activeWindow)
 
-var OVERLAY = "dev.panzer.tessera.Overlay"
+var TESSERA = "dev.panzer.tessera.Desktop"
 var ABOVE_CENTER = 240
 var MARGIN = 24
 
@@ -54,7 +54,7 @@ function anchor(window) {
 }
 
 function watch(window) {
-    if (window && window.desktopFileName === OVERLAY) {
+    if (window && window.desktopFileName === TESSERA) {
         window.frameGeometryChanged.connect(function() { anchor(window) })
         anchor(window)
     }

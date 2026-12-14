@@ -15,7 +15,7 @@
     {
       packages = each (pkgs: rec {
         tessera = pkgs.callPackage ./nix/package.nix { };
-        tessera-overlay = pkgs.callPackage ./overlay/package.nix { inherit tessera; };
+        tessera-desktop = pkgs.callPackage ./desktop/package.nix { inherit tessera; };
         default = tessera;
       });
 
@@ -25,7 +25,7 @@
       checks = each (
         pkgs:
         {
-          inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) tessera tessera-overlay;
+          inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) tessera tessera-desktop;
         }
         // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
           integration = import ./nix/vm-check.nix { inherit (pkgs) testers; };

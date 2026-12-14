@@ -1,0 +1,26 @@
+#[cxx_qt::bridge(namespace = "tessera")]
+pub mod ffi {
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        #[namespace = ""]
+        type QString = cxx_qt_lib::QString;
+
+        include!("tessera-desktop/cpp/native.h");
+
+        #[rust_name = "prepare_application"]
+        fn prepareApplication();
+        #[rust_name = "watch_control_key"]
+        fn watchControlKey();
+        #[rust_name = "copy_text"]
+        fn copyText(text: &QString, secret: bool);
+        #[rust_name = "clipboard_text"]
+        fn clipboardText() -> QString;
+        #[rust_name = "clear_clipboard"]
+        fn clearClipboard();
+        #[rust_name = "fit_windows"]
+        fn fitWindows(height: i32);
+        #[rust_name = "open_url"]
+        fn openUrl(url: &QString);
+        fn quit();
+    }
+}

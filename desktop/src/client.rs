@@ -1,0 +1,1064 @@
+use std::collections::BTreeMap;
+use std::fmt;
+use std::io::{BufReader, Write};
+use std::net::Shutdown;
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+use tessera_api::{
+    Code, Created, Entry, ErrorCode, FieldInput, Generated, GeneratedView, GroupView, ItemView, Request, Response, Revealed, Secret, SmsCode, Style,
+};
+use tessera_core::{Id, Kind, Tag};
+use zeroize::Zeroizing;
+
+use crate::totp;
+
+const UNLOCK_TIMEOUT: Duration = Duration::from_secs(300);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+const RECENT_SECONDS: f64 = 30.0 * 24.0 * 60.0 * 60.0;
+const CUSTOM_PREFIX: &str = "custom.";
+const COMMON_FIELDS: [&str; 2] = ["notes", "totp"];
+pub const SECRET_FIELDS: [&str; 7] = ["password", "totp", "card.number", "card.cvv", "card.pin", "ssh.private", "ssh.passphrase"];
+const MULTILINE_FIELDS: [&str; 4] = ["notes", "urls", "ssh.public", "ssh.private"];
+const HIDDEN_FIELDS: [&str; 9] = ["title", "totp", "group", "trashed", "passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
+const CARD_FIELDS: [&str; 5] = ["card.holder", "card.number", "card.expiry", "card.cvv", "card.pin"];
+const DETAIL_ORDER: [&str; 12] = [
+    "username",
+    "password",
+    "card.holder",
+    "card.number",
+    "card.expiry",
+    "card.cvv",
+    "card.pin",
+    "ssh.public",
+    "ssh.private",
+    "ssh.passphrase",
+    "urls",
+    "notes",
+];
+const LABELS: [(&str, &str); 11] = [
+    ("username", "Username"),
+    ("password", "Password"),
+    ("notes", "Notes"),
+    ("card.holder", "Card holder"),
+    ("card.number", "Card number"),
+    ("card.expiry", "Expiry"),
+    ("card.cvv", "CVV"),
+    ("card.pin", "PIN"),
+    ("ssh.public", "Public key"),
+    ("ssh.private", "Private key"),
+    ("ssh.passphrase", "Passphrase"),
+];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Failure {
+    Locked(String),
+    Conflict(String),
+    Message(String),
+}
+
+impl Failure {
+    pub fn locked(&self) -> bool {
+        matches!(self, Failure::Locked(_))
+    }
+
+    pub fn message(&self) -> &str {
+        match self {
+            Failure::Locked(message) | Failure::Conflict(message) | Failure::Message(message) => message,
+        }
+    }
+}
+
+impl From<&str> for Failure {
+    fn from(message: &str) -> Self {
+        Failure::Message(message.to_owned())
+    }
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Failure::Message(message)
+    }
+}
+
+impl fmt::Display for Failure {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.message())
+    }
+}
+
+pub type Outcome<T> = Result<T, Failure>;
+
+pub struct Editable {
+    pub values: BTreeMap<String, String>,
+    pub snapshot: String,
+}
+
+pub struct Client {
+    socket: PathBuf,
+    session: Mutex<Session>,
+    stream: Mutex<Option<UnixStream>>,
+    cancelled: AtomicBool,
+    open: AtomicBool,
+}
+
+#[derive(Default)]
+struct Session {
+    connection: Option<Connection>,
+    groups: BTreeMap<String, Id>,
+}
+
+struct Connection {
+    reader: BufReader<UnixStream>,
+    writer: UnixStream,
+}
+
+impl Client {
+    pub fn new(socket: impl Into<PathBuf>) -> Self {
+        Self {
+            socket: socket.into(),
+            session: Mutex::default(),
+            stream: Mutex::default(),
+            cancelled: AtomicBool::new(false),
+            open: AtomicBool::new(false),
+        }
+    }
+
+    pub fn unlocked(&self) -> bool {
+        self.open.load(Ordering::SeqCst)
+    }
+
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Ordering::SeqCst);
+    }
+
+    pub fn lock_session(&self) {
+        self.cancel();
+        self.open.store(false, Ordering::SeqCst);
+        if let Some(stream) = guard(&self.stream).as_ref() {
+            let _ = stream.shutdown(Shutdown::Both);
+        }
+        let mut session = guard(&self.session);
+        self.close(&mut session);
+    }
+
+    pub fn unlock(&self, password: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.cancelled.store(false, Ordering::SeqCst);
+        self.close(&mut session);
+        let stream = UnixStream::connect(&self.socket).map_err(|_| Failure::from("The Tessera daemon is not running"))?;
+        let (Ok(writer), Ok(watched)) = (stream.try_clone(), stream.try_clone()) else {
+            return Err(Failure::from("The Tessera daemon is not running"));
+        };
+        session.connection = Some(Connection { reader: BufReader::new(stream), writer });
+        *guard(&self.stream) = Some(watched);
+        self.open.store(true, Ordering::SeqCst);
+        let unlocked = self.call::<Value>(&mut session, &Request::Unlock { password: Zeroizing::new(password.to_owned()) }, UNLOCK_TIMEOUT);
+        if let Err(failure) = &unlocked
+            && !failure.locked()
+        {
+            self.close(&mut session);
+        }
+        unlocked.map(drop)
+    }
+
+    pub fn entries(&self) -> Outcome<(Vec<Value>, Vec<String>)> {
+        let mut session = guard(&self.session);
+        let listed: Vec<Entry> = self.call(&mut session, &Request::List, REQUEST_TIMEOUT)?;
+        self.refresh_groups(&mut session)?;
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64();
+        let mut entries: Vec<(String, Value)> =
+            listed.iter().filter(|entry| editable_kind(entry.kind)).map(|entry| (entry.title.to_lowercase(), summary(entry, now))).collect();
+        entries.sort_by(|left, right| left.0.cmp(&right.0));
+        Ok((entries.into_iter().map(|(_, entry)| entry).collect(), session.groups.keys().cloned().collect()))
+    }
+
+    pub fn mark_used(&self, path: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::Used { id: id(path)? }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn value(&self, path: &str, field: &str) -> Outcome<Secret> {
+        let mut session = guard(&self.session);
+        if !["username", "password", "totp", "totpUri"].contains(&field) && !CARD_FIELDS.contains(&field) {
+            return Err(Failure::from("Unsupported entry field"));
+        }
+        let value = match field {
+            "totp" => self.call::<Code>(&mut session, &Request::Totp { id: id(path)? }, REQUEST_TIMEOUT)?.code,
+            "totpUri" => self.reveal(&mut session, path, "totp")?,
+            _ => self.reveal(&mut session, path, field)?,
+        };
+        if value.is_empty() && field != "totpUri" {
+            return Err(Failure::from(format!("The entry has no {}", label(field).to_lowercase())));
+        }
+        Ok(value)
+    }
+
+    pub fn details(&self, path: &str) -> Outcome<(Vec<Value>, Vec<Value>)> {
+        let (item, values) = {
+            let mut session = guard(&self.session);
+            self.values(&mut session, path)?
+        };
+        let protected: Vec<&str> = item.fields.iter().filter(|field| field.protected).map(|field| field.name.as_str()).collect();
+        let wifi = item.entry.tags.contains(&Tag::Wifi);
+        let shown = |name: &&String| !HIDDEN_FIELDS.contains(&name.as_str());
+        let mut names: Vec<&String> = values.keys().filter(shown).collect();
+        names.sort_by_key(|name| (order(name), name.to_string()));
+        let mut fields: Vec<Value> = Vec::new();
+        for name in names.into_iter().filter(|name| !values[*name].is_empty()) {
+            let value = &values[name];
+            if name == "urls" {
+                fields.extend(value.lines().enumerate().map(|(index, website)| {
+                    json!({ "name": format!("website:{}", index + 1), "label": "Website", "value": website, "secret": false, "multiline": false })
+                }));
+                continue;
+            }
+            let label = match name.as_str() {
+                "username" if wifi => "Network",
+                _ => LABELS
+                    .iter()
+                    .find(|(known, _)| known == name)
+                    .map_or_else(|| name.strip_prefix(CUSTOM_PREFIX).unwrap_or(name), |(_, label)| label),
+            };
+            fields.push(json!({
+                "name": name,
+                "label": label,
+                "value": value,
+                "secret": SECRET_FIELDS.contains(&name.as_str()) || protected.contains(&name.as_str()),
+                "multiline": MULTILINE_FIELDS.contains(&name.as_str()) || value.contains('\n'),
+            }));
+        }
+        if let Some(rp) = values.get("passkey.rp").filter(|rp| !rp.is_empty()) {
+            let name = values.get("passkey.name").filter(|name| !name.is_empty());
+            let line = name.map_or_else(|| rp.clone(), |name| format!("{rp}  ·  {name}"));
+            fields.push(json!({ "name": "passkey", "label": "Passkey", "value": line, "secret": false, "multiline": false }));
+        }
+        let attachments = item.attachments.iter().map(|attachment| json!({ "name": attachment.name, "size": size_text(attachment.size) })).collect();
+        Ok((fields, attachments))
+    }
+
+    pub fn editable(&self, path: &str) -> Outcome<Editable> {
+        let (item, values) = {
+            let mut session = guard(&self.session);
+            self.values(&mut session, path)?
+        };
+        let kind = item.entry.kind;
+        if !editable_kind(kind) {
+            return Err(Failure::from("This entry cannot be edited here"));
+        }
+        let editor = form_fields(kind).map(|name| (name.to_owned(), values.get(name).cloned().unwrap_or_default())).collect();
+        Ok(Editable { values: editor, snapshot: snapshot(&item, &values) })
+    }
+
+    pub fn import_totp(&self, path: &str, value: &str) -> Outcome<String> {
+        let settings = totp::settings(value);
+        let normalized = totp::normalize(value, "Imported TOTP", settings.period.into(), settings.digits.into(), &settings.algorithm)?;
+        let mut session = guard(&self.session);
+        self.item(&mut session, path)?;
+        let fields = vec![FieldInput { name: "totp".into(), value: Some(Zeroizing::new(normalized.clone())), protected: true }];
+        self.call::<Value>(&mut session, &Request::Update { id: id(path)?, fields }, REQUEST_TIMEOUT)?;
+        Ok(normalized)
+    }
+
+    pub fn save_entry(&self, request: &Value) -> Outcome<String> {
+        let text = |name: &str| request.get(name).and_then(Value::as_str).unwrap_or_default();
+        let kind = match text("kind") {
+            "" | "login" => Kind::Login,
+            "note" => Kind::Note,
+            "card" => Kind::Card,
+            "ssh" => Kind::Ssh,
+            _ => return Err(Failure::from("Unknown entry type")),
+        };
+        let original = text("originalPath");
+        let group = text("group").trim().trim_matches('/').to_owned();
+        let title = text("title").trim().to_owned();
+        let given = request.get("values");
+        let mut values: BTreeMap<String, String> = form_fields(kind)
+            .map(|name| {
+                let value = given.and_then(|given| given.get(name)).map_or_else(String::new, |value| match value {
+                    Value::String(text) => text.clone(),
+                    Value::Null | Value::Bool(false) => String::new(),
+                    other => other.to_string(),
+                });
+                (name.to_owned(), value)
+            })
+            .collect();
+        if title.is_empty() {
+            return Err(Failure::from("Title is required"));
+        }
+        if group.contains('/') {
+            return Err(Failure::from("Group names cannot contain /"));
+        }
+        let single =
+            [&title, &group].into_iter().chain(values.iter().filter(|(name, _)| !MULTILINE_FIELDS.contains(&name.as_str())).map(|(_, value)| value));
+        if single.into_iter().any(|value| value.contains(['\n', '\r'])) {
+            return Err(Failure::from("Only notes and keys can span several lines"));
+        }
+        if let Some(urls) = values.get_mut("urls") {
+            *urls = normalize_urls(urls);
+        }
+        let number = |name: &str, default: i64| -> Outcome<i64> {
+            match request.get(name) {
+                None | Some(Value::Null) => Some(default),
+                Some(Value::Number(number)) => {
+                    number.as_i64().or_else(|| number.as_f64().filter(|value| value.fract() == 0.0).map(|value| value as i64))
+                }
+                Some(Value::String(text)) => text.trim().parse().ok(),
+                Some(_) => None,
+            }
+            .ok_or_else(|| Failure::from("TOTP period and digits must be numbers"))
+        };
+        let algorithm = request.get("algorithm").and_then(Value::as_str).unwrap_or("SHA1");
+        let normalized = totp::normalize(&values["totp"], &title, number("period", 30)?, number("digits", 6)?, algorithm)?;
+        values.insert("totp".into(), normalized);
+        let mut fields = vec![FieldInput { name: "title".into(), value: Some(Zeroizing::new(title)), protected: false }];
+        fields.extend(values.into_iter().map(|(name, value)| FieldInput {
+            protected: SECRET_FIELDS.contains(&name.as_str()),
+            value: (!value.is_empty()).then(|| Zeroizing::new(value)),
+            name,
+        }));
+        let mut session = guard(&self.session);
+        let group = self.group_id(&mut session, &group, true)?;
+        if original.is_empty() {
+            let created: Created = self.call(&mut session, &Request::Create { kind, fields, group }, REQUEST_TIMEOUT)?;
+            return Ok(created.id.to_string());
+        }
+        let (item, current) = self.values(&mut session, original)?;
+        if item.entry.kind != kind {
+            return Err(Failure::from("The entry type cannot change"));
+        }
+        let expected = text("snapshot");
+        if expected.is_empty() {
+            return Err(Failure::from("The entry was not loaded completely. Reload it and try again."));
+        }
+        if expected != snapshot(&item, &current) {
+            return Err(Failure::Conflict("Entry changed while it was being edited. Reload it and try again.".into()));
+        }
+        self.call::<Value>(&mut session, &Request::Update { id: item.entry.id, fields }, REQUEST_TIMEOUT)?;
+        self.call::<Value>(&mut session, &Request::Move { id: item.entry.id, group }, REQUEST_TIMEOUT)?;
+        Ok(original.to_owned())
+    }
+
+    pub fn codes(&self) -> Outcome<Vec<Value>> {
+        let mut session = guard(&self.session);
+        let codes: Vec<SmsCode> = self.call(&mut session, &Request::Codes, REQUEST_TIMEOUT)?;
+        Ok(codes
+            .iter()
+            .map(|code| json!({ "code": code.code.as_str(), "sender": code.sender, "received": code.received, "device": code.device }))
+            .collect())
+    }
+
+    pub fn strong_password(&self) -> Outcome<Secret> {
+        let mut session = guard(&self.session);
+        Ok(self.call::<Generated>(&mut session, &Request::Generate { style: Style::Strong }, REQUEST_TIMEOUT)?.password)
+    }
+
+    pub fn generated(&self) -> Outcome<Vec<Value>> {
+        let mut session = guard(&self.session);
+        let kept: Vec<GeneratedView> = self.call(&mut session, &Request::Generated, REQUEST_TIMEOUT)?;
+        Ok(kept
+            .iter()
+            .map(|kept| {
+                json!({
+                    "id": kept.id.to_string(),
+                    "password": kept.password.as_str(),
+                    "place": kept.place.clone().unwrap_or_default(),
+                    "username": kept.username.clone().unwrap_or_default(),
+                    "created": kept.created,
+                })
+            })
+            .collect())
+    }
+
+    pub fn keep_generated(&self, password: &str, place: &str) -> Outcome<String> {
+        let printable: String = place.chars().filter(|character| !character.is_control()).collect();
+        let place: String = printable.trim().chars().take(256).collect();
+        let mut session = guard(&self.session);
+        let request = Request::KeepGenerated { password: Zeroizing::new(password.to_owned()), place: (!place.is_empty()).then_some(place) };
+        Ok(self.call::<Created>(&mut session, &request, REQUEST_TIMEOUT)?.id.to_string())
+    }
+
+    pub fn forget_generated(&self, kept: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::ForgetGenerated { id: id(kept)? }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn create_group(&self, group: &str) -> Outcome<()> {
+        let name = group.trim().trim_matches('/');
+        if name.is_empty() || name.contains('/') {
+            return Err(Failure::from("Choose a group name without /"));
+        }
+        let mut session = guard(&self.session);
+        self.refresh_groups(&mut session)?;
+        if session.groups.contains_key(name) {
+            return Err(Failure::from("This group already exists"));
+        }
+        self.call::<Value>(&mut session, &Request::CreateGroup { name: name.to_owned() }, REQUEST_TIMEOUT)?;
+        self.refresh_groups(&mut session)
+    }
+
+    pub fn delete_entry(&self, path: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        if self.item(&mut session, path)?.entry.trashed.is_some() {
+            return Err(Failure::from("The entry no longer exists"));
+        }
+        self.call::<Value>(&mut session, &Request::Trash { id: id(path)? }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn delete_group(&self, group: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        let Some(id) = self.group_id(&mut session, group, false)? else {
+            return Err(Failure::from("The group no longer exists"));
+        };
+        self.call::<Value>(&mut session, &Request::DeleteGroup { id }, REQUEST_TIMEOUT)?;
+        self.refresh_groups(&mut session)
+    }
+
+    pub fn rename_group(&self, old: &str, new: &str) -> Outcome<()> {
+        let new = new.trim().trim_matches('/');
+        if new.is_empty() || new.contains('/') {
+            return Err(Failure::from("Choose a group name without /"));
+        }
+        if old.trim() == new {
+            return Ok(());
+        }
+        let mut session = guard(&self.session);
+        let Some(id) = self.group_id(&mut session, old, false)? else {
+            return Err(Failure::from("The group no longer exists"));
+        };
+        self.call::<Value>(&mut session, &Request::RenameGroup { id, name: new.to_owned() }, REQUEST_TIMEOUT)?;
+        self.refresh_groups(&mut session)
+    }
+
+    fn close(&self, session: &mut Session) {
+        session.connection = None;
+        session.groups.clear();
+        *guard(&self.stream) = None;
+        self.open.store(false, Ordering::SeqCst);
+    }
+
+    fn call<T: DeserializeOwned>(&self, session: &mut Session, request: &Request, timeout: Duration) -> Outcome<T> {
+        let cancelled = || Failure::Locked("Unlock the vault".into());
+        if self.cancelled.load(Ordering::SeqCst) {
+            return Err(cancelled());
+        }
+        let Some(connection) = session.connection.as_mut() else {
+            return Err(cancelled());
+        };
+        let mut line = Zeroizing::new(serde_json::to_vec(request).expect("requests always serialize"));
+        line.push(b'\n');
+        let exchanged = connection
+            .writer
+            .set_read_timeout(Some(timeout))
+            .and_then(|()| connection.writer.write_all(&line))
+            .and_then(|()| tessera_api::read_line(&mut connection.reader));
+        let reply = match exchanged {
+            Ok(reply) if !reply.is_empty() => reply,
+            _ => {
+                self.close(session);
+                return Err(Failure::Locked("The Tessera daemon closed the session; unlock again".into()));
+            }
+        };
+        if self.cancelled.load(Ordering::SeqCst) {
+            return Err(cancelled());
+        }
+        let Ok(response) = serde_json::from_slice::<Response>(&reply) else {
+            self.close(session);
+            return Err(Failure::from("The Tessera daemon sent an unreadable reply"));
+        };
+        match response {
+            Response::Ok(value) => serde_json::from_value(value).map_err(|_| Failure::from("The Tessera daemon sent an unreadable reply")),
+            Response::Error(error) if matches!(error.code, ErrorCode::Locked | ErrorCode::Rekeyed) => {
+                self.close(session);
+                Err(Failure::Locked(if error.message.is_empty() { "Unlock the vault".into() } else { error.message }))
+            }
+            Response::Error(error) => Err(Failure::Message(if error.message.is_empty() { "Tessera request failed".into() } else { error.message })),
+        }
+    }
+
+    fn refresh_groups(&self, session: &mut Session) -> Outcome<()> {
+        let groups: Vec<GroupView> = self.call(session, &Request::Groups, REQUEST_TIMEOUT)?;
+        session.groups = groups.into_iter().map(|group| (group.name, group.id)).collect();
+        Ok(())
+    }
+
+    fn group_id(&self, session: &mut Session, name: &str, create: bool) -> Outcome<Option<Id>> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Ok(None);
+        }
+        if !session.groups.contains_key(name) {
+            self.refresh_groups(session)?;
+        }
+        if !session.groups.contains_key(name) {
+            if !create {
+                return Err(Failure::from("The group no longer exists"));
+            }
+            self.call::<Value>(session, &Request::CreateGroup { name: name.to_owned() }, REQUEST_TIMEOUT)?;
+            self.refresh_groups(session)?;
+        }
+        session.groups.get(name).copied().map(Some).ok_or_else(|| Failure::from("The group no longer exists"))
+    }
+
+    fn reveal(&self, session: &mut Session, path: &str, field: &str) -> Outcome<Secret> {
+        match self.call::<Revealed>(session, &Request::Reveal { id: id(path)?, field: field.to_owned(), version: None }, REQUEST_TIMEOUT) {
+            Ok(revealed) => Ok(revealed.value),
+            Err(Failure::Message(message)) if message == "no such item" => Ok(Zeroizing::new(String::new())),
+            Err(failure) => Err(failure),
+        }
+    }
+
+    fn item(&self, session: &mut Session, path: &str) -> Outcome<ItemView> {
+        match self.call(session, &Request::Item { id: id(path)? }, REQUEST_TIMEOUT) {
+            Err(failure) if !failure.locked() => Err(Failure::from("The entry no longer exists")),
+            item => item,
+        }
+    }
+
+    fn values(&self, session: &mut Session, path: &str) -> Outcome<(ItemView, BTreeMap<String, String>)> {
+        let item = self.item(session, path)?;
+        let mut values = BTreeMap::new();
+        for field in &item.fields {
+            let value = match &field.value {
+                Some(value) => value.clone(),
+                None if field.protected => self.reveal(session, path, &field.name)?.to_string(),
+                None => String::new(),
+            };
+            values.insert(field.name.clone(), value);
+        }
+        Ok((item, values))
+    }
+}
+
+pub fn normalize_urls(text: &str) -> String {
+    let mut websites: Vec<String> = Vec::new();
+    for line in text.lines() {
+        let mut website = line.trim().to_owned();
+        if website.is_empty() {
+            continue;
+        }
+        if !website.contains("://") && !website.to_lowercase().starts_with("androidapp:") && !website.contains(char::is_whitespace) {
+            website = format!("https://{website}");
+        }
+        let rest = website.split_once("://").map_or(website.as_str(), |(_, rest)| rest);
+        if !rest.trim_matches('/').is_empty() && !websites.iter().any(|known| known.to_lowercase() == website.to_lowercase()) {
+            websites.push(website);
+        }
+    }
+    websites.join("\n")
+}
+
+pub fn size_text(size: u64) -> String {
+    match size {
+        0..1024 => format!("{size} B"),
+        1024..1_048_576 => format!("{:.1} KiB", size as f64 / 1024.0),
+        _ => format!("{:.1} MiB", size as f64 / 1_048_576.0),
+    }
+}
+
+fn summary(entry: &Entry, now: f64) -> Value {
+    let last = entry.used.unwrap_or(0).max(entry.modified) as f64 / 1000.0;
+    let tags: Vec<String> = entry.tags.iter().filter_map(|tag| serde_json::to_value(tag).ok()?.as_str().map(str::to_owned)).collect();
+    json!({
+        "path": entry.id.to_string(),
+        "kind": serde_json::to_value(entry.kind).unwrap_or_default(),
+        "title": entry.title,
+        "url": entry.urls.first().cloned().unwrap_or_default(),
+        "urls": entry.urls.join("\n"),
+        "username": entry.username.clone().unwrap_or_default(),
+        "group": entry.group.as_ref().map(|group| group.name.clone()).unwrap_or_default(),
+        "hasPassword": entry.password,
+        "hasTotp": entry.totp,
+        "totpPeriod": entry.totp_period.unwrap_or(30),
+        "totpDigits": 6,
+        "totpAlgorithm": "SHA1",
+        "recent": if now - last < RECENT_SECONDS { last } else { 0.0 },
+        "tags": tags.join(","),
+    })
+}
+
+fn snapshot(item: &ItemView, values: &BTreeMap<String, String>) -> String {
+    let group = item.entry.group.as_ref().map(|group| group.name.clone()).unwrap_or_default();
+    json!({ "group": group, "fields": values }).to_string()
+}
+
+fn editable_kind(kind: Kind) -> bool {
+    matches!(kind, Kind::Login | Kind::Note | Kind::Card | Kind::Ssh)
+}
+
+fn form_fields(kind: Kind) -> impl Iterator<Item = &'static str> {
+    let own: &[&str] = match kind {
+        Kind::Login => &["username", "password", "urls"],
+        Kind::Card => &["card.holder", "card.number", "card.expiry", "card.cvv", "card.pin", "urls"],
+        Kind::Ssh => &["ssh.public", "ssh.private", "ssh.passphrase"],
+        _ => &[],
+    };
+    own.iter().copied().chain(COMMON_FIELDS)
+}
+
+fn order(name: &str) -> usize {
+    match DETAIL_ORDER.iter().position(|known| *known == name) {
+        Some(position) => position,
+        None if name.starts_with(CUSTOM_PREFIX) => DETAIL_ORDER.len() + 1,
+        None => DETAIL_ORDER.len(),
+    }
+}
+
+fn label(field: &str) -> &str {
+    LABELS.iter().find(|(name, _)| *name == field).map_or(field, |(_, label)| label)
+}
+
+fn id(path: &str) -> Outcome<Id> {
+    path.parse().map_err(|_| Failure::from("The entry no longer exists"))
+}
+
+fn guard<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::thread;
+    use std::time::Duration;
+
+    use serde_json::{Map, json};
+
+    use super::*;
+    use crate::testing::{Daemon, MASTER};
+
+    const TOTP: &str = "otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP";
+
+    struct Vault {
+        daemon: Daemon,
+        client: Client,
+    }
+
+    impl Vault {
+        fn new() -> Self {
+            let daemon = Daemon::start();
+            let client = daemon.client();
+            Self { daemon, client }
+        }
+
+        fn save(&self, title: &str, kind: &str, group: &str, path: &str, snapshot: &str, values: Value) -> Outcome<String> {
+            self.client
+                .save_entry(&json!({ "originalPath": path, "kind": kind, "group": group, "title": title, "values": values, "snapshot": snapshot }))
+        }
+
+        fn add(&self, title: &str, group: &str, username: &str, url: &str, totp: &str) -> String {
+            let values = json!({ "username": username, "password": format!("secret-{title}"), "urls": url, "totp": totp });
+            self.save(title, "login", group, "", "", values).unwrap()
+        }
+
+        fn entries(&self) -> Vec<Value> {
+            self.client.entries().unwrap().0
+        }
+
+        fn stored(&self, path: &str) -> Map<String, Value> {
+            let item = self.daemon.unlocked(&[json!({ "op": "item", "id": path })]);
+            item["ok"]["fields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|field| (field["name"].as_str().unwrap().to_owned(), field["value"].clone()))
+                .collect()
+        }
+    }
+
+    fn titles(entries: &[Value], key: &str) -> Vec<Value> {
+        entries.iter().map(|entry| entry[key].clone()).collect()
+    }
+
+    #[test]
+    fn entries_untouched_for_a_month_are_not_recent() {
+        let now = 2_000_000_000.0;
+        let entry = |used: f64, modified: f64| -> Entry {
+            serde_json::from_value(json!({
+                "id": Id([1; 16]), "kind": "login", "title": "Mail", "username": null, "urls": [], "group": null, "password": true,
+                "totp": false, "attachments": 0, "created": 0, "modified": modified as u64, "trashed": null, "used": used as u64,
+            }))
+            .unwrap()
+        };
+        assert!(summary(&entry((now - 60.0) * 1000.0, 0.0), now)["recent"].as_f64().unwrap() > 0.0);
+        let old = entry((now - RECENT_SECONDS - 60.0) * 1000.0, (now - RECENT_SECONDS - 120.0) * 1000.0);
+        assert_eq!(summary(&old, now)["recent"].as_f64(), Some(0.0));
+    }
+
+    #[test]
+    fn new_and_used_entries_come_back_as_recent() {
+        let vault = Vault::new();
+        let mail = vault.add("Mail", "", "", "", "");
+        thread::sleep(Duration::from_millis(10));
+        vault.add("Bank", "", "", "", "");
+        let recent = |title: &str| vault.entries().into_iter().find(|entry| entry["title"] == title).unwrap()["recent"].as_f64().unwrap();
+        assert!(recent("Bank") > recent("Mail"), "the newest entry is the most recent one");
+        assert!(recent("Mail") > 0.0);
+        thread::sleep(Duration::from_millis(10));
+        vault.client.mark_used(&mail).unwrap();
+        assert!(recent("Mail") > recent("Bank"), "using an entry lifts it above a newer one");
+    }
+
+    #[test]
+    fn unlock_needs_the_right_password_and_a_running_daemon() {
+        let vault = Vault::new();
+        assert!(Client::new(&vault.daemon.socket).unlock("not it").unwrap_err().message().contains("wrong password"));
+        let missing = vault.daemon.socket.with_file_name("missing.sock");
+        assert_eq!(Client::new(missing).unlock(MASTER).unwrap_err().message(), "The Tessera daemon is not running");
+    }
+
+    #[test]
+    fn entries_carry_searchable_metadata_and_every_group() {
+        let vault = Vault::new();
+        vault.add("Mail", "Work", "me@example.com", "https://mail.example.com", TOTP);
+        vault.add("Bank", "", "", "", "");
+        vault.save("Wi-Fi", "note", "", "", "", json!({ "notes": "ASUS" })).unwrap();
+        vault.client.create_group("Empty").unwrap();
+        let (entries, groups) = vault.client.entries().unwrap();
+        assert_eq!(titles(&entries, "title"), ["Bank", "Mail", "Wi-Fi"]);
+        let mail = &entries[1];
+        for (key, value) in [
+            ("kind", json!("login")),
+            ("url", json!("https://mail.example.com")),
+            ("username", json!("me@example.com")),
+            ("group", json!("Work")),
+            ("hasPassword", json!(true)),
+            ("hasTotp", json!(true)),
+            ("totpPeriod", json!(30)),
+        ] {
+            assert_eq!(mail[key], value, "{key}");
+        }
+        assert_eq!(entries[0]["group"], "");
+        assert_eq!((&entries[2]["kind"], &entries[2]["hasPassword"]), (&json!("note"), &json!(false)));
+        assert_eq!(titles(&entries, "tags"), ["", "totp", "note"]);
+        assert_eq!(groups, ["Empty", "Work"]);
+    }
+
+    #[test]
+    fn a_wifi_entry_shows_its_network_name() {
+        let vault = Vault::new();
+        let router = vault.add("Wi-Fi .", "", ".", "androidapp://com.android.settings", "");
+        let mail = vault.add("Mail", "", "me@example.com", "https://mail.example.com", "");
+        let tags: Vec<(Value, Value)> = vault.entries().iter().map(|entry| (entry["title"].clone(), entry["tags"].clone())).collect();
+        assert_eq!(tags, [(json!("Mail"), json!("")), (json!("Wi-Fi ."), json!("wifi"))]);
+        let username = |path: &str| vault.client.details(path).unwrap().0.into_iter().find(|field| field["name"] == "username").unwrap();
+        assert_eq!((&username(&router)["label"], &username(&router)["value"]), (&json!("Network"), &json!(".")));
+        assert_eq!(username(&mail)["label"], "Username");
+    }
+
+    #[test]
+    fn values_come_one_at_a_time() {
+        let vault = Vault::new();
+        let path = vault.add("Mail", "", "me", "", TOTP);
+        assert_eq!(vault.client.value(&path, "password").unwrap().as_str(), "secret-Mail");
+        assert_eq!(vault.client.value(&path, "username").unwrap().as_str(), "me");
+        let code = vault.client.value(&path, "totp").unwrap();
+        assert!(code.len() == 6 && code.chars().all(|digit| digit.is_ascii_digit()));
+        assert!(vault.client.value(&path, "totpUri").unwrap().starts_with("otpauth://totp/"));
+        let bare = vault.add("Bare", "", "", "", "");
+        assert_eq!(vault.client.value(&bare, "totpUri").unwrap().as_str(), "");
+        assert!(vault.client.value(&bare, "username").unwrap_err().message().contains("no username"));
+        assert!(vault.client.value(&bare, "notes").unwrap_err().message().contains("Unsupported"));
+        let card = vault
+            .save("Bank", "card", "", "", "", json!({ "card.number": "4111 1111 1111 1111", "card.expiry": "08/29", "card.cvv": "123" }))
+            .unwrap();
+        assert_eq!(vault.client.value(&card, "card.number").unwrap().as_str(), "4111 1111 1111 1111");
+        assert_eq!(vault.client.value(&card, "card.expiry").unwrap().as_str(), "08/29");
+        assert_eq!(vault.client.value(&card, "card.cvv").unwrap().as_str(), "123");
+        assert!(vault.client.value(&card, "card.pin").unwrap_err().message().contains("no pin"));
+    }
+
+    #[test]
+    fn every_website_is_edited_gets_https_and_moves_between_groups() {
+        let vault = Vault::new();
+        let path = vault.add("Mail", "Work", "", "one.example.com", "");
+        let reply = vault.daemon.unlocked(&[json!({
+            "op": "update", "id": path, "fields": [{ "name": "urls", "value": "https://one.example.com\nhttps://two.example.com" }],
+        })]);
+        assert!(reply.get("ok").is_some());
+        let editable = vault.client.editable(&path).unwrap();
+        assert_eq!(editable.values["urls"], "https://one.example.com\nhttps://two.example.com");
+        let websites = " new.example.com/login \n\nhttp://plain.example.com\nNEW.example.com/login\nandroidapp://com.example\nhttps://\n";
+        vault.save("Mail", "login", "", &path, &editable.snapshot, json!({ "username": "me", "password": "new", "urls": websites })).unwrap();
+        let entry = &vault.entries()[0];
+        assert_eq!((&entry["group"], &entry["username"], &entry["url"]), (&json!(""), &json!("me"), &json!("https://new.example.com/login")));
+        assert_eq!(entry["urls"], "https://new.example.com/login\nhttp://plain.example.com\nandroidapp://com.example");
+        assert_eq!(vault.stored(&path)["urls"], entry["urls"]);
+        let websites: Vec<(Value, Value)> = vault
+            .client
+            .details(&path)
+            .unwrap()
+            .0
+            .into_iter()
+            .filter(|field| field["label"] == "Website")
+            .map(|field| (field["name"].clone(), field["value"].clone()))
+            .collect();
+        assert_eq!(
+            websites,
+            [
+                (json!("website:1"), json!("https://new.example.com/login")),
+                (json!("website:2"), json!("http://plain.example.com")),
+                (json!("website:3"), json!("androidapp://com.example")),
+            ]
+        );
+    }
+
+    #[test]
+    fn edits_made_elsewhere_are_not_overwritten() {
+        let vault = Vault::new();
+        let path = vault.add("Mail", "", "", "", "");
+        let snapshot = vault.client.editable(&path).unwrap().snapshot;
+        vault.daemon.unlocked(&[json!({ "op": "update", "id": path, "fields": [{ "name": "notes", "value": "changed elsewhere" }] })]);
+        let conflict = vault.save("Mail", "login", "", &path, &snapshot, json!({ "password": "mine" })).unwrap_err();
+        assert!(matches!(conflict, Failure::Conflict(_)));
+        assert_eq!(vault.client.value(&path, "password").unwrap().as_str(), "secret-Mail");
+        let partial = vault.save("Mail", "login", "", &path, "", json!({ "password": "mine" })).unwrap_err();
+        assert!(partial.message().contains("not loaded completely"));
+        let fresh = vault.client.editable(&path).unwrap().snapshot;
+        assert!(vault.save("Mail", "note", "", &path, &fresh, json!({})).unwrap_err().message().contains("type cannot change"));
+    }
+
+    #[test]
+    fn invalid_entries_are_refused_before_reaching_the_daemon() {
+        let vault = Vault::new();
+        for (title, kind, group, values, message) in [
+            (" ", "login", "", json!({}), "Title is required"),
+            ("Mail", "login", "", json!({ "username": "a\nb" }), "several lines"),
+            ("Card", "card", "", json!({ "card.number": "4111\n1111" }), "several lines"),
+            ("Mail", "login", "Work/Due", json!({}), "cannot contain /"),
+            ("Mail", "group", "", json!({}), "Unknown entry type"),
+        ] {
+            assert!(vault.save(title, kind, group, "", "", values).unwrap_err().message().contains(message), "{message}");
+        }
+        assert!(vault.entries().is_empty());
+        vault.save("Without password", "login", "", "", "", json!({})).unwrap();
+        assert_eq!(vault.entries()[0]["hasPassword"], false);
+    }
+
+    #[test]
+    fn groups_rename_and_delete_without_losing_entries() {
+        let vault = Vault::new();
+        let path = vault.add("Mail", "Work", "", "", "");
+        assert!(vault.client.create_group("Work").unwrap_err().message().contains("already exists"));
+        vault.client.rename_group("Work", "Job").unwrap();
+        assert_eq!(vault.entries()[0]["group"], "Job");
+        vault.client.delete_group("Job").unwrap();
+        let (entries, groups) = vault.client.entries().unwrap();
+        assert!(groups.is_empty());
+        assert_eq!((&entries[0]["path"], &entries[0]["group"]), (&json!(path), &json!("")));
+        assert!(vault.client.delete_group("Job").unwrap_err().message().contains("no longer exists"));
+    }
+
+    #[test]
+    fn deleted_entries_go_to_the_trash() {
+        let vault = Vault::new();
+        let path = vault.add("Mail", "", "", "", "");
+        vault.client.delete_entry(&path).unwrap();
+        assert!(vault.entries().is_empty());
+        let trash = vault.daemon.unlocked(&[json!({ "op": "trashed" })]);
+        assert_eq!(titles(trash["ok"].as_array().unwrap(), "id"), [json!(path)]);
+        assert!(vault.client.delete_entry(&path).unwrap_err().message().contains("no longer exists"));
+    }
+
+    #[test]
+    fn any_totp_format_the_daemon_reads_is_accepted() {
+        let vault = Vault::new();
+        for value in ["key=JBSWY3DPEHPK3PXP&step=30&size=6", "steam://JBSWY3DPEHPK3PXP", "3132333435363738393031323334353637383930"] {
+            assert_eq!(totp::normalize(value, "Example", 30, 6, "SHA1").unwrap(), value);
+            let path = vault.add(&format!("Format {}", &value[..5]), "", "", "", value);
+            assert!(vault.client.value(&path, "totpUri").unwrap().starts_with("otpauth://totp/"), "{value}");
+            assert!(!vault.client.value(&path, "totp").unwrap().is_empty(), "{value}");
+        }
+        let broken = vault.save("Broken", "login", "", "", "", json!({ "password": "secret", "totp": "otpauth://totp/x?secret=not!base32" }));
+        assert!(broken.unwrap_err().message().contains("Base32"));
+    }
+
+    #[test]
+    fn notes_cards_and_ssh_keys_round_trip_with_websites_custom_fields_and_files() {
+        let vault = Vault::new();
+        let note = vault.save("Wi-Fi", "note", "", "", "", json!({ "notes": "ASUS\ncorrect horse", "totp": TOTP })).unwrap();
+        let card = vault
+            .save(
+                "Visa",
+                "card",
+                "Bank",
+                "",
+                "",
+                json!({
+                    "card.holder": "J DOE", "card.number": "4111 1111 1111 1111", "card.expiry": "04/29", "card.cvv": "123",
+                    "card.pin": "0000", "urls": "bank.example.com", "notes": "Daily card",
+                }),
+            )
+            .unwrap();
+        let key = vault
+            .save(
+                "Deploy",
+                "ssh",
+                "",
+                "",
+                "",
+                json!({ "ssh.public": "ssh-ed25519 AAAA deploy", "ssh.private": "-----BEGIN KEY-----\nabc\n-----END KEY-----", "ssh.passphrase": "pass" }),
+            )
+            .unwrap();
+        vault.daemon.unlocked(&[
+            json!({ "op": "update", "id": card, "fields": [{ "name": "custom.Bank phone", "value": "+1 555" }] }),
+            json!({ "op": "attach", "id": card, "name": "card.png", "data": "aGVsbG8=" }),
+        ]);
+        let entries = vault.entries();
+        let kinds: Vec<(Value, Value, Value)> =
+            entries.iter().map(|entry| (entry["title"].clone(), entry["kind"].clone(), entry["hasTotp"].clone())).collect();
+        assert_eq!(
+            kinds,
+            [
+                (json!("Deploy"), json!("ssh"), json!(false)),
+                (json!("Visa"), json!("card"), json!(false)),
+                (json!("Wi-Fi"), json!("note"), json!(true))
+            ]
+        );
+        assert_eq!(entries[1]["url"], "https://bank.example.com");
+
+        let (fields, attachments) = vault.client.details(&card).unwrap();
+        let shown: Vec<(Value, Value, Value)> =
+            fields.iter().map(|field| (field["name"].clone(), field["label"].clone(), field["secret"].clone())).collect();
+        assert_eq!(
+            shown,
+            [
+                (json!("card.holder"), json!("Card holder"), json!(false)),
+                (json!("card.number"), json!("Card number"), json!(true)),
+                (json!("card.expiry"), json!("Expiry"), json!(false)),
+                (json!("card.cvv"), json!("CVV"), json!(true)),
+                (json!("card.pin"), json!("PIN"), json!(true)),
+                (json!("website:1"), json!("Website"), json!(false)),
+                (json!("notes"), json!("Notes"), json!(false)),
+                (json!("custom.Bank phone"), json!("Bank phone"), json!(false)),
+            ]
+        );
+        assert_eq!(fields[1]["value"], "4111 1111 1111 1111");
+        assert_eq!(attachments, [json!({ "name": "card.png", "size": "5 B" })]);
+        let note_fields = vault.client.details(&note).unwrap().0;
+        assert_eq!(
+            note_fields.iter().map(|field| (field["name"].clone(), field["multiline"].clone())).collect::<Vec<_>>(),
+            [(json!("notes"), json!(true))]
+        );
+        let key_fields = vault.client.details(&key).unwrap().0;
+        assert_eq!(titles(&key_fields, "name"), ["ssh.public", "ssh.private", "ssh.passphrase"]);
+        assert!(key_fields[1]["multiline"] == true && key_fields[1]["secret"] == true);
+
+        let editable = vault.client.editable(&card).unwrap();
+        let expected: BTreeMap<String, String> = [
+            ("card.holder", "J DOE"),
+            ("card.number", "4111 1111 1111 1111"),
+            ("card.expiry", "04/29"),
+            ("card.cvv", "123"),
+            ("card.pin", "0000"),
+            ("urls", "https://bank.example.com"),
+            ("notes", "Daily card"),
+            ("totp", ""),
+        ]
+        .into_iter()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect();
+        assert_eq!(editable.values, expected);
+        let mut changed = serde_json::to_value(&editable.values).unwrap();
+        changed["card.pin"] = json!("");
+        changed["card.number"] = json!("5500 0000 0000 0004");
+        vault.save("Visa", "card", "Bank", &card, &editable.snapshot, changed).unwrap();
+        let values: BTreeMap<String, Value> = vault
+            .client
+            .details(&card)
+            .unwrap()
+            .0
+            .into_iter()
+            .map(|field| (field["name"].as_str().unwrap().to_owned(), field["value"].clone()))
+            .collect();
+        assert!(!values.contains_key("card.pin"));
+        assert_eq!(values["card.number"], "5500 0000 0000 0004");
+        assert_eq!(values["custom.Bank phone"], "+1 555");
+        assert_eq!(vault.client.editable(&note).unwrap().values["notes"], "ASUS\ncorrect horse");
+        assert!(vault.client.editable(&note).unwrap().values["totp"].starts_with("otpauth://totp/"));
+    }
+
+    #[test]
+    fn passkeys_show_as_one_line_and_survive_edits() {
+        let vault = Vault::new();
+        let path = vault.add("Shop", "", "me@shop.test", "https://shop.test", "");
+        let passkey = json!([
+            { "name": "passkey.rp", "value": "shop.test" }, { "name": "passkey.id", "value": "AAEC" },
+            { "name": "passkey.user", "value": "dXNlcg" }, { "name": "passkey.name", "value": "me@shop.test" },
+            { "name": "passkey.key", "value": "private-key-bytes", "protected": true },
+        ]);
+        vault.daemon.unlocked(&[json!({ "op": "update", "id": path, "fields": passkey })]);
+        let fields = vault.client.details(&path).unwrap().0;
+        let passkeys: Vec<(Value, Value)> = fields
+            .iter()
+            .filter(|field| field["name"].as_str().unwrap().starts_with("passkey"))
+            .map(|field| (field["name"].clone(), field["value"].clone()))
+            .collect();
+        assert_eq!(passkeys, [(json!("passkey"), json!("shop.test  ·  me@shop.test"))]);
+        assert!(!Value::from(fields).to_string().contains("private-key-bytes"));
+        let editable = vault.client.editable(&path).unwrap();
+        let mut values = serde_json::to_value(&editable.values).unwrap();
+        values["password"] = json!("changed");
+        vault.save("Shop", "login", "", &path, &editable.snapshot, values).unwrap();
+        assert_eq!(vault.stored(&path)["passkey.rp"], "shop.test");
+        assert_eq!(vault.client.value(&path, "password").unwrap().as_str(), "changed");
+    }
+
+    #[test]
+    fn sms_codes_are_read_only_by_an_unlocked_session() {
+        let vault = Vault::new();
+        assert!(vault.client.codes().unwrap().is_empty());
+        vault.client.lock_session();
+        assert!(vault.client.codes().unwrap_err().locked());
+    }
+
+    #[test]
+    fn generated_passwords_are_kept_until_a_login_takes_them() {
+        let vault = Vault::new();
+        let strong = vault.client.strong_password().unwrap();
+        let groups: Vec<&str> = strong.split('-').collect();
+        assert!(groups.len() == 3 && groups.iter().all(|group| group.len() == 6 && group.chars().all(|character| character.is_ascii_alphanumeric())));
+        let place = format!("Sign up \u{2014} Shop\n{}", "x".repeat(400));
+        vault.client.keep_generated(&strong, &place).unwrap();
+        vault.client.keep_generated("other-secret", "  ").unwrap();
+        let kept = vault.client.generated().unwrap();
+        assert_eq!(titles(&kept, "password"), [json!("other-secret"), json!(strong.as_str())]);
+        assert_eq!(kept[0]["place"], "");
+        let expected: String = format!("Sign up \u{2014} Shop{}", "x".repeat(400)).chars().take(256).collect();
+        assert_eq!(kept[1]["place"], expected);
+        vault.save("Shop", "login", "", "", "", json!({ "password": strong.as_str() })).unwrap();
+        assert_eq!(titles(&vault.client.generated().unwrap(), "password"), [json!("other-secret")]);
+        vault.client.forget_generated(kept[0]["id"].as_str().unwrap()).unwrap();
+        assert!(vault.client.generated().unwrap().is_empty());
+        vault.client.lock_session();
+        assert!(vault.client.generated().unwrap_err().locked());
+    }
+
+    #[test]
+    fn qr_import_sets_the_totp_of_an_entry() {
+        let vault = Vault::new();
+        let path = vault.add("Mail", "", "", "", "");
+        assert_eq!(vault.client.import_totp(&path, "jbsw y3dp ehpk 3pxp").unwrap(), "otpauth://totp/Imported%20TOTP?secret=JBSWY3DPEHPK3PXP");
+        assert_eq!(vault.entries()[0]["hasTotp"], true);
+    }
+
+    #[test]
+    fn locking_cancelling_and_a_restarted_daemon_require_unlocking() {
+        let mut vault = Vault::new();
+        let path = vault.add("Mail", "", "", "", "");
+        vault.client.lock_session();
+        assert!(!vault.client.unlocked());
+        assert!(vault.client.value(&path, "password").unwrap_err().locked());
+        vault.client.unlock(MASTER).unwrap();
+        vault.client.cancel();
+        assert!(vault.client.entries().unwrap_err().locked());
+        vault.client.unlock(MASTER).unwrap();
+        vault.daemon.kill();
+        assert!(vault.client.entries().unwrap_err().locked());
+        assert!(!vault.client.unlocked());
+    }
+}

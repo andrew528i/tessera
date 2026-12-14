@@ -11,7 +11,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android-13%2B-3D8BFD" alt="Android 13 and newer">
-  <img src="https://img.shields.io/badge/Linux-NixOS%20%C2%B7%20KDE%20Plasma-3D8BFD" alt="Linux">
+  <img src="https://img.shields.io/badge/Linux-NixOS%20%C2%B7%20Wayland-3D8BFD" alt="Linux">
   <img src="https://img.shields.io/badge/crypto-ML--KEM--1024%20%C2%B7%20ML--DSA--87-6FC28B" alt="Post-quantum">
   <img src="https://img.shields.io/badge/license-MIT%20%C2%B7%20GPL--3.0-8C919A" alt="License">
 </p>
@@ -49,7 +49,7 @@
 - `tesserad`, a small daemon packaged as a NixOS module, with a hardened systemd sandbox
 - `tessera`, a command line and a terminal UI for everything the phone can do
 - An ssh-agent that offers the vault's SSH keys while a session is unlocked
-- A compact overlay for KDE Plasma on Wayland: one shortcut opens it, it guesses the entry from the focused window, types the username, password or TOTP for you and shows all fields of any entry
+- Tessera Desktop, a compact window for Wayland desktops: one shortcut opens it, it types the username, password or TOTP for you, copies any field and shows every website of an entry with the same icons as the phone. On KDE Plasma it also picks the entry from the focused window and stops typing if that window changes. Typing goes through the RemoteDesktop portal, which KDE Plasma and GNOME provide
 
 **Sync and devices**
 
@@ -75,9 +75,9 @@
 
 <img src="docs/screenshots/settings.png" width="100%" alt="One-screen setup, settings with backup and reset, the devices of the vault and the reset dialog">
 
-**Desktop overlay**
+**Tessera Desktop**
 
-<img src="docs/screenshots/desktop.png" width="100%" alt="The overlay on KDE Plasma: the list with icons and tags, and an entry with a live one-time code">
+<img src="docs/screenshots/desktop.png" width="100%" alt="Tessera Desktop: the list with icons and tags, and an entry with its website and a live one-time code">
 
 ## How it works
 
@@ -87,7 +87,7 @@ flowchart LR
         A[Android app] --> F[Rust core via UniFFI]
     end
     subgraph Computer
-        O[Overlay] --> D[tesserad]
+        O[Tessera Desktop] --> D[tesserad]
         C[tessera CLI and TUI] --> D
         D --> R[Rust core]
     end
@@ -96,7 +96,7 @@ flowchart LR
     D <-- "same protocol" --> L[Other computers]
 ```
 
-- **One core everywhere.** The vault, the sync protocol and the cryptography live in one Rust workspace. The phone links it through UniFFI, the computer runs it as `tesserad`, and the CLI, TUI and overlay talk to the daemon over a Unix socket that only its owner can open.
+- **One core everywhere.** The vault, the sync protocol and the cryptography live in one Rust workspace. The phone links it through UniFFI, the computer runs it as `tesserad`, and the CLI, TUI and Tessera Desktop talk to the daemon over a Unix socket that only its owner can open.
 - **Entries merge, they do not overwrite.** Each field carries a hybrid logical clock stamp, so concurrent edits on two devices merge field by field and settle without ping-pong. Version vectors decide what each side still lacks.
 - **The device list is signed.** Adding, renaming and removing devices are statements signed with the vault's ML-DSA-87 key. Even a locked device can check them, and only someone who knows the master password can change who belongs to the vault.
 - **A locked device still relays.** Phones fetch encrypted changes in the background without the master password and decrypt them on the next unlock.
@@ -176,12 +176,12 @@ tessera add --title GitHub --username alex --url github.com --generate
 tessera tui                   # browse and copy in the terminal
 ```
 
-The overlay comes as a Home Manager module. Bind a global shortcut to `qdbus dev.panzer.tessera.Overlay /Overlay dev.panzer.tessera.Overlay.show`:
+Tessera Desktop comes as a Home Manager module and shows up in the application menu. Bind a global shortcut to `tessera-desktop`: running it again shows the window of the copy that already runs. `tessera-desktop --scan-qr` adds a TOTP from a QR code you select on the screen.
 
 ```nix
 {
   imports = [ tessera.homeModules.default ];
-  programs.tessera-overlay.enable = true;
+  programs.tessera-desktop.enable = true;
 }
 ```
 
@@ -202,7 +202,7 @@ daemon/    tesserad: sync server, mDNS, push, ssh-agent
 cli/       tessera command line and terminal UI
 ffi/       UniFFI bindings for the Android app
 android/   the Android app (Kotlin, Jetpack Compose)
-overlay/   the KDE Plasma overlay (Python, Qt Quick)
+desktop/   Tessera Desktop for Linux (Rust, Qt Quick through CXX-Qt)
 nix/       packages, NixOS and Home Manager modules, VM test
 ```
 
@@ -210,8 +210,8 @@ Everything is tested, from the core to the screens:
 
 | Suite | Command | Tests |
 | --- | --- | --- |
-| Rust workspace | `cargo test --workspace` | 138 |
-| Overlay | `nix build .#tessera-overlay` | 152 |
+| Rust workspace | `cargo test --workspace` | 157 |
+| Tessera Desktop, Rust and Qt Quick | `nix build .#tessera-desktop` | 160 |
 | Android unit tests | `make -C android test` | 27 |
 | Android device tests on an emulator | `make -C android check` | 32 |
 | NixOS VM with several desktops | `nix flake check` | 1 |
@@ -223,8 +223,8 @@ Everything is tested, from the core to the screens:
 - A release on Google Play
 - An optional relay that keeps encrypted changes for devices that are never on the same network, without ever seeing a password
 - Import from other password managers
-- The desktop picker on other Linux desktops and on macOS
+- Tessera Desktop on macOS
 
 ## License
 
-The core, the daemon, the command line and the Android app are released under the [MIT license](LICENSE). The overlay uses PyQt6 and is released under the [GNU GPL 3.0 or later](overlay/LICENSE).
+The core, the daemon, the command line and the Android app are released under the [MIT license](LICENSE). Tessera Desktop is released under the [GNU GPL 3.0 or later](desktop/LICENSE).

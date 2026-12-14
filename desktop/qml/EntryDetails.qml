@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 ColumnLayout {
@@ -24,6 +24,7 @@ ColumnLayout {
 
     signal editRequested()
     signal openRequested()
+    signal websiteOpenRequested(string url)
     signal closeRequested()
     signal deleteRequested(string path)
     signal copyRequested(string value, string message, double validUntil, bool sensitive)
@@ -245,6 +246,19 @@ ColumnLayout {
                                 fontSize: 11
                                 text: row.shown ? "Hide" : "Show"
                                 onClicked: row.shown = !row.shown
+                            }
+                            OverlayButton {
+                                objectName: "detailsWebsiteOpenButton:" + row.modelData.name
+                                visible: row.modelData.name.startsWith("website:") && /^https?:\/\//i.test(row.modelData.value)
+                                variant: "quiet"
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.preferredWidth: 32
+                                Layout.preferredHeight: 28
+                                fontSize: 13
+                                text: "↗"
+                                onClicked: details.websiteOpenRequested(row.modelData.value)
+                                ToolTip.visible: hovered
+                                ToolTip.text: "Open " + row.modelData.value
                             }
                             OverlayButton {
                                 objectName: "detailsCopyButton:" + row.modelData.name

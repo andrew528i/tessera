@@ -1,0 +1,132 @@
+use std::collections::HashSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+
+use image::RgbaImage;
+use tessera_icons::{Http, Icons};
+
+const CORNER: f32 = 0.28;
+const AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+
+pub struct WebsiteIcons {
+    icons: Icons,
+    tiles: PathBuf,
+    seen: Mutex<HashSet<String>>,
+}
+
+pub struct Tile {
+    pub site: String,
+    pub url: String,
+    pub quality: u32,
+}
+
+impl WebsiteIcons {
+    pub fn new(cache: &Path) -> Self {
+        Self { icons: Icons::new(cache.join("website-icons"), Http::new(AGENT)), tiles: cache.join("tiles"), seen: Mutex::default() }
+    }
+
+    pub fn shown(&self, site: &str) -> String {
+        let tile = self.tile(site);
+        if site.is_empty() || !tile.exists() { String::new() } else { url(&tile, 0) }
+    }
+
+    pub fn update(&self, site: &str, vpn: bool) -> Option<Tile> {
+        let first = self.seen.lock().unwrap_or_else(PoisonError::into_inner).insert(site.to_owned());
+        let stored = self.tile(site).exists();
+        let fresh = if first && !stored { self.icons.load(site, vpn) } else { None };
+        if first && stored {
+            self.icons.cached(site);
+        }
+        let picture = fresh.or_else(|| self.icons.sharper(site, vpn))?;
+        let quality = self.icons.size(site).unwrap_or(1);
+        match self.store(site, &picture) {
+            Ok(path) => Some(Tile { site: site.to_owned(), url: url(&path, quality), quality }),
+            Err(error) => {
+                eprintln!("Cannot keep the icon of {site}: {error}");
+                None
+            }
+        }
+    }
+
+    fn tile(&self, site: &str) -> PathBuf {
+        self.tiles.join(format!("{site}.png"))
+    }
+
+    fn store(&self, site: &str, picture: &RgbaImage) -> image::ImageResult<PathBuf> {
+        fs::create_dir_all(&self.tiles)?;
+        let path = self.tile(site);
+        let partial = self.tiles.join(format!("{site}.partial.png"));
+        rounded(picture).save(&partial)?;
+        fs::rename(&partial, &path)?;
+        Ok(path)
+    }
+}
+
+pub fn site(address: &str) -> String {
+    let address = address.trim().to_lowercase();
+    if address.starts_with("androidapp://") {
+        return String::new();
+    }
+    let rest = address.split_once("://").map_or(address.as_str(), |(_, rest)| rest);
+    let host = rest.split(['/', '?', '#', ':']).next().unwrap_or_default();
+    let host = host.strip_prefix("www.").unwrap_or(host);
+    let label = |part: &str| {
+        !part.is_empty() && part.chars().all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-')
+    };
+    let parts: Vec<&str> = host.split('.').collect();
+    if parts.len() >= 2 && parts.iter().all(|part| label(part)) { host.to_owned() } else { String::new() }
+}
+
+fn url(path: &Path, quality: u32) -> String {
+    format!("file://{}?q={quality}", path.display())
+}
+
+fn rounded(picture: &RgbaImage) -> RgbaImage {
+    let side = picture.width() as f32;
+    let radius = side * CORNER;
+    let mut rounded = picture.clone();
+    for (x, y, pixel) in rounded.enumerate_pixels_mut() {
+        let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+        let dx = (radius - px).max(px - (side - radius)).max(0.0);
+        let dy = (radius - py).max(py - (side - radius)).max(0.0);
+        let coverage = (radius - (dx * dx + dy * dy).sqrt() + 0.5).clamp(0.0, 1.0);
+        pixel[3] = (pixel[3] as f32 * coverage).round() as u8;
+    }
+    rounded
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sites_come_from_web_addresses_only() {
+        assert_eq!(site("https://www.GitHub.com:443/login?next=/"), "github.com");
+        assert_eq!(site("mail.example.com/inbox"), "mail.example.com");
+        for value in ["", "androidapp://com.example", "https://localhost/", "https://../../etc", "file:///etc/passwd"] {
+            assert_eq!(site(value), "", "{value}");
+        }
+    }
+
+    #[test]
+    fn tiles_get_round_corners_and_keep_their_middle() {
+        let tile = rounded(&RgbaImage::from_pixel(192, 192, image::Rgba([51, 102, 153, 255])));
+        assert_eq!(tile.get_pixel(0, 0)[3], 0);
+        assert_eq!(tile.get_pixel(191, 191)[3], 0);
+        assert_eq!(tile.get_pixel(96, 96).0, [51, 102, 153, 255]);
+        assert_eq!(tile.get_pixel(96, 1)[3], 255);
+    }
+
+    #[test]
+    fn a_stored_tile_is_shown_at_once_and_a_new_one_is_fetched_once() {
+        let cache = tempfile::tempdir().unwrap();
+        let icons = WebsiteIcons::new(cache.path());
+        assert_eq!(icons.shown("example.com"), "");
+        assert_eq!(icons.shown(""), "");
+        icons.store("example.com", &RgbaImage::from_pixel(192, 192, image::Rgba([1, 2, 3, 255]))).unwrap();
+        assert!(icons.shown("example.com").starts_with("file://"));
+        assert!(icons.shown("example.com").ends_with("/tiles/example.com.png?q=0"));
+        assert!(icons.update("example.com", false).is_none(), "a tile on disk is not fetched again");
+    }
+}

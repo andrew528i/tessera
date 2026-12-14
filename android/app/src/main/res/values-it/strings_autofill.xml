@@ -11,6 +11,8 @@
     <string name="autofill_no_logins_match">Nessun login corrispondente</string>
     <string name="autofill_no_logins_in_group">Nessun login in questo gruppo</string>
     <string name="autofill_pick_another">Scegli un altro login</string>
+    <string name="autofill_hold_hint">Tieni premuto un login per inserire solo uno dei suoi campi</string>
+    <string name="autofill_which_field">Cosa va in questo campo?</string>
     <string name="autofill_code_copied">Codice monouso copiato</string>
     <string name="autofill_nothing_to_fill">Questo login non ha niente per questi campi</string>
 

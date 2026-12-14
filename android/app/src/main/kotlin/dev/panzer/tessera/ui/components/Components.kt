@@ -416,9 +416,9 @@ val ScreenPadding = PaddingValues(horizontal = 20.dp)
 
 
 @Composable
-fun EntryChoice(entry: Entry, tag: String, onClick: () -> Unit) {
+fun EntryChoice(entry: Entry, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp).testTag(tag),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(entry.title, size = 38.dp, websites = entry.urls)

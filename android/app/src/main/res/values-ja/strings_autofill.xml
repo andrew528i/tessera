@@ -11,6 +11,8 @@
     <string name="autofill_no_logins_match">一致するログインはありません</string>
     <string name="autofill_no_logins_in_group">このグループにログインはありません</string>
     <string name="autofill_pick_another">別のログインを選択</string>
+    <string name="autofill_hold_hint">ログインを長押しすると、その項目を 1 つだけ入力できます</string>
+    <string name="autofill_which_field">この欄に入力するものを選んでください</string>
     <string name="autofill_code_copied">ワンタイムコードをコピーしました</string>
     <string name="autofill_nothing_to_fill">このログインには、これらの欄に入力できる情報がありません</string>
 

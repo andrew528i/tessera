@@ -77,7 +77,15 @@ public class LoginFormActivity extends Activity {
         submit.setText("Sign in");
         submit.setAllCaps(false);
         String next = getIntent().getStringExtra("next");
+        boolean morph = fields.contains("morph");
         submit.setOnClickListener(view -> {
+            if (morph) {
+                username.setText("");
+                username.setAutofillHints((String[]) null);
+                username.setInputType(InputType.TYPE_CLASS_NUMBER);
+                username.setHint("Verification code");
+                return;
+            }
             getSystemService(AutofillManager.class).commit();
             if (next != null) startActivity(new Intent(this, LoginFormActivity.class).putExtra("fields", next));
         });

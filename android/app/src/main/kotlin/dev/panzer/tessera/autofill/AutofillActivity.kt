@@ -12,6 +12,11 @@ import android.view.autofill.AutofillId
 import android.view.autofill.AutofillManager
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,23 +33,35 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dev.panzer.tessera.R
@@ -85,6 +102,12 @@ import uniffi.tessera.Style
 class AutofillActivity : SheetActivity() {
     enum class Mode { Pick, Entry, Save, Generate, SmsCode, Recent }
 
+    private enum class Part { Username, Password, Code }
+
+    private class Choice(val part: Part, val label: String, val shown: String, val value: String)
+
+    private class Held(val entry: Entry, val choices: List<Choice>)
+
     private lateinit var form: Form
     private lateinit var mode: Mode
 
@@ -102,20 +125,23 @@ class AutofillActivity : SheetActivity() {
     private var updates by mutableStateOf<List<uniffi.tessera.Entry>>(emptyList())
     private var updating by mutableStateOf<String?>(null)
     private var decided by mutableStateOf(false)
+    private var asking by mutableStateOf<Held?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         mode = Mode.valueOf(intent.getStringExtra(MODE) ?: Mode.Pick.name)
         changing = intent.getBooleanExtra(CHANGING, false)
+        val live = live()
         form = Form(
             usernames = ids(USERNAMES),
             passwords = ids(PASSWORDS),
             codes = ids(CODES),
             target = Target(intent.getStringExtra(DOMAIN), intent.getStringExtra(PACKAGE), intent.getBooleanExtra(VIA_APP, false)),
-            username = live()?.username ?: intent.getStringExtra(SAVED_USERNAME),
+            username = live?.username ?: intent.getStringExtra(SAVED_USERNAME),
             password = intent.getStringExtra(SAVED_PASSWORD),
             digits = intent.getBooleanExtra(DIGITS, false),
             current = intent.getStringExtra(SAVED_CURRENT),
             network = intent.getStringExtra(NETWORK),
+            focused = live?.focused,
         )
         super.onCreate(savedInstanceState)
     }
@@ -123,6 +149,13 @@ class AutofillActivity : SheetActivity() {
     private fun live(): Form? = runCatching {
         intent.getParcelableExtra(AutofillManager.EXTRA_ASSIST_STRUCTURE, AssistStructure::class.java)?.let { Form.parse(it, quiet = true) }
     }.onFailure { Diagnostics.log("autofill", "could not read the form at authentication", it) }.getOrNull()
+
+    private fun deliver(dataset: Dataset) {
+        val result = Intent()
+            .putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset)
+            .putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET, true)
+        setResult(RESULT_OK, result)
+    }
 
     private fun ids(key: String): List<AutofillId> = intent.getParcelableArrayListExtra(key, AutofillId::class.java).orEmpty()
 
@@ -151,10 +184,45 @@ class AutofillActivity : SheetActivity() {
     override fun Content() = when (mode) {
         Mode.Generate -> Generator()
         Mode.SmsCode -> Waiting()
-        else -> Picker(onPick = { id ->
+        else -> asking?.let { Which(it) } ?: Picker(onPick = { id ->
             link(id)
             fill(id)
         })
+    }
+
+    @Composable
+    private fun Which(held: Held) {
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            Text(stringResource(R.string.autofill_which_field), style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.padding(bottom = 4.dp))
+            Text(held.entry.title, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.padding(bottom = 8.dp))
+            held.choices.forEach { choice ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { fillOne(held.entry, choice) }
+                        .padding(vertical = 12.dp)
+                        .testTag("fill:${choice.part.name.lowercase()}"),
+                ) {
+                    Text(choice.label, style = MaterialTheme.typography.labelLarge, color = Palette.muted)
+                    Text(choice.shown, style = MaterialTheme.typography.titleMedium, color = Palette.text, fontFamily = if (choice.part == Part.Username) null else Mono)
+                }
+            }
+        }
+    }
+
+    private fun ask(id: String) {
+        step = Step.Working
+        lifecycleScope.launch(Dispatchers.Main.immediate) {
+            val entry = TesseraApplication.of(this@AutofillActivity).vault.entries.value.firstOrNull { it.id == id }
+            val found = entry?.let { runCatching { choices(it) }.onFailure { error -> Diagnostics.log("autofill", "could not list the fields of an entry", error) }.getOrNull() }
+            if (entry == null || found.isNullOrEmpty()) {
+                finish()
+                return@launch
+            }
+            Diagnostics.log("autofill", "the same login was chosen again for a field it already filled, asking what goes in")
+            asking = Held(entry, found)
+            step = Step.Content
+        }
     }
 
     private fun waitForCode() {
@@ -178,14 +246,14 @@ class AutofillActivity : SheetActivity() {
             CodeNotifications.cancel(this@AutofillActivity, code.code)
             val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.sms_code), code.sender)
             TesseraAutofillService.filled(presentations, form, null, null, code.code)?.let { dataset ->
-                setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset))
+                deliver(dataset)
             }
             finish()
         }
     }
 
     @Composable
-    private fun Choice(title: String, subtitle: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+    private fun Option(title: String, subtitle: String, selected: Boolean, tag: String, onClick: () -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -230,7 +298,7 @@ class AutofillActivity : SheetActivity() {
             }
             val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.autofill_generated_password), "Tessera")
             TesseraAutofillService.filled(presentations, form, kept.username, kept.password, null)?.let { dataset ->
-                setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset))
+                deliver(dataset)
             }
             finish()
         }
@@ -268,12 +336,12 @@ class AutofillActivity : SheetActivity() {
                 Text(stringResource(R.string.autofill_which_login), style = MaterialTheme.typography.labelLarge, color = Palette.muted)
                 Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                     updates.forEach { entry ->
-                        Choice(entry.title, entry.username ?: stringResource(R.string.autofill_no_login), decided && updating == entry.id, "update:${entry.title}") {
+                        Option(entry.title, entry.username ?: stringResource(R.string.autofill_no_login), decided && updating == entry.id, "update:${entry.title}") {
                             updating = entry.id
                             decided = true
                         }
                     }
-                    Choice(stringResource(R.string.autofill_new_login), stringResource(R.string.autofill_keep_old), decided && updating == null, "update:new") {
+                    Option(stringResource(R.string.autofill_new_login), stringResource(R.string.autofill_keep_old), decided && updating == null, "update:new") {
                         updating = null
                         decided = true
                     }
@@ -327,7 +395,7 @@ class AutofillActivity : SheetActivity() {
             name?.let { RecentLogins.remember(form.target, it) }
             val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.autofill_strong_password), "Tessera")
             TesseraAutofillService.filled(presentations, form.copy(codes = emptyList(), usernames = form.usernames.takeIf { name != null && !changing }.orEmpty()), name, password, null)?.let { dataset ->
-                setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset))
+                deliver(dataset)
             }
             finish()
         }
@@ -357,6 +425,11 @@ class AutofillActivity : SheetActivity() {
     }
 
     private fun fill(id: String) {
+        val targets = form.usernames + form.passwords + form.codes
+        if (Filled.again(id, targets)) {
+            ask(id)
+            return
+        }
         val vault = TesseraApplication.of(this).vault
         step = Step.Working
         lifecycleScope.launch(Dispatchers.Main.immediate) {
@@ -374,7 +447,8 @@ class AutofillActivity : SheetActivity() {
             }.onSuccess { dataset ->
                 if (dataset != null) {
                     vault.markUsed(id)
-                    setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset))
+                    Filled.note(id, targets)
+                    deliver(dataset)
                 } else {
                     Toast.makeText(this@AutofillActivity, getString(R.string.autofill_nothing_to_fill), Toast.LENGTH_SHORT).show()
                 }
@@ -382,6 +456,107 @@ class AutofillActivity : SheetActivity() {
                 Toast.makeText(this@AutofillActivity, describe(this@AutofillActivity, it), Toast.LENGTH_LONG).show()
             }
             finish()
+        }
+    }
+
+    private suspend fun choices(entry: Entry): List<Choice> {
+        val vault = TesseraApplication.of(this).vault
+        val fields = vault.item(entry.id).fields.associate { it.name to it.value }
+        return listOfNotNull(
+            fields[USERNAME]?.takeIf { it.isNotEmpty() }?.let { Choice(Part.Username, getString(R.string.field_username), it, it) },
+            fields[PASSWORD]?.takeIf { it.isNotEmpty() }?.let { Choice(Part.Password, getString(R.string.field_password), HIDDEN, it) },
+            vault.totp(entry.id).code.takeIf { entry.hasTotp }?.let { Choice(Part.Code, getString(R.string.item_one_time_code), it, it) },
+        )
+    }
+
+    private fun fillOne(entry: Entry, choice: Choice) {
+        val target = form.focused ?: (form.codes + form.usernames + form.passwords).firstOrNull()
+        if (target == null) {
+            Toast.makeText(this, getString(R.string.autofill_nothing_to_fill), Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
+        val boxes = choice.part == Part.Code && form.digits && target in form.codes
+        val only = form.copy(
+            usernames = listOf(target).filter { choice.part == Part.Username },
+            passwords = listOf(target).filter { choice.part == Part.Password },
+            codes = if (boxes) form.codes else listOf(target).filter { choice.part == Part.Code },
+            digits = boxes,
+        )
+        val presentations = Suggestions(this, emptyList(), 0).next(entry.title, choice.label)
+        val dataset = when (choice.part) {
+            Part.Username -> TesseraAutofillService.filled(presentations, only, choice.value, null, null)
+            Part.Password -> TesseraAutofillService.filled(presentations, only, null, choice.value, null)
+            Part.Code -> TesseraAutofillService.filled(presentations, only, null, null, choice.value)
+        }
+        if (dataset != null) {
+            TesseraApplication.of(this).vault.markUsed(entry.id)
+            Filled.note(entry.id, only.usernames + only.passwords + only.codes)
+            if (choice.part == Part.Username) RecentLogins.remember(form.target, choice.value, entry.id)
+            Diagnostics.log("autofill", "filled the ${choice.part.name.lowercase()} of one entry into one field")
+            deliver(dataset)
+        }
+        finish()
+    }
+
+    @Composable
+    private fun HeldEntry(entry: Entry, onPick: (String) -> Unit) {
+        var held by remember { mutableStateOf<Held?>(null) }
+        var hovered by remember { mutableStateOf<Int?>(null) }
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        val bounds = remember { mutableStateMapOf<Int, Rect>() }
+        fun under(point: Offset) = bounds.entries.firstOrNull { it.value.contains(point) }?.key
+        Box {
+            EntryChoice(
+                entry,
+                tag = "choose:${entry.title}",
+                modifier = Modifier
+                    .onGloballyPositioned { origin = it.positionOnScreen() }
+                    .pointerInput(entry.id) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                            hovered = null
+                            bounds.clear()
+                            lifecycleScope.launch(Dispatchers.Main.immediate) {
+                                runCatching { choices(entry) }
+                                    .onSuccess { found -> held = Held(entry, found).takeIf { found.isNotEmpty() } }
+                                    .onFailure { Diagnostics.log("autofill", "could not list the fields of ${entry.title}", it) }
+                            }
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                event.changes.firstOrNull { it.id == down.id }?.let { change -> hovered = under(origin + change.position) }
+                                event.changes.forEach { it.consume() }
+                            } while (event.changes.any { it.pressed })
+                            val chosen = hovered?.let { index -> held?.choices?.getOrNull(index) }
+                            hovered = null
+                            if (chosen != null) fillOne(entry, chosen)
+                        }
+                    },
+            ) { onPick(entry.id) }
+            DropdownMenu(
+                expanded = held != null,
+                onDismissRequest = { held = null },
+                offset = DpOffset(20.dp, 0.dp),
+                properties = PopupProperties(focusable = false),
+                containerColor = Palette.raised,
+            ) {
+                held?.choices?.forEachIndexed { index, choice ->
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(choice.label, style = MaterialTheme.typography.labelLarge, color = Palette.muted)
+                                Text(choice.shown, style = MaterialTheme.typography.titleMedium, color = Palette.text, fontFamily = if (choice.part == Part.Username) null else Mono)
+                            }
+                        },
+                        onClick = { fillOne(entry, choice) },
+                        modifier = Modifier
+                            .background(if (hovered == index) Palette.accent.copy(alpha = 0.18f) else Palette.raised)
+                            .onGloballyPositioned { bounds[index] = Rect(it.positionOnScreen(), it.size.toSize()) }
+                            .testTag("fill:${choice.part.name.lowercase()}"),
+                    )
+                }
+            }
         }
     }
 
@@ -416,6 +591,12 @@ class AutofillActivity : SheetActivity() {
                 onDone = { shown(tabs.key(tabs.pager.currentPage)).firstOrNull()?.let { onPick(it.id) } },
                 tag = "autofillSearch",
             )
+            Text(
+                stringResource(R.string.autofill_hold_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.muted,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
+            )
             if (query.isBlank() && groups.isNotEmpty()) GroupPills(tabs, logins, groups, group, Modifier.padding(top = 12.dp))
             HorizontalPager(
                 state = tabs.pager,
@@ -439,9 +620,27 @@ class AutofillActivity : SheetActivity() {
                             )
                         }
                     }
-                    items(found, key = { it.id }) { EntryChoice(it, tag = "choose:${it.title}") { onPick(it.id) } }
+                    items(found, key = { it.id }) { HeldEntry(it, onPick) }
                 }
             }
+        }
+    }
+
+    private object Filled {
+        private const val MEMORY_MILLIS = 15 * 60_000L
+        private val filled = mutableMapOf<Pair<String, AutofillId>, Long>()
+
+        @Synchronized
+        fun again(entry: String, targets: List<AutofillId>): Boolean {
+            val now = System.currentTimeMillis()
+            filled.entries.removeAll { now - it.value > MEMORY_MILLIS }
+            return targets.any { (entry to it) in filled }
+        }
+
+        @Synchronized
+        fun note(entry: String, targets: List<AutofillId>) {
+            val now = System.currentTimeMillis()
+            targets.forEach { filled[entry to it] = now }
         }
     }
 
@@ -460,6 +659,7 @@ class AutofillActivity : SheetActivity() {
         private const val CHANGING = "changing"
         private const val SAVED_CURRENT = "current"
         private const val NETWORK = "network"
+        private const val HIDDEN = "••••••••"
         private const val CODE_WAIT_MILLIS = 3 * 60_000L
         private const val CODE_POLL_MILLIS = 500L
         private val requests = AtomicInteger()

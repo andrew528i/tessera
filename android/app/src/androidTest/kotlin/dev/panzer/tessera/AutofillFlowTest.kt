@@ -2,6 +2,10 @@ package dev.panzer.tessera
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.graphics.Point
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.service.notification.StatusBarNotification
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -31,6 +35,7 @@ class AutofillFlowTest {
 
     private companion object {
         const val MAX_SCREENS = 4
+        const val STEPS = 12
     }
 
     private val arguments = InstrumentationRegistry.getArguments()
@@ -84,6 +89,26 @@ class AutofillFlowTest {
     private fun leave() {
         device.pressBack()
         device.pressBack()
+    }
+
+    private fun holdAndSlide(from: UiObject2, to: String) {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val pressed = SystemClock.uptimeMillis()
+        fun touch(action: Int, point: Point) {
+            val event = MotionEvent.obtain(pressed, SystemClock.uptimeMillis(), action, point.x.toFloat(), point.y.toFloat(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            automation.injectInputEvent(event, true)
+            event.recycle()
+        }
+        val start = from.visibleCenter
+        touch(MotionEvent.ACTION_DOWN, start)
+        val choice = device.wait(Until.findObject(By.text(to)), 5_000) ?: error("holding the login showed no \"$to\"")
+        val end = choice.visibleCenter
+        repeat(STEPS) { step ->
+            touch(MotionEvent.ACTION_MOVE, Point(start.x + (end.x - start.x) * (step + 1) / STEPS, start.y + (end.y - start.y) * (step + 1) / STEPS))
+            Thread.sleep(16)
+        }
+        touch(MotionEvent.ACTION_UP, end)
     }
 
     @Test
@@ -201,6 +226,73 @@ class AutofillFlowTest {
                 secret(app.vault.entries.value.first { it.title == "Form login" }.id) == changed
             }
             assertEquals("no duplicate login", 1, app.vault.entries.value.count { it.title == "Form login" })
+            leave()
+        } finally {
+            shell("settings delete secure autofill_service")
+            shell("ime set $keyboard")
+            shell("ime disable $plain")
+        }
+    }
+
+    @Test
+    fun aFieldTheAppTurnsIntoACodeFieldGetsTheCodeAndAHeldLoginFillsOneField() {
+        val password = arguments.getString("password")
+        val link = arguments.getString("link2")
+        assumeTrue("needs a test hub, run make check", password != null && link != null)
+        if (app.vault.stage.value == Stage.Unpaired) runBlocking { app.vault.pair(link!!, "autofill test") }
+        val target = InstrumentationRegistry.getInstrumentation().context.packageName
+        shell("settings put secure autofill_service ${app.packageName}/dev.panzer.tessera.autofill.TesseraAutofillService")
+        val keyboard = shell("settings get secure default_input_method").trim()
+        val plain = "$target/dev.panzer.tessera.PlainKeyboard"
+        shell("ime enable $plain")
+        shell("ime set $plain")
+        try {
+            runBlocking {
+                if (app.vault.stage.value != Stage.Unlocked) {
+                    app.vault.unlock(password!!)
+                    app.vault.enter()
+                }
+                app.vault.create(
+                    Kind.LOGIN,
+                    listOf(
+                        FieldValue("title", "Team chat", false),
+                        FieldValue("username", "robot@chat.test", false),
+                        FieldValue("password", "chat-pass-9", true),
+                        FieldValue("totp", "JBSWY3DPEHPK3PXP", true),
+                        FieldValue("urls", "androidapp://$target", false),
+                    ),
+                    null,
+                )
+            }
+
+            form("username,password,morph")
+            field("Username").click()
+            pick("Team chat").click()
+            filled("robot@chat.test/chat-pass-9//")
+            pick("Sign in").click()
+            filled("/chat-pass-9//")
+            field("Password").click()
+            field("Verification code").click()
+            pick("Team chat").click()
+            pick("What goes in this field?")
+            pick("One-time code").click()
+            device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("""filled: \d{6}/chat-pass-9//"""))), 10_000)
+                ?: error("the field that became a code field did not get the code")
+            leave()
+
+            form("username,password")
+            field("Username").click()
+            pick("Pick another login").click()
+            holdAndSlide(pick("Team chat"), "Password")
+            filled("chat-pass-9///")
+            leave()
+
+            form("username,password")
+            field("Password").click()
+            pick("Pick another login").click()
+            pick("Team chat").longClick()
+            pick("Username").click()
+            filled("/robot@chat.test//")
             leave()
         } finally {
             shell("settings delete secure autofill_service")

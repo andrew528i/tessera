@@ -32,6 +32,7 @@
 **Phone (Android)**
 
 - Autofill for apps and websites in Chrome, Vanadium and other browsers, as a list under the field or as chips above the keyboard, whichever your keyboard supports
+- Touch and hold a login in the picker and slide to its username, password or current one-time code to fill just that field, for sign-ins that ask for one thing per screen
 - Strong password suggestion on sign-up and password-change forms, kept in a history until a login takes it, so a password is never lost halfway through a sign-up
 - Save prompts for new and changed logins, and for Wi-Fi passwords typed in Settings, named after the network
 - Passkeys and passwords for apps through Credential Manager on Android 14 and newer
@@ -211,8 +212,8 @@ Everything is tested, from the core to the screens:
 | --- | --- | --- |
 | Rust workspace | `cargo test --workspace` | 138 |
 | Overlay | `nix build .#tessera-overlay` | 152 |
-| Android unit tests | `make -C android test` | 28 |
-| Android device tests on an emulator | `make -C android check` | 27 |
+| Android unit tests | `make -C android test` | 27 |
+| Android device tests on an emulator | `make -C android check` | 32 |
 | NixOS VM with several desktops | `nix flake check` | 1 |
 
 `make check` runs a local test hub, starts the app on a freshly cleared emulator for the first-start flows, and then drives every screen, real autofill in a WebView and in apps, Credential Manager, passkeys, Wi-Fi saving from Settings and the system file picker for backups. `make check EMULATOR_API=33` runs the same tests on Android 13, the oldest version the app supports.

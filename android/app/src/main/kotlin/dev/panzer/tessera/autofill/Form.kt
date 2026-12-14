@@ -21,6 +21,7 @@ data class Form(
     val submit: AutofillId? = null,
     val hidden: List<AutofillId> = emptyList(),
     val network: String? = null,
+    val focused: AutofillId? = null,
 ) {
     val codeTargets: List<AutofillId> get() = codes.ifEmpty { if (usernames.isEmpty() && numeric) passwords else emptyList() }
 
@@ -110,6 +111,7 @@ data class Form(
                 submit = buttons.firstOrNull { it.first > lastField }?.second?.autofillId ?: buttons.lastOrNull()?.second?.autofillId,
                 hidden = if (usernames.isEmpty()) hidden.map { it.autofillId!! } else emptyList(),
                 network = network,
+                focused = focused?.autofillId,
             )
         }
 

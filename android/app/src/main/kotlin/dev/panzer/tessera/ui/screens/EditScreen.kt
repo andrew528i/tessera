@@ -9,9 +9,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +28,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -32,12 +37,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
@@ -48,21 +55,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -70,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,6 +97,7 @@ import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.Search
+import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.data.Websites
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.CUSTOM
@@ -94,6 +113,7 @@ import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.TesseraTextField
+import dev.panzer.tessera.ui.components.Tile
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.fieldsOf
@@ -101,7 +121,9 @@ import dev.panzer.tessera.ui.kindFields
 import dev.panzer.tessera.ui.kindNames
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -291,7 +313,19 @@ fun EditScreen(
             }
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            TesseraTextField(value = title, onValueChange = { title = it }, label = stringResource(R.string.field_title), capitalize = true, tag = "edit:title", focusRequester = titleFocus)
+            Row(verticalAlignment = Alignment.Bottom) {
+                SiteIcon(title, Websites.lines(values[URLS]).firstOrNull()?.let(Search::site))
+                Spacer(Modifier.width(12.dp))
+                TesseraTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = stringResource(R.string.field_title),
+                    modifier = Modifier.weight(1f),
+                    capitalize = true,
+                    tag = "edit:title",
+                    focusRequester = titleFocus,
+                )
+            }
             fieldsOf(kind, tags).forEach { spec ->
                 if (spec.name == URLS) {
                     WebsitesField(values[URLS]) { values[URLS] = it }
@@ -612,26 +646,143 @@ fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
+private fun SiteIcon(title: String, site: String?) {
+    val context = LocalContext.current
+    var icon by remember { mutableStateOf<ImageBitmap?>(null) }
+    var asked by remember(site) { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(false) }
+    LaunchedEffect(site, asked) {
+        if (site == null) {
+            icon = null
+            return@LaunchedEffect
+        }
+        val cached = WebsiteIcons.load(context, site, fetch = false)
+        if (cached != null || asked == 0) icon = cached
+        if (asked == 0) delay(ICON_REFRESH_DELAY_MILLIS)
+        loading = true
+        try {
+            WebsiteIcons.refresh(context, site)?.let { icon = it }
+        } finally {
+            loading = false
+        }
+    }
+    val refresh = stringResource(R.string.edit_refresh_icon)
+    Box(contentAlignment = Alignment.Center) {
+        Tile(
+            title,
+            icon,
+            52.dp,
+            Modifier.clickable(enabled = site != null && !loading, role = Role.Button, onClickLabel = refresh) { asked++ }.testTag("siteIcon"),
+        )
+        if (loading && asked > 0) CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
+    }
+}
+
+@Composable
 private fun WebsitesField(text: String?, onChange: (String) -> Unit) {
     val rows = Websites.lines(text)
+    val latestRows by rememberUpdatedState(rows)
+    val latestChange by rememberUpdatedState(onChange)
+    val ids = remember { mutableListOf<Long>() }
+    var nextId by remember { mutableLongStateOf(0L) }
+    while (ids.size < rows.size) ids.add(nextId++)
+    while (ids.size > rows.size) ids.removeAt(ids.lastIndex)
     val newest = remember { FocusRequester() }
     var added by remember { mutableStateOf(false) }
-    fun replaced(change: (MutableList<String>) -> Unit) = onChange(rows.toMutableList().also(change).joinToString("\n"))
+    var dragging by remember { mutableStateOf<Int?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    var step by remember { mutableFloatStateOf(0f) }
+    val gap = with(LocalDensity.current) { 8.dp.toPx() }
+    fun landing(from: Int): Int = if (step > 0f) (from + (offset / step).roundToInt()).coerceIn(0, latestRows.lastIndex) else from
+    val target = dragging?.let(::landing)
+    fun replaced(change: (MutableList<String>) -> Unit) = latestChange(latestRows.toMutableList().also(change).joinToString("\n"))
+    fun moved(from: Int, to: Int) {
+        if (from == to) return
+        ids.add(to, ids.removeAt(from))
+        replaced { it.add(to, it.removeAt(from)) }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.field_websites), style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.padding(start = 4.dp))
         rows.forEachIndexed { index, row ->
-            TesseraTextField(
-                value = row,
-                onValueChange = { value -> replaced { it[index] = value.replace("\n", "").trimStart() } },
-                label = if (index == 0) stringResource(R.string.field_websites) else "",
-                keyboardType = KeyboardType.Uri,
-                tag = "edit:urls:$index",
-                focusRequester = if (index == rows.lastIndex) newest else null,
-                trailing = if (rows.size > 1 || row.isNotEmpty()) {
-                    { IconAction(Icons.Rounded.Close, stringResource(R.string.edit_remove_website), onClick = { replaced { it.removeAt(index) } }, tint = Palette.muted, tag = "removeWebsite:$index") }
-                } else {
-                    null
-                },
-            )
+            key(ids[index]) {
+                val position by rememberUpdatedState(index)
+                val from = dragging
+                val shift by animateFloatAsState(
+                    when {
+                        from == null || target == null || index == from -> 0f
+                        index in (from + 1)..target -> -step
+                        index in target until from -> step
+                        else -> 0f
+                    },
+                    label = "website",
+                )
+                Row(
+                    modifier = Modifier
+                        .zIndex(if (index == dragging) 1f else 0f)
+                        .graphicsLayer { translationY = if (index == dragging) offset else shift }
+                        .onSizeChanged { step = it.height + gap },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (rows.size > 1) {
+                        Icon(
+                            Icons.Rounded.DragHandle,
+                            contentDescription = stringResource(R.string.edit_move_website),
+                            tint = Palette.muted,
+                            modifier = Modifier
+                                .padding(end = 8.dp)
+                                .size(24.dp)
+                                .pointerInput(Unit) {
+                                    detectVerticalDragGestures(
+                                        onDragStart = {
+                                            dragging = position
+                                            offset = 0f
+                                        },
+                                        onVerticalDrag = { change, amount ->
+                                            change.consume()
+                                            offset += amount
+                                        },
+                                        onDragEnd = {
+                                            val to = landing(position)
+                                            dragging = null
+                                            offset = 0f
+                                            moved(position, to)
+                                        },
+                                        onDragCancel = {
+                                            dragging = null
+                                            offset = 0f
+                                        },
+                                    )
+                                }
+                                .testTag("moveWebsite:$index"),
+                        )
+                    }
+                    TesseraTextField(
+                        value = row,
+                        onValueChange = { value -> replaced { it[index] = value.replace("\n", "").trimStart() } },
+                        label = "",
+                        modifier = Modifier.weight(1f),
+                        keyboardType = KeyboardType.Uri,
+                        tag = "edit:urls:$index",
+                        focusRequester = if (index == rows.lastIndex) newest else null,
+                        trailing = if (rows.size > 1 || row.isNotEmpty()) {
+                            {
+                                IconAction(
+                                    Icons.Rounded.Close,
+                                    stringResource(R.string.edit_remove_website),
+                                    onClick = {
+                                        ids.removeAt(index)
+                                        replaced { it.removeAt(index) }
+                                    },
+                                    tint = Palette.muted,
+                                    tag = "removeWebsite:$index",
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                    )
+                }
+            }
         }
         QuietButton(
             stringResource(R.string.edit_add_website),
@@ -665,3 +816,5 @@ private fun otpauthLabel(text: String): Pair<String?, String?> {
     val issuer = uri.getQueryParameter("issuer")?.takeIf { it.isNotBlank() } ?: prefix
     return issuer?.trim()?.takeIf { it.isNotEmpty() } to account.trim().takeIf { it.isNotEmpty() }
 }
+
+private const val ICON_REFRESH_DELAY_MILLIS = 700L

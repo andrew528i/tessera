@@ -176,7 +176,7 @@ abstract class SheetActivity : FragmentActivity() {
                     }
             }
             Biometric.Outcome.UsePassword -> step = Step.Password
-            Biometric.Outcome.Cancelled -> finish()
+            Biometric.Outcome.Cancelled, Biometric.Outcome.Interrupted -> finish()
         }
     }
 

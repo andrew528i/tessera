@@ -5,7 +5,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.RectF
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.LruCache
+import android.webkit.WebSettings
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.caverock.androidsvg.SVG
@@ -26,24 +29,113 @@ object WebsiteIcons {
     private const val RULES = "3"
     private const val FULL = 192
     private const val RETRY_MILLIS = 7L * 24 * 60 * 60 * 1000
+    private const val SHARP = 96
+    private const val SHARPEN_MILLIS = 24L * 60 * 60 * 1000
+    private const val VIA_VPN = "vpn"
+    private const val DIRECT = "direct"
+    private const val CHROME = "143"
     private val memory = LruCache<String, Bitmap>(128)
     private val locks = ConcurrentHashMap<String, Mutex>()
+    private val sizes = ConcurrentHashMap<String, Int>()
+    private val attempts = ConcurrentHashMap<String, Attempt>()
 
-    suspend fun load(context: Context, url: String): ImageBitmap? {
+    private class Attempt(val at: Long?, val viaVpn: Boolean)
+
+    suspend fun load(context: Context, url: String, fetch: Boolean = true): ImageBitmap? {
         val host = Search.site(url) ?: return null
         memory.get(host)?.let { return it.asImageBitmap() }
         val app = context.applicationContext as dev.panzer.tessera.TesseraApplication
         if (!app.settings.values.first().websiteIcons) return null
         return locks.getOrPut(host) { Mutex() }.withLock {
-            memory.get(host)?.asImageBitmap() ?: withContext(Dispatchers.IO) { (cached(context, host) ?: fetched(context, host))?.let(IconTiles::tile) }
+            memory.get(host)?.asImageBitmap() ?: withContext(Dispatchers.IO) {
+                (cached(context, host) ?: if (fetch) fetched(context, host) else null)?.also { sizes[host] = minOf(it.width, it.height) }?.let(IconTiles::tile)
+            }
                 ?.also { memory.put(host, it) }
                 ?.asImageBitmap()
         }
     }
 
+    suspend fun sharper(context: Context, url: String): ImageBitmap? {
+        val host = Search.site(url) ?: return null
+        val size = sizes[host] ?: return null
+        if (size >= SHARP) return null
+        val known = attempts[host]
+        if (known != null && !known.viaVpn && System.currentTimeMillis() - (known.at ?: 0) < SHARPEN_MILLIS) return null
+        val app = context.applicationContext as dev.panzer.tessera.TesseraApplication
+        if (!app.settings.values.first().websiteIcons) return null
+        return locks.getOrPut(host) { Mutex() }.withLock {
+            withContext(Dispatchers.IO) {
+                val current = sizes[host] ?: return@withContext null
+                val marker = File(directory(context), "$host.small")
+                val last = attempts.getOrPut(host) {
+                    if (marker.exists()) Attempt(marker.lastModified(), runCatching { marker.readText() }.getOrNull() == VIA_VPN) else Attempt(null, false)
+                }
+                val vpn = onVpn(context)
+                val now = System.currentTimeMillis()
+                if (!sharpenDue(current, last.at, last.viaVpn, vpn, now)) return@withContext null
+                val better = best(host, browser(context))?.takeIf { it.quality > current }
+                if (better == null) {
+                    marker.writeText(if (vpn) VIA_VPN else DIRECT)
+                    attempts[host] = Attempt(now, vpn)
+                    return@withContext null
+                }
+                store(context, host, better.bitmap, vpn)
+                IconTiles.tile(better.bitmap).also { memory.put(host, it) }
+            }
+        }?.asImageBitmap()
+    }
+
+    suspend fun refresh(context: Context, url: String): ImageBitmap? {
+        val host = Search.site(url) ?: return null
+        val app = context.applicationContext as dev.panzer.tessera.TesseraApplication
+        if (!app.settings.values.first().websiteIcons) return null
+        return locks.getOrPut(host) { Mutex() }.withLock {
+            withContext(Dispatchers.IO) {
+                val current = sizes[host] ?: cached(context, host)?.let { minOf(it.width, it.height) }
+                val found = best(host, browser(context))?.takeIf { current == null || it.quality >= current } ?: return@withContext null
+                store(context, host, found.bitmap, onVpn(context))
+                File(directory(context), "$host.missing").delete()
+                IconTiles.tile(found.bitmap).also { memory.put(host, it) }
+            }
+        }?.asImageBitmap()
+    }
+
+    internal fun sharpenDue(size: Int, lastAttempt: Long?, lastViaVpn: Boolean, onVpn: Boolean, now: Long): Boolean = when {
+        size >= SHARP -> false
+        lastAttempt == null -> true
+        lastViaVpn && !onVpn -> true
+        else -> now - lastAttempt >= SHARPEN_MILLIS
+    }
+
+    private fun onVpn(context: Context): Boolean {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        return manager.getNetworkCapabilities(manager.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+    }
+
+    private fun store(context: Context, host: String, bitmap: Bitmap, vpn: Boolean) {
+        File(directory(context), "$host.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val size = minOf(bitmap.width, bitmap.height)
+        sizes[host] = size
+        val marker = File(directory(context), "$host.small")
+        if (size < SHARP) {
+            marker.writeText(if (vpn) VIA_VPN else DIRECT)
+            attempts[host] = Attempt(System.currentTimeMillis(), vpn)
+        } else {
+            marker.delete()
+            attempts.remove(host)
+        }
+    }
+
     fun clear(context: Context) {
         memory.evictAll()
+        sizes.clear()
+        attempts.clear()
         directory(context).listFiles()?.forEach { it.delete() }
+    }
+
+    private fun browser(context: Context): String {
+        val version = runCatching { WebSettings.getDefaultUserAgent(context) }.getOrNull()?.let { Regex("""Chrome/(\d+)""").find(it)?.groupValues?.get(1) } ?: CHROME
+        return "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$version.0.0.0 Mobile Safari/537.36"
     }
 
     private fun directory(context: Context) = File(context.cacheDir, "website-icons").apply { mkdirs() }
@@ -58,13 +150,24 @@ object WebsiteIcons {
         val missing = File(directory(context), "$host.missing")
         val fresh = missing.exists() && System.currentTimeMillis() - missing.lastModified() < RETRY_MILLIS
         if (fresh && runCatching { missing.readText() }.getOrNull() == RULES) return null
+        val bitmap = best(host, browser(context))?.bitmap
+        if (bitmap == null) {
+            missing.writeText(RULES)
+            return null
+        }
+        store(context, host, bitmap, onVpn(context))
+        missing.delete()
+        return bitmap
+    }
+
+    private fun best(host: String, agent: String): Picture? {
         val base = host.split('.').takeLast(2).joinToString(".")
         val candidates = listOf(host, base).distinct().asSequence().flatMap { site ->
-            val visit = visit("https://$site/")
+            val visit = visit("https://$site/", agent)
             val declared = visit?.html?.let { html -> IconLinks.declared(html, visit.address) }.orEmpty()
             val manifest = visit?.html?.let { html -> IconLinks.manifest(html, visit.address) }
             val listed = sequence {
-                if (manifest != null) download(manifest.toString())?.let { yieldAll(IconLinks.manifestIcons(String(it, Charsets.UTF_8), manifest)) }
+                if (manifest != null) download(manifest.toString(), agent)?.let { yieldAll(IconLinks.manifestIcons(String(it, Charsets.UTF_8), manifest)) }
             }
             val hosts = (listOf(site) + visit?.hosts.orEmpty()).distinct()
             declared.asSequence() + listed + hosts.asSequence().flatMap { name ->
@@ -76,25 +179,18 @@ object WebsiteIcons {
                 )
             }
         }
-        var best: Picture? = null
+        var chosen: Picture? = null
         for (address in candidates.distinct()) {
-            val found = picture(address) ?: continue
-            if (found.quality > (best?.quality ?: 0)) best = found
+            val found = picture(address, agent) ?: continue
+            if (found.quality > (chosen?.quality ?: 0)) chosen = found
             if (found.quality >= FULL) break
         }
-        val bitmap = best?.bitmap
-        if (bitmap == null) {
-            missing.writeText(RULES)
-            return null
-        }
-        File(directory(context), "$host.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        missing.delete()
-        return bitmap
+        return chosen
     }
 
     private class Visit(val html: String?, val address: URL, val hosts: List<String>)
 
-    private fun visit(start: String): Visit? = runCatching {
+    private fun visit(start: String, agent: String): Visit? = runCatching {
         var address = URL(start)
         val hosts = mutableListOf(address.host)
         repeat(MAX_REDIRECTS + 1) {
@@ -102,7 +198,7 @@ object WebsiteIcons {
             connection.connectTimeout = 5_000
             connection.readTimeout = 5_000
             connection.instanceFollowRedirects = false
-            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 17) Tessera")
+            connection.setRequestProperty("User-Agent", agent)
             try {
                 val code = connection.responseCode
                 if (code in 300..399) {
@@ -123,8 +219,8 @@ object WebsiteIcons {
 
     private class Picture(val bitmap: Bitmap, val quality: Int)
 
-    private fun picture(address: String): Picture? {
-        val bytes = download(address) ?: return null
+    private fun picture(address: String, agent: String): Picture? {
+        val bytes = download(address, agent) ?: return null
         val head = String(bytes, 0, minOf(bytes.size, 512), Charsets.UTF_8).trimStart()
         if (head.startsWith("<svg") || (head.startsWith("<?xml") && "<svg" in head)) {
             return drawn(String(bytes, Charsets.UTF_8))?.let { Picture(it, FULL) }
@@ -146,12 +242,12 @@ object WebsiteIcons {
         }
     }.getOrNull()
 
-    private fun download(address: String): ByteArray? = runCatching {
+    private fun download(address: String, agent: String): ByteArray? = runCatching {
         val connection = URL(address).openConnection() as HttpURLConnection
         connection.connectTimeout = 5_000
         connection.readTimeout = 5_000
         connection.instanceFollowRedirects = true
-        connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 17) Tessera")
+        connection.setRequestProperty("User-Agent", agent)
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return@runCatching null
             val bytes = connection.inputStream.use { input ->

@@ -104,6 +104,7 @@ class Biometric(private val context: Context) {
         data class Passed(val cipher: Cipher) : Outcome
         data object UsePassword : Outcome
         data object Cancelled : Outcome
+        data object Interrupted : Outcome
     }
 
     suspend fun authenticate(activity: FragmentActivity, cipher: Cipher, title: String): Outcome =
@@ -118,7 +119,12 @@ class Biometric(private val context: Context) {
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                        val outcome = if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) Outcome.UsePassword else Outcome.Cancelled
+                        Diagnostics.log("unlock", "fingerprint prompt ended with error $errorCode")
+                        val outcome = when (errorCode) {
+                            BiometricPrompt.ERROR_NEGATIVE_BUTTON -> Outcome.UsePassword
+                            BiometricPrompt.ERROR_CANCELED -> Outcome.Interrupted
+                            else -> Outcome.Cancelled
+                        }
                         if (continuation.isActive) continuation.resume(outcome)
                     }
                 },

@@ -93,6 +93,8 @@
     <string name="edit_add_field">フィールドを追加</string>
     <string name="edit_add_website">ウェブサイトを追加</string>
     <string name="edit_remove_website">ウェブサイトを削除</string>
+    <string name="edit_move_website">ウェブサイトを移動</string>
+    <string name="edit_refresh_icon">アイコンを更新</string>
 
     <string name="edit_group">グループ</string>
     <string name="edit_pending_group">%1$s · 新規</string>

@@ -91,20 +91,29 @@ import uniffi.tessera.Entry
 fun Avatar(title: String, size: Dp = 42.dp, websites: List<String> = emptyList()) {
     val context = LocalContext.current
     val icon by produceState<ImageBitmap?>(null, websites) {
+        var shown: String? = null
         websites.mapNotNull(Search::site).distinct().forEach { site ->
             val found = WebsiteIcons.load(context, site) ?: return@forEach
-            if (found.width > (value?.width ?: 0)) value = found
+            if (found.width > (value?.width ?: 0)) {
+                value = found
+                shown = site
+            }
         }
+        shown?.let { site -> WebsiteIcons.sharper(context, site)?.let { value = it } }
     }
+    Tile(title, icon, size)
+}
+
+@Composable
+fun Tile(title: String, icon: ImageBitmap?, size: Dp, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(size * 0.28f)
-    val base = Modifier.size(size).clip(shape)
+    val base = modifier.size(size).clip(shape)
     Box(
         modifier = if (icon != null) base else base.background(Palette.tile(title)),
         contentAlignment = Alignment.Center,
     ) {
-        val bitmap = icon
-        if (bitmap != null) {
-            Image(bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (icon != null) {
+            Image(icon, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
             Text(
                 text = title.trim().firstOrNull()?.uppercase() ?: "?",
@@ -404,6 +413,7 @@ fun SettingRow(title: String, subtitle: String?, onClick: (() -> Unit)?, trailin
 }
 
 val ScreenPadding = PaddingValues(horizontal = 20.dp)
+
 
 @Composable
 fun EntryChoice(entry: Entry, tag: String, onClick: () -> Unit) {

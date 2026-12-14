@@ -93,6 +93,8 @@
     <string name="edit_add_field">Add a field</string>
     <string name="edit_add_website">Add a website</string>
     <string name="edit_remove_website">Remove website</string>
+    <string name="edit_move_website">Move website</string>
+    <string name="edit_refresh_icon">Refresh the icon</string>
 
     <string name="edit_group">Group</string>
     <string name="edit_pending_group">%1$s · new</string>

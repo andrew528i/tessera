@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -331,9 +332,16 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
     val passwordFocus = remember { FocusRequester() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val state by lifecycle.currentStateFlow.collectAsState()
+    val focused = LocalWindowInfo.current.isWindowFocused
     var offered by remember { mutableStateOf(false) }
+    var retried by remember { mutableStateOf(false) }
     DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) offered = false }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                offered = false
+                retried = false
+            }
+        }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
@@ -343,6 +351,13 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
             runCatching {
                 val cipher = biometric.decrypter() ?: return@launch
                 val outcome = biometric.authenticate(activity, cipher, activity.getString(R.string.unlock_prompt_title))
+                if (outcome is Biometric.Outcome.Interrupted) {
+                    if (!retried) {
+                        retried = true
+                        offered = false
+                    }
+                    return@launch
+                }
                 if (outcome !is Biometric.Outcome.Passed) {
                     passwordFocus.requestFocus()
                     return@launch
@@ -372,8 +387,8 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
         }
     }
 
-    LaunchedEffect(settings != null, state.isAtLeast(Lifecycle.State.RESUMED), offered) {
-        if (settings == null || !state.isAtLeast(Lifecycle.State.RESUMED) || offered) return@LaunchedEffect
+    LaunchedEffect(settings != null, state.isAtLeast(Lifecycle.State.RESUMED), focused, offered) {
+        if (settings == null || !state.isAtLeast(Lifecycle.State.RESUMED) || !focused || offered) return@LaunchedEffect
         offered = true
         if (canUseBiometric) withFingerprint() else passwordFocus.requestFocus()
     }

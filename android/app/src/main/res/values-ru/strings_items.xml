@@ -93,6 +93,8 @@
     <string name="edit_add_field">Добавить поле</string>
     <string name="edit_add_website">Добавить сайт</string>
     <string name="edit_remove_website">Удалить сайт</string>
+    <string name="edit_move_website">Переместить сайт</string>
+    <string name="edit_refresh_icon">Обновить значок</string>
 
     <string name="edit_group">Группа</string>
     <string name="edit_pending_group">%1$s · новая</string>

@@ -93,6 +93,8 @@
     <string name="edit_add_field">Feld hinzufügen</string>
     <string name="edit_add_website">Website hinzufügen</string>
     <string name="edit_remove_website">Website entfernen</string>
+    <string name="edit_move_website">Website verschieben</string>
+    <string name="edit_refresh_icon">Symbol aktualisieren</string>
 
     <string name="edit_group">Gruppe</string>
     <string name="edit_pending_group">%1$s · neu</string>

@@ -8,8 +8,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.panzer.tessera.data.IconTiles
 import dev.panzer.tessera.data.WebsiteIcons
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -31,6 +33,18 @@ class WebsiteIconsTest {
     fun brokenSvgGivesNoIcon() {
         assertNull(WebsiteIcons.drawn("<svg"))
         assertNull(WebsiteIcons.drawn("not an image at all"))
+    }
+
+    @Test
+    fun aBlurryIconIsLookedUpAgainOnceTheVpnIsOff() {
+        val hour = 60 * 60 * 1000L
+        val now = 1_800_000_000_000L
+        assertTrue("an icon found before this rule existed gets one more try", WebsiteIcons.sharpenDue(32, null, false, false, now))
+        assertTrue("leaving the VPN is reason enough to try again at once", WebsiteIcons.sharpenDue(32, now - hour, true, false, now))
+        assertFalse("still on the VPN it waits a day", WebsiteIcons.sharpenDue(32, now - hour, true, true, now))
+        assertFalse("a try without the VPN is not repeated within a day", WebsiteIcons.sharpenDue(32, now - hour, false, false, now))
+        assertTrue(WebsiteIcons.sharpenDue(32, now - 25 * hour, false, false, now))
+        assertFalse("sharp icons are never fetched again", WebsiteIcons.sharpenDue(96, null, true, false, now))
     }
 
     private fun icon(size: Int, draw: Canvas.() -> Unit): Bitmap =
@@ -70,6 +84,32 @@ class WebsiteIconsTest {
         })
         assertEquals(navy, tile.getPixel(4, 4))
         assertEquals(Color.WHITE, tile.getPixel(96, 96))
+    }
+
+    @Test
+    fun aMulticolourLogoSitsOnWhiteInsteadOfAMixOfItsColours() {
+        val tile = IconTiles.tile(icon(96) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            listOf(Color.rgb(234, 67, 53), Color.rgb(251, 188, 5), Color.rgb(52, 168, 83), Color.rgb(66, 133, 244)).forEachIndexed { quarter, colour ->
+                paint.color = colour
+                drawArc(4f, 4f, 92f, 92f, quarter * 90f, 90f, true, paint)
+            }
+        })
+        assertEquals(Color.WHITE, tile.getPixel(4, 4))
+    }
+
+    @Test
+    fun anAppIconPlateIsNotDrawnInsideTheTile() {
+        val pink = Color.rgb(228, 0, 126)
+        val tile = IconTiles.tile(icon(96) {
+            drawRoundRect(2f, 2f, 94f, 94f, 20f, 20f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            square(2f, 60f, 94f, 94f, Color.rgb(230, 230, 230))
+            square(2f, 90f, 94f, 94f, Color.rgb(175, 175, 175))
+            square(30f, 36f, 66f, 54f, pink)
+        })
+        assertEquals("the plate becomes the tile", Color.WHITE, tile.getPixel(4, 4))
+        assertEquals("only the logo is scaled into the tile, the plate shading is not", Color.WHITE, tile.getPixel(96, 20))
+        assertEquals(pink, tile.getPixel(96, 96))
     }
 
     @Test

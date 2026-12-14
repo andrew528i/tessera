@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hero.png" width="100%" alt="Tessera on a phone: the vault, autofill in Chrome, a strong password for a sign-up and a saved Wi-Fi network">
+  <img src="docs/screenshots/hero.png" width="100%" alt="Tessera on a phone: an entry with a live 2FA code, autofill in Chrome, the vault, a strong password for a sign-up and an entry with its website icon">
 </p>
 
 ## Why Tessera
@@ -64,11 +64,11 @@
 
 **Every day**
 
-<img src="docs/screenshots/every-day.png" width="100%" alt="The vault with website icons, tags and groups, the tag filter, an entry with a live 2FA code and a saved Wi-Fi network">
+<img src="docs/screenshots/every-day.png" width="100%" alt="The vault with website icons, tags and groups, an entry with a live 2FA code, the password generator and a saved Wi-Fi network">
 
 **Autofill**
 
-<img src="docs/screenshots/autofill.png" width="100%" alt="Logins offered under the field in Chrome, a strong password for a sign-up, saved at once, and a Wi-Fi password saved from Settings">
+<img src="docs/screenshots/autofill.png" width="100%" alt="Logins offered under the field in Chrome, a strong password for a sign-up, Wi-Fi passwords offered in Settings and a new Wi-Fi password saved">
 
 **Settings and devices**
 

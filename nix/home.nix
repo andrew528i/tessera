@@ -26,5 +26,12 @@ in
 
   config = lib.mkIf cfg.enable {
     home.packages = [ cfg.package ];
+    home.activation.tesseraDesktopServices = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      bus="/run/user/$(id -u)/bus"
+      if [ -S "$bus" ]; then
+        run ${lib.getExe' pkgs.systemd "busctl"} --address="unix:path=$bus" call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig \
+          || echo "Tessera Desktop: the session bus did not reload its services, the old version starts until the next login" >&2
+      fi
+    '';
   };
 }

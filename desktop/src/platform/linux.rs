@@ -83,7 +83,11 @@ pub fn newer_install() -> Option<String> {
         .filter(|directory| !same(Path::new(directory), &share))
         .find_map(|directory| fs::read_to_string(Path::new(directory).join(SERVICE_FILE)).ok())?;
     let program = program(&installed)?;
-    (!same(Path::new(program), &own)).then(|| program.to_owned())
+    (!same_package(Path::new(program), &own)).then(|| program.to_owned())
+}
+
+fn same_package(program: &Path, own: &Path) -> bool {
+    program.parent().zip(own.parent()).is_some_and(|(theirs, ours)| same(theirs, ours))
 }
 
 fn program(service: &str) -> Option<&str> {
@@ -368,6 +372,20 @@ mod tests {
         };
         let result = future::block_on(press_keys(text, &live, &allowed, press, Duration::ZERO));
         (result, pressed.into_inner())
+    }
+
+    #[test]
+    fn a_wrapper_and_the_program_it_starts_are_one_install() {
+        let store = tempfile::tempdir().unwrap();
+        let (ours, theirs) = (store.path().join("ours/bin"), store.path().join("theirs/bin"));
+        for directory in [&ours, &theirs] {
+            fs::create_dir_all(directory).unwrap();
+            fs::write(directory.join("tessera-desktop"), "").unwrap();
+            fs::write(directory.join(".tessera-desktop-wrapped"), "").unwrap();
+        }
+        assert!(same_package(&ours.join("tessera-desktop"), &ours.join(".tessera-desktop-wrapped")));
+        assert!(!same_package(&theirs.join("tessera-desktop"), &ours.join(".tessera-desktop-wrapped")));
+        assert!(!same_package(&store.path().join("gone/bin/tessera-desktop"), &ours.join(".tessera-desktop-wrapped")));
     }
 
     #[test]

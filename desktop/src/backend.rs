@@ -263,6 +263,9 @@ impl cxx_qt::Initialize for Backend {
             }
             Err(error) => {
                 eprintln!("{error}");
+                if OPEN_AT_START.load(Ordering::SeqCst) && platform::show_running() {
+                    eprintln!("Another Tessera took the name first, its window is shown instead");
+                }
                 native::quit();
             }
         }

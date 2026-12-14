@@ -101,6 +101,10 @@ impl<W: Web> Icons<W> {
         Some(tile(&found.image))
     }
 
+    pub fn size(&self, host: &str) -> Option<u32> {
+        guard(&self.sizes).get(host).copied()
+    }
+
     pub fn clear(&self) {
         guard(&self.sizes).clear();
         guard(&self.attempts).clear();
@@ -167,7 +171,11 @@ impl<W: Web> Icons<W> {
         let base = host.rsplit('.').take(2).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(".");
         let mut sites = vec![host.to_owned()];
         if base != host {
-            sites.push(base);
+            sites.push(base.clone());
+        }
+        let www = format!("www.{base}");
+        if !sites.contains(&www) {
+            sites.push(www);
         }
         let mut seen = HashSet::new();
         let mut chosen: Option<Picture> = None;
@@ -358,6 +366,16 @@ mod tests {
     }
 
     #[test]
+    fn a_site_that_keeps_its_icon_on_www_is_found_from_the_bare_domain() {
+        let fake = Fake::default();
+        fake.serve("https://www.network.example/favicon.ico", png(64));
+        let (_directory, icons) = icons(fake);
+        assert!(icons.load("network.example", false).is_some());
+        assert_eq!(icons.size("network.example"), Some(64));
+        assert!(icons.load("www.network.example", false).is_some(), "a host with www is asked once, not twice");
+    }
+
+    #[test]
     fn an_icon_is_downloaded_once_and_a_miss_is_not_retried_within_a_week() {
         let fake = Fake::default();
         fake.serve("https://found.example/apple-touch-icon.png", png(180));
@@ -379,10 +397,13 @@ mod tests {
         let fake = Fake::default();
         fake.serve("https://bank.example/favicon.ico", png(32));
         let (_directory, icons) = icons(fake);
+        assert_eq!(icons.size("bank.example"), None);
         assert!(icons.load("bank.example", true).is_some());
+        assert_eq!(icons.size("bank.example"), Some(32));
         icons.web.serve("https://bank.example/apple-touch-icon.png", png(180));
         assert!(icons.sharper("bank.example", true).is_none(), "still on the VPN, the try from a minute ago stands");
         assert!(icons.sharper("bank.example", false).is_some(), "off the VPN the sharper icon is fetched at once");
+        assert_eq!(icons.size("bank.example"), Some(180));
         let fresh = Icons::new(icons.directory.clone(), Fake::default());
         assert!(fresh.cached("bank.example").is_some());
         assert!(fresh.sharper("bank.example", false).is_none(), "a sharp icon is never looked up again");

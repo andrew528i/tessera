@@ -63,7 +63,8 @@ import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.Networks
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.describe
-import dev.panzer.tessera.ui.CARD_NUMBER
+import dev.panzer.tessera.ui.maskedValue
+import dev.panzer.tessera.ui.shownValue
 import dev.panzer.tessera.ui.PASSKEY
 import dev.panzer.tessera.ui.PASSKEY_NAME
 import dev.panzer.tessera.ui.PASSKEY_RP
@@ -232,12 +233,12 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                             val label = stringResource(spec.label)
                             FieldRow(
                                 label = label,
-                                value = field.value,
+                                value = shownValue(spec.name, field.value),
                                 protected = field.protected,
                                 monospace = spec.monospace,
                                 onCopy = { copy(label, field.value, field.protected) },
                                 modifier = Modifier.testTag("field:${spec.name}"),
-                                masked = if (spec.name == CARD_NUMBER && field.value.length > 4) "•••• " + field.value.filter(Char::isDigit).takeLast(4) else "••••••••••••",
+                                masked = maskedValue(spec.name, field.value),
                             )
                         }
                         code?.let { totp ->

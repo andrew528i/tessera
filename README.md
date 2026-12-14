@@ -37,10 +37,10 @@
 - Save prompts for new and changed logins, and for Wi-Fi passwords typed in Settings, named after the network
 - Passkeys and passwords for apps through Credential Manager on Android 14 and newer
 - One-time codes from SMS suggested above the keyboard for five minutes, never stored (not in the Google Play build, see below)
-- TOTP codes with a live countdown, attachments, cards, SSH keys and secure notes
+- TOTP codes with a live countdown, attachments, SSH keys and secure notes, and cards that show their last four digits in the list and the number in groups of four
 - Tags computed on the fly (2FA, Passkey, Wi-Fi, App, Files, Note, Card, SSH key) with a filter that appears only while you search
 - Sharp website icons fetched from the sites themselves, never through a third party
-- Fingerprint unlock, lock on leaving the app, auto-lock, blurred recent-apps preview
+- Fingerprint unlock, lock on leaving the app, auto-lock after a few idle minutes even while the app stays open, blurred recent-apps preview
 - Quick Settings tile and home-screen widget for search without opening the app
 - Battery friendly: no polling, a background fetch every few hours on Wi-Fi, optional push wake-ups
 
@@ -49,7 +49,7 @@
 - `tesserad`, a small daemon packaged as a NixOS module, with a hardened systemd sandbox
 - `tessera`, a command line and a terminal UI for everything the phone can do
 - An ssh-agent that offers the vault's SSH keys while a session is unlocked
-- Tessera Desktop, a compact window for Wayland desktops: one shortcut opens it, it types the username, password or TOTP for you, copies any field and shows every website of an entry with the same icons as the phone. On KDE Plasma it also picks the entry from the focused window and stops typing if that window changes. Typing goes through the RemoteDesktop portal, which KDE Plasma and GNOME provide
+- Tessera Desktop, a compact window for Wayland desktops: one shortcut opens it, it types the username, password or TOTP for you, copies any field and shows every website of an entry with the same icons as the phone, and cards the same way the phone does. On KDE Plasma it also picks the entry from the focused window and stops typing if that window changes. Typing goes through the RemoteDesktop portal, which KDE Plasma and GNOME provide
 
 **Sync and devices**
 
@@ -65,7 +65,7 @@
 
 **Every day**
 
-<img src="docs/screenshots/every-day.png" width="100%" alt="The vault with website icons, tags and groups, an entry with a live 2FA code, the password generator and a saved Wi-Fi network">
+<img src="docs/screenshots/every-day.png" width="100%" alt="The vault with a field menu held open beside the finger, an entry with a live 2FA code, the password generator and a saved Wi-Fi network">
 
 **Autofill**
 
@@ -77,7 +77,7 @@
 
 **Tessera Desktop**
 
-<img src="docs/screenshots/desktop.png" width="100%" alt="Tessera Desktop: the list with icons and tags, and an entry with its website and a live one-time code">
+<img src="docs/screenshots/desktop.png" width="100%" alt="Tessera Desktop: a group of entries with icons and tags, a card with its last four digits, and the card opened with its number, expiry, CVV and PIN hidden">
 
 ## How it works
 
@@ -212,8 +212,8 @@ Everything is tested, from the core to the screens:
 | --- | --- | --- |
 | Rust workspace | `cargo test --workspace` | 157 |
 | Tessera Desktop, Rust and Qt Quick | `nix build .#tessera-desktop` | 162 |
-| Android unit tests | `make -C android test` | 27 |
-| Android device tests on an emulator | `make -C android check` | 32 |
+| Android unit tests | `make -C android test` | 30 |
+| Android device tests on an emulator | `make -C android check` | 33 |
 | NixOS VM with several desktops | `nix flake check` | 1 |
 
 `make check` runs a local test hub, starts the app on a freshly cleared emulator for the first-start flows, and then drives every screen, real autofill in a WebView and in apps, Credential Manager, passkeys, Wi-Fi saving from Settings and the system file picker for backups. `make check EMULATOR_API=33` runs the same tests on Android 13, the oldest version the app supports.

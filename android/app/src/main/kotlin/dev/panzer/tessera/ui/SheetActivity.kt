@@ -1,6 +1,7 @@
 package dev.panzer.tessera.ui
 
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
@@ -86,6 +87,8 @@ abstract class SheetActivity : FragmentActivity() {
     @Composable
     protected open fun Content() = Unit
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean = Touches.dispatch(event) { super.dispatchTouchEvent(it) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -107,6 +110,7 @@ abstract class SheetActivity : FragmentActivity() {
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .keepsAwake(app)
                         .background(Color.Black.copy(alpha = if (step == Step.Fingerprint) 0f else 0.45f))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (step == Step.Content) finish() },
                 ) {

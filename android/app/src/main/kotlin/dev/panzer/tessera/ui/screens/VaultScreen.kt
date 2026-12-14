@@ -57,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -106,8 +107,11 @@ import dev.panzer.tessera.ui.components.rememberGroupTabs
 import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.kindNames
+import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.TOTP
+import dev.panzer.tessera.ui.maskedValue
 import dev.panzer.tessera.ui.quickFields
+import dev.panzer.tessera.ui.shownValue
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -281,6 +285,7 @@ private fun SyncLine(sync: SyncState) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (String) -> Unit) {
+    val app = TesseraApplication.of(LocalContext.current)
     val focus = LocalFocusManager.current
     val keyboard = WindowInsets.isImeVisible
     LaunchedEffect(keyboard) { if (!keyboard) focus.clearFocus() }
@@ -301,7 +306,10 @@ private fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (St
             if (query.isEmpty()) Text(search, color = Palette.faint, fontSize = 17.sp)
             BasicTextField(
                 value = query,
-                onValueChange = onChange,
+                onValueChange = {
+                    app.touched()
+                    onChange(it)
+                },
                 singleLine = true,
                 textStyle = TextStyle(color = Palette.text, fontSize = 17.sp),
                 cursorBrush = SolidColor(Palette.accent),
@@ -345,6 +353,14 @@ private fun EntryRow(entry: Entry, showGroup: Boolean, onMessage: (String) -> Un
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     var copies by remember { mutableStateOf<List<Copyable>>(emptyList()) }
+    val ending by produceState<String?>(null, entry.id, entry.modified) {
+        if (entry.kind == Kind.CARD) {
+            value = runCatching { TesseraApplication.of(context).vault.item(entry.id).fields.firstOrNull { it.name == CARD_NUMBER }?.value }
+                .getOrNull()
+                ?.takeIf { number -> number.count(Char::isDigit) > 4 }
+                ?.let { number -> maskedValue(CARD_NUMBER, number) }
+        }
+    }
     HoldMenu(
         actionLabel = stringResource(R.string.vault_copy),
         choices = {
@@ -352,7 +368,7 @@ private fun EntryRow(entry: Entry, showGroup: Boolean, onMessage: (String) -> Un
                 onMessage(describe(context, it))
                 emptyList()
             }
-            copies.map { HoldChoice(it.label, if (it.secret && it.name != TOTP) HIDDEN else it.value, it.secret, "copy:${it.name}", it.expiresAt, it.period) }
+            copies.map { HoldChoice(it.label, if (it.secret && it.name != TOTP) maskedValue(it.name, it.value) else shownValue(it.name, it.value), it.secret, "copy:${it.name}", it.expiresAt, it.period) }
         },
         onChoose = { index ->
             copies.getOrNull(index)?.let { copy ->
@@ -383,7 +399,7 @@ private fun EntryRow(entry: Entry, showGroup: Boolean, onMessage: (String) -> Un
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(entry.title.ifBlank { stringResource(R.string.vault_untitled) }, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                EntrySubtitle(entry.tags, entry.username ?: entry.urls.firstNotNullOfOrNull { Search.site(it) })
+                EntrySubtitle(entry.tags, ending ?: entry.username ?: entry.urls.firstNotNullOfOrNull { Search.site(it) })
             }
             if (showGroup) entry.groupName?.let { Badge(it) }
         }
@@ -454,6 +470,5 @@ private fun KindRow(title: String, icon: ImageVector, onClick: () -> Unit) {
     }
 }
 
-private const val HIDDEN = "••••••••"
 private const val FRESH_MILLIS = 1600L
 private const val STALE_MILLIS = 3 * 24 * 60 * 60_000L

@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
@@ -95,6 +96,8 @@ class MainActivity : FragmentActivity() {
     private val veil = Veil()
     private val askNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean = Touches.dispatch(event) { super.dispatchTouchEvent(it) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -117,7 +120,7 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(veil) { veil.follow(lifecycle) }
             CompositionLocalProvider(LocalVeil provides veil) {
                 TesseraTheme {
-                    Box(Modifier.fillMaxSize().background(Palette.background).veiled()) {
+                    Box(Modifier.fillMaxSize().background(Palette.background).veiled().keepsAwake(app)) {
                         Root(this@MainActivity, pairingLink, openItem) { openItem = null }
                     }
                 }

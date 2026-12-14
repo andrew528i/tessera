@@ -21,6 +21,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -36,11 +37,13 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +56,10 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.panzer.tessera.ui.Touches
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
 import kotlin.math.ceil
@@ -75,11 +82,13 @@ fun HoldMenu(
     var origin by remember { mutableStateOf(Offset.Zero) }
     var size by remember { mutableStateOf(IntSize.Zero) }
     var press by remember { mutableStateOf(IntOffset.Zero) }
-    val bounds = remember { mutableStateMapOf<Int, Rect>() }
+    val tops = remember { mutableStateMapOf<Int, Float>() }
+    var menu by remember { mutableStateOf(Rect.Zero) }
     fun open(at: IntOffset) {
         press = at
         hovered = null
-        bounds.clear()
+        tops.clear()
+        menu = Rect.Zero
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         scope.launch { shown = choices().takeIf { it.isNotEmpty() } }
     }
@@ -91,6 +100,21 @@ fun HoldMenu(
         close()
         onChoose(index)
     }
+    fun under(point: Offset): Int? =
+        if (shown == null || !menu.contains(point)) null else tops.entries.filter { it.value <= point.y }.maxByOrNull { it.value }?.key ?: tops.minByOrNull { it.value }?.key
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) close() }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val token = remember { Any() }
+    DisposableEffect(shown != null) {
+        if (shown != null) Touches.holding(token, ::close)
+        onDispose { Touches.released(token) }
+    }
+    val focused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(focused) { if (!focused) close() }
     LaunchedEffect(shown) {
         val expiring = shown?.mapNotNull { it.expiresAt }?.minOrNull() ?: return@LaunchedEffect
         delay((expiring - System.currentTimeMillis()).coerceAtLeast(0))
@@ -109,23 +133,25 @@ fun HoldMenu(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
                         open(IntOffset(down.position.x.toInt(), down.position.y.toInt()))
+                        var interrupted = false
                         do {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
-                            event.changes.firstOrNull { it.id == down.id }?.let { change ->
-                                val point = origin + change.position
-                                hovered = bounds.entries.firstOrNull { it.value.contains(point) }?.key
+                            if (event.changes.any { it.id != down.id && it.changedToDown() }) {
+                                interrupted = true
+                                close()
                             }
+                            event.changes.firstOrNull { it.id == down.id }?.let { change -> if (!interrupted) hovered = under(origin + change.position) }
                             event.changes.forEach { it.consume() }
                         } while (event.changes.any { it.pressed })
                         val chosen = hovered
-                        if (chosen != null && shown != null) choose(chosen) else close()
+                        if (!interrupted && chosen != null && shown != null) choose(chosen) else close()
                     }
                 },
         )
         shown?.let { list ->
-            val gap = with(LocalDensity.current) { GAP.roundToPx() }
+            val (gap, margin) = with(LocalDensity.current) { GAP.roundToPx() to MARGIN.roundToPx() }
             Popup(
-                popupPositionProvider = UnderFinger(press, gap),
+                popupPositionProvider = BesideFinger(press, gap, margin),
                 onDismissRequest = ::close,
                 properties = PopupProperties(focusable = false),
             ) {
@@ -137,6 +163,7 @@ fun HoldMenu(
                         .clip(SHAPE)
                         .background(Palette.raised)
                         .border(1.dp, Palette.muted.copy(alpha = 0.35f), SHAPE)
+                        .onGloballyPositioned { menu = Rect(it.positionOnScreen(), it.size.toSize()) }
                         .testTag("holdMenu"),
                 ) {
                     list.forEachIndexed { index, choice ->
@@ -144,10 +171,10 @@ fun HoldMenu(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .background(if (hovered == index) Palette.accent.copy(alpha = 0.22f) else Palette.raised)
+                                .background(if (hovered == index) Palette.accent.copy(alpha = 0.42f) else Palette.raised)
                                 .clickable { choose(index) }
+                                .onGloballyPositioned { tops[index] = it.positionOnScreen().y }
                                 .padding(horizontal = 16.dp, vertical = 10.dp)
-                                .onGloballyPositioned { bounds[index] = Rect(it.positionOnScreen(), it.size.toSize()) }
                                 .testTag(choice.tag),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -180,16 +207,23 @@ fun SecondsLeft(expiresAt: Long, period: Long) {
     Countdown(seconds, period, Modifier.testTag("remaining"), size = 30.dp)
 }
 
-private class UnderFinger(private val press: IntOffset, private val gap: Int) : PopupPositionProvider {
+private class BesideFinger(private val press: IntOffset, private val gap: Int, private val margin: Int) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val finger = anchorBounds.topLeft + press
-        val x = (finger.x - popupContentSize.width / 2).coerceIn(gap, (windowSize.width - popupContentSize.width - gap).coerceAtLeast(gap))
-        val below = finger.y + gap
-        val y = if (below + popupContentSize.height <= windowSize.height - gap) below else (finger.y - gap - popupContentSize.height).coerceAtLeast(gap)
-        return IntOffset(x, y)
+        val (width, height) = popupContentSize
+        fun clampX(x: Int) = x.coerceIn(margin, (windowSize.width - width - margin).coerceAtLeast(margin))
+        fun clampY(y: Int) = y.coerceIn(margin, (windowSize.height - height - margin).coerceAtLeast(margin))
+        val left = finger.x - gap - width
+        val above = finger.y - gap - height
+        return when {
+            left >= margin -> IntOffset(left, clampY(finger.y - height / 2))
+            above >= margin -> IntOffset(clampX(finger.x - width / 2), above)
+            else -> IntOffset(clampX(finger.x - width / 2), clampY(finger.y + gap))
+        }
     }
 }
 
 private val SHAPE = RoundedCornerShape(14.dp)
-private val GAP = 44.dp
+private val GAP = 20.dp
+private val MARGIN = 12.dp
 private const val TICK_MILLIS = 1000L

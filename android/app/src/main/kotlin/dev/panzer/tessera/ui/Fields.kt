@@ -16,6 +16,9 @@ const val TOTP = "totp"
 const val CUSTOM = "custom."
 const val PASSKEY = "passkey."
 const val CARD_NUMBER = "card.number"
+const val CARD_EXPIRY = "card.expiry"
+const val CARD_CVV = "card.cvv"
+const val CARD_PIN = "card.pin"
 const val PASSKEY_RP = "passkey.rp"
 const val PASSKEY_ID = "passkey.id"
 const val PASSKEY_USER = "passkey.user"
@@ -45,9 +48,9 @@ val kindFields: Map<Kind, List<FieldSpec>> = mapOf(
     Kind.CARD to listOf(
         FieldSpec("card.holder", R.string.field_card_holder),
         FieldSpec(CARD_NUMBER, R.string.field_card_number, secret = true, monospace = true, keyboard = KeyboardType.Number),
-        FieldSpec("card.expiry", R.string.field_card_expiry),
-        FieldSpec("card.cvv", R.string.field_card_cvv, secret = true, monospace = true, keyboard = KeyboardType.NumberPassword),
-        FieldSpec("card.pin", R.string.field_card_pin, secret = true, monospace = true, keyboard = KeyboardType.NumberPassword),
+        FieldSpec(CARD_EXPIRY, R.string.field_card_expiry),
+        FieldSpec(CARD_CVV, R.string.field_card_cvv, secret = true, monospace = true, keyboard = KeyboardType.NumberPassword),
+        FieldSpec(CARD_PIN, R.string.field_card_pin, secret = true, monospace = true, keyboard = KeyboardType.NumberPassword),
         FieldSpec(URLS, R.string.field_websites, multiline = true, keyboard = KeyboardType.Uri),
         notes,
     ),
@@ -78,3 +81,23 @@ fun fieldsOf(kind: Kind, tags: List<Tag> = emptyList()): List<FieldSpec> = kindF
 }
 
 fun quickFields(kind: Kind, tags: List<Tag> = emptyList()): List<FieldSpec> = fieldsOf(kind, tags).filter { !it.multiline && it.name != TOTP }
+
+fun shownValue(name: String, value: String): String {
+    val digits = value.filter(Char::isDigit)
+    val plain = digits.length == value.count { !it.isWhitespace() }
+    return when {
+        name == CARD_NUMBER && plain && digits.length in 12..19 -> digits.chunked(4).joinToString(" ")
+        name == CARD_EXPIRY && plain && digits.length == 4 -> digits.take(2) + "/" + digits.drop(2)
+        name == CARD_EXPIRY && plain && digits.length == 6 -> digits.take(2) + "/" + digits.drop(2)
+        else -> value
+    }
+}
+
+fun maskedValue(name: String, value: String): String {
+    val digits = value.filter(Char::isDigit)
+    return when {
+        name == CARD_NUMBER && digits.length > 4 -> ("•".repeat(digits.length - 4) + digits.takeLast(4)).chunked(4).joinToString(" ")
+        name == CARD_CVV || name == CARD_PIN -> "•".repeat(value.length.coerceIn(3, 8))
+        else -> "••••••••••••"
+    }
+}

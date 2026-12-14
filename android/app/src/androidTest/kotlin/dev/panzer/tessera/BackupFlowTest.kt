@@ -77,6 +77,11 @@ class BackupFlowTest {
     private fun pickFile() {
         val listed = device.wait(Until.findObject(By.text(file).pkg(FILES)), 20_000) ?: error("$file is not offered by the file picker")
         listed.click()
+        closed()
+    }
+
+    private fun closed() {
+        assertTrue("the file picker did not hand the app back", device.wait(Until.gone(By.pkg(FILES)), 20_000))
     }
 
     @Before
@@ -114,6 +119,7 @@ class BackupFlowTest {
         val name = device.wait(Until.findObject(By.res("android", "title").pkg(FILES)), 60_000) ?: error("the save dialog did not open")
         assertEquals("the backup is named after today", file, name.text)
         device.findObject(By.res("android", "button1").pkg(FILES)).click()
+        closed()
         waitForText("Backup saved")
         compose.waitUntil(15_000) { compose.onAllNodes(hasText("Backup saved", substring = true)).fetchSemanticsNodes().isEmpty() }
         val listed = device.executeShellCommand("ls /sdcard/Download")

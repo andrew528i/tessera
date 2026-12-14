@@ -78,14 +78,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import uniffi.tessera.Tag
 import dev.panzer.tessera.R
+import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
 import uniffi.tessera.Entry
+import uniffi.tessera.Tag
 
 @Composable
 fun Avatar(title: String, size: Dp = 42.dp, websites: List<String> = emptyList()) {
@@ -222,6 +223,7 @@ fun TesseraTextField(
     focusRequester: FocusRequester? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
+    val app = TesseraApplication.of(LocalContext.current)
     var revealed by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth()) {
@@ -239,7 +241,10 @@ fun TesseraTextField(
         ) {
             BasicTextField(
                 value = value,
-                onValueChange = onValueChange,
+                onValueChange = {
+                    app.touched()
+                    onValueChange(it)
+                },
                 modifier = Modifier
                     .weight(1f)
                     .padding(vertical = 15.dp)

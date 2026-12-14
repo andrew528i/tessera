@@ -48,6 +48,7 @@ class TesseraApplication : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     @Volatile
     private var autoLockMillis = DEFAULT_AUTO_LOCK * 60_000L
+    private var foreground = false
 
     override fun onCreate() {
         super.onCreate()
@@ -62,7 +63,8 @@ class TesseraApplication : Application() {
         scope.launch { settings.values.collect { autoLockMillis = it.autoLockMinutes * 60_000L } }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
-                handler.removeCallbacks(lockLater)
+                foreground = true
+                lockWhenIdle()
                 if (vault.isPaired()) {
                     val host = Addresses.wifi(this@TesseraApplication)
                     scope.launch { if (host != null) runCatching { vault.serve(host) } else runCatching { vault.stopServing() } }
@@ -70,7 +72,8 @@ class TesseraApplication : Application() {
             }
 
             override fun onStop(owner: LifecycleOwner) {
-                handler.postDelayed(lockLater, autoLockMillis)
+                foreground = false
+                lockWhenIdle()
                 scope.launch { runCatching { vault.stopServing() } }
             }
         })
@@ -82,6 +85,15 @@ class TesseraApplication : Application() {
             },
             IntentFilter(Intent.ACTION_SCREEN_OFF),
         )
+    }
+
+    fun touched() {
+        if (foreground) lockWhenIdle()
+    }
+
+    private fun lockWhenIdle() {
+        handler.removeCallbacks(lockLater)
+        handler.postDelayed(lockLater, autoLockMillis)
     }
 
     fun left() {

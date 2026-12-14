@@ -32,6 +32,7 @@ import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.ui.MainActivity
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -117,6 +118,14 @@ class VaultFlowTest {
             shown("One-time code").visibleCenter
         }
         compose.waitUntil(5_000) { copied()?.matches(Regex("""\d{6}""")) == true }
+        val before = copied()
+        holdAndTouchElsewhere(
+            shown("GitHub").visibleCenter,
+            shown("Proton").visibleCenter,
+            whileHeld = { waitFor("holdMenu", millis = 5_000) },
+            afterTouch = { compose.waitUntil(5_000) { !compose.exists("holdMenu") } },
+        )
+        assertEquals("a second finger closes the menu and copies nothing", before, copied())
         compose.onNodeWithTag("entry:GitHub").performSemanticsAction(SemanticsActions.OnLongClick)
         waitFor("copy:username", millis = 5_000)
         compose.onNodeWithTag("copy:username").performClick()

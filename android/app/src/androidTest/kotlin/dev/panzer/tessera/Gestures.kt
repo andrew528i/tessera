@@ -25,3 +25,22 @@ fun holdAndSlide(from: Point, to: () -> Point) {
     }
     touch(MotionEvent.ACTION_UP, end)
 }
+
+fun holdAndTouchElsewhere(from: Point, elsewhere: Point, whileHeld: () -> Unit, afterTouch: () -> Unit) {
+    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    val pressed = SystemClock.uptimeMillis()
+    fun touch(action: Int, points: List<Point>) {
+        val properties = points.indices.map { index -> MotionEvent.PointerProperties().apply { id = index; toolType = MotionEvent.TOOL_TYPE_FINGER } }.toTypedArray()
+        val coords = points.map { point -> MotionEvent.PointerCoords().apply { x = point.x.toFloat(); y = point.y.toFloat(); pressure = 1f; size = 1f } }.toTypedArray()
+        val event = MotionEvent.obtain(pressed, SystemClock.uptimeMillis(), action, points.size, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        automation.injectInputEvent(event, true)
+        event.recycle()
+    }
+    val second = MotionEvent.ACTION_POINTER_INDEX_SHIFT.let { shift -> 1 shl shift }
+    touch(MotionEvent.ACTION_DOWN, listOf(from))
+    whileHeld()
+    touch(MotionEvent.ACTION_POINTER_DOWN or second, listOf(from, elsewhere))
+    afterTouch()
+    touch(MotionEvent.ACTION_POINTER_UP or second, listOf(from, elsewhere))
+    touch(MotionEvent.ACTION_UP, listOf(from))
+}

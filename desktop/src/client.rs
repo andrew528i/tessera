@@ -172,8 +172,17 @@ impl Client {
         let listed: Vec<Entry> = self.call(&mut session, &Request::List, REQUEST_TIMEOUT)?;
         self.refresh_groups(&mut session)?;
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64();
-        let mut entries: Vec<(String, Value)> =
-            listed.iter().filter(|entry| editable_kind(entry.kind)).map(|entry| (entry.title.to_lowercase(), summary(entry, now))).collect();
+        let mut entries: Vec<(String, Value)> = Vec::new();
+        for entry in listed.iter().filter(|entry| editable_kind(entry.kind)) {
+            let mut summary = summary(entry, now);
+            if entry.kind == Kind::Card {
+                let number = self.reveal(&mut session, &entry.id.to_string(), "card.number")?;
+                if number.chars().filter(char::is_ascii_digit).count() > 4 {
+                    summary["ending"] = json!(masked_value("card.number", &number));
+                }
+            }
+            entries.push((entry.title.to_lowercase(), summary));
+        }
         entries.sort_by(|left, right| left.0.cmp(&right.0));
         Ok((entries.into_iter().map(|(_, entry)| entry).collect(), session.groups.keys().cloned().collect()))
     }
@@ -229,6 +238,8 @@ impl Client {
                 "name": name,
                 "label": label,
                 "value": value,
+                "shown": shown_value(name, value),
+                "masked": masked_value(name, value),
                 "secret": SECRET_FIELDS.contains(&name.as_str()) || protected.contains(&name.as_str()),
                 "multiline": MULTILINE_FIELDS.contains(&name.as_str()) || value.contains('\n'),
             }));
@@ -553,6 +564,29 @@ pub fn normalize_urls(text: &str) -> String {
     websites.join("\n")
 }
 
+pub fn shown_value(name: &str, value: &str) -> String {
+    let digits: String = value.chars().filter(char::is_ascii_digit).collect();
+    let plain = digits.len() == value.chars().filter(|character| !character.is_whitespace()).count();
+    match name {
+        "card.number" if plain && (12..=19).contains(&digits.len()) => grouped(&digits),
+        "card.expiry" if plain && (digits.len() == 4 || digits.len() == 6) => format!("{}/{}", &digits[..2], &digits[2..]),
+        _ => value.to_owned(),
+    }
+}
+
+pub fn masked_value(name: &str, value: &str) -> String {
+    let digits: String = value.chars().filter(char::is_ascii_digit).collect();
+    match name {
+        "card.number" if digits.len() > 4 => grouped(&("•".repeat(digits.len() - 4) + &digits[digits.len() - 4..])),
+        "card.cvv" | "card.pin" => "•".repeat(value.chars().count().clamp(3, 8)),
+        _ => "••••••••••".to_owned(),
+    }
+}
+
+fn grouped(text: &str) -> String {
+    text.chars().collect::<Vec<_>>().chunks(4).map(|group| group.iter().collect::<String>()).collect::<Vec<_>>().join(" ")
+}
+
 pub fn size_text(size: u64) -> String {
     match size {
         0..1024 => format!("{size} B"),
@@ -579,6 +613,7 @@ fn summary(entry: &Entry, now: f64) -> Value {
         "totpAlgorithm": "SHA1",
         "recent": if now - last < RECENT_SECONDS { last } else { 0.0 },
         "tags": tags.join(","),
+        "ending": "",
     })
 }
 
@@ -920,6 +955,8 @@ mod tests {
             ]
         );
         assert_eq!(entries[1]["url"], "https://bank.example.com");
+        assert_eq!(entries[1]["ending"], "•••• •••• •••• 1111");
+        assert_eq!(entries[0]["ending"], "");
 
         let (fields, attachments) = vault.client.details(&card).unwrap();
         let shown: Vec<(Value, Value, Value)> =
@@ -938,6 +975,9 @@ mod tests {
             ]
         );
         assert_eq!(fields[1]["value"], "4111 1111 1111 1111");
+        assert_eq!(fields[1]["masked"], "•••• •••• •••• 1111");
+        assert_eq!(fields[3]["masked"], "•••");
+        assert_eq!(fields[4]["masked"], "••••");
         assert_eq!(attachments, [json!({ "name": "card.png", "size": "5 B" })]);
         let note_fields = vault.client.details(&note).unwrap().0;
         assert_eq!(

@@ -680,7 +680,7 @@ ApplicationWindow {
         let selectedIndex = 0
         entries.clear()
         for (let index = 0; index < filtered.length; ++index) {
-            entries.append(Object.assign({ "kind": "login", "icon": "", "site": "", "urls": "", "hasPassword": true, "tags": "" }, filtered[index]))
+            entries.append(Object.assign({ "kind": "login", "icon": "", "site": "", "urls": "", "hasPassword": true, "tags": "", "ending": "" }, filtered[index]))
             if (selectedPath && filtered[index].path === selectedPath) {
                 selectedIndex = index
             }
@@ -1061,7 +1061,7 @@ ApplicationWindow {
     }
 
     function subtitle(entry) {
-        return entry.username || (entry.url.startsWith("androidapp://") ? "" : entry.url) || entry.group || ""
+        return entry.ending || entry.username || (entry.url.startsWith("androidapp://") ? "" : entry.url) || entry.group || ""
     }
 
     onVisibleChanged: {
@@ -1580,6 +1580,7 @@ ApplicationWindow {
                     required property bool hasTotp
                     required property int totpPeriod
                     required property string tags
+                    required property string ending
                     readonly property var shownTags: tags ? tags.split(",").filter(tag => tag !== "totp" && theme.tagLabels[tag]) : []
                     readonly property bool selected: list.currentIndex === index
                     width: list.width
@@ -1587,17 +1588,6 @@ ApplicationWindow {
                     radius: 8
                     color: selected ? theme.selection
                         : entryMouse.containsMouse ? palette.midlight : "transparent"
-
-                    Rectangle {
-                        visible: entryDelegate.selected
-                        anchors.left: parent.left
-                        anchors.leftMargin: 3
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 3
-                        height: 22
-                        radius: 2
-                        color: palette.highlight
-                    }
 
                     MouseArea {
                         id: entryMouse
@@ -1665,7 +1655,7 @@ ApplicationWindow {
                                     id: entrySubtitle
                                     objectName: "entrySubtitle"
                                     Layout.fillWidth: true
-                                    text: window.subtitle({ "username": username, "url": url, "group": group })
+                                    text: window.subtitle({ "ending": ending, "username": username, "url": url, "group": group })
                                     elide: Text.ElideRight
                                     color: palette.placeholderText
                                     font.pixelSize: 11

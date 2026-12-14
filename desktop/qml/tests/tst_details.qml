@@ -54,14 +54,17 @@ OverlayTestCase {
 
     function test_details_show_any_fields_and_copy_the_main_secret() {
         const [note, card] = kindEntries()
-        root.setEntries(entries.concat([note, card]), ["Personal", "Work"])
+        root.setEntries(entries.concat([note, withChanges(card, { "ending": "•••• •••• •••• 1111" })]), ["Personal", "Work"])
         open("visa")
+        compare(findChild(child("entryList").itemAtIndex(0), "entrySubtitle").text, "•••• •••• •••• 1111", "a card is told apart by its ending")
         root.showDetails()
         verify(child("entryDetails").visible)
         verify(!child("detailsEditButton").enabled)
         const fields = [
             field("card.holder", "Card holder", "J DOE"),
-            field("card.number", "Card number", "4111 1111 1111 1111", true),
+            withChanges(field("card.number", "Card number", "4111111111111111", true), { "shown": "4111 1111 1111 1111", "masked": "•••• •••• •••• 1111" }),
+            withChanges(field("card.expiry", "Expiry", "0429"), { "shown": "04/29", "masked": "••••••••••" }),
+            withChanges(field("card.cvv", "CVV", "123", true), { "shown": "123", "masked": "•••" }),
             field("notes", "Notes", "line one\nline two", false, true),
             field("custom.Bank phone", "Bank phone", "+1 555")
         ]
@@ -69,7 +72,11 @@ OverlayTestCase {
         settle()
         verify(child("detailsEditButton").enabled)
         compare(detailsText("card.holder"), "J DOE")
-        compare(detailsText("card.number"), "••••••••••")
+        compare(detailsText("card.number"), "•••• •••• •••• 1111")
+        compare(detailsText("card.expiry"), "04/29")
+        compare(detailsText("card.cvv"), "•••")
+        click(item("detailsShowButton:card.number"))
+        compare(detailsText("card.number"), "4111 1111 1111 1111")
         compare(detailsText("notes"), "line one\nline two")
         compare(detailsText("custom.Bank phone"), "+1 555")
         compare(item("detailsFile:card.png").text, "card.png  ·  5 B")
@@ -78,7 +85,7 @@ OverlayTestCase {
         keyClick(Qt.Key_C, modifiers)
         click(item("detailsCopyButton:custom.Bank phone"))
         compare(copiedValues, [
-            ["4111 1111 1111 1111", "Card number copied for 15 seconds."],
+            ["4111111111111111", "Card number copied for 15 seconds."],
             ["+1 555", "Bank phone copied for 15 seconds."]
         ])
         compare(copyMetadata.map(([, sensitive]) => sensitive), [true, false])

@@ -228,7 +228,7 @@ ColumnLayout {
                                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
                                 Layout.maximumHeight: implicitHeight
                                 clip: true
-                                text: row.modelData.secret && !row.shown ? "••••••••••" : row.modelData.value
+                                text: row.modelData.secret && !row.shown ? row.modelData.masked || "••••••••••" : row.modelData.shown || row.modelData.value
                                 textFormat: Text.PlainText
                                 wrapMode: row.modelData.multiline ? Text.WrapAnywhere : Text.NoWrap
                                 elide: row.modelData.multiline ? Text.ElideNone : Text.ElideRight

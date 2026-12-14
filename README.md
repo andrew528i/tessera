@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hero.png" width="100%" alt="Tessera on a phone: an entry with a live 2FA code, autofill in Chrome, the vault, a strong password for a sign-up and an entry with its website icon">
+  <img src="docs/screenshots/hero.png" width="100%" alt="Tessera on a phone: an entry with a live 2FA code, autofill in Chrome, the vault, a strong password offered in the Discord app and an entry with its website icon">
 </p>
 
 ## Why Tessera
@@ -68,7 +68,7 @@
 
 **Autofill**
 
-<img src="docs/screenshots/autofill.png" width="100%" alt="Logins offered under the field in Chrome, a strong password for a sign-up, Wi-Fi passwords offered in Settings and a new Wi-Fi password saved">
+<img src="docs/screenshots/autofill.png" width="100%" alt="Logins offered under the field in Chrome, a strong password offered in the Discord app, Wi-Fi passwords offered in Settings and a new Wi-Fi password saved">
 
 **Settings and devices**
 

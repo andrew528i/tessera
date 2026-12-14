@@ -2,6 +2,7 @@ package dev.panzer.tessera.autofill
 
 import android.content.Context
 import dev.panzer.tessera.R
+import dev.panzer.tessera.data.Networks
 import dev.panzer.tessera.data.Search
 import uniffi.tessera.Entry
 import uniffi.tessera.Kind
@@ -50,6 +51,16 @@ object Matcher {
 
     fun hinted(entries: List<Entry>, target: Target): List<Entry> =
         if (target.viaApp) (rank(entries, target) + rank(entries, target.copy(viaApp = false))).distinctBy { it.id } else rank(entries, target)
+
+    fun offered(entries: List<Entry>, target: Target, codesOnly: Boolean, earlier: String?, recent: RecentLogins.Recent?, network: String?): List<Entry> {
+        val picked = recent?.entryId?.let { id -> entries.firstOrNull { it.id == id && it.kind == Kind.LOGIN && it.trashed == null } }
+        val ranked = (listOfNotNull(picked) + rank(entries, target)).distinctBy { it.id }.filter { !codesOnly || it.hasTotp }
+        fun same(entry: Entry, name: String?) = name != null && entry.username.equals(name.trim(), ignoreCase = true)
+        val chosen = ranked.filter { same(it, earlier) }
+        if (chosen.isNotEmpty()) return chosen
+        fun ours(entry: Entry) = network != null && (Networks.matches(entry, network) || entry.title.equals(Networks.title(network), ignoreCase = true))
+        return ranked.sortedWith(compareByDescending<Entry> { ours(it) }.thenByDescending { it.id == picked?.id }.thenByDescending { same(it, recent?.username) })
+    }
 
     fun rank(entries: List<Entry>, target: Target): List<Entry> = entries
         .map { it to score(it, target) }

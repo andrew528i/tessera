@@ -1,6 +1,7 @@
 package dev.panzer.tessera
 
 import dev.panzer.tessera.autofill.Matcher
+import dev.panzer.tessera.autofill.RecentLogins
 import dev.panzer.tessera.autofill.Target
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -56,5 +57,25 @@ class MatcherTest {
         assertEquals("https://github.com", Matcher.url(Target("www.github.com", null)))
         assertEquals("Telegram", Matcher.title(Target(null, "org.telegram.messenger")))
         assertEquals("androidapp://org.telegram.messenger", Matcher.url(Target(null, "org.telegram.messenger")))
+    }
+
+    @Test
+    fun aLoginPickedByHandComesFirstOnTheNextStepOfTheSameSignIn() {
+        val slack = Target(null, "com.Slack")
+        val google = login("Google", "https://accounts.google.com").copy(username = "alex@gmail.com")
+        val workSlack = login("Slack", "androidapp://com.Slack").copy(username = "alex@work.example.com")
+        val vault = entries + listOf(google, workSlack)
+        val now = 1_800_000_000_000L
+        RecentLogins.forget(slack)
+        RecentLogins.remember(slack, "alex@gmail.com", google.id, now)
+        RecentLogins.remember(slack, "alex@gmail.com", now = now + 5_000)
+        val recent = RecentLogins.recall(slack, now + 10_000)
+        assertEquals("typing the same email again keeps the picked login", google.id, recent?.entryId)
+        assertEquals(listOf("Google", "Slack"), Matcher.offered(vault, slack, false, null, recent, null).map { it.title })
+        assertEquals("a login the app knows still comes without a pick", listOf("Slack"), Matcher.offered(vault, slack, false, null, null, null).map { it.title })
+        RecentLogins.remember(slack, "someone@else.example", now = now + 20_000)
+        assertEquals("another email drops the picked login", null, RecentLogins.recall(slack, now + 30_000)?.entryId)
+        assertEquals(null, RecentLogins.recall(slack, now + 20 * 60_000L))
+        RecentLogins.forget(slack)
     }
 }

@@ -369,6 +369,7 @@ class AutofillActivity : SheetActivity() {
                     Toast.makeText(this@AutofillActivity, getString(R.string.autofill_code_copied), Toast.LENGTH_SHORT).show()
                 }
                 val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(item.entry.title, item.entry.username ?: "Tessera")
+                RecentLogins.remember(form.target, item.entry.username, id)
                 TesseraAutofillService.filled(presentations, form, fields[USERNAME], fields[PASSWORD], code)
             }.onSuccess { dataset ->
                 if (dataset != null) {

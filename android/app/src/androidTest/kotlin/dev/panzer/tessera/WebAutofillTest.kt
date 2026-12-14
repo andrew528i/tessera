@@ -100,6 +100,7 @@ class WebAutofillTest {
 
     @After
     fun restore() {
+        RecentLogins.forget(Target("shop.example.com", null))
         shell("settings delete secure autofill_service")
         if (keyboard.isNotEmpty()) shell("ime set $keyboard")
         shell("ime disable $plain")

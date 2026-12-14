@@ -115,7 +115,7 @@ class TesseraAutofillService : AutofillService() {
         logins.map { it.substringBefore(ENTRY_SEPARATOR) }.distinct().forEach(TesseraApplication.of(this).vault::markUsed)
         val state = history?.clientState
         val target = state?.let { Target(it.getString(STATE_DOMAIN), it.getString(STATE_PACKAGE)) } ?: return
-        logins.lastOrNull()?.substringAfter(ENTRY_SEPARATOR, "")?.takeIf { it.isNotEmpty() }?.let { name -> RecentLogins.remember(target, name) }
+        logins.lastOrNull()?.let { login -> RecentLogins.remember(target, login.substringAfter(ENTRY_SEPARATOR, ""), login.substringBefore(ENTRY_SEPARATOR)) }
     }
 
     private suspend fun respond(form: Form, request: FillRequest, previous: List<Form>): FillResponse {
@@ -203,17 +203,8 @@ class TesseraAutofillService : AutofillService() {
         return null
     }
 
-    private fun candidates(entries: List<uniffi.tessera.Entry>, form: Form, earlier: String?): List<uniffi.tessera.Entry> {
-        val codesOnly = form.usernames.isEmpty() && form.passwords.isEmpty()
-        val ranked = Matcher.rank(entries, form.target).filter { !codesOnly || it.hasTotp }
-        fun same(entry: uniffi.tessera.Entry, name: String?) = name != null && entry.username.equals(name.trim(), ignoreCase = true)
-        val chosen = ranked.filter { same(it, earlier) }
-        if (chosen.isNotEmpty()) return chosen.take(MAX_MATCHES)
-        val recent = RecentLogins.recall(form.target)
-        val network = form.network
-        fun ours(entry: uniffi.tessera.Entry) = network != null && (Networks.matches(entry, network) || entry.title.equals(Networks.title(network), ignoreCase = true))
-        return ranked.sortedWith(compareByDescending<uniffi.tessera.Entry> { ours(it) }.thenByDescending { same(it, recent) }).take(MAX_MATCHES)
-    }
+    private fun candidates(entries: List<uniffi.tessera.Entry>, form: Form, earlier: String?): List<uniffi.tessera.Entry> =
+        Matcher.offered(entries, form.target, form.usernames.isEmpty() && form.passwords.isEmpty(), earlier, RecentLogins.recall(form.target), form.network).take(MAX_MATCHES)
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
         forgetUsedCodes()

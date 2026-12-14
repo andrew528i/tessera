@@ -82,9 +82,14 @@ pub fn newer_install() -> Option<String> {
         .split(':')
         .filter(|directory| !same(Path::new(directory), &share))
         .find_map(|directory| fs::read_to_string(Path::new(directory).join(SERVICE_FILE)).ok())?;
-    let command =
-        installed.lines().find_map(|line| line.split_once('=').filter(|(key, _)| key.trim() == "Exec").map(|(_, value)| value.trim().to_owned()))?;
-    (!same(Path::new(&command), &own)).then_some(command)
+    let program = program(&installed)?;
+    (!same(Path::new(program), &own)).then(|| program.to_owned())
+}
+
+fn program(service: &str) -> Option<&str> {
+    service
+        .lines()
+        .find_map(|line| line.split_once('=').filter(|(key, _)| key.trim() == "Exec").and_then(|(_, value)| value.split_whitespace().next()))
 }
 
 pub fn notify(message: &str) {
@@ -363,6 +368,15 @@ mod tests {
         };
         let result = future::block_on(press_keys(text, &live, &allowed, press, Duration::ZERO));
         (result, pressed.into_inner())
+    }
+
+    #[test]
+    fn the_installed_program_is_the_command_without_its_arguments() {
+        let service = "[D-BUS Service]\nName=dev.panzer.tessera.Desktop\nExec=/nix/store/new/bin/tessera-desktop --service\n";
+        assert_eq!(program(service), Some("/nix/store/new/bin/tessera-desktop"));
+        assert_eq!(program("[D-BUS Service]\nExec = /usr/bin/tessera-desktop\n"), Some("/usr/bin/tessera-desktop"));
+        assert_eq!(program("[D-BUS Service]\nName=dev.panzer.tessera.Desktop\n"), None);
+        assert_eq!(program("[D-BUS Service]\nExec=\n"), None);
     }
 
     #[test]

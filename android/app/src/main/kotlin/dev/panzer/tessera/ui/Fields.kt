@@ -48,6 +48,7 @@ val kindFields: Map<Kind, List<FieldSpec>> = mapOf(
         FieldSpec("card.expiry", R.string.field_card_expiry),
         FieldSpec("card.cvv", R.string.field_card_cvv, secret = true, monospace = true, keyboard = KeyboardType.NumberPassword),
         FieldSpec("card.pin", R.string.field_card_pin, secret = true, monospace = true, keyboard = KeyboardType.NumberPassword),
+        FieldSpec(URLS, R.string.field_websites, multiline = true, keyboard = KeyboardType.Uri),
         notes,
     ),
     Kind.SSH to listOf(

@@ -73,7 +73,10 @@ import dev.panzer.tessera.ui.screens.AddDeviceScreen
 import dev.panzer.tessera.ui.screens.DevicesScreen
 import dev.panzer.tessera.ui.screens.EditScreen
 import dev.panzer.tessera.ui.screens.GeneratedScreen
+import dev.panzer.tessera.ui.screens.GeneratorScreen
 import dev.panzer.tessera.ui.screens.GroupsScreen
+import dev.panzer.tessera.ui.screens.HealthScreen
+import dev.panzer.tessera.ui.screens.HistoryScreen
 import dev.panzer.tessera.ui.screens.ItemScreen
 import dev.panzer.tessera.ui.screens.RecoveryDialog
 import dev.panzer.tessera.ui.screens.SettingsScreen
@@ -92,7 +95,7 @@ import uniffi.tessera.Kind
 
 class MainActivity : FragmentActivity() {
     private var pairingLink by mutableStateOf<String?>(null)
-    private var openItem by mutableStateOf<String?>(null)
+    private var opening by mutableStateOf<String?>(null)
     private val veil = Veil()
     private val askNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -106,7 +109,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         pairingLink = link(intent)
-        openItem = intent?.getStringExtra(OPEN_ITEM)
+        opening = route(intent)
         if (Permissions.missing(this, Manifest.permission.ACCESS_LOCAL_NETWORK).isNotEmpty()) {
             askNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
@@ -121,7 +124,7 @@ class MainActivity : FragmentActivity() {
             CompositionLocalProvider(LocalVeil provides veil) {
                 TesseraTheme {
                     Box(Modifier.fillMaxSize().background(Palette.background).veiled().keepsAwake(app)) {
-                        Root(this@MainActivity, pairingLink, openItem) { openItem = null }
+                        Root(this@MainActivity, pairingLink, opening) { opening = null }
                     }
                 }
             }
@@ -151,14 +154,21 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         link(intent)?.let { pairingLink = it }
-        intent.getStringExtra(OPEN_ITEM)?.let { openItem = it }
+        route(intent)?.let { opening = it }
     }
 
     private fun link(intent: Intent?): String? =
         intent?.data?.takeIf { it.scheme == "tessera" && it.host == "pair" }?.toString()
 
+    private fun route(intent: Intent?): String? = when {
+        intent == null -> null
+        intent.action == NEW_LOGIN -> "new/${Kind.LOGIN.name}"
+        else -> intent.getStringExtra(OPEN_ITEM)?.let { "item/$it" }
+    }
+
     companion object {
         const val OPEN_ITEM = "dev.panzer.tessera.OPEN_ITEM"
+        const val NEW_LOGIN = "dev.panzer.tessera.NEW_LOGIN"
     }
 }
 
@@ -171,7 +181,7 @@ private fun Screen(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Root(activity: FragmentActivity, pairingLink: String?, openItem: String?, onOpened: () -> Unit) {
+private fun Root(activity: FragmentActivity, pairingLink: String?, opening: String?, onOpened: () -> Unit) {
     val vault = TesseraApplication.of(activity).vault
     val stage by vault.stage.collectAsStateWithLifecycle()
     val gated by vault.gated.collectAsState()
@@ -189,7 +199,7 @@ private fun Root(activity: FragmentActivity, pairingLink: String?, openItem: Str
                 Stage.Locked -> UnlockScreen(activity)
                 Stage.Unlocked -> {
                     Box(if (gated) Modifier.fillMaxSize().clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup() else Modifier.fillMaxSize()) {
-                        Unlocked(activity, openItem, onOpened)
+                        Unlocked(activity, opening, onOpened)
                     }
                     if (gated) Gate(activity)
                 }
@@ -210,7 +220,7 @@ private fun Gate(activity: FragmentActivity) {
 }
 
 @Composable
-private fun Unlocked(activity: FragmentActivity, openItem: String?, onOpened: () -> Unit) {
+private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () -> Unit) {
     val navigation = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -260,8 +270,17 @@ private fun Unlocked(activity: FragmentActivity, openItem: String?, onOpened: ()
                         id = id,
                         onBack = { navigation.popBackStack() },
                         onEdit = { navigation.navigate("edit/$id") },
+                        onHistory = { navigation.navigate("history/$id") },
                         onMessage = message,
-                        onUndoable = undoable,
+                    )
+                }
+            }
+            composable("history/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+                Screen {
+                    HistoryScreen(
+                        id = entry.arguments?.getString("id").orEmpty(),
+                        onBack = { navigation.popBackStack() },
+                        onMessage = message,
                     )
                 }
             }
@@ -282,7 +301,13 @@ private fun Unlocked(activity: FragmentActivity, openItem: String?, onOpened: ()
                             navigation.navigate("item/$id")
                         },
                         onCancel = { navigation.popBackStack() },
+                        onTrashed = { navigation.popBackStack("vault", inclusive = false) },
                         onMessage = message,
+                        onUndoable = undoable,
+                        onOpen = { id ->
+                            navigation.popBackStack()
+                            navigation.navigate("item/$id")
+                        },
                         generatedId = entry.arguments?.getString("generated"),
                         newGroupId = entry.arguments?.getString("group"),
                     )
@@ -295,7 +320,13 @@ private fun Unlocked(activity: FragmentActivity, openItem: String?, onOpened: ()
                         newKind = Kind.LOGIN,
                         onDone = { navigation.popBackStack() },
                         onCancel = { navigation.popBackStack() },
+                        onTrashed = { navigation.popBackStack("vault", inclusive = false) },
                         onMessage = message,
+                        onUndoable = undoable,
+                        onOpen = { id ->
+                            navigation.popBackStack()
+                            navigation.navigate("item/$id")
+                        },
                     )
                 }
             }
@@ -308,6 +339,8 @@ private fun Unlocked(activity: FragmentActivity, openItem: String?, onOpened: ()
                         onTrash = { navigation.navigate("trash") },
                         onSetup = { navigation.navigate("setup") },
                         onGenerated = { navigation.navigate("generated") },
+                        onGenerator = { navigation.navigate("generator") },
+                        onHealth = { navigation.navigate("health") },
                         onDevices = { navigation.navigate("devices") },
                         onMessage = message,
                     )
@@ -329,14 +362,18 @@ private fun Unlocked(activity: FragmentActivity, openItem: String?, onOpened: ()
                     )
                 }
             }
+            composable("generator") { Screen { GeneratorScreen(onBack = { navigation.popBackStack() }) } }
+            composable("health") {
+                Screen { HealthScreen(onBack = { navigation.popBackStack() }, onOpen = { navigation.navigate("item/$it") }, onMessage = message) }
+            }
             composable("trash") { Screen { TrashScreen(onBack = { navigation.popBackStack() }, onMessage = message) } }
         }
         LaunchedEffect(Unit) {
             if (TesseraApplication.of(activity).settings.values.first().setupSeen < SETUP_VERSION) navigation.navigate("setup")
         }
-        LaunchedEffect(openItem) {
-            openItem?.let {
-                navigation.navigate("item/$it") { popUpTo("vault") }
+        LaunchedEffect(opening) {
+            opening?.let {
+                navigation.navigate(it) { popUpTo("vault") }
                 onOpened()
             }
         }

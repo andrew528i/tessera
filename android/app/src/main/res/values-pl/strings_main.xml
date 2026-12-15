@@ -42,13 +42,17 @@
 
     <string name="vault_lock">Zablokuj</string>
     <string name="vault_settings">Ustawienia</string>
-    <string name="vault_empty">Nic tu jeszcze nie ma. Stuknij +, aby dodać pierwsze hasło.</string>
+    <string name="vault_empty_title">Nie ma jeszcze haseł</string>
+    <string name="vault_empty_hint">Dodaj pierwszy login albo po prostu zaloguj się gdzieś jak zwykle, a Tessera zaproponuje jego zapisanie.</string>
+    <string name="vault_empty_add">Dodaj login</string>
     <string name="vault_no_matches">Brak wyników dla „%1$s”</string>
     <string name="vault_nothing_tagged">Nic z tagiem %1$s</string>
     <string name="vault_empty_group">W grupie %1$s nic jeszcze nie ma. Stuknij +, aby coś tu dodać.</string>
     <string name="vault_empty_general">W grupie Ogólne nic jeszcze nie ma</string>
     <string name="vault_add">Dodaj</string>
     <string name="vault_new">Nowy wpis</string>
+    <string name="vault_new_entry">Nowy wpis</string>
+    <string name="vault_new_entry_here">Nowy wpis tutaj</string>
     <string name="vault_search">Szukaj</string>
     <string name="vault_clear_search">Wyczyść wyszukiwanie</string>
     <string name="vault_open">Otwórz</string>

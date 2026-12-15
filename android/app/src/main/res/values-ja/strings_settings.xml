@@ -61,6 +61,16 @@
     <string name="settings_website_icons_subtitle">第三者を介さず各サイトから直接ダウンロードし、スマートフォンに保存します</string>
 
     <string name="settings_organize_section">整理</string>
+    <string name="settings_passwords_section">パスワード</string>
+    <string name="settings_health">パスワードチェック</string>
+    <string name="settings_health_subtitle">使い回しや弱いパスワードを見つけます</string>
+    <string name="settings_generator">パスワード生成</string>
+    <string name="settings_generator_choice">%1$s · %2$s</string>
+    <string name="health_reused">使い回されたパスワード</string>
+    <string name="health_reused_hint">これらの項目は同じパスワードを使っています。1 つのサイトから漏れると、ほかも危険になります。それぞれ別のパスワードにしましょう。</string>
+    <string name="health_weak">弱いパスワード</string>
+    <string name="health_weak_hint">推測されやすいパスワードです。生成したパスワードに変えましょう。</string>
+    <string name="health_fine">使い回しや弱いパスワードはありません。問題なしです。</string>
     <string name="settings_groups">グループ</string>
     <plurals name="settings_groups_count">
         <item quantity="other">%1$d 個のグループ</item>
@@ -96,11 +106,15 @@
     <string name="settings_group_created">%1$s を作成しました</string>
     <string name="settings_group_renamed">%1$s に名前を変更しました</string>
     <string name="settings_new_group">新しいグループ</string>
-    <string name="settings_rename_group">グループ名を変更</string>
     <string name="settings_group_name">名前</string>
     <string name="settings_delete_group">%1$s を削除しますか？</string>
-    <string name="settings_delete_group_text">グループ内の項目は、グループなしで残ります。</string>
     <string name="settings_group_deleted">%1$s を削除しました。グループ内の項目は「一般」に移動しました。</string>
+    <string name="settings_group_removed">%1$s を削除しました</string>
+    <string name="settings_edit_group">グループを編集</string>
+    <string name="settings_delete_group_button">グループを削除</string>
+    <plurals name="settings_delete_group_moves">
+        <item quantity="other">%1$d 件の項目は「一般」に移動します。</item>
+    </plurals>
 
     <string name="settings_trash_is_empty">ゴミ箱は空です</string>
     <string name="settings_empty_trash">ゴミ箱を空にする</string>

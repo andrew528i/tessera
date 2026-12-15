@@ -1,6 +1,7 @@
 package dev.panzer.tessera.data
 
 import android.content.Context
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,6 +54,13 @@ class GeneratedPasswords(context: Context) {
 
     @Synchronized
     fun fromThisPhoneOnly(): List<GeneratedPassword> = load().filter { '-' in it.id }
+
+    @Synchronized
+    fun keep(password: String, domain: String?, packageName: String?, username: String?, now: Long = System.currentTimeMillis()): String {
+        val id = UUID.randomUUID().toString()
+        replace(listOf(GeneratedPassword(id, password, domain, packageName, now, username)) + load(now).filter { it.password != password })
+        return id
+    }
 
     @Synchronized
     fun replace(items: List<GeneratedPassword>) {

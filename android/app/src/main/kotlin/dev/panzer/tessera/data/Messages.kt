@@ -9,6 +9,7 @@ fun describe(context: Context, error: Throwable): String = when (error) {
     is TesseraException.Locked -> context.getString(R.string.error_locked)
     is TesseraException.Rekeyed -> context.getString(R.string.error_rekeyed)
     is TesseraException.NotFound -> context.getString(R.string.error_not_found)
+    is TesseraException.Duplicate -> context.getString(R.string.error_duplicate)
     is TesseraException.Invalid -> CoreMessages.describe(context, error.detail)
     is TesseraException.Network -> context.getString(R.string.error_network)
     is TesseraException.Corrupt -> context.getString(R.string.error_corrupt)
@@ -91,6 +92,7 @@ object CoreMessages {
         "file chunks are mixed up",
         "groups are created with create_group",
         "not an id: {}",
+        "passphrases have {} to {} words",
         "passwords have {} to {} characters",
         "senders have up to {} printable characters",
         "that device offers a vault header no key of this vault signed",

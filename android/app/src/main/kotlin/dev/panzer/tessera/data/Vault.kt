@@ -2,6 +2,7 @@ package dev.panzer.tessera.data
 
 import android.content.Context
 import dev.panzer.tessera.Features
+import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.USERNAME
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -31,6 +32,7 @@ import uniffi.tessera.ImportResult
 import uniffi.tessera.ItemDetails
 import uniffi.tessera.InviteInfo
 import uniffi.tessera.Kind
+import uniffi.tessera.PasswordHealth
 import uniffi.tessera.PeerInfo
 import uniffi.tessera.Style
 import uniffi.tessera.SyncResult
@@ -39,6 +41,7 @@ import uniffi.tessera.Target
 import uniffi.tessera.Tessera
 import uniffi.tessera.TesseraException
 import uniffi.tessera.Version
+import uniffi.tessera.maskedValue
 
 enum class Stage { Unpaired, Locked, Unlocked }
 
@@ -221,7 +224,10 @@ class Vault(private val context: Context, private val settings: Settings, privat
         val shown = visible(entries)
         _entries.value = shown
         _groups.value = visible(groups, entries)
-        withContext(Dispatchers.IO) { runCatching { index.save(shown) } }
+        val endings = shown.filter { it.kind == Kind.CARD && it.trashed == null }.mapNotNull { card ->
+            runCatching { call { it.item(card.id) }.fields.firstOrNull { it.name == CARD_NUMBER }?.value }.getOrNull()?.let { card.id to maskedValue(CARD_NUMBER, it) }
+        }.toMap()
+        withContext(Dispatchers.IO) { runCatching { index.save(shown, endings) } }
         refreshGenerated()
     }
 
@@ -236,7 +242,9 @@ class Vault(private val context: Context, private val settings: Settings, privat
     }
 
     suspend fun keepGenerated(password: String, domain: String?, packageName: String?, username: String?): String {
-        val id = call { it.keepGenerated(password, domain, packageName, username?.trim()?.takeIf(String::isNotEmpty), null) }
+        val name = username?.trim()?.takeIf(String::isNotEmpty)
+        if (!core.isUnlocked()) return withContext(Dispatchers.IO) { history.keep(password, domain, packageName, name) }
+        val id = call { it.keepGenerated(password, domain, packageName, name, null) }
         refreshGenerated()
         syncSoon(SYNC_DELAY_MILLIS)
         return id
@@ -279,7 +287,14 @@ class Vault(private val context: Context, private val settings: Settings, privat
 
     suspend fun trashed(): List<Entry> = visible(call { it.trashed() })
 
+    suspend fun health(): PasswordHealth = call { it.health() }
+
     suspend fun generate(style: Style, length: Int): String = call { it.generate(style, length.toUInt()) }
+
+    suspend fun generate(): String {
+        val (style, length) = settings.values.first().generator()
+        return generate(style, length)
+    }
 
     suspend fun attachment(id: String, attachment: AttachmentInfo): ByteArray = call { it.attachment(id, attachment.id) }
 

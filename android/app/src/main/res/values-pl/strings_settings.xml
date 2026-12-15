@@ -67,6 +67,16 @@
     <string name="settings_website_icons_subtitle">Pobierane bezpośrednio z każdej strony, nigdy przez pośredników, i przechowywane na telefonie</string>
 
     <string name="settings_organize_section">Porządkowanie</string>
+    <string name="settings_passwords_section">Hasła</string>
+    <string name="settings_health">Sprawdzanie haseł</string>
+    <string name="settings_health_subtitle">Znajdź powtórzone i słabe hasła</string>
+    <string name="settings_generator">Generator haseł</string>
+    <string name="settings_generator_choice">%1$s · %2$s</string>
+    <string name="health_reused">Powtórzone hasła</string>
+    <string name="health_reused_hint">Te wpisy mają wspólne hasło. Jeśli wycieknie z jednej strony, pozostałe też są zagrożone. Daj każdemu własne.</string>
+    <string name="health_weak">Słabe hasła</string>
+    <string name="health_weak_hint">Łatwo je odgadnąć. Zastąp je wygenerowanymi.</string>
+    <string name="health_fine">Brak powtórzonych i słabych haseł. Wszystko w porządku.</string>
     <string name="settings_groups">Grupy</string>
     <plurals name="settings_groups_count">
         <item quantity="one">%1$d grupa</item>
@@ -114,11 +124,18 @@
     <string name="settings_group_created">Utworzono %1$s</string>
     <string name="settings_group_renamed">Zmieniono nazwę na %1$s</string>
     <string name="settings_new_group">Nowa grupa</string>
-    <string name="settings_rename_group">Zmień nazwę grupy</string>
     <string name="settings_group_name">Nazwa</string>
     <string name="settings_delete_group">Usunąć %1$s?</string>
-    <string name="settings_delete_group_text">Jej wpisy zostaną, ale bez grupy.</string>
     <string name="settings_group_deleted">Usunięto %1$s. Jej wpisy są teraz w grupie Ogólne.</string>
+    <string name="settings_group_removed">Usunięto %1$s</string>
+    <string name="settings_edit_group">Edytuj grupę</string>
+    <string name="settings_delete_group_button">Usuń grupę</string>
+    <plurals name="settings_delete_group_moves">
+        <item quantity="one">Jej %1$d wpis trafi do grupy Ogólne.</item>
+        <item quantity="few">Jej %1$d wpisy trafią do grupy Ogólne.</item>
+        <item quantity="many">Jej %1$d wpisów trafi do grupy Ogólne.</item>
+        <item quantity="other">Jej %1$d wpisu trafi do grupy Ogólne.</item>
+    </plurals>
 
     <string name="settings_trash_is_empty">Kosz jest pusty</string>
     <string name="settings_empty_trash">Opróżnij kosz</string>

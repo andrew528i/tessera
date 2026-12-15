@@ -9,6 +9,7 @@
     <string name="error_locked">La cassaforte è bloccata</string>
     <string name="error_rekeyed">La password principale è stata cambiata su un altro dispositivo. Sblocca con quella nuova.</string>
     <string name="error_not_found">Non c\'è più</string>
+    <string name="error_duplicate">Questo elemento esiste già</string>
     <string name="error_network">Gli altri tuoi dispositivi non sono raggiungibili. Tutto resta sul telefono e si sincronizza a casa.</string>
     <string name="error_corrupt">I dati della cassaforte sono danneggiati</string>
     <string name="error_no_peers">Non sei sulla rete di casa. Tutto resta sul telefono e si sincronizza a casa.</string>

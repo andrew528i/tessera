@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use zeroize::Zeroizing;
 
 use crate::crypto::fill_random;
@@ -14,6 +16,12 @@ const SYMBOLS: &[u8] = b"!#$%&*+-.:;=?@^_~";
 pub const MIN_LENGTH: usize = 8;
 pub const MAX_LENGTH: usize = 128;
 pub const MIN_PIN: usize = 4;
+pub const MIN_WORDS: usize = 4;
+pub const DEFAULT_WORDS: usize = 4;
+pub const MAX_WORDS: usize = 8;
+const TAIL: usize = 5;
+
+static WORDS: LazyLock<Vec<&str>> = LazyLock::new(|| include_str!("words.txt").lines().collect());
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
@@ -21,6 +29,7 @@ pub enum Style {
     Letters { length: usize },
     Symbols { length: usize },
     Pin { length: usize },
+    Words { count: usize },
 }
 
 pub fn generate(style: Style) -> Result<Zeroizing<String>> {
@@ -38,6 +47,7 @@ pub fn generate(style: Style) -> Result<Zeroizing<String>> {
             }
             pin
         }
+        Style::Words { count } => words(count)?,
     };
     Ok(Zeroizing::new(String::from_utf8(bytes.to_vec()).expect("generated passwords are ASCII")))
 }
@@ -59,6 +69,32 @@ fn strong() -> Result<Zeroizing<Vec<u8>>> {
     let upper = letters[below(letters.len())?];
     out[upper] = out[upper].to_ascii_uppercase();
     Ok(out)
+}
+
+fn words(count: usize) -> Result<Zeroizing<Vec<u8>>> {
+    if !(MIN_WORDS..=MAX_WORDS).contains(&count) {
+        return Err(invalid(format!("passphrases have {MIN_WORDS} to {MAX_WORDS} words")));
+    }
+    let mut out = Zeroizing::new(Vec::with_capacity(count * 10 + TAIL));
+    for _ in 0..count {
+        out.extend_from_slice(WORDS[below(WORDS.len())?].as_bytes());
+        out.push(b'-');
+    }
+    out.extend_from_slice(&tail()?);
+    Ok(out)
+}
+
+fn tail() -> Result<Zeroizing<Vec<u8>>> {
+    let pool = [LOWER, UPPER, DIGITS].concat();
+    loop {
+        let mut out = Zeroizing::new(Vec::with_capacity(TAIL));
+        for _ in 0..TAIL {
+            out.push(pick(&pool)?);
+        }
+        if [UPPER, DIGITS].iter().all(|class| out.iter().any(|byte| class.contains(byte))) {
+            return Ok(out);
+        }
+    }
 }
 
 fn mixed(length: usize, classes: &[&[u8]]) -> Result<Zeroizing<Vec<u8>>> {
@@ -133,10 +169,30 @@ mod tests {
     }
 
     #[test]
+    fn passphrases_join_lowercase_words_from_the_list() {
+        assert_eq!(WORDS.len(), 7772);
+        assert!(WORDS.iter().all(|word| !word.is_empty() && word.bytes().all(|byte| byte.is_ascii_lowercase())));
+        for count in [MIN_WORDS, 6, MAX_WORDS] {
+            for _ in 0..100 {
+                let passphrase = generate(Style::Words { count }).unwrap();
+                let (words, tail) = passphrase.rsplit_once('-').unwrap();
+                let words: Vec<&str> = words.split('-').collect();
+                assert_eq!(words.len(), count, "{}", passphrase.as_str());
+                assert!(words.iter().all(|word| WORDS.contains(word)), "{}", passphrase.as_str());
+                assert_eq!(tail.len(), TAIL, "{}", passphrase.as_str());
+                assert!(tail.bytes().all(|byte| byte.is_ascii_alphanumeric()), "{}", passphrase.as_str());
+                assert!(tail.bytes().any(|byte| byte.is_ascii_uppercase()) && tail.bytes().any(|byte| byte.is_ascii_digit()), "{}", passphrase.as_str());
+            }
+        }
+    }
+
+    #[test]
     fn lengths_are_bounded() {
         assert!(generate(Style::Letters { length: MIN_LENGTH - 1 }).is_err());
         assert!(generate(Style::Symbols { length: MAX_LENGTH + 1 }).is_err());
         assert!(generate(Style::Pin { length: MIN_PIN - 1 }).is_err());
+        assert!(generate(Style::Words { count: MIN_WORDS - 1 }).is_err());
+        assert!(generate(Style::Words { count: MAX_WORDS + 1 }).is_err());
     }
 
     #[test]

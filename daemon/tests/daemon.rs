@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
-    ApiError, Client, Code, Created, DeviceView, Entry, ErrorCode, Exported, FieldInput, Generated, GeneratedView, ImportReport, InviteView,
-    ItemView, Request, Revealed, SmsCode, Status, Style, SyncReport,
+    ApiError, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, FieldInput, Generated, GeneratedView, HealthView,
+    ImportReport, InviteView, ItemView, Request, Revealed, SmsCode, Status, Style, SyncReport,
 };
 use tessera_core::Kind;
 use tessera_core::members::DeviceKind;
@@ -346,21 +346,33 @@ fn generated_passwords_are_kept_until_a_login_takes_them() {
     assert_eq!(kept[1].id, shop.id);
     assert_eq!(kept[1].place.as_deref(), Some("Firefox — Shop sign up"));
 
-    desk.call::<Created>(&Request::Create {
+    let login = |title: &str| Request::Create {
         kind: Kind::Login,
-        fields: vec![input(field::TITLE, "Shop"), FieldInput {
+        fields: vec![input(field::TITLE, title), FieldInput {
             name: field::PASSWORD.to_owned(),
             value: Some(secret("shop-secret-1")),
             protected: true,
         }],
         group: None,
-    })
-    .unwrap();
+    };
+    let saved: Created = desk.call(&login("Shop")).unwrap();
     let kept: Vec<GeneratedView> = desk.call(&Request::Generated).unwrap();
     assert_eq!(kept.len(), 1);
     desk.call::<()>(&Request::ForgetGenerated { id: kept[0].id }).unwrap();
     assert!(desk.call::<Vec<GeneratedView>>(&Request::Generated).unwrap().is_empty());
     assert_eq!(desk.call::<()>(&Request::ForgetGenerated { id: shop.id }).unwrap_err().code, ErrorCode::NotFound);
+
+    assert_eq!(desk.call::<Created>(&login(" SHOP")).unwrap_err().code, ErrorCode::Duplicate { id: saved.id });
+    let outlet: Created = desk.call(&login("Outlet")).unwrap();
+    let fields = vec![input(field::TITLE, "Router"), input(field::PASSWORD, "password1")];
+    let router: Created = desk.call(&Request::Create { kind: Kind::Login, fields, group: None }).unwrap();
+    let health: HealthView = desk.call(&Request::Health).unwrap();
+    let entries = vec![EntryRef { id: outlet.id, title: "Outlet".into() }, EntryRef { id: saved.id, title: "Shop".into() }];
+    assert_eq!(health.reused, [entries]);
+    assert_eq!(health.weak.iter().map(|weak| (weak.id, weak.title.as_str())).collect::<Vec<_>>(), [(router.id, "Router")]);
+    let words: Generated = desk.call(&Request::Generate { style: Style::Words { count: 5 } }).unwrap();
+    assert!(words.password.split('-').count() == 6 && words.password.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-'));
+    assert_eq!(desk.call::<Generated>(&Request::Generate { style: Style::Words { count: 3 } }).unwrap_err().code, ErrorCode::Invalid);
 
     desk.call::<()>(&Request::Lock).unwrap();
     assert_eq!(desk.call::<Vec<GeneratedView>>(&Request::Generated).unwrap_err().code, ErrorCode::Locked);

@@ -63,6 +63,16 @@
     <string name="settings_website_icons_subtitle">Direkt von der jeweiligen Website geladen, nie über Dritte, und auf dem Smartphone gespeichert</string>
 
     <string name="settings_organize_section">Organisieren</string>
+    <string name="settings_passwords_section">Passwörter</string>
+    <string name="settings_health">Passwort-Check</string>
+    <string name="settings_health_subtitle">Mehrfach verwendete und schwache Passwörter finden</string>
+    <string name="settings_generator">Passwortgenerator</string>
+    <string name="settings_generator_choice">%1$s · %2$s</string>
+    <string name="health_reused">Mehrfach verwendete Passwörter</string>
+    <string name="health_reused_hint">Diese Einträge teilen sich ein Passwort. Gelangt es über eine Seite nach außen, sind auch die anderen offen. Gib jedem ein eigenes.</string>
+    <string name="health_weak">Schwache Passwörter</string>
+    <string name="health_weak_hint">Diese sind leicht zu erraten. Ersetze sie durch generierte.</string>
+    <string name="health_fine">Keine mehrfach verwendeten oder schwachen Passwörter. Alles in Ordnung.</string>
     <string name="settings_groups">Gruppen</string>
     <plurals name="settings_groups_count">
         <item quantity="one">%1$d Gruppe</item>
@@ -102,11 +112,16 @@
     <string name="settings_group_created">%1$s erstellt</string>
     <string name="settings_group_renamed">Umbenannt in %1$s</string>
     <string name="settings_new_group">Neue Gruppe</string>
-    <string name="settings_rename_group">Gruppe umbenennen</string>
     <string name="settings_group_name">Name</string>
     <string name="settings_delete_group">%1$s löschen?</string>
-    <string name="settings_delete_group_text">Die Einträge bleiben erhalten, nur ohne Gruppe.</string>
     <string name="settings_group_deleted">%1$s gelöscht. Die Einträge stehen jetzt unter Allgemein.</string>
+    <string name="settings_group_removed">%1$s gelöscht</string>
+    <string name="settings_edit_group">Gruppe bearbeiten</string>
+    <string name="settings_delete_group_button">Gruppe löschen</string>
+    <plurals name="settings_delete_group_moves">
+        <item quantity="one">Ihr %1$d Eintrag kommt nach Allgemein.</item>
+        <item quantity="other">Ihre %1$d Einträge kommen nach Allgemein.</item>
+    </plurals>
 
     <string name="settings_trash_is_empty">Der Papierkorb ist leer</string>
     <string name="settings_empty_trash">Papierkorb leeren</string>

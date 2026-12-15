@@ -15,8 +15,8 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use qrcode::QrCode;
 use qrcode::render::unicode::Dense1x2;
 use tessera_api::{
-    ApiError, Client, Code, Created, DeviceView, Entry, ErrorCode, Exported, FieldInput, File, Generated, GroupView, ImportReport,
-    InviteView, ItemView, Request, Revealed, Secret, SmsCode, Status, Style, SyncReport, VersionView,
+    ApiError, Client, Code, Created, DeviceView, Entry, ErrorCode, Exported, FieldInput, File, Generated, GroupView, HealthView,
+    ImportReport, InviteView, ItemView, Request, Revealed, Secret, SmsCode, Status, Style, SyncReport, VersionView,
 };
 use tessera_core::item::{field, is_secret_field};
 use tessera_core::protocol::{MAX_ATTACHMENT, MAX_DEVICE_NAME};
@@ -121,9 +121,11 @@ enum Command {
     Generate {
         #[arg(long, value_enum, default_value = "strong")]
         style: StyleArg,
-        #[arg(long)]
+        #[arg(long, help = LENGTH_HELP)]
         length: Option<usize>,
     },
+    #[command(about = "List logins that share a password or have a weak one")]
+    Health,
     #[command(about = "Change the master password on every device")]
     Passwd,
     #[command(about = "Sync with the other devices now")]
@@ -185,7 +187,10 @@ enum StyleArg {
     Letters,
     Symbols,
     Pin,
+    Words,
 }
+
+const LENGTH_HELP: &str = "Number of characters, or of words with the words style";
 
 #[derive(Args)]
 struct AddArgs {
@@ -205,7 +210,7 @@ struct AddArgs {
     totp: Option<String>,
     #[arg(long, value_enum, num_args = 0..=1, default_missing_value = "strong", help = "Generate the password instead of asking")]
     generate: Option<StyleArg>,
-    #[arg(long)]
+    #[arg(long, help = LENGTH_HELP)]
     length: Option<usize>,
     #[arg(long, help = "Do not ask for a password")]
     no_password: bool,
@@ -234,7 +239,7 @@ struct EditArgs {
     password: bool,
     #[arg(long, value_enum, num_args = 0..=1, default_missing_value = "strong")]
     generate: Option<StyleArg>,
-    #[arg(long)]
+    #[arg(long, help = LENGTH_HELP)]
     length: Option<usize>,
     #[arg(long = "set", value_name = "FIELD=VALUE")]
     set: Vec<String>,
@@ -273,6 +278,20 @@ fn connect(socket: &Path) -> Result<Client, String> {
 
 fn call<T: serde::de::DeserializeOwned>(client: &mut Client, request: &Request) -> Result<T, String> {
     client.call(request).map_err(describe)
+}
+
+fn submit<T: serde::de::DeserializeOwned>(client: &mut Client, request: &Request) -> Result<T, String> {
+    match client.call(request) {
+        Err(ApiError { code: ErrorCode::Duplicate { id }, .. }) => {
+            let existing: ItemView = call(client, &Request::Item { id })?;
+            Err(format!("this entry already exists as {}, change that one with `tessera edit {}`", named(id, &existing.entry.title), output::short(&id)))
+        }
+        result => result.map_err(describe),
+    }
+}
+
+fn named(id: Id, title: &str) -> String {
+    format!("\"{}\" ({})", output::fallback(title, "(untitled)"), output::short(&id))
 }
 
 fn prompt(text: &str) -> Result<Secret, String> {
@@ -383,7 +402,7 @@ fn unlocked_command(client: &mut Client, command: Command) -> Outcome {
         }
         Command::Restore { item } => {
             let entry = find_in(client, &item, true)?;
-            call::<()>(client, &Request::Restore { id: entry.id })?;
+            submit::<()>(client, &Request::Restore { id: entry.id })?;
             println!("Restored \"{}\"", entry.title);
             Ok(())
         }
@@ -408,6 +427,7 @@ fn unlocked_command(client: &mut Client, command: Command) -> Outcome {
             Ok(())
         }
         Command::History { item, reveal } => history(client, &item, reveal),
+        Command::Health => health(client),
         Command::Revert { item, version } => {
             let entry = find(client, &item)?;
             let versions: Vec<VersionView> = call(client, &Request::History { id: entry.id })?;
@@ -611,6 +631,7 @@ fn style_of(style: StyleArg, length: Option<usize>) -> Style {
         StyleArg::Letters => Style::Letters { length: length.unwrap_or(20) },
         StyleArg::Symbols => Style::Symbols { length: length.unwrap_or(24) },
         StyleArg::Pin => Style::Pin { length: length.unwrap_or(6) },
+        StyleArg::Words => Style::Words { count: length.unwrap_or(tessera_core::generator::DEFAULT_WORDS) },
     }
 }
 
@@ -681,7 +702,7 @@ fn add(client: &mut Client, args: AddArgs) -> Outcome {
     if wants_password && let Some(password) = new_password(client, args.generate, args.length, &args.title)? {
         inputs.push(input(field::PASSWORD, Some(password)));
     }
-    let created: Created = call(client, &Request::Create { kind, fields: inputs, group })?;
+    let created: Created = submit(client, &Request::Create { kind, fields: inputs, group })?;
     println!("Added \"{}\" ({})", args.title, output::short(&created.id));
     Ok(())
 }
@@ -710,8 +731,29 @@ fn edit(client: &mut Client, args: EditArgs) -> Outcome {
     }
     inputs.extend(extra_fields(&args.set, &args.secret, &args.from_file)?);
     inputs.extend(args.clear.iter().map(|name| input(&fields::name(name), None)));
-    call::<()>(client, &Request::Update { id: entry.id, fields: inputs })?;
+    submit::<()>(client, &Request::Update { id: entry.id, fields: inputs })?;
     println!("Updated \"{}\"", entry.title);
+    Ok(())
+}
+
+fn health(client: &mut Client) -> Outcome {
+    let health: HealthView = call(client, &Request::Health)?;
+    if health.reused.is_empty() && health.weak.is_empty() {
+        println!("No reused or weak passwords");
+        return Ok(());
+    }
+    if !health.reused.is_empty() {
+        println!("Reused passwords, each line shares one:");
+        for group in &health.reused {
+            println!("  {}", group.iter().map(|entry| named(entry.id, &entry.title)).collect::<Vec<_>>().join(", "));
+        }
+    }
+    if !health.weak.is_empty() {
+        println!("Weak passwords:");
+        for weak in &health.weak {
+            println!("  {}  strength {} of 4", named(weak.id, &weak.title), weak.score);
+        }
+    }
     Ok(())
 }
 

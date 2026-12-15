@@ -69,6 +69,9 @@
     <string name="item_trash_explanation">Запись будет храниться в корзине 30 дней, её можно восстановить в разделе Настройки → Корзина.</string>
     <string name="item_moved_to_trash">Перемещено в корзину: %1$s</string>
 
+    <string name="item_share_network">Поделиться сетью</string>
+    <string name="item_share_network_hint">Отсканируйте код камерой другого телефона, чтобы подключить его к сети</string>
+
     <string name="item_history">История (%1$d)</string>
     <string name="item_loading_history">Загрузка истории…</string>
     <string name="item_earlier_versions">Предыдущие версии</string>
@@ -124,16 +127,40 @@
     <string name="edit_discard_existing">Изменения в этой записи не сохранены.</string>
     <string name="edit_discard">Не сохранять</string>
     <string name="edit_keep_editing">Продолжить</string>
+    <string name="edit_duplicate_login">Запись с таким же названием и именем пользователя уже сохранена. Измените одно из них, чтобы оставить обе, или откройте сохранённую.</string>
+    <string name="edit_duplicate_other">Запись с таким же названием уже сохранена. Измените название, чтобы оставить обе, или откройте сохранённую.</string>
+    <string name="edit_open_existing">Открыть сохранённую</string>
 
     <string name="generator_title">Создать пароль</string>
     <string name="generator_strong">Надёжный</string>
     <string name="generator_letters">Буквы</string>
     <string name="generator_symbols">Символы</string>
     <string name="generator_pin">PIN-код</string>
-    <string name="generator_length">Длина %1$d</string>
+    <string name="generator_words">Слова</string>
     <string name="generator_strong_hint">Легко ввести, 20 символов, как надёжные пароли Apple</string>
-    <string name="generator_another">Ещё вариант</string>
+    <string name="generator_words_hint">Несколько случайных слов, их легко продиктовать и ввести</string>
+    <string name="generator_pin_hint">Только цифры, для кодов и замков</string>
+    <string name="generator_letters_hint">Буквы и цифры, без символов</string>
+    <string name="generator_symbols_hint">Буквы, цифры и символы, для сайтов, которые их требуют</string>
     <string name="generator_copy">Копировать</string>
     <string name="generator_copied">Скопировано</string>
     <string name="generator_use">Использовать этот пароль</string>
+    <plurals name="generator_characters">
+        <item quantity="one">%1$d символ</item>
+        <item quantity="few">%1$d символа</item>
+        <item quantity="many">%1$d символов</item>
+        <item quantity="other">%1$d символа</item>
+    </plurals>
+    <plurals name="generator_digits">
+        <item quantity="one">%1$d цифра</item>
+        <item quantity="few">%1$d цифры</item>
+        <item quantity="many">%1$d цифр</item>
+        <item quantity="other">%1$d цифры</item>
+    </plurals>
+    <plurals name="generator_words_count">
+        <item quantity="one">%1$d слово</item>
+        <item quantity="few">%1$d слова</item>
+        <item quantity="many">%1$d слов</item>
+        <item quantity="other">%1$d слова</item>
+    </plurals>
 </resources>

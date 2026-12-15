@@ -22,6 +22,7 @@ data class Form(
     val hidden: List<AutofillId> = emptyList(),
     val network: String? = null,
     val focused: AutofillId? = null,
+    val cards: List<CardField> = emptyList(),
 ) {
     val codeTargets: List<AutofillId> get() = codes.ifEmpty { if (usernames.isEmpty() && numeric) passwords else emptyList() }
 
@@ -29,15 +30,19 @@ data class Form(
 
     val stored: List<AutofillId> get() = if (changing) passwords - fresh.toSet() else passwords
 
-    val empty: Boolean get() = usernames.isEmpty() && passwords.isEmpty() && codes.isEmpty()
+    val empty: Boolean get() = usernames.isEmpty() && passwords.isEmpty() && codes.isEmpty() && cards.isEmpty()
 
-    val all: Array<AutofillId> get() = (usernames + passwords + codes).toTypedArray()
+    val all: Array<AutofillId> get() = (usernames + passwords + codes + cards.map { it.id }).toTypedArray()
+
+    val forCards: Boolean get() = cards.isNotEmpty() && (cards.any { it.id == focused } || usernames.isEmpty() && passwords.isEmpty() && codes.isEmpty())
 
     companion object {
         fun parse(structure: AssistStructure, focusedId: AutofillId? = null, manual: Boolean = false, quiet: Boolean = false): Form {
             val fields = mutableListOf<Pair<Role, AssistStructure.ViewNode>>()
             val hidden = mutableListOf<AssistStructure.ViewNode>()
             val buttons = mutableListOf<Pair<Int, AssistStructure.ViewNode>>()
+            val hintedCards = mutableListOf<Pair<CardPart, AssistStructure.ViewNode>>()
+            val wordedCards = mutableListOf<Pair<CardPart, AssistStructure.ViewNode>>()
             var domain: String? = null
             var focused: AssistStructure.ViewNode? = null
             var wifi = false
@@ -52,6 +57,11 @@ data class Form(
                     PAGE_TITLE -> if (visible) heading = node.contentDescription?.toString()?.trim()?.takeIf(String::isNotEmpty)
                 }
                 if (domain == null) node.webDomain?.takeIf { it.isNotBlank() }?.let { domain = it }
+                if (visible && node.autofillId != null && (node.autofillType == View.AUTOFILL_TYPE_TEXT || node.autofillType == View.AUTOFILL_TYPE_LIST)) {
+                    Cards.hinted(node.autofillHints.orEmpty().toList(), attributes(node)["autocomplete"].orEmpty())?.let { hintedCards += it to node }
+                        ?: Cards.worded(words(node))?.let { wordedCards += it to node }
+                    if (node.autofillType == View.AUTOFILL_TYPE_LIST && (node.autofillId == focusedId || (focused == null && node.isFocused))) focused = node
+                }
                 if (visible && node.autofillId != null && node.autofillType == View.AUTOFILL_TYPE_TEXT) {
                     fields += role(node) to node
                     if (node.autofillId == focusedId || (focused == null && node.isFocused)) focused = node
@@ -71,7 +81,9 @@ data class Form(
                 hidden.clear()
                 if (!quiet) Diagnostics.log("autofill", "a Wi-Fi password form, network name ${if (network.isEmpty()) "missing" else "found"}")
             }
-            if (!quiet) describe(structure.activityComponent?.flattenToShortString(), fields, hidden, domain, focused, manual)
+            val cards = if (Cards.isCardForm(hintedCards.map { it.first }, wordedCards.map { it.first })) hintedCards + wordedCards else emptyList()
+            fields.removeAll { field -> cards.any { it.second === field.second } }
+            if (!quiet) describe(structure.activityComponent?.flattenToShortString(), fields, hidden, cards, domain, focused, manual)
             if (manual) {
                 focused?.takeIf { node -> fields.any { it.second === node && it.first == Role.Other } }?.let { node ->
                     val guess = when {
@@ -112,6 +124,15 @@ data class Form(
                 hidden = if (usernames.isEmpty()) hidden.map { it.autofillId!! } else emptyList(),
                 network = network,
                 focused = focused?.autofillId,
+                cards = cards.map { (part, node) ->
+                    CardField(
+                        id = node.autofillId!!,
+                        part = part,
+                        layout = Cards.layout(part, maxLength(node), words(node)),
+                        joined = Cards.joined(part, maxLength(node)),
+                        options = node.autofillOptions?.map { it.toString() }.takeIf { node.autofillType == View.AUTOFILL_TYPE_LIST },
+                    )
+                },
             )
         }
 
@@ -160,6 +181,7 @@ data class Form(
             activity: String?,
             fields: List<Pair<Role, AssistStructure.ViewNode>>,
             hidden: List<AssistStructure.ViewNode>,
+            cards: List<Pair<CardPart, AssistStructure.ViewNode>>,
             domain: String?,
             focused: AssistStructure.ViewNode?,
             manual: Boolean,
@@ -171,7 +193,8 @@ data class Form(
                 "  field role=$role focused=${node === focused} id=${node.idEntry} class=${node.className} hints=${node.autofillHints?.joinToString()} " +
                     "inputType=0x${Integer.toHexString(node.inputType)} maxLength=${node.maxTextLength} hint=${node.hint} label=${node.contentDescription} filled=${node.autofillValue?.let { it.isText && it.textValue.isNotEmpty() } == true} html=$html"
             }
-            Diagnostics.log("autofill", "form activity=$activity domain=$domain manual=$manual fields=${fields.size} hiddenLogins=${hidden.size}\n$described")
+            val cardLines = cards.joinToString("") { (part, node) -> "\n  card part=$part focused=${node === focused} id=${node.idEntry} hints=${node.autofillHints?.joinToString()} list=${node.autofillType == View.AUTOFILL_TYPE_LIST}" }
+            Diagnostics.log("autofill", "form activity=$activity domain=$domain manual=$manual fields=${fields.size} cards=${cards.size} hiddenLogins=${hidden.size}\n$described$cardLines")
         }
 
         private fun maxLength(node: AssistStructure.ViewNode): Int =

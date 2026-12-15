@@ -20,6 +20,7 @@ import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.GeneratedPasswords
 import dev.panzer.tessera.data.Settings
 import dev.panzer.tessera.data.Vault
+import dev.panzer.tessera.ui.ListFilters
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -40,8 +41,10 @@ class TesseraApplication : Application() {
         private set
     lateinit var generated: GeneratedPasswords
         private set
+    val filters = ListFilters()
     var expectingReturn = false
     private var leftAt = 0L
+    internal var clock: () -> Long = SystemClock::elapsedRealtime
 
     private val handler = Handler(Looper.getMainLooper())
     private val lockLater = Runnable { vault.lock() }
@@ -64,6 +67,7 @@ class TesseraApplication : Application() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 foreground = true
+                filters.shown(clock(), autoLockMillis)
                 lockWhenIdle()
                 if (vault.isPaired()) {
                     val host = Addresses.wifi(this@TesseraApplication)
@@ -73,6 +77,7 @@ class TesseraApplication : Application() {
 
             override fun onStop(owner: LifecycleOwner) {
                 foreground = false
+                filters.hidden(clock())
                 lockWhenIdle()
                 scope.launch { runCatching { vault.stopServing() } }
             }

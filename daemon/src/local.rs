@@ -12,8 +12,8 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use serde_json::Value;
 use tessera_api::{
-    ApiError, Code, Created, DeviceView, ErrorCode, Exported, FieldInput, File, Generated, GeneratedView, GroupView, ImportReport,
-    InviteView, Request, Response, Revealed, Secret, SmsCode, Status, Style, read_line,
+    ApiError, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, FieldInput, File, Generated, GeneratedView, GroupView,
+    HealthView, ImportReport, InviteView, Request, Response, Revealed, Secret, SmsCode, Status, Style, WeakView, read_line,
 };
 use tessera_core::clock::now_millis;
 use tessera_core::crypto::KdfParams;
@@ -271,6 +271,17 @@ impl Session {
                 ok(File { name, data: Zeroizing::new(STANDARD.encode(&*data)) })
             }
             Request::History { id } => ok(views::history(entry_of(vault, id)?)),
+            Request::Health => {
+                let health = vault.health()?;
+                ok(HealthView {
+                    reused: health
+                        .reused
+                        .into_iter()
+                        .map(|group| group.into_iter().map(|entry| EntryRef { id: entry.id, title: entry.title }).collect())
+                        .collect(),
+                    weak: health.weak.into_iter().map(|entry| WeakView { id: entry.id, title: entry.title, score: entry.score }).collect(),
+                })
+            }
             Request::Revert { id, version } => {
                 vault.restore_version(id, version)?;
                 done()
@@ -575,6 +586,7 @@ fn generate(style: Style) -> Result<Secret, ApiError> {
         Style::Letters { length } => GeneratorStyle::Letters { length },
         Style::Symbols { length } => GeneratorStyle::Symbols { length },
         Style::Pin { length } => GeneratorStyle::Pin { length },
+        Style::Words { count } => GeneratorStyle::Words { count },
     };
     Ok(generator::generate(style)?)
 }

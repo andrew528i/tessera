@@ -1,17 +1,13 @@
 package dev.panzer.tessera.ui.screens
 
-import android.graphics.Bitmap
 import android.net.InetAddresses
 import android.text.format.DateUtils
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -42,9 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -55,10 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
-import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Addresses
@@ -68,6 +57,7 @@ import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
+import dev.panzer.tessera.ui.components.QrCode
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.TesseraTextField
@@ -309,10 +299,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 if (current != null) Text(stringResource(R.string.devices_invite_expired), color = Palette.warning, style = MaterialTheme.typography.bodyMedium)
                 PrimaryButton(text = if (current == null) stringResource(R.string.devices_show_code) else stringResource(R.string.devices_show_new_code), onClick = { create() }, busy = busy, tag = "showInvite")
             } else {
-                val bitmap = remember(current.link) { qr(current.link) }
-                Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(18.dp)) {
-                    Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.devices_pairing_code), filterQuality = FilterQuality.None, modifier = Modifier.fillMaxSize().testTag("inviteCode"))
-                }
+                QrCode(current.link, stringResource(R.string.devices_pairing_code), tag = "inviteCode")
                 Text(
                     stringResource(R.string.devices_invite_scan),
                     style = MaterialTheme.typography.bodyMedium,
@@ -336,15 +323,4 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
             }
         }
     }
-}
-
-private fun qr(text: String): Bitmap {
-    val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 0))
-    val bitmap = Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
-    for (x in 0 until matrix.width) {
-        for (y in 0 until matrix.height) {
-            bitmap.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
-        }
-    }
-    return bitmap
 }

@@ -193,6 +193,23 @@ fun PrimaryButton(
 }
 
 @Composable
+fun OutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "") {
+    val shape = MaterialTheme.shapes.small
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(shape)
+            .border(1.dp, color, shape)
+            .clickable(onClick = onClick)
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = color)
+    }
+}
+
+@Composable
 fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "") {
     Box(
         modifier = modifier

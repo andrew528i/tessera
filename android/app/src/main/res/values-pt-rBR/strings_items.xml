@@ -69,6 +69,9 @@
     <string name="item_trash_explanation">Ele fica na lixeira por 30 dias e pode ser restaurado em Configurações → Lixeira.</string>
     <string name="item_moved_to_trash">%1$s foi para a lixeira</string>
 
+    <string name="item_share_network">Compartilhar rede</string>
+    <string name="item_share_network_hint">Escaneie com a câmera de outro celular para conectá-lo à rede</string>
+
     <string name="item_history">Histórico (%1$d)</string>
     <string name="item_loading_history">Carregando histórico…</string>
     <string name="item_earlier_versions">Versões anteriores</string>
@@ -124,16 +127,37 @@
     <string name="edit_discard_existing">Suas edições neste item não foram salvas.</string>
     <string name="edit_discard">Descartar</string>
     <string name="edit_keep_editing">Continuar editando</string>
+    <string name="edit_duplicate_login">Já existe um item salvo com o mesmo título e nome de usuário. Altere um deles para manter os dois ou abra o item salvo.</string>
+    <string name="edit_duplicate_other">Já existe um item salvo com o mesmo título. Altere o título para manter os dois ou abra o item salvo.</string>
+    <string name="edit_open_existing">Abrir o salvo</string>
 
     <string name="generator_title">Gerar uma senha</string>
     <string name="generator_strong">Forte</string>
     <string name="generator_letters">Letras</string>
     <string name="generator_symbols">Símbolos</string>
     <string name="generator_pin">PIN</string>
-    <string name="generator_length">Tamanho %1$d</string>
+    <string name="generator_words">Palavras</string>
     <string name="generator_strong_hint">Fácil de digitar, 20 caracteres, como as senhas fortes da Apple</string>
-    <string name="generator_another">Outra</string>
+    <string name="generator_words_hint">Algumas palavras aleatórias, fáceis de ler em voz alta e digitar</string>
+    <string name="generator_pin_hint">Só números, para códigos e cadeados</string>
+    <string name="generator_letters_hint">Letras e números, sem símbolos</string>
+    <string name="generator_symbols_hint">Letras, números e símbolos, para sites que pedem</string>
     <string name="generator_copy">Copiar</string>
     <string name="generator_copied">Copiada</string>
     <string name="generator_use">Usar esta senha</string>
+    <plurals name="generator_characters">
+        <item quantity="one">%1$d caractere</item>
+        <item quantity="many">%1$d caracteres</item>
+        <item quantity="other">%1$d caracteres</item>
+    </plurals>
+    <plurals name="generator_digits">
+        <item quantity="one">%1$d dígito</item>
+        <item quantity="many">%1$d dígitos</item>
+        <item quantity="other">%1$d dígitos</item>
+    </plurals>
+    <plurals name="generator_words_count">
+        <item quantity="one">%1$d palavra</item>
+        <item quantity="many">%1$d palavras</item>
+        <item quantity="other">%1$d palavras</item>
+    </plurals>
 </resources>

@@ -69,6 +69,9 @@
     <string name="item_trash_explanation">L\'élément reste 30 jours dans la corbeille et peut être restauré depuis Paramètres → Corbeille.</string>
     <string name="item_moved_to_trash">%1$s mis à la corbeille</string>
 
+    <string name="item_share_network">Partager le réseau</string>
+    <string name="item_share_network_hint">Scannez-le avec l\'appareil photo d\'un autre téléphone pour rejoindre le réseau</string>
+
     <string name="item_history">Historique (%1$d)</string>
     <string name="item_loading_history">Chargement de l\'historique…</string>
     <string name="item_earlier_versions">Versions précédentes</string>
@@ -124,16 +127,37 @@
     <string name="edit_discard_existing">Vos modifications de cet élément n\'ont pas été enregistrées.</string>
     <string name="edit_discard">Supprimer</string>
     <string name="edit_keep_editing">Continuer</string>
+    <string name="edit_duplicate_login">Un élément avec le même titre et le même nom d\'utilisateur est déjà enregistré. Modifiez l\'un des deux pour garder les deux, ou ouvrez plutôt celui enregistré.</string>
+    <string name="edit_duplicate_other">Un élément avec le même titre est déjà enregistré. Modifiez le titre pour garder les deux, ou ouvrez plutôt celui enregistré.</string>
+    <string name="edit_open_existing">Ouvrir l\'existant</string>
 
     <string name="generator_title">Générer un mot de passe</string>
     <string name="generator_strong">Fort</string>
     <string name="generator_letters">Lettres</string>
     <string name="generator_symbols">Symboles</string>
     <string name="generator_pin">PIN</string>
-    <string name="generator_length">Longueur %1$d</string>
+    <string name="generator_words">Mots</string>
     <string name="generator_strong_hint">Facile à saisir, 20 caractères, comme les mots de passe forts d\'Apple</string>
-    <string name="generator_another">Un autre</string>
+    <string name="generator_words_hint">Quelques mots au hasard, faciles à lire à voix haute et à saisir</string>
+    <string name="generator_pin_hint">Chiffres uniquement, pour les codes et les cadenas</string>
+    <string name="generator_letters_hint">Lettres et chiffres, sans symboles</string>
+    <string name="generator_symbols_hint">Lettres, chiffres et symboles, pour les sites qui les exigent</string>
     <string name="generator_copy">Copier</string>
     <string name="generator_copied">Copié</string>
     <string name="generator_use">Utiliser ce mot de passe</string>
+    <plurals name="generator_characters">
+        <item quantity="one">%1$d caractère</item>
+        <item quantity="many">%1$d caractères</item>
+        <item quantity="other">%1$d caractères</item>
+    </plurals>
+    <plurals name="generator_digits">
+        <item quantity="one">%1$d chiffre</item>
+        <item quantity="many">%1$d chiffres</item>
+        <item quantity="other">%1$d chiffres</item>
+    </plurals>
+    <plurals name="generator_words_count">
+        <item quantity="one">%1$d mot</item>
+        <item quantity="many">%1$d mots</item>
+        <item quantity="other">%1$d mots</item>
+    </plurals>
 </resources>

@@ -65,6 +65,16 @@
     <string name="settings_website_icons_subtitle">Scaricate direttamente da ogni sito, mai tramite terzi, e conservate sul telefono</string>
 
     <string name="settings_organize_section">Organizza</string>
+    <string name="settings_passwords_section">Password</string>
+    <string name="settings_health">Controllo password</string>
+    <string name="settings_health_subtitle">Trova le password riutilizzate e deboli</string>
+    <string name="settings_generator">Generatore di password</string>
+    <string name="settings_generator_choice">%1$s · %2$s</string>
+    <string name="health_reused">Password riutilizzate</string>
+    <string name="health_reused_hint">Questi elementi condividono una password. Se un sito la diffonde, anche gli altri sono esposti. Dai a ciascuno la sua.</string>
+    <string name="health_weak">Password deboli</string>
+    <string name="health_weak_hint">Sono facili da indovinare. Sostituiscile con password generate.</string>
+    <string name="health_fine">Nessuna password riutilizzata o debole. Tutto a posto.</string>
     <string name="settings_groups">Gruppi</string>
     <plurals name="settings_groups_count">
         <item quantity="one">%1$d gruppo</item>
@@ -108,11 +118,17 @@
     <string name="settings_group_created">Creato: %1$s</string>
     <string name="settings_group_renamed">Rinominato in %1$s</string>
     <string name="settings_new_group">Nuovo gruppo</string>
-    <string name="settings_rename_group">Rinomina gruppo</string>
     <string name="settings_group_name">Nome</string>
     <string name="settings_delete_group">Eliminare %1$s?</string>
-    <string name="settings_delete_group_text">I suoi elementi restano, senza gruppo.</string>
     <string name="settings_group_deleted">%1$s eliminato. I suoi elementi ora sono in Generale.</string>
+    <string name="settings_group_removed">%1$s eliminato</string>
+    <string name="settings_edit_group">Modifica gruppo</string>
+    <string name="settings_delete_group_button">Elimina gruppo</string>
+    <plurals name="settings_delete_group_moves">
+        <item quantity="one">Il suo %1$d elemento passerà in Generale.</item>
+        <item quantity="many">I suoi %1$d elementi passeranno in Generale.</item>
+        <item quantity="other">I suoi %1$d elementi passeranno in Generale.</item>
+    </plurals>
 
     <string name="settings_trash_is_empty">Il cestino è vuoto</string>
     <string name="settings_empty_trash">Svuota cestino</string>

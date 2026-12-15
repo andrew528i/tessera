@@ -13,7 +13,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,8 +46,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -108,6 +105,7 @@ import dev.panzer.tessera.ui.TOTP
 import dev.panzer.tessera.ui.URLS
 import dev.panzer.tessera.ui.USERNAME
 import dev.panzer.tessera.ui.components.IconAction
+import dev.panzer.tessera.ui.components.OutlinedButton
 import dev.panzer.tessera.ui.components.Pill
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
@@ -124,13 +122,12 @@ import dev.panzer.tessera.ui.theme.Palette
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
-import uniffi.tessera.Style
 import uniffi.tessera.Tag
+import uniffi.tessera.TesseraException
 
 private data class CustomField(val name: String, val value: String, val protected: Boolean)
 
@@ -141,7 +138,10 @@ fun EditScreen(
     newKind: Kind,
     onDone: (String) -> Unit,
     onCancel: () -> Unit,
+    onTrashed: () -> Unit,
     onMessage: (String) -> Unit,
+    onUndoable: (String, suspend () -> Unit) -> Unit,
+    onOpen: (String) -> Unit,
     generatedId: String? = null,
     newGroupId: String? = null,
 ) {
@@ -171,6 +171,8 @@ fun EditScreen(
     var newGroup by remember { mutableStateOf<String?>(null) }
     var newField by remember { mutableStateOf(false) }
     var discarding by remember { mutableStateOf(false) }
+    var confirmTrash by remember { mutableStateOf(false) }
+    var duplicate by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var tags by remember { mutableStateOf(emptyList<Tag>()) }
     val titleFocus = remember { FocusRequester() }
@@ -280,7 +282,7 @@ fun EditScreen(
             }.onSuccess { saved ->
                 if (generatedId != null) runCatching { app.vault.forgetGenerated(generatedId) }
                 onDone(saved)
-            }.onFailure { onMessage(describe(context, it)) }
+            }.onFailure { if (it is TesseraException.Duplicate) duplicate = it.id else onMessage(describe(context, it)) }
             busy = false
         }
     }
@@ -385,6 +387,55 @@ fun EditScreen(
                     item { Pill(stringResource(R.string.edit_new_group_pill), false, { newGroup = "" }, tag = "pick:new") }
                 }
             }
+            if (id != null) {
+                OutlinedButton(stringResource(R.string.item_move_to_trash), onClick = { confirmTrash = true }, modifier = Modifier.padding(top = 8.dp), color = Palette.danger, tag = "trash")
+            }
+        }
+    }
+
+    if (confirmTrash && id != null) {
+        Ungated {
+            AlertDialog(
+                onDismissRequest = { confirmTrash = false },
+                modifier = Modifier.veiled(),
+                containerColor = Palette.surface,
+                title = { Text(stringResource(R.string.item_move_to_trash_question)) },
+                text = { Text(stringResource(R.string.item_trash_explanation)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmTrash = false
+                        scope.launch(Dispatchers.Main.immediate) {
+                            val trashed = baseline[TITLE].orEmpty()
+                            runCatching { vault.trash(id) }
+                                .onSuccess {
+                                    onTrashed()
+                                    onUndoable(resources.getString(R.string.item_moved_to_trash, trashed)) { vault.restore(id) }
+                                }
+                                .onFailure { onMessage(describe(context, it)) }
+                        }
+                    }, modifier = Modifier.testTag("confirmTrash")) { Text(stringResource(R.string.item_move_to_trash), color = Palette.danger) }
+                },
+                dismissButton = { TextButton(onClick = { confirmTrash = false }) { Text(stringResource(R.string.entry_cancel)) } },
+            )
+        }
+    }
+
+    duplicate?.let { existing ->
+        Ungated {
+            AlertDialog(
+                onDismissRequest = { duplicate = null },
+                modifier = Modifier.veiled(),
+                containerColor = Palette.surface,
+                title = { Text(stringResource(R.string.error_duplicate)) },
+                text = { Text(stringResource(if (kind == Kind.LOGIN) R.string.edit_duplicate_login else R.string.edit_duplicate_other), color = Palette.muted) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        duplicate = null
+                        onOpen(existing)
+                    }, modifier = Modifier.testTag("openExisting")) { Text(stringResource(R.string.edit_open_existing)) }
+                },
+                dismissButton = { TextButton(onClick = { duplicate = null }, modifier = Modifier.testTag("keepEditing")) { Text(stringResource(R.string.edit_keep_editing)) } },
+            )
         }
     }
 
@@ -558,37 +609,14 @@ fun EditScreen(
 @Composable
 fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val app = TesseraApplication.of(context)
-    val vault = app.vault
-    val scope = rememberCoroutineScope()
-    var style by remember { mutableStateOf<Style?>(null) }
-    var length by remember { mutableStateOf(20f) }
+    val vault = TesseraApplication.of(context).vault
     var password by remember { mutableStateOf("") }
-    var nonce by remember { mutableStateOf(0) }
-    val lengths = remember { mutableStateMapOf<Style, Float>() }
+    var nonce by remember { mutableIntStateOf(0) }
     var copied by remember { mutableStateOf(false) }
     val view = LocalView.current
-    LaunchedEffect(Unit) {
-        val saved = app.settings.values.first()
-        val chosen = Style.entries.firstOrNull { it.name == saved.generatorStyle } ?: Style.STRONG
-        length = saved.generatorLength.takeIf { it > 0 }?.toFloat() ?: if (chosen == Style.PIN) 6f else 20f
-        lengths[chosen] = length
-        style = chosen
-    }
-    val current = style ?: return
-    val range = when (current) {
-        Style.PIN -> 4f..12f
-        else -> 8f..64f
-    }
-    LaunchedEffect(current, length.toInt(), nonce) {
+    LaunchedEffect(nonce) {
         copied = false
-        password = runCatching { vault.generate(current, length.toInt().coerceIn(range.start.toInt(), range.endInclusive.toInt())) }.getOrDefault("")
-    }
-    fun choose(option: Style, size: Float) {
-        style = option
-        length = size
-        lengths[option] = size
-        scope.launch { app.settings.setGenerator(option.name, size.toInt()) }
+        password = runCatching { vault.generate() }.getOrDefault("")
     }
     Ungated {
         ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.veiled(), containerColor = Palette.surface) {
@@ -607,30 +635,8 @@ fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
                         .padding(18.dp)
                         .testTag("generated"),
                 )
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        Triple(Style.STRONG, "Strong", R.string.generator_strong),
-                        Triple(Style.LETTERS, "Letters", R.string.generator_letters),
-                        Triple(Style.SYMBOLS, "Symbols", R.string.generator_symbols),
-                        Triple(Style.PIN, "PIN", R.string.generator_pin),
-                    ).forEach { (option, name, text) ->
-                        Pill(stringResource(text), current == option, { choose(option, lengths[option] ?: if (option == Style.PIN) 6f else 20f) }, tag = "style:$name")
-                    }
-                }
-                if (current != Style.STRONG) {
-                    Text(stringResource(R.string.generator_length, length.toInt()), color = Palette.muted, style = MaterialTheme.typography.labelMedium)
-                    Slider(
-                        value = length.coerceIn(range),
-                        onValueChange = { length = it },
-                        onValueChangeFinished = { choose(current, length) },
-                        valueRange = range,
-                        colors = SliderDefaults.colors(thumbColor = Palette.accent, activeTrackColor = Palette.accent, inactiveTrackColor = Palette.outline),
-                    )
-                } else {
-                    Text(stringResource(R.string.generator_strong_hint), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
-                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    QuietButton(stringResource(R.string.generator_another), onClick = { nonce++ }, tag = "regenerate")
+                    QuietButton(stringResource(R.string.edit_generate), onClick = { nonce++ }, tag = "regenerate")
                     Spacer(Modifier.weight(1f))
                     QuietButton(if (copied) stringResource(R.string.generator_copied) else stringResource(R.string.generator_copy), onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)

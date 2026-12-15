@@ -67,6 +67,16 @@
     <string name="settings_website_icons_subtitle">Загружаются напрямую с каждого сайта, без посредников, и хранятся на телефоне</string>
 
     <string name="settings_organize_section">Управление</string>
+    <string name="settings_passwords_section">Пароли</string>
+    <string name="settings_health">Проверка паролей</string>
+    <string name="settings_health_subtitle">Найти повторяющиеся и слабые пароли</string>
+    <string name="settings_generator">Генератор паролей</string>
+    <string name="settings_generator_choice">%1$s · %2$s</string>
+    <string name="health_reused">Повторяющиеся пароли</string>
+    <string name="health_reused_hint">У этих записей общий пароль. Если он утечёт с одного сайта, под угрозой окажутся и остальные. Задайте каждой свой.</string>
+    <string name="health_weak">Слабые пароли</string>
+    <string name="health_weak_hint">Их легко подобрать. Замените их сгенерированными.</string>
+    <string name="health_fine">Повторяющихся и слабых паролей нет. Всё в порядке.</string>
     <string name="settings_groups">Группы</string>
     <plurals name="settings_groups_count">
         <item quantity="one">%1$d группа</item>
@@ -114,11 +124,18 @@
     <string name="settings_group_created">Группа «%1$s» создана</string>
     <string name="settings_group_renamed">Новое название: %1$s</string>
     <string name="settings_new_group">Новая группа</string>
-    <string name="settings_rename_group">Переименовать группу</string>
     <string name="settings_group_name">Название</string>
     <string name="settings_delete_group">Удалить группу «%1$s»?</string>
-    <string name="settings_delete_group_text">Её записи останутся, но без группы.</string>
     <string name="settings_group_deleted">Группа «%1$s» удалена. Её записи теперь в «Общих».</string>
+    <string name="settings_group_removed">Группа «%1$s» удалена</string>
+    <string name="settings_edit_group">Изменить группу</string>
+    <string name="settings_delete_group_button">Удалить группу</string>
+    <plurals name="settings_delete_group_moves">
+        <item quantity="one">Её %1$d запись перейдёт в «Общие».</item>
+        <item quantity="few">Её %1$d записи перейдут в «Общие».</item>
+        <item quantity="many">Её %1$d записей перейдут в «Общие».</item>
+        <item quantity="other">Её %1$d записи перейдут в «Общие».</item>
+    </plurals>
 
     <string name="settings_trash_is_empty">Корзина пуста</string>
     <string name="settings_empty_trash">Очистить корзину</string>

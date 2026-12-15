@@ -1,0 +1,129 @@
+package dev.panzer.tessera
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import dev.panzer.tessera.data.Stage
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import uniffi.tessera.FieldValue
+import uniffi.tessera.Kind
+
+@RunWith(AndroidJUnit4::class)
+class CardAutofillTest {
+    @get:Rule
+    val clean = LeavesNoEntries()
+
+    private val arguments = InstrumentationRegistry.getArguments()
+    private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TesseraApplication
+
+    private fun shell(command: String) = device.executeShellCommand(command)
+
+    private fun form(fields: String) {
+        device.wait(Until.findObject(By.text("No thanks")), 1_500)?.click()
+        shell("am start -W -f 0x10008000 -n ${InstrumentationRegistry.getInstrumentation().context.packageName}/dev.panzer.tessera.LoginFormActivity --es fields $fields")
+        device.wait(Until.findObject(By.textStartsWith("filled:")), 10_000)
+            ?: error("the form did not open, ${device.currentPackageName} shows: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+    }
+
+    private fun field(hint: String): UiObject2 =
+        device.wait(Until.findObject(By.hint(hint)), 15_000)
+            ?: error("no \"$hint\" field, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+
+    private fun pick(text: String): UiObject2 =
+        device.wait(Until.findObject(By.text(text)), 15_000)
+            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+
+    private fun filled(expected: String) {
+        device.wait(Until.findObject(By.text("filled: $expected")), 10_000) ?: error("the form does not show $expected")
+    }
+
+    private fun sheetField(): UiObject2 =
+        device.wait(Until.findObject(By.clazz("android.widget.EditText").pkg(app.packageName)), 15_000) ?: error("no field in the Tessera sheet")
+
+    private fun leave() {
+        device.pressBack()
+        device.pressBack()
+    }
+
+    @Test
+    fun cardsFillPaymentFormsAndNeverMixWithLogins() {
+        val password = arguments.getString("password")
+        val link = arguments.getString("link2")
+        assumeTrue("needs a test hub, run make check", password != null && link != null)
+        if (app.vault.stage.value == Stage.Unpaired) runBlocking { app.vault.pair(link!!, "autofill test") }
+        val target = InstrumentationRegistry.getInstrumentation().context.packageName
+        shell("settings put secure autofill_service ${app.packageName}/dev.panzer.tessera.autofill.TesseraAutofillService")
+        val keyboard = shell("settings get secure default_input_method").trim()
+        val plain = "$target/dev.panzer.tessera.PlainKeyboard"
+        shell("ime enable $plain")
+        shell("ime set $plain")
+        try {
+            runBlocking {
+                if (app.vault.stage.value != Stage.Unlocked) {
+                    app.vault.unlock(password!!)
+                    app.vault.enter()
+                }
+                app.vault.create(
+                    Kind.CARD,
+                    listOf(
+                        FieldValue("title", "Travel card", false),
+                        FieldValue("card.holder", "Jane Doe", false),
+                        FieldValue("card.number", "4111 1111 1111 1111", true),
+                        FieldValue("card.expiry", "08/29", false),
+                        FieldValue("card.cvv", "123", true),
+                    ),
+                    null,
+                )
+                app.vault.create(
+                    Kind.LOGIN,
+                    listOf(
+                        FieldValue("title", "Shop login", false),
+                        FieldValue("username", "buyer", false),
+                        FieldValue("password", "shop-pass-3", true),
+                        FieldValue("urls", "androidapp://$target", false),
+                    ),
+                    null,
+                )
+            }
+
+            form("cardhints")
+            field("Card number").click()
+            pick("•••• •••• •••• 1111")
+            assertTrue("no login is offered on a card form", !device.hasObject(By.text("Shop login")) && !device.hasObject(By.text("Pick another login")))
+            pick("Travel card").click()
+            filled("/// card=4111111111111111/Jane Doe/08/29///123")
+            leave()
+
+            form("username,password")
+            field("Username").click()
+            pick("Shop login")
+            assertTrue("no card is offered on a login form", !device.hasObject(By.text("Travel card")))
+            leave()
+
+            app.vault.lock()
+            form("cardwords")
+            field("Card number").click()
+            pick("•••• •••• •••• 1111")
+            pick("Travel card").click()
+            pick("Master password")
+            sheetField().click()
+            shell("input text ${password!!.replace(" ", "%s")}")
+            pick("Unlock").click()
+            filled("/// card=4111111111111111///08/29/123")
+            leave()
+        } finally {
+            shell("settings delete secure autofill_service")
+            shell("ime set $keyboard")
+            shell("ime disable $plain")
+        }
+    }
+}

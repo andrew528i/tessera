@@ -45,6 +45,9 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="tessera" android:host="pair" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <activity
@@ -77,6 +80,15 @@
             android:exported="false"
             android:taskAffinity=""
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".quick.GenerateActivity"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Tessera.Sheet"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity="" />
 
         <service
             android:name=".quick.QuickTile"

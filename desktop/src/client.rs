@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use tessera_api::{
     Code, Created, Entry, ErrorCode, FieldInput, Generated, GeneratedView, GroupView, ItemView, Request, Response, Revealed, Secret, SmsCode, Style,
 };
+use tessera_core::format::{masked_value, shown_value};
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
@@ -492,6 +493,9 @@ impl Client {
                 self.close(session);
                 Err(Failure::Locked(if error.message.is_empty() { "Unlock the vault".into() } else { error.message }))
             }
+            Response::Error(error) if matches!(error.code, ErrorCode::Duplicate { .. }) => {
+                Err(Failure::from("This entry already exists. Open it from the list to change it."))
+            }
             Response::Error(error) => Err(Failure::Message(if error.message.is_empty() { "Tessera request failed".into() } else { error.message })),
         }
     }
@@ -566,29 +570,6 @@ pub fn normalize_urls(text: &str) -> String {
         }
     }
     websites.join("\n")
-}
-
-pub fn shown_value(name: &str, value: &str) -> String {
-    let digits: String = value.chars().filter(char::is_ascii_digit).collect();
-    let plain = digits.len() == value.chars().filter(|character| !character.is_whitespace()).count();
-    match name {
-        "card.number" if plain && (12..=19).contains(&digits.len()) => grouped(&digits),
-        "card.expiry" if plain && (digits.len() == 4 || digits.len() == 6) => format!("{}/{}", &digits[..2], &digits[2..]),
-        _ => value.to_owned(),
-    }
-}
-
-pub fn masked_value(name: &str, value: &str) -> String {
-    let digits: String = value.chars().filter(char::is_ascii_digit).collect();
-    match name {
-        "card.number" if digits.len() > 4 => grouped(&("•".repeat(digits.len() - 4) + &digits[digits.len() - 4..])),
-        "card.cvv" | "card.pin" => "•".repeat(value.chars().count().clamp(3, 8)),
-        _ => "••••••••••".to_owned(),
-    }
-}
-
-fn grouped(text: &str) -> String {
-    text.chars().collect::<Vec<_>>().chunks(4).map(|group| group.iter().collect::<String>()).collect::<Vec<_>>().join(" ")
 }
 
 pub fn size_text(size: u64) -> String {
@@ -889,6 +870,9 @@ mod tests {
         assert!(vault.entries().is_empty());
         vault.save("Without password", "login", "", "", "", json!({})).unwrap();
         assert_eq!(vault.entries()[0]["hasPassword"], false);
+        let duplicate = vault.save("without password ", "login", "", "", "", json!({ "password": "other" })).unwrap_err();
+        assert!(duplicate.message().contains("already exists"), "{duplicate}");
+        assert_eq!(vault.entries().len(), 1);
     }
 
     #[test]

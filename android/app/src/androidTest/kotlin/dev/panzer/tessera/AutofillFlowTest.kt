@@ -2,6 +2,8 @@ package dev.panzer.tessera
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.ClipboardManager
+import android.content.Intent
 import android.service.notification.StatusBarNotification
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -13,6 +15,7 @@ import dev.panzer.tessera.data.CodeNotifications
 import dev.panzer.tessera.data.SmsCode
 import dev.panzer.tessera.data.SmsReceiver
 import dev.panzer.tessera.data.Stage
+import dev.panzer.tessera.quick.QuickActivity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -76,6 +79,16 @@ class AutofillFlowTest {
             Thread.sleep(200)
         }
     }
+
+    private fun clipboard(): String? {
+        var text: String? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            text = app.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
+        }
+        return text
+    }
+
+    private fun clearClipboard() = InstrumentationRegistry.getInstrumentation().runOnMainSync { app.getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
 
     private fun dismiss() {
         if (device.wait(Until.hasObject(By.text("Pick another login")), 2_000)) device.pressBack()
@@ -261,8 +274,12 @@ class AutofillFlowTest {
             form("username,password")
             field("Username").click()
             pick("Pick another login").click()
+            clearClipboard()
             holdAndSlide(pick("Team chat").visibleCenter) { pick("Password").visibleCenter }
             filled("chat-pass-9///")
+            app.startActivity(Intent(app, QuickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            waitFor("the one-time code is on the clipboard after its password was filled") { clipboard()?.matches(Regex("""\d{6}""")) == true }
+            device.pressBack()
             leave()
 
             form("username,password")

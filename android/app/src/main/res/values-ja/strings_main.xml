@@ -39,13 +39,17 @@
 
     <string name="vault_lock">ロック</string>
     <string name="vault_settings">設定</string>
-    <string name="vault_empty">まだ何もありません。+ をタップして最初のパスワードを追加しましょう。</string>
+    <string name="vault_empty_title">まだパスワードがありません</string>
+    <string name="vault_empty_hint">最初のログインを追加しましょう。いつもどおりアプリやサイトにログインすれば、Tessera が保存を提案します。</string>
+    <string name="vault_empty_add">ログインを追加</string>
     <string name="vault_no_matches">「%1$s」に一致する項目はありません</string>
     <string name="vault_nothing_tagged">「%1$s」の項目はありません</string>
     <string name="vault_empty_group">%1$s にはまだ何もありません。+ をタップして追加しましょう。</string>
     <string name="vault_empty_general">「一般」にはまだ何もありません</string>
     <string name="vault_add">追加</string>
     <string name="vault_new">新規作成</string>
+    <string name="vault_new_entry">新しい項目</string>
+    <string name="vault_new_entry_here">ここに新しい項目</string>
     <string name="vault_search">検索</string>
     <string name="vault_clear_search">検索をクリア</string>
     <string name="vault_open">開く</string>

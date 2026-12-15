@@ -43,6 +43,7 @@ pub enum Request {
     History { id: Id },
     Revert { id: Id, version: Stamp },
     Generate { style: Style },
+    Health,
     ChangePassword { current: Secret, new: Secret },
     Sync,
     Devices,
@@ -65,6 +66,7 @@ pub enum Style {
     Letters { length: usize },
     Symbols { length: usize },
     Pin { length: usize },
+    Words { count: usize },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -137,6 +139,25 @@ pub struct GroupView {
     pub id: Id,
     pub name: String,
     pub count: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntryRef {
+    pub id: Id,
+    pub title: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WeakView {
+    pub id: Id,
+    pub title: String,
+    pub score: u8,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HealthView {
+    pub reused: Vec<Vec<EntryRef>>,
+    pub weak: Vec<WeakView>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -241,6 +262,7 @@ pub enum ErrorCode {
     NoVault,
     Rekeyed,
     NotFound,
+    Duplicate { id: Id },
     Invalid,
     Network,
     Corrupt,
@@ -267,6 +289,7 @@ impl From<tessera_core::Error> for ApiError {
             Error::WrongPassword => ErrorCode::WrongPassword,
             Error::Rekeyed => ErrorCode::Rekeyed,
             Error::NotFound => ErrorCode::NotFound,
+            Error::Duplicate { id } => ErrorCode::Duplicate { id: *id },
             Error::Invalid(_) => ErrorCode::Invalid,
             Error::Network(_) => ErrorCode::Network,
             Error::Corrupt => ErrorCode::Corrupt,
@@ -341,6 +364,8 @@ mod tests {
         assert!(matches!(parsed, Request::Unlock { password } if password.as_str() == "pw"));
         let style: Request = serde_json::from_str(r#"{"op":"generate","style":{"kind":"letters","length":12}}"#).unwrap();
         assert!(matches!(style, Request::Generate { style: Style::Letters { length: 12 } }));
+        let words: Request = serde_json::from_str(r#"{"op":"generate","style":{"kind":"words","count":6}}"#).unwrap();
+        assert!(matches!(words, Request::Generate { style: Style::Words { count: 6 } }));
     }
 
     #[test]
@@ -349,6 +374,10 @@ mod tests {
         assert!(ok.starts_with(r#"{"ok":"#));
         let error = serde_json::to_string(&Response::Error(ApiError::new(ErrorCode::Locked, "locked"))).unwrap();
         assert_eq!(error, r#"{"error":{"code":"locked","message":"locked"}}"#);
+        let duplicate = ApiError::from(tessera_core::Error::Duplicate { id: Id([3; 16]) });
+        let json = serde_json::to_value(&duplicate).unwrap();
+        assert_eq!(json["code"]["duplicate"]["id"], Id([3; 16]).to_string());
+        assert_eq!(serde_json::from_value::<ApiError>(json).unwrap(), duplicate);
     }
 
     #[test]

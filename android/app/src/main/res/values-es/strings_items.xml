@@ -69,6 +69,9 @@
     <string name="item_trash_explanation">Se queda en la papelera 30 días y puedes restaurarlo desde Ajustes → Papelera.</string>
     <string name="item_moved_to_trash">%1$s se movió a la papelera</string>
 
+    <string name="item_share_network">Compartir red</string>
+    <string name="item_share_network_hint">Escanéalo con la cámara de otro teléfono para conectarlo a la red</string>
+
     <string name="item_history">Historial (%1$d)</string>
     <string name="item_loading_history">Cargando historial…</string>
     <string name="item_earlier_versions">Versiones anteriores</string>
@@ -124,16 +127,37 @@
     <string name="edit_discard_existing">Los cambios en este elemento no se han guardado.</string>
     <string name="edit_discard">Descartar</string>
     <string name="edit_keep_editing">Seguir editando</string>
+    <string name="edit_duplicate_login">Ya hay un elemento guardado con el mismo título y usuario. Cambia uno de los dos para conservar ambos, o abre el guardado.</string>
+    <string name="edit_duplicate_other">Ya hay un elemento guardado con el mismo título. Cambia el título para conservar ambos, o abre el guardado.</string>
+    <string name="edit_open_existing">Abrir el guardado</string>
 
     <string name="generator_title">Generar una contraseña</string>
     <string name="generator_strong">Segura</string>
     <string name="generator_letters">Letras</string>
     <string name="generator_symbols">Símbolos</string>
     <string name="generator_pin">PIN</string>
-    <string name="generator_length">Longitud %1$d</string>
+    <string name="generator_words">Palabras</string>
     <string name="generator_strong_hint">Fácil de escribir, 20 caracteres, como las contraseñas seguras de Apple</string>
-    <string name="generator_another">Otra</string>
+    <string name="generator_words_hint">Varias palabras al azar, fáciles de leer en voz alta y escribir</string>
+    <string name="generator_pin_hint">Solo dígitos, para códigos y cerraduras</string>
+    <string name="generator_letters_hint">Letras y dígitos, sin símbolos</string>
+    <string name="generator_symbols_hint">Letras, dígitos y símbolos, para sitios que los piden</string>
     <string name="generator_copy">Copiar</string>
     <string name="generator_copied">Copiada</string>
     <string name="generator_use">Usar esta contraseña</string>
+    <plurals name="generator_characters">
+        <item quantity="one">%1$d carácter</item>
+        <item quantity="many">%1$d caracteres</item>
+        <item quantity="other">%1$d caracteres</item>
+    </plurals>
+    <plurals name="generator_digits">
+        <item quantity="one">%1$d dígito</item>
+        <item quantity="many">%1$d dígitos</item>
+        <item quantity="other">%1$d dígitos</item>
+    </plurals>
+    <plurals name="generator_words_count">
+        <item quantity="one">%1$d palabra</item>
+        <item quantity="many">%1$d palabras</item>
+        <item quantity="other">%1$d palabras</item>
+    </plurals>
 </resources>

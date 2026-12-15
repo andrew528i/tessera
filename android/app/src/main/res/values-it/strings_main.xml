@@ -41,13 +41,17 @@
 
     <string name="vault_lock">Blocca</string>
     <string name="vault_settings">Impostazioni</string>
-    <string name="vault_empty">Non c\'è ancora niente. Tocca + per aggiungere la tua prima password.</string>
+    <string name="vault_empty_title">Ancora nessuna password</string>
+    <string name="vault_empty_hint">Aggiungi il tuo primo login, oppure accedi da qualche parte come al solito e Tessera ti proporrà di salvarlo.</string>
+    <string name="vault_empty_add">Aggiungi un login</string>
     <string name="vault_no_matches">Nessun risultato per “%1$s”</string>
     <string name="vault_nothing_tagged">Niente con il tag %1$s</string>
     <string name="vault_empty_group">Ancora niente in %1$s. Tocca + per aggiungere qualcosa qui.</string>
     <string name="vault_empty_general">Ancora niente in Generale</string>
     <string name="vault_add">Aggiungi</string>
     <string name="vault_new">Nuovo</string>
+    <string name="vault_new_entry">Nuovo elemento</string>
+    <string name="vault_new_entry_here">Nuovo elemento qui</string>
     <string name="vault_search">Cerca</string>
     <string name="vault_clear_search">Cancella ricerca</string>
     <string name="vault_open">Apri</string>

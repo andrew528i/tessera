@@ -65,6 +65,16 @@
     <string name="settings_website_icons_subtitle">Baixados direto de cada site, nunca por terceiros, e guardados no celular</string>
 
     <string name="settings_organize_section">Organizar</string>
+    <string name="settings_passwords_section">Senhas</string>
+    <string name="settings_health">Verificação de senhas</string>
+    <string name="settings_health_subtitle">Encontre senhas repetidas e fracas</string>
+    <string name="settings_generator">Gerador de senhas</string>
+    <string name="settings_generator_choice">%1$s · %2$s</string>
+    <string name="health_reused">Senhas repetidas</string>
+    <string name="health_reused_hint">Estes itens usam a mesma senha. Se um site vazar, os outros ficam expostos também. Dê a cada um a sua.</string>
+    <string name="health_weak">Senhas fracas</string>
+    <string name="health_weak_hint">São fáceis de adivinhar. Troque por senhas geradas.</string>
+    <string name="health_fine">Nenhuma senha repetida ou fraca. Tudo certo.</string>
     <string name="settings_groups">Grupos</string>
     <plurals name="settings_groups_count">
         <item quantity="one">%1$d grupo</item>
@@ -108,11 +118,17 @@
     <string name="settings_group_created">Grupo %1$s criado</string>
     <string name="settings_group_renamed">Renomeado para %1$s</string>
     <string name="settings_new_group">Novo grupo</string>
-    <string name="settings_rename_group">Renomear grupo</string>
     <string name="settings_group_name">Nome</string>
     <string name="settings_delete_group">Excluir %1$s?</string>
-    <string name="settings_delete_group_text">Os itens dele continuam, sem grupo.</string>
     <string name="settings_group_deleted">Grupo %1$s excluído. Os itens dele agora estão em Geral.</string>
+    <string name="settings_group_removed">Grupo %1$s excluído</string>
+    <string name="settings_edit_group">Editar grupo</string>
+    <string name="settings_delete_group_button">Excluir grupo</string>
+    <plurals name="settings_delete_group_moves">
+        <item quantity="one">O %1$d item dele vai para Geral.</item>
+        <item quantity="many">Os %1$d itens dele vão para Geral.</item>
+        <item quantity="other">Os %1$d itens dele vão para Geral.</item>
+    </plurals>
 
     <string name="settings_trash_is_empty">A lixeira está vazia</string>
     <string name="settings_empty_trash">Esvaziar lixeira</string>

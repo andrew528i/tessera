@@ -109,3 +109,22 @@ fn a_purged_entry_stays_gone_after_an_old_backup_is_imported() {
     assert_eq!(vault.import(&opened).unwrap(), Imported { added: 0, merged: 0, skipped: 1 });
     assert!(vault.entries().unwrap().is_empty());
 }
+
+#[test]
+fn a_backup_may_bring_back_an_entry_that_exists_here_and_both_stay_editable() {
+    let (_old, mut source) = vault(PASSWORD);
+    login(&mut source, "Bank", "me", "old-pass");
+    let sealed = source.backup(PASSWORD, kdf(), NOW).unwrap();
+    let (_, opened) = backup::open(&sealed, PASSWORD).unwrap();
+
+    let (_dir, mut target) = vault(PASSWORD);
+    let ours = login(&mut target, "Bank", "me", "new-pass");
+    assert_eq!(target.import(&opened).unwrap().added, 1, "an import is never refused for a duplicate");
+    assert_eq!(titles(&mut target), ["Bank", "Bank"]);
+    let theirs = target.entries().unwrap().into_iter().map(|item| item.id).find(|id| *id != ours).unwrap();
+    target.update(theirs, &[Change::set(field::NOTES, "from the backup")]).unwrap();
+    target.update(ours, &[Change::set(field::TITLE, " bank")]).unwrap();
+    target.update(ours, &[Change::set(field::USERNAME, "you")]).unwrap();
+    let back = target.update(ours, &[Change::set(field::USERNAME, "ME")]);
+    assert!(matches!(back, Err(Error::Duplicate { id }) if id == theirs), "leaving a duplicate is fine, going back to it is not");
+}

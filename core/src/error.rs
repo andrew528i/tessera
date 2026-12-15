@@ -1,3 +1,5 @@
+use crate::id::Id;
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("wrong password")]
@@ -8,6 +10,8 @@ pub enum Error {
     Corrupt,
     #[error("no such item")]
     NotFound,
+    #[error("this entry already exists")]
+    Duplicate { id: Id },
     #[error("{0}")]
     Invalid(String),
     #[error("{0}")]

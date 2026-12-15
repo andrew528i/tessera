@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use serde::Deserialize;
 use tessera_core::clock::{Stamp, now_millis};
 use tessera_core::crypto::KdfParams;
+use tessera_core::format::{self, Expiry, ExpiryLayout as CoreExpiryLayout};
 use tessera_core::generated::Origin;
 use tessera_core::generator::{self, Style as GeneratorStyle};
 use tessera_core::item::{Value, field};
@@ -31,6 +32,8 @@ pub enum TesseraError {
     Rekeyed,
     #[error("Not found")]
     NotFound,
+    #[error("This entry already exists")]
+    Duplicate { id: String },
     #[error("{detail}")]
     Invalid { detail: String },
     #[error("{detail}")]
@@ -47,6 +50,7 @@ impl From<Error> for TesseraError {
             Error::WrongPassword => Self::WrongPassword,
             Error::Rekeyed => Self::Rekeyed,
             Error::NotFound => Self::NotFound,
+            Error::Duplicate { id } => Self::Duplicate { id: id.to_string() },
             Error::Invalid(detail) => Self::Invalid { detail },
             Error::Network(detail) => Self::Network { detail },
             Error::Corrupt => Self::Corrupt,
@@ -119,6 +123,34 @@ pub enum Style {
     Letters,
     Symbols,
     Pin,
+    Words,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ExpiryLayout {
+    MonthYear,
+    MonthFullYear,
+    Month,
+    Year,
+    FullYear,
+}
+
+impl ExpiryLayout {
+    fn core(self) -> CoreExpiryLayout {
+        match self {
+            Self::MonthYear => CoreExpiryLayout::MonthYear,
+            Self::MonthFullYear => CoreExpiryLayout::MonthFullYear,
+            Self::Month => CoreExpiryLayout::Month,
+            Self::Year => CoreExpiryLayout::Year,
+            Self::FullYear => CoreExpiryLayout::FullYear,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct CardExpiry {
+    pub month: u32,
+    pub year: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -189,6 +221,25 @@ pub struct Code {
     pub code: String,
     pub remaining: u64,
     pub period: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct EntryRef {
+    pub id: String,
+    pub title: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct WeakPassword {
+    pub id: String,
+    pub title: String,
+    pub score: u32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, uniffi::Record)]
+pub struct PasswordHealth {
+    pub reused: Vec<Vec<EntryRef>>,
+    pub weak: Vec<WeakPassword>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, uniffi::Record)]
@@ -625,6 +676,24 @@ impl Tessera {
         self.with(|vault| Ok(vault.mark_used(target)?))
     }
 
+    pub fn health(&self) -> Outcome<PasswordHealth> {
+        self.with(|vault| {
+            let health = vault.health()?;
+            Ok(PasswordHealth {
+                reused: health
+                    .reused
+                    .into_iter()
+                    .map(|group| group.into_iter().map(|entry| EntryRef { id: entry.id.to_string(), title: entry.title }).collect())
+                    .collect(),
+                weak: health
+                    .weak
+                    .into_iter()
+                    .map(|entry| WeakPassword { id: entry.id.to_string(), title: entry.title, score: u32::from(entry.score) })
+                    .collect(),
+            })
+        })
+    }
+
     pub fn trashed(&self) -> Outcome<Vec<Entry>> {
         self.with(|vault| {
             let groups = vault.groups()?;
@@ -781,6 +850,7 @@ impl Tessera {
             Style::Letters => GeneratorStyle::Letters { length },
             Style::Symbols => GeneratorStyle::Symbols { length },
             Style::Pin => GeneratorStyle::Pin { length },
+            Style::Words => GeneratorStyle::Words { count: length },
         };
         Ok(generator::generate(style)?.to_string())
     }
@@ -912,6 +982,32 @@ impl Tessera {
     }
 }
 
+#[uniffi::export]
+pub fn shown_value(name: String, value: String) -> String {
+    format::shown_value(&name, &value)
+}
+
+#[uniffi::export]
+pub fn masked_value(name: String, value: String) -> String {
+    format::masked_value(&name, &value)
+}
+
+#[uniffi::export]
+pub fn parse_card_expiry(text: String) -> Option<CardExpiry> {
+    Expiry::parse(&text).map(|expiry| CardExpiry { month: u32::from(expiry.month), year: u32::from(expiry.year) })
+}
+
+#[uniffi::export]
+pub fn format_card_expiry(text: String, layout: ExpiryLayout) -> Option<String> {
+    Expiry::parse(&text).map(|expiry| expiry.render(layout.core()))
+}
+
+#[uniffi::export]
+pub fn wifi_qr_payload(ssid: String, password: String) -> String {
+    let password = Zeroizing::new(password);
+    format::wifi_payload(&ssid, &password).to_string()
+}
+
 const REPLICA_FILE: &str = "replica.db";
 const LEGACY_FILE: &str = "peer.json";
 const VAULT_FILES: &[&str] = &[REPLICA_FILE, "replica.db-wal", "replica.db-shm", "replica.db-journal", LEGACY_FILE];
@@ -1037,6 +1133,17 @@ mod tests {
         assert_eq!(second.entries().unwrap().iter().map(|entry| entry.title.as_str()).collect::<Vec<_>>(), ["Mail"]);
         let names: Vec<String> = second.peers().unwrap().into_iter().map(|peer| peer.name).collect();
         assert!(names.contains(&"Pixel".to_owned()) && names.contains(&"Pixel 2".to_owned()), "{names:?}");
+
+        let mail = second.entries().unwrap()[0].id.clone();
+        let copy = FieldValue { name: field::TITLE.into(), value: Some(" MAIL".into()), protected: false };
+        assert!(matches!(second.create(Kind::Login, vec![copy], None), Err(TesseraError::Duplicate { id }) if id == mail));
+        let shop = FieldValue { name: field::TITLE.into(), value: Some("Shop".into()), protected: false };
+        let password = FieldValue { name: field::PASSWORD.into(), value: Some("secret".into()), protected: true };
+        let shop = second.create(Kind::Login, vec![shop, password], None).unwrap();
+        let health = second.health().unwrap();
+        let reused: Vec<Vec<&str>> = health.reused.iter().map(|group| group.iter().map(|entry| entry.id.as_str()).collect()).collect();
+        assert_eq!(reused, [[mail.as_str(), shop.as_str()]]);
+        assert_eq!(health.weak.iter().map(|weak| weak.title.as_str()).collect::<Vec<_>>(), ["Mail", "Shop"]);
     }
 
     #[test]

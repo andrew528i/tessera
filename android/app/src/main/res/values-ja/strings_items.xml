@@ -69,6 +69,9 @@
     <string name="item_trash_explanation">ゴミ箱に 30 日間保管され、[設定] → [ゴミ箱] から復元できます。</string>
     <string name="item_moved_to_trash">%1$sをゴミ箱に移動しました</string>
 
+    <string name="item_share_network">ネットワークを共有</string>
+    <string name="item_share_network_hint">別のスマートフォンのカメラで読み取ると、このネットワークに接続できます</string>
+
     <string name="item_history">履歴（%1$d）</string>
     <string name="item_loading_history">履歴を読み込み中…</string>
     <string name="item_earlier_versions">以前のバージョン</string>
@@ -124,16 +127,31 @@
     <string name="edit_discard_existing">この項目の変更はまだ保存されていません。</string>
     <string name="edit_discard">破棄</string>
     <string name="edit_keep_editing">編集を続ける</string>
+    <string name="edit_duplicate_login">同じタイトルとユーザー名の項目がすでに保存されています。両方を残すにはどちらかを変更するか、保存済みの項目を開いてください。</string>
+    <string name="edit_duplicate_other">同じタイトルの項目がすでに保存されています。両方を残すにはタイトルを変更するか、保存済みの項目を開いてください。</string>
+    <string name="edit_open_existing">保存済みを開く</string>
 
     <string name="generator_title">パスワードを生成</string>
     <string name="generator_strong">強力</string>
     <string name="generator_letters">英字</string>
     <string name="generator_symbols">記号</string>
     <string name="generator_pin">PIN</string>
-    <string name="generator_length">長さ %1$d</string>
+    <string name="generator_words">単語</string>
     <string name="generator_strong_hint">入力しやすい 20 文字。Apple の強力なパスワードと同じ形式です</string>
-    <string name="generator_another">再生成</string>
+    <string name="generator_words_hint">ランダムな単語の組み合わせ。読み上げや入力が簡単です</string>
+    <string name="generator_pin_hint">数字のみ。暗証番号やロック用です</string>
+    <string name="generator_letters_hint">英字と数字。記号は使いません</string>
+    <string name="generator_symbols_hint">英字、数字、記号。記号が必要なサイト向けです</string>
     <string name="generator_copy">コピー</string>
     <string name="generator_copied">コピーしました</string>
     <string name="generator_use">このパスワードを使用</string>
+    <plurals name="generator_characters">
+        <item quantity="other">%1$d 文字</item>
+    </plurals>
+    <plurals name="generator_digits">
+        <item quantity="other">%1$d 桁</item>
+    </plurals>
+    <plurals name="generator_words_count">
+        <item quantity="other">%1$d 語</item>
+    </plurals>
 </resources>

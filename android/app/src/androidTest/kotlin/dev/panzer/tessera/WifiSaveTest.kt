@@ -9,6 +9,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.autofill.TesseraAutofillService
+import dev.panzer.tessera.data.Networks
 import dev.panzer.tessera.data.Stage
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -174,7 +175,7 @@ class WifiSaveTest {
 
         TesseraAutofillService.save(app, settings, null, "first-unnamed", network = "")
         TesseraAutofillService.save(app, settings, null, "second-unnamed", network = "")
-        val unnamed = app.vault.entries.value.filter { it.title == "Wi-Fi network" }.map { secret(it.id) }.toSet()
+        val unnamed = app.vault.entries.value.filter { Networks.isUnnamed(it.title) }.map { secret(it.id) }.toSet()
         assertEquals("networks without a known name never overwrite each other", setOf("first-unnamed", "second-unnamed"), unnamed)
 
         TesseraAutofillService.save(app, settings, null, "first-unnamed", network = "Garage")

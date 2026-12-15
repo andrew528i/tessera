@@ -9,6 +9,7 @@
     <string name="error_locked">Le coffre-fort est verrouillé</string>
     <string name="error_rekeyed">Le mot de passe principal a été modifié sur un autre appareil. Déverrouillez avec le nouveau.</string>
     <string name="error_not_found">Cela n\'existe plus</string>
+    <string name="error_duplicate">Cet élément existe déjà</string>
     <string name="error_network">Vos autres appareils sont hors de portée. Tout reste sur le téléphone et se synchronise à la maison.</string>
     <string name="error_corrupt">Les données du coffre-fort sont endommagées</string>
     <string name="error_no_peers">Vous n\'êtes pas sur votre réseau domestique. Tout reste sur le téléphone et se synchronise à la maison.</string>

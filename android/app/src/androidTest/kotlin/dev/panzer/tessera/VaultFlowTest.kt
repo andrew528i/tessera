@@ -38,6 +38,8 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import uniffi.tessera.FieldValue
+import uniffi.tessera.Kind
 
 @RunWith(AndroidJUnit4::class)
 class VaultFlowTest {
@@ -150,15 +152,41 @@ class VaultFlowTest {
         compose.onNodeWithTag("back").performClick()
         compose.onNodeWithTag("search").performTextClearance()
 
+        val network = runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Office Wi-Fi", false),
+                    FieldValue("username", "Office;Net", false),
+                    FieldValue("password", "wifi:pass,1", true),
+                    FieldValue("urls", "androidapp://com.android.settings", false),
+                ),
+                null,
+            )
+        }
+        compose.onNodeWithTag("search").performTextInput("Office")
+        waitFor("entry:Office Wi-Fi")
+        compose.onNodeWithTag("entry:Office Wi-Fi").performClick()
+        waitFor("shareNetwork")
+        compose.onNodeWithTag("shareNetwork").performClick()
+        waitFor("networkCode")
+        compose.onNodeWithTag("networkName").assertTextEquals("Office;Net")
+        device.pressBack()
+        waitGone("networkCode")
+        compose.onNodeWithTag("back").performClick()
+        compose.onNodeWithTag("search").performTextClearance()
+        runBlocking { app.vault.purge(network) }
+
         compose.onNodeWithTag("add").performClick()
         waitFor("kind:Login")
         compose.onNodeWithTag("kind:Login").performClick()
         waitFor("edit:title")
+        compose.onNodeWithTag("trash").assertDoesNotExist()
         compose.onNodeWithTag("edit:title").performTextInput("Device test")
         compose.onNodeWithTag("edit:username").performTextInput("robot@example.com")
         compose.onNodeWithTag("generate").performClick()
         waitFor("usePassword")
-        compose.onNodeWithTag("style:Symbols").performClick()
+        compose.waitUntil(5_000) { compose.onNodeWithTag("generated").fetchSemanticsNode().config[SemanticsProperties.Text].any { it.text.isNotEmpty() } }
         compose.onNodeWithTag("usePassword").performClick()
         waitGone("usePassword")
         compose.onNodeWithTag("edit:urls:0").performScrollTo().performTextInput("example.com")
@@ -173,7 +201,30 @@ class VaultFlowTest {
         compose.onNodeWithTag("field:password").assertIsDisplayed()
         val saved = app.vault.entries.value.first { it.title == "Device test" }
         assertTrue("websites: ${saved.urls}", saved.urls == listOf("https://example.com", "http://login.example.com"))
+        compose.onNodeWithTag("shareNetwork").assertDoesNotExist()
 
+        compose.onNodeWithTag("edit").performClick()
+        waitFor("edit:username")
+        compose.onNodeWithTag("edit:username").performTextClearance()
+        compose.onNodeWithTag("edit:username").performTextInput("robot2@example.com")
+        compose.onNodeWithTag("save").performClick()
+        compose.waitUntil(15_000) { app.vault.entries.value.any { it.title == "Device test" && it.username == "robot2@example.com" } }
+        waitFor("history")
+        compose.onNodeWithTag("history").performScrollTo().performClick()
+        waitFor("version:0")
+        compose.onNodeWithTag("versionField:username").assertDoesNotExist()
+        compose.onNodeWithTag("version:0").performClick()
+        waitFor("versionField:username")
+        compose.onNodeWithTag("restoreVersion").performScrollTo().performClick()
+        waitFor("confirmRestore")
+        compose.onNodeWithTag("confirmRestore").performClick()
+        compose.waitUntil(15_000) { app.vault.entries.value.any { it.title == "Device test" && it.username == "robot@example.com" } }
+        waitFor("title")
+        waitGone("versions")
+
+        compose.onNodeWithTag("trash").assertDoesNotExist()
+        compose.onNodeWithTag("edit").performClick()
+        waitFor("trash")
         compose.onNodeWithTag("trash").performScrollTo().performClick()
         waitFor("confirmTrash")
         compose.onNodeWithTag("confirmTrash").performClick()
@@ -184,6 +235,8 @@ class VaultFlowTest {
         compose.waitUntil(15_000) { app.vault.entries.value.any { it.title == "Device test" } }
         compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("entry:Device test"))
         compose.onNodeWithTag("entry:Device test").performClick()
+        waitFor("edit")
+        compose.onNodeWithTag("edit").performClick()
         waitFor("trash")
         compose.onNodeWithTag("trash").performScrollTo().performClick()
         waitFor("confirmTrash")

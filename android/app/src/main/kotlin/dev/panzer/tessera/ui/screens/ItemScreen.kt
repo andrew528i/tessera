@@ -3,7 +3,8 @@ package dev.panzer.tessera.ui.screens
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.text.format.DateUtils
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -39,6 +40,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +54,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,11 +67,10 @@ import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.Networks
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.describe
-import dev.panzer.tessera.ui.maskedValue
-import dev.panzer.tessera.ui.shownValue
 import dev.panzer.tessera.ui.PASSKEY
 import dev.panzer.tessera.ui.PASSKEY_NAME
 import dev.panzer.tessera.ui.PASSKEY_RP
+import dev.panzer.tessera.ui.PASSWORD
 import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.TOTP
 import dev.panzer.tessera.ui.URLS
@@ -78,6 +80,7 @@ import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.FieldRow
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
+import dev.panzer.tessera.ui.components.QrCode
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.TagLabel
@@ -100,11 +103,13 @@ import uniffi.tessera.Code
 import uniffi.tessera.ItemDetails
 import uniffi.tessera.Tag
 import uniffi.tessera.TesseraException
-import uniffi.tessera.Version
+import uniffi.tessera.maskedValue
+import uniffi.tessera.shownValue
+import uniffi.tessera.wifiQrPayload
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (String) -> Unit, onUndoable: (String, suspend () -> Unit) -> Unit) {
+fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val view = androidx.compose.ui.platform.LocalView.current
@@ -114,14 +119,10 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
     var item by remember { mutableStateOf<ItemDetails?>(null) }
     var code by remember { mutableStateOf<Code?>(null) }
     var totpBroken by remember { mutableStateOf(false) }
-    var confirmTrash by remember { mutableStateOf(false) }
-    var history by remember { mutableStateOf<List<Version>?>(null) }
     var saving by remember { mutableStateOf<AttachmentInfo?>(null) }
     var attaching by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<AttachmentInfo?>(null) }
-    var restoring by remember { mutableStateOf<Version?>(null) }
-    var loadingHistory by remember { mutableStateOf(false) }
-    var sheetNote by remember { mutableStateOf<String?>(null) }
+    var sharing by remember { mutableStateOf(false) }
     val now = rememberNow()
 
     LaunchedEffect(id, entries) {
@@ -194,6 +195,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
     val passkey = values[PASSKEY_RP]?.value?.let { rp -> listOfNotNull(rp, values[PASSKEY_NAME]?.value?.ifEmpty { null }).joinToString("  ·  ") }
     val urls = current.entry.urls.filter { Search.app(it) == null }
     val apps = current.entry.urls.mapNotNull(Search::app).filterNot { Tag.WIFI in current.entry.tags && it == Networks.SETTINGS }
+    val network = Networks.named(current.entry).takeIf { Tag.WIFI in current.entry.tags }
 
     Column(
         modifier = Modifier
@@ -256,6 +258,9 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                         }
                     }
                 }
+            }
+            if (network != null) {
+                QuietButton(stringResource(R.string.item_share_network), onClick = { sharing = true }, tag = "shareNetwork")
             }
             if (urls.isNotEmpty()) {
                 Column {
@@ -380,71 +385,9 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.faint,
             )
-            Row {
-                if (current.history > 0u) {
-                    QuietButton(if (loadingHistory) stringResource(R.string.item_loading_history) else stringResource(R.string.item_history, current.history.toInt()), onClick = {
-                        if (loadingHistory) return@QuietButton
-                        loadingHistory = true
-                        scope.launch(Dispatchers.Main.immediate) {
-                            runCatching { vault.history(id) }.onSuccess { history = it }.onFailure { onMessage(describe(context, it)) }
-                            loadingHistory = false
-                        }
-                    }, tag = "history")
-                }
-                Spacer(Modifier.weight(1f))
-                QuietButton(stringResource(R.string.item_move_to_trash), onClick = { confirmTrash = true }, color = Palette.danger, tag = "trash")
+            if (current.history > 0u) {
+                QuietButton(stringResource(R.string.item_history, current.history.toInt()), onClick = onHistory, tag = "history")
             }
-        }
-    }
-
-    if (confirmTrash) {
-        Ungated {
-            AlertDialog(
-                onDismissRequest = { confirmTrash = false },
-                modifier = Modifier.veiled(),
-                containerColor = Palette.surface,
-                title = { Text(stringResource(R.string.item_move_to_trash_question)) },
-                text = { Text(stringResource(R.string.item_trash_explanation)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        confirmTrash = false
-                        scope.launch(Dispatchers.Main.immediate) {
-                            val title = current.entry.title
-                            runCatching { vault.trash(id) }
-                                .onSuccess {
-                                    onBack()
-                                    onUndoable(resources.getString(R.string.item_moved_to_trash, title)) { vault.restore(id) }
-                                }
-                                .onFailure { onMessage(describe(context, it)) }
-                        }
-                    }, modifier = Modifier.testTag("confirmTrash")) { Text(stringResource(R.string.item_move_to_trash), color = Palette.danger) }
-                },
-                dismissButton = { TextButton(onClick = { confirmTrash = false }) { Text(stringResource(R.string.entry_cancel)) } },
-            )
-        }
-    }
-
-    restoring?.let { version ->
-        Ungated {
-            AlertDialog(
-                onDismissRequest = { restoring = null },
-                modifier = Modifier.veiled(),
-                containerColor = Palette.surface,
-                title = { Text(stringResource(R.string.item_restore_question)) },
-                text = { Text(stringResource(R.string.item_restore_explanation), color = Palette.muted) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        restoring = null
-                        history = null
-                        scope.launch(Dispatchers.Main.immediate) {
-                            runCatching { vault.revert(id, version) }
-                                .onSuccess { onMessage(resources.getString(R.string.item_restored)) }
-                                .onFailure { onMessage(describe(context, it)) }
-                        }
-                    }, modifier = Modifier.testTag("confirmRestore")) { Text(stringResource(R.string.item_restore)) }
-                },
-                dismissButton = { TextButton(onClick = { restoring = null }) { Text(stringResource(R.string.entry_cancel)) } },
-            )
         }
     }
 
@@ -472,59 +415,32 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
         }
     }
 
-    history?.let { versions ->
-        Ungated {
-            ModalBottomSheet(onDismissRequest = {
-                history = null
-                sheetNote = null
-            }, modifier = Modifier.veiled(), containerColor = Palette.surface) {
-                Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp).verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.item_earlier_versions), style = MaterialTheme.typography.titleLarge, color = Palette.text)
-                    Text(
-                        sheetNote ?: stringResource(R.string.item_tap_to_copy),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (sheetNote != null) Palette.accent else Palette.muted,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    versions.forEach { version ->
-                        Panel(Modifier.padding(bottom = 12.dp)) {
-                            Column(Modifier.padding(vertical = 6.dp)) {
-                                Text(
-                                    DateUtils.formatDateTime(context, version.millis.toLong(), DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = Palette.text,
-                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
-                                )
-                                val order = listOf(TITLE) + kindFields.getValue(kind).map { it.name }
-                                val shown = version.fields.filter { !it.name.startsWith(PASSKEY) }
-                                    .sortedBy { field -> order.indexOf(field.name).let { if (it < 0) order.size else it } }
-                                val differs = shown.filter { values[it.name]?.value != it.value }.map { it.name }.toSet() +
-                                    current.fields.filter { field -> !field.name.startsWith(PASSKEY) && shown.none { it.name == field.name } }.map { it.name }
-                                Text(
-                                    if (differs.isEmpty()) stringResource(R.string.item_same_as_now) else stringResource(R.string.item_different_from_now, differs.joinToString(", ") { if (it == TITLE) resources.getString(R.string.field_title) else label(context, it, kind) }),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (differs.isEmpty()) Palette.faint else Palette.warning,
-                                    modifier = Modifier.padding(horizontal = 18.dp),
-                                )
-                                shown.forEach { field ->
-                                    val name = if (field.name == TITLE) stringResource(R.string.field_title) else label(context, field.name, kind)
-                                    FieldRow(
-                                        if (field.name in differs) stringResource(R.string.item_was_this, name) else name,
-                                        field.value,
-                                        field.protected,
-                                        onCopy = {
-                                            view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
-                                            Clipboard.copy(context, field.value, field.protected)
-                                            sheetNote = Clipboard.copied(context, name, field.protected)
-                                        },
-                                    )
-                                }
-                                if (differs.isNotEmpty()) QuietButton(stringResource(R.string.item_restore_version), onClick = { restoring = version })
-                            }
-                        }
-                    }
-                }
+    if (sharing && network != null) {
+        ShareNetwork(network, values[PASSWORD]?.value, onDismiss = { sharing = false })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ShareNetwork(network: String, password: String?, onDismiss: () -> Unit) {
+    val window = LocalActivity.current?.window
+    DisposableEffect(window) {
+        if (window == null) return@DisposableEffect onDispose {}
+        val brightness = window.attributes.screenBrightness
+        window.attributes = window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL }
+        onDispose { window.attributes = window.attributes.apply { screenBrightness = brightness } }
+    }
+    Ungated {
+        ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.veiled(), containerColor = Palette.surface) {
+            Column(
+                Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(stringResource(R.string.item_share_network), style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.fillMaxWidth())
+                QrCode(wifiQrPayload(network, password.orEmpty()), stringResource(R.string.item_share_network), tag = "networkCode")
+                Text(network, style = MaterialTheme.typography.headlineSmall, color = Palette.text, textAlign = TextAlign.Center, modifier = Modifier.testTag("networkName"))
+                Text(stringResource(R.string.item_share_network_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, textAlign = TextAlign.Center)
             }
         }
     }

@@ -147,6 +147,7 @@ pub fn status(error: Error) -> Status {
     match error {
         Error::Invalid(message) => Status::invalid_argument(message),
         Error::NotFound => Status::not_found("not found"),
+        Error::Duplicate { .. } => Status::already_exists("the entry already exists"),
         Error::Corrupt => Status::data_loss("the data is damaged"),
         Error::WrongPassword | Error::Rekeyed | Error::Crypto | Error::Network(_) | Error::Storage(_) => {
             Status::internal("the other device failed")

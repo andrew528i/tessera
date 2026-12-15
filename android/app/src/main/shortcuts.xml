@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/quick_search">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="dev.panzer.tessera.quick.QuickActivity"
+            android:targetPackage="${applicationId}" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_login"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_new_login"
+        android:shortcutShortLabel="@string/edit_new_login">
+        <intent
+            android:action="dev.panzer.tessera.NEW_LOGIN"
+            android:targetClass="dev.panzer.tessera.ui.MainActivity"
+            android:targetPackage="${applicationId}" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="generate"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_generate"
+        android:shortcutShortLabel="@string/generator_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="dev.panzer.tessera.quick.GenerateActivity"
+            android:targetPackage="${applicationId}" />
+    </shortcut>
+</shortcuts>

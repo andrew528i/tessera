@@ -84,6 +84,11 @@ class StartFlowTest {
         assertEquals(Stage.Unlocked, app.vault.stage.value)
         compose.onNodeWithTag("setupDone").performScrollTo().performClick()
         waitFor("entries")
+        waitFor("emptyVault")
+        compose.onNodeWithTag("addFirstLogin").performClick()
+        waitFor("edit:title")
+        compose.onNodeWithTag("cancel").performClick()
+        waitFor("emptyVault")
         val mine = runBlocking { app.vault.devices() }.single()
         assertTrue("this phone is the only device: $mine", mine.`this` && mine.name == "Start phone" && !mine.desktop)
 

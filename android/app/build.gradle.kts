@@ -120,6 +120,34 @@ android {
     }
 }
 
+abstract class Shortcuts : DefaultTask() {
+    @get:Input
+    abstract val applicationId: Property<String>
+
+    @get:InputFile
+    abstract val template: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val shortcuts = output.file("xml/shortcuts.xml").get().asFile
+        shortcuts.parentFile.mkdirs()
+        shortcuts.writeText(template.get().asFile.readText().replace("\${applicationId}", applicationId.get()))
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val shortcuts = tasks.register<Shortcuts>("generate${variant.name.replaceFirstChar(Char::uppercase)}Shortcuts") {
+            applicationId.set(variant.applicationId)
+            template.set(layout.projectDirectory.file("src/main/shortcuts.xml"))
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(shortcuts, Shortcuts::output)
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

@@ -1,27 +1,58 @@
 package dev.panzer.tessera.ui.components
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import dev.panzer.tessera.R
 import dev.panzer.tessera.data.GroupFilter
+import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import uniffi.tessera.Entry
@@ -59,27 +90,119 @@ fun rememberGroupTabs(groups: List<GroupInfo>, selected: String, onSelected: (St
     LaunchedEffect(pager, order) {
         snapshotFlow { pager.currentPage }.collect { page -> order.getOrNull(page)?.let(select) }
     }
-    LaunchedEffect(order) {
+    LaunchedEffect(order, selected) {
         val index = order.indexOf(selected)
-        if (index >= 0 && index != pager.currentPage) pager.scrollToPage(index)
+        if (index >= 0 && index != pager.currentPage && !pager.isScrollInProgress) pager.scrollToPage(index)
     }
     return remember(order, pager, pills, scope) { GroupTabs(order, pager, pills, scope) }
 }
 
+class GroupActions(val onNew: (String?) -> Unit, val onEdit: (GroupInfo) -> Unit, val onCreate: () -> Unit)
+
 @Composable
-fun GroupPills(tabs: GroupTabs, entries: List<Entry>, groups: List<GroupInfo>, selected: String, modifier: Modifier = Modifier) {
+fun GroupPills(tabs: GroupTabs, entries: List<Entry>, groups: List<GroupInfo>, selected: String, modifier: Modifier = Modifier, actions: GroupActions? = null) {
+    if (actions == null) {
+        PillRow(tabs, entries, groups, selected, null, modifier)
+        return
+    }
+    val view = LocalView.current
+    val reach = with(LocalDensity.current) { PULL_REACH.toPx() }
+    val forward = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1f else 1f
+    var pull by remember { mutableFloatStateOf(0f) }
+    val ready by remember { derivedStateOf { pull >= reach } }
+    val create by rememberUpdatedState(actions.onCreate)
+    val connection = remember(reach, forward) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val along = available.x * forward
+                if (pull <= 0f || along >= 0f) return Offset.Zero
+                val before = pull
+                pull = (pull + along * PULL_RESISTANCE).coerceAtLeast(0f)
+                return Offset((pull - before) / PULL_RESISTANCE * forward, 0f)
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                val along = available.x * forward
+                if (source != NestedScrollSource.UserInput || along <= 0f) return Offset.Zero
+                val before = pull
+                pull += along * PULL_RESISTANCE
+                if (before < reach && pull >= reach) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                return Offset(available.x, 0f)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (pull <= 0f) return Velocity.Zero
+                if (pull >= reach) create()
+                animate(pull, 0f, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) { value, _ -> pull = value }
+                return available
+            }
+        }
+    }
+    val newGroup = stringResource(R.string.settings_new_group)
+    Box(
+        modifier
+            .nestedScroll(connection)
+            .semantics { customActions = listOf(CustomAccessibilityAction(newGroup) { create(); true }) },
+    ) {
+        PillRow(tabs, entries, groups, selected, actions, Modifier.graphicsLayer { translationX = pull * forward })
+        Box(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 16.dp)
+                .size(PULL_MARK)
+                .graphicsLayer {
+                    val progress = (pull / reach).coerceIn(0f, 1f)
+                    alpha = progress
+                    scaleX = 0.6f + 0.4f * progress
+                    scaleY = scaleX
+                }
+                .clip(CircleShape)
+                .background(if (ready) Palette.accent else Palette.raised)
+                .testTag("pullNewGroup"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Add, contentDescription = null, tint = if (ready) Color.White else Palette.text, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun PillRow(tabs: GroupTabs, entries: List<Entry>, groups: List<GroupInfo>, selected: String, actions: GroupActions?, modifier: Modifier) {
     LazyRow(
         state = tabs.pills,
         contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier,
+        modifier = modifier.testTag("groupPills"),
     ) {
-        item { Pill(stringResource(R.string.group_all_count, entries.size), selected == ALL_GROUPS, { tabs.show(ALL_GROUPS) }, tag = "group:all") }
+        item { GroupPill(stringResource(R.string.group_all_count, entries.size), selected == ALL_GROUPS, "group:all", null, actions) { tabs.show(ALL_GROUPS) } }
         if (groups.isNotEmpty()) {
-            item { Pill(stringResource(R.string.group_general_count, entries.count { it.groupId == null }), selected == UNGROUPED, { tabs.show(UNGROUPED) }, tag = "group:none") }
+            item { GroupPill(stringResource(R.string.group_general_count, entries.count { it.groupId == null }), selected == UNGROUPED, "group:none", null, actions) { tabs.show(UNGROUPED) } }
         }
         items(groups, key = { it.id }) { group ->
-            Pill("${group.name}  ${entries.count { it.groupId == group.id }}", selected == group.id, { tabs.show(group.id) }, tag = "group:${group.name}")
+            GroupPill("${group.name}  ${entries.count { it.groupId == group.id }}", selected == group.id, "group:${group.name}", group, actions) { tabs.show(group.id) }
         }
     }
 }
+
+@Composable
+private fun GroupPill(text: String, selected: Boolean, tag: String, group: GroupInfo?, actions: GroupActions?, onClick: () -> Unit) {
+    if (actions == null) {
+        Pill(text, selected, onClick, tag = tag)
+        return
+    }
+    val choices = listOfNotNull(
+        HoldChoice(text, stringResource(if (group == null) R.string.vault_new_entry else R.string.vault_new_entry_here), false, "groupMenu:new"),
+        group?.let { HoldChoice(text, stringResource(R.string.item_edit), false, "groupMenu:edit") },
+    )
+    HoldMenu(
+        actionLabel = stringResource(if (group == null) R.string.vault_new_entry else R.string.settings_edit_group),
+        choices = { choices },
+        onChoose = { index -> if (index == 0) actions.onNew(group?.id) else group?.let(actions.onEdit) },
+    ) { hold ->
+        Pill(text, selected, onClick, modifier = hold, tag = tag)
+    }
+}
+
+private const val PULL_RESISTANCE = 0.5f
+private val PULL_REACH = 64.dp
+private val PULL_MARK = 36.dp

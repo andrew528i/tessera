@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -30,8 +31,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -56,19 +59,26 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -79,6 +89,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,14 +100,18 @@ import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.data.Search
+import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.SyncState
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.ALL_GROUPS
 import dev.panzer.tessera.ui.components.Avatar
 import dev.panzer.tessera.ui.components.EntrySubtitle
+import dev.panzer.tessera.ui.components.GroupActions
 import dev.panzer.tessera.ui.components.GroupPills
 import dev.panzer.tessera.ui.components.IconAction
+import dev.panzer.tessera.ui.components.Mark
+import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.TagChip
 import dev.panzer.tessera.ui.components.UNGROUPED
 import dev.panzer.tessera.ui.components.HoldChoice
@@ -110,40 +125,59 @@ import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.kindNames
 import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.TOTP
-import dev.panzer.tessera.ui.maskedValue
 import dev.panzer.tessera.ui.quickFields
-import dev.panzer.tessera.ui.shownValue
 import dev.panzer.tessera.ui.theme.Palette
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.tessera.Entry
+import uniffi.tessera.GroupInfo
 import uniffi.tessera.Kind
 import uniffi.tessera.Tag
+import uniffi.tessera.maskedValue
+import uniffi.tessera.shownValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onSettings: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
-    val vault = TesseraApplication.of(context).vault
+    val app = TesseraApplication.of(context)
+    val vault = app.vault
     val entries by vault.entries.collectAsStateWithLifecycle()
     val groups by vault.groups.collectAsStateWithLifecycle()
     val sync by vault.sync.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var query by rememberSaveable { mutableStateOf("") }
-    var filterKey by rememberSaveable { mutableStateOf(ALL_GROUPS) }
-    var tagName by rememberSaveable { mutableStateOf<String?>(null) }
+    var query by app.filters.query
+    var filterKey by app.filters.group
+    var tagName by app.filters.tag
     var searching by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
+    var choosingGroup by remember { mutableStateOf<String?>(null) }
+    var creatingGroup by remember { mutableStateOf(false) }
+    var editingGroup by remember { mutableStateOf<GroupInfo?>(null) }
     var pulling by remember { mutableStateOf(false) }
+    val header = remember(scope) { Collapsing(scope) }
+    val actions = remember {
+        GroupActions(
+            onNew = { group ->
+                choosingGroup = group
+                choosing = true
+            },
+            onEdit = { editingGroup = it },
+            onCreate = { creatingGroup = true },
+        )
+    }
     val filter = groupFilter(filterKey)
     val tags = remember(entries) { entries.flatMap { it.tags }.distinct().sorted() }
     val tag = tags.firstOrNull { it.name == tagName }
     val narrowed = query.isNotBlank() || tag != null
     LaunchedEffect(groups, filterKey) {
-        if (filterKey != ALL_GROUPS && filterKey != UNGROUPED && groups.none { it.id == filterKey }) filterKey = ALL_GROUPS
+        if (vault.stage.value == Stage.Unlocked && filterKey != ALL_GROUPS && filterKey != UNGROUPED && groups.none { it.id == filterKey }) filterKey = ALL_GROUPS
     }
-    val tabs = rememberGroupTabs(groups, filterKey) { filterKey = it }
+    val tabs = rememberGroupTabs(groups, filterKey) { if (vault.stage.value == Stage.Unlocked) filterKey = it }
 
     val add = stringResource(R.string.vault_add)
     Box(Modifier.fillMaxSize()) {
@@ -158,9 +192,20 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                     IconAction(Icons.Rounded.Settings, stringResource(R.string.vault_settings), onClick = onSettings, tint = Palette.muted, tag = "settings")
                 }
             }
-            SearchField(query, onFocus = { searching = it }) { query = it }
-            TagFilter(searching || query.isNotEmpty() || tag != null, tags, entries, tag) { tagName = it?.name }
-            GroupPills(tabs, entries, groups, filterKey, Modifier.padding(bottom = 10.dp))
+            Column(
+                Modifier
+                    .clipToBounds()
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        header.height = placeable.height.toFloat()
+                        val shift = header.offset.roundToInt().coerceAtLeast(-placeable.height)
+                        layout(placeable.width, placeable.height + shift) { placeable.place(0, shift) }
+                    },
+            ) {
+                SearchField(query, onFocus = { searching = it }) { query = it }
+                TagFilter(searching || query.isNotEmpty() || tag != null, tags, entries, tag) { tagName = it?.name }
+                GroupPills(tabs, entries, groups, filterKey, Modifier.padding(bottom = 10.dp), actions)
+            }
             PullToRefreshBox(
                 isRefreshing = pulling,
                 onRefresh = {
@@ -181,15 +226,22 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                     val key = tabs.key(page)
                     val visible = Search.filter(entries, query, if (narrowed) GroupFilter.All else groupFilter(key), tag, label = { Tags.label(context, it) })
                     val named = groups.firstOrNull { it.id == key }?.name
+                    val list = rememberLazyListState()
+                    val connection = remember(list) { header.connection(list) }
+                    if (page == tabs.pager.currentPage) {
+                        LaunchedEffect(list) { snapshotFlow { list.canScrollBackward }.collect { if (!it) header.show() } }
+                    }
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize().testTag(if (page == tabs.pager.currentPage) "entries" else "entries:$key"),
-                        contentPadding = PaddingValues(bottom = 120.dp),
+                        state = list,
+                        modifier = Modifier.fillMaxSize().nestedScroll(connection).testTag(if (page == tabs.pager.currentPage) "entries" else "entries:$key"),
+                        contentPadding = PaddingValues(bottom = if (entries.isEmpty()) 0.dp else 120.dp),
                     ) {
-                        if (visible.isEmpty()) {
+                        if (entries.isEmpty()) {
+                            item { EmptyVault(Modifier.fillParentMaxSize()) { onCreate(Kind.LOGIN, null) } }
+                        } else if (visible.isEmpty()) {
                             item {
                                 Empty(
                                     when {
-                                        entries.isEmpty() -> stringResource(R.string.vault_empty)
                                         query.isNotBlank() -> stringResource(R.string.vault_no_matches, query.trim())
                                         tag != null -> stringResource(R.string.vault_nothing_tagged, Tags.label(context, tag))
                                         named != null -> stringResource(R.string.vault_empty_group, named)
@@ -213,7 +265,10 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                 .size(62.dp)
                 .clip(CircleShape)
                 .background(Palette.accent)
-                .clickable(role = Role.Button, onClickLabel = add) { choosing = true }
+                .clickable(role = Role.Button, onClickLabel = add) {
+                    choosingGroup = (filter as? GroupFilter.Group)?.id
+                    choosing = true
+                }
                 .testTag("add"),
             contentAlignment = Alignment.Center,
         ) {
@@ -235,11 +290,36 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                     ).forEach { (kind, icon) ->
                         KindRow(stringResource(kindNames.getValue(kind)), icon) {
                             choosing = false
-                            onCreate(kind, (filter as? GroupFilter.Group)?.id)
+                            onCreate(kind, choosingGroup)
                         }
                     }
                 }
             }
+        }
+    }
+
+    if (creatingGroup) NewGroupDialog(onDismiss = { creatingGroup = false }, onMessage = onMessage, onCreated = { filterKey = it })
+    editingGroup?.let { GroupEditor(it, onDismiss = { editingGroup = null }, onMessage = onMessage) }
+}
+
+private class Collapsing(private val scope: CoroutineScope) {
+    var offset by mutableFloatStateOf(0f)
+    var height = 0f
+    private var showing: Job? = null
+
+    fun show() {
+        if (offset == 0f || showing?.isActive == true) return
+        showing = scope.launch { animate(offset, 0f) { value, _ -> offset = value } }
+    }
+
+    fun connection(list: LazyListState) = object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            val delta = available.y
+            if (delta == 0f || (delta < 0f && !list.canScrollBackward)) return Offset.Zero
+            val before = offset
+            offset = (offset + delta).coerceIn(-height, 0f)
+            if (offset != before) showing?.cancel()
+            return Offset(0f, offset - before)
         }
     }
 }
@@ -439,6 +519,24 @@ private fun Badge(text: String) {
             .background(Palette.raised)
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
+}
+
+@Composable
+private fun EmptyVault(modifier: Modifier, onAdd: () -> Unit) {
+    Column(
+        modifier.padding(horizontal = 40.dp).testTag("emptyVault"),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Mark(56.dp)
+        Spacer(Modifier.height(28.dp))
+        Text(stringResource(R.string.vault_empty_title), style = MaterialTheme.typography.headlineSmall, color = Palette.text, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.vault_empty_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(28.dp))
+        PrimaryButton(stringResource(R.string.vault_empty_add), onClick = onAdd, tag = "addFirstLogin")
+        Spacer(Modifier.height(72.dp))
+    }
 }
 
 @Composable

@@ -208,7 +208,7 @@ Everything is tested, from the core to the screens:
 
 | Suite | Command | Tests |
 | --- | --- | --- |
-| Rust workspace | `cargo test --workspace` | 157 |
+| Rust workspace | `cargo test --workspace` | 166 |
 | Tessera Desktop, Rust and Qt Quick | `nix build .#tessera-desktop` | 162 |
 | Android unit tests | `make -C android test` | 30 |
 | Android device tests on an emulator | `make -C android check` | 33 |
@@ -226,3 +226,5 @@ Everything is tested, from the core to the screens:
 ## License
 
 The core, the daemon, the command line and the Android app are released under the [MIT license](LICENSE). Tessera Desktop is released under the [GNU GPL 3.0 or later](desktop/LICENSE).
+
+Passphrases are made from the [EFF large wordlist](https://www.eff.org/dice) by the Electronic Frontier Foundation, used under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/us/).

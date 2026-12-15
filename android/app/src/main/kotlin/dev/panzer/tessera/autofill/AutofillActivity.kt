@@ -62,6 +62,7 @@ import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.SmsCodes
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.PASSWORD
 import dev.panzer.tessera.ui.SheetActivity
 import dev.panzer.tessera.ui.URLS
@@ -88,10 +89,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import uniffi.tessera.Entry
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
-import uniffi.tessera.Style
+import uniffi.tessera.maskedValue
 
 class AutofillActivity : SheetActivity() {
-    enum class Mode { Pick, Entry, Save, Generate, SmsCode, Recent }
+    enum class Mode { Pick, Entry, Save, Generate, SmsCode, Recent, Card }
 
     private enum class Part { Username, Password, Code }
 
@@ -133,6 +134,7 @@ class AutofillActivity : SheetActivity() {
             current = intent.getStringExtra(SAVED_CURRENT),
             network = intent.getStringExtra(NETWORK),
             focused = live?.focused,
+            cards = intent.getParcelableArrayListExtra(CARDS, Bundle::class.java).orEmpty().mapNotNull(CardField::from),
         )
         super.onCreate(savedInstanceState)
     }
@@ -157,7 +159,7 @@ class AutofillActivity : SheetActivity() {
             Mode.Pick -> step = Step.Content
             Mode.Generate -> lifecycleScope.launch(Dispatchers.Main.immediate) {
                 val vault = TesseraApplication.of(this@AutofillActivity).vault
-                generated = vault.generate(Style.STRONG, 0)
+                generated = vault.generate()
                 login = form.username.orEmpty()
                 if (changing) {
                     updates = Matcher.rank(vault.entries.value, form.target)
@@ -168,6 +170,7 @@ class AutofillActivity : SheetActivity() {
             }
             Mode.SmsCode -> waitForCode()
             Mode.Recent -> intent.getStringExtra(ENTRY)?.let { id -> recent(id) } ?: finish()
+            Mode.Card -> intent.getStringExtra(ENTRY)?.let { id -> fillCard(id) } ?: finish()
         }
     }
 
@@ -377,7 +380,7 @@ class AutofillActivity : SheetActivity() {
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 QuietButton(stringResource(R.string.autofill_another_password), onClick = {
-                    lifecycleScope.launch(Dispatchers.Main.immediate) { generated = app.vault.generate(Style.STRONG, 0) }
+                    lifecycleScope.launch(Dispatchers.Main.immediate) { generated = app.vault.generate() }
                 }, tag = "anotherPassword")
             }
             PrimaryButton(text = stringResource(R.string.autofill_use_password), onClick = { usePassword(generated) }, enabled = generated.isNotEmpty() && (!changing || decided), tag = "usePassword")
@@ -446,10 +449,7 @@ class AutofillActivity : SheetActivity() {
                 val item = vault.item(id)
                 val fields = item.fields.associate { it.name to it.value }
                 val code = if (item.entry.hasTotp) vault.totp(id).code else null
-                if (code != null && form.codes.isEmpty()) {
-                    Clipboard.copy(this@AutofillActivity, code, sensitive = true)
-                    Toast.makeText(this@AutofillActivity, getString(R.string.autofill_code_copied), Toast.LENGTH_SHORT).show()
-                }
+                if (code != null && form.codes.isEmpty()) copyCode(code)
                 val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(item.entry.title, item.entry.username ?: "Tessera")
                 RecentLogins.remember(form.target, item.entry.username, id)
                 TesseraAutofillService.filled(presentations, form, fields[USERNAME], fields[PASSWORD], code)
@@ -457,6 +457,35 @@ class AutofillActivity : SheetActivity() {
                 if (dataset != null) {
                     vault.markUsed(id)
                     Filled.note(id, targets)
+                    deliver(dataset)
+                } else {
+                    Toast.makeText(this@AutofillActivity, getString(R.string.autofill_nothing_to_fill), Toast.LENGTH_SHORT).show()
+                }
+            }.onFailure {
+                Toast.makeText(this@AutofillActivity, describe(this@AutofillActivity, it), Toast.LENGTH_LONG).show()
+            }
+            finish()
+        }
+    }
+
+    private fun copyCode(code: String) {
+        Clipboard.copy(this, code, sensitive = true)
+        Toast.makeText(this, getString(R.string.autofill_code_copied), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun fillCard(id: String) {
+        val vault = TesseraApplication.of(this).vault
+        step = Step.Working
+        lifecycleScope.launch(Dispatchers.Main.immediate) {
+            runCatching {
+                val item = vault.item(id)
+                val fields = item.fields.associate { it.name to it.value }
+                val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(item.entry.title, fields[CARD_NUMBER]?.let { maskedValue(CARD_NUMBER, it) } ?: getString(R.string.kind_card))
+                TesseraAutofillService.card(presentations, form.cards, fields)
+            }.onSuccess { dataset ->
+                if (dataset != null) {
+                    vault.markUsed(id)
+                    Diagnostics.log("autofill", "filled a card into ${form.cards.size} fields")
                     deliver(dataset)
                 } else {
                     Toast.makeText(this@AutofillActivity, getString(R.string.autofill_nothing_to_fill), Toast.LENGTH_SHORT).show()
@@ -508,6 +537,8 @@ class AutofillActivity : SheetActivity() {
                     if (dataset != null) {
                         vault.markUsed(entry.id)
                         Filled.note(entry.id, only.usernames + only.passwords + only.codes)
+                        if (choice.part == Part.Password && entry.hasTotp) runCatching { copyCode(vault.totp(entry.id).code) }
+                            .onFailure { Diagnostics.log("autofill", "could not copy the one-time code after the password", it) }
                         if (choice.part == Part.Username) RecentLogins.remember(form.target, value, entry.id)
                         Diagnostics.log("autofill", "filled the ${choice.part.name.lowercase()} of one entry into one field")
                         deliver(dataset)
@@ -621,6 +652,7 @@ class AutofillActivity : SheetActivity() {
         private const val USERNAMES = "usernames"
         private const val PASSWORDS = "passwords"
         private const val CODES = "codes"
+        private const val CARDS = "cards"
         private const val DOMAIN = "domain"
         private const val PACKAGE = "package"
         private const val SAVED_USERNAME = "username"
@@ -641,6 +673,7 @@ class AutofillActivity : SheetActivity() {
             .putParcelableArrayListExtra(USERNAMES, ArrayList(form.usernames))
             .putParcelableArrayListExtra(PASSWORDS, ArrayList(form.passwords))
             .putParcelableArrayListExtra(CODES, ArrayList(form.codes))
+            .putParcelableArrayListExtra(CARDS, ArrayList(form.cards.map(CardField::bundle)))
             .putExtra(DOMAIN, form.target.domain)
             .putExtra(PACKAGE, form.target.packageName)
             .putExtra(VIA_APP, form.target.viaApp)

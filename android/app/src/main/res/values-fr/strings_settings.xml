@@ -65,6 +65,16 @@
     <string name="settings_website_icons_subtitle">Téléchargées directement depuis chaque site, jamais via un tiers, et conservées sur le téléphone</string>
 
     <string name="settings_organize_section">Organisation</string>
+    <string name="settings_passwords_section">Mots de passe</string>
+    <string name="settings_health">Vérification des mots de passe</string>
+    <string name="settings_health_subtitle">Trouver les mots de passe réutilisés et faibles</string>
+    <string name="settings_generator">Générateur de mots de passe</string>
+    <string name="settings_generator_choice">%1$s · %2$s</string>
+    <string name="health_reused">Mots de passe réutilisés</string>
+    <string name="health_reused_hint">Ces éléments partagent un mot de passe. Si un site le divulgue, les autres sont exposés aussi. Donnez-en un différent à chacun.</string>
+    <string name="health_weak">Mots de passe faibles</string>
+    <string name="health_weak_hint">Ils sont faciles à deviner. Remplacez-les par des mots de passe générés.</string>
+    <string name="health_fine">Aucun mot de passe réutilisé ou faible. Tout va bien.</string>
     <string name="settings_groups">Groupes</string>
     <plurals name="settings_groups_count">
         <item quantity="one">%1$d groupe</item>
@@ -108,11 +118,17 @@
     <string name="settings_group_created">Groupe %1$s créé</string>
     <string name="settings_group_renamed">Renommé en %1$s</string>
     <string name="settings_new_group">Nouveau groupe</string>
-    <string name="settings_rename_group">Renommer le groupe</string>
     <string name="settings_group_name">Nom</string>
     <string name="settings_delete_group">Supprimer %1$s ?</string>
-    <string name="settings_delete_group_text">Ses éléments sont conservés, sans groupe.</string>
     <string name="settings_group_deleted">Groupe %1$s supprimé. Ses éléments sont maintenant dans Général.</string>
+    <string name="settings_group_removed">Groupe %1$s supprimé</string>
+    <string name="settings_edit_group">Modifier le groupe</string>
+    <string name="settings_delete_group_button">Supprimer le groupe</string>
+    <plurals name="settings_delete_group_moves">
+        <item quantity="one">Son %1$d élément passera dans Général.</item>
+        <item quantity="many">Ses %1$d éléments passeront dans Général.</item>
+        <item quantity="other">Ses %1$d éléments passeront dans Général.</item>
+    </plurals>
 
     <string name="settings_trash_is_empty">La corbeille est vide</string>
     <string name="settings_empty_trash">Vider la corbeille</string>

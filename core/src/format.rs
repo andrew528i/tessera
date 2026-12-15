@@ -1,0 +1,140 @@
+use zeroize::Zeroizing;
+
+use crate::item::field;
+
+const HIDDEN: &str = "••••••••••";
+const WIFI_SPECIAL: [char; 5] = ['\\', ';', ',', ':', '"'];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Expiry {
+    pub month: u8,
+    pub year: u16,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExpiryLayout {
+    MonthYear,
+    MonthFullYear,
+    Month,
+    Year,
+    FullYear,
+}
+
+impl Expiry {
+    pub fn parse(text: &str) -> Option<Self> {
+        if text.chars().any(|character| character.is_alphanumeric() && !character.is_ascii_digit()) {
+            return None;
+        }
+        let runs: Vec<&str> = text.split(|character: char| !character.is_ascii_digit()).filter(|run| !run.is_empty()).collect();
+        let (month, year) = match runs.as_slice() {
+            [month, year] if month.len() <= 2 => (*month, *year),
+            [joined] if joined.len() == 4 || joined.len() == 6 => joined.split_at(2),
+            _ => return None,
+        };
+        let month: u8 = month.parse().ok().filter(|month| (1..=12).contains(month))?;
+        let year: u16 = match year.len() {
+            2 => 2000 + year.parse::<u16>().ok()?,
+            4 => year.parse().ok()?,
+            _ => return None,
+        };
+        Some(Self { month, year })
+    }
+
+    pub fn render(self, layout: ExpiryLayout) -> String {
+        match layout {
+            ExpiryLayout::MonthYear => format!("{:02}/{:02}", self.month, self.year % 100),
+            ExpiryLayout::MonthFullYear => format!("{:02}/{}", self.month, self.year),
+            ExpiryLayout::Month => format!("{:02}", self.month),
+            ExpiryLayout::Year => format!("{:02}", self.year % 100),
+            ExpiryLayout::FullYear => self.year.to_string(),
+        }
+    }
+}
+
+pub fn shown_value(name: &str, value: &str) -> String {
+    let digits: String = value.chars().filter(char::is_ascii_digit).collect();
+    let plain = digits.len() == value.chars().filter(|character| !character.is_whitespace()).count();
+    match name {
+        field::CARD_NUMBER if plain && (12..=19).contains(&digits.len()) => grouped(&digits),
+        field::CARD_EXPIRY if plain && (digits.len() == 4 || digits.len() == 6) => format!("{}/{}", &digits[..2], &digits[2..]),
+        _ => value.to_owned(),
+    }
+}
+
+pub fn masked_value(name: &str, value: &str) -> String {
+    let digits: String = value.chars().filter(char::is_ascii_digit).collect();
+    match name {
+        field::CARD_NUMBER if digits.len() > 4 => grouped(&("•".repeat(digits.len() - 4) + &digits[digits.len() - 4..])),
+        field::CARD_CVV | field::CARD_PIN => "•".repeat(value.chars().count().clamp(3, 8)),
+        _ => HIDDEN.to_owned(),
+    }
+}
+
+pub fn wifi_payload(ssid: &str, password: &str) -> Zeroizing<String> {
+    let mut payload = Zeroizing::new(String::with_capacity(24 + 2 * (ssid.len() + password.len())));
+    payload.push_str(if password.is_empty() { "WIFI:T:nopass;S:" } else { "WIFI:T:WPA;S:" });
+    escape(&mut payload, ssid);
+    if !password.is_empty() {
+        payload.push_str(";P:");
+        escape(&mut payload, password);
+    }
+    payload.push_str(";;");
+    payload
+}
+
+fn escape(out: &mut String, text: &str) {
+    for character in text.chars() {
+        if WIFI_SPECIAL.contains(&character) {
+            out.push('\\');
+        }
+        out.push(character);
+    }
+}
+
+fn grouped(text: &str) -> String {
+    text.chars().collect::<Vec<_>>().chunks(4).map(|group| group.iter().collect::<String>()).collect::<Vec<_>>().join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn card_values_are_grouped_and_masked() {
+        assert_eq!(shown_value(field::CARD_NUMBER, "4111111111111111"), "4111 1111 1111 1111");
+        assert_eq!(shown_value(field::CARD_NUMBER, "4111 1111 1111 1111"), "4111 1111 1111 1111");
+        assert_eq!(shown_value(field::CARD_NUMBER, "4111-1111"), "4111-1111");
+        assert_eq!(shown_value(field::CARD_EXPIRY, "0429"), "04/29");
+        assert_eq!(shown_value(field::CARD_EXPIRY, "042029"), "04/2029");
+        assert_eq!(shown_value(field::CARD_EXPIRY, "04/29"), "04/29");
+        assert_eq!(shown_value(field::USERNAME, "0429"), "0429");
+        assert_eq!(masked_value(field::CARD_NUMBER, "4111 1111 1111 1111"), "•••• •••• •••• 1111");
+        assert_eq!(masked_value(field::CARD_NUMBER, "378282246310005"), "•••• •••• •••0 005");
+        assert_eq!(masked_value(field::CARD_CVV, "12"), "•••");
+        assert_eq!(masked_value(field::CARD_PIN, "1234567890"), "••••••••");
+        assert_eq!(masked_value(field::PASSWORD, "secret"), "••••••••••");
+    }
+
+    #[test]
+    fn expiry_dates_are_read_in_common_spellings() {
+        let expiry = Expiry { month: 8, year: 2029 };
+        for text in ["08/29", "0829", "08/2029", "082029", " 8 / 29 ", "08-2029", "08.29"] {
+            assert_eq!(Expiry::parse(text), Some(expiry), "{text}");
+        }
+        for text in ["", "13/29", "00/29", "8/295", "829", "08/29/30", "Aug 29", "123/29"] {
+            assert_eq!(Expiry::parse(text), None, "{text}");
+        }
+        assert_eq!(expiry.render(ExpiryLayout::MonthYear), "08/29");
+        assert_eq!(expiry.render(ExpiryLayout::MonthFullYear), "08/2029");
+        assert_eq!(expiry.render(ExpiryLayout::Month), "08");
+        assert_eq!(expiry.render(ExpiryLayout::Year), "29");
+        assert_eq!(expiry.render(ExpiryLayout::FullYear), "2029");
+    }
+
+    #[test]
+    fn wifi_payloads_escape_special_characters() {
+        assert_eq!(wifi_payload("Home", "secret").as_str(), "WIFI:T:WPA;S:Home;P:secret;;");
+        assert_eq!(wifi_payload(r#"My "Cafe"; 2,4:GHz"#, r"a\b;c").as_str(), r#"WIFI:T:WPA;S:My \"Cafe\"\; 2\,4\:GHz;P:a\\b\;c;;"#);
+        assert_eq!(wifi_payload("Guest", "").as_str(), "WIFI:T:nopass;S:Guest;;");
+    }
+}

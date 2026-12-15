@@ -9,6 +9,7 @@
     <string name="error_locked">保管庫はロックされています</string>
     <string name="error_rekeyed">マスターパスワードが別のデバイスで変更されました。新しいパスワードでロック解除してください。</string>
     <string name="error_not_found">すでに存在しません</string>
+    <string name="error_duplicate">この項目はすでにあります</string>
     <string name="error_network">他のデバイスに接続できません。データはすべてスマートフォンに残り、自宅で同期されます。</string>
     <string name="error_corrupt">保管庫のデータが破損しています</string>
     <string name="error_no_peers">自宅のネットワークに接続していません。データはすべてスマートフォンに残り、自宅で同期されます。</string>

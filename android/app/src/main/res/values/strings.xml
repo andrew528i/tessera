@@ -10,6 +10,7 @@
     <string name="error_locked">The vault is locked</string>
     <string name="error_rekeyed">The master password was changed on another device. Unlock with the new one.</string>
     <string name="error_not_found">It is no longer there</string>
+    <string name="error_duplicate">This entry already exists</string>
     <string name="error_network">Your other devices are out of reach. Everything stays on the phone and syncs at home.</string>
     <string name="error_corrupt">The vault data is damaged</string>
     <string name="error_no_peers">Not on your home network. Everything stays on the phone and syncs at home.</string>

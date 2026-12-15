@@ -3,12 +3,14 @@ package dev.panzer.tessera.ui.screens
 import android.Manifest
 import android.content.Intent
 import android.text.format.DateUtils
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,6 +26,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -31,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,9 +49,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.panzer.tessera.R
@@ -55,9 +62,13 @@ import dev.panzer.tessera.data.AUTO_LOCK_CHOICES
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Biometric
 import dev.panzer.tessera.data.WebsiteIcons
+import dev.panzer.tessera.data.defaultLength
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.data.generator
+import dev.panzer.tessera.data.generatorLengths
 import dev.panzer.tessera.ui.components.Avatar
 import dev.panzer.tessera.ui.components.Divider
+import dev.panzer.tessera.ui.components.EntryChoice
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.QuietButton
@@ -68,11 +79,15 @@ import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.components.veiled
+import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import uniffi.tessera.Entry
 import uniffi.tessera.GroupInfo
+import uniffi.tessera.PasswordHealth
+import uniffi.tessera.Style
 
 @Composable
 private fun Header(title: String, onBack: () -> Unit) {
@@ -100,6 +115,8 @@ fun SettingsScreen(
     onTrash: () -> Unit,
     onSetup: () -> Unit,
     onGenerated: () -> Unit,
+    onGenerator: () -> Unit,
+    onHealth: () -> Unit,
     onDevices: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
@@ -190,6 +207,17 @@ fun SettingsScreen(
                             onClick = onTrash,
                             tag = "trashList",
                         )
+                    }
+                }
+            }
+            Column {
+                SectionLabel(stringResource(R.string.settings_passwords_section))
+                Panel {
+                    Column {
+                        SettingRow(stringResource(R.string.settings_health), stringResource(R.string.settings_health_subtitle), onClick = onHealth, tag = "health")
+                        Divider()
+                        val (style, length) = settings.generator()
+                        SettingRow(stringResource(R.string.settings_generator), generatorSummary(style, length), onClick = onGenerator, tag = "generator")
                     }
                 }
             }
@@ -448,10 +476,8 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
 @Composable
 fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val vault = TesseraApplication.of(context).vault
     val groups by vault.groups.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<GroupInfo?>(null) }
     var creating by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<GroupInfo?>(null) }
@@ -485,55 +511,9 @@ fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
         }
     }
 
-    if (creating || editing != null) {
-        var name by remember(editing) { mutableStateOf(editing?.name.orEmpty()) }
-        fun save() {
-            val target = editing
-            creating = false
-            editing = null
-            scope.launch(Dispatchers.Main.immediate) {
-                runCatching { if (target == null) vault.createGroup(name.trim()) else vault.renameGroup(target.id, name.trim()) }
-                    .onSuccess { onMessage(if (target == null) resources.getString(R.string.settings_group_created, name.trim()) else resources.getString(R.string.settings_group_renamed, name.trim())) }
-                    .onFailure { onMessage(describe(context, it)) }
-            }
-        }
-        Ungated {
-            AlertDialog(
-                onDismissRequest = { creating = false; editing = null },
-                modifier = Modifier.veiled(),
-                containerColor = Palette.surface,
-                title = { Text(if (editing == null) stringResource(R.string.settings_new_group) else stringResource(R.string.settings_rename_group)) },
-                text = { TesseraTextField(name, { name = it }, stringResource(R.string.settings_group_name), capitalize = true, imeAction = ImeAction.Done, onDone = { if (name.isNotBlank()) save() }, tag = "groupName") },
-                confirmButton = {
-                    TextButton(enabled = name.isNotBlank(), onClick = { save() }, modifier = Modifier.testTag("saveGroup")) { Text(stringResource(R.string.settings_save)) }
-                },
-                dismissButton = { TextButton(onClick = { creating = false; editing = null }) { Text(stringResource(R.string.settings_cancel)) } },
-            )
-        }
-    }
-
-    deleting?.let { group ->
-        Ungated {
-            AlertDialog(
-                onDismissRequest = { deleting = null },
-                modifier = Modifier.veiled(),
-                containerColor = Palette.surface,
-                title = { Text(stringResource(R.string.settings_delete_group, group.name)) },
-                text = { Text(stringResource(R.string.settings_delete_group_text)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        deleting = null
-                        scope.launch(Dispatchers.Main.immediate) {
-                            runCatching { vault.deleteGroup(group.id) }
-                                .onSuccess { onMessage(resources.getString(R.string.settings_group_deleted, group.name)) }
-                                .onFailure { onMessage(describe(context, it)) }
-                        }
-                    }, modifier = Modifier.testTag("confirmDeleteGroup")) { Text(stringResource(R.string.settings_delete), color = Palette.danger) }
-                },
-                dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.settings_cancel)) } },
-            )
-        }
-    }
+    if (creating) NewGroupDialog(onDismiss = { creating = false }, onMessage = onMessage)
+    editing?.let { GroupEditor(it, onDismiss = { editing = null }, onMessage = onMessage) }
+    deleting?.let { GroupDeletion(it, onDone = { deleting = null }, onMessage = onMessage) }
 }
 
 @Composable
@@ -635,6 +615,155 @@ fun TrashScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 },
                 dismissButton = { TextButton(onClick = { purging = null }) { Text(stringResource(R.string.settings_cancel)) } },
             )
+        }
+    }
+}
+
+private val generatorStyles = listOf(
+    Triple(Style.STRONG, R.string.generator_strong, R.string.generator_strong_hint),
+    Triple(Style.WORDS, R.string.generator_words, R.string.generator_words_hint),
+    Triple(Style.PIN, R.string.generator_pin, R.string.generator_pin_hint),
+    Triple(Style.LETTERS, R.string.generator_letters, R.string.generator_letters_hint),
+    Triple(Style.SYMBOLS, R.string.generator_symbols, R.string.generator_symbols_hint),
+)
+
+private fun generatorUnit(style: Style): Int = when (style) {
+    Style.WORDS -> R.plurals.generator_words_count
+    Style.PIN -> R.plurals.generator_digits
+    else -> R.plurals.generator_characters
+}
+
+@Composable
+private fun generatorSummary(style: Style, length: Int): String {
+    val name = stringResource(generatorStyles.first { it.first == style }.second)
+    return if (style == Style.STRONG) name else stringResource(R.string.settings_generator_choice, name, pluralStringResource(generatorUnit(style), length, length))
+}
+
+@Composable
+fun GeneratorScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val app = TesseraApplication.of(context)
+    val settings by app.settings.values.collectAsStateWithLifecycle(null)
+    val scope = rememberCoroutineScope()
+    val (style, length) = settings?.generator() ?: return
+    var dragged by remember(style, length) { mutableFloatStateOf(length.toFloat()) }
+    var sample by remember { mutableStateOf("") }
+    LaunchedEffect(style, length) { sample = runCatching { app.vault.generate(style, length) }.getOrDefault("") }
+    fun choose(option: Style, size: Int) {
+        scope.launch(Dispatchers.Main.immediate) { app.settings.setGenerator(option, size) }
+    }
+
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+        Header(stringResource(R.string.settings_generator), onBack)
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                sample,
+                fontFamily = Mono,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Palette.text,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .background(Palette.raised)
+                    .padding(18.dp)
+                    .testTag("generatorSample"),
+            )
+            Panel {
+                Column {
+                    generatorStyles.forEachIndexed { index, (option, name, hint) ->
+                        if (index > 0) Divider()
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(selected = style == option, role = Role.RadioButton) { if (option != style) choose(option, defaultLength(option)) }
+                                .padding(horizontal = 18.dp, vertical = 12.dp)
+                                .testTag("generatorStyle:${option.name}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = style == option, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = Palette.accent))
+                            Spacer(Modifier.width(14.dp))
+                            Column {
+                                Text(stringResource(name), style = MaterialTheme.typography.bodyLarge, color = Palette.text)
+                                Spacer(Modifier.height(2.dp))
+                                Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                            }
+                        }
+                    }
+                }
+            }
+            if (style != Style.STRONG) {
+                val range = generatorLengths(style)
+                Column {
+                    Text(pluralStringResource(generatorUnit(style), dragged.roundToInt(), dragged.roundToInt()), color = Palette.muted, style = MaterialTheme.typography.labelLarge)
+                    Slider(
+                        value = dragged,
+                        onValueChange = { dragged = it },
+                        onValueChangeFinished = { choose(style, dragged.roundToInt()) },
+                        valueRange = range.first.toFloat()..range.last.toFloat(),
+                        steps = range.last - range.first - 1,
+                        colors = SliderDefaults.colors(thumbColor = Palette.accent, activeTrackColor = Palette.accent, inactiveTrackColor = Palette.outline),
+                        modifier = Modifier.testTag("generatorLength"),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    val vault = TesseraApplication.of(context).vault
+    val entries by vault.entries.collectAsStateWithLifecycle()
+    var health by remember { mutableStateOf<PasswordHealth?>(null) }
+    LaunchedEffect(entries) { runCatching { vault.health() }.onSuccess { health = it }.onFailure { onMessage(describe(context, it)) } }
+
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+        Header(stringResource(R.string.settings_health), onBack)
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            val found = health
+            when {
+                found == null -> CircularProgressIndicator(Modifier.size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
+                found.reused.isEmpty() && found.weak.isEmpty() -> Text(stringResource(R.string.health_fine), color = Palette.muted, modifier = Modifier.testTag("healthFine"))
+                else -> {
+                    if (found.reused.isNotEmpty()) {
+                        HealthSection(stringResource(R.string.health_reused), stringResource(R.string.health_reused_hint)) {
+                            found.reused.forEach { group -> HealthPanel(group.map { it.id }, entries, "reused", onOpen) }
+                        }
+                    }
+                    if (found.weak.isNotEmpty()) {
+                        HealthSection(stringResource(R.string.health_weak), stringResource(R.string.health_weak_hint)) {
+                            HealthPanel(found.weak.map { it.id }, entries, "weak", onOpen)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HealthSection(title: String, hint: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column {
+            SectionLabel(title)
+            Text(hint, color = Palette.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 4.dp))
+        }
+        content()
+    }
+}
+
+@Composable
+private fun HealthPanel(ids: List<String>, entries: List<Entry>, kind: String, onOpen: (String) -> Unit) {
+    val shown = ids.mapNotNull { id -> entries.firstOrNull { it.id == id } }
+    if (shown.isEmpty()) return
+    Panel {
+        Column {
+            shown.forEachIndexed { index, entry ->
+                if (index > 0) Divider()
+                EntryChoice(entry, tag = "$kind:${entry.title}") { onOpen(entry.id) }
+            }
         }
     }
 }

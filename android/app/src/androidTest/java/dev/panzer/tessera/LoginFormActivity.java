@@ -35,6 +35,26 @@ public class LoginFormActivity extends Activity {
         EditText code = new EditText(this);
         code.setHint("Verification code");
         code.setInputType(InputType.TYPE_CLASS_NUMBER);
+        EditText number = new EditText(this);
+        number.setHint("Card number");
+        number.setInputType(InputType.TYPE_CLASS_NUMBER);
+        EditText holder = new EditText(this);
+        holder.setHint("Name on card");
+        holder.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME);
+        EditText expiry = new EditText(this);
+        expiry.setHint("MM/YY");
+        expiry.setInputType(InputType.TYPE_CLASS_DATETIME);
+        EditText month = new EditText(this);
+        month.setHint("Expiry month");
+        month.setInputType(InputType.TYPE_CLASS_NUMBER);
+        month.setFilters(new InputFilter[] { new InputFilter.LengthFilter(2) });
+        EditText year = new EditText(this);
+        year.setHint("Expiry year");
+        year.setInputType(InputType.TYPE_CLASS_NUMBER);
+        year.setFilters(new InputFilter[] { new InputFilter.LengthFilter(2) });
+        EditText cvc = new EditText(this);
+        cvc.setHint("CVV");
+        cvc.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         String fields = getIntent().getStringExtra("fields");
         if (fields == null) fields = "username,password";
         EditText[] boxes = new EditText[6];
@@ -64,7 +84,8 @@ public class LoginFormActivity extends Activity {
                 for (EditText box : boxes) digits.append(box.getText());
                 String repeated = confirm.getText().length() > 0 ? "/" + confirm.getText() : "";
                 String old = current.getText().length() > 0 ? " current=" + current.getText() : "";
-                echo.setText("filled: " + username.getText() + "/" + password.getText() + "/" + code.getText() + "/" + digits + repeated + old);
+                String card = number.getText().length() > 0 ? " card=" + number.getText() + "/" + holder.getText() + "/" + expiry.getText() + "/" + month.getText() + "/" + year.getText() + "/" + cvc.getText() : "";
+                echo.setText("filled: " + username.getText() + "/" + password.getText() + "/" + code.getText() + "/" + digits + repeated + old + card);
             }
         };
         username.addTextChangedListener(watcher);
@@ -73,6 +94,7 @@ public class LoginFormActivity extends Activity {
         current.addTextChangedListener(watcher);
         code.addTextChangedListener(watcher);
         for (EditText box : boxes) box.addTextChangedListener(watcher);
+        for (EditText field : new EditText[] { number, holder, expiry, month, year, cvc }) field.addTextChangedListener(watcher);
         Button submit = new Button(this);
         submit.setText("Sign in");
         submit.setAllCaps(false);
@@ -106,6 +128,20 @@ public class LoginFormActivity extends Activity {
         if (fields.contains("confirm")) layout.addView(confirm);
         if (fields.contains("code")) layout.addView(code);
         if (fields.contains("boxes")) layout.addView(row);
+        if (fields.contains("card")) {
+            layout.addView(number);
+            if (fields.contains("cardhints")) {
+                number.setAutofillHints(View.AUTOFILL_HINT_CREDIT_CARD_NUMBER);
+                expiry.setAutofillHints(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_DATE);
+                cvc.setAutofillHints(View.AUTOFILL_HINT_CREDIT_CARD_SECURITY_CODE);
+                layout.addView(holder);
+                layout.addView(expiry);
+            } else {
+                layout.addView(month);
+                layout.addView(year);
+            }
+            layout.addView(cvc);
+        }
         layout.addView(submit);
         layout.addView(echo);
         setContentView(layout);

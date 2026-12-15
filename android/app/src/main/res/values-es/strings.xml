@@ -9,6 +9,7 @@
     <string name="error_locked">La bóveda está bloqueada</string>
     <string name="error_rekeyed">La contraseña maestra se cambió en otro dispositivo. Desbloquea con la nueva.</string>
     <string name="error_not_found">Ya no está disponible</string>
+    <string name="error_duplicate">Este elemento ya existe</string>
     <string name="error_network">Tus otros dispositivos no están al alcance. Todo se queda en el teléfono y se sincroniza en casa.</string>
     <string name="error_corrupt">Los datos de la bóveda están dañados</string>
     <string name="error_no_peers">No estás en la red de casa. Todo se queda en el teléfono y se sincroniza en casa.</string>

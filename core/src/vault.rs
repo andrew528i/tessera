@@ -332,9 +332,11 @@ impl Vault {
             return Err(invalid("groups are created with create_group"));
         }
         let changes = normalize(changes)?;
+        let taken = self.identities()?;
         let id = self.write(|batch| {
             let mut item = batch.insert(kind)?;
             apply(&mut item, &changes, batch.stamp);
+            check_unique(&taken, &item)?;
             let id = item.id;
             batch.save(item)?;
             Ok(id)
@@ -345,10 +347,15 @@ impl Vault {
 
     pub fn update(&mut self, id: Id, changes: &[Change]) -> Result<()> {
         let changes = normalize(changes)?;
+        let taken = self.identities()?;
         self.write(|batch| {
             let mut item = batch.entry(id)?;
+            let before = identity(&item);
             item.remember(batch.stamp);
             apply(&mut item, &changes, batch.stamp);
+            if item.trashed_at().is_none() && identity(&item) != before {
+                check_unique(&taken, &item)?;
+            }
             batch.save(item)
         })?;
         self.forget_saved_passwords(&changes)
@@ -406,8 +413,12 @@ impl Vault {
     }
 
     pub fn restore_item(&mut self, id: Id) -> Result<()> {
+        let taken = self.identities()?;
         self.write(|batch| {
             let mut item = batch.entry(id)?;
+            if item.trashed_at().is_some() {
+                check_unique(&taken, &item)?;
+            }
             item.set(field::TRASHED, None, false, batch.stamp);
             batch.save(item)
         })
@@ -840,6 +851,10 @@ impl Vault {
         Ok(recovered)
     }
 
+    fn identities(&mut self) -> Result<Vec<(Identity, Id)>> {
+        Ok(self.entries()?.into_iter().map(|item| (identity(item), item.id)).collect())
+    }
+
     fn group_name(&mut self, name: &str, except: Option<Id>) -> Result<String> {
         let name = name.trim();
         if name.is_empty() {
@@ -1008,6 +1023,22 @@ pub(crate) fn live_groups(items: &BTreeMap<Id, Item>) -> impl Iterator<Item = &I
         .filter(|item| item.kind == Kind::Group && !item.is_purged() && item.trashed_at().is_none())
 }
 
+type Identity = (Kind, String, String);
+
+fn identity(item: &Item) -> Identity {
+    let text = |name: &str| item.value(name).unwrap_or_default().trim().to_lowercase();
+    let username = if item.kind == Kind::Login { text(field::USERNAME) } else { String::new() };
+    (item.kind, text(field::TITLE), username)
+}
+
+fn check_unique(taken: &[(Identity, Id)], item: &Item) -> Result<()> {
+    let wanted = identity(item);
+    match taken.iter().find(|(identity, id)| *id != item.id && *identity == wanted) {
+        Some((_, id)) => Err(Error::Duplicate { id: *id }),
+        None => Ok(()),
+    }
+}
+
 fn sort_key(item: &Item) -> (String, Id) {
     (item.value(field::TITLE).unwrap_or_default().to_lowercase(), item.id)
 }
@@ -1074,5 +1105,43 @@ mod tests {
         let mut stale = rival;
         stale.invalidate();
         assert!(matches!(stale.items().map(drop), Err(Error::Rekeyed)));
+    }
+
+    #[test]
+    fn live_entries_are_unique_by_kind_title_and_username() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let login = |title: &str, username: &str| vec![Change::set(field::TITLE, title), Change::set(field::USERNAME, username)];
+        let duplicate = |result: Result<Id>| match result {
+            Err(Error::Duplicate { id }) => id,
+            other => panic!("expected a duplicate, got {other:?}"),
+        };
+        let mail = vault.create_item(Kind::Login, &login("Mail", "me@example.com")).unwrap();
+        assert_eq!(duplicate(vault.create_item(Kind::Login, &login("Mail", "me@example.com"))), mail);
+        assert_eq!(duplicate(vault.create_item(Kind::Login, &login("  MAIL ", "Me@Example.com "))), mail);
+        let work = vault.create_item(Kind::Login, &login("Mail", "work@example.com")).unwrap();
+        vault.create_item(Kind::Note, &[Change::set(field::TITLE, "Mail")]).unwrap();
+        assert!(matches!(vault.create_item(Kind::Note, &[Change::set(field::TITLE, "mail")]), Err(Error::Duplicate { .. })));
+        assert_eq!(vault.entries().unwrap().len(), 3, "refused entries leave nothing behind");
+
+        assert_eq!(duplicate(vault.update(work, &[Change::set(field::USERNAME, "ME@example.com")]).map(|()| work)), mail);
+        vault.update(work, &[Change::set(field::TITLE, "Work mail")]).unwrap();
+        vault.update(mail, &[Change::set(field::TITLE, "mail "), Change::secret(field::PASSWORD, "new")]).unwrap();
+
+        vault.trash_item(work).unwrap();
+        let again = vault.create_item(Kind::Login, &login("Work mail", "work@example.com")).unwrap();
+        vault.update(work, &[Change::set(field::NOTES, "in the trash")]).unwrap();
+        assert_eq!(duplicate(vault.restore_item(work).map(|()| work)), again);
+        assert!(vault.item(work).unwrap().trashed_at().is_some());
+
+        vault.update(again, &[Change::set(field::TITLE, "Old work mail")]).unwrap();
+        vault.restore_item(work).unwrap();
+        let before = vault.item(again).unwrap().history.last().unwrap().stamp;
+        vault.restore_version(again, before).unwrap();
+        assert_eq!(vault.item(again).unwrap().value(field::TITLE), Some("Work mail"), "an older version comes back even as a duplicate");
+        vault.update(again, &[Change::set(field::NOTES, "kept")]).unwrap();
+        vault.update(work, &[Change::set(field::TITLE, "work mail")]).unwrap();
+        let clash = duplicate(vault.update(mail, &[Change::set(field::TITLE, "Work Mail"), Change::set(field::USERNAME, "work@example.com")]).map(|()| mail));
+        assert!(clash == work || clash == again);
     }
 }

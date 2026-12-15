@@ -69,6 +69,9 @@
     <string name="item_trash_explanation">Wpis zostanie w koszu przez 30 dni i można go przywrócić w Ustawienia → Kosz.</string>
     <string name="item_moved_to_trash">Przeniesiono %1$s do kosza</string>
 
+    <string name="item_share_network">Udostępnij sieć</string>
+    <string name="item_share_network_hint">Zeskanuj go aparatem innego telefonu, aby połączyć się z siecią</string>
+
     <string name="item_history">Historia (%1$d)</string>
     <string name="item_loading_history">Wczytywanie historii…</string>
     <string name="item_earlier_versions">Wcześniejsze wersje</string>
@@ -124,16 +127,40 @@
     <string name="edit_discard_existing">Zmiany w tym wpisie nie zostały zapisane.</string>
     <string name="edit_discard">Odrzuć</string>
     <string name="edit_keep_editing">Edytuj dalej</string>
+    <string name="edit_duplicate_login">Wpis o tym samym tytule i nazwie użytkownika jest już zapisany. Zmień jedno z nich, aby zachować oba, albo otwórz zapisany wpis.</string>
+    <string name="edit_duplicate_other">Wpis o tym samym tytule jest już zapisany. Zmień tytuł, aby zachować oba, albo otwórz zapisany wpis.</string>
+    <string name="edit_open_existing">Otwórz zapisany</string>
 
     <string name="generator_title">Wygeneruj hasło</string>
     <string name="generator_strong">Silne</string>
     <string name="generator_letters">Litery</string>
     <string name="generator_symbols">Symbole</string>
     <string name="generator_pin">PIN</string>
-    <string name="generator_length">Długość %1$d</string>
+    <string name="generator_words">Słowa</string>
     <string name="generator_strong_hint">Łatwe do wpisania, 20 znaków, jak silne hasła Apple</string>
-    <string name="generator_another">Inne hasło</string>
+    <string name="generator_words_hint">Kilka losowych słów, łatwych do przeczytania i wpisania</string>
+    <string name="generator_pin_hint">Same cyfry, do kodów i zamków</string>
+    <string name="generator_letters_hint">Litery i cyfry, bez symboli</string>
+    <string name="generator_symbols_hint">Litery, cyfry i symbole, dla stron, które ich wymagają</string>
     <string name="generator_copy">Kopiuj</string>
     <string name="generator_copied">Skopiowano</string>
     <string name="generator_use">Użyj tego hasła</string>
+    <plurals name="generator_characters">
+        <item quantity="one">%1$d znak</item>
+        <item quantity="few">%1$d znaki</item>
+        <item quantity="many">%1$d znaków</item>
+        <item quantity="other">%1$d znaku</item>
+    </plurals>
+    <plurals name="generator_digits">
+        <item quantity="one">%1$d cyfra</item>
+        <item quantity="few">%1$d cyfry</item>
+        <item quantity="many">%1$d cyfr</item>
+        <item quantity="other">%1$d cyfry</item>
+    </plurals>
+    <plurals name="generator_words_count">
+        <item quantity="one">%1$d słowo</item>
+        <item quantity="few">%1$d słowa</item>
+        <item quantity="many">%1$d słów</item>
+        <item quantity="other">%1$d słowa</item>
+    </plurals>
 </resources>

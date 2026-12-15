@@ -1,0 +1,44 @@
+package dev.panzer.tessera
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.panzer.tessera.autofill.Matcher
+import dev.panzer.tessera.autofill.Target
+import dev.panzer.tessera.autofill.TesseraAutofillService
+import dev.panzer.tessera.data.Stage
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import uniffi.tessera.FieldValue
+import uniffi.tessera.Kind
+
+@RunWith(AndroidJUnit4::class)
+class SavedDuplicateTest {
+    @get:Rule
+    val leaves = LeavesNoEntries()
+
+    private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TesseraApplication
+
+    @Test
+    fun aLoginSavedByAutofillUpdatesTheEntryItWouldDuplicate() {
+        assumeTrue("needs an unlocked test vault, run make check", app.vault.stage.value == Stage.Unlocked)
+        val target = Target("duplicate.savetest.example", null)
+        val title = Matcher.title(app, target)
+        val existing = runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(FieldValue("title", title, false), FieldValue("username", "me@example.com", false), FieldValue("password", "old-Secret-1", true)),
+                null,
+            )
+        }
+        val message = runBlocking { TesseraAutofillService.save(app, target, "ME@example.com", "new-Secret-2") }
+        assertEquals(app.getString(R.string.autofill_updated_password, title), message)
+        assertEquals(listOf(existing), app.vault.entries.value.filter { it.title == title }.map { it.id })
+        val fields = runBlocking { app.vault.item(existing) }.fields.associate { it.name to it.value }
+        assertEquals("new-Secret-2", fields["password"])
+        assertEquals(Matcher.url(target), fields["urls"])
+    }
+}

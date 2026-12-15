@@ -69,6 +69,9 @@
     <string name="item_trash_explanation">Resta nel cestino per 30 giorni e puoi ripristinarlo da Impostazioni → Cestino.</string>
     <string name="item_moved_to_trash">Spostato nel cestino: %1$s</string>
 
+    <string name="item_share_network">Condividi rete</string>
+    <string name="item_share_network_hint">Inquadralo con la fotocamera di un altro telefono per connetterlo alla rete</string>
+
     <string name="item_history">Cronologia (%1$d)</string>
     <string name="item_loading_history">Caricamento cronologia…</string>
     <string name="item_earlier_versions">Versioni precedenti</string>
@@ -124,16 +127,37 @@
     <string name="edit_discard_existing">Le modifiche a questo elemento non sono state salvate.</string>
     <string name="edit_discard">Ignora</string>
     <string name="edit_keep_editing">Continua a modificare</string>
+    <string name="edit_duplicate_login">Un elemento con lo stesso titolo e nome utente è già salvato. Cambiane uno per tenerli entrambi, oppure apri quello salvato.</string>
+    <string name="edit_duplicate_other">Un elemento con lo stesso titolo è già salvato. Cambia il titolo per tenerli entrambi, oppure apri quello salvato.</string>
+    <string name="edit_open_existing">Apri quello salvato</string>
 
     <string name="generator_title">Genera una password</string>
     <string name="generator_strong">Forte</string>
     <string name="generator_letters">Lettere</string>
     <string name="generator_symbols">Simboli</string>
     <string name="generator_pin">PIN</string>
-    <string name="generator_length">Lunghezza %1$d</string>
+    <string name="generator_words">Parole</string>
     <string name="generator_strong_hint">Facile da digitare, 20 caratteri, come le password forti di Apple</string>
-    <string name="generator_another">Un\'altra</string>
+    <string name="generator_words_hint">Alcune parole casuali, facili da leggere ad alta voce e digitare</string>
+    <string name="generator_pin_hint">Solo cifre, per codici e lucchetti</string>
+    <string name="generator_letters_hint">Lettere e cifre, senza simboli</string>
+    <string name="generator_symbols_hint">Lettere, cifre e simboli, per i siti che li richiedono</string>
     <string name="generator_copy">Copia</string>
     <string name="generator_copied">Copiata</string>
     <string name="generator_use">Usa questa password</string>
+    <plurals name="generator_characters">
+        <item quantity="one">%1$d carattere</item>
+        <item quantity="many">%1$d caratteri</item>
+        <item quantity="other">%1$d caratteri</item>
+    </plurals>
+    <plurals name="generator_digits">
+        <item quantity="one">%1$d cifra</item>
+        <item quantity="many">%1$d cifre</item>
+        <item quantity="other">%1$d cifre</item>
+    </plurals>
+    <plurals name="generator_words_count">
+        <item quantity="one">%1$d parola</item>
+        <item quantity="many">%1$d parole</item>
+        <item quantity="other">%1$d parole</item>
+    </plurals>
 </resources>

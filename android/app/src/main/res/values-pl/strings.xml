@@ -9,6 +9,7 @@
     <string name="error_locked">Sejf jest zablokowany</string>
     <string name="error_rekeyed">Hasło główne zostało zmienione na innym urządzeniu. Odblokuj nowym hasłem.</string>
     <string name="error_not_found">Tego już tu nie ma</string>
+    <string name="error_duplicate">Ten wpis już istnieje</string>
     <string name="error_network">Twoje pozostałe urządzenia są poza zasięgiem. Wszystko zostaje na telefonie i zsynchronizuje się w domu.</string>
     <string name="error_corrupt">Dane sejfu są uszkodzone</string>
     <string name="error_no_peers">Nie jesteś w sieci domowej. Wszystko zostaje na telefonie i zsynchronizuje się w domu.</string>

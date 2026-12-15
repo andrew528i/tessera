@@ -69,6 +69,9 @@
     <string name="item_trash_explanation">It stays in the trash for 30 days and can be restored from Settings → Trash.</string>
     <string name="item_moved_to_trash">%1$s moved to trash</string>
 
+    <string name="item_share_network">Share network</string>
+    <string name="item_share_network_hint">Scan it with the camera of another phone to join the network</string>
+
     <string name="item_history">History (%1$d)</string>
     <string name="item_loading_history">Loading history…</string>
     <string name="item_earlier_versions">Earlier versions</string>
@@ -124,16 +127,34 @@
     <string name="edit_discard_existing">Your edits to this entry have not been saved.</string>
     <string name="edit_discard">Discard</string>
     <string name="edit_keep_editing">Keep editing</string>
+    <string name="edit_duplicate_login">An entry with the same title and username is already saved. Change one of them to keep both, or open the saved one instead.</string>
+    <string name="edit_duplicate_other">An entry with the same title is already saved. Change the title to keep both, or open the saved one instead.</string>
+    <string name="edit_open_existing">Open saved</string>
 
     <string name="generator_title">Generate a password</string>
     <string name="generator_strong">Strong</string>
     <string name="generator_letters">Letters</string>
     <string name="generator_symbols">Symbols</string>
     <string name="generator_pin">PIN</string>
-    <string name="generator_length">Length %1$d</string>
+    <string name="generator_words">Words</string>
     <string name="generator_strong_hint">Easy to type, 20 characters, like Apple\'s strong passwords</string>
-    <string name="generator_another">Another one</string>
+    <string name="generator_words_hint">A few random words, easy to read out and type</string>
+    <string name="generator_pin_hint">Digits only, for codes and locks</string>
+    <string name="generator_letters_hint">Letters and digits, no symbols</string>
+    <string name="generator_symbols_hint">Letters, digits and symbols, for sites that ask for them</string>
     <string name="generator_copy">Copy</string>
     <string name="generator_copied">Copied</string>
     <string name="generator_use">Use this password</string>
+    <plurals name="generator_characters">
+        <item quantity="one">%1$d character</item>
+        <item quantity="other">%1$d characters</item>
+    </plurals>
+    <plurals name="generator_digits">
+        <item quantity="one">%1$d digit</item>
+        <item quantity="other">%1$d digits</item>
+    </plurals>
+    <plurals name="generator_words_count">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
 </resources>

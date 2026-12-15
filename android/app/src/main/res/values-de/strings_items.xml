@@ -69,6 +69,9 @@
     <string name="item_trash_explanation">Der Eintrag bleibt 30 Tage im Papierkorb und kann unter Einstellungen → Papierkorb wiederhergestellt werden.</string>
     <string name="item_moved_to_trash">%1$s in den Papierkorb verschoben</string>
 
+    <string name="item_share_network">Netzwerk teilen</string>
+    <string name="item_share_network_hint">Scanne den Code mit der Kamera eines anderen Handys, um dem Netzwerk beizutreten</string>
+
     <string name="item_history">Verlauf (%1$d)</string>
     <string name="item_loading_history">Verlauf wird geladen…</string>
     <string name="item_earlier_versions">Frühere Versionen</string>
@@ -124,16 +127,34 @@
     <string name="edit_discard_existing">Deine Änderungen an diesem Eintrag wurden nicht gespeichert.</string>
     <string name="edit_discard">Verwerfen</string>
     <string name="edit_keep_editing">Weiter bearbeiten</string>
+    <string name="edit_duplicate_login">Ein Eintrag mit demselben Titel und Benutzernamen ist schon gespeichert. Ändere eins davon, um beide zu behalten, oder öffne stattdessen den gespeicherten.</string>
+    <string name="edit_duplicate_other">Ein Eintrag mit demselben Titel ist schon gespeichert. Ändere den Titel, um beide zu behalten, oder öffne stattdessen den gespeicherten.</string>
+    <string name="edit_open_existing">Gespeicherten öffnen</string>
 
     <string name="generator_title">Passwort generieren</string>
     <string name="generator_strong">Stark</string>
     <string name="generator_letters">Buchstaben</string>
     <string name="generator_symbols">Sonderzeichen</string>
     <string name="generator_pin">PIN</string>
-    <string name="generator_length">Länge %1$d</string>
+    <string name="generator_words">Wörter</string>
     <string name="generator_strong_hint">Leicht zu tippen, 20 Zeichen, wie die starken Passwörter von Apple</string>
-    <string name="generator_another">Neues Passwort</string>
+    <string name="generator_words_hint">Ein paar zufällige Wörter, leicht vorzulesen und zu tippen</string>
+    <string name="generator_pin_hint">Nur Ziffern, für Codes und Schlösser</string>
+    <string name="generator_letters_hint">Buchstaben und Ziffern, ohne Sonderzeichen</string>
+    <string name="generator_symbols_hint">Buchstaben, Ziffern und Sonderzeichen, für Seiten, die sie verlangen</string>
     <string name="generator_copy">Kopieren</string>
     <string name="generator_copied">Kopiert</string>
     <string name="generator_use">Dieses Passwort verwenden</string>
+    <plurals name="generator_characters">
+        <item quantity="one">%1$d Zeichen</item>
+        <item quantity="other">%1$d Zeichen</item>
+    </plurals>
+    <plurals name="generator_digits">
+        <item quantity="one">%1$d Ziffer</item>
+        <item quantity="other">%1$d Ziffern</item>
+    </plurals>
+    <plurals name="generator_words_count">
+        <item quantity="one">%1$d Wort</item>
+        <item quantity="other">%1$d Wörter</item>
+    </plurals>
 </resources>

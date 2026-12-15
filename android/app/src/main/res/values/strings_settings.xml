@@ -63,6 +63,16 @@
     <string name="settings_website_icons_subtitle">Downloaded straight from each site, never through a third party, and kept on the phone</string>
 
     <string name="settings_organize_section">Organize</string>
+    <string name="settings_passwords_section">Passwords</string>
+    <string name="settings_health">Password check</string>
+    <string name="settings_health_subtitle">Find reused and weak passwords</string>
+    <string name="settings_generator">Password generator</string>
+    <string name="settings_generator_choice">%1$s · %2$s</string>
+    <string name="health_reused">Reused passwords</string>
+    <string name="health_reused_hint">These entries share a password. If one site leaks it, the others are open too. Give each its own.</string>
+    <string name="health_weak">Weak passwords</string>
+    <string name="health_weak_hint">These are easy to guess. Replace them with generated ones.</string>
+    <string name="health_fine">No reused or weak passwords. All good.</string>
     <string name="settings_groups">Groups</string>
     <plurals name="settings_groups_count">
         <item quantity="one">%1$d group</item>
@@ -102,11 +112,16 @@
     <string name="settings_group_created">Created %1$s</string>
     <string name="settings_group_renamed">Renamed to %1$s</string>
     <string name="settings_new_group">New group</string>
-    <string name="settings_rename_group">Rename group</string>
     <string name="settings_group_name">Name</string>
     <string name="settings_delete_group">Delete %1$s?</string>
-    <string name="settings_delete_group_text">Its items stay, without a group.</string>
     <string name="settings_group_deleted">Deleted %1$s. Its items are in General now.</string>
+    <string name="settings_group_removed">Deleted %1$s</string>
+    <string name="settings_edit_group">Edit group</string>
+    <string name="settings_delete_group_button">Delete group</string>
+    <plurals name="settings_delete_group_moves">
+        <item quantity="one">Its %1$d item moves to General.</item>
+        <item quantity="other">Its %1$d items move to General.</item>
+    </plurals>
 
     <string name="settings_trash_is_empty">The trash is empty</string>
     <string name="settings_empty_trash">Empty trash</string>

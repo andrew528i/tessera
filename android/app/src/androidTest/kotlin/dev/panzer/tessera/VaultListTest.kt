@@ -1,0 +1,318 @@
+package dev.panzer.tessera
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import dev.panzer.tessera.data.SETUP_VERSION
+import dev.panzer.tessera.data.Stage
+import dev.panzer.tessera.data.generator
+import dev.panzer.tessera.ui.MainActivity
+import dev.panzer.tessera.ui.components.ALL_GROUPS
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import uniffi.tessera.FieldValue
+import uniffi.tessera.Kind
+import uniffi.tessera.Style
+
+@RunWith(AndroidJUnit4::class)
+class VaultListTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val app = instrumentation.targetContext.applicationContext as TesseraApplication
+    private val link = InstrumentationRegistry.getArguments().getString("link")
+    private val password = InstrumentationRegistry.getArguments().getString("password")
+    private val compose = createAndroidComposeRule<MainActivity>()
+
+    private val unlocked = object : ExternalResource() {
+        override fun before() {
+            assumeTrue("needs a test hub, run make check", link != null && password != null)
+            runBlocking {
+                app.settings.setSetupSeen(SETUP_VERSION)
+                if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Emulator")
+                if (app.vault.stage.value != Stage.Unlocked) {
+                    app.vault.unlock(password!!)
+                    app.vault.enter()
+                }
+            }
+            app.vault.ungate()
+            instrumentation.runOnMainSync {
+                app.filters.query.value = ""
+                app.filters.group.value = ALL_GROUPS
+                app.filters.tag.value = null
+            }
+        }
+    }
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(unlocked).around(LeavesNoEntries()).around(compose)
+
+    private fun SemanticsNodeInteractionsProvider.exists(tag: String) =
+        onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(tag: String, millis: Long = 15_000) {
+        try {
+            compose.waitUntil(millis) { compose.exists(tag) }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("\"$tag\" did not appear, the screen shows:\n" + compose.onRoot().printToString(), timeout)
+        }
+    }
+
+    private fun waitGone(tag: String, millis: Long = 15_000) = compose.waitUntil(millis) { !compose.exists(tag) }
+
+    private fun text(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
+
+    private fun login(title: String, username: String, secret: String, group: String? = null): String = runBlocking {
+        app.vault.create(
+            Kind.LOGIN,
+            listOf(FieldValue("title", title, false), FieldValue("username", username, false), FieldValue("password", secret, true)),
+            group,
+        )
+    }
+
+    private fun hold(tag: String) {
+        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnLongClick)
+        waitFor("holdMenu", millis = 5_000)
+    }
+
+    @Test
+    fun theGeneratorUsesTheStyleChosenInSettings() {
+        val saved = runBlocking { app.settings.values.first() }
+        try {
+            waitFor("entries")
+            compose.onNodeWithTag("settings").performClick()
+            waitFor("generator")
+            compose.onNodeWithTag("generator").performScrollTo().performClick()
+            waitFor("generatorStyle:WORDS")
+            compose.onNodeWithTag("generatorStyle:WORDS").performClick()
+            waitFor("generatorLength")
+            compose.onNodeWithTag("generatorLength").performSemanticsAction(SemanticsActions.SetProgress) { it(6f) }
+            compose.waitUntil(5_000) { runBlocking { app.settings.values.first().generator() } == (Style.WORDS to 6) }
+            val words = Regex("""([a-z]+-){6}[A-Za-z0-9]{5}""")
+            compose.waitUntil(5_000) { words.matches(text("generatorSample")) }
+            compose.onNodeWithTag("back").performClick()
+            waitFor("generator")
+            compose.onNodeWithTag("back").performScrollTo().performClick()
+
+            waitFor("add")
+            compose.onNodeWithTag("add").performClick()
+            waitFor("kind:Login")
+            compose.onNodeWithTag("kind:Login").performClick()
+            waitFor("generate")
+            compose.onNodeWithTag("generate").performClick()
+            waitFor("usePassword")
+            compose.waitUntil(5_000) { words.matches(text("generated")) }
+            assertTrue("the sheet has no style chips", !compose.exists("style:Symbols") && !compose.exists("style:Strong"))
+            val first = text("generated")
+            compose.onNodeWithTag("regenerate").performClick()
+            compose.waitUntil(5_000) { text("generated") != first && words.matches(text("generated")) }
+            compose.onNodeWithTag("usePassword").performClick()
+            waitGone("usePassword")
+        } finally {
+            runBlocking {
+                val (style, length) = saved.generator()
+                app.settings.setGenerator(style, length)
+            }
+        }
+    }
+
+    @Test
+    fun thePasswordCheckListsReusedAndWeakPasswordsWithoutShowingThem() {
+        login("Health one", "one@example.com", "password1")
+        login("Health two", "two@example.com", "password1")
+        waitFor("entries")
+        compose.onNodeWithTag("settings").performClick()
+        waitFor("health")
+        compose.onNodeWithTag("health").performScrollTo().performClick()
+        waitFor("reused:Health one")
+        waitFor("reused:Health two")
+        waitFor("weak:Health one")
+        assertTrue("passwords are never shown", compose.onAllNodes(hasText("password1", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("weak:Health two").performScrollTo().performClick()
+        waitFor("title")
+        assertEquals("Health two", text("title"))
+    }
+
+    @Test
+    fun savingADuplicateKeepsTheEditsAndOffersTheSavedEntry() {
+        val existing = login("Dupe test", "same@example.com", "first-Secret-1")
+        waitFor("add")
+        compose.onNodeWithTag("add").performClick()
+        waitFor("kind:Login")
+        compose.onNodeWithTag("kind:Login").performClick()
+        waitFor("edit:title")
+        compose.onNodeWithTag("edit:title").performTextInput("Dupe test")
+        compose.onNodeWithTag("edit:username").performTextInput("SAME@example.com")
+        compose.onNodeWithTag("save").performClick()
+        waitFor("keepEditing")
+        compose.onNodeWithTag("keepEditing").performClick()
+        waitGone("keepEditing")
+        compose.onNodeWithTag("edit:title").assert(hasText("Dupe test"))
+        compose.onNodeWithTag("save").performClick()
+        waitFor("openExisting")
+        compose.onNodeWithTag("openExisting").performClick()
+        waitFor("title")
+        assertEquals("Dupe test", text("title"))
+        assertEquals(listOf(existing), app.vault.entries.value.filter { it.title == "Dupe test" }.map { it.id })
+    }
+
+    @Test
+    fun groupsAreMadeByPullingThePillsAndEditedByHoldingOne() {
+        waitFor("groupPills")
+        compose.onNodeWithTag("groupPills").performTouchInput { swipe(Offset(width * 0.9f, centerY), Offset(width * 0.1f, centerY), durationMillis = 600) }
+        waitFor("groupName")
+        compose.onNodeWithTag("groupName").performTextInput("Pulled")
+        compose.onNodeWithTag("saveGroup").performClick()
+        waitFor("group:Pulled")
+        val pulled = app.vault.groups.value.first { it.name == "Pulled" }
+        compose.waitUntil(5_000) { app.filters.group.value == pulled.id }
+        compose.onNodeWithTag("group:Pulled").assertIsSelected()
+
+        compose.onNodeWithTag("groupPills").performTouchInput { swipe(Offset(width * 0.9f, centerY), Offset(width * 0.9f - 40f, centerY), durationMillis = 300) }
+        compose.waitForIdle()
+        assertTrue("a short pull springs back", !compose.exists("groupName"))
+
+        hold("group:Pulled")
+        compose.onNodeWithTag("groupMenu:edit").performClick()
+        waitFor("groupName")
+        compose.onNodeWithTag("groupName").performTextClearance()
+        compose.onNodeWithTag("groupName").performTextInput("Pulled two")
+        compose.onNodeWithTag("saveGroup").performClick()
+        waitFor("group:Pulled two")
+
+        hold("group:Pulled two")
+        compose.onNodeWithTag("groupMenu:new").performClick()
+        waitFor("kind:Login")
+        compose.onNodeWithTag("kind:Login").performClick()
+        waitFor("pick:Pulled two")
+        compose.onNodeWithTag("pick:Pulled two").assertIsSelected()
+        compose.onNodeWithTag("cancel").performClick()
+        waitFor("group:Pulled two")
+
+        hold("group:all")
+        assertTrue("All only offers a new entry", compose.exists("groupMenu:new") && !compose.exists("groupMenu:edit"))
+        compose.onNodeWithTag("groupMenu:new").performClick()
+        waitFor("kind:Login")
+        UiDevice.getInstance(instrumentation).pressBack()
+        waitGone("kind:Login")
+
+        login("Grouped login", "grouped@example.com", "grouped-Secret-1", pulled.id)
+        hold("group:Pulled two")
+        compose.onNodeWithTag("groupMenu:edit").performClick()
+        waitFor("deleteGroup")
+        compose.onNodeWithTag("deleteGroup").performClick()
+        waitFor("confirmDeleteGroup")
+        assertTrue(compose.onAllNodes(hasText("Its 1 item moves to General."), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithTag("confirmDeleteGroup").performClick()
+        waitGone("group:Pulled two")
+        compose.waitUntil(5_000) { app.vault.entries.value.any { it.title == "Grouped login" && it.groupId == null } }
+
+        compose.onNodeWithTag("groupPills").performTouchInput { swipe(Offset(width * 0.9f, centerY), Offset(width * 0.1f, centerY), durationMillis = 600) }
+        waitFor("groupName")
+        compose.onNodeWithTag("groupName").performTextInput("Empty")
+        compose.onNodeWithTag("saveGroup").performClick()
+        waitFor("group:Empty")
+        hold("group:Empty")
+        compose.onNodeWithTag("groupMenu:edit").performClick()
+        waitFor("deleteGroup")
+        compose.onNodeWithTag("deleteGroup").performClick()
+        waitGone("group:Empty")
+        assertTrue("an empty group goes without asking", !compose.exists("confirmDeleteGroup"))
+    }
+
+    @Test
+    fun theSearchAndThePillsSlideAwayWhileScrollingDown() {
+        (1..30).forEach { login("Scroll %02d".format(it), "scroll$it@example.com", "scroll-Secret-$it") }
+        waitFor("entries")
+        compose.waitUntil(5_000) { compose.exists("entry:Scroll 01") }
+        fun top() = compose.onNodeWithTag("search").fetchSemanticsNode().boundsInRoot.top
+        val shown = top()
+        compose.onNodeWithTag("entries").performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.2f, durationMillis = 800) }
+        compose.waitForIdle()
+        assertTrue("the search slid up", top() < shown - 100f)
+        compose.onNodeWithTag("entries").performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.6f, durationMillis = 600) }
+        compose.waitForIdle()
+        assertTrue("a slight scroll up brings it back", top() > shown - 100f)
+    }
+
+    @Test
+    fun theFiltersResetOnlyAfterBeingAwayForTheAutoLockTime() {
+        waitFor("group:Work")
+        compose.onNodeWithTag("group:Work").performClick()
+        compose.onNodeWithTag("search").performClick()
+        waitFor("tagFilter:totp")
+        compose.onNodeWithTag("tagFilter:totp").performClick()
+        compose.waitUntil(5_000) { app.filters.tag.value == "TOTP" }
+        val work = app.filters.group.value
+        assertTrue(work != ALL_GROUPS)
+
+        compose.runOnUiThread { app.vault.lock() }
+        waitFor("password")
+        compose.onNodeWithTag("password").performTextInput(password!!)
+        compose.onNodeWithTag("password").performImeAction()
+        waitFor("entries")
+        assertEquals("locking does not reset the list", "TOTP", app.filters.tag.value)
+        assertEquals(work, app.filters.group.value)
+
+        fun away(millis: Long) {
+            compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+            compose.waitUntil(5_000) {
+                var state = Lifecycle.State.RESUMED
+                instrumentation.runOnMainSync { state = ProcessLifecycleOwner.get().lifecycle.currentState }
+                state < Lifecycle.State.STARTED
+            }
+            val start = app.clock
+            app.clock = { start() + millis }
+            try {
+                compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+                waitFor("gate")
+            } finally {
+                app.clock = start
+            }
+            compose.onNodeWithTag("password").performTextInput(password!!)
+            compose.onNodeWithTag("password").performImeAction()
+            waitGone("gate")
+        }
+
+        away(10_000)
+        assertEquals("a short look away keeps the list", "TOTP", app.filters.tag.value)
+        away(16 * 60_000L)
+        compose.waitUntil(5_000) { app.filters.tag.value == null }
+        assertEquals("", app.filters.query.value)
+        assertEquals(ALL_GROUPS, app.filters.group.value)
+        assertNull(app.filters.tag.value)
+        compose.onNodeWithTag("group:all").assertIsSelected()
+    }
+}

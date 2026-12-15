@@ -9,6 +9,7 @@
     <string name="error_locked">Хранилище заблокировано</string>
     <string name="error_rekeyed">Мастер-пароль изменён на другом устройстве. Разблокируйте новым паролем.</string>
     <string name="error_not_found">Этого уже нет</string>
+    <string name="error_duplicate">Такая запись уже есть</string>
     <string name="error_network">Другие ваши устройства недоступны. Всё сохраняется на телефоне и синхронизируется дома.</string>
     <string name="error_corrupt">Данные хранилища повреждены</string>
     <string name="error_no_peers">Вы не в домашней сети. Всё сохраняется на телефоне и синхронизируется дома.</string>

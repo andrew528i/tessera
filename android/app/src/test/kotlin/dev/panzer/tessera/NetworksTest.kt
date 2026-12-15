@@ -36,7 +36,17 @@ class NetworksTest {
         assertEquals(".", Networks.named(entry("Country house", ".")))
         assertEquals("Cottage", Networks.named(entry("Wi-Fi Cottage")))
         assertNull(Networks.named(entry(Networks.UNNAMED)))
+        assertNull(Networks.named(entry("Wi-Fi network 2")))
         assertNull(Networks.named(entry("Settings")))
+    }
+
+    @Test
+    fun networksWithoutANameGetTheirOwnNumberedTitle() {
+        assertEquals(Networks.UNNAMED, Networks.unnamedTitle(listOf("Settings")))
+        assertEquals("Wi-Fi network 2", Networks.unnamedTitle(listOf("wi-fi network")))
+        assertEquals("Wi-Fi network 3", Networks.unnamedTitle(listOf(Networks.UNNAMED, "Wi-Fi network 2")))
+        assertTrue(Networks.isUnnamed("Wi-Fi network 3"))
+        assertFalse(Networks.isUnnamed("Wi-Fi network lab"))
     }
 
     @Test

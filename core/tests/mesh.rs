@@ -170,6 +170,21 @@ fn concurrent_edits_merge_field_by_field_and_settle_without_ping_pong() {
 }
 
 #[test]
+fn the_same_entry_added_on_two_devices_is_kept_on_both() {
+    let mut desk = Device::founder("desk");
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock(PASSWORD).unwrap();
+    let ours = create(&mut desk, "Mail");
+    let theirs = create(&mut phone, " mail");
+    sync(&mut phone, &mut desk);
+    assert_eq!(desk.snapshot(), phone.snapshot());
+    let ids: Vec<Id> = desk.vault().entries().unwrap().into_iter().map(|item| item.id).collect();
+    assert!(ids.len() == 2 && ids.contains(&ours) && ids.contains(&theirs), "a duplicate from another device always applies");
+    desk.vault().update(ours, &[Change::secret(field::PASSWORD, "still editable")]).unwrap();
+    assert!(matches!(phone.vault().create_item(Kind::Login, &[Change::set(field::TITLE, "MAIL")]), Err(Error::Duplicate { .. })));
+}
+
+#[test]
 fn a_locked_device_relays_entries_and_files_it_cannot_read() {
     let mut desk = Device::founder("desk");
     let mut laptop = Device::join("laptop", &desk);
@@ -453,7 +468,7 @@ mod convergence {
 
     fn tolerate(result: Result<()>) {
         match result {
-            Ok(()) | Err(Error::NotFound) | Err(Error::Invalid(_)) => {}
+            Ok(()) | Err(Error::NotFound) | Err(Error::Invalid(_)) | Err(Error::Duplicate { .. }) => {}
             Err(error) => panic!("unexpected error: {error}"),
         }
     }

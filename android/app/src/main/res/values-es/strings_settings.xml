@@ -65,6 +65,16 @@
     <string name="settings_website_icons_subtitle">Se descargan directamente de cada sitio, nunca a través de terceros, y se guardan en el teléfono</string>
 
     <string name="settings_organize_section">Organizar</string>
+    <string name="settings_passwords_section">Contraseñas</string>
+    <string name="settings_health">Revisión de contraseñas</string>
+    <string name="settings_health_subtitle">Encuentra contraseñas repetidas y débiles</string>
+    <string name="settings_generator">Generador de contraseñas</string>
+    <string name="settings_generator_choice">%1$s · %2$s</string>
+    <string name="health_reused">Contraseñas repetidas</string>
+    <string name="health_reused_hint">Estos elementos comparten contraseña. Si un sitio la filtra, los demás también quedan expuestos. Dale a cada uno la suya.</string>
+    <string name="health_weak">Contraseñas débiles</string>
+    <string name="health_weak_hint">Son fáciles de adivinar. Cámbialas por otras generadas.</string>
+    <string name="health_fine">No hay contraseñas repetidas ni débiles. Todo bien.</string>
     <string name="settings_groups">Grupos</string>
     <plurals name="settings_groups_count">
         <item quantity="one">%1$d grupo</item>
@@ -108,11 +118,17 @@
     <string name="settings_group_created">Grupo %1$s creado</string>
     <string name="settings_group_renamed">Nuevo nombre: %1$s</string>
     <string name="settings_new_group">Nuevo grupo</string>
-    <string name="settings_rename_group">Cambiar nombre del grupo</string>
     <string name="settings_group_name">Nombre</string>
     <string name="settings_delete_group">¿Eliminar %1$s?</string>
-    <string name="settings_delete_group_text">Sus elementos se conservan, sin grupo.</string>
     <string name="settings_group_deleted">%1$s eliminado. Sus elementos están ahora en General.</string>
+    <string name="settings_group_removed">%1$s eliminado</string>
+    <string name="settings_edit_group">Editar grupo</string>
+    <string name="settings_delete_group_button">Eliminar grupo</string>
+    <plurals name="settings_delete_group_moves">
+        <item quantity="one">Su %1$d elemento pasará a General.</item>
+        <item quantity="many">Sus %1$d elementos pasarán a General.</item>
+        <item quantity="other">Sus %1$d elementos pasarán a General.</item>
+    </plurals>
 
     <string name="settings_trash_is_empty">La papelera está vacía</string>
     <string name="settings_empty_trash">Vaciar papelera</string>

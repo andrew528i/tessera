@@ -45,7 +45,7 @@ object Passkeys {
         val target = Target(passkey.rpId, null)
         val holders = stored(vault).map { it.entryId }.toSet()
         val login = Matcher.rank(vault.entries.value.filter { it.kind == Kind.LOGIN }, target)
-            .firstOrNull { it.id !in holders && (it.username ?: "") == passkey.userName }
+            .firstOrNull { it.id !in holders && (it.username ?: "").equals(passkey.userName, ignoreCase = true) }
         if (login != null) {
             vault.update(login.id, passkey.fields(), login.groupId)
             return login.title

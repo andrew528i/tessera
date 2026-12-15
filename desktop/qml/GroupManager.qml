@@ -267,7 +267,6 @@ ColumnLayout {
                         Layout.preferredHeight: 32
                         text: path
                         enabled: !manager.busy
-                        onTextChanged: renameError = manager.pathError(path, text.trim())
                         onAccepted: {
                             if (!renameError) {
                                 manager.renameRequested(path, text.trim())

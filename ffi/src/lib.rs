@@ -541,7 +541,7 @@ impl Tessera {
         let port = listener.local_addr().map_err(|error| TesseraError::Network { detail: error.to_string() })?.port();
         let address = if host.contains(':') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
         let replica = Arc::new(Mutex::new(Replica::open(&self.replica)?));
-        let (events, _) = broadcast::channel(16);
+        let events = broadcast::channel(16).0;
         let service = PeerService::new(replica, Arc::new(Trust::new(Default::default())), self.invites.clone(), Arc::new(Codes::default()), events);
         let (stop, stopped) = oneshot::channel();
         let identity = self.identity.clone();

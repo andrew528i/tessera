@@ -48,6 +48,7 @@ import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.ago
+import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
@@ -114,6 +115,7 @@ fun GeneratedScreen(onBack: () -> Unit, onSave: (GeneratedPassword) -> Unit, onM
 private fun GeneratedRow(item: GeneratedPassword, onCopy: () -> Unit, onSave: () -> Unit, onDelete: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val now = rememberNow()
     val title = placeOf(context, item)
     val place = item.domain ?: item.packageName ?: stringResource(R.string.generated_made_on_computer).takeIf { item.place != null } ?: stringResource(R.string.generated_unknown_app)
     Panel(Modifier.testTag("generated:$title")) {
@@ -124,7 +126,7 @@ private fun GeneratedRow(item: GeneratedPassword, onCopy: () -> Unit, onSave: ()
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        listOfNotNull(item.username, place, ago(context, item.created, System.currentTimeMillis())).joinToString(" · "),
+                        listOfNotNull(item.username, place, ago(context, item.created, now)).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Palette.muted,
                         maxLines = 1,

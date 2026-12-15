@@ -35,7 +35,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Clipboard
@@ -142,10 +145,13 @@ class QuickActivity : SheetActivity() {
                 chosen = null
             }
         }
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
         LaunchedEffect(item?.entry?.hasTotp) {
-            while (item?.entry?.hasTotp == true) {
-                code = runCatching { vault.totp(id) }.getOrNull()
-                delay(1000)
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (item?.entry?.hasTotp == true) {
+                    code = runCatching { vault.totp(id) }.getOrNull()
+                    delay(1000)
+                }
             }
         }
         val details = item ?: return

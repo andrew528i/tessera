@@ -265,7 +265,7 @@ impl Session<'_> {
             self.sms_due = Instant::now() + SMS_EVERY;
             self.view.sms = match self.client.call::<Vec<SmsCode>>(&Request::Codes) {
                 Ok(codes) => codes.into_iter().next(),
-                Err(error) if error.code == ErrorCode::Network => None,
+                Err(error) if error.code == ErrorCode::Network => self.view.sms.clone(),
                 Err(error) => return Err(describe(error)),
             };
         }
@@ -281,6 +281,10 @@ impl Session<'_> {
     }
 
     fn key(&mut self, key: KeyEvent) -> Result<Flow, String> {
+        let control = key.modifiers.contains(KeyModifiers::CONTROL);
+        if control && matches!(key.code, KeyCode::Char('c' | 'q')) {
+            return Ok(Flow::Quit);
+        }
         if let Some(id) = self.view.confirm.take() {
             if matches!(key.code, KeyCode::Char('y' | 'Y')) {
                 self.trash(id)?;
@@ -289,9 +293,7 @@ impl Session<'_> {
             }
             return Ok(Flow::Stay);
         }
-        let control = key.modifiers.contains(KeyModifiers::CONTROL);
         match key.code {
-            KeyCode::Char('c' | 'q') if control => return Ok(Flow::Quit),
             KeyCode::Char('u') if control => self.copy(field::USERNAME)?,
             KeyCode::Char('t') if control => self.copy(field::TOTP)?,
             KeyCode::Char('r') if control => self.toggle_reveal()?,

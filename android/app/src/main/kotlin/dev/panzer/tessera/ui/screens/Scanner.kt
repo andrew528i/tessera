@@ -42,7 +42,9 @@ fun QrScanner(onResult: (String) -> Unit, modifier: Modifier = Modifier) {
         val delivered = AtomicBoolean(false)
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
+        var disposed = false
         future.addListener({
+            if (disposed) return@addListener
             val camera = future.get()
             provider = camera
             val shown = Preview.Builder().build().also { it.surfaceProvider = preview.surfaceProvider }
@@ -61,6 +63,7 @@ fun QrScanner(onResult: (String) -> Unit, modifier: Modifier = Modifier) {
             camera.bindToLifecycle(lifecycle, CameraSelector.DEFAULT_BACK_CAMERA, shown, analysis)
         }, ContextCompat.getMainExecutor(context))
         onDispose {
+            disposed = true
             provider?.unbindAll()
             executor.shutdown()
         }

@@ -30,7 +30,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -333,7 +332,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
     val canUseBiometric = settings?.biometric == true && biometric.available && biometric.enrolled
     val passwordFocus = remember { FocusRequester() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val state by lifecycle.currentStateFlow.collectAsState()
+    val state by lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     val focused = LocalWindowInfo.current.isWindowFocused
     var offered by remember { mutableStateOf(false) }
     var retried by remember { mutableStateOf(false) }

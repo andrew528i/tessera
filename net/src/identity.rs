@@ -14,6 +14,7 @@ pub struct Identity {
     pkcs8: Zeroizing<Vec<u8>>,
     spki: Vec<u8>,
     key: Arc<dyn SigningKey>,
+    pair: PqdsaKeyPair,
 }
 
 impl Identity {
@@ -30,7 +31,8 @@ impl Identity {
             return Err(Error::Invalid("the device key is not ML-DSA-87".into()));
         }
         let spki = key.public_key().ok_or(Error::Corrupt)?.to_vec();
-        Ok(Self { pkcs8: Zeroizing::new(bytes.to_vec()), spki, key })
+        let pair = PqdsaKeyPair::from_pkcs8(&ML_DSA_87_SIGNING, bytes).map_err(|_| Error::Corrupt)?;
+        Ok(Self { pkcs8: Zeroizing::new(bytes.to_vec()), spki, key, pair })
     }
 
     pub fn load_or_create(path: &Path) -> Result<Self> {
@@ -57,9 +59,8 @@ impl Identity {
     }
 
     pub fn sign(&self, message: &[u8]) -> Result<Vec<u8>> {
-        let pair = PqdsaKeyPair::from_pkcs8(&ML_DSA_87_SIGNING, &self.pkcs8).map_err(|_| Error::Corrupt)?;
         let mut signature = vec![0u8; ML_DSA_87_SIGNING.signature_len()];
-        let length = pair.sign(message, &mut signature).map_err(|_| Error::Crypto)?;
+        let length = self.pair.sign(message, &mut signature).map_err(|_| Error::Crypto)?;
         signature.truncate(length);
         Ok(signature)
     }

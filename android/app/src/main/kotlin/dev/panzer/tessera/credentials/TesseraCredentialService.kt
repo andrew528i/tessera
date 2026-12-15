@@ -50,10 +50,13 @@ class TesseraCredentialService : CredentialProviderService() {
             vault.stage.value != Stage.Unlocked -> callback.onResult(
                 BeginGetCredentialResponse(authenticationActions = listOf(AuthenticationAction(getString(R.string.credentials_unlock), CredentialActivity.unlocking(this)))),
             )
-            else -> scope.launch {
-                runCatching { credentials(this@TesseraCredentialService, request) }
-                    .onSuccess(callback::onResult)
-                    .onFailure { callback.onError(GetCredentialUnknownException(it.message)) }
+            else -> {
+                val job = scope.launch {
+                    runCatching { credentials(this@TesseraCredentialService, request) }
+                        .onSuccess(callback::onResult)
+                        .onFailure { callback.onError(GetCredentialUnknownException(it.message)) }
+                }
+                cancellationSignal.setOnCancelListener { job.cancel() }
             }
         }
     }

@@ -279,16 +279,18 @@ fun EditScreen(
                     id
                 }
             }.onSuccess { saved ->
-                if (generatedId != null) runCatching { app.vault.forgetGenerated(generatedId) }
+                if (generatedId != null) {
+                    val _ = runCatching { app.vault.forgetGenerated(generatedId) }
+                }
                 onDone(saved)
             }.onFailure { if (it is TesseraException.Duplicate) duplicate = it.id else onMessage(describe(context, it)) }
             busy = false
         }
     }
 
-    if (!loaded) return
-
     BackHandler { leave() }
+
+    if (!loaded) return
 
     Column(
         modifier = Modifier

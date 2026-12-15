@@ -57,7 +57,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import dev.panzer.tessera.Features
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
@@ -128,12 +131,15 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     LaunchedEffect(id, entries) {
         runCatching { vault.item(id) }.onSuccess { item = it }.onFailure { onBack() }
     }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(item?.entry?.hasTotp) {
-        while (item?.entry?.hasTotp == true) {
-            val fresh = runCatching { vault.totp(id) }
-            code = fresh.getOrNull()
-            totpBroken = fresh.exceptionOrNull() is TesseraException.Invalid
-            delay(1000)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (item?.entry?.hasTotp == true) {
+                val fresh = runCatching { vault.totp(id) }
+                code = fresh.getOrNull()
+                totpBroken = fresh.exceptionOrNull() is TesseraException.Invalid
+                delay(1000)
+            }
         }
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -143,7 +149,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
             scope.launch(Dispatchers.Main.immediate) {
                 runCatching {
                     val data = vault.attachment(id, attachment)
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(data) }
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(data) } ?: error(resources.getString(R.string.backup_unwritable))
                     data.fill(0)
                 }.onSuccess { onMessage(resources.getString(R.string.item_saved_file, attachment.name)) }.onFailure { onMessage(describe(context, it)) }
             }

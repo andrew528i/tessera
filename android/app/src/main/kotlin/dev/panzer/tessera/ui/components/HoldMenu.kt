@@ -63,6 +63,7 @@ import dev.panzer.tessera.ui.Touches
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
 import kotlin.math.ceil
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -85,18 +86,22 @@ fun HoldMenu(
     var press by remember { mutableStateOf(IntOffset.Zero) }
     val tops = remember { mutableStateMapOf<Int, Float>() }
     var menu by remember { mutableStateOf(Rect.Zero) }
+    var opening by remember { mutableStateOf<Job?>(null) }
     fun open(at: IntOffset) {
         press = at
         hovered = null
         tops.clear()
         menu = Rect.Zero
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        scope.launch {
+        opening?.cancel()
+        opening = scope.launch {
             shown = choices().takeIf { it.isNotEmpty() }
             onOpenChange(shown != null)
         }
     }
     fun close() {
+        opening?.cancel()
+        opening = null
         if (shown != null) onOpenChange(false)
         shown = null
         hovered = null

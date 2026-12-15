@@ -65,6 +65,7 @@ import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
+import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
@@ -188,6 +189,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
 @Composable
 private fun DeviceRow(device: PeerInfo, answered: String?, onClick: () -> Unit) {
     val context = LocalContext.current
+    val now = rememberNow()
     Row(
         Modifier
             .fillMaxWidth()
@@ -205,7 +207,7 @@ private fun DeviceRow(device: PeerInfo, answered: String?, onClick: () -> Unit) 
                 when {
                     device.`this` -> stringResource(R.string.devices_this_phone)
                     answered != null -> stringResource(R.string.devices_online)
-                    seen != null -> stringResource(R.string.devices_synced, ago(context, seen.toLong(), System.currentTimeMillis()))
+                    seen != null -> stringResource(R.string.devices_synced, ago(context, seen.toLong(), now))
                     else -> stringResource(R.string.devices_never_synced)
                 },
                 color = if (answered != null) Palette.synced else Palette.muted,

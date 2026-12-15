@@ -64,7 +64,10 @@ class Biometric(private val context: Context) {
         val sealed = cipher.doFinal(secret)
         val temporary = File(file.parentFile, "${file.name}.tmp")
         temporary.writeBytes(cipher.iv + sealed)
-        temporary.renameTo(file)
+        if (!temporary.renameTo(file)) {
+            temporary.copyTo(file, overwrite = true)
+            temporary.delete()
+        }
         secret.fill(0)
     }
 

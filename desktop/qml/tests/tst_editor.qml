@@ -259,27 +259,57 @@ OverlayTestCase {
         const form = child("entryForm")
         const combo = child("entryGroupField")
         const title = child("entryTitleField")
+        const username = child("entryUsernameField")
         const save = child("saveEntryButton")
-        combo.editText = "Work"
         title.text = "GitHub"
-        compare(form.validationError, "An entry of this type with this group and title already exists")
+        username.text = "octocat"
+        compare(form.validationError, "An entry of this type with this title and username already exists")
         verify(!save.enabled)
 
-        click(item("entryKindButton:card"))
-        compare(form.validationError, "", "a card may share the title of a login in the same group")
-        click(item("entryKindButton:login"))
-        compare(form.validationError, "An entry of this type with this group and title already exists")
+        combo.editText = "Personal"
+        compare(form.validationError, "An entry of this type with this title and username already exists", "the group is not part of the identity")
+        combo.editText = "Work"
 
+        username.text = "someone"
+        compare(form.validationError, "", "another login of the same site is a different entry")
+        verify(save.enabled)
+
+        click(item("entryKindButton:card"))
+        compare(form.validationError, "", "a card may share the title of a login")
+        click(item("entryKindButton:login"))
+        username.text = "octocat"
+        compare(form.validationError, "An entry of this type with this title and username already exists")
+
+        username.text = ""
         title.text = "Unique"
         child("entryPasswordField").text = "secret"
-        compare(form.validationError, "")
-        verify(save.enabled)
-        combo.editText = ""
         compare(form.validationError, "")
         verify(save.enabled)
         combo.editText = "General"
         click(save)
         compare(savedEntries, [login("Unique", { "password": "secret" })])
+    }
+
+    function test_editing_an_entry_with_a_twin_accepts_a_new_totp() {
+        const mail = {
+            "title": "Mail", "url": "", "username": "me", "group": "Work", "path": "/Work/Mail", "kind": "login",
+            "hasPassword": true, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": ""
+        }
+        const spouse = {
+            "title": "Mail", "url": "", "username": "spouse", "group": "Work", "path": "/Work/Mail-personal", "kind": "login",
+            "hasPassword": true, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": ""
+        }
+        root.setEntries([mail, spouse], ["Work"])
+        root.startEdit(mail)
+        loadEditor(mail, "secret", "")
+        const form = child("entryForm")
+        compare(form.validationError, "", "a login of the same site under another username is a different entry")
+        verify(child("saveEntryButton").enabled)
+        child("entryTotpField").text = "otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP"
+        compare(form.validationError, "")
+        click(child("saveEntryButton"))
+        compare(savedEntries.length, 1)
+        compare(savedEntries[0]["values"]["totp"], "otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP")
     }
 
     function test_edit_validation_allows_clearing_existing_url() {

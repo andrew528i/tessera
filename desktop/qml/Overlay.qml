@@ -923,17 +923,23 @@ ApplicationWindow {
         } else if (entryForm.totpUri.toLowerCase().startsWith("otpauth:")
             && !entryForm.totpUri.toLowerCase().startsWith("otpauth://totp/")) {
             error = "Only otpauth://totp URIs are supported"
-        } else {
-            const displayGroup = group.split("/").join(" / ")
-            for (const entry of allEntries) {
-                if (entry.path !== entryForm.originalPath && entry.group === displayGroup && entry.title === title
-                    && (entry.kind || "login") === entryForm.kind) {
-                    error = "An entry of this type with this group and title already exists"
-                    break
-                }
-            }
+        } else if (hasTwin(title, entryForm)) {
+            error = entryForm.kind === "login" && entryForm.username.trim()
+                ? "An entry of this type with this title and username already exists"
+                : "An entry of this type with this title already exists"
         }
         entryForm.validationError = error
+    }
+
+    function hasTwin(title, form) {
+        const username = form.kind === "login" ? form.username.trim().toLowerCase() : ""
+        const same = (entry) => (entry.kind || "login") === form.kind
+            && entry.title.trim().toLowerCase() === title.toLowerCase()
+            && ((entry.kind || "login") === "login" ? (entry.username || "").trim().toLowerCase() : "") === username
+        if (allEntries.some((entry) => entry.path === form.originalPath && same(entry))) {
+            return false
+        }
+        return allEntries.some((entry) => entry.path !== form.originalPath && same(entry))
     }
 
     function startAdd() {

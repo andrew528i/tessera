@@ -25,6 +25,7 @@ ColumnLayout {
     readonly property bool totpVisible: kind === "login" || totpExpanded || totpField.text.length > 0
     property alias group: groupField.editText
     property alias title: titleField.text
+    property alias username: usernameField.text
     property alias totpUri: totpField.text
     property string validationError: ""
     readonly property color dangerColor: theme.danger

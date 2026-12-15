@@ -884,6 +884,29 @@ mod tests {
     }
 
     #[test]
+    fn an_edit_that_adds_a_totp_saves_and_one_title_keeps_its_logins_distinct() {
+        let vault = Vault::new();
+        let path = vault.add("Mail", "", "me", "https://mail.example.com", "");
+        let snapshot = vault.client.editable(&path).unwrap().snapshot;
+        vault
+            .save(
+                "Mail",
+                "login",
+                "",
+                &path,
+                &snapshot,
+                json!({ "username": "me", "password": "secret-Mail", "urls": "https://mail.example.com", "totp": "otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP" }),
+            )
+            .unwrap();
+        let uri = vault.client.value(&path, "totpUri").unwrap();
+        assert!(uri.as_str().contains("JBSWY3DPEHPK3PXP"), "{:?}", uri);
+        vault.add("Mail", "", "spouse", "https://mail.example.com", "");
+        assert_eq!(vault.entries().len(), 2, "a login with another username is a different entry");
+        let cross_group = vault.save("Mail", "login", "Home", "", "", json!({ "username": "me", "password": "x" })).unwrap_err();
+        assert!(cross_group.message().contains("already exists"), "{cross_group}");
+    }
+
+    #[test]
     fn groups_rename_and_delete_without_losing_entries() {
         let vault = Vault::new();
         let path = vault.add("Mail", "Work", "", "", "");

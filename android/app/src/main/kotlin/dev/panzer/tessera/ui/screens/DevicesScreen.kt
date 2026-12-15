@@ -31,6 +31,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -80,7 +82,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
     val scope = rememberCoroutineScope()
     var devices by remember { mutableStateOf<List<PeerInfo>?>(null) }
     var chosen by remember { mutableStateOf<PeerInfo?>(null) }
-    var revision by remember { mutableStateOf(0) }
+    var revision by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf<String?>(null) }
     var found by remember { mutableStateOf(emptyMap<String, String>()) }
     var online by remember { mutableStateOf(emptyMap<String, String>()) }
@@ -245,7 +247,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
     var invite by remember { mutableStateOf<InviteInfo?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var joined by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(invite) {
         val known = runCatching { vault.devices() }.getOrDefault(emptyList()).map { it.fingerprint }.toSet()

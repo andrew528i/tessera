@@ -1,6 +1,7 @@
 package dev.panzer.tessera.ui.screens
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -245,6 +246,7 @@ private suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSet
 }
 
 @Composable
+@SuppressLint("InlinedApi")
 fun PairScreen(initialLink: String?) {
     val context = LocalContext.current
     val vault = TesseraApplication.of(context).vault

@@ -1,6 +1,7 @@
 package dev.panzer.tessera.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -101,6 +102,7 @@ class MainActivity : FragmentActivity() {
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean = Touches.dispatch(event) { super.dispatchTouchEvent(it) }
 
+    @SuppressLint("InlinedApi")
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),

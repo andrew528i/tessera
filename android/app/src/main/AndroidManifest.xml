@@ -30,7 +30,6 @@
 
         <activity
             android:name=".ui.MainActivity"
-            android:screenOrientation="portrait"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|keyboard|keyboardHidden|navigation"
             android:launchMode="singleTask"
@@ -52,7 +51,6 @@
 
         <activity
             android:name=".autofill.AutofillActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/Theme.Tessera.Sheet"
             android:excludeFromRecents="true"
             android:exported="false"
@@ -74,7 +72,6 @@
 
         <activity
             android:name=".quick.QuickActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/Theme.Tessera.Sheet"
             android:excludeFromRecents="true"
             android:exported="false"
@@ -83,7 +80,6 @@
 
         <activity
             android:name=".quick.GenerateActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/Theme.Tessera.Sheet"
             android:excludeFromRecents="true"
             android:exported="false"
@@ -116,7 +112,6 @@
         <activity
             android:name=".credentials.CredentialActivity"
             android:enabled="@bool/credential_provider"
-            android:screenOrientation="portrait"
             android:theme="@style/Theme.Tessera.Sheet"
             android:excludeFromRecents="true"
             android:exported="false"

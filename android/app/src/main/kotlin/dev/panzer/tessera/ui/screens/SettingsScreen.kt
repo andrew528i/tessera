@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -619,7 +620,7 @@ fun TrashScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
     var purging by remember { mutableStateOf<Entry?>(null) }
     var trashed by remember { mutableStateOf<List<Entry>?>(null) }
     var emptying by remember { mutableStateOf(false) }
-    var refresh by remember { mutableStateOf(0) }
+    var refresh by remember { mutableIntStateOf(0) }
     val now = rememberNow()
     LaunchedEffect(refresh) {
         runCatching { vault.trashed() }.onSuccess { trashed = it }.onFailure {

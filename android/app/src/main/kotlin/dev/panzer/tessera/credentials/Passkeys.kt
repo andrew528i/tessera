@@ -1,8 +1,8 @@
 package dev.panzer.tessera.credentials
 
 import android.content.Context
-import android.net.Uri
 import androidx.credentials.provider.CallingAppInfo
+import androidx.core.net.toUri
 import dev.panzer.tessera.autofill.Browsers
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
@@ -30,7 +30,7 @@ object Passkeys {
     fun target(context: Context, info: CallingAppInfo?): Target {
         if (info == null) return Target(null, null)
         val origin = if (info.isOriginPopulated()) runCatching { info.getOrigin(Browsers.allowlist(context)) }.getOrNull() else null
-        val host = origin?.let { Uri.parse(it).host }
+        val host = origin?.let { it.toUri().host }
         return if (host != null) Target(host, info.packageName) else Target(null, info.packageName)
     }
 

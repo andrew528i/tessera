@@ -8,6 +8,7 @@ import android.util.LruCache
 import android.webkit.WebSettings
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.createBitmap
 import java.io.File
 import java.nio.ByteBuffer
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,7 @@ object WebsiteIcons {
         (context.applicationContext as dev.panzer.tessera.TesseraApplication).settings.values.first().websiteIcons
 
     private fun bitmap(pixels: ByteArray): Bitmap =
-        Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply { copyPixelsFromBuffer(ByteBuffer.wrap(pixels)) }
+        createBitmap(size, size, Bitmap.Config.ARGB_8888).apply { copyPixelsFromBuffer(ByteBuffer.wrap(pixels)) }
 
     private fun store(context: Context): WebsiteIconStore = store ?: synchronized(this) {
         store ?: WebsiteIconStore(File(context.cacheDir, "website-icons").path, browser(context)).also { store = it }

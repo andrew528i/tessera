@@ -142,7 +142,7 @@ androidComponents {
     onVariants { variant ->
         val shortcuts = tasks.register<Shortcuts>("generate${variant.name.replaceFirstChar(Char::uppercase)}Shortcuts") {
             applicationId.set(variant.applicationId)
-            template.set(layout.projectDirectory.file("src/main/shortcuts.xml"))
+            template.set(layout.projectDirectory.file("src/main/res/xml/shortcuts.xml"))
         }
         variant.sources.res?.addGeneratedSourceDirectory(shortcuts, Shortcuts::output)
     }
@@ -164,6 +164,7 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.autofill)
     implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     implementation(libs.zxing.core)

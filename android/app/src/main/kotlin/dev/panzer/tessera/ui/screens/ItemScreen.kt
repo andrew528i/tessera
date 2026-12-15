@@ -2,7 +2,6 @@ package dev.panzer.tessera.ui.screens
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -57,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.panzer.tessera.Features
 import dev.panzer.tessera.R
@@ -270,7 +270,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                             urls.forEachIndexed { index, url ->
                                 if (index > 0) Divider()
                                 FieldRow(
-                                    label = Uri.parse(if ("://" in url) url else "https://$url").host ?: url,
+                                    label = (if ("://" in url) url else "https://$url").toUri().host ?: url,
                                     value = url,
                                     protected = false,
                                     onCopy = { copy(resources.getString(R.string.item_website), url, false) },
@@ -278,7 +278,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                                         val target = if ("://" in url) url else "https://$url"
                                         val app = TesseraApplication.of(context)
                                         app.expectingReturn = true
-                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }.onFailure {
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, target.toUri())) }.onFailure {
                                             app.expectingReturn = false
                                             onMessage(resources.getString(R.string.item_no_app_for_link, target))
                                         }

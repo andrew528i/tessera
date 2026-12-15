@@ -3,7 +3,6 @@ package dev.panzer.tessera.ui.screens
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -86,7 +85,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
-import androidx.fragment.app.FragmentActivity
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
@@ -158,7 +157,7 @@ fun EditScreen(
     val baseline = remember { mutableStateMapOf<String, String>() }
     var pendingGroup by remember { mutableStateOf<String?>(null) }
     var scanNote by remember { mutableStateOf<String?>(null) }
-    var scanAttempt by remember { mutableStateOf(0) }
+    var scanAttempt by remember { mutableIntStateOf(0) }
     var cameraBlocked by remember { mutableStateOf(false) }
     val custom = remember { mutableStateListOf<CustomField>() }
     val originalCustom = remember { mutableStateListOf<String>() }
@@ -525,7 +524,7 @@ fun EditScreen(
                 confirmButton = {
                     TextButton(onClick = {
                         cameraBlocked = false
-                        Grants(context as FragmentActivity).appInfo()
+                        Grants(context).appInfo()
                     }) { Text(stringResource(R.string.edit_open_app_info)) }
                 },
                 dismissButton = { TextButton(onClick = { cameraBlocked = false }) { Text(stringResource(R.string.edit_not_now)) } },
@@ -816,7 +815,7 @@ private fun newTitle(kind: Kind): Int = when (kind) {
 }
 
 private fun otpauthLabel(text: String): Pair<String?, String?> {
-    val uri = runCatching { Uri.parse(text.trim()) }.getOrNull()?.takeIf { it.scheme.equals("otpauth", ignoreCase = true) } ?: return null to null
+    val uri = runCatching { text.trim().toUri() }.getOrNull()?.takeIf { it.scheme.equals("otpauth", ignoreCase = true) } ?: return null to null
     val label = uri.path?.trim('/').orEmpty()
     val (prefix, account) = if (':' in label) label.substringBefore(':') to label.substringAfter(':') else null to label
     val issuer = uri.getQueryParameter("issuer")?.takeIf { it.isNotBlank() } ?: prefix

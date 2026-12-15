@@ -1,9 +1,9 @@
 package dev.panzer.tessera.ui.screens
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.provider.Settings
 import android.view.autofill.AutofillManager
 import androidx.activity.compose.BackHandler
@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -70,20 +71,20 @@ import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class Grants(private val activity: FragmentActivity) {
-    val autofill: Boolean = activity.getSystemService(AutofillManager::class.java).hasEnabledAutofillServices()
-    val sms: Boolean = SmsReceiver.allowed(activity)
-    val notifications: Boolean = CodeNotifications.allowed(activity)
-    val smsCodes: Boolean = BuildConfig.SMS && activity.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
+class Grants(private val context: Context) {
+    val autofill: Boolean = context.getSystemService(AutofillManager::class.java).hasEnabledAutofillServices()
+    val sms: Boolean = SmsReceiver.allowed(context)
+    val notifications: Boolean = CodeNotifications.allowed(context)
+    val smsCodes: Boolean = BuildConfig.SMS && context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
 
     fun chooseAutofill() {
-        TesseraApplication.of(activity).expectingReturn = true
-        activity.startActivity(Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${activity.packageName}")))
+        TesseraApplication.of(context).expectingReturn = true
+        context.startActivity(Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, "package:${context.packageName}".toUri()))
     }
 
     fun appInfo() {
-        TesseraApplication.of(activity).expectingReturn = true
-        activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}")))
+        TesseraApplication.of(context).expectingReturn = true
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()))
     }
 }
 

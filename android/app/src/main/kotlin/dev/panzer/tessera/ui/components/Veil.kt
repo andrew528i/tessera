@@ -6,7 +6,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,6 +16,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.panzer.tessera.TesseraApplication
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,6 +70,6 @@ fun Modifier.veiled(): Modifier {
 
 @Composable
 fun Ungated(content: @Composable () -> Unit) {
-    val gated by TesseraApplication.of(LocalContext.current).vault.gated.collectAsState()
+    val gated by TesseraApplication.of(LocalContext.current).vault.gated.collectAsStateWithLifecycle()
     if (!gated) content()
 }

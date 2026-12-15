@@ -25,7 +25,10 @@ class SealedFile(context: Context, name: String, private val alias: String) {
         val sealed = cipher.doFinal(text.toByteArray())
         val temporary = File(file.parentFile, "${file.name}.tmp")
         temporary.writeBytes(cipher.iv + sealed)
-        temporary.renameTo(file)
+        if (!temporary.renameTo(file)) {
+            temporary.copyTo(file, overwrite = true)
+            temporary.delete()
+        }
     }
 
     @Synchronized

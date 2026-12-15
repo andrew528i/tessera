@@ -37,13 +37,16 @@ class Passkey(val rpId: String, val credentialId: ByteArray, val userHandle: Byt
     companion object {
         fun from(values: Map<String, String?>): Passkey? {
             val rp = values[PASSKEY_RP]?.takeIf { it.isNotEmpty() } ?: return null
+            val credentialId = values[PASSKEY_ID] ?: return null
+            val userHandle = values[PASSKEY_USER] ?: return null
+            val privateKey = values[PASSKEY_KEY] ?: return null
             return runCatching {
                 Passkey(
                     rpId = rp,
-                    credentialId = Base64Url.decode(values.getValue(PASSKEY_ID)!!),
-                    userHandle = Base64Url.decode(values.getValue(PASSKEY_USER)!!),
+                    credentialId = Base64Url.decode(credentialId),
+                    userHandle = Base64Url.decode(userHandle),
                     userName = values[PASSKEY_NAME].orEmpty(),
-                    privateKey = Base64Url.decode(values.getValue(PASSKEY_KEY)!!),
+                    privateKey = Base64Url.decode(privateKey),
                 )
             }.getOrNull()
         }
@@ -132,7 +135,7 @@ object WebAuthn {
         }
         val authenticatorData = sha256(rpId.toByteArray()) + byteArrayOf(SIGNED_FLAGS.toByte(), 0, 0, 0, 0)
         val data = clientData(caller, "webauthn.get", options)
-        val hash = data?.let(::sha256) ?: caller.clientDataHash!!
+        val hash = data?.let(::sha256) ?: caller.clientDataHash ?: throw WebAuthnException(WebAuthnException.Reason.Data, "The caller carried neither client data nor a hash")
         val key = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(passkey.privateKey))
         val signature = Signature.getInstance("SHA256withECDSA").apply {
             initSign(key)
@@ -175,8 +178,10 @@ object WebAuthn {
     private fun parse(requestJson: String): JSONObject = runCatching { JSONObject(requestJson) }
         .getOrElse { throw WebAuthnException(WebAuthnException.Reason.Data, "The request is not valid JSON") }
 
-    private fun ids(array: JSONArray?): List<ByteArray> =
-        (0 until (array?.length() ?: 0)).mapNotNull { index -> array!!.optJSONObject(index)?.optString("id")?.takeIf { it.isNotEmpty() }?.let(::decode) }
+    private fun ids(array: JSONArray?): List<ByteArray> {
+        if (array == null) return emptyList()
+        return (0 until array.length()).mapNotNull { index -> array.optJSONObject(index)?.optString("id")?.takeIf { it.isNotEmpty() }?.let(::decode) }
+    }
 
     private fun decode(text: String): ByteArray = runCatching { Base64Url.decode(text) }
         .getOrElse { throw WebAuthnException(WebAuthnException.Reason.Data, "The request has a malformed identifier") }

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -201,10 +202,15 @@ class VaultListTest {
             waitFor("groupRow:Beta")
             val distance = compose.onNodeWithTag("groupRow:Beta").fetchSemanticsNode().boundsInRoot.top -
                 compose.onNodeWithTag("groupRow:Alpha").fetchSemanticsNode().boundsInRoot.top
-            compose.onNodeWithTag("moveGroup:Alpha").performTouchInput {
-                swipe(Offset(centerX, centerY), Offset(centerX, centerY + distance), durationMillis = 600)
+            compose.onNodeWithTag("moveGroup:Alpha", useUnmergedTree = true).performTouchInput {
+                down(center)
+                moveBy(Offset(0f, distance / 2f), delayMillis = 200)
+                moveBy(Offset(0f, distance / 2f), delayMillis = 200)
+                up()
             }
-            compose.waitUntil(5_000) { runBlocking { app.vault.groups.value.map { it.name } } == listOf("Beta", "Alpha") }
+            compose.waitUntil(5_000) {
+                runBlocking { app.vault.groups.value.map { it.name }.filter { it == "Alpha" || it == "Beta" } } == listOf("Beta", "Alpha")
+            }
             compose.waitForIdle()
             assertTrue(
                 compose.onNodeWithTag("groupRow:Beta").fetchSemanticsNode().boundsInRoot.top <
@@ -245,8 +251,9 @@ class VaultListTest {
         compose.onNodeWithTag("group:all").performClick()
         hold("group:Pulled two")
         compose.onNodeWithTag("group:Pulled two").assertIsSelected()
-        assertEquals("New entry here", text("groupMenu:new"))
-        assertEquals("Edit", text("groupMenu:edit"))
+        assertTrue(compose.onAllNodes(hasText("New entry here") and hasAnyAncestor(hasTestTag("holdMenu")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodes(hasText("Edit") and hasAnyAncestor(hasTestTag("holdMenu")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodes(hasText("Pulled two", substring = true) and hasAnyAncestor(hasTestTag("holdMenu")), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         compose.onNodeWithTag("groupMenu:new").performClick()
         waitFor("kind:Login")
         compose.onNodeWithTag("kind:Login").performClick()

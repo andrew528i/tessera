@@ -317,7 +317,7 @@ class AutofillActivity : SheetActivity() {
     }
 
     private fun link(id: String) {
-        val packageName = form.target.packageName?.takeIf { form.target.domain == null || form.target.viaApp } ?: return
+        val packageName = form.target.packageName?.takeIf { form.target.domain == null } ?: return
         val vault = TesseraApplication.of(this).vault
         lifecycleScope.launch(Dispatchers.Main.immediate) {
             runCatching {

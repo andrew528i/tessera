@@ -52,6 +52,16 @@ class MatcherTest {
     }
 
     @Test
+    fun anAppWebViewStillMatchesThePageDomain() {
+        val google = login("Google", "https://accounts.google.com")
+        val linked = login("Linked", "androidapp://com.factorialhr.factorialapp")
+        val vault = entries + google + linked
+        val target = Target("accounts.google.com", "com.factorialhr.factorialapp", viaApp = true)
+        assertEquals(listOf("Linked", "Google"), Matcher.rank(vault, target).map { it.title })
+        assertEquals(emptyList<String>(), Matcher.rank(entries + google, Target("elsewhere.example", "com.factorialhr.factorialapp", viaApp = true)).map { it.title })
+    }
+
+    @Test
     fun newLoginsGetANameAndAddress() {
         assertEquals("Github", Matcher.title(Target("www.github.com", null)))
         assertEquals("https://github.com", Matcher.url(Target("www.github.com", null)))

@@ -43,6 +43,7 @@ object Matcher {
         return when {
             hosts.any { host -> base(host).substringBefore('.') in tokens } -> 60
             entry.title.lowercase().replace(" ", "") in tokens -> 40
+            page != null && hosts.any { it == page } -> 30
             else -> 0
         }
     }

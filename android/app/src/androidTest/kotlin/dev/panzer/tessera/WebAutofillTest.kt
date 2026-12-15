@@ -223,7 +223,7 @@ class WebAutofillTest {
     }
 
     @Test
-    fun twoStepSignInStaysWithTheAccountChosenFirstAndForeignPagesNeedAPick() {
+    fun twoStepSignInStaysWithTheAccountChosenFirstAndAnAppWebViewOffersTheSiteLogin() {
         runBlocking {
             listOf("shopper@shop.example.com" to "first-pass", "second@shop.example.com" to "second-pass").forEach { (login, secret) ->
                 app.vault.create(
@@ -262,8 +262,8 @@ class WebAutofillTest {
 
         page("login", host = "bank.example.org")
         input("Email").click()
-        Thread.sleep(2_500)
-        assertTrue("an app cannot claim a website to get its password", device.findObject(By.text("Bank only on the web")) == null)
+        device.wait(Until.findObject(By.text("Bank only on the web")), 15_000)
+            ?: error("the app's web view offers the website's own login")
         device.pressBack()
     }
 
@@ -284,6 +284,29 @@ class WebAutofillTest {
         input("Digit 1").click()
         pick("Code from SMS").click()
         shows("d1=9 d2=0 d3=7 d4=3 d5=1 d6=5")
+        device.pressBack()
+    }
+
+    @Test
+    fun pickingALoginFromAnAppWebViewLeavesTheEntryUnchanged() {
+        val google = runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Google", false),
+                    FieldValue("username", "me@gmail.com", false),
+                    FieldValue("password", "g-pass", true),
+                    FieldValue("urls", "https://accounts.google.com", false),
+                ),
+                null,
+            )
+        }
+        page("login", host = "accounts.google.com")
+        input("Email").click()
+        pick("Pick another login").click()
+        pick("Google").click()
+        shows("email=me@gmail.com")
+        assertEquals(listOf("https://accounts.google.com"), runBlocking { app.vault.entries.value.first { it.id == google }.urls })
         device.pressBack()
     }
 }

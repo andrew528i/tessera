@@ -142,6 +142,7 @@
     <string name="backup_section">Backup</string>
     <string name="backup_export_row">Verschlüsseltes Backup exportieren</string>
     <string name="backup_export_row_subtitle">Eine Datei mit allen Einträgen, Gruppen, Dateien und früheren Versionen, gesichert mit deinem Master-Passwort</string>
+    <string name="backup_export_row_subtitle_without_files">Eine Datei mit allen Einträgen, Gruppen und früheren Versionen, gesichert mit deinem Master-Passwort</string>
     <string name="backup_import_row">Backup importieren</string>
     <string name="backup_import_row_subtitle">Die Einträge einer Backup-Datei zu diesem Tresor hinzufügen</string>
     <string name="backup_phone_section">Dieses Smartphone</string>

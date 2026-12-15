@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.panzer.tessera.Features
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.autofill.Matcher
@@ -327,47 +328,49 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onMessage: (S
                     }
                 }
             }
-            Column {
-                SectionLabel(stringResource(R.string.item_files))
-                Panel {
-                    Column {
-                        current.attachments.forEach { file ->
-                            FieldRow(
-                                label = file.name,
-                                value = formatSize(context, file.size),
-                                protected = false,
-                                onCopy = null,
-                                onClick = {
-                                    saving = file
-                                    TesseraApplication.of(context).expectingReturn = true
-                                    save.launch(file.name)
-                                },
-                                modifier = Modifier.testTag("file:${file.name}"),
-                                trailing = {
-                                    IconAction(Icons.Rounded.Download, stringResource(R.string.item_save_file, file.name), onClick = {
+            if (Features.FILES) {
+                Column {
+                    SectionLabel(stringResource(R.string.item_files))
+                    Panel {
+                        Column {
+                            current.attachments.forEach { file ->
+                                FieldRow(
+                                    label = file.name,
+                                    value = formatSize(context, file.size),
+                                    protected = false,
+                                    onCopy = null,
+                                    onClick = {
                                         saving = file
                                         TesseraApplication.of(context).expectingReturn = true
                                         save.launch(file.name)
-                                    }, tint = Palette.accent)
-                                    IconAction(Icons.Rounded.DeleteOutline, stringResource(R.string.entry_remove_named, file.name), onClick = { removing = file }, tint = Palette.muted, tag = "removeFile:${file.name}")
-                                },
-                            )
-                            Divider()
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().clickable(enabled = !attaching) {
-                                TesseraApplication.of(context).expectingReturn = true
-                                attach.launch(arrayOf("*/*"))
-                            }.padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (attaching) {
-                                CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Rounded.AttachFile, contentDescription = null, tint = Palette.accent)
+                                    },
+                                    modifier = Modifier.testTag("file:${file.name}"),
+                                    trailing = {
+                                        IconAction(Icons.Rounded.Download, stringResource(R.string.item_save_file, file.name), onClick = {
+                                            saving = file
+                                            TesseraApplication.of(context).expectingReturn = true
+                                            save.launch(file.name)
+                                        }, tint = Palette.accent)
+                                        IconAction(Icons.Rounded.DeleteOutline, stringResource(R.string.entry_remove_named, file.name), onClick = { removing = file }, tint = Palette.muted, tag = "removeFile:${file.name}")
+                                    },
+                                )
+                                Divider()
                             }
-                            Spacer(Modifier.width(10.dp))
-                            Text(if (attaching) stringResource(R.string.item_attaching) else stringResource(R.string.item_attach_file), color = Palette.accent, style = MaterialTheme.typography.labelLarge)
+                            Row(
+                                Modifier.fillMaxWidth().clickable(enabled = !attaching) {
+                                    TesseraApplication.of(context).expectingReturn = true
+                                    attach.launch(arrayOf("*/*"))
+                                }.padding(18.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (attaching) {
+                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
+                                } else {
+                                    Icon(Icons.Rounded.AttachFile, contentDescription = null, tint = Palette.accent)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Text(if (attaching) stringResource(R.string.item_attaching) else stringResource(R.string.item_attach_file), color = Palette.accent, style = MaterialTheme.typography.labelLarge)
+                            }
                         }
                     }
                 }

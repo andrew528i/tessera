@@ -339,23 +339,9 @@ OverlayTestCase {
         root.discardEditor()
         root.startAdd()
         compare(form.kind, "login")
-        click(item("entryKindButton:ssh"))
-        const privateKey = child("entrySshPrivateField")
-        verify(!privateKey.visible)
-        click(child("privateKeyShowButton"))
-        verify(privateKey.visible)
-        title.text = "Deploy"
-        child("entrySshPublicField").text = "ssh-ed25519 AAAA deploy\n"
-        privateKey.text = "-----BEGIN KEY-----\nabc\n-----END KEY-----\n"
-        child("entrySshPassphraseField").text = "pass"
-        click(save)
-        compare(savedEntries[savedEntries.length - 1].values, {
-            "notes": "", "totp": "", "ssh.public": "ssh-ed25519 AAAA deploy",
-            "ssh.private": "-----BEGIN KEY-----\nabc\n-----END KEY-----", "ssh.passphrase": "pass"
-        })
-
-        root.discardEditor()
-        root.startAdd()
+        compare(findItem("entryKindButton:ssh"), null, "SSH keys cannot be created while they are hidden")
+        keyClick(Qt.Key_4, Qt.AltModifier)
+        compare(form.kind, "login")
         click(item("entryKindButton:note"))
         title.text = "Wi-Fi"
         child("entryNotesField").text = "ASUS\ncorrect horse"

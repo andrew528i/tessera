@@ -68,7 +68,7 @@ OverlayTestCase {
             field("notes", "Notes", "line one\nline two", false, true),
             field("custom.Bank phone", "Bank phone", "+1 555")
         ]
-        root.setDetails("/Visa", fields, [{ "name": "card.png", "size": "5 B" }], "", 0)
+        root.setDetails("/Visa", fields, [], "", 0)
         settle()
         verify(child("detailsEditButton").enabled)
         compare(detailsText("card.holder"), "J DOE")
@@ -79,7 +79,6 @@ OverlayTestCase {
         compare(detailsText("card.number"), "4111 1111 1111 1111")
         compare(detailsText("notes"), "line one\nline two")
         compare(detailsText("custom.Bank phone"), "+1 555")
-        compare(item("detailsFile:card.png").text, "card.png  ·  5 B")
         verify(!item("detailsShowButton:card.holder").visible)
         const modifiers = Qt.ControlModifier | Qt.AltModifier
         keyClick(Qt.Key_C, modifiers)

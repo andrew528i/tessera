@@ -160,6 +160,7 @@
     <string name="backup_section">Kopia zapasowa</string>
     <string name="backup_export_row">Eksportuj zaszyfrowaną kopię zapasową</string>
     <string name="backup_export_row_subtitle">Jeden plik ze wszystkimi wpisami, grupami, plikami i wcześniejszymi wersjami, zabezpieczony Twoim hasłem głównym</string>
+    <string name="backup_export_row_subtitle_without_files">Jeden plik ze wszystkimi wpisami, grupami i wcześniejszymi wersjami, zabezpieczony Twoim hasłem głównym</string>
     <string name="backup_import_row">Importuj kopię zapasową</string>
     <string name="backup_import_row_subtitle">Dodaj wpisy z pliku kopii zapasowej do tego sejfu</string>
     <string name="backup_phone_section">Ten telefon</string>

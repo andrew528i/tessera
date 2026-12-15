@@ -30,21 +30,23 @@ class AutoLockTest {
 
     @Test
     fun anOpenAppLocksAfterTheChosenIdleTimeAndATouchStartsItAgain() {
+        val link = InstrumentationRegistry.getArguments().getString("link")
         val password = InstrumentationRegistry.getArguments().getString("password")
-        assumeTrue("needs a test hub, run make check", password != null && app.vault.isPaired())
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
         val chosen = runBlocking { app.settings.values.first().autoLockMinutes }
         try {
             runBlocking {
                 app.settings.setAutoLock(1)
+                if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Emulator")
                 if (app.vault.stage.value != Stage.Unlocked) {
                     app.vault.unlock(password!!)
                     app.vault.enter()
                 }
             }
-            compose.waitUntil(15_000) { app.vault.stage.value == Stage.Unlocked && compose.exists("syncStatus") }
+            compose.waitUntil(15_000) { app.vault.stage.value == Stage.Unlocked && (compose.exists("syncStatus") || compose.exists("setup")) }
             Thread.sleep(40_000)
-            val status = compose.onNodeWithTag("syncStatus").fetchSemanticsNode().boundsInWindow
-            device.click(status.center.x.toInt(), status.center.y.toInt())
+            val screen = compose.onNodeWithTag(if (compose.exists("syncStatus")) "syncStatus" else "setup").fetchSemanticsNode().boundsInWindow
+            device.click(screen.left.toInt() + 8, screen.top.toInt() + 8)
             Thread.sleep(40_000)
             assertEquals("a touch starts the idle time again", Stage.Unlocked, app.vault.stage.value)
             val deadline = System.currentTimeMillis() + 40_000

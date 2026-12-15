@@ -23,10 +23,10 @@ struct Daemon {
 
 impl Daemon {
     fn start(listen: Option<u16>) -> Self {
-        Self::launch(listen, true)
+        Self::launch(listen, true, false)
     }
 
-    fn launch(listen: Option<u16>, named: bool) -> Self {
+    fn launch(listen: Option<u16>, named: bool, serves_agent: bool) -> Self {
         let dir = TempDir::new().unwrap();
         let socket = dir.path().join("tessera.sock");
         let agent = dir.path().join("agent.sock");
@@ -36,12 +36,13 @@ impl Daemon {
             .arg(dir.path().join("state"))
             .arg("--socket")
             .arg(&socket)
-            .arg("--agent")
-            .arg(&agent)
             .arg("--owner")
             .arg(unsafe { libc::getuid() }.to_string())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit());
+        if serves_agent {
+            command.arg("--agent").arg(&agent);
+        }
         if let Some(port) = listen {
             command.arg("--listen").arg(format!("127.0.0.1:{port}"));
             if named {
@@ -243,7 +244,7 @@ fn desktops_form_a_mesh_that_survives_the_device_that_started_it() {
 
 #[test]
 fn a_desktop_listens_without_a_host_name_and_offers_only_a_reachable_address() {
-    let daemon = Daemon::launch(Some(free_port()), false);
+    let daemon = Daemon::launch(Some(free_port()), false, false);
     let mut desk = daemon.client();
     let status: Status = desk.call(&Request::Status).unwrap();
     if let Some(listening) = &status.listening {
@@ -284,8 +285,9 @@ fn ssh(daemon: &Daemon, program: &str, arguments: &[&str]) -> std::process::Outp
 }
 
 #[test]
+#[ignore = "files and SSH keys are hidden for now"]
 fn the_ssh_agent_signs_with_vault_keys_only_while_a_session_is_unlocked() {
-    let daemon = Daemon::start(Some(free_port()));
+    let daemon = Daemon::launch(Some(free_port()), true, true);
     let generated = ssh(&daemon, "ssh-keygen", &["-q", "-t", "ed25519", "-N", "", "-C", "laptop", "-f", "key"]);
     assert!(generated.status.success(), "{}", String::from_utf8_lossy(&generated.stderr));
     let private = std::fs::read_to_string(daemon.dir.path().join("key")).unwrap();

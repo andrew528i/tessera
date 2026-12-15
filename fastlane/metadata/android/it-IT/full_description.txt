@@ -14,7 +14,7 @@ I dispositivi comunicano tramite TLS 1.3 con scambio di chiavi ML-KEM-1024 e ide
 • Codici a due fattori con conto alla rovescia in tempo reale
 
 <b>Tutto in un unico posto</b>
-Credenziali, note sicure, carte, chiavi SSH e file, con icone nitide scaricate direttamente dai siti. Tag come 2FA, Passkey e Wi-Fi vengono aggiunti da soli, e un filtro rapido trova qualsiasi cosa in un paio di tocchi. Un riquadro nelle Impostazioni rapide e un widget nella schermata Home cercano nella cassaforte senza aprire l'app.
+Credenziali, note sicure e carte, con icone nitide scaricate direttamente dai siti. Tag come 2FA, Passkey e Wi-Fi vengono aggiunti da soli, e un filtro rapido trova qualsiasi cosa in un paio di tocchi. Un riquadro nelle Impostazioni rapide e un widget nella schermata Home cercano nella cassaforte senza aprire l'app.
 
 <b>Non si perde nulla</b>
 Le modifiche fatte contemporaneamente su dispositivi diversi vengono unite campo per campo, le versioni precedenti restano nella cronologia di ogni elemento, gli elementi eliminati restano 30 giorni nel cestino e un backup cifrato riporta tutto su un nuovo telefono.
@@ -23,4 +23,4 @@ Le modifiche fatte contemporaneamente su dispositivi diversi vengono unite campo
 Niente pubblicità, niente analisi, niente tracciamento. Sblocco con impronta digitale, blocco automatico, screenshot bloccati e anteprima sfocata tra le app recenti.
 
 <b>Sul tuo computer</b>
-Tessera funziona anche su Linux, con riga di comando, interfaccia da terminale, ssh-agent e un overlay desktop per KDE Plasma. È open source: github.com/andrew528i/tessera
+Tessera funziona anche su Linux, con riga di comando, interfaccia da terminale e un overlay desktop per KDE Plasma. È open source: github.com/andrew528i/tessera

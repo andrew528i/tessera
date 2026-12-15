@@ -3,6 +3,7 @@ import dev.panzer.tessera.desktop
 
 Overlay {
     id: overlay
+    sshKeys: backend.sshKeys
 
     onUnlockRequested: password => backend.unlock(password)
     onLockRequested: backend.lock()

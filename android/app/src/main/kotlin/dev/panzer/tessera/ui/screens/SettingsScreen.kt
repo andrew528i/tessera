@@ -166,6 +166,33 @@ fun SettingsScreen(
                     }
                 }
             }
+            Column {
+                SectionLabel(stringResource(R.string.settings_organize_section))
+                Panel {
+                    Column {
+                        SettingRow(stringResource(R.string.settings_groups), pluralStringResource(R.plurals.settings_groups_count, groups.size, groups.size), onClick = onGroups, tag = "groups")
+                        Divider()
+                        SettingRow(
+                            stringResource(R.string.settings_generated),
+                            if (generated.isEmpty()) stringResource(R.string.settings_generated_empty)
+                            else pluralStringResource(R.plurals.settings_generated_unsaved, generated.size, generated.size),
+                            onClick = onGenerated,
+                            tag = "generatedList",
+                        )
+                        Divider()
+                        SettingRow(
+                            stringResource(R.string.settings_trash),
+                            when (val size = trashCount) {
+                                null -> stringResource(R.string.settings_trash_kept)
+                                0 -> stringResource(R.string.settings_trash_empty_kept)
+                                else -> pluralStringResource(R.plurals.settings_trash_count, size, size)
+                            },
+                            onClick = onTrash,
+                            tag = "trashList",
+                        )
+                    }
+                }
+            }
             val grants = rememberGrants(activity)
             Column {
                 SectionLabel(stringResource(R.string.settings_autofill_section))
@@ -315,33 +342,6 @@ fun SettingsScreen(
                             }, tag = "iconsToggle")
                         },
                     )
-                }
-            }
-            Column {
-                SectionLabel(stringResource(R.string.settings_organize_section))
-                Panel {
-                    Column {
-                        SettingRow(stringResource(R.string.settings_groups), pluralStringResource(R.plurals.settings_groups_count, groups.size, groups.size), onClick = onGroups, tag = "groups")
-                        Divider()
-                        SettingRow(
-                            stringResource(R.string.settings_generated),
-                            if (generated.isEmpty()) stringResource(R.string.settings_generated_empty)
-                            else pluralStringResource(R.plurals.settings_generated_unsaved, generated.size, generated.size),
-                            onClick = onGenerated,
-                            tag = "generatedList",
-                        )
-                        Divider()
-                        SettingRow(
-                            stringResource(R.string.settings_trash),
-                            when (val size = trashCount) {
-                                null -> stringResource(R.string.settings_trash_kept)
-                                0 -> stringResource(R.string.settings_trash_empty_kept)
-                                else -> pluralStringResource(R.plurals.settings_trash_count, size, size)
-                            },
-                            onClick = onTrash,
-                            tag = "trashList",
-                        )
-                    }
                 }
             }
             BackupSettings(onMessage)

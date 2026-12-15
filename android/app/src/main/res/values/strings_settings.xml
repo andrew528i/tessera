@@ -142,6 +142,7 @@
     <string name="backup_section">Backup</string>
     <string name="backup_export_row">Export an encrypted backup</string>
     <string name="backup_export_row_subtitle">One file with every entry, group, file and earlier version, locked with your master password</string>
+    <string name="backup_export_row_subtitle_without_files">One file with every entry, group and earlier version, locked with your master password</string>
     <string name="backup_import_row">Import a backup</string>
     <string name="backup_import_row_subtitle">Add the entries of a backup file to this vault</string>
     <string name="backup_phone_section">This phone</string>

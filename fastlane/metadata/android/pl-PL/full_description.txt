@@ -14,7 +14,7 @@ Urządzenia łączą się przez TLS 1.3 z wymianą kluczy ML-KEM-1024 i tożsamo
 • Kody weryfikacji dwuetapowej z odliczaniem na żywo
 
 <b>Wszystko w jednym miejscu</b>
-Dane logowania, bezpieczne notatki, karty, klucze SSH i pliki, z wyraźnymi ikonami pobieranymi prosto ze stron. Tagi takie jak 2FA, Klucz dostępu i Wi-Fi dodają się same, a szybki filtr znajduje wszystko w kilku dotknięciach. Kafelek w Szybkich ustawieniach i widżet na ekranie głównym przeszukują sejf bez otwierania aplikacji.
+Dane logowania, bezpieczne notatki i karty, z wyraźnymi ikonami pobieranymi prosto ze stron. Tagi takie jak 2FA, Klucz dostępu i Wi-Fi dodają się same, a szybki filtr znajduje wszystko w kilku dotknięciach. Kafelek w Szybkich ustawieniach i widżet na ekranie głównym przeszukują sejf bez otwierania aplikacji.
 
 <b>Nic nie ginie</b>
 Zmiany wprowadzone jednocześnie na różnych urządzeniach są scalane pole po polu, starsze wersje zostają w historii każdego wpisu, usunięte wpisy czekają 30 dni w koszu, a zaszyfrowana kopia zapasowa przywraca wszystko na nowym telefonie.
@@ -23,4 +23,4 @@ Zmiany wprowadzone jednocześnie na różnych urządzeniach są scalane pole po 
 Bez reklam, analityki i śledzenia. Odblokowanie odciskiem palca, automatyczna blokada, blokada zrzutów ekranu i rozmyty podgląd na liście ostatnich aplikacji.
 
 <b>Na komputerze</b>
-Tessera działa też w systemie Linux, z wierszem poleceń, interfejsem terminalowym, ssh-agent i nakładką na pulpit dla KDE Plasma. Kod jest otwarty: github.com/andrew528i/tessera
+Tessera działa też w systemie Linux, z wierszem poleceń, interfejsem terminalowym i nakładką na pulpit dla KDE Plasma. Kod jest otwarty: github.com/andrew528i/tessera

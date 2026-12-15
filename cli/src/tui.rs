@@ -15,7 +15,7 @@ use tessera_core::item::field;
 use zeroize::Zeroizing;
 
 use crate::clipboard::Clipboard;
-use crate::{call, describe, fields, output, resolve};
+use crate::{call, describe, features, fields, output, resolve};
 
 const IDLE_LOCK: Duration = Duration::from_secs(5 * 60);
 const TICK: Duration = Duration::from_millis(250);
@@ -249,7 +249,7 @@ impl Session<'_> {
             self.view.code = None;
             self.code_due = None;
             self.view.item = match selected {
-                Some(id) => Some(call(self.client, &Request::Item { id })?),
+                Some(id) => Some(features::item(call(self.client, &Request::Item { id })?)),
                 None => None,
             };
         }
@@ -275,7 +275,7 @@ impl Session<'_> {
     fn refresh(&mut self) -> Result<(), String> {
         let entries: Vec<Entry> = call(self.client, &Request::List)?;
         let groups: Vec<GroupView> = call(self.client, &Request::Groups)?;
-        self.view.load(entries, groups);
+        self.view.load(features::entries(entries), groups);
         self.shown = None;
         Ok(())
     }

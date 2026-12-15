@@ -1,4 +1,5 @@
 mod clipboard;
+mod features;
 mod fields;
 mod output;
 mod resolve;
@@ -92,21 +93,21 @@ enum Command {
         #[command(subcommand)]
         command: Option<GroupCommand>,
     },
-    #[command(about = "Attach a file (up to 10 MiB) to an item")]
+    #[command(about = "Attach a file (up to 10 MiB) to an item", hide = !features::FILES)]
     Attach {
         item: String,
         file: PathBuf,
         #[arg(long)]
         name: Option<String>,
     },
-    #[command(about = "Save an attached file")]
+    #[command(about = "Save an attached file", hide = !features::FILES)]
     Save {
         item: String,
         file: String,
         #[arg(short, long)]
         output: Option<PathBuf>,
     },
-    #[command(about = "Remove an attached file")]
+    #[command(about = "Remove an attached file", hide = !features::FILES)]
     Detach { item: String, file: String },
     #[command(about = "Show earlier versions of an item")]
     History {
@@ -174,6 +175,7 @@ enum KindArg {
     Login,
     Note,
     Card,
+    #[value(hide = !features::SSH_KEYS)]
     Ssh,
 }
 
@@ -211,7 +213,7 @@ struct AddArgs {
     set: Vec<String>,
     #[arg(long = "secret", value_name = "FIELD", help = "Ask for a hidden value")]
     secret: Vec<String>,
-    #[arg(long = "from-file", value_name = "FIELD=PATH")]
+    #[arg(long = "from-file", value_name = "FIELD=PATH", hide = !features::FILES)]
     from_file: Vec<String>,
 }
 
@@ -238,7 +240,7 @@ struct EditArgs {
     set: Vec<String>,
     #[arg(long = "secret", value_name = "FIELD")]
     secret: Vec<String>,
-    #[arg(long = "from-file", value_name = "FIELD=PATH")]
+    #[arg(long = "from-file", value_name = "FIELD=PATH", hide = !features::FILES)]
     from_file: Vec<String>,
     #[arg(long = "clear", value_name = "FIELD")]
     clear: Vec<String>,
@@ -416,13 +418,13 @@ fn unlocked_command(client: &mut Client, command: Command) -> Outcome {
         }
         Command::Sync => {
             let report: SyncReport = call(client, &Request::Sync)?;
+            let files = if features::FILES { format!(", {} files", report.files) } else { String::new() };
             println!(
-                "Synced with {} {}: {} received, {} sent, {} files",
+                "Synced with {} {}: {} received, {} sent{files}",
                 report.peers,
                 if report.peers == 1 { "device" } else { "devices" },
                 report.received,
-                report.sent,
-                report.files
+                report.sent
             );
             Ok(())
         }
@@ -495,7 +497,7 @@ fn hostname() -> Option<String> {
 }
 
 fn entries(client: &mut Client, trash: bool) -> Result<Vec<Entry>, String> {
-    call(client, if trash { &Request::Trashed } else { &Request::List })
+    call(client, if trash { &Request::Trashed } else { &Request::List }).map(features::entries)
 }
 
 fn find(client: &mut Client, query: &str) -> Result<Entry, String> {
@@ -544,7 +546,7 @@ fn reveal(client: &mut Client, id: Id, name: &str) -> Result<Secret, String> {
 
 fn show(client: &mut Client, query: &str, show_secrets: bool, json: bool) -> Outcome {
     let entry = find(client, query)?;
-    let view: ItemView = call(client, &Request::Item { id: entry.id })?;
+    let view = features::item(call(client, &Request::Item { id: entry.id })?);
     if json {
         println!("{}", serde_json::to_string_pretty(&view).expect("items serialize"));
         return Ok(());
@@ -723,7 +725,8 @@ fn confirm(question: &str) -> Result<bool, String> {
 fn group(client: &mut Client, command: GroupCommand) -> Outcome {
     match command {
         GroupCommand::List => {
-            let groups: Vec<GroupView> = call(client, &Request::Groups)?;
+            let listed: Vec<Entry> = call(client, &Request::List)?;
+            let groups = features::groups(call(client, &Request::Groups)?, &listed);
             if groups.is_empty() {
                 eprintln!("No groups");
             }
@@ -866,6 +869,7 @@ fn find_device<'a>(devices: &'a [DeviceView], query: &str) -> Result<&'a DeviceV
 }
 
 fn check(command: &Command) -> Outcome {
+    available(command)?;
     match command {
         Command::Add(args) => {
             check_inputs(&args.set, &args.from_file)?;
@@ -909,6 +913,21 @@ fn check(command: &Command) -> Outcome {
     }
 }
 
+fn available(command: &Command) -> Outcome {
+    match command {
+        Command::Attach { .. } | Command::Save { .. } | Command::Detach { .. } if !features::FILES => {
+            Err("attached files are not available in this version of Tessera".to_owned())
+        }
+        Command::Add(AddArgs { kind: KindArg::Ssh, .. }) if !features::SSH_KEYS => {
+            Err("SSH keys are not available in this version of Tessera".to_owned())
+        }
+        Command::Add(AddArgs { from_file, .. }) | Command::Edit(EditArgs { from_file, .. }) if !features::FILES && !from_file.is_empty() => {
+            Err("--from-file is not available in this version of Tessera".to_owned())
+        }
+        _ => Ok(()),
+    }
+}
+
 fn check_inputs(set: &[String], from_file: &[String]) -> Outcome {
     for pair in set {
         match pair.split_once('=') {
@@ -944,6 +963,8 @@ fn check_totp(value: Option<&str>) -> Outcome {
 
 #[cfg(test)]
 mod tests {
+    use clap::CommandFactory;
+
     use super::*;
 
     fn checked(arguments: &[&str]) -> Outcome {
@@ -965,22 +986,11 @@ mod tests {
 
     #[test]
     fn mistakes_are_found_before_the_password_is_asked() {
-        let directory = tempfile::TempDir::new().unwrap();
-        let file = directory.path().join("key");
-        std::fs::write(&file, "secret").unwrap();
-        let file = file.to_str().unwrap();
-        let large = directory.path().join("large");
-        std::fs::File::create(&large).unwrap().set_len(MAX_ATTACHMENT as u64 + 1).unwrap();
-
         for (arguments, problem) in [
             (vec!["edit", "Mail"], "nothing to change"),
             (vec!["add", "--title", "Mail", "--set", "no-equals"], "expected FIELD=VALUE"),
             (vec!["add", "--title", "Mail", "--set", "=value"], "expected FIELD=VALUE"),
-            (vec!["edit", "Mail", "--from-file", "notes=/nonexistent/file"], "cannot read /nonexistent/file"),
-            (vec!["edit", "Mail", "--from-file", "notes=/"], "/ is not a file"),
             (vec!["add", "--title", "Mail", "--totp", "otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP"], "one-time code cannot be read"),
-            (vec!["attach", "Mail", large.to_str().unwrap()], "files can be up to 10.0 MiB"),
-            (vec!["save", "Mail", "key", "-o", file], "already exists"),
             (vec!["revert", "Mail", "0"], "counted from 1"),
             (vec!["device", "add", "--name", "  "], "1 to 64 characters"),
             (vec!["device", "rename", "Pixel", &"x".repeat(65)], "1 to 64 characters"),
@@ -990,12 +1000,57 @@ mod tests {
         }
         for arguments in [
             vec!["edit", "Mail", "--clear", "notes"],
-            vec!["add", "--title", "Mail", "--totp", "JBSWY3DPEHPK3PXP", "--from-file", &format!("notes={file}")],
-            vec!["attach", "Mail", file],
+            vec!["add", "--title", "Mail", "--totp", "JBSWY3DPEHPK3PXP"],
             vec!["device", "add", "--name", "Pixel, work profile"],
             vec!["list"],
         ] {
             checked(&arguments).unwrap_or_else(|error| panic!("{arguments:?}: {error}"));
+        }
+    }
+
+    #[test]
+    #[ignore = "files and SSH keys are hidden for now"]
+    fn file_mistakes_are_found_before_the_password_is_asked() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let file = directory.path().join("key");
+        std::fs::write(&file, "secret").unwrap();
+        let file = file.to_str().unwrap();
+        let large = directory.path().join("large");
+        std::fs::File::create(&large).unwrap().set_len(MAX_ATTACHMENT as u64 + 1).unwrap();
+
+        for (arguments, problem) in [
+            (vec!["edit", "Mail", "--from-file", "notes=/nonexistent/file"], "cannot read /nonexistent/file"),
+            (vec!["edit", "Mail", "--from-file", "notes=/"], "/ is not a file"),
+            (vec!["attach", "Mail", large.to_str().unwrap()], "files can be up to 10.0 MiB"),
+            (vec!["save", "Mail", "key", "-o", file], "already exists"),
+        ] {
+            let error = checked(&arguments).expect_err(&format!("{arguments:?} should fail"));
+            assert!(error.contains(problem), "{arguments:?}: {error}");
+        }
+        for arguments in [
+            vec!["add", "--title", "Mail", "--totp", "JBSWY3DPEHPK3PXP", "--from-file", &format!("notes={file}")],
+            vec!["attach", "Mail", file],
+        ] {
+            checked(&arguments).unwrap_or_else(|error| panic!("{arguments:?}: {error}"));
+        }
+    }
+
+    #[test]
+    fn hidden_features_are_left_out_of_the_help_and_refused() {
+        let mut cli = Cli::command();
+        assert_eq!(cli.render_long_help().to_string().contains("attach"), features::FILES);
+        let add = cli.find_subcommand_mut("add").expect("an add command").render_long_help().to_string();
+        assert_eq!(add.contains("--from-file"), features::FILES);
+        assert_eq!(add.contains("ssh"), features::SSH_KEYS);
+        for (arguments, shown) in [
+            (vec!["attach", "Mail", "/nonexistent/file"], features::FILES),
+            (vec!["save", "Mail", "key"], features::FILES),
+            (vec!["detach", "Mail", "key"], features::FILES),
+            (vec!["edit", "Mail", "--from-file", "notes=/nonexistent/file"], features::FILES),
+            (vec!["add", "--title", "Deploy key", "--kind", "ssh"], features::SSH_KEYS),
+        ] {
+            let refused = checked(&arguments).is_err_and(|error| error.contains("not available in this version"));
+            assert_eq!(refused, !shown, "{arguments:?}");
         }
     }
 

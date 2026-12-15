@@ -14,7 +14,7 @@ Los dispositivos se comunican mediante TLS 1.3 con intercambio de claves ML-KEM-
 • Códigos de doble factor con cuenta atrás en directo
 
 <b>Todo en un mismo lugar</b>
-Inicios de sesión, notas seguras, tarjetas, claves SSH y archivos, con iconos nítidos descargados de los propios sitios web. Etiquetas como 2FA, Llave de acceso y Wi-Fi se añaden solas, y un filtro rápido encuentra cualquier cosa en un par de toques. Un icono en Ajustes rápidos y un widget en la pantalla de inicio buscan en la bóveda sin abrir la app.
+Inicios de sesión, notas seguras y tarjetas, con iconos nítidos descargados de los propios sitios web. Etiquetas como 2FA, Llave de acceso y Wi-Fi se añaden solas, y un filtro rápido encuentra cualquier cosa en un par de toques. Un icono en Ajustes rápidos y un widget en la pantalla de inicio buscan en la bóveda sin abrir la app.
 
 <b>No se pierde nada</b>
 Los cambios hechos a la vez en distintos dispositivos se combinan campo a campo, las versiones anteriores quedan en el historial de cada elemento, los elementos eliminados esperan 30 días en la papelera y una copia de seguridad cifrada lo recupera todo en un móvil nuevo.
@@ -23,4 +23,4 @@ Los cambios hechos a la vez en distintos dispositivos se combinan campo a campo,
 Sin anuncios, sin analíticas, sin rastreo. Desbloqueo con huella, bloqueo automático, capturas de pantalla bloqueadas y vista previa difuminada en aplicaciones recientes.
 
 <b>En tu ordenador</b>
-Tessera también funciona en Linux, con línea de comandos, interfaz de terminal, ssh-agent y una superposición de escritorio para KDE Plasma. Es de código abierto: github.com/andrew528i/tessera
+Tessera también funciona en Linux, con línea de comandos, interfaz de terminal y una superposición de escritorio para KDE Plasma. Es de código abierto: github.com/andrew528i/tessera

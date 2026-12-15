@@ -10,6 +10,7 @@ ColumnLayout {
     property string kind: "login"
     property bool creating: true
     property bool busy: false
+    property bool sshKeys: false
     property bool showPassword: false
     property bool showTotp: false
     property bool showPrivateKey: false
@@ -20,7 +21,7 @@ ColumnLayout {
     property var groups: []
     property var groupOptions: []
     readonly property string rootGroupLabel: "General"
-    readonly property var kinds: ["login", "note", "card", "ssh"]
+    readonly property var kinds: ["login", "note", "card"].concat(sshKeys ? ["ssh"] : [])
     readonly property var kindLabels: ({ "login": "Login", "note": "Note", "card": "Card", "ssh": "SSH key" })
     readonly property bool totpVisible: kind === "login" || totpExpanded || totpField.text.length > 0
     property alias group: groupField.editText
@@ -298,7 +299,7 @@ ColumnLayout {
     }
 
     function chooseKind(value) {
-        if (!creating || kind === value) {
+        if (!creating || kind === value || kinds.indexOf(value) < 0) {
             return
         }
         kind = value

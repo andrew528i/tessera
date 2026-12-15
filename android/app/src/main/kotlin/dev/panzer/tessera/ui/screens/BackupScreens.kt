@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import dev.panzer.tessera.Features
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.describe
@@ -114,7 +115,7 @@ fun BackupSettings(onMessage: (String) -> Unit) {
             Column {
                 SettingRow(
                     stringResource(R.string.backup_export_row),
-                    stringResource(R.string.backup_export_row_subtitle),
+                    stringResource(if (Features.FILES) R.string.backup_export_row_subtitle else R.string.backup_export_row_subtitle_without_files),
                     onClick = { exporting = true },
                     tag = "exportBackup",
                 )

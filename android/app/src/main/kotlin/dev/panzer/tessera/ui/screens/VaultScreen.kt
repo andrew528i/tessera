@@ -83,6 +83,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.panzer.tessera.Features
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Clipboard
@@ -226,11 +227,11 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
             ModalBottomSheet(onDismissRequest = { choosing = false }, modifier = Modifier.veiled(), containerColor = Palette.surface) {
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
                     Text(stringResource(R.string.vault_new), style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.padding(bottom = 12.dp))
-                    listOf(
+                    listOfNotNull(
                         Kind.LOGIN to Icons.Rounded.Key,
                         Kind.NOTE to Icons.Rounded.StickyNote2,
                         Kind.CARD to Icons.Rounded.CreditCard,
-                        Kind.SSH to Icons.Rounded.Terminal,
+                        (Kind.SSH to Icons.Rounded.Terminal).takeIf { Features.SSH_KEYS },
                     ).forEach { (kind, icon) ->
                         KindRow(stringResource(kindNames.getValue(kind)), icon) {
                             choosing = false

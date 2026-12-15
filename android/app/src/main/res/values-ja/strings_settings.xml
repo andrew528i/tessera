@@ -133,6 +133,7 @@
     <string name="backup_section">バックアップ</string>
     <string name="backup_export_row">暗号化バックアップをエクスポート</string>
     <string name="backup_export_row_subtitle">すべての項目、グループ、ファイル、以前のバージョンを 1 つのファイルにまとめ、マスターパスワードで保護します</string>
+    <string name="backup_export_row_subtitle_without_files">すべての項目、グループ、以前のバージョンを 1 つのファイルにまとめ、マスターパスワードで保護します</string>
     <string name="backup_import_row">バックアップをインポート</string>
     <string name="backup_import_row_subtitle">バックアップファイルの項目をこの保管庫に追加します</string>
     <string name="backup_phone_section">このスマートフォン</string>

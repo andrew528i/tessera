@@ -11,6 +11,7 @@ use zeroize::Zeroizing;
 
 use crate::client::Client;
 use crate::controller::{self, Clock, Controller, Effect, Reply, Update, Window};
+use crate::features;
 use crate::generator::Recipe;
 use crate::icons::WebsiteIcons;
 use crate::native::ffi as native;
@@ -29,6 +30,7 @@ pub mod qobject {
         #[qproperty(bool, window_visible, cxx_name = "windowVisible")]
         #[qproperty(QString, window_view, cxx_name = "windowView")]
         #[qproperty(QString, window_status, cxx_name = "windowStatus")]
+        #[qproperty(bool, ssh_keys, cxx_name = "sshKeys", READ, CONSTANT)]
         type Backend = super::BackendRust;
 
         #[qsignal]
@@ -193,6 +195,7 @@ pub struct BackendRust {
     window_visible: bool,
     window_view: QString,
     window_status: QString,
+    ssh_keys: bool,
     controller: Controller,
     typer: Typer,
     desktop: Option<Desktop>,
@@ -225,6 +228,7 @@ impl Default for BackendRust {
             window_visible: false,
             window_view: QString::default(),
             window_status: QString::default(),
+            ssh_keys: features::SSH_KEYS,
             controller: Controller::new(Arc::new(Client::new(socket)), Arc::new(WebsiteIcons::new(&cache)), clock),
             typer: Typer::default(),
             desktop: None,

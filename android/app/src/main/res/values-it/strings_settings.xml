@@ -151,6 +151,7 @@
     <string name="backup_section">Backup</string>
     <string name="backup_export_row">Esporta un backup cifrato</string>
     <string name="backup_export_row_subtitle">Un unico file con ogni elemento, gruppo, file e versione precedente, protetto dalla tua password principale</string>
+    <string name="backup_export_row_subtitle_without_files">Un unico file con ogni elemento, gruppo e versione precedente, protetto dalla tua password principale</string>
     <string name="backup_import_row">Importa un backup</string>
     <string name="backup_import_row_subtitle">Aggiungi a questa cassaforte gli elementi di un file di backup</string>
     <string name="backup_phone_section">Questo telefono</string>

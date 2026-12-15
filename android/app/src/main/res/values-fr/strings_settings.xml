@@ -151,6 +151,7 @@
     <string name="backup_section">Sauvegarde</string>
     <string name="backup_export_row">Exporter une sauvegarde chiffrée</string>
     <string name="backup_export_row_subtitle">Un seul fichier avec tous les éléments, groupes, fichiers et versions précédentes, protégé par votre mot de passe principal</string>
+    <string name="backup_export_row_subtitle_without_files">Un seul fichier avec tous les éléments, groupes et versions précédentes, protégé par votre mot de passe principal</string>
     <string name="backup_import_row">Importer une sauvegarde</string>
     <string name="backup_import_row_subtitle">Ajouter les éléments d\'un fichier de sauvegarde à ce coffre-fort</string>
     <string name="backup_phone_section">Ce téléphone</string>

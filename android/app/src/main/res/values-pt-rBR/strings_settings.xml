@@ -151,6 +151,7 @@
     <string name="backup_section">Backup</string>
     <string name="backup_export_row">Exportar um backup criptografado</string>
     <string name="backup_export_row_subtitle">Um arquivo com todos os itens, grupos, arquivos e versões anteriores, protegido com sua senha mestra</string>
+    <string name="backup_export_row_subtitle_without_files">Um arquivo com todos os itens, grupos e versões anteriores, protegido com sua senha mestra</string>
     <string name="backup_import_row">Importar um backup</string>
     <string name="backup_import_row_subtitle">Adicione os itens de um arquivo de backup a este cofre</string>
     <string name="backup_phone_section">Este celular</string>

@@ -14,7 +14,7 @@ Les appareils communiquent via TLS 1.3 avec un échange de clés ML-KEM-1024 et 
 • Codes de double authentification avec compte à rebours en temps réel
 
 <b>Tout au même endroit</b>
-Identifiants, notes sécurisées, cartes, clés SSH et fichiers, avec des icônes nettes récupérées sur les sites eux-mêmes. Les étiquettes comme 2FA, Clé d'accès et Wi-Fi s'ajoutent toutes seules, et un filtre rapide retrouve n'importe quoi en quelques touches. Une vignette dans les Réglages rapides et un widget sur l'écran d'accueil cherchent dans le coffre-fort sans ouvrir l'app.
+Identifiants, notes sécurisées et cartes, avec des icônes nettes récupérées sur les sites eux-mêmes. Les étiquettes comme 2FA, Clé d'accès et Wi-Fi s'ajoutent toutes seules, et un filtre rapide retrouve n'importe quoi en quelques touches. Une vignette dans les Réglages rapides et un widget sur l'écran d'accueil cherchent dans le coffre-fort sans ouvrir l'app.
 
 <b>Rien ne se perd</b>
 Les modifications faites en même temps sur différents appareils sont fusionnées champ par champ, les anciennes versions restent dans l'historique de chaque élément, les éléments supprimés attendent 30 jours dans la corbeille, et une sauvegarde chiffrée restaure tout sur un nouveau téléphone.
@@ -23,4 +23,4 @@ Les modifications faites en même temps sur différents appareils sont fusionné
 Ni publicité, ni statistiques, ni pistage. Déverrouillage par empreinte, verrouillage automatique, captures d'écran bloquées et aperçu flouté dans les apps récentes.
 
 <b>Sur votre ordinateur</b>
-Tessera fonctionne aussi sous Linux, avec une ligne de commande, une interface en terminal, un ssh-agent et une surcouche de bureau pour KDE Plasma. Le code est open source : github.com/andrew528i/tessera
+Tessera fonctionne aussi sous Linux, avec une ligne de commande, une interface en terminal et une surcouche de bureau pour KDE Plasma. Le code est open source : github.com/andrew528i/tessera

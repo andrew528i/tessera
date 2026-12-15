@@ -1,6 +1,7 @@
 mod backend;
 mod client;
 mod controller;
+mod features;
 mod generator;
 mod icons;
 mod native;

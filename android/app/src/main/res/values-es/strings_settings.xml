@@ -151,6 +151,7 @@
     <string name="backup_section">Copia de seguridad</string>
     <string name="backup_export_row">Exportar una copia de seguridad cifrada</string>
     <string name="backup_export_row_subtitle">Un solo archivo con todos los elementos, grupos, archivos y versiones anteriores, protegido con tu contraseña maestra</string>
+    <string name="backup_export_row_subtitle_without_files">Un solo archivo con todos los elementos, grupos y versiones anteriores, protegido con tu contraseña maestra</string>
     <string name="backup_import_row">Importar una copia de seguridad</string>
     <string name="backup_import_row_subtitle">Añade los elementos de un archivo de copia de seguridad a esta bóveda</string>
     <string name="backup_phone_section">Este teléfono</string>

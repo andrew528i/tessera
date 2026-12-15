@@ -153,6 +153,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "files and SSH keys are hidden for now"]
     fn lists_and_signs_with_stored_keys_and_fails_for_unknown_ones() {
         let pem = pem();
         let keys = || vec![identity(&pem, None, "GitHub").expect("a key")];
@@ -182,6 +183,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "files and SSH keys are hidden for now"]
     fn encrypted_keys_need_their_passphrase() {
         let plain = PrivateKey::from_openssh(pem()).expect("a key");
         let encrypted = plain.encrypt(&mut ssh_key::getrandom::SysRng, "hunter2").expect("an encrypted key");

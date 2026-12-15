@@ -4,17 +4,19 @@ import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.Tags
+import dev.panzer.tessera.data.visible
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import uniffi.tessera.Entry
+import uniffi.tessera.GroupInfo
 import uniffi.tessera.Kind
 import uniffi.tessera.Tag
 
 class SearchTest {
-    private fun entry(id: String, title: String, username: String? = null, url: String? = null, group: String? = null, tags: List<Tag> = emptyList()) = Entry(
+    private fun entry(id: String, title: String, username: String? = null, url: String? = null, group: String? = null, tags: List<Tag> = emptyList(), kind: Kind = Kind.LOGIN) = Entry(
         id = id,
-        kind = Kind.LOGIN,
+        kind = kind,
         title = title,
         username = username,
         urls = listOfNotNull(url),
@@ -138,6 +140,19 @@ class SearchTest {
         assertEquals(listOf("Visa"), Search.filter(tagged, "карт", GroupFilter.All, label = { russian[it] }).map { it.title })
         assertEquals("the English name keeps working", listOf("Visa"), Search.filter(tagged, "card", GroupFilter.All, label = { russian[it] }).map { it.title })
         assertEquals(emptyList<String>(), Search.filter(tagged, "карт", GroupFilter.All).map { it.title })
+    }
+
+    @Test
+    fun hiddenFeaturesLeaveNoTraceInTheListTagsOrGroupCounts() {
+        val vault = entries + listOf(
+            entry("5", "Server", group = "Work", tags = listOf(Tag.SSH), kind = Kind.SSH),
+            entry("6", "Scans", group = "Work", tags = listOf(Tag.NOTE, Tag.FILES), kind = Kind.NOTE),
+        )
+        val shown = visible(vault)
+        assertEquals(Features.SSH_KEYS, shown.any { it.title == "Server" })
+        assertEquals(listOfNotNull(Tag.NOTE, Tag.FILES.takeIf { Features.FILES }), shown.single { it.title == "Scans" }.tags)
+        val counted = visible(listOf(GroupInfo("Work", "Work", 3u)), vault).single().count
+        assertEquals("the group counts what is listed", shown.count { it.groupId == "Work" }.toUInt(), counted)
     }
 
     @Test

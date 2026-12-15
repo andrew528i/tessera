@@ -160,6 +160,7 @@
     <string name="backup_section">Резервная копия</string>
     <string name="backup_export_row">Экспортировать зашифрованную копию</string>
     <string name="backup_export_row_subtitle">Один файл со всеми записями, группами, файлами и предыдущими версиями, защищённый мастер-паролем</string>
+    <string name="backup_export_row_subtitle_without_files">Один файл со всеми записями, группами и предыдущими версиями, защищённый мастер-паролем</string>
     <string name="backup_import_row">Импортировать резервную копию</string>
     <string name="backup_import_row_subtitle">Добавить записи из файла резервной копии в это хранилище</string>
     <string name="backup_phone_section">Этот телефон</string>

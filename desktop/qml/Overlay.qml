@@ -48,6 +48,7 @@ ApplicationWindow {
     property bool loading: false
     property bool unlockVisible: false
     property bool showMasterPassword: false
+    property bool sshKeys: false
     property bool helpVisible: false
     property bool helpPinned: false
     property string pendingTotpImport: ""
@@ -160,7 +161,7 @@ ApplicationWindow {
                 { "keys": "Ctrl+G", "label": "Generate", "action": "generate" },
                 { "keys": "Ctrl+Alt+G", "label": "Generator settings", "action": "generator" }
             ] : []).concat(entryForm.creating ? [
-                { "keys": "Alt+1…4", "label": "Entry type", "action": "" }
+                { "keys": "Alt+1…" + entryForm.kinds.length, "label": "Entry type", "action": "" }
             ] : []).concat([
                 { "keys": "Ctrl+W", "label": "Discard", "action": "cancel" },
                 { "keys": "Esc", "label": "Keep draft", "action": "keep-draft" },
@@ -1199,6 +1200,7 @@ ApplicationWindow {
                 objectName: "entryForm"
                 visible: window.view === "editor" && !window.unlockVisible
                 busy: window.loading
+                sshKeys: window.sshKeys
                 groups: window.groupChoices
                 Layout.fillWidth: true
                 onEdited: window.validateEditor()

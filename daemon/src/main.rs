@@ -1,4 +1,5 @@
 mod agent;
+mod features;
 mod local;
 mod legacy;
 mod nearby;
@@ -30,7 +31,7 @@ struct Args {
     state: PathBuf,
     #[arg(long, default_value = tessera_api::DEFAULT_SOCKET)]
     socket: PathBuf,
-    #[arg(long, help = "Also serve an ssh-agent with the vault's SSH keys on this socket while a session is unlocked")]
+    #[arg(long, hide = !features::SSH_AGENT, help = "Also serve an ssh-agent with the vault's SSH keys on this socket while a session is unlocked")]
     agent: Option<PathBuf>,
     #[arg(long, help = "The only user, by name or id, allowed to talk to the daemon")]
     owner: String,
@@ -48,6 +49,10 @@ struct Args {
 
 fn main() -> ExitCode {
     let args = Args::parse();
+    if args.agent.is_some() && !features::SSH_AGENT {
+        eprintln!("tesserad: the ssh-agent is not available in this version of Tessera");
+        return ExitCode::FAILURE;
+    }
     harden();
     let sockets: Vec<PathBuf> = std::iter::once(args.socket.clone()).chain(args.agent.clone()).collect();
     let result = run(args);

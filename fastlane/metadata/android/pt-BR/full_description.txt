@@ -14,7 +14,7 @@ Os dispositivos se comunicam por TLS 1.3 com troca de chaves ML-KEM-1024 e ident
 • Códigos de dois fatores com contagem regressiva ao vivo
 
 <b>Tudo em um só lugar</b>
-Logins, notas seguras, cartões, chaves SSH e arquivos, com ícones nítidos baixados dos próprios sites. Tags como 2FA, Chave de acesso e Wi-Fi são adicionadas sozinhas, e um filtro rápido encontra qualquer coisa em poucos toques. Um bloco nas Configurações rápidas e um widget na tela inicial pesquisam no cofre sem abrir o app.
+Logins, notas seguras e cartões, com ícones nítidos baixados dos próprios sites. Tags como 2FA, Chave de acesso e Wi-Fi são adicionadas sozinhas, e um filtro rápido encontra qualquer coisa em poucos toques. Um bloco nas Configurações rápidas e um widget na tela inicial pesquisam no cofre sem abrir o app.
 
 <b>Nada se perde</b>
 Edições feitas em dispositivos diferentes ao mesmo tempo são mescladas campo a campo, versões antigas ficam no histórico de cada item, itens excluídos esperam 30 dias na lixeira, e um backup criptografado traz tudo de volta em um celular novo.
@@ -23,4 +23,4 @@ Edições feitas em dispositivos diferentes ao mesmo tempo são mescladas campo 
 Sem anúncios, sem análises, sem rastreamento. Desbloqueio por digital, bloqueio automático, capturas de tela bloqueadas e prévia desfocada nos apps recentes.
 
 <b>No seu computador</b>
-Tessera também roda no Linux, com linha de comando, interface de terminal, ssh-agent e um overlay de desktop para o KDE Plasma. É código aberto: github.com/andrew528i/tessera
+Tessera também roda no Linux, com linha de comando, interface de terminal e um overlay de desktop para o KDE Plasma. É código aberto: github.com/andrew528i/tessera

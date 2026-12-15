@@ -1,6 +1,7 @@
 package dev.panzer.tessera.data
 
 import android.content.Context
+import dev.panzer.tessera.Features
 import dev.panzer.tessera.ui.USERNAME
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -33,6 +34,7 @@ import uniffi.tessera.Kind
 import uniffi.tessera.PeerInfo
 import uniffi.tessera.Style
 import uniffi.tessera.SyncResult
+import uniffi.tessera.Tag
 import uniffi.tessera.Target
 import uniffi.tessera.Tessera
 import uniffi.tessera.TesseraException
@@ -48,6 +50,20 @@ private operator fun SyncResult.plus(other: SyncResult) = SyncResult(
     reached = reached + other.reached,
     failures = failures + other.failures,
 )
+
+internal fun visible(entries: List<Entry>): List<Entry> =
+    entries.filter(::visible).map { entry -> entry.copy(tags = entry.tags.filter(::visible)) }
+
+internal fun visible(groups: List<GroupInfo>, entries: List<Entry>): List<GroupInfo> =
+    groups.map { group -> group.copy(count = group.count - entries.count { it.groupId == group.id && !visible(it) }.toUInt()) }
+
+private fun visible(entry: Entry): Boolean = Features.SSH_KEYS || entry.kind != Kind.SSH
+
+private fun visible(tag: Tag): Boolean = when (tag) {
+    Tag.SSH -> Features.SSH_KEYS
+    Tag.FILES -> Features.FILES
+    else -> true
+}
 
 data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null)
 
@@ -202,9 +218,10 @@ class Vault(private val context: Context, private val settings: Settings, privat
 
     suspend fun reload() {
         val (entries, groups) = call { it.entries() to it.groups() }
-        _entries.value = entries
-        _groups.value = groups
-        withContext(Dispatchers.IO) { runCatching { index.save(entries) } }
+        val shown = visible(entries)
+        _entries.value = shown
+        _groups.value = visible(groups, entries)
+        withContext(Dispatchers.IO) { runCatching { index.save(shown) } }
         refreshGenerated()
     }
 
@@ -240,7 +257,11 @@ class Vault(private val context: Context, private val settings: Settings, privat
         refreshGenerated()
     }
 
-    suspend fun item(id: String): ItemDetails = call { it.item(id) }
+    suspend fun item(id: String): ItemDetails {
+        val item = call { it.item(id) }
+        val entry = visible(listOf(item.entry)).singleOrNull() ?: throw TesseraException.NotFound()
+        return item.copy(entry = entry)
+    }
 
     fun markUsed(id: String) {
         if (stage.value != Stage.Unlocked) return
@@ -256,7 +277,7 @@ class Vault(private val context: Context, private val settings: Settings, privat
 
     suspend fun history(id: String): List<Version> = call { it.history(id) }
 
-    suspend fun trashed(): List<Entry> = call { it.trashed() }
+    suspend fun trashed(): List<Entry> = visible(call { it.trashed() })
 
     suspend fun generate(style: Style, length: Int): String = call { it.generate(style, length.toUInt()) }
 

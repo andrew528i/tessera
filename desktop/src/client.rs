@@ -16,7 +16,7 @@ use tessera_api::{
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
-use crate::totp;
+use crate::{features, totp};
 
 const UNLOCK_TIMEOUT: Duration = Duration::from_secs(300);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
@@ -249,7 +249,11 @@ impl Client {
             let line = name.map_or_else(|| rp.clone(), |name| format!("{rp}  ·  {name}"));
             fields.push(json!({ "name": "passkey", "label": "Passkey", "value": line, "secret": false, "multiline": false }));
         }
-        let attachments = item.attachments.iter().map(|attachment| json!({ "name": attachment.name, "size": size_text(attachment.size) })).collect();
+        let attachments = if features::FILES {
+            item.attachments.iter().map(|attachment| json!({ "name": attachment.name, "size": size_text(attachment.size) })).collect()
+        } else {
+            Vec::new()
+        };
         Ok((fields, attachments))
     }
 
@@ -282,7 +286,7 @@ impl Client {
             "" | "login" => Kind::Login,
             "note" => Kind::Note,
             "card" => Kind::Card,
-            "ssh" => Kind::Ssh,
+            "ssh" if features::SSH_KEYS => Kind::Ssh,
             _ => return Err(Failure::from("Unknown entry type")),
         };
         let original = text("originalPath");
@@ -597,7 +601,8 @@ pub fn size_text(size: u64) -> String {
 
 fn summary(entry: &Entry, now: f64) -> Value {
     let last = entry.used.unwrap_or(0).max(entry.modified) as f64 / 1000.0;
-    let tags: Vec<String> = entry.tags.iter().filter_map(|tag| serde_json::to_value(tag).ok()?.as_str().map(str::to_owned)).collect();
+    let tags: Vec<String> =
+        entry.tags.iter().filter(|tag| shown_tag(**tag)).filter_map(|tag| serde_json::to_value(tag).ok()?.as_str().map(str::to_owned)).collect();
     json!({
         "path": entry.id.to_string(),
         "kind": serde_json::to_value(entry.kind).unwrap_or_default(),
@@ -623,7 +628,19 @@ fn snapshot(item: &ItemView, values: &BTreeMap<String, String>) -> String {
 }
 
 fn editable_kind(kind: Kind) -> bool {
-    matches!(kind, Kind::Login | Kind::Note | Kind::Card | Kind::Ssh)
+    match kind {
+        Kind::Login | Kind::Note | Kind::Card => true,
+        Kind::Ssh => features::SSH_KEYS,
+        _ => false,
+    }
+}
+
+fn shown_tag(tag: Tag) -> bool {
+    match tag {
+        Tag::Ssh => features::SSH_KEYS,
+        Tag::Files => features::FILES,
+        _ => true,
+    }
 }
 
 fn form_fields(kind: Kind) -> impl Iterator<Item = &'static str> {
@@ -913,7 +930,7 @@ mod tests {
     }
 
     #[test]
-    fn notes_cards_and_ssh_keys_round_trip_with_websites_custom_fields_and_files() {
+    fn notes_and_cards_round_trip_with_websites_and_custom_fields() {
         let vault = Vault::new();
         let note = vault.save("Wi-Fi", "note", "", "", "", json!({ "notes": "ASUS\ncorrect horse", "totp": TOTP })).unwrap();
         let card = vault
@@ -929,36 +946,16 @@ mod tests {
                 }),
             )
             .unwrap();
-        let key = vault
-            .save(
-                "Deploy",
-                "ssh",
-                "",
-                "",
-                "",
-                json!({ "ssh.public": "ssh-ed25519 AAAA deploy", "ssh.private": "-----BEGIN KEY-----\nabc\n-----END KEY-----", "ssh.passphrase": "pass" }),
-            )
-            .unwrap();
-        vault.daemon.unlocked(&[
-            json!({ "op": "update", "id": card, "fields": [{ "name": "custom.Bank phone", "value": "+1 555" }] }),
-            json!({ "op": "attach", "id": card, "name": "card.png", "data": "aGVsbG8=" }),
-        ]);
+        vault.daemon.unlocked(&[json!({ "op": "update", "id": card, "fields": [{ "name": "custom.Bank phone", "value": "+1 555" }] })]);
         let entries = vault.entries();
         let kinds: Vec<(Value, Value, Value)> =
             entries.iter().map(|entry| (entry["title"].clone(), entry["kind"].clone(), entry["hasTotp"].clone())).collect();
-        assert_eq!(
-            kinds,
-            [
-                (json!("Deploy"), json!("ssh"), json!(false)),
-                (json!("Visa"), json!("card"), json!(false)),
-                (json!("Wi-Fi"), json!("note"), json!(true))
-            ]
-        );
-        assert_eq!(entries[1]["url"], "https://bank.example.com");
-        assert_eq!(entries[1]["ending"], "•••• •••• •••• 1111");
-        assert_eq!(entries[0]["ending"], "");
+        assert_eq!(kinds, [(json!("Visa"), json!("card"), json!(false)), (json!("Wi-Fi"), json!("note"), json!(true))]);
+        assert_eq!(entries[0]["url"], "https://bank.example.com");
+        assert_eq!(entries[0]["ending"], "•••• •••• •••• 1111");
+        assert_eq!(entries[1]["ending"], "");
 
-        let (fields, attachments) = vault.client.details(&card).unwrap();
+        let fields = vault.client.details(&card).unwrap().0;
         let shown: Vec<(Value, Value, Value)> =
             fields.iter().map(|field| (field["name"].clone(), field["label"].clone(), field["secret"].clone())).collect();
         assert_eq!(
@@ -978,15 +975,11 @@ mod tests {
         assert_eq!(fields[1]["masked"], "•••• •••• •••• 1111");
         assert_eq!(fields[3]["masked"], "•••");
         assert_eq!(fields[4]["masked"], "••••");
-        assert_eq!(attachments, [json!({ "name": "card.png", "size": "5 B" })]);
         let note_fields = vault.client.details(&note).unwrap().0;
         assert_eq!(
             note_fields.iter().map(|field| (field["name"].clone(), field["multiline"].clone())).collect::<Vec<_>>(),
             [(json!("notes"), json!(true))]
         );
-        let key_fields = vault.client.details(&key).unwrap().0;
-        assert_eq!(titles(&key_fields, "name"), ["ssh.public", "ssh.private", "ssh.passphrase"]);
-        assert!(key_fields[1]["multiline"] == true && key_fields[1]["secret"] == true);
 
         let editable = vault.client.editable(&card).unwrap();
         let expected: BTreeMap<String, String> = [
@@ -1020,6 +1013,21 @@ mod tests {
         assert_eq!(values["custom.Bank phone"], "+1 555");
         assert_eq!(vault.client.editable(&note).unwrap().values["notes"], "ASUS\ncorrect horse");
         assert!(vault.client.editable(&note).unwrap().values["totp"].starts_with("otpauth://totp/"));
+    }
+
+    #[test]
+    fn ssh_keys_and_files_show_only_while_their_feature_is_on() {
+        let vault = Vault::new();
+        let mail = vault.add("Mail", "", "", "", "");
+        let key = vault.daemon.unlocked(&[json!({ "op": "create", "kind": "ssh", "fields": [{ "name": "title", "value": "Deploy" }] })]);
+        assert!(key["ok"]["id"].is_string());
+        vault.daemon.unlocked(&[json!({ "op": "attach", "id": mail, "name": "mail.png", "data": "aGVsbG8=" })]);
+        let entries = vault.entries();
+        assert_eq!(titles(&entries, "title").contains(&json!("Deploy")), features::SSH_KEYS);
+        let mail_tags = &entries.iter().find(|entry| entry["title"] == "Mail").unwrap()["tags"];
+        assert_eq!(mail_tags == "files", features::FILES);
+        assert_eq!(vault.client.details(&mail).unwrap().1.is_empty(), !features::FILES);
+        assert_eq!(vault.save("Key", "ssh", "", "", "", json!({})).is_ok(), features::SSH_KEYS);
     }
 
     #[test]

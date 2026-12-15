@@ -8,7 +8,6 @@
 let
   cfg = config.services.tessera;
   package = pkgs.callPackage ./package.nix { };
-  agentSocket = "/run/tessera/ssh-agent.sock";
   arguments = [
     "--state"
     "/var/lib/tessera"
@@ -18,10 +17,6 @@ let
     cfg.owner
     "--name"
     cfg.name
-  ]
-  ++ lib.optionals cfg.sshAgent [
-    "--agent"
-    agentSocket
   ]
   ++ lib.optionals cfg.listen.enable [
     "--listen"
@@ -37,13 +32,20 @@ let
   ];
 in
 {
+  imports = [
+    (lib.mkRemovedOptionModule [
+      "services"
+      "tessera"
+      "sshAgent"
+    ] "The ssh-agent of Tessera is disabled for now.")
+  ];
+
   options.services.tessera = {
     enable = lib.mkEnableOption "the Tessera password manager daemon";
     owner = lib.mkOption {
       type = lib.types.str;
       description = "The only user allowed to talk to the daemon through its socket.";
     };
-    sshAgent = lib.mkEnableOption "an ssh-agent offering the vault's SSH keys while a session is unlocked, set as SSH_AUTH_SOCK";
     name = lib.mkOption {
       type = lib.types.str;
       default = config.networking.hostName;
@@ -79,7 +81,6 @@ in
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [ cfg.package ];
-    environment.sessionVariables = lib.mkIf cfg.sshAgent { SSH_AUTH_SOCK = agentSocket; };
 
     users.users.tessera = {
       isSystemUser = true;

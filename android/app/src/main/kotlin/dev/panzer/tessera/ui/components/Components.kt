@@ -24,8 +24,12 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -38,11 +42,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,8 +78,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -243,6 +248,10 @@ fun TesseraTextField(
     val app = TesseraApplication.of(LocalContext.current)
     var revealed by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
+    val state = rememberTextFieldState(value)
+    val latest = rememberUpdatedState(onValueChange)
+    LaunchedEffect(value) { if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value) }
+    LaunchedEffect(state) { snapshotFlow { state.text.toString() }.collect { app.touched(); latest.value(it) } }
     Column(modifier = modifier.fillMaxWidth()) {
         if (label.isNotEmpty()) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
@@ -257,11 +266,7 @@ fun TesseraTextField(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicTextField(
-                value = value,
-                onValueChange = {
-                    app.touched()
-                    onValueChange(it)
-                },
+                state = state,
                 modifier = Modifier
                     .weight(1f)
                     .padding(vertical = 15.dp)
@@ -269,15 +274,13 @@ fun TesseraTextField(
                     .let { if (label.isNotEmpty()) it.semantics { contentDescription = label } else it }
                     .onFocusChanged { focused = it.isFocused }
                     .testTag(tag),
-                singleLine = singleLine,
-                minLines = if (singleLine) 1 else 3,
                 textStyle = TextStyle(
                     color = Palette.text,
                     fontSize = 17.sp,
                     fontFamily = if (monospace || (secret && revealed)) Mono else null,
                 ),
                 cursorBrush = SolidColor(Palette.accent),
-                visualTransformation = if (secret && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
+                outputTransformation = if (secret && !revealed) OutputTransformation { replace(0, length, "•".repeat(length)) } else null,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = when {
                         secret && (keyboardType == KeyboardType.Number || keyboardType == KeyboardType.NumberPassword) -> KeyboardType.NumberPassword
@@ -288,7 +291,8 @@ fun TesseraTextField(
                     autoCorrectEnabled = !secret && keyboardType == KeyboardType.Text && capitalize,
                     capitalization = if (capitalize) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
                 ),
-                keyboardActions = KeyboardActions(onDone = { onDone() }, onGo = { onDone() }, onSearch = { onDone() }),
+                onKeyboardAction = KeyboardActionHandler { onDone() },
+                lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(minHeightInLines = 3),
             )
             if (secret) {
                 IconButton(onClick = { revealed = !revealed }) {

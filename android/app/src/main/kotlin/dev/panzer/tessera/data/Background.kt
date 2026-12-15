@@ -103,13 +103,11 @@ class Background(private val context: Context, private val settings: Settings, p
         val now = System.currentTimeMillis()
         if (!pushAvailable || now - current.pushTried < PUSH_RETRY_MILLIS) return null
         settings.setPushTried(now)
-        val token = withTimeoutOrNull(PUSH_WAIT_MILLIS) {
-            runCatching { FirebaseMessaging.getInstance().token.await() }
+        withTimeoutOrNull(PUSH_WAIT_MILLIS) {
+            runCatching { FirebaseMessaging.getInstance().register().await() }
                 .onFailure { Diagnostics.log("background", "no push token: ${it.message}") }
-                .getOrNull()
         }
-        token?.let { settings.setPushToken(it) }
-        return token
+        return settings.values.first().pushToken.ifEmpty { null }
     }
 
     private companion object {

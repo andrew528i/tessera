@@ -107,6 +107,7 @@ class TesseraAutofillService : AutofillService() {
     private fun trusted(form: Form): Form =
         if (form.target.domain != null && !Browsers.isBrowser(this, form.target.packageName)) form.copy(target = form.target.copy(viaApp = true)) else form
 
+    @Suppress("DEPRECATION")
     private fun forgetUsedCodes() {
         val history = runCatching { fillEventHistory }.getOrNull()
         val chosen = history?.events.orEmpty()
@@ -448,6 +449,7 @@ class Suggestions(private val context: Context, private val specs: List<InlinePr
     fun next(title: String, subtitle: String, dimmed: Boolean = false): Presentations = build(title, subtitle, pinned = false, dimmed = dimmed)
 
     @SuppressLint("RestrictedApi")
+    @Suppress("DEPRECATION")
     private fun build(title: String, subtitle: String, pinned: Boolean, dimmed: Boolean): Presentations {
         val menu = RemoteViews(context.packageName, R.layout.autofill_item).apply {
             setTextViewText(R.id.title, title)

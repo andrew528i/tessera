@@ -36,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -741,7 +742,6 @@ fun GeneratorScreen(onBack: () -> Unit) {
     val settings by app.settings.values.collectAsStateWithLifecycle(null)
     val scope = rememberCoroutineScope()
     val (style, length) = settings?.generator() ?: return
-    var dragged by remember(style, length) { mutableFloatStateOf(length.toFloat()) }
     var sample by remember { mutableStateOf("") }
     LaunchedEffect(style, length) { sample = runCatching { app.vault.generate(style, length) }.getOrDefault("") }
     fun choose(option: Style, size: Int) {
@@ -789,17 +789,18 @@ fun GeneratorScreen(onBack: () -> Unit) {
             }
             if (style != Style.STRONG) {
                 val range = generatorLengths(style)
-                Column {
-                    Text(pluralStringResource(generatorUnit(style), dragged.roundToInt(), dragged.roundToInt()), color = Palette.muted, style = MaterialTheme.typography.labelLarge)
-                    Slider(
-                        value = dragged,
-                        onValueChange = { dragged = it },
-                        onValueChangeFinished = { choose(style, dragged.roundToInt()) },
-                        valueRange = range.first.toFloat()..range.last.toFloat(),
-                        steps = range.last - range.first - 1,
-                        colors = SliderDefaults.colors(thumbColor = Palette.accent, activeTrackColor = Palette.accent, inactiveTrackColor = Palette.outline),
-                        modifier = Modifier.testTag("generatorLength"),
-                    )
+                key(style, length) {
+                    val state = rememberSliderState(length.toFloat(), range.last - range.first - 1, range.first.toFloat()..range.last.toFloat())
+                    Column {
+                        Text(pluralStringResource(generatorUnit(style), state.value.roundToInt(), state.value.roundToInt()), color = Palette.muted, style = MaterialTheme.typography.labelLarge)
+                        Slider(
+                            state = state,
+                            onValueChange = { state.value = it },
+                            onValueChangeFinished = { choose(style, state.value.roundToInt()) },
+                            colors = SliderDefaults.colors(thumbColor = Palette.accent, activeTrackColor = Palette.accent, inactiveTrackColor = Palette.outline),
+                            modifier = Modifier.testTag("generatorLength"),
+                        )
+                    }
                 }
             }
         }

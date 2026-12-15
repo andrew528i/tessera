@@ -238,7 +238,7 @@ private suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSet
     val app = TesseraApplication.of(activity)
     val biometric = app.biometric
     if (settings?.biometric != true || !biometric.available || biometric.enrolled) return
-    runCatching {
+    val _ = runCatching {
         val outcome = biometric.authenticate(activity, biometric.encrypter(), activity.getString(R.string.unlock_keep_fingerprint))
         if (outcome is Biometric.Outcome.Passed) biometric.store(outcome.cipher, app.vault.keySecret())
     }

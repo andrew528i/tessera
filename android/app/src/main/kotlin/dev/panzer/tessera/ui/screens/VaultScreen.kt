@@ -38,9 +38,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreditCard
@@ -48,7 +52,6 @@ import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -64,6 +67,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -284,7 +288,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                     Text(stringResource(R.string.vault_new), style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.padding(bottom = 12.dp))
                     listOfNotNull(
                         Kind.LOGIN to Icons.Rounded.Key,
-                        Kind.NOTE to Icons.Rounded.StickyNote2,
+                        Kind.NOTE to Icons.AutoMirrored.Rounded.StickyNote2,
                         Kind.CARD to Icons.Rounded.CreditCard,
                         (Kind.SSH to Icons.Rounded.Terminal).takeIf { Features.SSH_KEYS },
                     ).forEach { (kind, icon) ->
@@ -371,6 +375,10 @@ private fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (St
     val keyboard = WindowInsets.isImeVisible
     LaunchedEffect(keyboard) { if (!keyboard) focus.clearFocus() }
     val search = stringResource(R.string.vault_search)
+    val state = rememberTextFieldState(query)
+    val latest = rememberUpdatedState(onChange)
+    LaunchedEffect(query) { if (state.text.toString() != query) state.setTextAndPlaceCursorAtEnd(query) }
+    LaunchedEffect(state) { snapshotFlow { state.text.toString() }.collect { app.touched(); latest.value(it) } }
     Row(
         modifier = Modifier
             .padding(horizontal = 20.dp, vertical = 4.dp)
@@ -386,16 +394,12 @@ private fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (St
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) Text(search, color = Palette.faint, fontSize = 17.sp)
             BasicTextField(
-                value = query,
-                onValueChange = {
-                    app.touched()
-                    onChange(it)
-                },
-                singleLine = true,
+                state = state,
                 textStyle = TextStyle(color = Palette.text, fontSize = 17.sp),
                 cursorBrush = SolidColor(Palette.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                onKeyboardAction = KeyboardActionHandler { focus.clearFocus() },
+                lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth().onFocusChanged { onFocus(it.isFocused) }.semantics { contentDescription = search }.testTag("search"),
             )
         }

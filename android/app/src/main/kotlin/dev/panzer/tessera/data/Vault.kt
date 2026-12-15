@@ -150,7 +150,7 @@ class Vault(private val context: Context, private val settings: Settings, privat
             withTimeoutOrNull(RESET_SYNC_MILLIS) { runCatching { exchange() } }
         }
         pendingSync?.cancel()
-        runCatching { stopServing() }
+        val _ = runCatching { stopServing() }
         withContext(io) {
             core.wipe()
             core = Tessera(directory)
@@ -339,7 +339,7 @@ class Vault(private val context: Context, private val settings: Settings, privat
         pendingSync?.cancel()
         pendingSync = scope.launch {
             delay(delayMillis)
-            runCatching { syncNow() }
+            val _ = runCatching { syncNow() }
         }
     }
 

@@ -36,7 +36,7 @@ object Diagnostics {
         val text = if (error == null) message else "$message: ${Log.getStackTraceString(error)}"
         Log.i("Tessera", "$area: $text")
         val entry = line(area, text)
-        runCatching { writer.execute { append(entry) } }
+        val _ = runCatching { writer.execute { append(entry) } }
     }
 
     private fun line(area: String, message: String): String = synchronized(format) { "${format.format(Date())} [$area] $message\n" }
@@ -44,7 +44,7 @@ object Diagnostics {
     @Synchronized
     private fun append(entry: String) {
         val folder = directory ?: return
-        runCatching {
+        val _ = runCatching {
             val current = File(folder, CURRENT)
             if (current.length() + entry.length > LIMIT) current.renameTo(File(folder, PREVIOUS))
             current.appendText(entry)

@@ -33,7 +33,7 @@ object Touches {
         close()
         cancelled = true
         val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
-        pass(cancel)
+        val _ = pass(cancel)
         cancel.recycle()
         return true
     }

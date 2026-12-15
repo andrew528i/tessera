@@ -46,7 +46,7 @@ class Nearby(context: Context) {
 
     @Synchronized
     fun withdraw() {
-        announced?.let { listener -> runCatching { manager.unregisterService(listener) } }
+        announced?.let { listener -> val _ = runCatching { manager.unregisterService(listener) } }
         announced = null
     }
 
@@ -97,7 +97,7 @@ class Nearby(context: Context) {
         }
         manager.discoverServices(TYPE, NsdManager.PROTOCOL_DNS_SD, discovery)
         awaitClose {
-            runCatching { manager.stopServiceDiscovery(discovery) }
+            val _ = runCatching { manager.stopServiceDiscovery(discovery) }
             watched.values.forEach(Watch::stop)
             watched.clear()
         }
@@ -135,7 +135,7 @@ class Nearby(context: Context) {
                 override fun onServiceInfoCallbackUnregistered() = Unit
             }
             return runCatching { manager.registerServiceInfoCallback(info, { it.run() }, callback) }
-                .map { Watch { runCatching { manager.unregisterServiceInfoCallback(callback) } } }
+                .map { Watch { val _ = runCatching { manager.unregisterServiceInfoCallback(callback) } } }
                 .getOrNull()
         }
     }

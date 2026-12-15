@@ -71,7 +71,7 @@ class TesseraApplication : Application() {
                 lockWhenIdle()
                 if (vault.isPaired()) {
                     val host = Addresses.wifi(this@TesseraApplication)
-                    scope.launch { if (host != null) runCatching { vault.serve(host) } else runCatching { vault.stopServing() } }
+                    scope.launch { val _ = runCatching { if (host != null) vault.serve(host) else vault.stopServing() } }
                 }
             }
 
@@ -79,7 +79,7 @@ class TesseraApplication : Application() {
                 foreground = false
                 filters.hidden(clock())
                 lockWhenIdle()
-                scope.launch { runCatching { vault.stopServing() } }
+                scope.launch { val _ = runCatching { vault.stopServing() } }
             }
         })
         registerReceiver(

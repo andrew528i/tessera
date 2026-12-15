@@ -111,6 +111,7 @@
     <string name="settings_group_deleted">%1$s を削除しました。グループ内の項目は「一般」に移動しました。</string>
     <string name="settings_group_removed">%1$s を削除しました</string>
     <string name="settings_edit_group">グループを編集</string>
+    <string name="settings_move_group">グループを移動</string>
     <string name="settings_delete_group_button">グループを削除</string>
     <plurals name="settings_delete_group_moves">
         <item quantity="other">%1$d 件の項目は「一般」に移動します。</item>

@@ -129,6 +129,7 @@
     <string name="settings_group_deleted">Группа «%1$s» удалена. Её записи теперь в «Общих».</string>
     <string name="settings_group_removed">Группа «%1$s» удалена</string>
     <string name="settings_edit_group">Изменить группу</string>
+    <string name="settings_move_group">Переместить группу</string>
     <string name="settings_delete_group_button">Удалить группу</string>
     <plurals name="settings_delete_group_moves">
         <item quantity="one">Её %1$d запись перейдёт в «Общие».</item>

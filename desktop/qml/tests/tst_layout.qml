@@ -13,6 +13,10 @@ OverlayTestCase {
         root.startAdd()
         settle()
         verifyOuterGrid()
+        root.discardEditor()
+        root.showGenerated()
+        settle()
+        verifyOuterGrid()
         click(child("generatorSettingsButton"))
         settle()
         verifyOuterGrid()
@@ -60,7 +64,7 @@ OverlayTestCase {
     function test_top_edge_stays_anchored_during_resize_and_reopen() {
         const preferredY = root.preferredY
         compare(root.y, preferredY)
-        root.startAdd()
+        root.showGenerated()
         compare(root.y, preferredY)
         click(child("generatorSettingsButton"))
         compare(root.y, preferredY)

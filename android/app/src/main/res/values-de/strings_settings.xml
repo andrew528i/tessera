@@ -117,6 +117,7 @@
     <string name="settings_group_deleted">%1$s gelöscht. Die Einträge stehen jetzt unter Allgemein.</string>
     <string name="settings_group_removed">%1$s gelöscht</string>
     <string name="settings_edit_group">Gruppe bearbeiten</string>
+    <string name="settings_move_group">Gruppe verschieben</string>
     <string name="settings_delete_group_button">Gruppe löschen</string>
     <plurals name="settings_delete_group_moves">
         <item quantity="one">Ihr %1$d Eintrag kommt nach Allgemein.</item>

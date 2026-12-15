@@ -1,3 +1,4 @@
+import QtCore
 import QtQuick
 import dev.panzer.tessera.desktop
 
@@ -24,10 +25,10 @@ Overlay {
     onSaveEntryRequested: request => backend.saveEntry(JSON.stringify(request))
     onSmsCodeSelected: (code, action) => backend.selectSms(code, action)
     onGeneratedRequested: backend.loadGenerated()
-    onFreshPasswordRequested: backend.freshPassword()
+    onFreshPasswordRequested: (style, length) => backend.freshPassword(style, length)
     onGeneratedUseRequested: (id, password, place, action) => backend.useGenerated(id, password, place, action)
     onGeneratedForgetRequested: id => backend.forgetGenerated(id)
-    onGenerateRequested: (length, lower, upper, digits, special, excludeSimilar) => backend.generatePassword(length, lower, upper, digits, special, excludeSimilar)
+    onGenerateRequested: (style, length) => backend.generatePassword(style, length)
     onPanelHeightChanged: backend.fitPanel(panelHeight)
     onWidthChanged: backend.fitPanel(panelHeight)
 
@@ -61,6 +62,13 @@ Overlay {
         onStatusAssigned: status => overlay.status = status
         onStatusErrorAssigned: error => overlay.statusError = error
         onUnlockVisibleAssigned: visible => overlay.unlockVisible = visible
+    }
+
+    Settings {
+        location: StandardPaths.writableLocation(StandardPaths.AppConfigLocation) + "/settings.ini"
+        category: "generator"
+        property alias style: overlay.generatorStyle
+        property alias length: overlay.generatorLength
     }
 
     Timer {

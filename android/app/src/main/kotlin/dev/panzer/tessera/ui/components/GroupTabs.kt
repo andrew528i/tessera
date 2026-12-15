@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -190,16 +191,18 @@ private fun GroupPill(text: String, selected: Boolean, tag: String, group: Group
         Pill(text, selected, onClick, tag = tag)
         return
     }
+    var pressed by remember { mutableStateOf(false) }
     val choices = listOfNotNull(
-        HoldChoice(text, stringResource(if (group == null) R.string.vault_new_entry else R.string.vault_new_entry_here), false, "groupMenu:new"),
-        group?.let { HoldChoice(text, stringResource(R.string.item_edit), false, "groupMenu:edit") },
+        HoldChoice("", stringResource(if (group == null) R.string.vault_new_entry else R.string.vault_new_entry_here), false, "groupMenu:new"),
+        group?.let { HoldChoice("", stringResource(R.string.item_edit), false, "groupMenu:edit") },
     )
     HoldMenu(
         actionLabel = stringResource(if (group == null) R.string.vault_new_entry else R.string.settings_edit_group),
         choices = { choices },
         onChoose = { index -> if (index == 0) actions.onNew(group?.id) else group?.let(actions.onEdit) },
+        onOpenChange = { pressed = it },
     ) { hold ->
-        Pill(text, selected, onClick, modifier = hold, tag = tag)
+        Pill(text, selected || pressed, onClick, modifier = hold, tag = tag)
     }
 }
 

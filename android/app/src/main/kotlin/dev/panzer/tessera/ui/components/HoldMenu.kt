@@ -73,6 +73,7 @@ fun HoldMenu(
     actionLabel: String,
     choices: suspend () -> List<HoldChoice>,
     onChoose: (Int) -> Unit,
+    onOpenChange: (Boolean) -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
     val view = LocalView.current
@@ -90,9 +91,13 @@ fun HoldMenu(
         tops.clear()
         menu = Rect.Zero
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        scope.launch { shown = choices().takeIf { it.isNotEmpty() } }
+        scope.launch {
+            shown = choices().takeIf { it.isNotEmpty() }
+            onOpenChange(shown != null)
+        }
     }
     fun close() {
+        if (shown != null) onOpenChange(false)
         shown = null
         hovered = null
     }
@@ -179,7 +184,7 @@ fun HoldMenu(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text(choice.label, style = MaterialTheme.typography.labelLarge, color = Palette.muted)
+                                if (choice.label.isNotEmpty()) Text(choice.label, style = MaterialTheme.typography.labelLarge, color = Palette.muted)
                                 Text(choice.shown, style = MaterialTheme.typography.titleMedium, color = Palette.text, fontFamily = if (choice.monospace) Mono else null, maxLines = 1)
                             }
                             choice.expiresAt?.let { expiresAt ->

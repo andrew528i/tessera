@@ -13,6 +13,7 @@ use crate::id::{ID_LEN, Id};
 use crate::item::{Attachment, Field, Item, Kind, field, is_known_field};
 use crate::keys::{Header, Keys};
 use crate::members::{Claim, Members, resign, sign_vault};
+use crate::order;
 use crate::protocol::{MAX_ATTACHMENT, Version};
 use crate::replica::{self, BlobRow, LIVE_BLOBS, Row};
 use crate::totp::Totp;
@@ -307,7 +308,8 @@ impl Vault {
 
     pub fn groups(&mut self) -> Result<Vec<Group>> {
         self.refresh()?;
-        let mut groups: Vec<Group> = live_groups(&self.cache)
+        let mut groups: Vec<Group> = ordered_groups(&self.cache)
+            .into_iter()
             .map(|group| Group { id: group.id, name: group.value(field::TITLE).unwrap_or_default().to_owned(), count: 0 })
             .collect();
         for item in self.cache.values() {
@@ -318,7 +320,6 @@ impl Vault {
                 group.count += 1;
             }
         }
-        groups.sort_by_cached_key(|group| (group.name.to_lowercase(), group.id));
         Ok(groups)
     }
 
@@ -467,6 +468,28 @@ impl Vault {
             let mut group = batch.group(id)?;
             group.set(field::TITLE, Some(name), false, batch.stamp);
             batch.save(group)
+        })
+    }
+
+    pub fn move_group(&mut self, id: Id, index: usize) -> Result<()> {
+        self.refresh()?;
+        let mut order: Vec<(Id, Option<String>)> =
+            ordered_groups(&self.cache).into_iter().map(|group| (group.id, position(group).map(str::to_owned))).collect();
+        let from = order.iter().position(|(group, _)| *group == id).ok_or(Error::NotFound)?;
+        let index = index.min(order.len() - 1);
+        if from == index {
+            return Ok(());
+        }
+        let moved = order.remove(from);
+        order.insert(index, moved);
+        let placed = placed(&order, index);
+        self.write(|batch| {
+            for (group, key) in placed {
+                let mut item = batch.group(group)?;
+                item.set(field::POSITION, Some(key), false, batch.stamp);
+                batch.save(item)?;
+            }
+            Ok(())
         })
     }
 
@@ -1023,6 +1046,45 @@ pub(crate) fn live_groups(items: &BTreeMap<Id, Item>) -> impl Iterator<Item = &I
         .filter(|item| item.kind == Kind::Group && !item.is_purged() && item.trashed_at().is_none())
 }
 
+fn ordered_groups(items: &BTreeMap<Id, Item>) -> Vec<&Item> {
+    let mut groups: Vec<&Item> = live_groups(items).collect();
+    groups.sort_by_cached_key(|group| {
+        let position = position(group);
+        (position.is_none(), position.map(str::to_owned), group.value(field::TITLE).unwrap_or_default().to_lowercase(), group.id)
+    });
+    groups
+}
+
+fn position(group: &Item) -> Option<&str> {
+    group.value(field::POSITION).filter(|key| order::is_position(key))
+}
+
+fn placed(order: &[(Id, Option<String>)], moved: usize) -> Vec<(Id, String)> {
+    let mut placed = Vec::new();
+    let mut last: Option<String> = None;
+    for (index, (id, key)) in order.iter().enumerate() {
+        let above = |key: &String| last.as_ref().is_none_or(|last| key > last);
+        let kept = index != moved && key.as_ref().is_some_and(above);
+        if index > moved && (kept || key.is_none()) {
+            break;
+        }
+        if kept {
+            last.clone_from(key);
+            continue;
+        }
+        let upper = order
+            .iter()
+            .enumerate()
+            .skip(index + 1)
+            .filter(|(later, _)| *later != moved)
+            .find_map(|(_, (_, key))| key.as_ref().filter(|key| above(key)));
+        let key = order::between(last.as_deref(), upper.map(String::as_str));
+        placed.push((*id, key.clone()));
+        last = Some(key);
+    }
+    placed
+}
+
 type Identity = (Kind, String, String);
 
 fn identity(item: &Item) -> Identity {
@@ -1105,6 +1167,58 @@ mod tests {
         let mut stale = rival;
         stale.invalidate();
         assert!(matches!(stale.items().map(drop), Err(Error::Rekeyed)));
+    }
+
+    #[test]
+    fn groups_keep_the_order_they_are_moved_into() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let mut vault = Vault::create(&path, b"password", test_kdf()).unwrap();
+        for name in ["delta", "Bravo", "alpha", "Charlie"] {
+            vault.create_group(name).unwrap();
+        }
+        let names = |vault: &mut Vault| vault.groups().unwrap().into_iter().map(|group| group.name).collect::<Vec<_>>();
+        let id = |vault: &mut Vault, name: &str| vault.groups().unwrap().into_iter().find(|group| group.name == name).unwrap().id;
+        let positioned = |vault: &mut Vault| live_groups(&vault.cache).filter(|group| position(group).is_some()).count();
+        assert_eq!(names(&mut vault), ["alpha", "Bravo", "Charlie", "delta"], "without positions groups sort by name");
+
+        let delta = id(&mut vault, "delta");
+        vault.move_group(delta, 0).unwrap();
+        assert_eq!(names(&mut vault), ["delta", "alpha", "Bravo", "Charlie"]);
+        assert_eq!(positioned(&mut vault), 1, "a move to the top writes only the moved group");
+
+        let alpha = id(&mut vault, "alpha");
+        vault.move_group(alpha, 2).unwrap();
+        assert_eq!(names(&mut vault), ["delta", "Bravo", "alpha", "Charlie"]);
+        assert_eq!(positioned(&mut vault), 3, "groups above the new place get a position too");
+
+        let charlie = id(&mut vault, "Charlie");
+        vault.move_group(charlie, 1).unwrap();
+        vault.move_group(delta, 99).unwrap();
+        assert_eq!(names(&mut vault), ["Charlie", "Bravo", "alpha", "delta"]);
+        vault.create_group("Echo").unwrap();
+        vault.create_group("Aardvark").unwrap();
+        vault.rename_group(alpha, "Zulu").unwrap();
+        assert_eq!(names(&mut vault), ["Charlie", "Bravo", "Zulu", "delta", "Aardvark", "Echo"], "new groups follow by name");
+        assert_eq!(vault.groups().unwrap(), Vault::unlock(&path, b"password").unwrap().groups().unwrap(), "the order is stored in the vault");
+
+        let echo = id(&mut vault, "Echo");
+        vault.move_group(echo, 5).unwrap();
+        assert_eq!(names(&mut vault), ["Charlie", "Bravo", "Zulu", "delta", "Aardvark", "Echo"]);
+        assert!(matches!(vault.move_group(Id([9; ID_LEN]), 0), Err(Error::NotFound)));
+        vault.delete_group(charlie).unwrap();
+        assert!(matches!(vault.move_group(charlie, 0), Err(Error::NotFound)));
+    }
+
+    #[test]
+    fn a_move_between_groups_with_the_same_position_separates_them() {
+        let order = vec![(Id([1; ID_LEN]), Some("V".to_owned())), (Id([3; ID_LEN]), Some("V".to_owned())), (Id([2; ID_LEN]), Some("k".to_owned()))];
+        let mut moved = order.clone();
+        let third = moved.remove(2);
+        moved.insert(1, third);
+        let placed = placed(&moved, 1);
+        assert_eq!(placed.iter().map(|(id, _)| *id).collect::<Vec<_>>(), [Id([2; ID_LEN]), Id([3; ID_LEN])]);
+        assert!("V" < placed[0].1.as_str() && placed[0].1 < placed[1].1, "{placed:?}");
     }
 
     #[test]

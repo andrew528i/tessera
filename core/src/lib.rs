@@ -12,6 +12,7 @@ pub mod id;
 pub mod item;
 pub mod keys;
 pub mod members;
+mod order;
 pub mod protocol;
 mod replica;
 pub mod sync;

@@ -129,6 +129,7 @@
     <string name="settings_group_deleted">Usunięto %1$s. Jej wpisy są teraz w grupie Ogólne.</string>
     <string name="settings_group_removed">Usunięto %1$s</string>
     <string name="settings_edit_group">Edytuj grupę</string>
+    <string name="settings_move_group">Przenieś grupę</string>
     <string name="settings_delete_group_button">Usuń grupę</string>
     <plurals name="settings_delete_group_moves">
         <item quantity="one">Jej %1$d wpis trafi do grupy Ogólne.</item>

@@ -12,7 +12,6 @@ use zeroize::Zeroizing;
 use crate::client::Client;
 use crate::controller::{self, Clock, Controller, Effect, Reply, Update, Window};
 use crate::features;
-use crate::generator::Recipe;
 use crate::icons::WebsiteIcons;
 use crate::native::ffi as native;
 use crate::platform::{self, Desktop, Event, Typer};
@@ -159,7 +158,7 @@ pub mod qobject {
         fn load_generated(self: Pin<&mut Backend>);
         #[qinvokable]
         #[cxx_name = "freshPassword"]
-        fn fresh_password(self: Pin<&mut Backend>);
+        fn fresh_password(self: Pin<&mut Backend>, style: &QString, length: i32);
         #[qinvokable]
         #[cxx_name = "useGenerated"]
         fn use_generated(self: Pin<&mut Backend>, id: &QString, password: &QString, place: &QString, action: &QString);
@@ -168,7 +167,7 @@ pub mod qobject {
         fn forget_generated(self: Pin<&mut Backend>, id: &QString);
         #[qinvokable]
         #[cxx_name = "generatePassword"]
-        fn generate_password(self: Pin<&mut Backend>, length: i32, lower: bool, upper: bool, digits: bool, special: bool, exclude_similar: bool);
+        fn generate_password(self: Pin<&mut Backend>, style: &QString, length: i32);
         #[qinvokable]
         #[cxx_name = "fitPanel"]
         fn fit_panel(self: Pin<&mut Backend>, height: f64);
@@ -379,7 +378,7 @@ impl Backend {
             Update::EditorTotp(uri) => self.editor_totp_ready(text(&uri)),
             Update::EntrySaved(path) => self.entry_saved(text(&path)),
             Update::MutationFinished(message) => self.mutation_done(text(&message)),
-            Update::PasswordGenerated(password) => self.password_generated(text(&password)),
+            Update::PasswordGenerated(password) => self.password_generated(text(password.as_str())),
             Update::WebsiteIcon { site, url, quality } => self.website_icon_ready(text(&site), text(&url), quality.try_into().unwrap_or(i32::MAX)),
             Update::Loading(loading) => self.loading_assigned(loading),
             Update::StatusText(status) => self.status_assigned(text(&status)),
@@ -482,8 +481,9 @@ impl qobject::Backend {
         self.drive(Controller::load_generated);
     }
 
-    pub fn fresh_password(self: Pin<&mut Self>) {
-        self.drive(Controller::fresh_password);
+    pub fn fresh_password(self: Pin<&mut Self>, style: &QString, length: i32) {
+        let style = controller::generator_style(&style.to_string(), length);
+        self.drive(move |controller| controller.fresh_password(style));
     }
 
     pub fn use_generated(self: Pin<&mut Self>, id: &QString, password: &QString, place: &QString, action: &QString) {
@@ -496,9 +496,9 @@ impl qobject::Backend {
         self.drive(move |controller| controller.forget_generated(id));
     }
 
-    pub fn generate_password(self: Pin<&mut Self>, length: i32, lower: bool, upper: bool, digits: bool, special: bool, exclude_similar: bool) {
-        let recipe = Recipe { length, lower, upper, digits, special, exclude_similar };
-        self.drive(move |controller| controller.generate_password(&recipe));
+    pub fn generate_password(self: Pin<&mut Self>, style: &QString, length: i32) {
+        let style = controller::generator_style(&style.to_string(), length);
+        self.drive(move |controller| controller.generate_password(style));
     }
 
     pub fn fit_panel(self: Pin<&mut Self>, height: f64) {

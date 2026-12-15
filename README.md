@@ -208,8 +208,8 @@ Everything is tested, from the core to the screens:
 
 | Suite | Command | Tests |
 | --- | --- | --- |
-| Rust workspace | `cargo test --workspace` | 166 |
-| Tessera Desktop, Rust and Qt Quick | `nix build .#tessera-desktop` | 162 |
+| Rust workspace | `cargo test --workspace` | 172 |
+| Tessera Desktop, Rust and Qt Quick | `nix build .#tessera-desktop` | 164 |
 | Android unit tests | `make -C android test` | 30 |
 | Android device tests on an emulator | `make -C android check` | 33 |
 | NixOS VM with several desktops | `nix flake check` | 1 |

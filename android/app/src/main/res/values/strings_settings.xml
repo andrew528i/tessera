@@ -117,6 +117,7 @@
     <string name="settings_group_deleted">Deleted %1$s. Its items are in General now.</string>
     <string name="settings_group_removed">Deleted %1$s</string>
     <string name="settings_edit_group">Edit group</string>
+    <string name="settings_move_group">Move group</string>
     <string name="settings_delete_group_button">Delete group</string>
     <plurals name="settings_delete_group_moves">
         <item quantity="one">Its %1$d item moves to General.</item>

@@ -4,10 +4,10 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
+use tessera_api::Style;
 use zeroize::Zeroizing;
 
 use crate::client::{Client, Editable, Failure, Outcome, SECRET_FIELDS};
-use crate::generator::{self, Recipe};
 use crate::icons::{self, WebsiteIcons};
 use crate::{qr, totp};
 
@@ -42,7 +42,7 @@ pub enum Update {
     EditorTotp(String),
     EntrySaved(String),
     MutationFinished(String),
-    PasswordGenerated(String),
+    PasswordGenerated(Zeroizing<String>),
     WebsiteIcon { site: String, url: String, quality: u32 },
     Loading(bool),
     StatusText(String),
@@ -523,9 +523,9 @@ impl Controller {
         self.generated_work(move || client.generated(), |controller, items| controller.ui(Update::Generated(items)));
     }
 
-    pub fn fresh_password(&mut self) {
+    pub fn fresh_password(&mut self, style: Style) {
         let client = self.client.clone();
-        self.generated_work(move || client.strong_password(), |controller, password| controller.ui(Update::FreshPassword(password)));
+        self.generated_work(move || client.generate(style), |controller, password| controller.ui(Update::FreshPassword(password)));
     }
 
     pub fn forget_generated(&mut self, id: String) {
@@ -539,11 +539,9 @@ impl Controller {
         );
     }
 
-    pub fn generate_password(&mut self, recipe: &Recipe) {
-        let value = generator::generate(recipe);
-        if !value.is_empty() {
-            self.ui(Update::PasswordGenerated(value));
-        }
+    pub fn generate_password(&mut self, style: Style) {
+        let client = self.client.clone();
+        self.generated_work(move || client.generate(style), |controller, password| controller.ui(Update::PasswordGenerated(password)));
     }
 
     pub fn load_codes(&mut self) {
@@ -979,6 +977,17 @@ impl Controller {
         let message = if message.is_empty() { "Tessera request failed" } else { message };
         eprintln!("Desktop error: {message}");
         self.ui(Update::Error(message.to_owned()));
+    }
+}
+
+pub fn generator_style(name: &str, length: i32) -> Style {
+    let length = usize::try_from(length).unwrap_or_default();
+    match name {
+        "words" => Style::Words { count: length },
+        "pin" => Style::Pin { length },
+        "letters" => Style::Letters { length },
+        "symbols" => Style::Symbols { length },
+        _ => Style::Strong,
     }
 }
 
@@ -1457,6 +1466,30 @@ mod tests {
         let effects = fixture.settle();
         assert!(typed(&effects).is_empty() && copies(&effects).is_empty());
         assert!(updates(&effects).contains(&"unlock".to_owned()));
+    }
+
+    #[test]
+    fn passwords_are_generated_by_the_core_in_the_chosen_style() {
+        let mut fixture = Fixture::unlocked();
+        let generated = |fixture: &mut Fixture, name: &str, length: i32| {
+            fixture.controller.generate_password(generator_style(name, length));
+            fixture
+                .settle()
+                .into_iter()
+                .find_map(|effect| match effect {
+                    Effect::Ui(Update::PasswordGenerated(password)) => Some(password.to_string()),
+                    _ => None,
+                })
+                .unwrap()
+        };
+        let pin = generated(&mut fixture, "pin", 6);
+        assert!(pin.len() == 6 && pin.bytes().all(|byte| byte.is_ascii_digit()), "{pin}");
+        assert_eq!(generated(&mut fixture, "words", 5).split('-').count(), 6);
+        assert_eq!(generated(&mut fixture, "letters", 12).len(), 12);
+        assert_eq!(generated(&mut fixture, "symbols", 30).len(), 30);
+        assert_eq!(generated(&mut fixture, "anything else", 0).len(), 20);
+        fixture.controller.fresh_password(generator_style("pin", 2));
+        assert!(updates(&fixture.settle()).iter().any(|update| update.starts_with("error")), "the core refuses lengths out of range");
     }
 
     #[test]

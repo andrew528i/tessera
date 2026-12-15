@@ -15,7 +15,6 @@ ColumnLayout {
     property bool showTotp: false
     property bool showPrivateKey: false
     property bool totpExpanded: false
-    property bool generatorExpanded: false
     property bool totpOptions: false
     property string originalSnapshot: ""
     property var groups: []
@@ -32,7 +31,7 @@ ColumnLayout {
     spacing: 8
 
     signal saveRequested(var request)
-    signal generateRequested(int length, bool lower, bool upper, bool digits, bool special, bool excludeSimilar)
+    signal generateRequested()
     signal totpCaptureRequested()
     signal edited()
     signal cancelRequested()
@@ -190,31 +189,6 @@ ColumnLayout {
         }
     }
 
-    component Chip: Rectangle {
-        id: chip
-        property bool checked: true
-        property string text: ""
-        implicitWidth: chipLabel.implicitWidth + 22
-        implicitHeight: 28
-        radius: 14
-        color: checked ? theme.selection : "transparent"
-        border.width: 1
-        border.color: checked ? theme.highlight : theme.mid
-
-        Label {
-            id: chipLabel
-            anchors.centerIn: parent
-            text: chip.text
-            color: chip.checked ? theme.windowText : theme.placeholderText
-            font.pixelSize: 11
-        }
-        MouseArea {
-            anchors.fill: parent
-            enabled: !form.busy
-            onClicked: chip.checked = !chip.checked
-        }
-    }
-
     function start(entry, isNew) {
         reset()
         originalPath = isNew ? "" : entry.path
@@ -339,7 +313,6 @@ ColumnLayout {
         showTotp = false
         showPrivateKey = false
         totpExpanded = false
-        generatorExpanded = false
         totpOptions = false
         validationError = ""
     }
@@ -437,8 +410,7 @@ ColumnLayout {
             return
         }
         showPassword = true
-        generateRequested(Math.round(lengthField.value), lowerCheck.checked, upperCheck.checked,
-                          digitsCheck.checked, specialCheck.checked, similarCheck.checked)
+        generateRequested()
     }
 
     function acceptField(event) {
@@ -755,66 +727,8 @@ ColumnLayout {
                         implicitHeight: 28
                         fontSize: 11
                         text: "Generate"
-                        enabled: !form.busy && (lowerCheck.checked || upperCheck.checked || digitsCheck.checked || specialCheck.checked)
+                        enabled: !form.busy
                         onClicked: form.generate()
-                    }
-                    OverlayButton {
-                        objectName: "generatorSettingsButton"
-                        variant: "quiet"
-                        implicitHeight: 28
-                        implicitWidth: 30
-                        fontSize: 13
-                        text: form.generatorExpanded ? "▴" : "▾"
-                        onClicked: form.generatorExpanded = !form.generatorExpanded
-                        ToolTip.visible: hovered
-                        ToolTip.text: "Password rules"
-                    }
-                }
-                Item {
-                    id: generatorPanel
-                    objectName: "generatorSettingsPanel"
-                    visible: form.generatorExpanded
-                    Layout.fillWidth: true
-                    implicitHeight: visible ? generatorColumn.implicitHeight + 16 : 0
-
-                    ColumnLayout {
-                        id: generatorColumn
-                        anchors.left: parent.left
-                        anchors.leftMargin: 112
-                        anchors.right: parent.right
-                        anchors.rightMargin: 12
-                        y: 4
-                        spacing: 8
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-
-                            Slider {
-                                id: lengthField
-                                Layout.fillWidth: true
-                                from: 8
-                                to: 64
-                                stepSize: 1
-                                snapMode: Slider.SnapAlways
-                                value: 24
-                                enabled: !form.busy
-                            }
-                            Label {
-                                text: Math.round(lengthField.value) + " characters"
-                                color: theme.placeholderText
-                                font.pixelSize: 10
-                            }
-                        }
-                        Flow {
-                            Layout.fillWidth: true
-                            spacing: 6
-                            Chip { id: lowerCheck; text: "abc" }
-                            Chip { id: upperCheck; text: "ABC" }
-                            Chip { id: digitsCheck; text: "123" }
-                            Chip { id: specialCheck; text: "#&!" }
-                            Chip { id: similarCheck; text: "No look-alikes" }
-                        }
                     }
                 }
             }

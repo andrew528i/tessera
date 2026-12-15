@@ -53,6 +53,8 @@ ApplicationWindow {
     property bool helpPinned: false
     property string pendingTotpImport: ""
     property var smsCode: null
+    property alias generatorStyle: generatedView.style
+    property alias generatorLength: generatedView.length
     readonly property int screenHeight: Screen.height > 0 ? Screen.height : 800
     readonly property int rowPitch: 50
     readonly property int maxListHeight: rowPitch * Math.max(2, Math.min(7, Math.floor((screenHeight - 258) / rowPitch))) - 2
@@ -72,10 +74,10 @@ ApplicationWindow {
     signal saveEntryRequested(var request)
     signal smsCodeSelected(string code, string action)
     signal generatedRequested()
-    signal freshPasswordRequested()
+    signal freshPasswordRequested(string style, int length)
     signal generatedUseRequested(string id, string password, string place, string action)
     signal generatedForgetRequested(string id)
-    signal generateRequested(int length, bool lower, bool upper, bool digits, bool special, bool excludeSimilar)
+    signal generateRequested(string style, int length)
     signal searchAccepted(string text)
     signal searchEdited(string text)
     signal unlockRequested(string password)
@@ -158,8 +160,7 @@ ApplicationWindow {
             return [
                 { "keys": "Ctrl+Enter", "label": "Save", "action": "save" }
             ].concat(login ? [
-                { "keys": "Ctrl+G", "label": "Generate", "action": "generate" },
-                { "keys": "Ctrl+Alt+G", "label": "Generator settings", "action": "generator" }
+                { "keys": "Ctrl+G", "label": "Generate", "action": "generate" }
             ] : []).concat(entryForm.creating ? [
                 { "keys": "Alt+1…" + entryForm.kinds.length, "label": "Entry type", "action": "" }
             ] : []).concat([
@@ -181,7 +182,8 @@ ApplicationWindow {
             return [
                 { "keys": "Enter", "label": "Type", "action": "type-generated" },
                 { "keys": "Ctrl+Alt+2", "label": "Copy", "action": "copy-generated" },
-                { "keys": "Ctrl+R", "label": "Another one", "action": "regenerate" },
+                { "keys": "Ctrl+R", "label": "Generate", "action": "regenerate" },
+                { "keys": "Ctrl+Alt+G", "label": "Generator settings", "action": "generator" },
                 { "keys": "Ctrl+S", "label": "Save as login", "action": "save-generated" },
                 { "keys": "Del", "label": "Forget", "action": "forget-generated" },
                 { "keys": "Esc", "label": "Back", "action": "back" }
@@ -252,7 +254,7 @@ ApplicationWindow {
         case "strong-password": showGenerated(); break
         case "type-generated": generatedView.use("type"); break
         case "copy-generated": generatedView.use("copy"); break
-        case "regenerate": freshPasswordRequested(); break
+        case "regenerate": requestFreshPassword(); break
         case "save-generated": generatedView.save(); break
         case "forget-generated": generatedView.deleteCurrent(); break
         case "back": detailsAction(); break
@@ -265,7 +267,7 @@ ApplicationWindow {
         case "delete-entry": deleteAction(); break
         case "save": entryForm.submit(); break
         case "generate": entryForm.generate(); break
-        case "generator": entryForm.generatorExpanded = !entryForm.generatorExpanded; break
+        case "generator": generatedView.settingsOpen = !generatedView.settingsOpen; break
         case "cancel": requestDiscard(); break
         case "keep-draft": closeEditor(); break
         case "new-group": groupManager.startNew(); break
@@ -765,10 +767,15 @@ ApplicationWindow {
         generatedView.place = targetContext.caption || ""
         generatedView.placeLabel = placeTitle(generatedView.place)
         generatedView.currentIndex = 0
+        generatedView.settingsOpen = false
         view = "generated"
         Qt.callLater(focusCurrentField)
-        freshPasswordRequested()
+        requestFreshPassword()
         generatedRequested()
+    }
+
+    function requestFreshPassword() {
+        freshPasswordRequested(generatedView.styleSpec.name, generatedView.styleLength)
     }
 
     function setFreshPassword(password) {
@@ -1163,7 +1170,7 @@ ApplicationWindow {
                 busy: window.loading
                 Layout.fillWidth: true
                 onCloseRequested: window.detailsAction()
-                onRegenerateRequested: window.freshPasswordRequested()
+                onRegenerateRequested: window.requestFreshPassword()
                 onUseRequested: function(id, password, place, action) { window.generatedUseRequested(id, password, place, action) }
                 onSaveRequested: function(id, password, place) { window.saveGenerated(id, password, place) }
                 onForgetRequested: function(id) { window.generatedForgetRequested(id) }
@@ -1208,9 +1215,7 @@ ApplicationWindow {
                     window.savingEntry = true
                     window.saveEntryRequested(request)
                 }
-                onGenerateRequested: function(length, lower, upper, digits, special, excludeSimilar) {
-                    window.generateRequested(length, lower, upper, digits, special, excludeSimilar)
-                }
+                onGenerateRequested: window.generateRequested(generatedView.styleSpec.name, generatedView.styleLength)
                 onTotpCaptureRequested: window.editorTotpCaptureRequested()
                 onCancelRequested: window.requestDiscard()
                 maxCardsHeight: Math.max(160, window.fixedHeight - 150 - (window.helpVisible ? helpGrid.implicitHeight + 10 : 0))
@@ -1919,13 +1924,13 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+3"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("card") }
     Shortcut { sequence: "Alt+4"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("ssh") }
     Shortcut { sequence: "Ctrl+G"; onActivated: window.generateAction() }
-    Shortcut { sequence: "Ctrl+Alt+G"; enabled: window.view === "editor"; onActivated: entryForm.generatorExpanded = !entryForm.generatorExpanded }
+    Shortcut { sequence: "Ctrl+Alt+G"; enabled: window.view === "generated"; onActivated: generatedView.settingsOpen = !generatedView.settingsOpen }
     Shortcut { sequence: "Ctrl+W"; enabled: window.view === "editor"; onActivated: window.requestDiscard() }
     Shortcut { sequence: "Ctrl+H"; enabled: window.unlockVisible; onActivated: window.showMasterPassword = !window.showMasterPassword }
     Shortcut { sequence: "Ctrl+L"; onActivated: window.lockRequested() }
     Shortcut { sequence: "Delete"; onActivated: window.deleteAction() }
     Shortcut { sequence: "Ctrl+P"; enabled: window.view === "list"; onActivated: window.showGenerated() }
-    Shortcut { sequence: "Ctrl+R"; enabled: window.view === "generated"; onActivated: window.freshPasswordRequested() }
+    Shortcut { sequence: "Ctrl+R"; enabled: window.view === "generated"; onActivated: window.requestFreshPassword() }
     Shortcut { sequence: "Ctrl+S"; enabled: window.view === "generated"; onActivated: generatedView.save() }
     Shortcut { sequence: "Return"; enabled: window.view === "generated"; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
     Shortcut { sequence: "Enter"; enabled: window.view === "generated"; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }

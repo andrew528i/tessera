@@ -54,22 +54,20 @@ OverlayTestCase {
         compare(child("entryTotpAlgorithm").currentText, "SHA256")
     }
 
-    function test_add_button_generator_collapse_and_password_visibility() {
+    function test_add_button_generates_in_the_chosen_style_and_shows_the_password() {
         const add = child("addEntryButton")
         verify(add !== null)
         click(add)
         compare(root.view, "editor")
         const form = child("entryForm")
-        const panel = child("generatorSettingsPanel")
-        verify(!panel.visible)
 
         click(child("generatePasswordButton"))
-        compare(generatedValues, [[24, true, true, true, true, true]])
-        const collapsedHeight = root.panelHeight
-        click(child("generatorSettingsButton"))
-        settle()
-        verify(panel.visible)
-        verify(root.panelHeight > collapsedHeight, root.panelHeight + " > " + collapsedHeight)
+        root.generatorStyle = "letters"
+        root.generatorLength = 3
+        click(child("generatePasswordButton"))
+        root.generatorStyle = "retro"
+        click(child("generatePasswordButton"))
+        compare(generatedValues, [["strong", 0], ["letters", 20], ["strong", 0]], "a stored choice the core cannot use falls back to a sane one")
 
         verify(form.showPassword, "a generated password is shown so it can be checked")
         click(child("passwordShowButton"))

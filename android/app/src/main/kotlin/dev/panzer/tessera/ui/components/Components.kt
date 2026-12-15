@@ -410,7 +410,7 @@ fun IconAction(icon: ImageVector, description: String, onClick: () -> Unit, tint
 }
 
 @Composable
-fun SettingRow(title: String, subtitle: String?, onClick: (() -> Unit)?, trailing: @Composable (() -> Unit)? = null, tag: String = "", color: Color = Palette.text) {
+fun SettingRow(title: String, subtitle: String?, onClick: (() -> Unit)?, trailing: @Composable (() -> Unit)? = null, tag: String = "", color: Color = Palette.text, leading: @Composable (() -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -420,6 +420,10 @@ fun SettingRow(title: String, subtitle: String?, onClick: (() -> Unit)?, trailin
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(12.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = color)
             if (subtitle != null) {

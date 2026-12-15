@@ -169,6 +169,50 @@ fn concurrent_edits_merge_field_by_field_and_settle_without_ping_pong() {
     assert_eq!(quiet, Report::default());
 }
 
+fn group_names(device: &mut Device) -> Vec<String> {
+    device.vault().groups().unwrap().into_iter().map(|group| group.name).collect()
+}
+
+fn group_id(device: &mut Device, name: &str) -> Id {
+    device.vault().groups().unwrap().into_iter().find(|group| group.name == name).unwrap().id
+}
+
+#[test]
+fn the_group_order_syncs_and_concurrent_moves_converge() {
+    let mut desk = Device::founder("desk");
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock(PASSWORD).unwrap();
+    for name in ["Bank", "Family", "Travel", "Work"] {
+        desk.vault().create_group(name).unwrap();
+    }
+    sync(&mut phone, &mut desk);
+    let work = group_id(&mut desk, "Work");
+    desk.vault().move_group(work, 0).unwrap();
+    sync(&mut phone, &mut desk);
+    assert_eq!(group_names(&mut phone), ["Work", "Bank", "Family", "Travel"]);
+
+    let travel = group_id(&mut desk, "Travel");
+    let family = group_id(&mut phone, "Family");
+    let bank = group_id(&mut phone, "Bank");
+    desk.vault().move_group(travel, 0).unwrap();
+    phone.vault().move_group(family, 0).unwrap();
+    phone.vault().rename_group(bank, "Money").unwrap();
+    sync(&mut phone, &mut desk);
+    sync(&mut phone, &mut desk);
+    assert_eq!(desk.snapshot(), phone.snapshot());
+    assert_eq!(group_names(&mut desk), group_names(&mut phone));
+    let names = group_names(&mut desk);
+    assert_eq!(names[2..], ["Work", "Money"], "both moved groups go above the rest");
+    assert!(names[..2].contains(&"Travel".to_owned()) && names[..2].contains(&"Family".to_owned()), "{names:?}");
+
+    desk.vault().move_group(work, 3).unwrap();
+    phone.vault().move_group(work, 0).unwrap();
+    sync(&mut phone, &mut desk);
+    sync(&mut phone, &mut desk);
+    assert_eq!(group_names(&mut desk), group_names(&mut phone), "a group moved on both devices lands in one place everywhere");
+    assert_eq!(sync(&mut phone, &mut desk), Report::default());
+}
+
 #[test]
 fn the_same_entry_added_on_two_devices_is_kept_on_both() {
     let mut desk = Device::founder("desk");
@@ -440,6 +484,7 @@ mod convergence {
         Trash { device: usize, item: usize },
         Purge { device: usize, item: usize },
         Group { device: usize, name: u8 },
+        MoveGroup { device: usize, group: usize, index: usize },
         Sync { client: usize, server: usize },
         Lock(usize),
     }
@@ -450,7 +495,8 @@ mod convergence {
             5 => (0..DEVICES, any::<usize>(), 0..FIELDS.len(), any::<u8>()).prop_map(|(device, item, field, value)| Op::Edit { device, item, field, value }),
             1 => (0..DEVICES, any::<usize>()).prop_map(|(device, item)| Op::Trash { device, item }),
             1 => (0..DEVICES, any::<usize>()).prop_map(|(device, item)| Op::Purge { device, item }),
-            1 => (0..DEVICES, 0u8..2).prop_map(|(device, name)| Op::Group { device, name }),
+            1 => (0..DEVICES, 0u8..3).prop_map(|(device, name)| Op::Group { device, name }),
+            2 => (0..DEVICES, 0usize..3, 0usize..3).prop_map(|(device, group, index)| Op::MoveGroup { device, group, index }),
             4 => (0..DEVICES, 0..DEVICES).prop_filter("two devices", |(a, b)| a != b).prop_map(|(client, server)| Op::Sync { client, server }),
             1 => (0..DEVICES).prop_map(Op::Lock),
         ]
@@ -494,7 +540,7 @@ mod convergence {
                         sync(client, server);
                     }
                     Op::Lock(device) => devices[*device].lock(),
-                    Op::Create(device) | Op::Edit { device, .. } | Op::Trash { device, .. } | Op::Purge { device, .. } | Op::Group { device, .. } => {
+                    Op::Create(device) | Op::Edit { device, .. } | Op::Trash { device, .. } | Op::Purge { device, .. } | Op::Group { device, .. } | Op::MoveGroup { device, .. } => {
                         let device = &mut devices[*device];
                         if device.vault.is_none() {
                             device.unlock(PASSWORD).unwrap();
@@ -510,6 +556,12 @@ mod convergence {
                             Op::Trash { item, .. } => if let Some(id) = pick(*item) { tolerate(vault.trash_item(id)) },
                             Op::Purge { item, .. } => if let Some(id) = pick(*item) { tolerate(vault.purge_item(id)) },
                             Op::Group { name, .. } => tolerate(vault.create_group(&format!("Group {name}")).map(drop)),
+                            Op::MoveGroup { group, index, .. } => {
+                                let groups: Vec<Id> = vault.groups().unwrap().into_iter().map(|group| group.id).collect();
+                                if let Some(id) = groups.get(group % groups.len().max(1)) {
+                                    tolerate(vault.move_group(*id, *index));
+                                }
+                            }
                             _ => unreachable!(),
                         }
                     }
@@ -531,8 +583,10 @@ mod convergence {
                 }
             }
             let reference = devices[0].snapshot();
+            let order = group_names(&mut devices[0]);
             for device in &mut devices[1..] {
                 prop_assert_eq!(&device.snapshot(), &reference);
+                prop_assert_eq!(&group_names(device), &order);
             }
             let rows = devices[0].versions();
             for device in &devices[1..] {

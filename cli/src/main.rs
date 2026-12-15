@@ -153,6 +153,12 @@ enum GroupCommand {
     Add { name: String },
     #[command(about = "Rename a group")]
     Rename { group: String, name: String },
+    #[command(about = "Move a group to another place in the list")]
+    Move {
+        group: String,
+        #[arg(long, help = "Place in the list, 1 is the top")]
+        to: usize,
+    },
     #[command(about = "Delete a group; its items stay, without a group")]
     Rm { group: String },
 }
@@ -788,6 +794,12 @@ fn group(client: &mut Client, command: GroupCommand) -> Outcome {
             println!("Renamed {} to {}", found.name, name.trim());
             Ok(())
         }
+        GroupCommand::Move { group, to } => {
+            let found = find_group(client, &group)?;
+            call::<()>(client, &Request::MoveGroup { id: found.id, index: to - 1 })?;
+            println!("Moved {} to place {to}", found.name);
+            Ok(())
+        }
         GroupCommand::Rm { group } => {
             let found = find_group(client, &group)?;
             call::<()>(client, &Request::DeleteGroup { id: found.id })?;
@@ -944,6 +956,7 @@ fn check(command: &Command) -> Outcome {
         Command::Export { file } if file.exists() => Err(format!("{} already exists", file.display())),
         Command::Import { file } => readable(file).map(drop),
         Command::Revert { version: 0, .. } => Err("versions are counted from 1, see `tessera history`".to_owned()),
+        Command::Group { command: Some(GroupCommand::Move { to: 0, .. }) } => Err("places are counted from 1, see `tessera group list`".to_owned()),
         Command::Device { command: Some(DeviceCommand::Add { name: Some(name) } | DeviceCommand::Rename { name, .. }) } => {
             let length = name.trim().chars().count();
             if length == 0 || length > MAX_DEVICE_NAME {
@@ -1034,6 +1047,7 @@ mod tests {
             (vec!["add", "--title", "Mail", "--set", "=value"], "expected FIELD=VALUE"),
             (vec!["add", "--title", "Mail", "--totp", "otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP"], "one-time code cannot be read"),
             (vec!["revert", "Mail", "0"], "counted from 1"),
+            (vec!["group", "move", "Work", "--to", "0"], "counted from 1"),
             (vec!["device", "add", "--name", "  "], "1 to 64 characters"),
             (vec!["device", "rename", "Pixel", &"x".repeat(65)], "1 to 64 characters"),
         ] {
@@ -1044,6 +1058,7 @@ mod tests {
             vec!["edit", "Mail", "--clear", "notes"],
             vec!["add", "--title", "Mail", "--totp", "JBSWY3DPEHPK3PXP"],
             vec!["device", "add", "--name", "Pixel, work profile"],
+            vec!["group", "move", "Work", "--to", "1"],
             vec!["list"],
         ] {
             checked(&arguments).unwrap_or_else(|error| panic!("{arguments:?}: {error}"));

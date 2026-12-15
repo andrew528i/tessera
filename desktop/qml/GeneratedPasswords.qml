@@ -12,6 +12,19 @@ ColumnLayout {
     property int currentIndex: 0
     property string deleteId: ""
     property double now: Date.now()
+    property string style: "strong"
+    property int length: 0
+    property bool settingsOpen: false
+    readonly property var styles: [
+        { "name": "strong", "label": "Strong" },
+        { "name": "words", "label": "Words", "from": 4, "to": 8, "initial": 4, "unit": "words" },
+        { "name": "pin", "label": "PIN", "from": 4, "to": 12, "initial": 6, "unit": "digits" },
+        { "name": "letters", "label": "Letters", "from": 8, "to": 64, "initial": 20, "unit": "characters" },
+        { "name": "symbols", "label": "Symbols", "from": 8, "to": 64, "initial": 20, "unit": "characters" }
+    ]
+    readonly property var styleSpec: styles.find(spec => spec.name === style) || styles[0]
+    readonly property bool sized: styleSpec.from !== undefined
+    readonly property int styleLength: !sized ? 0 : length >= styleSpec.from && length <= styleSpec.to ? length : styleSpec.initial
     readonly property int keptCount: keptModel.count
     readonly property color dangerColor: theme.danger
     spacing: 8
@@ -71,6 +84,23 @@ ColumnLayout {
         }
     }
 
+    function chooseStyle(name) {
+        if (busy || name === styleSpec.name) {
+            return
+        }
+        style = name
+        length = sized ? styleSpec.initial : 0
+        regenerateRequested()
+    }
+
+    function chooseLength(value) {
+        if (busy || value === styleLength) {
+            return
+        }
+        length = value
+        regenerateRequested()
+    }
+
     function ago(created) {
         const minutes = Math.max(0, Math.floor((now - created) / 60000))
         if (minutes < 1) {
@@ -95,10 +125,19 @@ ColumnLayout {
 
         Label {
             Layout.fillWidth: true
-            text: "Strong password"
+            text: generated.settingsOpen ? "Generator settings" : "New password"
             color: theme.windowText
             font.pixelSize: 15
             font.weight: Font.DemiBold
+        }
+        OverlayButton {
+            objectName: "generatorSettingsButton"
+            variant: generated.settingsOpen ? "primary" : "normal"
+            text: "⚙"
+            Layout.preferredWidth: 40
+            onClicked: generated.settingsOpen = !generated.settingsOpen
+            ToolTip.visible: hovered
+            ToolTip.text: "Generator settings"
         }
         OverlayButton {
             objectName: "generatedBack"
@@ -107,6 +146,85 @@ ColumnLayout {
             onClicked: generated.closeRequested()
             ToolTip.visible: hovered
             ToolTip.text: "Back"
+        }
+    }
+
+    Rectangle {
+        objectName: "generatorSettings"
+        visible: generated.settingsOpen
+        Layout.fillWidth: true
+        implicitHeight: settingsColumn.implicitHeight + 24
+        radius: 10
+        color: theme.base
+        border.width: 1
+        border.color: theme.mid
+
+        ColumnLayout {
+            id: settingsColumn
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 12
+            spacing: 10
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Repeater {
+                    model: generated.styles
+
+                    Rectangle {
+                        id: styleChip
+                        required property var modelData
+                        readonly property bool chosen: generated.styleSpec.name === modelData.name
+                        objectName: "generatorStyle:" + modelData.name
+                        implicitWidth: styleLabel.implicitWidth + 22
+                        implicitHeight: 28
+                        radius: 14
+                        color: chosen ? theme.selection : "transparent"
+                        border.width: 1
+                        border.color: chosen ? theme.highlight : theme.mid
+
+                        Label {
+                            id: styleLabel
+                            anchors.centerIn: parent
+                            text: styleChip.modelData.label
+                            color: styleChip.chosen ? theme.windowText : theme.placeholderText
+                            font.pixelSize: 11
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: !generated.busy
+                            onClicked: generated.chooseStyle(styleChip.modelData.name)
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                visible: generated.sized
+                Layout.fillWidth: true
+                spacing: 8
+
+                Slider {
+                    id: lengthSlider
+                    objectName: "generatorLength"
+                    Layout.fillWidth: true
+                    from: generated.sized ? generated.styleSpec.from : 0
+                    to: generated.sized ? generated.styleSpec.to : 0
+                    stepSize: 1
+                    snapMode: Slider.SnapAlways
+                    value: generated.styleLength
+                    enabled: !generated.busy
+                    onMoved: generated.chooseLength(Math.round(value))
+                }
+                Label {
+                    objectName: "generatorLengthLabel"
+                    text: generated.styleLength + " " + (generated.styleSpec.unit || "")
+                    color: theme.placeholderText
+                    font.pixelSize: 10
+                }
+            }
         }
     }
 
@@ -152,7 +270,7 @@ ColumnLayout {
                 OverlayButton {
                     objectName: "regeneratePassword"
                     variant: "quiet"
-                    text: "Another one"
+                    text: "Generate"
                     enabled: !generated.busy
                     onClicked: generated.regenerateRequested()
                 }

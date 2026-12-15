@@ -36,6 +36,7 @@ pub enum Request {
     Groups,
     CreateGroup { name: String },
     RenameGroup { id: Id, name: String },
+    MoveGroup { id: Id, index: usize },
     DeleteGroup { id: Id },
     Attach { id: Id, name: String, data: Secret },
     Detach { id: Id, attachment: Id },

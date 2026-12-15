@@ -3,7 +3,9 @@ package dev.panzer.tessera.ui.screens
 import android.Manifest
 import android.content.Intent
 import android.text.format.DateUtils
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,8 +23,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -35,14 +39,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -54,6 +64,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.panzer.tessera.R
@@ -81,6 +92,7 @@ import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -478,9 +490,28 @@ fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
     val vault = TesseraApplication.of(context).vault
     val groups by vault.groups.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val latestGroups by rememberUpdatedState(groups)
     var editing by remember { mutableStateOf<GroupInfo?>(null) }
     var creating by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<GroupInfo?>(null) }
+    var dragging by remember { mutableStateOf<Int?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    val heights = remember { mutableStateMapOf<Int, Float>() }
+    fun top(index: Int): Float {
+        var y = 0f
+        for (i in 0 until index) y += heights[i] ?: 0f
+        return y
+    }
+    fun landing(from: Int): Int {
+        val height = heights[from] ?: return from
+        val center = top(from) + height / 2f + offset
+        return latestGroups.indices.minByOrNull { index ->
+            val other = heights[index] ?: 0f
+            abs(top(index) + other / 2f - center)
+        } ?: from
+    }
+    val target = dragging?.let(::landing)
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Header(stringResource(R.string.settings_groups), onBack)
@@ -490,19 +521,82 @@ fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 Panel {
                     Column {
                         groups.forEachIndexed { index, group ->
-                            if (index > 0) Divider()
-                            SettingRow(
-                                title = group.name,
-                                subtitle = pluralStringResource(R.plurals.settings_group_items, group.count.toInt(), group.count.toInt()),
-                                onClick = { editing = group },
-                                trailing = {
-                                    Row {
-                                        QuietButton(stringResource(R.string.settings_rename), onClick = { editing = group }, tag = "renameGroup:${group.name}")
-                                        QuietButton(stringResource(R.string.settings_delete), onClick = { deleting = group }, color = Palette.danger, tag = "deleteGroup:${group.name}")
-                                    }
-                                },
-                                tag = "groupRow:${group.name}",
-                            )
+                            key(group.id) {
+                                val position by rememberUpdatedState(index)
+                                val from = dragging
+                                val draggedHeight = from?.let { heights[it] } ?: 0f
+                                val shift by animateFloatAsState(
+                                    when {
+                                        from == null || target == null || index == from -> 0f
+                                        index in (from + 1)..target -> -draggedHeight
+                                        index in target until from -> draggedHeight
+                                        else -> 0f
+                                    },
+                                    label = "group",
+                                )
+                                Column(
+                                    Modifier
+                                        .zIndex(if (index == dragging) 1f else 0f)
+                                        .graphicsLayer { translationY = if (index == dragging) offset else shift }
+                                        .onSizeChanged { heights[index] = it.height.toFloat() },
+                                ) {
+                                    if (index > 0) Divider()
+                                    SettingRow(
+                                        title = group.name,
+                                        subtitle = pluralStringResource(R.plurals.settings_group_items, group.count.toInt(), group.count.toInt()),
+                                        onClick = { editing = group },
+                                        trailing = {
+                                            Row {
+                                                QuietButton(stringResource(R.string.settings_rename), onClick = { editing = group }, tag = "renameGroup:${group.name}")
+                                                QuietButton(stringResource(R.string.settings_delete), onClick = { deleting = group }, color = Palette.danger, tag = "deleteGroup:${group.name}")
+                                            }
+                                        },
+                                        tag = "groupRow:${group.name}",
+                                        leading = if (groups.size > 1) {
+                                            {
+                                                Icon(
+                                                    Icons.Rounded.DragHandle,
+                                                    contentDescription = stringResource(R.string.settings_move_group),
+                                                    tint = Palette.muted,
+                                                    modifier = Modifier
+                                                        .size(24.dp)
+                                                        .pointerInput(Unit) {
+                                                            detectVerticalDragGestures(
+                                                                onDragStart = {
+                                                                    dragging = position
+                                                                    offset = 0f
+                                                                },
+                                                                onVerticalDrag = { change, amount ->
+                                                                    change.consume()
+                                                                    offset += amount
+                                                                },
+                                                                onDragEnd = {
+                                                                    val fromIndex = position
+                                                                    val toIndex = landing(fromIndex)
+                                                                    val moved = latestGroups.getOrNull(fromIndex)?.id
+                                                                    dragging = null
+                                                                    offset = 0f
+                                                                    if (moved != null && toIndex != fromIndex) {
+                                                                        scope.launch(Dispatchers.Main.immediate) {
+                                                                            runCatching { vault.moveGroup(moved, toIndex) }.onFailure { onMessage(describe(context, it)) }
+                                                                        }
+                                                                    }
+                                                                },
+                                                                onDragCancel = {
+                                                                    dragging = null
+                                                                    offset = 0f
+                                                                },
+                                                            )
+                                                        }
+                                                        .testTag("moveGroup:${group.name}"),
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }

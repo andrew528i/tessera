@@ -58,4 +58,34 @@ OverlayTestCase {
         compare(view.fresh, "")
         compare(view.keptCount, 0)
     }
+
+    function test_generator_settings_choose_the_style_of_every_new_password() {
+        const requested = []
+        root.freshPasswordRequested.connect((style, length) => requested.push([style, length]))
+        keyClick(Qt.Key_P, Qt.ControlModifier)
+        compare(requested, [["strong", 0]])
+        settle()
+        verify(!child("generatorSettings").visible, "only the password and its buttons show at first")
+        compare(child("regeneratePassword").text, "Generate")
+
+        click(child("generatorSettingsButton"))
+        verify(child("generatorSettings").visible)
+        verify(!child("generatorLength").visible, "the default style has no length to choose")
+        click(item("generatorStyle:words"))
+        compare(child("generatorLengthLabel").text, "4 words")
+        click(item("generatorStyle:pin"))
+        compare(child("generatorLengthLabel").text, "6 digits")
+        const slider = child("generatorLength")
+        clickAt(slider, slider.width - 2, slider.height / 2)
+        click(item("generatorStyle:pin"))
+        compare(requested, [["strong", 0], ["words", 4], ["pin", 6], ["pin", 12]])
+        keyClick(Qt.Key_G, Qt.ControlModifier | Qt.AltModifier)
+        verify(!child("generatorSettings").visible)
+        compare([root.generatorStyle, root.generatorLength], ["pin", 12])
+
+        keyClick(Qt.Key_Escape)
+        root.startAdd()
+        click(child("generatePasswordButton"))
+        compare(generatedValues, [["pin", 12]], "a new entry gets a password in the chosen style")
+    }
 }

@@ -319,6 +319,8 @@ class Vault(private val context: Context, private val settings: Settings, privat
 
     suspend fun renameGroup(id: String, name: String) = changed { it.renameGroup(id, name) }
 
+    suspend fun moveGroup(id: String, index: Int) = changed { it.moveGroup(id, index.toUInt()) }
+
     suspend fun deleteGroup(id: String) = changed { it.deleteGroup(id) }
 
     suspend fun attach(id: String, name: String, data: ByteArray): String = changed { it.attach(id, name, data) }

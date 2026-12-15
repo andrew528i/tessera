@@ -6,8 +6,8 @@ use crate::crypto::fill_random;
 use crate::error::{Result, invalid};
 
 const CONSONANTS: &[u8] = b"bcdfghjkmnpqrstvwxz";
-const VOWELS: &[u8] = b"aeiouy";
-const LOWER: &[u8] = b"abcdefghijkmnopqrstuvwxyz";
+const VOWELS: &[u8] = b"aeiuy";
+const LOWER: &[u8] = b"abcdefghijkmnpqrstuvwxyz";
 const UPPER: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ";
 const DIGITS: &[u8] = b"23456789";
 const ALL_DIGITS: &[u8] = b"0123456789";
@@ -65,7 +65,7 @@ fn strong() -> Result<Zeroizing<Vec<u8>>> {
     let group = below(3)? * 7;
     let digit = group + if below(2)? == 0 { 0 } else { 5 };
     out[digit] = pick(DIGITS)?;
-    let letters: Vec<usize> = (0..out.len()).filter(|index| out[*index].is_ascii_lowercase()).collect();
+    let letters: Vec<usize> = (0..out.len()).filter(|index| UPPER.contains(&out[*index].to_ascii_uppercase())).collect();
     let upper = letters[below(letters.len())?];
     out[upper] = out[upper].to_ascii_uppercase();
     Ok(out)
@@ -159,6 +159,22 @@ mod tests {
             assert!(password.bytes().any(|byte| byte.is_ascii_lowercase()));
             let letters = generate(Style::Letters { length: 12 }).unwrap();
             assert!(letters.bytes().all(|byte| byte.is_ascii_alphanumeric()));
+        }
+    }
+
+    #[test]
+    fn only_pins_use_characters_that_look_alike() {
+        let look_alike = |password: &str| password.chars().any(|character| "Il1O0o|`".contains(character));
+        for _ in 0..300 {
+            for style in [Style::Strong, Style::Letters { length: 64 }, Style::Symbols { length: 64 }] {
+                let password = generate(style).unwrap();
+                assert!(!look_alike(&password), "{}", password.as_str());
+            }
+            let passphrase = generate(Style::Words { count: MIN_WORDS }).unwrap();
+            assert!(!look_alike(passphrase.rsplit_once('-').unwrap().1), "{}", passphrase.as_str());
+        }
+        for set in [CONSONANTS, VOWELS, LOWER, UPPER, DIGITS, SYMBOLS] {
+            assert!(!look_alike(std::str::from_utf8(set).unwrap()));
         }
     }
 

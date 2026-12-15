@@ -32,6 +32,7 @@ pub mod field {
     pub const PASSKEY_KEY: &str = "passkey.key";
     pub const GROUP: &str = "group";
     pub const TRASHED: &str = "trashed";
+    pub const POSITION: &str = "position";
     pub const GENERATED_PLACE: &str = "generated.place";
     pub const GENERATED_DOMAIN: &str = "generated.domain";
     pub const GENERATED_PACKAGE: &str = "generated.package";

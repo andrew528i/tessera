@@ -111,7 +111,13 @@ pub struct Client {
 #[derive(Default)]
 struct Session {
     connection: Option<Connection>,
-    groups: BTreeMap<String, Id>,
+    groups: Vec<GroupView>,
+}
+
+impl Session {
+    fn group(&self, name: &str) -> Option<Id> {
+        self.groups.iter().find(|group| group.name == name).map(|group| group.id)
+    }
 }
 
 struct Connection {
@@ -185,7 +191,7 @@ impl Client {
             entries.push((entry.title.to_lowercase(), summary));
         }
         entries.sort_by(|left, right| left.0.cmp(&right.0));
-        Ok((entries.into_iter().map(|(_, entry)| entry).collect(), session.groups.keys().cloned().collect()))
+        Ok((entries.into_iter().map(|(_, entry)| entry).collect(), session.groups.iter().map(|group| group.name.clone()).collect()))
     }
 
     pub fn mark_used(&self, path: &str) -> Outcome<()> {
@@ -369,9 +375,9 @@ impl Client {
             .collect())
     }
 
-    pub fn strong_password(&self) -> Outcome<Secret> {
+    pub fn generate(&self, style: Style) -> Outcome<Secret> {
         let mut session = guard(&self.session);
-        Ok(self.call::<Generated>(&mut session, &Request::Generate { style: Style::Strong }, REQUEST_TIMEOUT)?.password)
+        Ok(self.call::<Generated>(&mut session, &Request::Generate { style }, REQUEST_TIMEOUT)?.password)
     }
 
     pub fn generated(&self) -> Outcome<Vec<Value>> {
@@ -411,7 +417,7 @@ impl Client {
         }
         let mut session = guard(&self.session);
         self.refresh_groups(&mut session)?;
-        if session.groups.contains_key(name) {
+        if session.group(name).is_some() {
             return Err(Failure::from("This group already exists"));
         }
         self.call::<Value>(&mut session, &Request::CreateGroup { name: name.to_owned() }, REQUEST_TIMEOUT)?;
@@ -501,8 +507,7 @@ impl Client {
     }
 
     fn refresh_groups(&self, session: &mut Session) -> Outcome<()> {
-        let groups: Vec<GroupView> = self.call(session, &Request::Groups, REQUEST_TIMEOUT)?;
-        session.groups = groups.into_iter().map(|group| (group.name, group.id)).collect();
+        session.groups = self.call(session, &Request::Groups, REQUEST_TIMEOUT)?;
         Ok(())
     }
 
@@ -511,17 +516,17 @@ impl Client {
         if name.is_empty() {
             return Ok(None);
         }
-        if !session.groups.contains_key(name) {
+        if session.group(name).is_none() {
             self.refresh_groups(session)?;
         }
-        if !session.groups.contains_key(name) {
+        if session.group(name).is_none() {
             if !create {
                 return Err(Failure::from("The group no longer exists"));
             }
             self.call::<Value>(session, &Request::CreateGroup { name: name.to_owned() }, REQUEST_TIMEOUT)?;
             self.refresh_groups(session)?;
         }
-        session.groups.get(name).copied().map(Some).ok_or_else(|| Failure::from("The group no longer exists"))
+        session.group(name).map(Some).ok_or_else(|| Failure::from("The group no longer exists"))
     }
 
     fn reveal(&self, session: &mut Session, path: &str, field: &str) -> Outcome<Secret> {
@@ -769,6 +774,9 @@ mod tests {
         assert_eq!((&entries[2]["kind"], &entries[2]["hasPassword"]), (&json!("note"), &json!(false)));
         assert_eq!(titles(&entries, "tags"), ["", "totp", "note"]);
         assert_eq!(groups, ["Empty", "Work"]);
+        let listed = vault.daemon.unlocked(&[json!({ "op": "groups" })]);
+        vault.daemon.unlocked(&[json!({ "op": "move-group", "id": listed["ok"][1]["id"], "index": 0 })]);
+        assert_eq!(vault.client.entries().unwrap().1, ["Work", "Empty"], "groups come in the order the vault keeps");
     }
 
     #[test]
@@ -1051,7 +1059,7 @@ mod tests {
     #[test]
     fn generated_passwords_are_kept_until_a_login_takes_them() {
         let vault = Vault::new();
-        let strong = vault.client.strong_password().unwrap();
+        let strong = vault.client.generate(Style::Strong).unwrap();
         let groups: Vec<&str> = strong.split('-').collect();
         assert!(groups.len() == 3 && groups.iter().all(|group| group.len() == 6 && group.chars().all(|character| character.is_ascii_alphanumeric())));
         let place = format!("Sign up \u{2014} Shop\n{}", "x".repeat(400));

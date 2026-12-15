@@ -189,6 +189,36 @@ class VaultListTest {
     }
 
     @Test
+    fun groupsAreReorderedByDraggingTheHandleInSettings() {
+        val alpha = runBlocking { app.vault.createGroup("Alpha") }
+        val beta = runBlocking { app.vault.createGroup("Beta") }
+        try {
+            waitFor("entries")
+            compose.onNodeWithTag("settings").performClick()
+            waitFor("groups")
+            compose.onNodeWithTag("groups").performClick()
+            waitFor("groupRow:Alpha")
+            waitFor("groupRow:Beta")
+            val distance = compose.onNodeWithTag("groupRow:Beta").fetchSemanticsNode().boundsInRoot.top -
+                compose.onNodeWithTag("groupRow:Alpha").fetchSemanticsNode().boundsInRoot.top
+            compose.onNodeWithTag("moveGroup:Alpha").performTouchInput {
+                swipe(Offset(centerX, centerY), Offset(centerX, centerY + distance), durationMillis = 600)
+            }
+            compose.waitUntil(5_000) { runBlocking { app.vault.groups.value.map { it.name } } == listOf("Beta", "Alpha") }
+            compose.waitForIdle()
+            assertTrue(
+                compose.onNodeWithTag("groupRow:Beta").fetchSemanticsNode().boundsInRoot.top <
+                    compose.onNodeWithTag("groupRow:Alpha").fetchSemanticsNode().boundsInRoot.top,
+            )
+        } finally {
+            runBlocking {
+                runCatching { app.vault.deleteGroup(alpha) }
+                runCatching { app.vault.deleteGroup(beta) }
+            }
+        }
+    }
+
+    @Test
     fun groupsAreMadeByPullingThePillsAndEditedByHoldingOne() {
         waitFor("groupPills")
         compose.onNodeWithTag("groupPills").performTouchInput { swipe(Offset(width * 0.9f, centerY), Offset(width * 0.1f, centerY), durationMillis = 600) }
@@ -212,7 +242,11 @@ class VaultListTest {
         compose.onNodeWithTag("saveGroup").performClick()
         waitFor("group:Pulled two")
 
+        compose.onNodeWithTag("group:all").performClick()
         hold("group:Pulled two")
+        compose.onNodeWithTag("group:Pulled two").assertIsSelected()
+        assertEquals("New entry here", text("groupMenu:new"))
+        assertEquals("Edit", text("groupMenu:edit"))
         compose.onNodeWithTag("groupMenu:new").performClick()
         waitFor("kind:Login")
         compose.onNodeWithTag("kind:Login").performClick()

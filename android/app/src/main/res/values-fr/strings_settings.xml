@@ -123,6 +123,7 @@
     <string name="settings_group_deleted">Groupe %1$s supprimé. Ses éléments sont maintenant dans Général.</string>
     <string name="settings_group_removed">Groupe %1$s supprimé</string>
     <string name="settings_edit_group">Modifier le groupe</string>
+    <string name="settings_move_group">Déplacer le groupe</string>
     <string name="settings_delete_group_button">Supprimer le groupe</string>
     <plurals name="settings_delete_group_moves">
         <item quantity="one">Son %1$d élément passera dans Général.</item>

@@ -245,6 +245,10 @@ impl Session {
                 vault.rename_group(id, &name)?;
                 done()
             }
+            Request::MoveGroup { id, index } => {
+                vault.move_group(id, index)?;
+                done()
+            }
             Request::DeleteGroup { id } => {
                 vault.delete_group(id)?;
                 done()
@@ -546,6 +550,7 @@ fn mutates(request: &Request) -> bool {
             | Request::Purge { .. }
             | Request::CreateGroup { .. }
             | Request::RenameGroup { .. }
+            | Request::MoveGroup { .. }
             | Request::DeleteGroup { .. }
             | Request::Attach { .. }
             | Request::Detach { .. }

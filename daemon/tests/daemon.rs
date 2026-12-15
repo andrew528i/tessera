@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
-    ApiError, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, FieldInput, Generated, GeneratedView, HealthView,
+    ApiError, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, FieldInput, Generated, GeneratedView, GroupView, HealthView,
     ImportReport, InviteView, ItemView, Request, Revealed, SmsCode, Status, Style, SyncReport,
 };
 use tessera_core::Kind;
@@ -206,6 +206,20 @@ fn desktops_form_a_mesh_that_survives_the_device_that_started_it() {
     quick.call::<()>(&Request::Update { id: created.id, fields: vec![input(field::TITLE, "Work mail")] }).unwrap();
     drop(quick);
     wait_for(&mut desk, &["Work mail"]);
+
+    for name in ["Bank", "Travel"] {
+        desk.call::<Created>(&Request::CreateGroup { name: name.into() }).unwrap();
+    }
+    let groups: Vec<GroupView> = desk.call(&Request::Groups).unwrap();
+    desk.call::<()>(&Request::MoveGroup { id: groups[1].id, index: 0 }).unwrap();
+    let group_names = |client: &mut Client| client.call::<Vec<GroupView>>(&Request::Groups).unwrap().into_iter().map(|group| group.name).collect::<Vec<_>>();
+    assert_eq!(group_names(&mut desk), ["Travel", "Bank"]);
+    let started = Instant::now();
+    while group_names(&mut mbp) != ["Travel", "Bank"] {
+        assert!(started.elapsed() < Duration::from_secs(15), "the group order never reached the other desktop");
+        mbp.call::<SyncReport>(&Request::Sync).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+    }
 
     mbp.call::<SyncReport>(&Request::Sync).unwrap();
     let devices: Vec<DeviceView> = mbp.call(&Request::Devices).unwrap();

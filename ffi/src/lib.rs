@@ -781,6 +781,11 @@ impl Tessera {
         self.with(|vault| Ok(vault.rename_group(target, &name)?))
     }
 
+    pub fn move_group(&self, id: String, index: u32) -> Outcome<()> {
+        let target = self::id(&id)?;
+        self.with(|vault| Ok(vault.move_group(target, index as usize)?))
+    }
+
     pub fn delete_group(&self, id: String) -> Outcome<()> {
         let target = self::id(&id)?;
         self.with(|vault| Ok(vault.delete_group(target)?))

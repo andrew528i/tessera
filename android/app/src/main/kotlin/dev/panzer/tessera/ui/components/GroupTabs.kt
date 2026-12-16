@@ -19,6 +19,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -193,8 +194,8 @@ private fun GroupPill(text: String, selected: Boolean, tag: String, group: Group
     }
     var pressed by remember { mutableStateOf(false) }
     val choices = listOfNotNull(
-        HoldChoice("", stringResource(if (group == null) R.string.vault_new_entry else R.string.vault_new_entry_here), false, "groupMenu:new"),
-        group?.let { HoldChoice("", stringResource(R.string.item_edit), false, "groupMenu:edit") },
+        HoldChoice("", stringResource(if (group == null) R.string.vault_new_entry else R.string.vault_new_entry_here), false, "groupMenu:new", icon = Icons.Rounded.Add),
+        group?.let { HoldChoice("", stringResource(R.string.item_edit), false, "groupMenu:edit", icon = Icons.Rounded.Edit) },
     )
     HoldMenu(
         actionLabel = stringResource(if (group == null) R.string.vault_new_entry else R.string.settings_edit_group),

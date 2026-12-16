@@ -13,11 +13,14 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
@@ -67,7 +71,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-class HoldChoice(val label: String, val shown: String, val monospace: Boolean, val tag: String, val expiresAt: Long? = null, val period: Long = 30)
+class HoldChoice(val label: String, val shown: String, val monospace: Boolean, val tag: String, val expiresAt: Long? = null, val period: Long = 30, val icon: ImageVector? = null)
 
 @Composable
 fun HoldMenu(
@@ -181,6 +185,7 @@ fun HoldMenu(
                         Row(
                             Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = ROW_HEIGHT)
                                 .background(if (hovered == index) Palette.accent.copy(alpha = 0.42f) else Palette.raised)
                                 .clickable { choose(index) }
                                 .onGloballyPositioned { tops[index] = it.positionOnScreen().y }
@@ -188,6 +193,10 @@ fun HoldMenu(
                                 .testTag(choice.tag),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            choice.icon?.let { icon ->
+                                Icon(icon, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(22.dp))
+                                Spacer(Modifier.width(14.dp))
+                            }
                             Column(Modifier.weight(1f)) {
                                 if (choice.label.isNotEmpty()) Text(choice.label, style = MaterialTheme.typography.labelLarge, color = Palette.muted)
                                 Text(choice.shown, style = MaterialTheme.typography.titleMedium, color = Palette.text, fontFamily = if (choice.monospace) Mono else null, maxLines = 1)
@@ -234,6 +243,7 @@ private class BesideFinger(private val press: IntOffset, private val gap: Int, p
 }
 
 private val SHAPE = RoundedCornerShape(14.dp)
+private val ROW_HEIGHT = 64.dp
 private val GAP = 20.dp
 private val MARGIN = 12.dp
 private const val TICK_MILLIS = 1000L

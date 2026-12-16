@@ -75,10 +75,8 @@ import dev.panzer.tessera.data.AUTO_LOCK_CHOICES
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Biometric
 import dev.panzer.tessera.data.WebsiteIcons
-import dev.panzer.tessera.data.defaultLength
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.data.generator
-import dev.panzer.tessera.data.generatorLengths
 import dev.panzer.tessera.ui.components.Avatar
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.EntryChoice
@@ -102,6 +100,7 @@ import uniffi.tessera.Entry
 import uniffi.tessera.GroupInfo
 import uniffi.tessera.PasswordHealth
 import uniffi.tessera.Style
+import uniffi.tessera.generatorLengths
 
 @Composable
 private fun Header(title: String, onBack: () -> Unit) {
@@ -771,7 +770,7 @@ fun GeneratorScreen(onBack: () -> Unit) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .selectable(selected = style == option, role = Role.RadioButton) { if (option != style) choose(option, defaultLength(option)) }
+                                .selectable(selected = style == option, role = Role.RadioButton) { if (option != style) choose(option, generatorLengths(option)?.default?.toInt() ?: 0) }
                                 .padding(horizontal = 18.dp, vertical = 12.dp)
                                 .testTag("generatorStyle:${option.name}"),
                             verticalAlignment = Alignment.CenterVertically,
@@ -787,8 +786,8 @@ fun GeneratorScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            if (style != Style.STRONG) {
-                val range = generatorLengths(style)
+            generatorLengths(style)?.let { lengths ->
+                val range = lengths.min.toInt()..lengths.max.toInt()
                 key(style, length) {
                     val state = rememberSliderState(length.toFloat(), range.last - range.first - 1, range.first.toFloat()..range.last.toFloat())
                     Column {

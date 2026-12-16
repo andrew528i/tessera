@@ -30,6 +30,7 @@ pub mod qobject {
         #[qproperty(QString, window_view, cxx_name = "windowView")]
         #[qproperty(QString, window_status, cxx_name = "windowStatus")]
         #[qproperty(bool, ssh_keys, cxx_name = "sshKeys", READ, CONSTANT)]
+        #[qproperty(QString, generator_lengths, cxx_name = "generatorLengths", READ, CONSTANT)]
         type Backend = super::BackendRust;
 
         #[qsignal]
@@ -195,6 +196,7 @@ pub struct BackendRust {
     window_view: QString,
     window_status: QString,
     ssh_keys: bool,
+    generator_lengths: QString,
     controller: Controller,
     typer: Typer,
     desktop: Option<Desktop>,
@@ -228,6 +230,7 @@ impl Default for BackendRust {
             window_view: QString::default(),
             window_status: QString::default(),
             ssh_keys: features::SSH_KEYS,
+            generator_lengths: QString::from(controller::generator_lengths().as_str()),
             controller: Controller::new(Arc::new(Client::new(socket)), Arc::new(WebsiteIcons::new(&cache)), clock),
             typer: Typer::default(),
             desktop: None,

@@ -8,7 +8,7 @@ use tessera_core::clock::{Stamp, now_millis};
 use tessera_core::crypto::KdfParams;
 use tessera_core::format::{self, Expiry, ExpiryLayout as CoreExpiryLayout};
 use tessera_core::generated::Origin;
-use tessera_core::generator::{self, Style as GeneratorStyle};
+use tessera_core::generator::{self, Kind as GeneratorKind};
 use tessera_core::item::{Value, field};
 use tessera_core::totp::Totp;
 use tessera_core::members::{Claim, DeviceKind, Member, device_name, sign_device};
@@ -124,6 +124,35 @@ pub enum Style {
     Symbols,
     Pin,
     Words,
+}
+
+impl Style {
+    fn kind(self) -> GeneratorKind {
+        match self {
+            Self::Strong => GeneratorKind::Strong,
+            Self::Letters => GeneratorKind::Letters,
+            Self::Symbols => GeneratorKind::Symbols,
+            Self::Pin => GeneratorKind::Pin,
+            Self::Words => GeneratorKind::Words,
+        }
+    }
+
+    fn of(kind: GeneratorKind) -> Self {
+        match kind {
+            GeneratorKind::Strong => Self::Strong,
+            GeneratorKind::Letters => Self::Letters,
+            GeneratorKind::Symbols => Self::Symbols,
+            GeneratorKind::Pin => Self::Pin,
+            GeneratorKind::Words => Self::Words,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct GeneratorLengths {
+    pub min: u32,
+    pub max: u32,
+    pub default: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -849,15 +878,7 @@ impl Tessera {
     }
 
     pub fn generate(&self, style: Style, length: u32) -> Outcome<String> {
-        let length = length as usize;
-        let style = match style {
-            Style::Strong => GeneratorStyle::Strong,
-            Style::Letters => GeneratorStyle::Letters { length },
-            Style::Symbols => GeneratorStyle::Symbols { length },
-            Style::Pin => GeneratorStyle::Pin { length },
-            Style::Words => GeneratorStyle::Words { count: length },
-        };
-        Ok(generator::generate(style)?.to_string())
+        Ok(generator::generate(style.kind().style(length as usize))?.to_string())
     }
 
     pub fn relay_code(&self, targets: Vec<Target>, code: String, sender: String) -> Outcome<u32> {
@@ -985,6 +1006,22 @@ impl Tessera {
         replica.add_statement(&statement)?;
         Ok(())
     }
+}
+
+#[uniffi::export]
+pub fn generator_lengths(style: Style) -> Option<GeneratorLengths> {
+    let to = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
+    style.kind().lengths().map(|lengths| GeneratorLengths { min: to(lengths.min), max: to(lengths.max), default: to(lengths.default) })
+}
+
+#[uniffi::export]
+pub fn generator_length(style: Style, wanted: u32) -> u32 {
+    u32::try_from(style.kind().length(wanted as usize)).unwrap_or(u32::MAX)
+}
+
+#[uniffi::export]
+pub fn signup_style(style: Style) -> Style {
+    Style::of(style.kind().for_signup())
 }
 
 #[uniffi::export]

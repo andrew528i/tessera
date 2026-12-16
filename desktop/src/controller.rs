@@ -5,6 +5,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 use tessera_api::Style;
+use tessera_core::generator::{Kind, Style as CoreStyle};
 use zeroize::Zeroizing;
 
 use crate::client::{Client, Editable, Failure, Outcome, SECRET_FIELDS};
@@ -980,15 +981,26 @@ impl Controller {
     }
 }
 
+pub const GENERATOR_KINDS: [(&str, Kind); 5] =
+    [("strong", Kind::Strong), ("words", Kind::Words), ("pin", Kind::Pin), ("letters", Kind::Letters), ("symbols", Kind::Symbols)];
+
 pub fn generator_style(name: &str, length: i32) -> Style {
-    let length = usize::try_from(length).unwrap_or_default();
-    match name {
-        "words" => Style::Words { count: length },
-        "pin" => Style::Pin { length },
-        "letters" => Style::Letters { length },
-        "symbols" => Style::Symbols { length },
-        _ => Style::Strong,
+    let kind = GENERATOR_KINDS.iter().find(|(known, _)| *known == name).map_or(Kind::Strong, |(_, kind)| *kind);
+    match kind.style(usize::try_from(length).unwrap_or_default()) {
+        CoreStyle::Strong => Style::Strong,
+        CoreStyle::Letters { length } => Style::Letters { length },
+        CoreStyle::Symbols { length } => Style::Symbols { length },
+        CoreStyle::Pin { length } => Style::Pin { length },
+        CoreStyle::Words { count } => Style::Words { count },
     }
+}
+
+pub fn generator_lengths() -> String {
+    let lengths: serde_json::Map<String, Value> = GENERATOR_KINDS
+        .iter()
+        .filter_map(|(name, kind)| kind.lengths().map(|lengths| ((*name).to_owned(), serde_json::json!({ "from": lengths.min, "to": lengths.max, "initial": lengths.default }))))
+        .collect();
+    Value::Object(lengths).to_string()
 }
 
 pub fn epoch() -> f64 {
@@ -1488,8 +1500,10 @@ mod tests {
         assert_eq!(generated(&mut fixture, "letters", 12).len(), 12);
         assert_eq!(generated(&mut fixture, "symbols", 30).len(), 30);
         assert_eq!(generated(&mut fixture, "anything else", 0).len(), 20);
-        fixture.controller.fresh_password(generator_style("pin", 2));
-        assert!(updates(&fixture.settle()).iter().any(|update| update.starts_with("error")), "the core refuses lengths out of range");
+        assert_eq!(generated(&mut fixture, "pin", 2).len(), 6, "a length out of range falls back to the style's default");
+        let lengths: Value = serde_json::from_str(&generator_lengths()).unwrap();
+        assert_eq!(lengths["words"], serde_json::json!({ "from": 4, "to": 8, "initial": 4 }));
+        assert!(lengths.get("strong").is_none());
     }
 
     #[test]

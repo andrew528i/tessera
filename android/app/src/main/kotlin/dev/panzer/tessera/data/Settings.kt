@@ -12,6 +12,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import uniffi.tessera.Style
+import uniffi.tessera.generatorLength
+import uniffi.tessera.signupStyle
 
 private val Context.store by preferencesDataStore("settings")
 
@@ -37,24 +39,16 @@ const val SETUP_VERSION = 1
 const val DEFAULT_AUTO_LOCK = 3
 val AUTO_LOCK_CHOICES = listOf(1, 3, 5, 15)
 
-fun generatorLengths(style: Style): IntRange = when (style) {
-    Style.PIN -> 4..12
-    Style.WORDS -> 4..8
-    else -> 8..64
-}
-
-fun defaultLength(style: Style): Int = when (style) {
-    Style.PIN -> 6
-    Style.WORDS -> 4
-    else -> 20
-}
-
 fun AppSettings.generator(): Pair<Style, Int> {
     val style = Style.entries.firstOrNull { it.name == generatorStyle } ?: Style.STRONG
-    return style to (generatorLength.takeIf { it in generatorLengths(style) } ?: defaultLength(style))
+    return style to generatorLength(style, generatorLength.coerceAtLeast(0).toUInt()).toInt()
 }
 
-fun AppSettings.signupGenerator(): Pair<Style, Int> = generator().takeIf { it.first != Style.PIN } ?: (Style.STRONG to defaultLength(Style.STRONG))
+fun AppSettings.signupGenerator(): Pair<Style, Int> {
+    val (style, length) = generator()
+    val signup = signupStyle(style)
+    return signup to generatorLength(signup, length.toUInt()).toInt()
+}
 
 class Settings(private val context: Context) {
     private object Keys {

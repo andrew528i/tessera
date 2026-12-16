@@ -100,6 +100,12 @@ TestCase {
         verify(component.status === Component.Ready, component.errorString())
         root = component.createObject(null)
         verify(root !== null, "cannot create Overlay.qml")
+        root.generatorLengths = {
+            "words": { "from": 4, "to": 8, "initial": 4 },
+            "pin": { "from": 4, "to": 12, "initial": 6 },
+            "letters": { "from": 8, "to": 64, "initial": 20 },
+            "symbols": { "from": 8, "to": 64, "initial": 20 }
+        }
         record(root.valueSelected, "selectedValues", (path, field, action) => [path, field, action])
         record(root.copyValueRequested, "copiedValues", (value, message) => [value, message])
         record(root.copyValueRequested, "copyMetadata", (value, message, validUntil, sensitive) => [validUntil, sensitive])

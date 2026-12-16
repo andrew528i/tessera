@@ -49,6 +49,7 @@ ApplicationWindow {
     property bool unlockVisible: false
     property bool showMasterPassword: false
     property bool sshKeys: false
+    property var generatorLengths: ({})
     property bool helpVisible: false
     property bool helpPinned: false
     property string pendingTotpImport: ""
@@ -1157,6 +1158,7 @@ ApplicationWindow {
             GeneratedPasswords {
                 id: generatedView
                 objectName: "generatedPasswords"
+                lengths: window.generatorLengths
                 visible: window.view === "generated" && !window.unlockVisible
                 busy: window.loading
                 Layout.fillWidth: true

@@ -24,6 +24,52 @@ const TAIL: usize = 5;
 static WORDS: LazyLock<Vec<&str>> = LazyLock::new(|| include_str!("words.txt").lines().collect());
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Strong,
+    Letters,
+    Symbols,
+    Pin,
+    Words,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lengths {
+    pub min: usize,
+    pub max: usize,
+    pub default: usize,
+}
+
+impl Kind {
+    pub fn lengths(self) -> Option<Lengths> {
+        match self {
+            Self::Strong => None,
+            Self::Letters | Self::Symbols => Some(Lengths { min: MIN_LENGTH, max: 64, default: 20 }),
+            Self::Pin => Some(Lengths { min: MIN_PIN, max: 12, default: 6 }),
+            Self::Words => Some(Lengths { min: MIN_WORDS, max: MAX_WORDS, default: DEFAULT_WORDS }),
+        }
+    }
+
+    pub fn length(self, wanted: usize) -> usize {
+        self.lengths().map_or(0, |lengths| if (lengths.min..=lengths.max).contains(&wanted) { wanted } else { lengths.default })
+    }
+
+    pub fn style(self, wanted: usize) -> Style {
+        let length = self.length(wanted);
+        match self {
+            Self::Strong => Style::Strong,
+            Self::Letters => Style::Letters { length },
+            Self::Symbols => Style::Symbols { length },
+            Self::Pin => Style::Pin { length },
+            Self::Words => Style::Words { count: length },
+        }
+    }
+
+    pub fn for_signup(self) -> Self {
+        if self == Self::Pin { Self::Strong } else { self }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
     Strong,
     Letters { length: usize },
@@ -176,6 +222,23 @@ mod tests {
         for set in [CONSONANTS, VOWELS, LOWER, UPPER, DIGITS, SYMBOLS] {
             assert!(!look_alike(std::str::from_utf8(set).unwrap()));
         }
+    }
+
+    #[test]
+    fn each_kind_offers_its_lengths_and_falls_back_to_its_default() {
+        assert_eq!(Kind::Strong.lengths(), None);
+        assert_eq!(Kind::Strong.style(40), Style::Strong);
+        assert_eq!(Kind::Words.style(7), Style::Words { count: 7 });
+        assert_eq!(Kind::Words.style(20), Style::Words { count: DEFAULT_WORDS }, "twenty is a letters length, not a word count");
+        assert_eq!(Kind::Pin.style(40), Style::Pin { length: 6 });
+        assert_eq!(Kind::Letters.style(4), Style::Letters { length: 20 });
+        assert_eq!(Kind::Symbols.length(32), 32);
+        for kind in [Kind::Letters, Kind::Symbols, Kind::Pin, Kind::Words] {
+            let lengths = kind.lengths().unwrap();
+            assert!(generate(kind.style(lengths.min)).is_ok() && generate(kind.style(lengths.max)).is_ok(), "{kind:?}");
+        }
+        assert_eq!(Kind::Pin.for_signup(), Kind::Strong);
+        assert_eq!(Kind::Words.for_signup(), Kind::Words);
     }
 
     #[test]

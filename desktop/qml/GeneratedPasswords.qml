@@ -15,13 +15,14 @@ ColumnLayout {
     property string style: "strong"
     property int length: 0
     property bool settingsOpen: false
+    property var lengths: ({})
     readonly property var styles: [
         { "name": "strong", "label": "Strong" },
-        { "name": "words", "label": "Words", "from": 4, "to": 8, "initial": 4, "unit": "words" },
-        { "name": "pin", "label": "PIN", "from": 4, "to": 12, "initial": 6, "unit": "digits" },
-        { "name": "letters", "label": "Letters", "from": 8, "to": 64, "initial": 20, "unit": "characters" },
-        { "name": "symbols", "label": "Symbols", "from": 8, "to": 64, "initial": 20, "unit": "characters" }
-    ]
+        { "name": "words", "label": "Words", "unit": "words" },
+        { "name": "pin", "label": "PIN", "unit": "digits" },
+        { "name": "letters", "label": "Letters", "unit": "characters" },
+        { "name": "symbols", "label": "Symbols", "unit": "characters" }
+    ].map(spec => Object.assign({}, spec, lengths[spec.name] || {}))
     readonly property var styleSpec: styles.find(spec => spec.name === style) || styles[0]
     readonly property bool sized: styleSpec.from !== undefined
     readonly property int styleLength: !sized ? 0 : length >= styleSpec.from && length <= styleSpec.to ? length : styleSpec.initial

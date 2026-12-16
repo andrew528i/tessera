@@ -6,6 +6,7 @@ import android.app.slice.Slice
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.service.autofill.AutofillService
@@ -107,9 +108,15 @@ class TesseraAutofillService : AutofillService() {
     private fun trusted(form: Form): Form =
         if (form.target.domain != null && !Browsers.isBrowser(this, form.target.packageName)) form.copy(target = form.target.copy(viaApp = true)) else form
 
-    @Suppress("DEPRECATION")
+    override fun onSessionDestroyed(history: FillEventHistory?) = forgetUsed(history)
+
     private fun forgetUsedCodes() {
-        val history = runCatching { fillEventHistory }.getOrNull()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) return
+        @Suppress("DEPRECATION")
+        forgetUsed(runCatching { fillEventHistory }.getOrNull())
+    }
+
+    private fun forgetUsed(history: FillEventHistory?) {
         val chosen = history?.events.orEmpty()
             .filter { it.type == FillEventHistory.Event.TYPE_DATASET_SELECTED || it.type == FillEventHistory.Event.TYPE_DATASET_AUTHENTICATION_SELECTED }
             .mapNotNull { it.datasetId }
@@ -408,7 +415,7 @@ class TesseraAutofillService : AutofillService() {
             }
         }
 
-        private suspend fun create(context: Context, target: Target, title: String, username: String?, password: String): String {
+        private suspend fun create(context: Context, target: Target, title: String, username: String?, password: String, distinct: Boolean = false): String {
             val vault = TesseraApplication.of(context).vault
             val url = Matcher.url(target)
             return try {
@@ -425,6 +432,10 @@ class TesseraAutofillService : AutofillService() {
                 context.getString(R.string.autofill_saved, title)
             } catch (clash: TesseraException.Duplicate) {
                 val existing = vault.item(clash.id)
+                val place = target.domain?.removePrefix("www.") ?: target.packageName
+                if (existing.entry.urls.isNotEmpty() && !Matcher.sameSite(existing.entry, target) && !distinct && place != null) {
+                    return create(context, target, "$title ($place)", username, password, distinct = true)
+                }
                 val fields = existing.fields.associate { it.name to it.value }
                 val urls = fields[URLS].orEmpty().lines().filter { it.isNotBlank() }
                 val changes = listOfNotNull(

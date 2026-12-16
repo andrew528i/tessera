@@ -41,4 +41,29 @@ class SavedDuplicateTest {
         assertEquals("new-Secret-2", fields["password"])
         assertEquals(Matcher.url(target), fields["urls"])
     }
+
+    @Test
+    fun aLoginOfAnotherSiteWithTheSameNameGetsItsOwnEntry() {
+        assumeTrue("needs an unlocked test vault, run make check", app.vault.stage.value == Stage.Unlocked)
+        val target = Target("mail.savetest.example", null)
+        val title = Matcher.title(app, target)
+        val elsewhere = runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", title, false),
+                    FieldValue("username", "twin@example.com", false),
+                    FieldValue("password", "elsewhere-Secret-1", true),
+                    FieldValue("urls", "https://mail.elsewhere.example", false),
+                ),
+                null,
+            )
+        }
+        val message = runBlocking { TesseraAutofillService.save(app, target, "twin@example.com", "here-Secret-2") }
+        val distinct = "$title (mail.savetest.example)"
+        assertEquals(app.getString(R.string.autofill_saved, distinct), message)
+        val own = app.vault.entries.value.single { it.title == distinct }
+        assertEquals("here-Secret-2", runBlocking { app.vault.item(own.id) }.fields.first { it.name == "password" }.value)
+        assertEquals("elsewhere-Secret-1", runBlocking { app.vault.item(elsewhere) }.fields.first { it.name == "password" }.value)
+    }
 }

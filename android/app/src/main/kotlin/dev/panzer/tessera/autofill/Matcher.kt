@@ -11,6 +11,7 @@ data class Target(val domain: String?, val packageName: String?, val viaApp: Boo
 
 object Matcher {
     private const val EXACT = 100
+    private const val SAME_SITE = 80
     private val secondLevel = setOf("co", "com", "org", "net", "gov", "ac", "edu", "or", "ne", "go")
     private val noise = setOf("com", "org", "net", "android", "app", "apps", "mobile", "client", "ru", "io", "dev", "www", "google")
 
@@ -32,7 +33,7 @@ object Matcher {
         if (domain != null) {
             return when {
                 hosts.any { it == domain } -> EXACT
-                hosts.any { base(it) == base(domain) } -> 80
+                hosts.any { base(it) == base(domain) } -> SAME_SITE
                 else -> 0
             }
         }
@@ -49,6 +50,8 @@ object Matcher {
     }
 
     fun exact(entry: Entry, target: Target): Boolean = score(entry, target) >= EXACT
+
+    fun sameSite(entry: Entry, target: Target): Boolean = score(entry, target) >= SAME_SITE
 
     fun hinted(entries: List<Entry>, target: Target): List<Entry> =
         if (target.viaApp) (rank(entries, target) + rank(entries, target.copy(viaApp = false))).distinctBy { it.id } else rank(entries, target)

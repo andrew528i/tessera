@@ -131,6 +131,7 @@ fun SettingsScreen(
     onHealth: () -> Unit,
     onDevices: () -> Unit,
     onPermissions: () -> Unit,
+    onLog: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val app = TesseraApplication.of(activity)
@@ -381,6 +382,12 @@ fun SettingsScreen(
                 }
             }
             BackupSettings(onMessage)
+            Column {
+                SectionLabel(stringResource(R.string.settings_troubleshooting_section))
+                Panel {
+                    SettingRow(stringResource(R.string.log_title), stringResource(R.string.log_row_subtitle), onClick = onLog, tag = "log")
+                }
+            }
         }
     }
 

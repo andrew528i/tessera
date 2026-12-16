@@ -10,6 +10,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import dev.panzer.tessera.credentials.Base64Url
 import dev.panzer.tessera.credentials.WebAuthn
+import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.Stage
 import java.security.KeyFactory
 import java.security.Signature
@@ -158,6 +159,17 @@ class CredentialFlowTest {
                     update(signed)
                     verify(Base64Url.decode(response.getString("signature")))
                 },
+            )
+            device.pressBack()
+
+            instrumentation.runOnMainSync { app.vault.lock() }
+            call("passkey-get", "rp" to RP, "challenge" to "bG9ja2Vk")
+            tap(Pattern.quote(shopper))
+            verifyWith(password)
+            assertEquals("a locked Tessera offers the passkey itself", registration.getString("id"), JSONObject(json()).getString("id"))
+            assertTrue(
+                "the log tells what was offered",
+                Diagnostics.records().any { "asked for a passkey for $RP, offered 1 of 1 kept while locked" in it.message },
             )
             device.pressBack()
         } finally {

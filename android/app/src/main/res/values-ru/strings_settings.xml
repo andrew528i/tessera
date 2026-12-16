@@ -273,4 +273,10 @@
     </plurals>
     <string name="recovery_recover">Восстановить</string>
     <string name="recovery_later">Позже</string>
+    <string name="settings_troubleshooting_section">Диагностика</string>
+    <string name="log_title">Журнал</string>
+    <string name="log_row_subtitle">Что Tessera делала на этом телефоне: входы, ключи доступа, автозаполнение и синхронизация</string>
+    <string name="log_intro">Хранится только на этом телефоне и сам обновляется по кругу, поэтому не растёт больше 1 МБ. Паролей, ключей и кодов в нём нет.</string>
+    <string name="log_empty">Записей пока нет</string>
+    <string name="log_all">Все</string>
 </resources>

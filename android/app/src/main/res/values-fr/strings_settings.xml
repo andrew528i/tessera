@@ -261,4 +261,10 @@
     </plurals>
     <string name="recovery_recover">Récupérer</string>
     <string name="recovery_later">Plus tard</string>
+    <string name="settings_troubleshooting_section">Diagnostic</string>
+    <string name="log_title">Journal d’activité</string>
+    <string name="log_row_subtitle">Ce que Tessera a fait sur ce téléphone : connexions, clés d’accès, saisie automatique et synchronisation</string>
+    <string name="log_intro">Conservé uniquement sur ce téléphone et renouvelé automatiquement, il ne dépasse jamais 1 Mo environ. Il ne contient ni mots de passe, ni clés, ni codes.</string>
+    <string name="log_empty">Rien n’a encore été consigné</string>
+    <string name="log_all">Tout</string>
 </resources>

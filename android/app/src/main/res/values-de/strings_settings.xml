@@ -249,4 +249,10 @@
     </plurals>
     <string name="recovery_recover">Wiederherstellen</string>
     <string name="recovery_later">Später</string>
+    <string name="settings_troubleshooting_section">Fehlersuche</string>
+    <string name="log_title">Protokoll</string>
+    <string name="log_row_subtitle">Was Tessera auf diesem Telefon getan hat: Anmeldungen, Passkeys, Autofill und Sync</string>
+    <string name="log_intro">Bleibt nur auf diesem Telefon und rotiert von selbst, sodass es nie über etwa 1 MB wächst. Es enthält keine Passwörter, Schlüssel oder Codes.</string>
+    <string name="log_empty">Noch keine Einträge</string>
+    <string name="log_all">Alle</string>
 </resources>

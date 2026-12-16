@@ -3,6 +3,8 @@ package dev.panzer.tessera
 import dev.panzer.tessera.credentials.Base64Url
 import dev.panzer.tessera.credentials.Caller
 import dev.panzer.tessera.credentials.Passkey
+import dev.panzer.tessera.credentials.Passkeys
+import dev.panzer.tessera.credentials.StoredPasskey
 import dev.panzer.tessera.credentials.WebAuthn
 import dev.panzer.tessera.credentials.WebAuthnException
 import dev.panzer.tessera.ui.PASSKEY_ID
@@ -20,6 +22,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import uniffi.tessera.Entry
+import uniffi.tessera.EntryPasskey
+import uniffi.tessera.Kind
 
 class WebAuthnTest {
     private val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
@@ -92,8 +97,42 @@ class WebAuthnTest {
         assertEquals("example.com", made.first.rpId)
         assertEquals("Jane", made.first.userName)
         assertTrue(JSONObject(made.second).getJSONObject("response").has("attestationObject"))
-        assertReason(WebAuthnException.Reason.InvalidState) { WebAuthn.register(create.put("excludeCredentials", JSONArray(listOf(JSONObject().put("id", Base64Url.encode(credentialId))))).toString(), caller, listOf(passkey)) }
+        assertReason(WebAuthnException.Reason.InvalidState) { WebAuthn.register(create.put("excludeCredentials", JSONArray(listOf(JSONObject().put("id", Base64Url.encode(credentialId))))).toString(), caller, listOf(StoredPasskey("1", "Example", "example.com", credentialId, "Jane"))) }
         assertReason(WebAuthnException.Reason.NotSupported) { WebAuthn.register(create.put("pubKeyCredParams", JSONArray(listOf(JSONObject().put("type", "public-key").put("alg", -257)))).toString(), caller, emptyList()) }
+    }
+
+    @Test
+    fun storedPasskeysComeFromTheListedEntriesSoALockedPhoneCanOfferThem() {
+        fun login(id: String, rp: String?, credential: String = Base64Url.encode(credentialId), trashed: ULong? = null) = Entry(
+            id = id,
+            kind = Kind.LOGIN,
+            title = "Login $id",
+            username = null,
+            urls = emptyList(),
+            groupId = null,
+            groupName = null,
+            hasPassword = false,
+            hasTotp = false,
+            totpPeriod = null,
+            attachments = 0u,
+            modified = 0u,
+            trashed = trashed,
+            used = null,
+            tags = emptyList(),
+            passkey = rp?.let { EntryPasskey(it, credential, "Jane") },
+        )
+        val entries = listOf(
+            login("1", "example.com"),
+            login("2", "other.test"),
+            login("3", null),
+            login("4", "example.com", trashed = 1u),
+            login("5", "example.com", credential = "not base64url!"),
+        )
+        val stored = Passkeys.stored(entries, "example.com")
+        assertEquals(listOf("1"), stored.map { it.entryId })
+        assertTrue(stored.single().credentialId.contentEquals(credentialId))
+        assertEquals("Jane", stored.single().userName)
+        assertEquals(listOf("1", "2"), Passkeys.stored(entries).map { it.entryId })
     }
 
     private fun request(rpId: String? = "example.com", challenge: String = "abc", allow: List<String>? = null): String {

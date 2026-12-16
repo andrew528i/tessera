@@ -261,4 +261,10 @@
     </plurals>
     <string name="recovery_recover">Recupera</string>
     <string name="recovery_later">Più tardi</string>
+    <string name="settings_troubleshooting_section">Diagnostica</string>
+    <string name="log_title">Registro attività</string>
+    <string name="log_row_subtitle">Cosa ha fatto Tessera su questo telefono: accessi, passkey, compilazione automatica e sincronizzazione</string>
+    <string name="log_intro">Resta solo su questo telefono e ruota da solo, quindi non supera mai circa 1 MB. Non contiene password, chiavi o codici.</string>
+    <string name="log_empty">Ancora nessuna voce</string>
+    <string name="log_all">Tutto</string>
 </resources>

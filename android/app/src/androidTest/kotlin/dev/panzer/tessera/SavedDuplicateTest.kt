@@ -76,7 +76,7 @@ class SavedDuplicateTest {
         fun key(byte: Byte, user: String) = Passkey(rp, byteArrayOf(byte), byteArrayOf(9), user, byteArrayOf(byte, 1))
         val first = runBlocking { Passkeys.save(app.vault, key(1, "pk@example.com")) }
         assertEquals(first, runBlocking { Passkeys.save(app.vault, key(2, "pk@example.com")) })
-        assertEquals(listOf<Byte>(2), runBlocking { Passkeys.stored(app.vault, rp) }.single().passkey.credentialId.toList())
+        assertEquals(listOf<Byte>(2), Passkeys.stored(app.vault.entries.value, rp).single().credentialId.toList())
 
         runBlocking {
             app.vault.create(

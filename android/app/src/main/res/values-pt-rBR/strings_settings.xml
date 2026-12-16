@@ -261,4 +261,10 @@
     </plurals>
     <string name="recovery_recover">Recuperar</string>
     <string name="recovery_later">Depois</string>
+    <string name="settings_troubleshooting_section">Diagnóstico</string>
+    <string name="log_title">Registro de atividade</string>
+    <string name="log_row_subtitle">O que o Tessera fez neste celular: entradas, chaves de acesso, preenchimento automático e sincronização</string>
+    <string name="log_intro">Fica só neste celular e é renovado sozinho, então nunca passa de cerca de 1 MB. Não guarda senhas, chaves nem códigos.</string>
+    <string name="log_empty">Nada registrado ainda</string>
+    <string name="log_all">Tudo</string>
 </resources>

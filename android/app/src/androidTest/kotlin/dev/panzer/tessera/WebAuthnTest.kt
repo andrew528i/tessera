@@ -8,6 +8,7 @@ import dev.panzer.tessera.credentials.Base64Url
 import dev.panzer.tessera.credentials.Caller
 import dev.panzer.tessera.credentials.Passkey
 import dev.panzer.tessera.credentials.Passkeys
+import dev.panzer.tessera.credentials.StoredPasskey
 import dev.panzer.tessera.credentials.WebAuthn
 import dev.panzer.tessera.credentials.WebAuthnException
 import java.io.ByteArrayOutputStream
@@ -123,7 +124,7 @@ class WebAuthnTest {
     fun registrationRefusesExcludedUnsupportedAndForeignRequests() {
         val (passkey, _) = WebAuthn.register(creation(), app, emptyList())
         fun refused(block: () -> Unit) = assertThrows(WebAuthnException::class.java, block).reason
-        assertEquals(WebAuthnException.Reason.InvalidState, refused { WebAuthn.register(creation(passkey.credentialId), app, listOf(passkey)) })
+        assertEquals(WebAuthnException.Reason.InvalidState, refused { WebAuthn.register(creation(passkey.credentialId), app, listOf(StoredPasskey("1", "Example", passkey.rpId, passkey.credentialId, passkey.userName))) })
         assertEquals(WebAuthnException.Reason.NotSupported, refused { WebAuthn.register(creation(algorithms = listOf(-8, -257)), app, emptyList()) })
         assertEquals(WebAuthnException.Reason.Security, refused { WebAuthn.register(creation(), Caller("https://evil.test", null, null), emptyList()) })
         assertEquals(WebAuthnException.Reason.Data, refused { WebAuthn.register("not json", app, emptyList()) })

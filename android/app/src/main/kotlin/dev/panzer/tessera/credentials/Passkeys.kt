@@ -10,11 +10,12 @@ import dev.panzer.tessera.data.Vault
 import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.URLS
 import dev.panzer.tessera.ui.USERNAME
+import uniffi.tessera.Entry
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
 import uniffi.tessera.TesseraException
 
-class StoredPasskey(val entryId: String, val title: String, val passkey: Passkey)
+class StoredPasskey(val entryId: String, val title: String, val rpId: String, val credentialId: ByteArray, val userName: String)
 
 object Passkeys {
     fun caller(context: Context, info: CallingAppInfo, clientDataHash: ByteArray?): Caller {
@@ -35,16 +36,17 @@ object Passkeys {
         return if (host != null) Target(host, info.packageName) else Target(null, info.packageName)
     }
 
-    suspend fun stored(vault: Vault, rpId: String? = null): List<StoredPasskey> = vault.entries.value
-        .filter { it.kind == Kind.LOGIN }
+    fun stored(entries: List<Entry>, rpId: String? = null): List<StoredPasskey> = entries
+        .filter { it.kind == Kind.LOGIN && it.trashed == null }
         .mapNotNull { entry ->
-            val passkey = Passkey.from(vault.item(entry.id).fields.associate { it.name to it.value }) ?: return@mapNotNull null
-            StoredPasskey(entry.id, entry.title, passkey).takeIf { rpId == null || passkey.rpId == rpId }
+            val passkey = entry.passkey?.takeIf { rpId == null || it.rp == rpId } ?: return@mapNotNull null
+            val credentialId = runCatching { Base64Url.decode(passkey.credentialId) }.getOrNull() ?: return@mapNotNull null
+            StoredPasskey(entry.id, entry.title, passkey.rp, credentialId, passkey.userName)
         }
 
     suspend fun save(vault: Vault, passkey: Passkey): String {
         val target = Target(passkey.rpId, null)
-        val holders = stored(vault).map { it.entryId }.toSet()
+        val holders = stored(vault.entries.value).map { it.entryId }.toSet()
         val login = Matcher.rank(vault.entries.value.filter { it.kind == Kind.LOGIN }, target)
             .firstOrNull { it.id !in holders && (it.username ?: "").equals(passkey.userName, ignoreCase = true) }
         if (login != null) {

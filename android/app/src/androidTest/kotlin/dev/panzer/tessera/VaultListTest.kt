@@ -33,6 +33,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.Prompts
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
@@ -203,6 +204,26 @@ class VaultListTest {
         } finally {
             runBlocking { app.settings.forgetDeclined(prompts) }
         }
+    }
+
+    @Test
+    fun theLogAtTheBottomOfSettingsShowsWhatHappenedNewestFirst() {
+        val mark = "log check ${System.nanoTime()}"
+        Diagnostics.log("passkey", "$mark asked for a passkey, offered 1")
+        compose.waitUntil(5_000) { Diagnostics.records().any { mark in it.message } }
+
+        compose.onNodeWithTag("settings").performClick()
+        waitFor("log")
+        compose.onNodeWithTag("log").performScrollTo().performClick()
+        waitFor("logArea:passkey")
+        compose.onNodeWithTag("logArea:passkey").performClick()
+        fun areas() = compose.onAllNodes(hasTestTag("logRecord")).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].first().text }.toSet()
+        try {
+            compose.waitUntil(5_000) { areas() == setOf("passkey") }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("only passkey records stay after picking the area, shown: ${areas()}", timeout)
+        }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("$mark asked for a passkey, offered 1"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test

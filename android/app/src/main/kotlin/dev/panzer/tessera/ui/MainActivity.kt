@@ -80,6 +80,7 @@ import dev.panzer.tessera.ui.screens.GroupsScreen
 import dev.panzer.tessera.ui.screens.HealthScreen
 import dev.panzer.tessera.ui.screens.HistoryScreen
 import dev.panzer.tessera.ui.screens.ItemScreen
+import dev.panzer.tessera.ui.screens.LogScreen
 import dev.panzer.tessera.ui.screens.PermissionsScreen
 import dev.panzer.tessera.ui.screens.RecoveryDialog
 import dev.panzer.tessera.ui.screens.SettingsScreen
@@ -351,6 +352,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onHealth = { navigation.navigate("health") },
                         onDevices = { navigation.navigate("devices") },
                         onPermissions = { navigation.navigate("permissions") },
+                        onLog = { navigation.navigate("log") },
                         onMessage = message,
                     )
                 }
@@ -373,6 +375,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
             }
             composable("generator") { Screen { GeneratorScreen(onBack = { navigation.popBackStack() }) } }
             composable("permissions") { Screen { PermissionsScreen(activity, onBack = { navigation.popBackStack() }) } }
+            composable("log") { Screen { LogScreen(onBack = { navigation.popBackStack() }) } }
             composable("health") {
                 Screen { HealthScreen(onBack = { navigation.popBackStack() }, onOpen = { navigation.navigate("item/$it") }, onMessage = message) }
             }

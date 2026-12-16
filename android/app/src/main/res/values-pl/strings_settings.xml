@@ -273,4 +273,10 @@
     </plurals>
     <string name="recovery_recover">Odzyskaj</string>
     <string name="recovery_later">Później</string>
+    <string name="settings_troubleshooting_section">Diagnostyka</string>
+    <string name="log_title">Dziennik aktywności</string>
+    <string name="log_row_subtitle">Co Tessera robiła na tym telefonie: logowania, klucze dostępu, autouzupełnianie i synchronizacja</string>
+    <string name="log_intro">Przechowywany tylko na tym telefonie i rotowany samoczynnie, więc nigdy nie przekracza ok. 1 MB. Nie zawiera haseł, kluczy ani kodów.</string>
+    <string name="log_empty">Brak wpisów</string>
+    <string name="log_all">Wszystko</string>
 </resources>

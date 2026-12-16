@@ -249,4 +249,10 @@
     </plurals>
     <string name="recovery_recover">Recover</string>
     <string name="recovery_later">Later</string>
+    <string name="settings_troubleshooting_section">Troubleshooting</string>
+    <string name="log_title">Activity log</string>
+    <string name="log_row_subtitle">What Tessera did on this phone: sign-ins, passkeys, autofill and sync</string>
+    <string name="log_intro">Kept on this phone only and rotated by itself, so it never grows past about 1 MB. It holds no passwords, keys or codes.</string>
+    <string name="log_empty">Nothing logged yet</string>
+    <string name="log_all">All</string>
 </resources>

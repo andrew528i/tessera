@@ -82,7 +82,7 @@ object WebAuthn {
         ids(JSONObject(requestJson).optJSONArray("allowCredentials"))
     }.getOrDefault(emptyList())
 
-    fun register(requestJson: String, caller: Caller, known: List<Passkey>): Pair<Passkey, String> {
+    fun register(requestJson: String, caller: Caller, known: List<StoredPasskey>): Pair<Passkey, String> {
         val options = parse(requestJson)
         val rpId = creationRpId(requestJson, caller.origin) ?: throw WebAuthnException(WebAuthnException.Reason.Security, "The site did not say who it is")
         check(rpId, caller)
@@ -94,7 +94,7 @@ object WebAuthn {
         val userHandle = decode(user.optString("id"))
         val userName = user.optString("name").ifEmpty { user.optString("displayName") }
         val excluded = ids(options.optJSONArray("excludeCredentials"))
-        if (known.any { passkey -> passkey.rpId == rpId && excluded.any { it.contentEquals(passkey.credentialId) } }) {
+        if (known.any { stored -> stored.rpId == rpId && excluded.any { it.contentEquals(stored.credentialId) } }) {
             throw WebAuthnException(WebAuthnException.Reason.InvalidState, "Tessera already keeps a passkey for this account")
         }
         val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1"), random) }.generateKeyPair()

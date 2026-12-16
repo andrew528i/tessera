@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import uniffi.tessera.Entry
+import uniffi.tessera.EntryPasskey
 import uniffi.tessera.Kind
 import uniffi.tessera.Tag
 
@@ -23,7 +24,11 @@ class AutofillIndex(context: Context) {
                     .put("urls", JSONArray(entry.urls))
                     .put("totp", entry.hasTotp)
                     .put("tags", JSONArray(entry.tags.map { it.name }))
-                    .put("used", entry.used?.toLong() ?: JSONObject.NULL),
+                    .put("used", entry.used?.toLong() ?: JSONObject.NULL)
+                    .put(
+                        "passkey",
+                        entry.passkey?.let { JSONObject().put("rp", it.rp).put("id", it.credentialId).put("name", it.userName) } ?: JSONObject.NULL,
+                    ),
             )
         }
         sealed.write(json.toString())
@@ -41,6 +46,7 @@ class AutofillIndex(context: Context) {
                 val item = json.getJSONObject(index)
                 val urls = item.getJSONArray("urls")
                 val tags = item.optJSONArray("tags") ?: JSONArray()
+                val passkey = item.optJSONObject("passkey")
                 Entry(
                     id = item.getString("id"),
                     kind = Kind.entries.firstOrNull { it.name == item.optString("kind") } ?: Kind.LOGIN,
@@ -57,6 +63,7 @@ class AutofillIndex(context: Context) {
                     trashed = null,
                     used = item.takeIf { it.has("used") && !it.isNull("used") }?.getLong("used")?.toULong(),
                     tags = (0 until tags.length()).mapNotNull { index -> Tag.entries.firstOrNull { it.name == tags.getString(index) } },
+                    passkey = passkey?.let { EntryPasskey(it.getString("rp"), it.getString("id"), it.optString("name")) },
                 ) to item.optString("ending").takeIf { !item.isNull("ending") && it.isNotEmpty() }
             }
         }.getOrDefault(emptyList())

@@ -28,6 +28,7 @@ import androidx.lifecycle.lifecycleScope
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.autofill.TesseraAutofillService
+import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.PASSWORD
 import dev.panzer.tessera.ui.SheetActivity
@@ -70,6 +71,7 @@ class CredentialActivity : SheetActivity() {
             }.onSuccess { result ->
                 if (result != null) setResult(RESULT_OK, result)
             }.onFailure {
+                Diagnostics.log("credentials", "the ${mode.name} sheet failed", it)
                 Toast.makeText(this@CredentialActivity, describe(this@CredentialActivity, it), Toast.LENGTH_LONG).show()
             }
             finish()
@@ -78,7 +80,7 @@ class CredentialActivity : SheetActivity() {
 
     private suspend fun unlocked(): Intent? {
         val request = PendingIntentHandler.retrieveBeginGetCredentialRequest(intent) ?: return null
-        val response = TesseraCredentialService.credentials(this, request)
+        val response = TesseraCredentialService.credentials(this, request, TesseraApplication.of(this).vault.entries.value, unlocked = true)
         return Intent().also { PendingIntentHandler.setBeginGetCredentialResponse(it, response) }
     }
 
@@ -111,8 +113,10 @@ class CredentialActivity : SheetActivity() {
                 ?: throw WebAuthnException(WebAuthnException.Reason.NotAllowed, "This login has no passkey")
             val json = WebAuthn.authenticate(option.requestJson, caller, passkey)
             TesseraApplication.of(this).vault.markUsed(id)
+            Diagnostics.log("passkey", "signed in to ${passkey.rpId} for ${caller.origin}")
             Intent().also { PendingIntentHandler.setGetCredentialResponse(it, GetCredentialResponse(PublicKeyCredential(json))) }
         } catch (refused: WebAuthnException) {
+            Diagnostics.log("passkey", "refused a sign-in: ${refused.message}")
             Intent().also { PendingIntentHandler.setGetCredentialException(it, GetPublicKeyCredentialDomException(domError(refused), refused.message)) }
         }
     }
@@ -123,11 +127,13 @@ class CredentialActivity : SheetActivity() {
         val vault = TesseraApplication.of(this).vault
         return try {
             val caller = Passkeys.caller(this, request.callingAppInfo, created.clientDataHash)
-            val (passkey, json) = WebAuthn.register(created.requestJson, caller, Passkeys.stored(vault).map { it.passkey })
+            val (passkey, json) = WebAuthn.register(created.requestJson, caller, Passkeys.stored(vault.entries.value))
             val title = Passkeys.save(vault, passkey)
+            Diagnostics.log("passkey", "saved a new passkey for ${passkey.rpId} from ${caller.origin} in the entry $title")
             Toast.makeText(this, getString(R.string.credentials_passkey_saved, title), Toast.LENGTH_SHORT).show()
             Intent().also { PendingIntentHandler.setCreateCredentialResponse(it, CreatePublicKeyCredentialResponse(json)) }
         } catch (refused: WebAuthnException) {
+            Diagnostics.log("passkey", "refused to save a passkey: ${refused.message}")
             Intent().also { PendingIntentHandler.setCreateCredentialException(it, CreatePublicKeyCredentialDomException(domError(refused), refused.message)) }
         }
     }

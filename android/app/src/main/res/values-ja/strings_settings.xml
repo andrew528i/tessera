@@ -237,4 +237,10 @@
     </plurals>
     <string name="recovery_recover">復元</string>
     <string name="recovery_later">後で</string>
+    <string name="settings_troubleshooting_section">トラブルシューティング</string>
+    <string name="log_title">アクティビティログ</string>
+    <string name="log_row_subtitle">このスマートフォンでの Tessera の動作: サインイン、パスキー、自動入力、同期</string>
+    <string name="log_intro">このスマートフォンにのみ保存され、自動で入れ替わるため約 1 MB を超えません。パスワード、鍵、コードは含まれません。</string>
+    <string name="log_empty">まだ記録はありません</string>
+    <string name="log_all">すべて</string>
 </resources>

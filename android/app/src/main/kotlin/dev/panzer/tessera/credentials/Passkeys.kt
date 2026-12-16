@@ -1,8 +1,8 @@
 package dev.panzer.tessera.credentials
 
 import android.content.Context
-import androidx.credentials.provider.CallingAppInfo
 import androidx.core.net.toUri
+import androidx.credentials.provider.CallingAppInfo
 import dev.panzer.tessera.autofill.Browsers
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
@@ -12,6 +12,7 @@ import dev.panzer.tessera.ui.URLS
 import dev.panzer.tessera.ui.USERNAME
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
+import uniffi.tessera.TesseraException
 
 class StoredPasskey(val entryId: String, val title: String, val passkey: Passkey)
 
@@ -51,15 +52,28 @@ object Passkeys {
             return login.title
         }
         val title = Matcher.title(target)
-        vault.create(
-            Kind.LOGIN,
-            listOf(
-                FieldValue(TITLE, title, false),
-                FieldValue(USERNAME, passkey.userName.ifEmpty { null }, false),
-                FieldValue(URLS, Matcher.url(target), false),
-            ) + passkey.fields(),
-            null,
-        )
-        return title
+        suspend fun create(named: String): String {
+            vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue(TITLE, named, false),
+                    FieldValue(USERNAME, passkey.userName.ifEmpty { null }, false),
+                    FieldValue(URLS, Matcher.url(target), false),
+                ) + passkey.fields(),
+                null,
+            )
+            return named
+        }
+        return try {
+            create(title)
+        } catch (clash: TesseraException.Duplicate) {
+            val existing = vault.entries.value.firstOrNull { it.id == clash.id }
+            if (existing != null && Matcher.sameSite(existing, target)) {
+                vault.update(existing.id, passkey.fields(), existing.groupId)
+                existing.title
+            } else {
+                create("$title (${passkey.rpId})")
+            }
+        }
     }
 }

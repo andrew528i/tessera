@@ -214,7 +214,7 @@ Everything is tested, from the core to the screens:
 | Android device tests on an emulator | `make -C android check` | 33 |
 | NixOS VM with several desktops | `nix flake check` | 1 |
 
-`make check` runs a local test hub, starts the app on a freshly cleared emulator for the first-start flows, and then drives every screen, real autofill in a WebView and in apps, Credential Manager, passkeys, Wi-Fi saving from Settings and the system file picker for backups. `make check EMULATOR_API=33` runs the same tests on Android 13, the oldest version the app supports.
+`make check` runs a local test hub, starts the app on a freshly cleared emulator for the first-start flows, and then drives every screen, real autofill in a WebView and in apps, Credential Manager, passkeys, Wi-Fi saving from Settings and the system file picker for backups. `make check EMULATOR_API=33` runs the same tests on Android 13, the oldest version the app supports. Every device test sets up its own state, so `make check TEST=VaultFlowTest` or `TEST=VaultListTest#aCardOpensAsACardThatCopiesWhatIsTappedAndTurnsOver` runs just that in about a minute and a half.
 
 ## Roadmap
 

@@ -83,7 +83,11 @@ class VaultFlowTest {
 
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TesseraApplication
         compose.runOnUiThread { app.vault.lock() }
-        compose.waitUntil(30_000) { compose.exists("link") || compose.exists("password") }
+        compose.waitUntil(30_000) { compose.exists("joinVault") || compose.exists("link") || compose.exists("password") }
+        if (compose.exists("joinVault")) {
+            compose.onNodeWithTag("joinVault").performClick()
+            waitFor("link")
+        }
         if (compose.exists("link")) {
             compose.onNodeWithTag("link").performTextInput(link!!)
             compose.onNodeWithTag("pair").performClick()

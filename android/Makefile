@@ -19,6 +19,9 @@ EMULATOR_PORT := $(if $(filter 37.0,$(EMULATOR_API)),5560,5562)
 EMULATOR ?= emulator-$(EMULATOR_PORT)
 FAKE_NETWORK := .
 FRESH_TESTS := dev.panzer.tessera.StartFlowTest,dev.panzer.tessera.BackupFlowTest
+ABIS ?= $(if $(filter-out test check verify,$(MAKECMDGOALS)),arm64-v8a x86_64,$(if $(filter check verify,$(MAKECMDGOALS)),x86_64))
+TEST_ARGS ?= $(if $(TEST),-e class $(subst $(eval) ,$(comma),$(addprefix dev.panzer.tessera.,$(subst $(comma), ,$(TEST)))))
+comma := ,
 export ANDROID_ADB_SERVER_PORT ?= 5039
 RUN := $(if $(ANDROID_HOME),,nix develop $(CURDIR) --command)
 FIREBASE := $(CURDIR)/google-services.json
@@ -33,6 +36,7 @@ help:
 	  'make build      build the signed APK with SMS codes and the Play bundle without them' \
 	  'make test       run the unit tests' \
 	  'make check      run the device tests on the emulator ($(EMULATOR) or EMULATOR=)' \
+	  '                TEST=VaultFlowTest or TEST=VaultFlowTest,QuickFlowTest#opensTheSheet runs only those' \
 	  'make verify     run the unit tests and the device tests' \
 	  'make install    build and install it on the phone' \
 	  'make logs       follow the app log on the phone' \
@@ -45,7 +49,7 @@ help:
 rust:
 	@$(RUN) bash -euo pipefail -c ' \
 	  cd $(RUST); \
-	  cargo ndk -t arm64-v8a -t x86_64 -o $(STAGE)/jniLibs build --release -p tessera-ffi --quiet; \
+	  $(if $(ABIS),cargo ndk $(addprefix -t ,$(ABIS)) -o $(STAGE)/jniLibs build --release -p tessera-ffi --quiet;) \
 	  cargo build --release -p tessera-ffi --quiet; \
 	  rm -rf $(STAGE)/kotlin; \
 	  cargo run --release -p tessera-ffi --bin uniffi-bindgen --quiet -- generate \

@@ -98,7 +98,7 @@ TestCase {
         }
         const component = Qt.createComponent(Qt.resolvedUrl("../Overlay.qml"))
         verify(component.status === Component.Ready, component.errorString())
-        root = component.createObject(null)
+        root = component.createObject(null, { "searchEntries": searchEntries })
         verify(root !== null, "cannot create Overlay.qml")
         root.generatorLengths = {
             "words": { "from": 4, "to": 8, "initial": 4 },
@@ -135,6 +135,18 @@ TestCase {
         root.hide()
         root.destroy()
         root = null
+    }
+
+    function searchEntries(candidates, query) {
+        const tokens = query.toLowerCase().split(/\s+/).filter(token => token.length > 0)
+        const text = candidate => [candidate.title, candidate.username, candidate.group,
+            candidate.tags, candidate.urls.join(" ").replace(/[a-z][a-z0-9+.-]*:\/\//gi, "")].join(" ").toLowerCase()
+        return candidates.map((candidate, index) => index)
+            .filter(index => tokens.every(token => text(candidates[index]).includes(token)))
+            .sort((left, right) => candidates[right].boost - candidates[left].boost
+                || candidates[right].touched - candidates[left].touched
+                || candidates[left].title.toLowerCase().localeCompare(candidates[right].title.toLowerCase())
+                || left - right)
     }
 
     function open(searchText) {

@@ -167,6 +167,20 @@ class VaultListTest {
     }
 
     @Test
+    fun aSearchFindsAnEntryByPiecesOfItsTitleAndUsernameInAnyOrder() {
+        login("Searchmail", "xoreodor@searchmail.example", "Search-Secret-1")
+        login("Searchbank", "someone@bank.example", "Search-Secret-2")
+        waitFor("entry:Searchmail")
+        compose.onNodeWithTag("search").performTextInput("xore searchm")
+        waitGone("entry:Searchbank")
+        waitFor("entry:Searchmail")
+        compose.onNodeWithTag("search").performTextClearance()
+        compose.onNodeWithTag("search").performTextInput("srchbnk")
+        waitGone("entry:Searchmail")
+        waitFor("entry:Searchbank")
+    }
+
+    @Test
     fun savingADuplicateKeepsTheEditsAndOffersTheSavedEntry() {
         val existing = login("Dupe test", "same@example.com", "first-Secret-1")
         waitFor("add")

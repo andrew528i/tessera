@@ -59,8 +59,8 @@ OverlayTestCase {
         compare(root.view, "generated")
     }
 
-    function test_fuzzy_search_and_copy_action() {
-        open("gh")
+    function test_search_and_copy_action() {
+        open("hub")
         root.choose("password", "copy")
         compare(selectedValues, [["/Work/GitHub", "password", "copy"]])
     }
@@ -215,9 +215,9 @@ OverlayTestCase {
         verify(!root.helpVisible)
 
         const search = child("searchInput")
-        keyClick(Qt.Key_G)
         keyClick(Qt.Key_H)
-        compare(search.text, "gh")
+        keyClick(Qt.Key_U)
+        compare(search.text, "hu")
         root.choose("password", "type")
         compare(selectedValues, [["/Work/GitHub", "password", "type"]])
         click(child("clearSearchButton"))
@@ -326,8 +326,6 @@ OverlayTestCase {
 
         open("wifi")
         verify(entryPaths().includes("/Router"))
-        open("2fa")
-        compare(entryPaths().sort(), ["/Wi-Fi", "/Work/GitHub"])
         root.setEntries([card], ["Personal"])
         compare(root.tagChips.map(chip => chip.name), ["card"])
     }

@@ -113,6 +113,9 @@ pub mod qobject {
         #[qinvokable]
         fn close(self: Pin<&mut Backend>);
         #[qinvokable]
+        #[cxx_name = "searchEntries"]
+        fn search_entries(self: &Backend, candidates: &QString, query: &QString) -> QString;
+        #[qinvokable]
         #[cxx_name = "rememberSearch"]
         fn remember_search(self: Pin<&mut Backend>, text: &QString);
         #[qinvokable]
@@ -409,6 +412,10 @@ impl qobject::Backend {
 
     pub fn close(self: Pin<&mut Self>) {
         self.drive(Controller::close);
+    }
+
+    pub fn search_entries(&self, candidates: &QString, query: &QString) -> QString {
+        QString::from(controller::search_entries(&candidates.to_string(), &query.to_string()).as_str())
     }
 
     pub fn remember_search(self: Pin<&mut Self>, text: &QString) {

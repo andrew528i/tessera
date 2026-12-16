@@ -3,9 +3,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use serde::Deserialize;
 use serde_json::Value;
 use tessera_api::Style;
+use tessera_core::Tag;
 use tessera_core::generator::{Kind, Style as CoreStyle};
+use tessera_core::search::{self, Candidate};
 use zeroize::Zeroizing;
 
 use crate::client::{Client, Editable, Failure, Outcome, SECRET_FIELDS};
@@ -1003,6 +1006,40 @@ pub fn generator_lengths() -> String {
     Value::Object(lengths).to_string()
 }
 
+#[derive(Deserialize)]
+struct SearchCandidate {
+    title: String,
+    username: String,
+    urls: Vec<String>,
+    group: String,
+    tags: String,
+    touched: u64,
+    boost: u32,
+}
+
+pub fn search_entries(candidates: &str, query: &str) -> String {
+    let candidates: Vec<SearchCandidate> = serde_json::from_str(candidates).unwrap_or_default();
+    let tags: Vec<Vec<Tag>> = candidates
+        .iter()
+        .map(|candidate| candidate.tags.split(',').filter_map(|tag| serde_json::from_value(Value::String(tag.to_owned())).ok()).collect())
+        .collect();
+    let candidates: Vec<Candidate> = candidates
+        .iter()
+        .zip(&tags)
+        .map(|(candidate, tags)| Candidate {
+            title: &candidate.title,
+            username: &candidate.username,
+            urls: &candidate.urls,
+            group: &candidate.group,
+            tags,
+            touched: candidate.touched,
+            boost: candidate.boost,
+        })
+        .collect();
+    let now = (epoch() * 1000.0) as u64;
+    Value::from(search::rank(&candidates, query, &[], now)).to_string()
+}
+
 pub fn epoch() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64()
 }
@@ -1504,6 +1541,24 @@ mod tests {
         let lengths: Value = serde_json::from_str(&generator_lengths()).unwrap();
         assert_eq!(lengths["words"], serde_json::json!({ "from": 4, "to": 8, "initial": 4 }));
         assert!(lengths.get("strong").is_none());
+    }
+
+    #[test]
+    fn the_overlay_search_ranks_with_tags_window_boost_and_recent_use() {
+        let now = (epoch() * 1000.0) as u64;
+        let candidates = json!([
+            { "title": "Gmail", "username": "xoreodor@gmail.com", "urls": ["https://mail.google.com"], "group": "", "tags": "", "touched": 0, "boost": 0 },
+            { "title": "Office", "username": "", "urls": [], "group": "Work", "tags": "wifi,totp", "touched": 0, "boost": 0 },
+            { "title": "GitHub", "username": "octocat", "urls": [], "group": "Work", "tags": "", "touched": 0, "boost": 4 },
+            { "title": "Bank", "username": "", "urls": [], "group": "", "tags": "", "touched": now - 1_000, "boost": 0 },
+        ])
+        .to_string();
+        let ranked = |query: &str| -> Vec<usize> { serde_json::from_str(&search_entries(&candidates, query)).unwrap() };
+        assert_eq!(ranked("gm xore"), [0]);
+        assert_eq!(ranked("2fa"), [1]);
+        assert_eq!(ranked("work"), [2, 1]);
+        assert_eq!(ranked(""), [2, 3, 0, 1]);
+        assert_eq!(search_entries("not json", "gm"), "[]");
     }
 
     #[test]

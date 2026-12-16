@@ -12,6 +12,7 @@ use tessera_core::generator::{self, Kind as GeneratorKind};
 use tessera_core::item::{Value, field};
 use tessera_core::totp::Totp;
 use tessera_core::members::{Claim, DeviceKind, Member, device_name, sign_device};
+use tessera_core::search::{self, Candidate};
 use tessera_core::sync::{self, Replica};
 use tessera_core::{Change, Error, Id, Item, Keys, Kind as CoreKind, Tag as CoreTag, Vault, backup, files};
 use tessera_net::invites::INVITE_MILLIS;
@@ -115,6 +116,27 @@ impl From<CoreTag> for Tag {
             CoreTag::Files => Self::Files,
         }
     }
+}
+
+impl From<Tag> for CoreTag {
+    fn from(tag: Tag) -> Self {
+        match tag {
+            Tag::Note => Self::Note,
+            Tag::Card => Self::Card,
+            Tag::Ssh => Self::Ssh,
+            Tag::Wifi => Self::Wifi,
+            Tag::App => Self::App,
+            Tag::Totp => Self::Totp,
+            Tag::Passkey => Self::Passkey,
+            Tag::Files => Self::Files,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct TagLabel {
+    pub tag: Tag,
+    pub label: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -1025,6 +1047,26 @@ pub fn signup_style(style: Style) -> Style {
 }
 
 #[uniffi::export]
+pub fn search_entries(entries: Vec<Entry>, query: String, labels: Vec<TagLabel>, now: u64) -> Vec<Entry> {
+    let tags: Vec<Vec<CoreTag>> = entries.iter().map(|entry| entry.tags.iter().copied().map(CoreTag::from).collect()).collect();
+    let labels: Vec<(CoreTag, String)> = labels.into_iter().map(|label| (label.tag.into(), label.label)).collect();
+    let candidates: Vec<Candidate> = entries
+        .iter()
+        .zip(&tags)
+        .map(|(entry, tags)| Candidate {
+            title: &entry.title,
+            username: entry.username.as_deref().unwrap_or_default(),
+            urls: &entry.urls,
+            group: entry.group_name.as_deref().unwrap_or_default(),
+            tags,
+            touched: entry.used.unwrap_or_default().max(entry.modified),
+            boost: 0,
+        })
+        .collect();
+    search::rank(&candidates, &query, &labels, now).into_iter().map(|index| entries[index].clone()).collect()
+}
+
+#[uniffi::export]
 pub fn shown_value(name: String, value: String) -> String {
     format::shown_value(&name, &value)
 }
@@ -1251,5 +1293,38 @@ mod tests {
         assert!(!second.is_set_up().unwrap());
         let again = folder(&two);
         assert_ne!(again.fingerprint(), old, "the phone joins anywhere as a new device");
+    }
+
+    #[test]
+    fn searching_entries_reads_their_group_tags_translations_and_last_use() {
+        let entry = |title: &str, username: Option<&str>, group: Option<&str>, tags: Vec<Tag>, used: Option<u64>| Entry {
+            id: title.into(),
+            kind: Kind::Login,
+            title: title.into(),
+            username: username.map(Into::into),
+            urls: vec![format!("https://{}.example", title.to_lowercase())],
+            group_id: group.map(Into::into),
+            group_name: group.map(Into::into),
+            has_password: true,
+            has_totp: false,
+            totp_period: None,
+            attachments: 0,
+            modified: 1,
+            trashed: None,
+            used,
+            tags,
+        };
+        let entries = vec![
+            entry("Gmail", Some("xoreodor@gmail.com"), None, vec![], None),
+            entry("Visa", None, Some("Money"), vec![Tag::Card], None),
+            entry("Mail", Some("me"), None, vec![], Some(9_000)),
+        ];
+        let titles = |query: &str, labels: Vec<TagLabel>| -> Vec<String> {
+            search_entries(entries.clone(), query.into(), labels, 10_000).into_iter().map(|entry| entry.title).collect()
+        };
+        assert_eq!(titles("gm xore", vec![]), ["Gmail"]);
+        assert_eq!(titles("money", vec![]), ["Visa"]);
+        assert_eq!(titles("карта", vec![TagLabel { tag: Tag::Card, label: "Карта".into() }]), ["Visa"]);
+        assert_eq!(titles("", vec![]), ["Mail", "Gmail", "Visa"]);
     }
 }

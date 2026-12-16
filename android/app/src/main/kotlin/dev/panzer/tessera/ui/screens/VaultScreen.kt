@@ -224,7 +224,9 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
                     val key = tabs.key(page)
-                    val visible = Search.filter(entries, query, if (narrowed) GroupFilter.All else groupFilter(key), tag, label = { Tags.label(context, it) })
+                    val visible = remember(entries, query, narrowed, key, tag) {
+                        Search.filter(entries, query, if (narrowed) GroupFilter.All else groupFilter(key), tag, label = { Tags.label(context, it) })
+                    }
                     val named = groups.firstOrNull { it.id == key }?.name
                     val list = rememberLazyListState()
                     val connection = remember(list) { header.connection(list) }

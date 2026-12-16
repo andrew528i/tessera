@@ -21,6 +21,7 @@ ApplicationWindow {
 
     property string status: ""
     property bool statusError: false
+    required property var searchEntries
     property var allEntries: []
     property var targetContext: ({})
     property var availableGroups: []
@@ -359,7 +360,7 @@ ApplicationWindow {
     }
 
     function elsewhere() {
-        const found = Search.rank(allEntries, search.text, targetContext, false).length
+        const found = ranked(allEntries, search.text, false).length
         return found > 0 ? found + (found === 1 ? " match" : " matches") + " in All groups" : "Nothing in the other groups either"
     }
 
@@ -670,6 +671,20 @@ ApplicationWindow {
         Qt.callLater(focusCurrentField)
     }
 
+    function ranked(list, query, byRecent) {
+        const context = Search.windowContext(targetContext)
+        const candidates = list.map(entry => ({
+            "title": entry.title || "",
+            "username": entry.username || "",
+            "urls": (entry.urls || entry.url || "").split("\n").filter(url => url.length > 0),
+            "group": entry.group || "",
+            "tags": entry.tags || "",
+            "touched": byRecent ? Math.round((entry.recent || 0) * 1000) : 0,
+            "boost": Search.contextScore(entry, context)
+        }))
+        return searchEntries(candidates, query).map(index => list[index])
+    }
+
     function reloadModel() {
         const selectedPath = pendingEntryPath || (list.currentIndex >= 0 && list.currentIndex < entries.count
             ? entries.get(list.currentIndex).path : "")
@@ -680,7 +695,7 @@ ApplicationWindow {
             ? allEntries.filter(entry => entry.group === currentGroup
                 || entry.group.startsWith(currentGroup + " / ")) : allEntries
         const tagged = currentTag ? groupEntries.filter(entry => entry.tags.split(",").indexOf(currentTag) >= 0) : groupEntries
-        const filtered = Search.rank(tagged, search.text, targetContext, !currentGroup && !currentTag)
+        const filtered = ranked(tagged, search.text, !currentGroup && !currentTag)
         let selectedIndex = 0
         entries.clear()
         for (let index = 0; index < filtered.length; ++index) {

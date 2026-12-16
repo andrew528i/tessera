@@ -2,6 +2,8 @@ package dev.panzer.tessera.data
 
 import uniffi.tessera.Entry
 import uniffi.tessera.Tag
+import uniffi.tessera.TagLabel
+import uniffi.tessera.searchEntries
 
 sealed interface GroupFilter {
     data object All : GroupFilter
@@ -10,16 +12,7 @@ sealed interface GroupFilter {
 }
 
 object Search {
-    const val RECENT_MILLIS = 30L * 24 * 60 * 60 * 1000
     private const val APP_SCHEME = "androidapp://"
-
-    fun touched(entry: Entry, now: Long): Long {
-        val last = maxOf(entry.used ?: 0uL, entry.modified).toLong()
-        return if (now - last < RECENT_MILLIS) last else 0
-    }
-
-    fun byUse(now: Long = System.currentTimeMillis()): Comparator<Entry> =
-        compareByDescending<Entry> { touched(it, now) }.thenBy { it.title.lowercase() }
 
     fun filter(
         entries: List<Entry>,
@@ -29,38 +22,17 @@ object Search {
         now: Long = System.currentTimeMillis(),
         label: (Tag) -> String? = { null },
     ): List<Entry> {
-        val inGroup = entries.filter {
-            val grouped = when (group) {
-                GroupFilter.All -> true
-                GroupFilter.Ungrouped -> it.groupId == null
-                is GroupFilter.Group -> it.groupId == group.id
-            }
-            grouped && (tag == null || tag in it.tags)
-        }
-        val needle = query.trim().lowercase()
-        if (needle.isEmpty()) return inGroup.sortedWith(byUse(now))
-        return inGroup
-            .mapNotNull { entry -> score(entry, needle, label)?.let { entry to it } }
-            .sortedWith(compareBy<Pair<Entry, Int>> { -it.second }.thenBy(byUse(now)) { it.first })
-            .map { it.first }
+        val labels = Tag.entries.mapNotNull { known -> label(known)?.let { TagLabel(known, it) } }
+        return searchEntries(narrow(entries, group, tag), query, labels, now.toULong())
     }
 
-    fun score(entry: Entry, needle: String, label: (Tag) -> String? = { null }): Int? {
-        val title = entry.title.lowercase()
-        val username = entry.username?.lowercase().orEmpty()
-        val hosts = entry.urls.map { host(it) }
-        return when {
-            title == needle -> 100
-            title.startsWith(needle) -> 80
-            title.split(' ', '-', '.', '_').any { it.startsWith(needle) } -> 70
-            hosts.any { it.startsWith(needle) || it.contains(".$needle") } -> 60
-            title.contains(needle) -> 50
-            username.startsWith(needle) -> 40
-            username.contains(needle) || hosts.any { it.contains(needle) } -> 30
-            entry.groupName?.lowercase()?.contains(needle) == true -> 10
-            entry.tags.any { Tags.matches(it, needle, label(it)) } -> 5
-            else -> null
+    fun narrow(entries: List<Entry>, group: GroupFilter, tag: Tag? = null): List<Entry> = entries.filter {
+        val grouped = when (group) {
+            GroupFilter.All -> true
+            GroupFilter.Ungrouped -> it.groupId == null
+            is GroupFilter.Group -> it.groupId == group.id
         }
+        grouped && (tag == null || tag in it.tags)
     }
 
     fun app(url: String): String? =

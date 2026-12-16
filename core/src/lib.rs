@@ -15,6 +15,7 @@ pub mod members;
 mod order;
 pub mod protocol;
 mod replica;
+pub mod search;
 pub mod sync;
 pub mod totp;
 pub mod vault;

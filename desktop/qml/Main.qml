@@ -6,6 +6,7 @@ Overlay {
     id: overlay
     sshKeys: backend.sshKeys
     generatorLengths: JSON.parse(backend.generatorLengths)
+    searchEntries: (candidates, query) => JSON.parse(backend.searchEntries(JSON.stringify(candidates), query))
 
     onUnlockRequested: password => backend.unlock(password)
     onLockRequested: backend.lock()

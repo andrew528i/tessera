@@ -10,6 +10,7 @@ pub mod generator;
 pub mod health;
 pub mod id;
 pub mod item;
+pub mod journal;
 pub mod keys;
 pub mod members;
 mod order;

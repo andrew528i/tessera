@@ -10,6 +10,7 @@ use tessera_core::format::{self, CardNetwork as CoreCardNetwork, Expiry, ExpiryL
 use tessera_core::generated::Origin;
 use tessera_core::generator::{self, Kind as GeneratorKind};
 use tessera_core::item::{Value, field};
+use tessera_core::journal;
 use tessera_core::totp::Totp;
 use tessera_core::members::{Claim, DeviceKind, Member, device_name, sign_device};
 use tessera_core::search::{self, Candidate};
@@ -250,6 +251,15 @@ pub struct Entry {
     pub trashed: Option<u64>,
     pub used: Option<u64>,
     pub tags: Vec<Tag>,
+    #[uniffi(default)]
+    pub passkey: Option<EntryPasskey>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct EntryPasskey {
+    pub rp: String,
+    pub credential_id: String,
+    pub user_name: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -1101,6 +1111,36 @@ pub fn search_entries(entries: Vec<Entry>, query: String, labels: Vec<TagLabel>,
     search::rank(&candidates, &query, &labels, now).into_iter().map(|index| entries[index].clone()).collect()
 }
 
+#[derive(uniffi::Object)]
+pub struct Journal(journal::Journal);
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct JournalRecord {
+    pub millis: u64,
+    pub area: String,
+    pub message: String,
+}
+
+#[uniffi::export]
+impl Journal {
+    #[uniffi::constructor]
+    pub fn new(folder: String) -> Arc<Self> {
+        Arc::new(Self(journal::Journal::new(folder, journal::LIMIT)))
+    }
+
+    pub fn write(&self, area: String, message: String) -> Outcome<()> {
+        self.0.write(&area, &message).map_err(|error| TesseraError::Internal { detail: error.to_string() })
+    }
+
+    pub fn records(&self) -> Vec<JournalRecord> {
+        self.0
+            .records()
+            .into_iter()
+            .map(|record| JournalRecord { millis: record.millis, area: record.area, message: record.message })
+            .collect()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct CardFace {
     pub label: String,
@@ -1210,6 +1250,18 @@ fn entry(item: &Item, groups: &[tessera_core::Group], used: &std::collections::B
         trashed: item.trashed_at(),
         used: used.get(&item.id).copied(),
         tags: item.tags().into_iter().map(Tag::from).collect(),
+        passkey: passkey(item),
+    })
+}
+
+fn passkey(item: &Item) -> Option<EntryPasskey> {
+    let rp = item.value(field::PASSKEY_RP).filter(|rp| !rp.is_empty())?;
+    let credential_id = item.value(field::PASSKEY_ID).filter(|id| !id.is_empty())?;
+    item.value(field::PASSKEY_KEY).filter(|key| !key.is_empty())?;
+    Some(EntryPasskey {
+        rp: rp.to_owned(),
+        credential_id: credential_id.to_owned(),
+        user_name: item.value(field::PASSKEY_NAME).unwrap_or_default().to_owned(),
     })
 }
 
@@ -1288,6 +1340,21 @@ mod tests {
         let shop = FieldValue { name: field::TITLE.into(), value: Some("Shop".into()), protected: false };
         let password = FieldValue { name: field::PASSWORD.into(), value: Some("secret".into()), protected: true };
         let shop = second.create(Kind::Login, vec![shop, password], None).unwrap();
+        let value = |name: &str, value: &str, protected: bool| FieldValue { name: name.into(), value: Some(value.into()), protected };
+        let passkey = vec![
+            value(field::PASSKEY_RP, "shop.test", false),
+            value(field::PASSKEY_ID, "AAEC", false),
+            value(field::PASSKEY_USER, "dXNlcg", false),
+            value(field::PASSKEY_NAME, "me@shop.test", false),
+            value(field::PASSKEY_KEY, "AQID", true),
+        ];
+        second.update(shop.clone(), passkey).unwrap();
+        let passkeys: Vec<Option<EntryPasskey>> = second.entries().unwrap().into_iter().map(|entry| entry.passkey).collect();
+        assert_eq!(
+            passkeys,
+            [None, Some(EntryPasskey { rp: "shop.test".into(), credential_id: "AAEC".into(), user_name: "me@shop.test".into() })],
+            "a passkey is listed without its private key, so a locked phone can still offer it"
+        );
         let health = second.health().unwrap();
         let reused: Vec<Vec<&str>> = health.reused.iter().map(|group| group.iter().map(|entry| entry.id.as_str()).collect()).collect();
         assert_eq!(reused, [[mail.as_str(), shop.as_str()]]);
@@ -1377,6 +1444,7 @@ mod tests {
             trashed: None,
             used,
             tags,
+            passkey: None,
         };
         let entries = vec![
             entry("Gmail", Some("xoreodor@gmail.com"), None, vec![], None),

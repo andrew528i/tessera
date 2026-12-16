@@ -1119,6 +1119,9 @@ fn normalize(changes: &[Change]) -> Result<Vec<Change>> {
                 change.value = Some(Totp::parse(value)?.uri());
                 change.protected = true;
             }
+            if change.name == field::URLS {
+                change.value = change.value.as_deref().map(crate::format::websites).filter(|websites| !websites.is_empty());
+            }
             Ok(change)
         })
         .collect()
@@ -1219,6 +1222,16 @@ mod tests {
         let placed = placed(&moved, 1);
         assert_eq!(placed.iter().map(|(id, _)| *id).collect::<Vec<_>>(), [Id([2; ID_LEN]), Id([3; ID_LEN])]);
         assert!("V" < placed[0].1.as_str() && placed[0].1 < placed[1].1, "{placed:?}");
+    }
+
+    #[test]
+    fn websites_are_stored_normalized() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let id = vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Git"), Change::set(field::URLS, " github.com\nGITHUB.COM\n")]).unwrap();
+        assert_eq!(vault.item(id).unwrap().value(field::URLS), Some("https://github.com"));
+        vault.update(id, &[Change::set(field::URLS, "  \n ")]).unwrap();
+        assert_eq!(vault.item(id).unwrap().value(field::URLS), None);
     }
 
     #[test]

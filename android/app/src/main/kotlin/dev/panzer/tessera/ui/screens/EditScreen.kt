@@ -263,7 +263,6 @@ fun EditScreen(
                     add(FieldValue(TITLE, title.trim().ifEmpty { fallbackTitle() }, false))
                     specs.forEach { spec ->
                         val value = when {
-                            spec.name == URLS -> Websites.normalize(values[spec.name])
                             spec.multiline -> values[spec.name].orEmpty().trimEnd()
                             else -> values[spec.name].orEmpty().trim()
                         }

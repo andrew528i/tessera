@@ -95,9 +95,35 @@ fn grouped(text: &str) -> String {
     text.chars().collect::<Vec<_>>().chunks(4).map(|group| group.iter().collect::<String>()).collect::<Vec<_>>().join(" ")
 }
 
+pub fn websites(text: &str) -> String {
+    let mut websites: Vec<String> = Vec::new();
+    for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        let website = if line.contains("://") || line.to_lowercase().starts_with("androidapp:") || line.contains(char::is_whitespace) {
+            line.to_owned()
+        } else {
+            format!("https://{line}")
+        };
+        let rest = website.split_once("://").map_or(website.as_str(), |(_, rest)| rest);
+        if !rest.trim_matches('/').is_empty() && !websites.iter().any(|known| known.to_lowercase() == website.to_lowercase()) {
+            websites.push(website);
+        }
+    }
+    websites.join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bare_domains_get_https_and_explicit_schemes_stay() {
+        let typed = " github.com \n\nhttp://router.local\nGITHUB.COM\nhttps://mail.example.com/login\nandroidapp://com.example\nhttps://\n   \nmy bank";
+        assert_eq!(
+            websites(typed),
+            "https://github.com\nhttp://router.local\nhttps://mail.example.com/login\nandroidapp://com.example\nmy bank"
+        );
+        assert_eq!(websites(""), "");
+    }
 
     #[test]
     fn card_values_are_grouped_and_masked() {

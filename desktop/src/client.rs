@@ -321,9 +321,6 @@ impl Client {
         if single.into_iter().any(|value| value.contains(['\n', '\r'])) {
             return Err(Failure::from("Only notes and keys can span several lines"));
         }
-        if let Some(urls) = values.get_mut("urls") {
-            *urls = normalize_urls(urls);
-        }
         let number = |name: &str, default: i64| -> Outcome<i64> {
             match request.get(name) {
                 None | Some(Value::Null) => Some(default),
@@ -557,24 +554,6 @@ impl Client {
         }
         Ok((item, values))
     }
-}
-
-pub fn normalize_urls(text: &str) -> String {
-    let mut websites: Vec<String> = Vec::new();
-    for line in text.lines() {
-        let mut website = line.trim().to_owned();
-        if website.is_empty() {
-            continue;
-        }
-        if !website.contains("://") && !website.to_lowercase().starts_with("androidapp:") && !website.contains(char::is_whitespace) {
-            website = format!("https://{website}");
-        }
-        let rest = website.split_once("://").map_or(website.as_str(), |(_, rest)| rest);
-        if !rest.trim_matches('/').is_empty() && !websites.iter().any(|known| known.to_lowercase() == website.to_lowercase()) {
-            websites.push(website);
-        }
-    }
-    websites.join("\n")
 }
 
 pub fn size_text(size: u64) -> String {

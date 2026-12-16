@@ -1,6 +1,8 @@
+use base64::Engine;
+use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use zeroize::Zeroizing;
 
-use crate::item::field;
+use crate::item::{Item, field};
 
 const HIDDEN: &str = "••••••••••";
 const WIFI_SPECIAL: [char; 5] = ['\\', ';', ',', ':', '"'];
@@ -159,6 +161,36 @@ fn grouped(text: &str, network: Option<CardNetwork>) -> String {
     parts.join(" ")
 }
 
+pub fn passkey_file(item: &Item) -> Option<Zeroizing<String>> {
+    let rp = item.value(field::PASSKEY_RP)?;
+    let credential = item.value(field::PASSKEY_ID)?;
+    let key = Zeroizing::new(URL_SAFE_NO_PAD.decode(item.value(field::PASSKEY_KEY)?.trim_end_matches('=')).ok()?);
+    let encoded = Zeroizing::new(STANDARD.encode(&*key));
+    let url = item
+        .value(field::URLS)
+        .and_then(|urls| urls.lines().map(str::trim).find(|url| url.starts_with("https://")))
+        .map_or_else(|| format!("https://{rp}"), str::to_owned);
+    let quoted = |text: &str| serde_json::to_string(text).unwrap_or_default();
+    let mut file = Zeroizing::new(String::new());
+    file.push_str("{\n  \"relyingParty\": ");
+    file.push_str(&quoted(rp));
+    file.push_str(",\n  \"url\": ");
+    file.push_str(&quoted(&url));
+    file.push_str(",\n  \"username\": ");
+    file.push_str(&quoted(item.value(field::PASSKEY_NAME).unwrap_or_default()));
+    file.push_str(",\n  \"credentialId\": ");
+    file.push_str(&quoted(credential));
+    file.push_str(",\n  \"userHandle\": ");
+    file.push_str(&quoted(item.value(field::PASSKEY_USER).unwrap_or_default()));
+    file.push_str(",\n  \"privateKey\": \"-----BEGIN PRIVATE KEY-----\\n");
+    for line in encoded.as_bytes().chunks(64) {
+        file.push_str(std::str::from_utf8(line).ok()?);
+        file.push_str("\\n");
+    }
+    file.push_str("-----END PRIVATE KEY-----\\n\"\n}\n");
+    Some(file)
+}
+
 pub fn websites(text: &str) -> String {
     let mut websites: Vec<String> = Vec::new();
     for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
@@ -187,6 +219,30 @@ mod tests {
             "https://github.com\nhttp://router.local\nhttps://mail.example.com/login\nandroidapp://com.example\nmy bank"
         );
         assert_eq!(websites(""), "");
+    }
+
+    #[test]
+    fn a_passkey_file_carries_what_keepassxc_imports() {
+        let stamp = crate::clock::Stamp { millis: 1, counter: 0, device: crate::Id([1; 16]) };
+        let mut item = Item::new(crate::Id([2; 16]), crate::Kind::Login, stamp);
+        assert!(passkey_file(&item).is_none(), "no passkey, no file");
+        item.set(field::URLS, Some("https://accounts.example.com/login".into()), false, stamp);
+        item.set(field::PASSKEY_RP, Some("example.com".into()), false, stamp);
+        item.set(field::PASSKEY_ID, Some("yrzFJ5lw".into()), false, stamp);
+        item.set(field::PASSKEY_USER, Some("dXNlcg".into()), false, stamp);
+        item.set(field::PASSKEY_NAME, Some("me \"work\"@example.com".into()), false, stamp);
+        item.set(field::PASSKEY_KEY, Some(URL_SAFE_NO_PAD.encode([7u8; 100])), true, stamp);
+        let file: serde_json::Value = serde_json::from_str(&passkey_file(&item).unwrap()).unwrap();
+        assert_eq!(file["relyingParty"], "example.com");
+        assert_eq!(file["url"], "https://accounts.example.com/login");
+        assert_eq!(file["username"], "me \"work\"@example.com");
+        assert_eq!(file["credentialId"], "yrzFJ5lw");
+        assert_eq!(file["userHandle"], "dXNlcg");
+        let pem = file["privateKey"].as_str().unwrap();
+        let body: String = pem.lines().filter(|line| !line.starts_with("-----")).collect();
+        assert!(pem.starts_with("-----BEGIN PRIVATE KEY-----\n") && pem.ends_with("-----END PRIVATE KEY-----\n"));
+        assert!(pem.lines().all(|line| line.len() <= 64));
+        assert_eq!(STANDARD.decode(body).unwrap(), [7u8; 100]);
     }
 
     #[test]

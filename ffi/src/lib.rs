@@ -837,6 +837,12 @@ impl Tessera {
         self.with(|vault| Ok(vault.restore_item(target)?))
     }
 
+    pub fn export_passkey(&self, id: String, password: String) -> Outcome<String> {
+        let target = self::id(&id)?;
+        let password = Zeroizing::new(password);
+        self.with(|vault| Ok(vault.export_passkey(target, password.as_bytes())?.to_string()))
+    }
+
     pub fn purge(&self, id: String) -> Outcome<()> {
         let target = self::id(&id)?;
         self.with(|vault| Ok(vault.purge_item(target)?))

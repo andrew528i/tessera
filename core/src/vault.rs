@@ -234,6 +234,11 @@ impl Vault {
         self.cache.get(&id).filter(|item| !item.is_purged() && !item.kind.is_record()).ok_or(Error::NotFound)
     }
 
+    pub fn export_passkey(&mut self, id: Id, password: &[u8]) -> Result<Zeroizing<String>> {
+        self.header()?.unlock(password)?;
+        crate::format::passkey_file(self.item(id)?).ok_or(Error::NotFound)
+    }
+
     pub fn mark_used(&mut self, id: Id) -> Result<()> {
         self.refresh()?;
         let live: BTreeSet<Id> = self.cache.values().filter(|item| is_entry(item)).map(|item| item.id).collect();
@@ -1232,6 +1237,27 @@ mod tests {
         assert_eq!(vault.item(id).unwrap().value(field::URLS), Some("https://github.com"));
         vault.update(id, &[Change::set(field::URLS, "  \n ")]).unwrap();
         assert_eq!(vault.item(id).unwrap().value(field::URLS), None);
+    }
+
+    #[test]
+    fn a_passkey_leaves_the_vault_only_with_the_master_password() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let plain = vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Shop")]).unwrap();
+        let keyed = vault
+            .create_item(
+                Kind::Login,
+                &[
+                    Change::set(field::TITLE, "Keyed"),
+                    Change::set(field::PASSKEY_RP, "shop.test"),
+                    Change::set(field::PASSKEY_ID, "AAEC"),
+                    Change::set(field::PASSKEY_KEY, "AQID"),
+                ],
+            )
+            .unwrap();
+        assert!(vault.export_passkey(keyed, b"wrong").is_err());
+        assert!(matches!(vault.export_passkey(plain, b"password"), Err(Error::NotFound)));
+        assert!(vault.export_passkey(keyed, b"password").unwrap().contains("\"relyingParty\": \"shop.test\""));
     }
 
     #[test]

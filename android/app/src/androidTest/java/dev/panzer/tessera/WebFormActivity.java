@@ -56,6 +56,10 @@ public class WebFormActivity extends Activity {
                 body = "<form id=f onsubmit=\"this.innerHTML='<p>Signed in</p>';report();return false\"><input name=email type=email autocomplete=username placeholder=Email>"
                     + "<button type=button onclick=\"document.getElementById('f').querySelector('input').style.display='none';this.outerHTML='<input name=password type=password autocomplete=current-password placeholder=Password><button>Sign in</button>';report()\">Next</button></form>";
                 break;
+            case "retry":
+                body = "<form onsubmit=\"var p=this.querySelector('input');p.value='';this.querySelector('p').textContent='Wrong password';report();return false\">"
+                    + "<input name=password type=password autocomplete=current-password placeholder=Password><p></p><button>Sign in</button></form>";
+                break;
             case "passkey":
                 body = "<form onsubmit='return false'><input name=email type=email autocomplete='username webauthn' placeholder=Email><button>Next</button></form>";
                 break;

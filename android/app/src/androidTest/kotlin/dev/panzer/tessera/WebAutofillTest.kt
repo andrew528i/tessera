@@ -132,6 +132,32 @@ class WebAutofillTest {
     }
 
     @Test
+    fun afterAWrongPasswordTheFieldOffersLoginsAgain() {
+        runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Shop retry", false),
+                    FieldValue("username", "retry@shop.example.com", false),
+                    FieldValue("password", "retry-pass", true),
+                    FieldValue("urls", "https://shop.example.com", false),
+                ),
+                null,
+            )
+        }
+        page("retry")
+        input("Password").click()
+        pick("Shop retry").click()
+        shows("password=retry-pass")
+        pick("Sign in").click()
+        pick("Wrong password")
+        input("Password").click()
+        pick("Shop retry").click()
+        shows("password=retry-pass")
+        device.pressBack()
+    }
+
+    @Test
     fun aSiteWithPasskeysOffersToTurnThemOnWhileTesseraIsOffForThem() {
         page("passkey")
         input("Email").click()

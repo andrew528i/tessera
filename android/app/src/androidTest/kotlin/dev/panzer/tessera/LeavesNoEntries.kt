@@ -8,6 +8,7 @@ import org.junit.rules.ExternalResource
 class LeavesNoEntries : ExternalResource() {
     private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TesseraApplication
     private val password = InstrumentationRegistry.getArguments().getString("password")
+    private val link = InstrumentationRegistry.getArguments().getString("link")
     private var kept: Set<String>? = null
 
     override fun before() {
@@ -27,7 +28,7 @@ class LeavesNoEntries : ExternalResource() {
 
     private suspend fun unlock(): Boolean {
         val password = password ?: return false
-        if (app.vault.stage.value == Stage.Unpaired) return false
+        if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link ?: return false, "Emulator")
         if (app.vault.stage.value != Stage.Unlocked) {
             app.vault.unlock(password)
             app.vault.enter()

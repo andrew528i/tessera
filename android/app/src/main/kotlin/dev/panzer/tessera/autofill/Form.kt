@@ -274,7 +274,7 @@ data class Form(
                     )) -> Role.Password
                 hints.any { "user" in it || "email" in it || "login" in it || "phone" in it } ||
                     autocomplete.split(' ').any { it in setOf("username", "email", "tel") } ||
-                    type == "email" || type == "tel" || inputClass == InputType.TYPE_CLASS_PHONE ||
+                    type == "email" || type == "tel" ||
                     (textClass && variation in setOf(InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS)) ||
                     Regex("""user|login|log.?in|sign.?in|identifier|e-?mail|phone|account|nickname|логин|почт|телефон|имя пользователя""").containsMatchIn(words) -> Role.Username
                 textClass && passwordWords.containsMatchIn(words) -> Role.Password

@@ -295,6 +295,16 @@ class AutofillFlowTest {
             holdAndSlide(pick("Team chat").visibleCenter) { pick("Username").visibleCenter }
             filled("/robot@chat.test//")
             leave()
+
+            form("dialer")
+            field("Dial").click()
+            assertTrue("a bare phone number field, like a dialer, is no login", !device.wait(Until.hasObject(By.text("Pick another login")), 3_000))
+            leave()
+            form("dialer,password")
+            field("Dial").click()
+            pick("Team chat")
+            dismiss()
+            leave()
         } finally {
             shell("settings delete secure autofill_service")
             shell("ime set $keyboard")

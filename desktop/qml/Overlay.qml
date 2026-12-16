@@ -1631,19 +1631,19 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: 1
 
-                            Label {
-                                Layout.fillWidth: true
-                                text: title || "Untitled"
-                                elide: Text.ElideRight
-                                color: palette.windowText
-                                font.pixelSize: 13
-                                font.weight: Font.DemiBold
-                            }
                             RowLayout {
                                 Layout.fillWidth: true
-                                visible: entryDelegate.shownTags.length > 0 || entrySubtitle.text.length > 0
                                 spacing: 5
 
+                                Label {
+                                    Layout.fillWidth: true
+                                    Layout.maximumWidth: implicitWidth
+                                    text: title || "Untitled"
+                                    elide: Text.ElideRight
+                                    color: palette.windowText
+                                    font.pixelSize: 13
+                                    font.weight: Font.DemiBold
+                                }
                                 Repeater {
                                     model: entryDelegate.shownTags
 
@@ -1666,15 +1666,19 @@ ApplicationWindow {
                                         }
                                     }
                                 }
-                                Label {
-                                    id: entrySubtitle
-                                    objectName: "entrySubtitle"
+                                Item {
                                     Layout.fillWidth: true
-                                    text: window.subtitle({ "ending": ending, "username": username, "url": url, "group": group })
-                                    elide: Text.ElideRight
-                                    color: palette.placeholderText
-                                    font.pixelSize: 11
                                 }
+                            }
+                            Label {
+                                id: entrySubtitle
+                                objectName: "entrySubtitle"
+                                Layout.fillWidth: true
+                                visible: text.length > 0
+                                text: window.subtitle({ "ending": ending, "username": username, "url": url, "group": group })
+                                elide: Text.ElideRight
+                                color: palette.placeholderText
+                                font.pixelSize: 11
                             }
                         }
                         TotpBadge {

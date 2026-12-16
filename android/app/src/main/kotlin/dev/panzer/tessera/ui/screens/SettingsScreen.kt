@@ -1,7 +1,6 @@
 package dev.panzer.tessera.ui.screens
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.text.format.DateUtils
 import androidx.compose.animation.core.animateFloatAsState
@@ -103,24 +102,8 @@ import uniffi.tessera.PasswordHealth
 import uniffi.tessera.Style
 import uniffi.tessera.generatorLengths
 
-
 @Composable
-private fun PermissionRow(title: String, granted: Boolean, request: PermissionRequest, onManage: () -> Unit, tag: String) {
-    SettingRow(
-        title = title,
-        subtitle = stringResource(
-            when {
-                granted -> R.string.permission_allowed
-                request.blocked -> R.string.setup_blocked_help
-                else -> R.string.permission_not_allowed
-            },
-        ),
-        onClick = if (granted || request.blocked) onManage else request::launch,
-        tag = tag,
-    )
-}
-@Composable
-private fun Header(title: String, onBack: () -> Unit) {
+internal fun Header(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back), onBack, tag = "back")
         Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text)
@@ -315,10 +298,10 @@ fun SettingsScreen(
                     Column {
                         SettingRow(
                             title = stringResource(R.string.settings_permissions_section),
-                            subtitle = if (grants.missing.isEmpty()) {
+                            subtitle = if (grants.notAllowed == 0) {
                                 stringResource(R.string.permissions_all_allowed)
                             } else {
-                                pluralStringResource(R.plurals.permissions_missing, grants.missing.size, grants.missing.size)
+                                pluralStringResource(R.plurals.permissions_missing, grants.notAllowed, grants.notAllowed)
                             },
                             onClick = onPermissions,
                             tag = "permissions",
@@ -811,72 +794,6 @@ fun GeneratorScreen(onBack: () -> Unit) {
                             colors = SliderDefaults.colors(thumbColor = Palette.accent, activeTrackColor = Palette.accent, inactiveTrackColor = Palette.outline),
                             modifier = Modifier.testTag("generatorLength"),
                         )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@SuppressLint("InlinedApi")
-@Composable
-fun PermissionsScreen(activity: FragmentActivity, onBack: () -> Unit) {
-    val app = TesseraApplication.of(activity)
-    val scope = rememberCoroutineScope()
-    val grants = rememberGrants(activity)
-    val network = rememberPermissionRequest(activity, Manifest.permission.ACCESS_LOCAL_NETWORK) {}
-    val camera = rememberPermissionRequest(activity, Manifest.permission.CAMERA) {}
-    val sms = rememberPermissionRequest(activity, Manifest.permission.RECEIVE_SMS) {
-        scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsCodes(true) }
-    }
-    val notifications = rememberPermissionRequest(activity, Manifest.permission.POST_NOTIFICATIONS) {
-        scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsNotification(true) }
-    }
-
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-        Header(stringResource(R.string.settings_permissions_section), onBack)
-        Column(Modifier.padding(horizontal = 20.dp)) {
-            Panel {
-                Column {
-                    SettingRow(
-                        title = stringResource(
-                            when {
-                                grants.unified && grants.service -> R.string.settings_service_on
-                                grants.unified -> R.string.settings_service_off
-                                grants.autofill -> R.string.settings_autofill_on
-                                else -> R.string.settings_autofill_off
-                            },
-                        ),
-                        subtitle = stringResource(
-                            when {
-                                grants.service -> R.string.settings_autofill_on_subtitle
-                                grants.unified -> R.string.service_hint
-                                else -> R.string.settings_autofill_off_subtitle
-                            },
-                        ),
-                        onClick = grants::chooseService,
-                        tag = "autofill",
-                    )
-                    if (grants.separatePasskeys) {
-                        Divider()
-                        SettingRow(
-                            title = stringResource(R.string.settings_passkeys_off),
-                            subtitle = stringResource(R.string.settings_passkeys_unknown_subtitle),
-                            onClick = grants::choosePasskeys,
-                            tag = "passkeys",
-                        )
-                    }
-                    if (grants.networkAsked) {
-                        Divider()
-                        PermissionRow(stringResource(R.string.setup_network_title), grants.network, network, grants::appInfo, "permission:network")
-                    }
-                    Divider()
-                    PermissionRow(stringResource(R.string.setup_camera_title), grants.camera, camera, grants::appInfo, "permission:camera")
-                    if (grants.smsCodes) {
-                        Divider()
-                        PermissionRow(stringResource(R.string.setup_sms_title), grants.sms, sms, grants::appInfo, "permission:sms")
-                        Divider()
-                        PermissionRow(stringResource(R.string.setup_notifications_title), grants.notifications, notifications, grants::notificationSettings, "permission:notifications")
                     }
                 }
             }

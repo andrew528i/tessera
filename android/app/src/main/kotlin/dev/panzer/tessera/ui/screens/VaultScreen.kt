@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Terminal
@@ -120,11 +121,13 @@ import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
+import dev.panzer.tessera.ui.components.StatusMark
 import dev.panzer.tessera.ui.components.TagChip
 import dev.panzer.tessera.ui.components.UNGROUPED
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.groupFilter
+import dev.panzer.tessera.ui.components.heldTint
 import dev.panzer.tessera.ui.components.rememberGroupTabs
 import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.components.veiled
@@ -453,6 +456,7 @@ private fun EntryRow(entry: Entry, showGroup: Boolean, onMessage: (String) -> Un
                 ?.let { number -> maskedValue(CARD_NUMBER, number) }
         }
     }
+    var held by remember { mutableStateOf(false) }
     HoldMenu(
         actionLabel = stringResource(R.string.vault_copy),
         choices = {
@@ -477,11 +481,13 @@ private fun EntryRow(entry: Entry, showGroup: Boolean, onMessage: (String) -> Un
                 }
             }
         },
+        onOpenChange = { held = it },
     ) { hold ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(hold)
+                .background(heldTint(held))
                 .clickable(onClickLabel = stringResource(R.string.vault_open), onClick = onClick)
                 .padding(horizontal = 20.dp, vertical = 10.dp)
                 .testTag("entry:${entry.title}"),
@@ -518,40 +524,43 @@ private fun TurnOnReminder(onPermissions: () -> Unit) {
     val service = asking == setOf(Prompts.SERVICE)
     val names = asking.map { stringResource(promptName(it, grants.unified)) }
     Panel(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 6.dp).testTag("reminder")) {
-        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 4.dp)) {
-            Text(
-                stringResource(
+        Row(Modifier.padding(start = 16.dp, top = 14.dp), verticalAlignment = Alignment.Top) {
+            StatusMark(if (service) Icons.Rounded.Key else Icons.Rounded.PriorityHigh, Palette.warning)
+            Column(Modifier.padding(start = 14.dp, end = 8.dp, bottom = 4.dp)) {
+                Text(
+                    stringResource(
+                        when {
+                            !service -> R.string.reminder_missing_title
+                            grants.unified -> R.string.reminder_both_title
+                            else -> R.string.reminder_autofill_title
+                        },
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Palette.text,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
                     when {
-                        !service -> R.string.reminder_missing_title
-                        grants.unified -> R.string.reminder_both_title
-                        else -> R.string.reminder_autofill_title
+                        !service -> names.joinToString(", ")
+                        grants.unified -> stringResource(R.string.service_hint)
+                        else -> stringResource(R.string.reminder_text)
                     },
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                color = Palette.text,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                when {
-                    !service -> names.joinToString(", ")
-                    grants.unified -> stringResource(R.string.service_hint)
-                    else -> stringResource(R.string.reminder_text)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = Palette.muted,
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                QuietButton(
-                    stringResource(R.string.reminder_later),
-                    onClick = { scope.launch(Dispatchers.Main.immediate) { app.settings.decline(asking) } },
+                    style = MaterialTheme.typography.bodyMedium,
                     color = Palette.muted,
-                    tag = "reminderLater",
                 )
-                QuietButton(
-                    stringResource(if (service) R.string.reminder_turn_on else R.string.reminder_review),
-                    onClick = if (service) grants::chooseService else onPermissions,
-                    tag = "reminderTurnOn",
-                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    QuietButton(
+                        stringResource(R.string.reminder_later),
+                        onClick = { scope.launch(Dispatchers.Main.immediate) { app.settings.decline(asking) } },
+                        color = Palette.muted,
+                        tag = "reminderLater",
+                    )
+                    QuietButton(
+                        stringResource(if (service) R.string.reminder_turn_on else R.string.reminder_review),
+                        onClick = if (service) grants::chooseService else onPermissions,
+                        tag = "reminderTurnOn",
+                    )
+                }
             }
         }
     }

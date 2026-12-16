@@ -571,6 +571,7 @@ class AutofillActivity : SheetActivity() {
     @Composable
     private fun HeldEntry(entry: Entry, onPick: (String) -> Unit) {
         var found by remember { mutableStateOf<List<Choice>>(emptyList()) }
+        var held by remember { mutableStateOf(false) }
         HoldMenu(
             actionLabel = stringResource(R.string.autofill_which_field),
             choices = {
@@ -578,7 +579,8 @@ class AutofillActivity : SheetActivity() {
                 found.map { HoldChoice(it.label, it.shown, it.part != Part.Username, "fill:${it.part.name.lowercase()}", it.expiresAt, it.period) }
             },
             onChoose = { index -> found.getOrNull(index)?.let { fillOne(entry, it) } },
-        ) { modifier -> EntryChoice(entry, tag = "choose:${entry.title}", modifier = modifier) { onPick(entry.id) } }
+            onOpenChange = { held = it },
+        ) { modifier -> EntryChoice(entry, tag = "choose:${entry.title}", modifier = modifier, held = held) { onPick(entry.id) } }
     }
 
     @Composable

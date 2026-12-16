@@ -30,14 +30,18 @@
     <string name="settings_autofill_off_subtitle">Нажмите, чтобы выбрать Tessera сервисом автозаполнения</string>
     <string name="settings_permissions_section">Разрешения</string>
     <string name="permissions_all_allowed">Всё разрешено</string>
+    <string name="permissions_needed">Нужные</string>
+    <string name="permissions_optional">Необязательные</string>
+    <string name="permissions_ok_hint">У Tessera есть всё, что нужно.</string>
+    <string name="permissions_missing_hint">Нажмите на разрешение, чтобы выдать его.</string>
     <plurals name="permissions_missing">
         <item quantity="one">Не разрешено: %1$d</item>
         <item quantity="few">Не разрешено: %1$d</item>
         <item quantity="many">Не разрешено: %1$d</item>
         <item quantity="other">Не разрешено: %1$d</item>
     </plurals>
-    <string name="permission_allowed">Разрешено. Нажмите, чтобы изменить в настройках Android</string>
-    <string name="permission_not_allowed">Не разрешено. Нажмите, чтобы разрешить</string>
+    <string name="permission_allowed">Разрешено</string>
+    <string name="permission_not_allowed">Не разрешено</string>
     <string name="settings_service_on">Tessera заполняет пароли и ключи доступа</string>
     <string name="settings_service_off">Использовать Tessera для паролей и ключей доступа</string>
     <string name="settings_passkeys_off">Использовать Tessera для ключей доступа</string>

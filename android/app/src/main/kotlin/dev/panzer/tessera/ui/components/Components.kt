@@ -1,5 +1,6 @@
 package dev.panzer.tessera.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -90,6 +91,11 @@ import uniffi.tessera.Tag
 
 @Composable
 fun Avatar(title: String, size: Dp = 42.dp, websites: List<String> = emptyList()) {
+    Tile(title, rememberWebsiteIcon(websites), size)
+}
+
+@Composable
+fun rememberWebsiteIcon(websites: List<String>): ImageBitmap? {
     val context = LocalContext.current
     val icon by produceState<ImageBitmap?>(null, websites) {
         var shown: String? = null
@@ -102,7 +108,7 @@ fun Avatar(title: String, size: Dp = 42.dp, websites: List<String> = emptyList()
         }
         shown?.let { site -> WebsiteIcons.sharper(context, site)?.let { value = it } }
     }
-    Tile(title, icon, size)
+    return icon
 }
 
 @Composable
@@ -442,9 +448,9 @@ val ScreenPadding = PaddingValues(horizontal = 20.dp)
 
 
 @Composable
-fun EntryChoice(entry: Entry, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun EntryChoice(entry: Entry, tag: String, modifier: Modifier = Modifier, held: Boolean = false, onClick: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp).testTag(tag),
+        modifier.fillMaxWidth().background(heldTint(held)).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(entry.title, size = 38.dp, websites = entry.urls)
@@ -523,3 +529,16 @@ fun tagTint(tag: Tag): Color = when (tag) {
     Tag.PASSKEY -> Palette.violet
     Tag.FILES -> Palette.muted
 }
+
+@Composable
+fun StatusMark(icon: ImageVector, tint: Color) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(tint.copy(alpha = 0.15f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+    }
+}
+
+@Composable
+fun heldTint(held: Boolean): Color = animateColorAsState(if (held) Palette.accent.copy(alpha = 0.16f) else Color.Transparent, label = "held").value

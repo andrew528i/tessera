@@ -28,12 +28,16 @@
     <string name="settings_autofill_off_subtitle">Tap to choose Tessera as the autofill service</string>
     <string name="settings_permissions_section">Permissions</string>
     <string name="permissions_all_allowed">All allowed</string>
+    <string name="permissions_needed">Needed</string>
+    <string name="permissions_optional">Optional</string>
+    <string name="permissions_ok_hint">Tessera has everything it needs.</string>
+    <string name="permissions_missing_hint">Tap a permission to allow it.</string>
     <plurals name="permissions_missing">
         <item quantity="one">%1$d not allowed</item>
         <item quantity="other">%1$d not allowed</item>
     </plurals>
-    <string name="permission_allowed">Allowed. Tap to change it in Android settings</string>
-    <string name="permission_not_allowed">Not allowed. Tap to allow</string>
+    <string name="permission_allowed">Allowed</string>
+    <string name="permission_not_allowed">Not allowed</string>
     <string name="settings_service_on">Tessera fills passwords and passkeys</string>
     <string name="settings_service_off">Use Tessera for passwords and passkeys</string>
     <string name="settings_passkeys_off">Use Tessera for passkeys</string>

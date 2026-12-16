@@ -29,13 +29,17 @@
     <string name="settings_autofill_off_subtitle">Tocca per scegliere Tessera come servizio di compilazione automatica</string>
     <string name="settings_permissions_section">Autorizzazioni</string>
     <string name="permissions_all_allowed">Tutto consentito</string>
+    <string name="permissions_needed">Necessarie</string>
+    <string name="permissions_optional">Facoltative</string>
+    <string name="permissions_ok_hint">Tessera ha tutto ciò che le serve.</string>
+    <string name="permissions_missing_hint">Tocca un’autorizzazione per consentirla.</string>
     <plurals name="permissions_missing">
         <item quantity="one">%1$d non consentita</item>
         <item quantity="many">%1$d non consentite</item>
         <item quantity="other">%1$d non consentite</item>
     </plurals>
-    <string name="permission_allowed">Consentito. Tocca per cambiarlo nelle impostazioni di Android</string>
-    <string name="permission_not_allowed">Non consentito. Tocca per consentirlo</string>
+    <string name="permission_allowed">Consentito</string>
+    <string name="permission_not_allowed">Non consentito</string>
     <string name="settings_service_on">Tessera compila password e passkey</string>
     <string name="settings_service_off">Usa Tessera per password e passkey</string>
     <string name="settings_passkeys_off">Usa Tessera per le passkey</string>

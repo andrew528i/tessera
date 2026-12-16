@@ -29,13 +29,17 @@
     <string name="settings_autofill_off_subtitle">Toca para elegir Tessera como servicio de autocompletar</string>
     <string name="settings_permissions_section">Permisos</string>
     <string name="permissions_all_allowed">Todo permitido</string>
+    <string name="permissions_needed">Necesarios</string>
+    <string name="permissions_optional">Opcionales</string>
+    <string name="permissions_ok_hint">Tessera tiene todo lo que necesita.</string>
+    <string name="permissions_missing_hint">Toca un permiso para permitirlo.</string>
     <plurals name="permissions_missing">
         <item quantity="one">%1$d sin permitir</item>
         <item quantity="many">%1$d sin permitir</item>
         <item quantity="other">%1$d sin permitir</item>
     </plurals>
-    <string name="permission_allowed">Permitido. Toca para cambiarlo en los ajustes de Android</string>
-    <string name="permission_not_allowed">No permitido. Toca para permitirlo</string>
+    <string name="permission_allowed">Permitido</string>
+    <string name="permission_not_allowed">No permitido</string>
     <string name="settings_service_on">Tessera rellena contraseñas y llaves de acceso</string>
     <string name="settings_service_off">Usar Tessera para contraseñas y llaves de acceso</string>
     <string name="settings_passkeys_off">Usar Tessera para llaves de acceso</string>

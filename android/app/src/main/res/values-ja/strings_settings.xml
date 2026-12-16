@@ -27,11 +27,15 @@
     <string name="settings_autofill_off_subtitle">タップして Tessera を自動入力サービスに選択</string>
     <string name="settings_permissions_section">権限</string>
     <string name="permissions_all_allowed">すべて許可済み</string>
+    <string name="permissions_needed">必須</string>
+    <string name="permissions_optional">任意</string>
+    <string name="permissions_ok_hint">Tessera に必要な権限はすべて揃っています。</string>
+    <string name="permissions_missing_hint">権限をタップして許可してください。</string>
     <plurals name="permissions_missing">
         <item quantity="other">未許可: %1$d 件</item>
     </plurals>
-    <string name="permission_allowed">許可済み。タップすると Android の設定で変更できます</string>
-    <string name="permission_not_allowed">未許可。タップして許可する</string>
+    <string name="permission_allowed">許可済み</string>
+    <string name="permission_not_allowed">未許可</string>
     <string name="settings_service_on">Tessera がパスワードとパスキーを入力中</string>
     <string name="settings_service_off">パスワードとパスキーに Tessera を使う</string>
     <string name="settings_passkeys_off">パスキーに Tessera を使う</string>

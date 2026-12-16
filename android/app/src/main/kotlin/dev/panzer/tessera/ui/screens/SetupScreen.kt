@@ -11,9 +11,7 @@ import android.view.autofill.AutofillManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -50,7 +47,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -75,6 +71,7 @@ import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
+import dev.panzer.tessera.ui.components.StatusMark
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -97,6 +94,7 @@ class Grants(private val context: Context) {
         if (smsCodes && !sms) add(Prompts.SMS)
         if (smsCodes && !notifications) add(Prompts.NOTIFICATIONS)
     }
+    val notAllowed: Int = missing.size + if (camera) 0 else 1
 
     fun chooseService() {
         TesseraApplication.of(context).expectingReturn = true
@@ -287,12 +285,7 @@ private fun SetupItem(
     Panel(Modifier.testTag(tag)) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = if (done) 16.dp else 8.dp)) {
             Row(verticalAlignment = Alignment.Top) {
-                Box(
-                    Modifier.size(38.dp).clip(CircleShape).background(if (done) Palette.accent else Palette.raised),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(if (done) Icons.Rounded.Check else icon, contentDescription = null, tint = if (done) Palette.text else Palette.muted, modifier = Modifier.size(20.dp))
-                }
+                StatusMark(if (done) Icons.Rounded.Check else icon, if (done) Palette.success else Palette.muted)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.text)

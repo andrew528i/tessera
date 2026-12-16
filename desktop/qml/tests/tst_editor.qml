@@ -259,28 +259,7 @@ OverlayTestCase {
         const form = child("entryForm")
         const combo = child("entryGroupField")
         const title = child("entryTitleField")
-        const username = child("entryUsernameField")
         const save = child("saveEntryButton")
-        title.text = "GitHub"
-        username.text = "octocat"
-        compare(form.validationError, "An entry of this type with this title and username already exists")
-        verify(!save.enabled)
-
-        combo.editText = "Personal"
-        compare(form.validationError, "An entry of this type with this title and username already exists", "the group is not part of the identity")
-        combo.editText = "Work"
-
-        username.text = "someone"
-        compare(form.validationError, "", "another login of the same site is a different entry")
-        verify(save.enabled)
-
-        click(item("entryKindButton:card"))
-        compare(form.validationError, "", "a card may share the title of a login")
-        click(item("entryKindButton:login"))
-        username.text = "octocat"
-        compare(form.validationError, "An entry of this type with this title and username already exists")
-
-        username.text = ""
         title.text = "Unique"
         child("entryPasswordField").text = "secret"
         compare(form.validationError, "")

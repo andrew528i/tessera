@@ -296,6 +296,11 @@ class Vault(private val context: Context, private val settings: Settings, privat
         return generate(style, length)
     }
 
+    suspend fun generateForSignup(): String {
+        val (style, length) = settings.values.first().signupGenerator()
+        return generate(style, length)
+    }
+
     suspend fun attachment(id: String, attachment: AttachmentInfo): ByteArray = call { it.attachment(id, attachment.id) }
 
     suspend fun create(kind: Kind, fields: List<FieldValue>, group: String?): String = changed { it.create(kind, fields, group) }

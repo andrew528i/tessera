@@ -54,6 +54,8 @@ fun AppSettings.generator(): Pair<Style, Int> {
     return style to (generatorLength.takeIf { it in generatorLengths(style) } ?: defaultLength(style))
 }
 
+fun AppSettings.signupGenerator(): Pair<Style, Int> = generator().takeIf { it.first != Style.PIN } ?: (Style.STRONG to defaultLength(Style.STRONG))
+
 class Settings(private val context: Context) {
     private object Keys {
         val biometric = booleanPreferencesKey("biometric")

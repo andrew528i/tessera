@@ -159,7 +159,7 @@ class AutofillActivity : SheetActivity() {
             Mode.Pick -> step = Step.Content
             Mode.Generate -> lifecycleScope.launch(Dispatchers.Main.immediate) {
                 val vault = TesseraApplication.of(this@AutofillActivity).vault
-                generated = vault.generate()
+                generated = vault.generateForSignup()
                 login = form.username.orEmpty()
                 if (changing) {
                     updates = Matcher.rank(vault.entries.value, form.target)
@@ -380,7 +380,7 @@ class AutofillActivity : SheetActivity() {
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 QuietButton(stringResource(R.string.autofill_another_password), onClick = {
-                    lifecycleScope.launch(Dispatchers.Main.immediate) { generated = app.vault.generate() }
+                    lifecycleScope.launch(Dispatchers.Main.immediate) { generated = app.vault.generateForSignup() }
                 }, tag = "anotherPassword")
             }
             PrimaryButton(text = stringResource(R.string.autofill_use_password), onClick = { usePassword(generated) }, enabled = generated.isNotEmpty() && (!changing || decided), tag = "usePassword")

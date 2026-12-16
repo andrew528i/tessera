@@ -261,6 +261,7 @@ impl Item {
         if self.is_purged() {
             return Ok(());
         }
+        let sides = [(self.content(), self.fields.clone()), (other.content(), other.fields.clone())];
         for (name, theirs) in &other.fields {
             if self.fields.get(name).is_none_or(|ours| newer(&theirs.stamp, theirs, &ours.stamp, ours)) {
                 self.fields.insert(name.clone(), theirs.clone());
@@ -279,8 +280,32 @@ impl Item {
             self.attachments.insert(*id, merged);
         }
         self.history.extend(other.history.iter().cloned());
+        if self.kind != Kind::Group {
+            let merged = self.content();
+            for (content, fields) in sides {
+                if content.is_empty() || content == merged {
+                    continue;
+                }
+                let replaced = self
+                    .fields
+                    .iter()
+                    .filter(|(name, field)| !META_FIELDS.contains(&name.as_str()) && fields.get(*name).map(|side| side.stamp) != Some(field.stamp))
+                    .map(|(_, field)| field.stamp)
+                    .max();
+                if let Some(stamp) = replaced {
+                    self.history.push(Version { stamp, fields: content });
+                }
+            }
+        }
         self.history.sort();
-        self.history.dedup_by_key(|version| version.stamp);
+        let mut kept: Vec<BTreeMap<String, Value>> = Vec::new();
+        self.history.retain(|version| {
+            let fresh = !kept.contains(&version.fields);
+            if fresh {
+                kept.push(version.fields.clone());
+            }
+            fresh
+        });
         self.trim_history();
         Ok(())
     }
@@ -411,6 +436,29 @@ mod tests {
         let before = item.history.len();
         item.remember(stamp(100, 1));
         assert_eq!(item.history.len(), before);
+    }
+
+    #[test]
+    fn a_password_changed_on_two_devices_apart_keeps_the_earlier_change_in_history() {
+        let mut start = login();
+        start.set(field::PASSWORD, Some("start".into()), true, stamp(10, 1));
+        let mut phone = start.clone();
+        phone.remember(stamp(20, 1));
+        phone.set(field::PASSWORD, Some("phone".into()), true, stamp(20, 1));
+        let mut laptop = start.clone();
+        laptop.remember(stamp(30, 2));
+        laptop.set(field::PASSWORD, Some("laptop".into()), true, stamp(30, 2));
+        let mut left = phone.clone();
+        left.merge(&laptop).unwrap();
+        let mut right = laptop.clone();
+        right.merge(&phone).unwrap();
+        assert_eq!(left, right, "both devices end up with the same record");
+        assert_eq!(left.value(field::PASSWORD), Some("laptop"), "the latest change wins");
+        let earlier: Vec<&str> = left.history.iter().map(|version| version.fields[field::PASSWORD].value.as_str()).collect();
+        assert_eq!(earlier, ["start", "phone"], "the losing change stays in history, every version once");
+        let mut again = left.clone();
+        again.merge(&right).unwrap();
+        assert_eq!(again, left, "merging the same state again changes nothing");
     }
 
     #[test]

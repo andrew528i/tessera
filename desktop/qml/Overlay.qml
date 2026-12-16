@@ -1631,43 +1631,46 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: 1
 
-                            RowLayout {
+                            Row {
                                 Layout.fillWidth: true
                                 spacing: 5
 
                                 Label {
-                                    Layout.fillWidth: true
-                                    Layout.maximumWidth: implicitWidth
+                                    id: entryTitle
+                                    width: Math.min(implicitWidth, parent.width - (entryTags.width > 0 ? entryTags.width + parent.spacing : 0))
                                     text: title || "Untitled"
                                     elide: Text.ElideRight
                                     color: palette.windowText
                                     font.pixelSize: 13
                                     font.weight: Font.DemiBold
                                 }
-                                Repeater {
-                                    model: entryDelegate.shownTags
+                                Row {
+                                    id: entryTags
+                                    anchors.verticalCenter: entryTitle.verticalCenter
+                                    spacing: 5
 
-                                    Rectangle {
-                                        required property string modelData
-                                        readonly property color tint: theme.tagTints[modelData]
-                                        objectName: "entryTag:" + modelData
-                                        Layout.preferredWidth: tagLabel.implicitWidth + 10
-                                        Layout.preferredHeight: 14
-                                        radius: 4
-                                        color: Qt.rgba(tint.r, tint.g, tint.b, 0.16)
+                                    Repeater {
+                                        model: entryDelegate.shownTags
 
-                                        Label {
-                                            id: tagLabel
-                                            anchors.centerIn: parent
-                                            text: theme.tagLabels[parent.modelData]
-                                            color: parent.tint
-                                            font.pixelSize: 9
-                                            font.weight: Font.DemiBold
+                                        Rectangle {
+                                            required property string modelData
+                                            readonly property color tint: theme.tagTints[modelData]
+                                            objectName: "entryTag:" + modelData
+                                            width: tagLabel.implicitWidth + 10
+                                            height: 14
+                                            radius: 4
+                                            color: Qt.rgba(tint.r, tint.g, tint.b, 0.16)
+
+                                            Label {
+                                                id: tagLabel
+                                                anchors.centerIn: parent
+                                                text: theme.tagLabels[parent.modelData]
+                                                color: parent.tint
+                                                font.pixelSize: 9
+                                                font.weight: Font.DemiBold
+                                            }
                                         }
                                     }
-                                }
-                                Item {
-                                    Layout.fillWidth: true
                                 }
                             }
                             Label {

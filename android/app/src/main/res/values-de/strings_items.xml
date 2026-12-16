@@ -50,6 +50,15 @@
     <string name="item_one_time_code">Einmalcode</string>
     <string name="item_totp_broken">Der 2FA-Schlüssel ist ungültig. Bearbeite den Eintrag, um ihn zu korrigieren.</string>
     <string name="item_passkey">Passkey</string>
+    <string name="item_passkey_site">Website</string>
+    <string name="item_passkey_user">Benutzername</string>
+    <string name="item_passkey_id">Schlüssel-ID</string>
+    <string name="item_passkey_export">In eine Datei exportieren…</string>
+    <string name="item_passkey_exported">Passkey in der Datei gespeichert</string>
+    <string name="passkey_export_title">Diesen Passkey exportieren?</string>
+    <string name="passkey_export_text">Die Datei enthält den Passkey selbst. Wer sie bekommt, kann sich als du anmelden. Importiere sie also sofort in den anderen Passwortmanager und lösche die Datei dann.</string>
+    <string name="passkey_export_action">Exportieren</string>
+    <string name="passkey_export_busy">Wird exportiert…</string>
     <string name="item_website">Website</string>
     <string name="item_no_app_for_link">Keine App auf diesem Smartphone kann %1$s öffnen</string>
     <string name="item_apps">Apps</string>
@@ -102,6 +111,9 @@
     <string name="edit_add_something">Füge zuerst etwas hinzu</string>
     <string name="edit_generate">Generieren</string>
     <string name="edit_add_field">Feld hinzufügen</string>
+    <string name="edit_passkey_remove">Entfernen</string>
+    <string name="edit_passkey_keep">Behalten</string>
+    <string name="edit_passkey_removed_on_save">Wird beim Speichern entfernt. Die Website führt den Passkey weiter, bis du ihn auch dort entfernst.</string>
     <string name="edit_add_website">Website hinzufügen</string>
     <string name="edit_remove_website">Website entfernen</string>
     <string name="edit_move_website">Website verschieben</string>

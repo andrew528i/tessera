@@ -50,6 +50,15 @@
     <string name="item_one_time_code">Одноразовый код</string>
     <string name="item_totp_broken">Секрет 2FA недействителен. Измените запись, чтобы исправить его.</string>
     <string name="item_passkey">Ключ доступа</string>
+    <string name="item_passkey_site">Сайт</string>
+    <string name="item_passkey_user">Имя пользователя</string>
+    <string name="item_passkey_id">ID ключа</string>
+    <string name="item_passkey_export">Экспортировать в файл…</string>
+    <string name="item_passkey_exported">Ключ доступа сохранён в файл</string>
+    <string name="passkey_export_title">Экспортировать ключ доступа?</string>
+    <string name="passkey_export_text">В файле лежит сам ключ. Любой, кто его получит, сможет войти под вами, поэтому сразу импортируйте его в другой менеджер паролей и удалите файл.</string>
+    <string name="passkey_export_action">Экспортировать</string>
+    <string name="passkey_export_busy">Экспорт…</string>
     <string name="item_website">Сайт</string>
     <string name="item_no_app_for_link">На этом телефоне нет приложения, которое может открыть %1$s</string>
     <string name="item_apps">Приложения</string>
@@ -102,6 +111,9 @@
     <string name="edit_add_something">Сначала заполните что-нибудь</string>
     <string name="edit_generate">Сгенерировать</string>
     <string name="edit_add_field">Добавить поле</string>
+    <string name="edit_passkey_remove">Удалить</string>
+    <string name="edit_passkey_keep">Оставить</string>
+    <string name="edit_passkey_removed_on_save">Будет удалён при сохранении. На сайте ключ останется в списке, пока не удалите его и там.</string>
     <string name="edit_add_website">Добавить сайт</string>
     <string name="edit_remove_website">Удалить сайт</string>
     <string name="edit_move_website">Переместить сайт</string>

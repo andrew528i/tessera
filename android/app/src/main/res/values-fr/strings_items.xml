@@ -50,6 +50,15 @@
     <string name="item_one_time_code">Code à usage unique</string>
     <string name="item_totp_broken">Le secret 2FA n\'est pas valide. Modifiez l\'élément pour le corriger.</string>
     <string name="item_passkey">Clé d\'accès</string>
+    <string name="item_passkey_site">Site</string>
+    <string name="item_passkey_user">Nom d\'utilisateur</string>
+    <string name="item_passkey_id">ID de la clé</string>
+    <string name="item_passkey_export">Exporter dans un fichier…</string>
+    <string name="item_passkey_exported">Clé d\'accès enregistrée dans le fichier</string>
+    <string name="passkey_export_title">Exporter cette clé d\'accès ?</string>
+    <string name="passkey_export_text">Le fichier contient la clé elle-même. Quiconque l\'obtient peut se connecter à votre place : importez-le tout de suite dans l\'autre gestionnaire de mots de passe, puis supprimez le fichier.</string>
+    <string name="passkey_export_action">Exporter</string>
+    <string name="passkey_export_busy">Exportation…</string>
     <string name="item_website">Site web</string>
     <string name="item_no_app_for_link">Aucune appli de ce téléphone ne peut ouvrir %1$s</string>
     <string name="item_apps">Applis</string>
@@ -102,6 +111,9 @@
     <string name="edit_add_something">Remplissez d\'abord un champ</string>
     <string name="edit_generate">Générer</string>
     <string name="edit_add_field">Ajouter un champ</string>
+    <string name="edit_passkey_remove">Supprimer</string>
+    <string name="edit_passkey_keep">Garder</string>
+    <string name="edit_passkey_removed_on_save">Supprimée à l\'enregistrement. Le site garde cette clé d\'accès tant que vous ne la supprimez pas là-bas aussi.</string>
     <string name="edit_add_website">Ajouter un site web</string>
     <string name="edit_remove_website">Retirer le site web</string>
     <string name="edit_move_website">Déplacer le site web</string>

@@ -254,6 +254,73 @@ class VaultListTest {
     }
 
     @Test
+    fun aPasskeyIsRemovedFromTheEditorOnlyWhenSaved() {
+        val id = runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Keyed shop", false),
+                    FieldValue("username", "me@keyed.example", false),
+                    FieldValue("password", "Keyed-Secret-1", true),
+                    FieldValue("passkey.rp", "keyed.example", false),
+                    FieldValue("passkey.id", "AAEC", false),
+                    FieldValue("passkey.user", "dXNlcg", false),
+                    FieldValue("passkey.name", "me@keyed.example", false),
+                    FieldValue("passkey.key", "private-key-bytes", true),
+                ),
+                null,
+            )
+        }
+        waitFor("entry:Keyed shop")
+        compose.onNodeWithTag("entry:Keyed shop").performClick()
+        waitFor("field:passkey")
+        compose.onNodeWithTag("edit").performClick()
+        waitFor("editPasskey")
+        compose.onNodeWithTag("removePasskey").performScrollTo().performClick()
+        compose.onNodeWithTag("removePasskey").performClick()
+        compose.onNodeWithTag("removePasskey").performClick()
+        compose.onNodeWithTag("save").performClick()
+        waitGone("save")
+        waitGone("field:passkey")
+        val fields = runBlocking { app.vault.item(id) }.fields.map { it.name }
+        assertTrue("the passkey is gone, $fields", fields.none { it.startsWith("passkey.") })
+        assertTrue("the login stays, $fields", "username" in fields && "password" in fields)
+    }
+
+    @Test
+    fun aPasskeyShowsItsDetailsAndExportsOnlyAfterTheMasterPassword() {
+        runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Exported shop", false),
+                    FieldValue("passkey.rp", "exported.example", false),
+                    FieldValue("passkey.id", "AAEC", false),
+                    FieldValue("passkey.user", "dXNlcg", false),
+                    FieldValue("passkey.name", "me@exported.example", false),
+                    FieldValue("passkey.key", "AQID", true),
+                ),
+                null,
+            )
+        }
+        waitFor("entry:Exported shop")
+        compose.onNodeWithTag("entry:Exported shop").performClick()
+        waitFor("field:passkey")
+        compose.onNodeWithTag("exportPasskey").performScrollTo().performClick()
+        waitFor("exportPasskeyPassword")
+        compose.onNodeWithTag("exportPasskeyPassword").performTextInput("not the password")
+        compose.onNodeWithTag("exportPasskeyConfirm").performClick()
+        waitFor("exportPasskeyError")
+        compose.onNodeWithTag("exportPasskeyPassword").performTextClearance()
+        compose.onNodeWithTag("exportPasskeyPassword").performTextInput(password!!)
+        compose.onNodeWithTag("exportPasskeyConfirm").performClick()
+        val device = UiDevice.getInstance(instrumentation)
+        assertTrue("the system asks where to save the file", device.wait(Until.hasObject(By.pkg(java.util.regex.Pattern.compile(".*documentsui"))), 15_000))
+        device.pressBack()
+        waitFor("field:passkey")
+    }
+
+    @Test
     fun aSearchFindsAnEntryByPiecesOfItsTitleAndUsernameInAnyOrder() {
         login("Searchmail", "xoreodor@searchmail.example", "Search-Secret-1")
         login("Searchbank", "someone@bank.example", "Search-Secret-2")

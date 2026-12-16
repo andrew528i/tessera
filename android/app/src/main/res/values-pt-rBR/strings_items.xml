@@ -50,6 +50,15 @@
     <string name="item_one_time_code">Código de uso único</string>
     <string name="item_totp_broken">O segredo 2FA não é válido. Edite o item para corrigi-lo.</string>
     <string name="item_passkey">Chave de acesso</string>
+    <string name="item_passkey_site">Site</string>
+    <string name="item_passkey_user">Nome de usuário</string>
+    <string name="item_passkey_id">ID da chave</string>
+    <string name="item_passkey_export">Exportar para um arquivo…</string>
+    <string name="item_passkey_exported">Chave de acesso salva no arquivo</string>
+    <string name="passkey_export_title">Exportar esta chave de acesso?</string>
+    <string name="passkey_export_text">O arquivo contém a própria chave. Qualquer pessoa que o obtenha pode entrar como você, então importe-o logo no outro gerenciador de senhas e depois apague o arquivo.</string>
+    <string name="passkey_export_action">Exportar</string>
+    <string name="passkey_export_busy">Exportando…</string>
     <string name="item_website">Site</string>
     <string name="item_no_app_for_link">Nenhum app neste celular consegue abrir %1$s</string>
     <string name="item_apps">Apps</string>
@@ -102,6 +111,9 @@
     <string name="edit_add_something">Adicione algo primeiro</string>
     <string name="edit_generate">Gerar</string>
     <string name="edit_add_field">Adicionar um campo</string>
+    <string name="edit_passkey_remove">Remover</string>
+    <string name="edit_passkey_keep">Manter</string>
+    <string name="edit_passkey_removed_on_save">Será removida ao salvar. O site continua listando esta chave de acesso até você removê-la lá também.</string>
     <string name="edit_add_website">Adicionar um site</string>
     <string name="edit_remove_website">Remover site</string>
     <string name="edit_move_website">Mover site</string>

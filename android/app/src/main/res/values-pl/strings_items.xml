@@ -50,6 +50,15 @@
     <string name="item_one_time_code">Kod jednorazowy</string>
     <string name="item_totp_broken">Klucz tajny 2FA jest nieprawidłowy. Edytuj wpis, aby go poprawić.</string>
     <string name="item_passkey">Klucz dostępu</string>
+    <string name="item_passkey_site">Strona</string>
+    <string name="item_passkey_user">Nazwa użytkownika</string>
+    <string name="item_passkey_id">ID klucza</string>
+    <string name="item_passkey_export">Eksportuj do pliku…</string>
+    <string name="item_passkey_exported">Klucz dostępu zapisany w pliku</string>
+    <string name="passkey_export_title">Wyeksportować ten klucz dostępu?</string>
+    <string name="passkey_export_text">Plik zawiera sam klucz. Każdy, kto go zdobędzie, może zalogować się jako Ty, więc od razu zaimportuj go do innego menedżera haseł, a potem usuń plik.</string>
+    <string name="passkey_export_action">Eksportuj</string>
+    <string name="passkey_export_busy">Eksportowanie…</string>
     <string name="item_website">Strona</string>
     <string name="item_no_app_for_link">Żadna aplikacja na tym telefonie nie może otworzyć %1$s</string>
     <string name="item_apps">Aplikacje</string>
@@ -102,6 +111,9 @@
     <string name="edit_add_something">Najpierw coś dodaj</string>
     <string name="edit_generate">Generuj</string>
     <string name="edit_add_field">Dodaj pole</string>
+    <string name="edit_passkey_remove">Usuń</string>
+    <string name="edit_passkey_keep">Zachowaj</string>
+    <string name="edit_passkey_removed_on_save">Zostanie usunięty po zapisaniu. Strona nadal pokazuje ten klucz, dopóki nie usuniesz go także tam.</string>
     <string name="edit_add_website">Dodaj stronę</string>
     <string name="edit_remove_website">Usuń stronę</string>
     <string name="edit_move_website">Przenieś stronę</string>

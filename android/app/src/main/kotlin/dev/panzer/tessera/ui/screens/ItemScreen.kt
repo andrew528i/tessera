@@ -79,6 +79,7 @@ import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.CARD_PIN
 import dev.panzer.tessera.ui.FieldSpec
 import dev.panzer.tessera.ui.PASSKEY
+import dev.panzer.tessera.ui.PASSKEY_ID
 import dev.panzer.tessera.ui.PASSKEY_NAME
 import dev.panzer.tessera.ui.PASSKEY_RP
 import dev.panzer.tessera.ui.PASSWORD
@@ -111,6 +112,7 @@ import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uniffi.tessera.AttachmentInfo
 import uniffi.tessera.Code
 import uniffi.tessera.Field
@@ -138,6 +140,8 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     var attaching by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<AttachmentInfo?>(null) }
     var sharing by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
+    var exported by remember { mutableStateOf<String?>(null) }
     val pages = rememberPagerState { 2 }
     var back by rememberSaveable(id) { mutableStateOf(false) }
     val now = rememberNow()
@@ -153,6 +157,19 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                 code = fresh.getOrNull()
                 totpBroken = fresh.exceptionOrNull() is TesseraException.Invalid
                 delay(1000)
+            }
+        }
+    }
+    val savePasskey = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val text = exported
+        exported = null
+        if (uri != null && text != null) {
+            scope.launch(Dispatchers.Main.immediate) {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: error(resources.getString(R.string.backup_unwritable))
+                    }
+                }.onSuccess { onMessage(resources.getString(R.string.item_passkey_exported)) }.onFailure { onMessage(describe(context, it)) }
             }
         }
     }
@@ -212,7 +229,6 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     val custom = current.fields.filter { field ->
         field.name != TITLE && !field.name.startsWith(PASSKEY) && kindFields.values.flatten().none { it.name == field.name }
     }
-    val passkey = values[PASSKEY_RP]?.value?.let { rp -> listOfNotNull(rp, values[PASSKEY_NAME]?.value?.ifEmpty { null }).joinToString("  ·  ") }
     val urls = current.entry.urls.filter { Search.app(it) == null }
     val apps = current.entry.urls.mapNotNull(Search::app).filterNot { Tag.WIFI in current.entry.tags && it == Networks.SETTINGS }
     val network = Networks.named(current.entry).takeIf { Tag.WIFI in current.entry.tags }
@@ -291,7 +307,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                     }
                 }
             }
-            if (listed.isNotEmpty() || code != null || totpBroken || passkey != null) {
+            if (listed.isNotEmpty() || code != null || totpBroken) {
                 Panel {
                     Column {
                         FieldRows(listed)
@@ -303,11 +319,28 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                             if (listed.isNotEmpty()) Divider()
                             FieldRow(stringResource(R.string.item_one_time_code), stringResource(R.string.item_totp_broken), protected = false, onCopy = null, modifier = Modifier.testTag("totpBroken"))
                         }
-                        passkey?.let { shown ->
-                            if (listed.isNotEmpty() || code != null) Divider()
-                            FieldRow(stringResource(R.string.item_passkey), shown, protected = false, onCopy = null, modifier = Modifier.testTag("field:passkey"))
+                    }
+                }
+            }
+            values[PASSKEY_RP]?.value?.takeIf { it.isNotEmpty() }?.let { rp ->
+                Column {
+                    SectionLabel(stringResource(R.string.item_passkey))
+                    Panel(Modifier.testTag("field:passkey")) {
+                        Column {
+                            FieldRow(stringResource(R.string.item_passkey_site), rp, protected = false, onCopy = null)
+                            values[PASSKEY_NAME]?.value?.takeIf { it.isNotEmpty() }?.let { name ->
+                                Divider()
+                                val label = stringResource(R.string.item_passkey_user)
+                                FieldRow(label, name, protected = false, onCopy = { copy(label, name, false) })
+                            }
+                            values[PASSKEY_ID]?.value?.takeIf { it.isNotEmpty() }?.let { credential ->
+                                Divider()
+                                val label = stringResource(R.string.item_passkey_id)
+                                FieldRow(label, credential, protected = false, monospace = true, onCopy = { copy(label, credential, false) })
+                            }
                         }
                     }
+                    QuietButton(stringResource(R.string.item_passkey_export), onClick = { exporting = true }, color = Palette.warning, tag = "exportPasskey")
                 }
             }
             if (network != null) {
@@ -468,6 +501,23 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
 
     if (sharing && network != null) {
         ShareNetwork(network, values[PASSWORD]?.value, onDismiss = { sharing = false })
+    }
+    if (exporting) {
+        PasswordDialog(
+            title = stringResource(R.string.passkey_export_title),
+            text = stringResource(R.string.passkey_export_text),
+            action = stringResource(R.string.passkey_export_action),
+            busyAction = stringResource(R.string.passkey_export_busy),
+            tag = "exportPasskey",
+            run = { password -> vault.exportPasskey(id, password) },
+            onDone = { file ->
+                exporting = false
+                if (file != null) {
+                    exported = file
+                    savePasskey.launch(current.entry.title.replace(Regex("""[^\p{L}\p{N} ._-]"""), "_").ifBlank { "passkey" } + ".passkey")
+                }
+            },
+        )
     }
 }
 

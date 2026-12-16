@@ -50,6 +50,15 @@
     <string name="item_one_time_code">One-time code</string>
     <string name="item_totp_broken">The 2FA secret is not valid. Edit the entry to fix it.</string>
     <string name="item_passkey">Passkey</string>
+    <string name="item_passkey_site">Site</string>
+    <string name="item_passkey_user">Username</string>
+    <string name="item_passkey_id">Key ID</string>
+    <string name="item_passkey_export">Export to a file…</string>
+    <string name="item_passkey_exported">Passkey saved to the file</string>
+    <string name="passkey_export_title">Export this passkey?</string>
+    <string name="passkey_export_text">The file holds the passkey itself. Anyone who gets it can sign in as you, so import it into the other password manager right away and then delete the file.</string>
+    <string name="passkey_export_action">Export</string>
+    <string name="passkey_export_busy">Exporting…</string>
     <string name="item_website">Website</string>
     <string name="item_no_app_for_link">No app on this phone can open %1$s</string>
     <string name="item_apps">Apps</string>
@@ -102,6 +111,9 @@
     <string name="edit_add_something">Add something first</string>
     <string name="edit_generate">Generate</string>
     <string name="edit_add_field">Add a field</string>
+    <string name="edit_passkey_remove">Remove</string>
+    <string name="edit_passkey_keep">Keep</string>
+    <string name="edit_passkey_removed_on_save">Removed when you save. The site still lists this passkey until you remove it there too.</string>
     <string name="edit_add_website">Add a website</string>
     <string name="edit_remove_website">Remove website</string>
     <string name="edit_move_website">Move website</string>

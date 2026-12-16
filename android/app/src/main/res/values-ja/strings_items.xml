@@ -50,6 +50,15 @@
     <string name="item_one_time_code">ワンタイムコード</string>
     <string name="item_totp_broken">2FA シークレットが無効です。項目を編集して修正してください。</string>
     <string name="item_passkey">パスキー</string>
+    <string name="item_passkey_site">サイト</string>
+    <string name="item_passkey_user">ユーザー名</string>
+    <string name="item_passkey_id">キー ID</string>
+    <string name="item_passkey_export">ファイルにエクスポート…</string>
+    <string name="item_passkey_exported">パスキーをファイルに保存しました</string>
+    <string name="passkey_export_title">このパスキーをエクスポートしますか？</string>
+    <string name="passkey_export_text">ファイルにはパスキーそのものが含まれます。入手した人は誰でもあなたとしてログインできるため、すぐに別のパスワードマネージャーにインポートしてからファイルを削除してください。</string>
+    <string name="passkey_export_action">エクスポート</string>
+    <string name="passkey_export_busy">エクスポート中…</string>
     <string name="item_website">ウェブサイト</string>
     <string name="item_no_app_for_link">%1$s を開けるアプリがこのスマートフォンにありません</string>
     <string name="item_apps">アプリ</string>
@@ -102,6 +111,9 @@
     <string name="edit_add_something">先に何か入力してください</string>
     <string name="edit_generate">生成</string>
     <string name="edit_add_field">フィールドを追加</string>
+    <string name="edit_passkey_remove">削除</string>
+    <string name="edit_passkey_keep">残す</string>
+    <string name="edit_passkey_removed_on_save">保存すると削除されます。サイト側でも削除するまで、このパスキーはサイトに残ります。</string>
     <string name="edit_add_website">ウェブサイトを追加</string>
     <string name="edit_remove_website">ウェブサイトを削除</string>
     <string name="edit_move_website">ウェブサイトを移動</string>

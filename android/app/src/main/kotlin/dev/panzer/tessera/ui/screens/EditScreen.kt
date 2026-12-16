@@ -79,6 +79,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -98,6 +99,8 @@ import dev.panzer.tessera.data.Websites
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.CUSTOM
 import dev.panzer.tessera.ui.PASSKEY
+import dev.panzer.tessera.ui.PASSKEY_NAME
+import dev.panzer.tessera.ui.PASSKEY_RP
 import dev.panzer.tessera.ui.PASSWORD
 import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.TOTP
@@ -105,6 +108,7 @@ import dev.panzer.tessera.ui.URLS
 import dev.panzer.tessera.ui.USERNAME
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.OutlinedButton
+import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.Pill
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
@@ -162,6 +166,9 @@ fun EditScreen(
     val custom = remember { mutableStateListOf<CustomField>() }
     val originalCustom = remember { mutableStateListOf<String>() }
     val originalFields = remember { mutableStateListOf<CustomField>() }
+    val passkeyFields = remember { mutableStateListOf<String>() }
+    var passkey by remember { mutableStateOf<String?>(null) }
+    var dropPasskey by remember { mutableStateOf(false) }
     var group by remember { mutableStateOf(newGroupId) }
     var originalGroup by remember { mutableStateOf(newGroupId) }
     var loaded by remember { mutableStateOf(id == null) }
@@ -186,7 +193,8 @@ fun EditScreen(
         kindFields.getValue(kind).any { values[it.name].orEmpty().trim() != baseline[it.name].orEmpty().trim() } ||
         custom.toList() != originalFields.toList() ||
         group != originalGroup ||
-        pendingGroup != null
+        pendingGroup != null ||
+        dropPasskey
     val empty = title.isBlank() && kindFields.getValue(kind).all { values[it.name].isNullOrBlank() } && custom.all { it.value.isBlank() }
 
     fun leave() {
@@ -216,7 +224,10 @@ fun EditScreen(
             originalGroup = item.entry.groupId
             item.fields.forEach { field ->
                 when {
-                    field.name.startsWith(PASSKEY) -> return@forEach
+                    field.name.startsWith(PASSKEY) -> {
+                        passkeyFields += field.name
+                        return@forEach
+                    }
                     field.name == TITLE -> title = field.value
                     kindFields.getValue(item.entry.kind).any { it.name == field.name } -> values[field.name] = field.value
                     else -> custom += CustomField(field.name.removePrefix(CUSTOM), field.value, field.protected)
@@ -224,6 +235,8 @@ fun EditScreen(
                 original[field.name] = field.value
             }
             originalFields += custom
+            val named = item.fields.associate { it.name to it.value }
+            passkey = named[PASSKEY_RP]?.takeIf { it.isNotEmpty() }?.let { rp -> listOfNotNull(rp, named[PASSKEY_NAME]?.ifEmpty { null }).joinToString("  ·  ") }
             baseline.putAll(original)
             originalCustom += item.fields.map { it.name }
                 .filter { name -> name != TITLE && !name.startsWith(PASSKEY) && kindFields.getValue(item.entry.kind).none { it.name == name } }
@@ -271,6 +284,7 @@ fun EditScreen(
                     val kept = custom.map { CUSTOM + it.name.trim() }.toSet()
                     custom.filter { it.name.isNotBlank() }.forEach { add(FieldValue(CUSTOM + it.name.trim(), it.value.ifEmpty { null }, it.protected)) }
                     originalCustom.filter { it !in kept }.forEach { add(FieldValue(it, null, false)) }
+                    if (dropPasskey) passkeyFields.forEach { add(FieldValue(it, null, false)) }
                 }
                 val target = pendingGroup?.let { name -> vault.createGroup(name).also { group = it; pendingGroup = null } } ?: group
                 if (id == null) vault.create(kind, fields, target) else {
@@ -366,6 +380,30 @@ fun EditScreen(
                     secret = field.protected,
                     trailing = { IconAction(Icons.Rounded.Close, stringResource(R.string.entry_remove_named, field.name), onClick = { custom.removeAt(index) }, tint = Palette.muted) },
                 )
+            }
+            passkey?.let { shown ->
+                Panel(Modifier.testTag("editPasskey")) {
+                    Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.item_passkey), style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+                            Text(
+                                shown,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (dropPasskey) Palette.faint else Palette.text,
+                                textDecoration = if (dropPasskey) TextDecoration.LineThrough else null,
+                            )
+                            if (dropPasskey) {
+                                Text(stringResource(R.string.edit_passkey_removed_on_save), style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.padding(top = 4.dp))
+                            }
+                        }
+                        QuietButton(
+                            stringResource(if (dropPasskey) R.string.edit_passkey_keep else R.string.edit_passkey_remove),
+                            onClick = { dropPasskey = !dropPasskey },
+                            color = if (dropPasskey) Palette.accent else Palette.danger,
+                            tag = "removePasskey",
+                        )
+                    }
+                }
             }
             QuietButton(stringResource(R.string.edit_add_field), onClick = { newField = true }, tag = "addField")
             Column {

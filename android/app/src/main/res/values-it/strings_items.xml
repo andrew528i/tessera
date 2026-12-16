@@ -50,6 +50,15 @@
     <string name="item_one_time_code">Codice monouso</string>
     <string name="item_totp_broken">Il segreto 2FA non è valido. Modifica l\'elemento per correggerlo.</string>
     <string name="item_passkey">Passkey</string>
+    <string name="item_passkey_site">Sito</string>
+    <string name="item_passkey_user">Nome utente</string>
+    <string name="item_passkey_id">ID chiave</string>
+    <string name="item_passkey_export">Esporta in un file…</string>
+    <string name="item_passkey_exported">Passkey salvata nel file</string>
+    <string name="passkey_export_title">Esportare questa passkey?</string>
+    <string name="passkey_export_text">Il file contiene la passkey stessa. Chiunque lo ottenga può accedere al posto tuo, quindi importalo subito nell’altro gestore di password e poi elimina il file.</string>
+    <string name="passkey_export_action">Esporta</string>
+    <string name="passkey_export_busy">Esportazione…</string>
     <string name="item_website">Sito web</string>
     <string name="item_no_app_for_link">Nessuna app su questo telefono può aprire %1$s</string>
     <string name="item_apps">App</string>
@@ -102,6 +111,9 @@
     <string name="edit_add_something">Prima aggiungi qualcosa</string>
     <string name="edit_generate">Genera</string>
     <string name="edit_add_field">Aggiungi un campo</string>
+    <string name="edit_passkey_remove">Rimuovi</string>
+    <string name="edit_passkey_keep">Mantieni</string>
+    <string name="edit_passkey_removed_on_save">Verrà rimossa al salvataggio. Il sito continua a elencare questa passkey finché non la rimuovi anche lì.</string>
     <string name="edit_add_website">Aggiungi un sito web</string>
     <string name="edit_remove_website">Rimuovi sito web</string>
     <string name="edit_move_website">Sposta sito web</string>

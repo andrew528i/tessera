@@ -50,6 +50,15 @@
     <string name="item_one_time_code">Código de un solo uso</string>
     <string name="item_totp_broken">El secreto 2FA no es válido. Edita el elemento para corregirlo.</string>
     <string name="item_passkey">Llave de acceso</string>
+    <string name="item_passkey_site">Sitio</string>
+    <string name="item_passkey_user">Usuario</string>
+    <string name="item_passkey_id">ID de la llave</string>
+    <string name="item_passkey_export">Exportar a un archivo…</string>
+    <string name="item_passkey_exported">Llave de acceso guardada en el archivo</string>
+    <string name="passkey_export_title">¿Exportar esta llave de acceso?</string>
+    <string name="passkey_export_text">El archivo contiene la propia llave. Quien lo obtenga podrá iniciar sesión como tú, así que impórtalo enseguida en el otro gestor de contraseñas y luego borra el archivo.</string>
+    <string name="passkey_export_action">Exportar</string>
+    <string name="passkey_export_busy">Exportando…</string>
     <string name="item_website">Sitio web</string>
     <string name="item_no_app_for_link">Ninguna app de este teléfono puede abrir %1$s</string>
     <string name="item_apps">Apps</string>
@@ -102,6 +111,9 @@
     <string name="edit_add_something">Primero añade algún dato</string>
     <string name="edit_generate">Generar</string>
     <string name="edit_add_field">Añadir un campo</string>
+    <string name="edit_passkey_remove">Quitar</string>
+    <string name="edit_passkey_keep">Conservar</string>
+    <string name="edit_passkey_removed_on_save">Se quitará al guardar. El sitio seguirá mostrando esta llave de acceso hasta que la quites allí también.</string>
     <string name="edit_add_website">Añadir un sitio web</string>
     <string name="edit_remove_website">Quitar sitio web</string>
     <string name="edit_move_website">Mover sitio web</string>

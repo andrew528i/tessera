@@ -191,7 +191,7 @@ fun BackupSettings(onMessage: (String) -> Unit) {
 }
 
 @Composable
-private fun <T> PasswordDialog(
+internal fun <T> PasswordDialog(
     title: String,
     text: String,
     action: String,

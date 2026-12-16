@@ -142,6 +142,8 @@ class Vault(private val context: Context, private val settings: Settings, privat
 
     suspend fun exportBackup(password: String): ByteArray = call { it.exportBackup(password) }
 
+    suspend fun exportPasskey(id: String, password: String): String = call { it.exportPasskey(id, password) }
+
     suspend fun importBackup(backup: ByteArray, password: String): ImportResult = changed { it.importBackup(backup, password) }
 
     suspend fun reset(password: String) {

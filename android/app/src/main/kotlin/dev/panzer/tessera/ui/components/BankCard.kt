@@ -60,8 +60,7 @@ import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.CARD_PIN
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
-import uniffi.tessera.CardNetwork
-import uniffi.tessera.cardNetwork
+import uniffi.tessera.cardFace
 import uniffi.tessera.maskedValue
 import uniffi.tessera.shownValue
 
@@ -81,9 +80,9 @@ fun BankCard(
     modifier: Modifier = Modifier,
 ) {
     val number = values[CARD_NUMBER].orEmpty()
-    val network = remember(number) { cardNetwork(number) }
     val icon = rememberWebsiteIcon(websites)
-    val colors = remember(icon, network, title) { icon?.let(::dominant)?.let(::cardColors) ?: network?.colors() ?: cardColors(Palette.tile(title)) }
+    val face = remember(number, icon, title) { cardFace(number, icon?.let(::pixels), (Palette.tile(title).toArgb() and 0xFFFFFF).toUInt()) }
+    val colors = listOf(Color(0xFF000000.toInt() or face.start.toInt()), Color(0xFF000000.toInt() or face.end.toInt()))
     val turn by animateFloatAsState(if (back) 180f else 0f, tween(450), label = "turn")
     Box(
         modifier
@@ -99,7 +98,7 @@ fun BankCard(
             .testTag(if (back) "cardBack" else "cardFront"),
     ) {
         if (turn <= 90f) {
-            Front(title, network, values, onCopy)
+            Front(title, face.label, values, onCopy)
         } else {
             Box(Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }) {
                 Back(values, onCopy)
@@ -109,13 +108,13 @@ fun BankCard(
 }
 
 @Composable
-private fun Front(title: String, network: CardNetwork?, values: Map<String, String>, onCopy: (String, String) -> Unit) {
+private fun Front(title: String, network: String, values: Map<String, String>, onCopy: (String, String) -> Unit) {
     var shown by rememberSaveable { mutableStateOf(false) }
     val number = values[CARD_NUMBER]
     Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 8.dp, top = 18.dp, bottom = 14.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = Ink, maxLines = 1, modifier = Modifier.weight(1f))
-            Text(network.label(), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, modifier = Modifier.padding(start = 8.dp))
+            Text(network, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, modifier = Modifier.padding(start = 8.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Chip()
@@ -212,60 +211,15 @@ private fun Labeled(label: String, value: String, modifier: Modifier = Modifier,
     }
 }
 
-private fun dominant(icon: ImageBitmap): Color? {
+private fun pixels(icon: ImageBitmap): ByteArray {
     val small = Bitmap.createScaledBitmap(icon.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false), SAMPLE, SAMPLE, true)
-    val pixels = IntArray(SAMPLE * SAMPLE).also { small.getPixels(it, 0, SAMPLE, 0, 0, SAMPLE, SAMPLE) }
-    val hsv = FloatArray(3)
-    var x = 0.0
-    var y = 0.0
-    var weight = 0.0
-    var saturation = 0.0
-    for (pixel in pixels) {
-        if (android.graphics.Color.alpha(pixel) < 200) continue
-        android.graphics.Color.colorToHSV(pixel, hsv)
-        if (hsv[1] < 0.2f || hsv[2] < 0.15f) continue
-        val strength = (hsv[1] * hsv[2]).toDouble()
-        val angle = Math.toRadians(hsv[0].toDouble())
-        x += kotlin.math.cos(angle) * strength
-        y += kotlin.math.sin(angle) * strength
-        saturation += hsv[1] * strength
-        weight += strength
+    val argb = IntArray(SAMPLE * SAMPLE).also { small.getPixels(it, 0, SAMPLE, 0, 0, SAMPLE, SAMPLE) }
+    return ByteArray(argb.size * 4).also { bytes ->
+        argb.forEachIndexed { index, pixel ->
+            bytes[index * 4] = (pixel shr 16).toByte()
+            bytes[index * 4 + 1] = (pixel shr 8).toByte()
+            bytes[index * 4 + 2] = pixel.toByte()
+            bytes[index * 4 + 3] = (pixel ushr 24).toByte()
+        }
     }
-    if (weight == 0.0) return null
-    val hue = ((Math.toDegrees(kotlin.math.atan2(y, x)) + 360) % 360).toFloat()
-    return Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, (saturation / weight).toFloat(), 1f)))
-}
-
-private fun cardColors(base: Color): List<Color> {
-    val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(base.toArgb(), it) }
-    val saturation = hsv[1].coerceAtMost(0.55f)
-    return listOf(
-        Color(android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], saturation, 0.26f))),
-        Color(android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], saturation * 0.85f, 0.44f))),
-    )
-}
-
-private fun CardNetwork?.label(): String = when (this) {
-    CardNetwork.VISA -> "VISA"
-    CardNetwork.MASTERCARD -> "Mastercard"
-    CardNetwork.AMEX -> "AMEX"
-    CardNetwork.MIR -> "МИР"
-    CardNetwork.UNION_PAY -> "UnionPay"
-    CardNetwork.JCB -> "JCB"
-    CardNetwork.DISCOVER -> "DISCOVER"
-    CardNetwork.DINERS -> "Diners Club"
-    CardNetwork.MAESTRO -> "Maestro"
-    null -> ""
-}
-
-private fun CardNetwork.colors(): List<Color> = when (this) {
-    CardNetwork.VISA -> listOf(Color(0xFF1A2A6C), Color(0xFF2F55C4))
-    CardNetwork.MASTERCARD -> listOf(Color(0xFF2A1A12), Color(0xFFB4501E))
-    CardNetwork.AMEX -> listOf(Color(0xFF0E4F5E), Color(0xFF2B8DA3))
-    CardNetwork.MIR -> listOf(Color(0xFF0E4A30), Color(0xFF2E8B57))
-    CardNetwork.UNION_PAY -> listOf(Color(0xFF4F0E19), Color(0xFFB02A37))
-    CardNetwork.JCB -> listOf(Color(0xFF0B3A2C), Color(0xFF1F7A5C))
-    CardNetwork.DISCOVER -> listOf(Color(0xFF3F230A), Color(0xFFCF7A28))
-    CardNetwork.DINERS -> listOf(Color(0xFF1B232C), Color(0xFF52606D))
-    CardNetwork.MAESTRO -> listOf(Color(0xFF1C2850), Color(0xFF7B2752))
 }

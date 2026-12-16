@@ -49,7 +49,7 @@ Rectangle {
     Timer {
         interval: 1000
         repeat: true
-        running: badge.visible && badge.Window.visible
+        running: badge.visible && (badge.Window.visible ?? false)
         onTriggered: badge.updateRemaining()
     }
 }

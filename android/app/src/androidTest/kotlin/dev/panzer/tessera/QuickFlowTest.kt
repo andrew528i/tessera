@@ -12,6 +12,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import uniffi.tessera.FieldValue
@@ -19,6 +20,9 @@ import uniffi.tessera.Kind
 
 @RunWith(AndroidJUnit4::class)
 class QuickFlowTest {
+    @get:Rule
+    val clean = LeavesNoEntries()
+
     private val arguments = InstrumentationRegistry.getArguments()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
@@ -55,6 +59,16 @@ class QuickFlowTest {
         return text
     }
 
+    private fun openSheet() {
+        val field = By.clazz("android.widget.EditText").pkg(app.packageName)
+        val deadline = System.currentTimeMillis() + 15_000
+        while (System.currentTimeMillis() < deadline) {
+            shell("cmd statusbar click-tile $tile")
+            if (device.wait(Until.hasObject(field), 3_000)) return
+        }
+        error("the tile never opened the search sheet, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+    }
+
     private fun clearClipboard() = instrumentation.runOnMainSync { app.getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
 
     @Test
@@ -87,7 +101,7 @@ class QuickFlowTest {
             Thread.sleep(200)
         }
         try {
-            shell("cmd statusbar click-tile $tile")
+            openSheet()
             find(By.clazz("android.widget.EditText").pkg(app.packageName), "the search field").text = title
             steady(By.text(title).clazz("android.widget.TextView"), "the entry").click()
             find(By.desc("Copy Username"), "the username copy button")
@@ -102,7 +116,7 @@ class QuickFlowTest {
             device.wait(Until.gone(By.text("quick@example.com")), 10_000)
 
             app.vault.lock()
-            shell("cmd statusbar click-tile $tile")
+            openSheet()
             find(By.text("Master password"), "the unlock sheet")
             find(By.clazz("android.widget.EditText").pkg(app.packageName), "the password field").click()
             shell("input text ${password!!.replace(" ", "%s")}")

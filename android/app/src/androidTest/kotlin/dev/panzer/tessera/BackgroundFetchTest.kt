@@ -29,19 +29,24 @@ class BackgroundFetchTest {
     @Test
     fun changesMadeElsewhereArriveWhileLockedAndShowAfterUnlock() = runBlocking {
         val link = arguments.getString("link")
-        val other = arguments.getString("link3")
         val password = arguments.getString("password")
-        assumeTrue("needs a test hub, run make check", link != null && other != null && password != null)
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
 
         if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Emulator")
-        app.vault.lock()
-
+        if (app.vault.stage.value != Stage.Unlocked) {
+            app.vault.unlock(password!!)
+            app.vault.enter()
+        }
+        val invite = app.vault.invite(Addresses.wifi(context) ?: "127.0.0.1", "Other device")
         val directory = File(context.cacheDir, "other-device").apply { deleteRecursively() }
         val laptop = Tessera(directory.path)
-        val inviter = laptop.inviteHost(other!!)
-        val target = Target(inviter.fingerprint, inviter.name, Addresses.resolve(inviter.address)!!)
-        laptop.pair(other, "Other device", target.address)
+        val phone = laptop.inviteHost(invite.link)
+        laptop.pair(invite.link, "Other device", Addresses.resolve(phone.address)!!)
+        app.vault.syncNow()
+        app.vault.lock()
         laptop.unlock(password!!)
+        val hub = laptop.peers().single { it.desktop }
+        val target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
         val title = "Made elsewhere ${System.nanoTime()}"
         laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false), FieldValue("password", "elsewhere", true)), null)
         assertTrue(laptop.sync(listOf(target)).sent >= 1u)

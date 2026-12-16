@@ -79,7 +79,7 @@ check: $(KEYSTORE) $(UPLOAD_KEYSTORE) rust
 	    adb -s $(EMULATOR) wait-for-device; \
 	    adb -s $(EMULATOR) shell "cmd wifi add-fake-scan $(FAKE_NETWORK) 80:01:02:03:04:05 $${q}[WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]$$q 2437 -40 && cmd wifi start-faking-scans" >/dev/null && fake="-e fakeNetwork $(FAKE_NETWORK)"; \
 	  fi; \
-	  run() { adb -s $(EMULATOR) shell "am instrument -w -e link $$q$$(cat $$stand/link)$$q -e link2 $$q$$(cat $$stand/link2)$$q -e link3 $$q$$(cat $$stand/link3)$$q -e password $${q}correct horse battery$$q $$fake $$* $(TEST_PACKAGE)/androidx.test.runner.AndroidJUnitRunner"; }; \
+	  run() { $(CURDIR)/stand.sh $$stand $(RUST)/target/release links; adb -s $(EMULATOR) shell "am instrument -w -e link $$q$$(cat $$stand/link)$$q -e link2 $$q$$(cat $$stand/link2)$$q -e password $${q}correct horse battery$$q $$fake $$* $(TEST_PACKAGE)/androidx.test.runner.AndroidJUnitRunner"; }; \
 	  if [ -n "$(TEST_ARGS)" ]; then \
 	    result=$$(run $(TEST_ARGS)); \
 	  else \

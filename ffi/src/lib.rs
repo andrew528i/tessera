@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use serde::Deserialize;
 use tessera_core::clock::{Stamp, now_millis};
 use tessera_core::crypto::KdfParams;
-use tessera_core::format::{self, Expiry, ExpiryLayout as CoreExpiryLayout};
+use tessera_core::format::{self, CardNetwork as CoreCardNetwork, Expiry, ExpiryLayout as CoreExpiryLayout};
 use tessera_core::generated::Origin;
 use tessera_core::generator::{self, Kind as GeneratorKind};
 use tessera_core::item::{Value, field};
@@ -129,6 +129,35 @@ impl From<Tag> for CoreTag {
             Tag::Totp => Self::Totp,
             Tag::Passkey => Self::Passkey,
             Tag::Files => Self::Files,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum CardNetwork {
+    Visa,
+    Mastercard,
+    Amex,
+    Mir,
+    UnionPay,
+    Jcb,
+    Discover,
+    Diners,
+    Maestro,
+}
+
+impl From<CoreCardNetwork> for CardNetwork {
+    fn from(network: CoreCardNetwork) -> Self {
+        match network {
+            CoreCardNetwork::Visa => Self::Visa,
+            CoreCardNetwork::Mastercard => Self::Mastercard,
+            CoreCardNetwork::Amex => Self::Amex,
+            CoreCardNetwork::Mir => Self::Mir,
+            CoreCardNetwork::UnionPay => Self::UnionPay,
+            CoreCardNetwork::Jcb => Self::Jcb,
+            CoreCardNetwork::Discover => Self::Discover,
+            CoreCardNetwork::Diners => Self::Diners,
+            CoreCardNetwork::Maestro => Self::Maestro,
         }
     }
 }
@@ -1064,6 +1093,11 @@ pub fn search_entries(entries: Vec<Entry>, query: String, labels: Vec<TagLabel>,
         })
         .collect();
     search::rank(&candidates, &query, &labels, now).into_iter().map(|index| entries[index].clone()).collect()
+}
+
+#[uniffi::export]
+pub fn card_network(number: String) -> Option<CardNetwork> {
+    CoreCardNetwork::of(&number).map(CardNetwork::from)
 }
 
 #[uniffi::export]

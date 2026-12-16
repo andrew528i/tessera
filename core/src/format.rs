@@ -55,7 +55,7 @@ pub fn shown_value(name: &str, value: &str) -> String {
     let digits: String = value.chars().filter(char::is_ascii_digit).collect();
     let plain = digits.len() == value.chars().filter(|character| !character.is_whitespace()).count();
     match name {
-        field::CARD_NUMBER if plain && (12..=19).contains(&digits.len()) => grouped(&digits),
+        field::CARD_NUMBER if plain && (12..=19).contains(&digits.len()) => grouped(&digits, CardNetwork::of(&digits)),
         field::CARD_EXPIRY if plain && (digits.len() == 4 || digits.len() == 6) => format!("{}/{}", &digits[..2], &digits[2..]),
         _ => value.to_owned(),
     }
@@ -64,7 +64,7 @@ pub fn shown_value(name: &str, value: &str) -> String {
 pub fn masked_value(name: &str, value: &str) -> String {
     let digits: String = value.chars().filter(char::is_ascii_digit).collect();
     match name {
-        field::CARD_NUMBER if digits.len() > 4 => grouped(&("•".repeat(digits.len() - 4) + &digits[digits.len() - 4..])),
+        field::CARD_NUMBER if digits.len() > 4 => grouped(&("•".repeat(digits.len() - 4) + &digits[digits.len() - 4..]), CardNetwork::of(&digits)),
         field::CARD_CVV | field::CARD_PIN => "•".repeat(value.chars().count().clamp(3, 8)),
         _ => HIDDEN.to_owned(),
     }
@@ -91,8 +91,72 @@ fn escape(out: &mut String, text: &str) {
     }
 }
 
-fn grouped(text: &str) -> String {
-    text.chars().collect::<Vec<_>>().chunks(4).map(|group| group.iter().collect::<String>()).collect::<Vec<_>>().join(" ")
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CardNetwork {
+    Visa,
+    Mastercard,
+    Amex,
+    Mir,
+    UnionPay,
+    Jcb,
+    Discover,
+    Diners,
+    Maestro,
+}
+
+impl CardNetwork {
+    pub fn of(number: &str) -> Option<Self> {
+        let digits: String = number.chars().filter(char::is_ascii_digit).collect();
+        let starts = |low: u32, high: u32| {
+            let width = low.to_string().len();
+            digits.get(..width).and_then(|prefix| prefix.parse::<u32>().ok()).is_some_and(|prefix| (low..=high).contains(&prefix))
+        };
+        let network = if starts(2200, 2204) {
+            Self::Mir
+        } else if starts(34, 34) || starts(37, 37) {
+            Self::Amex
+        } else if starts(3528, 3589) {
+            Self::Jcb
+        } else if starts(300, 305) || starts(36, 36) || starts(38, 39) {
+            Self::Diners
+        } else if starts(6011, 6011) || starts(644, 649) || starts(65, 65) {
+            Self::Discover
+        } else if starts(62, 62) {
+            Self::UnionPay
+        } else if starts(51, 55) || starts(2221, 2720) {
+            Self::Mastercard
+        } else if starts(50, 50) || starts(56, 58) || starts(63, 63) || starts(67, 67) {
+            Self::Maestro
+        } else if starts(4, 4) {
+            Self::Visa
+        } else {
+            return None;
+        };
+        Some(network)
+    }
+
+    fn groups(self, length: usize) -> &'static [usize] {
+        match (self, length) {
+            (Self::Amex, 15) => &[4, 6, 5],
+            (Self::Diners, 14) => &[4, 6, 4],
+            _ => &[],
+        }
+    }
+}
+
+fn grouped(text: &str, network: Option<CardNetwork>) -> String {
+    let characters: Vec<char> = text.chars().collect();
+    let groups = network.map_or(&[][..], |network| network.groups(characters.len()));
+    if groups.is_empty() {
+        return characters.chunks(4).map(|group| group.iter().collect::<String>()).collect::<Vec<_>>().join(" ");
+    }
+    let mut parts = Vec::new();
+    let mut start = 0;
+    for size in groups {
+        parts.push(characters[start..start + size].iter().collect::<String>());
+        start += size;
+    }
+    parts.join(" ")
 }
 
 pub fn websites(text: &str) -> String {
@@ -126,6 +190,27 @@ mod tests {
     }
 
     #[test]
+    fn card_networks_come_from_the_first_digits() {
+        let cases = [
+            ("4111 1111 1111 1111", Some(CardNetwork::Visa)),
+            ("5555555555554444", Some(CardNetwork::Mastercard)),
+            ("2223003122003222", Some(CardNetwork::Mastercard)),
+            ("2200 1234 5678 9010", Some(CardNetwork::Mir)),
+            ("378282246310005", Some(CardNetwork::Amex)),
+            ("6200000000000005", Some(CardNetwork::UnionPay)),
+            ("3530111333300000", Some(CardNetwork::Jcb)),
+            ("6011111111111117", Some(CardNetwork::Discover)),
+            ("30569309025904", Some(CardNetwork::Diners)),
+            ("6759649826438453", Some(CardNetwork::Maestro)),
+            ("9999 0000", None),
+            ("", None),
+        ];
+        for (number, network) in cases {
+            assert_eq!(CardNetwork::of(number), network, "{number}");
+        }
+    }
+
+    #[test]
     fn card_values_are_grouped_and_masked() {
         assert_eq!(shown_value(field::CARD_NUMBER, "4111111111111111"), "4111 1111 1111 1111");
         assert_eq!(shown_value(field::CARD_NUMBER, "4111 1111 1111 1111"), "4111 1111 1111 1111");
@@ -135,7 +220,9 @@ mod tests {
         assert_eq!(shown_value(field::CARD_EXPIRY, "04/29"), "04/29");
         assert_eq!(shown_value(field::USERNAME, "0429"), "0429");
         assert_eq!(masked_value(field::CARD_NUMBER, "4111 1111 1111 1111"), "•••• •••• •••• 1111");
-        assert_eq!(masked_value(field::CARD_NUMBER, "378282246310005"), "•••• •••• •••0 005");
+        assert_eq!(masked_value(field::CARD_NUMBER, "378282246310005"), "•••• •••••• •0005");
+        assert_eq!(shown_value(field::CARD_NUMBER, "378282246310005"), "3782 822463 10005");
+        assert_eq!(shown_value(field::CARD_NUMBER, "30569309025904"), "3056 930902 5904");
         assert_eq!(masked_value(field::CARD_CVV, "12"), "•••");
         assert_eq!(masked_value(field::CARD_PIN, "1234567890"), "••••••••");
         assert_eq!(masked_value(field::PASSWORD, "secret"), "••••••••••");

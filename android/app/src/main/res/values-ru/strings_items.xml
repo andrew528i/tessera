@@ -50,7 +50,6 @@
     <string name="item_one_time_code">Одноразовый код</string>
     <string name="item_totp_broken">Секрет 2FA недействителен. Измените запись, чтобы исправить его.</string>
     <string name="item_passkey">Ключ доступа</string>
-    <string name="item_passkey_site">Сайт</string>
     <string name="item_passkey_user">Имя пользователя</string>
     <string name="item_passkey_id">ID ключа</string>
     <string name="item_passkey_export">Экспортировать в файл…</string>

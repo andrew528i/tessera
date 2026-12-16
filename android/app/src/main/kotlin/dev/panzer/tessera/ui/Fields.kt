@@ -50,7 +50,7 @@ val kindFields: Map<Kind, List<FieldSpec>> = mapOf(
     Kind.CARD to listOf(
         FieldSpec(CARD_HOLDER, R.string.field_card_holder),
         FieldSpec(CARD_NUMBER, R.string.field_card_number, secret = true, monospace = true, keyboard = KeyboardType.Number),
-        FieldSpec(CARD_EXPIRY, R.string.field_card_expiry),
+        FieldSpec(CARD_EXPIRY, R.string.field_card_expiry, monospace = true, keyboard = KeyboardType.Number),
         FieldSpec(CARD_CVV, R.string.field_card_cvv, secret = true, monospace = true, keyboard = KeyboardType.NumberPassword),
         FieldSpec(CARD_PIN, R.string.field_card_pin, secret = true, monospace = true, keyboard = KeyboardType.NumberPassword),
         FieldSpec(URLS, R.string.field_websites, multiline = true, keyboard = KeyboardType.Uri),

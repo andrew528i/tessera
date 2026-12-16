@@ -50,7 +50,6 @@
     <string name="item_one_time_code">Código de un solo uso</string>
     <string name="item_totp_broken">El secreto 2FA no es válido. Edita el elemento para corregirlo.</string>
     <string name="item_passkey">Llave de acceso</string>
-    <string name="item_passkey_site">Sitio</string>
     <string name="item_passkey_user">Usuario</string>
     <string name="item_passkey_id">ID de la llave</string>
     <string name="item_passkey_export">Exportar a un archivo…</string>

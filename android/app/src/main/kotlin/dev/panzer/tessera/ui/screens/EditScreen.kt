@@ -131,6 +131,8 @@ import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
 import uniffi.tessera.Tag
 import uniffi.tessera.TesseraException
+import uniffi.tessera.typedShown
+import uniffi.tessera.typedValue
 
 private data class CustomField(val name: String, val value: String, val protected: Boolean)
 
@@ -229,10 +231,10 @@ fun EditScreen(
                         return@forEach
                     }
                     field.name == TITLE -> title = field.value
-                    kindFields.getValue(item.entry.kind).any { it.name == field.name } -> values[field.name] = field.value
+                    kindFields.getValue(item.entry.kind).any { it.name == field.name } -> values[field.name] = typedValue(field.name, field.value) ?: field.value
                     else -> custom += CustomField(field.name.removePrefix(CUSTOM), field.value, field.protected)
                 }
-                original[field.name] = field.value
+                original[field.name] = values[field.name] ?: field.value
             }
             originalFields += custom
             val named = item.fields.associate { it.name to it.value }
@@ -356,6 +358,8 @@ fun EditScreen(
                     monospace = spec.monospace,
                     keyboardType = spec.keyboard,
                     tag = "edit:${spec.name}",
+                    typed = typedValue(spec.name, "")?.let { { text: String -> typedValue(spec.name, text) ?: text } },
+                    shown = { typedShown(spec.name, it) },
                     trailing = when (spec.name) {
                         PASSWORD -> {
                             { IconAction(Icons.Rounded.AutoAwesome, stringResource(R.string.edit_generate), onClick = { generating = true }, tint = Palette.accent, tag = "generate") }

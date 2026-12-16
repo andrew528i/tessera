@@ -50,7 +50,6 @@
     <string name="item_one_time_code">ワンタイムコード</string>
     <string name="item_totp_broken">2FA シークレットが無効です。項目を編集して修正してください。</string>
     <string name="item_passkey">パスキー</string>
-    <string name="item_passkey_site">サイト</string>
     <string name="item_passkey_user">ユーザー名</string>
     <string name="item_passkey_id">キー ID</string>
     <string name="item_passkey_export">ファイルにエクスポート…</string>

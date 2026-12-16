@@ -50,7 +50,6 @@
     <string name="item_one_time_code">One-time code</string>
     <string name="item_totp_broken">The 2FA secret is not valid. Edit the entry to fix it.</string>
     <string name="item_passkey">Passkey</string>
-    <string name="item_passkey_site">Site</string>
     <string name="item_passkey_user">Username</string>
     <string name="item_passkey_id">Key ID</string>
     <string name="item_passkey_export">Export to a file…</string>

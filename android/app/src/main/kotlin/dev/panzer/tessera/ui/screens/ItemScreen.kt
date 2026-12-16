@@ -6,6 +6,11 @@ import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +36,9 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,6 +65,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
@@ -141,6 +150,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     var removing by remember { mutableStateOf<AttachmentInfo?>(null) }
     var sharing by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
+    var passkeyOpen by rememberSaveable(id) { mutableStateOf(false) }
     var exported by remember { mutableStateOf<String?>(null) }
     val pages = rememberPagerState { 2 }
     var back by rememberSaveable(id) { mutableStateOf(false) }
@@ -323,24 +333,48 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                 }
             }
             values[PASSKEY_RP]?.value?.takeIf { it.isNotEmpty() }?.let { rp ->
-                Column {
-                    SectionLabel(stringResource(R.string.item_passkey))
-                    Panel(Modifier.testTag("field:passkey")) {
-                        Column {
-                            FieldRow(stringResource(R.string.item_passkey_site), rp, protected = false, onCopy = null)
-                            values[PASSKEY_NAME]?.value?.takeIf { it.isNotEmpty() }?.let { name ->
-                                Divider()
-                                val label = stringResource(R.string.item_passkey_user)
-                                FieldRow(label, name, protected = false, onCopy = { copy(label, name, false) })
+                val name = values[PASSKEY_NAME]?.value?.takeIf { it.isNotEmpty() }
+                Panel(Modifier.testTag("field:passkey")) {
+                    Column {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { passkeyOpen = !passkeyOpen }
+                                .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)
+                                .testTag("passkeyToggle"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.Key, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.item_passkey), style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+                                Text(listOfNotNull(rp, name).joinToString("  ·  "), style = MaterialTheme.typography.bodyLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            values[PASSKEY_ID]?.value?.takeIf { it.isNotEmpty() }?.let { credential ->
+                            Icon(if (passkeyOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = Palette.muted)
+                        }
+                        AnimatedVisibility(passkeyOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                            Column {
+                                name?.let {
+                                    Divider()
+                                    val label = stringResource(R.string.item_passkey_user)
+                                    FieldRow(label, it, protected = false, onCopy = { copy(label, it, false) })
+                                }
+                                values[PASSKEY_ID]?.value?.takeIf { it.isNotEmpty() }?.let { credential ->
+                                    Divider()
+                                    val label = stringResource(R.string.item_passkey_id)
+                                    FieldRow(label, credential, protected = false, monospace = true, onCopy = { copy(label, credential, false) })
+                                }
                                 Divider()
-                                val label = stringResource(R.string.item_passkey_id)
-                                FieldRow(label, credential, protected = false, monospace = true, onCopy = { copy(label, credential, false) })
+                                QuietButton(
+                                    stringResource(R.string.item_passkey_export),
+                                    onClick = { exporting = true },
+                                    color = Palette.warning,
+                                    modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
+                                    tag = "exportPasskey",
+                                )
                             }
                         }
                     }
-                    QuietButton(stringResource(R.string.item_passkey_export), onClick = { exporting = true }, color = Palette.warning, tag = "exportPasskey")
                 }
             }
             if (network != null) {

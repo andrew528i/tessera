@@ -50,7 +50,6 @@
     <string name="item_one_time_code">Kod jednorazowy</string>
     <string name="item_totp_broken">Klucz tajny 2FA jest nieprawidłowy. Edytuj wpis, aby go poprawić.</string>
     <string name="item_passkey">Klucz dostępu</string>
-    <string name="item_passkey_site">Strona</string>
     <string name="item_passkey_user">Nazwa użytkownika</string>
     <string name="item_passkey_id">ID klucza</string>
     <string name="item_passkey_export">Eksportuj do pliku…</string>

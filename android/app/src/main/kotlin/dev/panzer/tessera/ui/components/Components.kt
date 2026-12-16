@@ -66,13 +66,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -245,10 +250,14 @@ fun TesseraTextField(
     tag: String = "",
     focusRequester: FocusRequester? = null,
     trailing: @Composable (() -> Unit)? = null,
+    typed: ((String) -> String)? = null,
+    shown: (String) -> String = { it },
 ) {
     val app = TesseraApplication.of(LocalContext.current)
     var revealed by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val current = if (editing.text == value) editing else TextFieldValue(value, TextRange(value.length))
     Column(modifier = modifier.fillMaxWidth()) {
         if (label.isNotEmpty()) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
@@ -263,10 +272,16 @@ fun TesseraTextField(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicTextField(
-                value = value,
-                onValueChange = {
+                value = current,
+                onValueChange = { next ->
                     app.touched()
-                    onValueChange(it)
+                    val cleaned = typed?.invoke(next.text) ?: next.text
+                    editing = when {
+                        cleaned == next.text -> next
+                        next.selection.end >= next.text.length -> TextFieldValue(cleaned, TextRange(cleaned.length))
+                        else -> TextFieldValue(cleaned, TextRange(next.selection.end.coerceAtMost(cleaned.length)))
+                    }
+                    if (cleaned != value) onValueChange(cleaned)
                 },
                 modifier = Modifier
                     .weight(1f)
@@ -283,7 +298,11 @@ fun TesseraTextField(
                     fontFamily = if (monospace || (secret && revealed)) Mono else null,
                 ),
                 cursorBrush = SolidColor(Palette.accent),
-                visualTransformation = if (secret && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
+                visualTransformation = when {
+                    typed != null -> Masked(shown, hidden = secret && !revealed)
+                    secret && !revealed -> PasswordVisualTransformation()
+                    else -> VisualTransformation.None
+                },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = when {
                         secret && (keyboardType == KeyboardType.Number || keyboardType == KeyboardType.NumberPassword) -> KeyboardType.NumberPassword
@@ -542,3 +561,22 @@ fun StatusMark(icon: ImageVector, tint: Color) {
 
 @Composable
 fun heldTint(held: Boolean): Color = animateColorAsState(if (held) Palette.accent.copy(alpha = 0.16f) else Color.Transparent, label = "held").value
+
+private class Masked(private val shown: (String) -> String, private val hidden: Boolean) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val raw = text.text
+        val display = shown(raw)
+        val positions = IntArray(raw.length + 1) { display.length }
+        var matched = 0
+        display.forEachIndexed { index, character ->
+            if (matched < raw.length && character == raw[matched]) positions[matched++] = index
+        }
+        if (matched < raw.length) return TransformedText(AnnotatedString(if (hidden) "•".repeat(raw.length) else raw), OffsetMapping.Identity)
+        val drawn = if (hidden) display.map { if (it.isLetterOrDigit()) '•' else it }.joinToString("") else display
+        val mapping = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int = positions[offset.coerceIn(0, raw.length)]
+            override fun transformedToOriginal(offset: Int): Int = positions.take(raw.length).count { it < offset }
+        }
+        return TransformedText(AnnotatedString(drawn), mapping)
+    }
+}

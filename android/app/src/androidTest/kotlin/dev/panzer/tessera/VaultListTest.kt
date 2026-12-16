@@ -306,6 +306,9 @@ class VaultListTest {
         waitFor("entry:Exported shop")
         compose.onNodeWithTag("entry:Exported shop").performClick()
         waitFor("field:passkey")
+        assertTrue("the details stay folded until asked for", !compose.exists("exportPasskey"))
+        compose.onNodeWithTag("passkeyToggle").performScrollTo().performClick()
+        waitFor("exportPasskey")
         compose.onNodeWithTag("exportPasskey").performScrollTo().performClick()
         waitFor("exportPasskeyPassword")
         compose.onNodeWithTag("exportPasskeyPassword").performTextInput("not the password")
@@ -318,6 +321,25 @@ class VaultListTest {
         assertTrue("the system asks where to save the file", device.wait(Until.hasObject(By.pkg(java.util.regex.Pattern.compile(".*documentsui"))), 15_000))
         device.pressBack()
         waitFor("field:passkey")
+    }
+
+    @Test
+    fun cardFieldsAreMaskedWhileTypingAndSavedPlain() {
+        waitFor("add")
+        compose.onNodeWithTag("add").performClick()
+        waitFor("kind:Card")
+        compose.onNodeWithTag("kind:Card").performClick()
+        waitFor("edit:title")
+        compose.onNodeWithTag("edit:title").performTextInput("Masked card")
+        compose.onNodeWithTag("edit:card.number").performTextInput("4111 1111-1111 1111")
+        compose.onNodeWithTag("edit:card.expiry").performTextInput("429")
+        compose.waitUntil(5_000) { compose.onNodeWithTag("edit:card.expiry").fetchSemanticsNode().config[SemanticsProperties.EditableText].text == "04/29" }
+        compose.onNodeWithTag("save").performClick()
+        waitGone("save")
+        val card = app.vault.entries.value.single { it.title == "Masked card" }
+        val fields = runBlocking { app.vault.item(card.id) }.fields.associate { it.name to it.value }
+        assertEquals("4111111111111111", fields["card.number"])
+        assertEquals("0429", fields["card.expiry"])
     }
 
     @Test

@@ -50,7 +50,6 @@
     <string name="item_one_time_code">Einmalcode</string>
     <string name="item_totp_broken">Der 2FA-Schlüssel ist ungültig. Bearbeite den Eintrag, um ihn zu korrigieren.</string>
     <string name="item_passkey">Passkey</string>
-    <string name="item_passkey_site">Website</string>
     <string name="item_passkey_user">Benutzername</string>
     <string name="item_passkey_id">Schlüssel-ID</string>
     <string name="item_passkey_export">In eine Datei exportieren…</string>

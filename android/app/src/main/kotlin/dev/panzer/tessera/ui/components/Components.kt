@@ -464,10 +464,10 @@ fun EntrySubtitle(tags: List<Tag>, detail: String?) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        tags.forEach { TagLabel(it) }
         if (detail != null) {
-            Text(detail, color = Palette.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, color = Palette.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         }
+        tags.forEach { TagLabel(it) }
     }
 }
 

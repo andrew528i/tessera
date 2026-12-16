@@ -1107,6 +1107,16 @@ pub fn card_network(number: String) -> Option<CardNetwork> {
 }
 
 #[uniffi::export]
+pub fn typed_value(name: String, text: String) -> Option<String> {
+    format::typed_value(&name, &text)
+}
+
+#[uniffi::export]
+pub fn typed_shown(name: String, value: String) -> String {
+    format::typed_shown(&name, &value)
+}
+
+#[uniffi::export]
 pub fn shown_value(name: String, value: String) -> String {
     format::shown_value(&name, &value)
 }

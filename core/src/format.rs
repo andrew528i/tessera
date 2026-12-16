@@ -139,8 +139,8 @@ impl CardNetwork {
 
     fn groups(self, length: usize) -> &'static [usize] {
         match (self, length) {
-            (Self::Amex, 15) => &[4, 6, 5],
-            (Self::Diners, 14) => &[4, 6, 4],
+            (Self::Amex, ..=15) => &[4, 6, 5],
+            (Self::Diners, ..=14) => &[4, 6, 4],
             _ => &[],
         }
     }
@@ -155,10 +155,37 @@ fn grouped(text: &str, network: Option<CardNetwork>) -> String {
     let mut parts = Vec::new();
     let mut start = 0;
     for size in groups {
-        parts.push(characters[start..start + size].iter().collect::<String>());
-        start += size;
+        if start >= characters.len() {
+            break;
+        }
+        let end = (start + size).min(characters.len());
+        parts.push(characters[start..end].iter().collect::<String>());
+        start = end;
     }
     parts.join(" ")
+}
+
+pub fn typed_value(name: &str, text: &str) -> Option<String> {
+    let digits: String = text.chars().filter(char::is_ascii_digit).collect();
+    let limited = |limit: usize| digits.chars().take(limit).collect::<String>();
+    match name {
+        field::CARD_NUMBER => Some(limited(19)),
+        field::CARD_EXPIRY => {
+            let month_first = digits.chars().next().is_some_and(|first| first > '1');
+            Some(if month_first { format!("0{}", &digits).chars().take(4).collect() } else { limited(4) })
+        }
+        field::CARD_CVV => Some(limited(4)),
+        field::CARD_PIN => Some(limited(12)),
+        _ => None,
+    }
+}
+
+pub fn typed_shown(name: &str, value: &str) -> String {
+    match name {
+        field::CARD_NUMBER => grouped(value, CardNetwork::of(value)),
+        field::CARD_EXPIRY if value.chars().count() > 2 => format!("{}/{}", &value[..2], &value[2..]),
+        _ => value.to_owned(),
+    }
 }
 
 pub fn passkey_file(item: &Item) -> Option<Zeroizing<String>> {
@@ -243,6 +270,22 @@ mod tests {
         assert!(pem.starts_with("-----BEGIN PRIVATE KEY-----\n") && pem.ends_with("-----END PRIVATE KEY-----\n"));
         assert!(pem.lines().all(|line| line.len() <= 64));
         assert_eq!(STANDARD.decode(body).unwrap(), [7u8; 100]);
+    }
+
+    #[test]
+    fn card_input_keeps_digits_and_shows_them_like_the_card() {
+        assert_eq!(typed_value(field::CARD_NUMBER, "4111 1111-1111 1111 2222 9"), Some("4111111111111111222".into()));
+        assert_eq!(typed_shown(field::CARD_NUMBER, "41111"), "4111 1");
+        assert_eq!(typed_shown(field::CARD_NUMBER, "3782822"), "3782 822", "Amex groups show while typing");
+        assert_eq!(typed_shown(field::CARD_NUMBER, "37828224631"), "3782 822463 1");
+        assert_eq!(typed_value(field::CARD_EXPIRY, "4"), Some("04".into()), "a month from 2 to 9 gets its zero");
+        assert_eq!(typed_value(field::CARD_EXPIRY, "1"), Some("1".into()));
+        assert_eq!(typed_value(field::CARD_EXPIRY, "04/2931"), Some("0429".into()));
+        assert_eq!(typed_shown(field::CARD_EXPIRY, "04"), "04");
+        assert_eq!(typed_shown(field::CARD_EXPIRY, "042"), "04/2");
+        assert_eq!(typed_shown(field::CARD_EXPIRY, "0429"), "04/29");
+        assert_eq!(typed_value(field::CARD_CVV, "12a345"), Some("1234".into()));
+        assert_eq!(typed_value(field::TITLE, "anything"), None, "other fields are typed freely");
     }
 
     #[test]

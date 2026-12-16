@@ -167,10 +167,11 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
         let interval = Duration::from_secs(args.interval.max(30));
         tokio::spawn(async move {
             let _ = syncer.sync_all().await;
+            let mut listening = true;
             loop {
                 tokio::select! {
                     _ = syncer.wake.notified() => {}
-                    change = changes.recv() => {
+                    change = changes.recv(), if listening => {
                         match change {
                             Ok(Event::Changed { peer }) => {
                                 if let Some(push) = &syncer.push {
@@ -179,7 +180,8 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
                                 let settler = syncer.clone();
                                 let _ = tokio::task::spawn_blocking(move || settler.settle()).await;
                             }
-                            Ok(Event::Enrolled { .. }) | Err(broadcast::error::RecvError::Closed) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+                            Err(broadcast::error::RecvError::Closed) => listening = false,
+                            Ok(Event::Enrolled { .. }) | Err(broadcast::error::RecvError::Lagged(_)) => {}
                         }
                     }
                     _ = tokio::time::sleep(interval) => {}

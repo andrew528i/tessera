@@ -10,11 +10,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object Addresses {
-    suspend fun resolve(address: String): String? = withContext(Dispatchers.IO) {
+    suspend fun resolve(address: String, local: Boolean = true): String? = withContext(Dispatchers.IO) {
         val (host, port) = split(address) ?: return@withContext null
+        if (!local && host.lowercase().endsWith(".local")) return@withContext null
         val found = runCatching { InetAddress.getAllByName(host).toList() }.getOrNull().orEmpty()
-        format(found, port)
+        format(if (local) found else found.filterNot(::isLocal), port)
     }
+
+    fun isLocal(address: InetAddress): Boolean =
+        address.isSiteLocalAddress || address.isLinkLocalAddress || address.isLoopbackAddress ||
+            (address is Inet6Address && address.address[0].toInt() and 0xfe == 0xfc)
 
     fun format(found: List<InetAddress>, port: Int): String? {
         val chosen = found.firstOrNull { it is Inet4Address } ?: found.firstOrNull() ?: return null

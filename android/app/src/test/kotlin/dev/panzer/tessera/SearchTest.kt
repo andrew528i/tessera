@@ -5,8 +5,13 @@ import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.visible
+import java.net.InetAddress
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import uniffi.tessera.Entry
 import uniffi.tessera.GroupInfo
@@ -74,6 +79,18 @@ class SearchTest {
         assertNull(Addresses.split("panzer.local"))
         assertNull(Addresses.split("panzer.local:0"))
         assertNull(Addresses.split(":7700"))
+        assertTrue(listOf("192.168.1.20", "10.0.2.2", "172.20.0.1", "169.254.1.1", "127.0.0.1", "fe80::1", "fd12::1").all { Addresses.isLocal(InetAddress.getByName(it)) })
+        assertFalse(listOf("203.0.113.7", "8.8.8.8", "2001:db8::1", "200:1234::1").any { Addresses.isLocal(InetAddress.getByName(it)) })
+    }
+
+    @Test
+    fun awayFromALocalNetworkHomeAddressesAreNotEvenTried() = runTest {
+        assertEquals("192.168.1.20:7700", Addresses.resolve("192.168.1.20:7700"))
+        assertNull(Addresses.resolve("192.168.1.20:7700", local = false))
+        assertNull(Addresses.resolve("[fe80::1]:7700", local = false))
+        assertNull(Addresses.resolve("panzer.local:7700", local = false))
+        assertEquals("100.64.0.7:7700", Addresses.resolve("100.64.0.7:7700", local = false))
+        assertNotNull(Addresses.resolve("[200:1234::1]:7700", local = false))
     }
 
     @Test

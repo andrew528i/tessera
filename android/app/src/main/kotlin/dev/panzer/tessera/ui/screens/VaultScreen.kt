@@ -99,6 +99,7 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.GroupFilter
+import dev.panzer.tessera.data.NoPeers
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.SyncState
@@ -209,8 +210,12 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
             PullToRefreshBox(
                 isRefreshing = pulling,
                 onRefresh = {
-                    pulling = true
                     scope.launch(Dispatchers.Main.immediate) {
+                        if (!vault.anyoneReachable()) {
+                            onMessage(describe(context, NoPeers()))
+                            return@launch
+                        }
+                        pulling = true
                         runCatching { vault.syncNow(manual = true) }.onFailure { onMessage(describe(context, it)) }
                         pulling = false
                     }

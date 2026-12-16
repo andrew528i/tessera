@@ -411,8 +411,13 @@ class Vault(private val context: Context, private val settings: Settings, privat
         }.awaitAll().filterNotNull().toMap()
     }
 
-    private suspend fun resolve(peers: List<PeerInfo>): List<Target> =
-        peers.flatMap { peer -> peer.addresses.mapNotNull { address -> Addresses.resolve(address)?.let { Target(peer.fingerprint, peer.name, it) } } }
+    private suspend fun resolve(peers: List<PeerInfo>): List<Target> {
+        val local = Addresses.wifi(context) != null
+        return peers.flatMap { peer -> peer.addresses.mapNotNull { address -> Addresses.resolve(address, local)?.let { Target(peer.fingerprint, peer.name, it) } } }
+    }
+
+    suspend fun anyoneReachable(): Boolean =
+        Addresses.wifi(context) != null || resolve(call { it.peers() }.filter { !it.`this` }).isNotEmpty()
 
     suspend fun changePassword(current: String, new: String) {
         network { it.changePassword(current, new) }

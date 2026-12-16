@@ -57,6 +57,7 @@ pub enum Request {
     RemoveDevice { fingerprint: String },
     Recover { password: Secret },
     Export { password: Secret },
+    ExportPasskey { id: Id, password: Secret },
     Import { data: Secret, password: Secret },
 }
 
@@ -195,6 +196,11 @@ pub struct File {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Exported {
     pub data: Secret,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ExportedPasskey {
+    pub file: Secret,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

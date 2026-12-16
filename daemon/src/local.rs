@@ -12,7 +12,7 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use serde_json::Value;
 use tessera_api::{
-    ApiError, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, FieldInput, File, Generated, GeneratedView, GroupView,
+    ApiError, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, File, Generated, GeneratedView, GroupView,
     HealthView, ImportReport, InviteView, Request, Response, Revealed, Secret, SmsCode, Status, Style, WeakView, read_line,
 };
 use tessera_core::clock::now_millis;
@@ -360,6 +360,7 @@ impl Session {
                 let data = vault.backup(password.as_bytes(), KdfParams::recommended()?, now_millis())?;
                 ok(Exported { data: Zeroizing::new(STANDARD.encode(&data)) })
             }
+            Request::ExportPasskey { id, password } => ok(ExportedPasskey { file: vault.export_passkey(id, password.as_bytes())? }),
             Request::Import { data, password } => {
                 let bytes = STANDARD
                     .decode(data.as_bytes())

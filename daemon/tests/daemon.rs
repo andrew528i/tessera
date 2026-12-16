@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
-    ApiError, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, FieldInput, Generated, GeneratedView, GroupView, HealthView,
+    ApiError, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, HealthView,
     ImportReport, InviteView, ItemView, Request, Revealed, SmsCode, Status, Style, SyncReport,
 };
 use tessera_core::Kind;
@@ -401,6 +401,12 @@ fn a_backup_from_one_desktop_merges_into_another_once() {
     let wrong = desk.call::<Exported>(&Request::Export { password: secret("wrong horse battery") }).unwrap_err();
     assert_eq!(wrong.code, ErrorCode::WrongPassword);
     let exported: Exported = desk.call(&Request::Export { password: secret("correct horse battery") }).unwrap();
+    let keyed = vec![input(field::TITLE, "Keyed"), input(field::PASSKEY_RP, "shop.test"), input(field::PASSKEY_ID, "AAEC"), input(field::PASSKEY_KEY, "AQID")];
+    let passkey: Created = desk.call(&Request::Create { kind: Kind::Login, fields: keyed, group: None }).unwrap();
+    let refused = desk.call::<ExportedPasskey>(&Request::ExportPasskey { id: passkey.id, password: secret("wrong horse battery") }).unwrap_err();
+    assert_eq!(refused.code, ErrorCode::WrongPassword, "a passkey leaves only with the master password");
+    let file: ExportedPasskey = desk.call(&Request::ExportPasskey { id: passkey.id, password: secret("correct horse battery") }).unwrap();
+    assert!(file.file.contains("\"relyingParty\": \"shop.test\""));
 
     let second = Daemon::start(None);
     let mut laptop = second.client();

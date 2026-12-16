@@ -40,14 +40,14 @@
     <string name="settings_sms_relay_subtitle">Via la même liaison chiffrée que la synchronisation. Les ordinateurs oublient les codes au bout de 5 minutes.</string>
 
     <string name="settings_security_section">Sécurité</string>
-    <string name="settings_fingerprint">Déverrouiller avec l\'empreinte</string>
-    <string name="settings_fingerprint_missing">Aucune empreinte n\'est configurée sur ce téléphone. Appuyez pour en ajouter une dans les paramètres Android.</string>
-    <string name="settings_fingerprint_subtitle">La clé est conservée dans la puce sécurisée du téléphone</string>
-    <string name="settings_fingerprint_turn_on">Activer le déverrouillage par empreinte</string>
+    <string name="settings_biometric">Déverrouiller par biométrie</string>
+    <string name="settings_biometric_missing">Aucune empreinte ni aucun visage n\'est configuré sur ce téléphone. Appuyez pour en ajouter dans les paramètres Android.</string>
+    <string name="settings_biometric_subtitle">La clé est conservée dans la puce sécurisée du téléphone</string>
+    <string name="settings_biometric_turn_on">Activer le déverrouillage biométrique</string>
     <string name="settings_block_screenshots">Bloquer les captures d\'écran</string>
     <string name="settings_block_screenshots_subtitle">Masque Tessera dans les captures d\'écran et les applis récentes</string>
     <string name="settings_auto_lock">Verrouillage automatique</string>
-    <string name="settings_auto_lock_subtitle_fingerprint">Après avoir quitté Tessera ou rempli un identifiant, et immédiatement quand l\'écran s\'éteint. Au retour, votre empreinte est toujours demandée.</string>
+    <string name="settings_auto_lock_subtitle_biometric">Après avoir quitté Tessera ou rempli un identifiant, et immédiatement quand l\'écran s\'éteint. Au retour, la biométrie est toujours demandée.</string>
     <string name="settings_auto_lock_subtitle_password">Après avoir quitté Tessera ou rempli un identifiant, et immédiatement quand l\'écran s\'éteint. Au retour, votre mot de passe principal est toujours demandé.</string>
     <string name="settings_auto_lock_value">%1$d min</string>
     <string name="settings_auto_lock_after">Verrouiller automatiquement après</string>
@@ -97,7 +97,7 @@
         <item quantity="other">%1$d éléments, conservés 30 jours chacun</item>
     </plurals>
 
-    <string name="settings_password_changed">Mot de passe principal modifié. Réactivez le déverrouillage par empreinte ci-dessous.</string>
+    <string name="settings_password_changed">Mot de passe principal modifié. Réactivez le déverrouillage biométrique ci-dessous.</string>
     <string name="settings_current_password">Mot de passe actuel</string>
     <string name="settings_new_password">Nouveau mot de passe</string>
     <string name="settings_password_short">Au moins 8 caractères</string>

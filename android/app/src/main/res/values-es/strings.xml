@@ -13,8 +13,8 @@
     <string name="error_network">Tus otros dispositivos no están al alcance. Todo se queda en el teléfono y se sincroniza en casa.</string>
     <string name="error_corrupt">Los datos de la bóveda están dañados</string>
     <string name="error_no_peers">No estás en la red de casa. Todo se queda en el teléfono y se sincroniza en casa.</string>
-    <string name="error_new_fingerprint">Se añadió una huella nueva. Desbloquea una vez con la contraseña maestra.</string>
-    <string name="error_broken_fingerprint_key">El teléfono perdió la clave de la huella. Desbloquea una vez con la contraseña maestra para configurarla de nuevo.</string>
+    <string name="error_new_biometric">Se añadieron datos biométricos nuevos en el teléfono. Desbloquea una vez con la contraseña maestra.</string>
+    <string name="error_broken_biometric_key">El teléfono perdió la clave biométrica. Desbloquea una vez con la contraseña maestra para configurarla de nuevo.</string>
 
     <string name="core_device_name_taken">Ya hay otro dispositivo llamado %1$s</string>
     <string name="core_connect_wifi_first">Primero conecta el teléfono a la misma red Wi-Fi que el nuevo dispositivo</string>

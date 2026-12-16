@@ -32,10 +32,10 @@
 
     <string name="unlock_subtitle">マスターパスワードでロック解除</string>
     <string name="unlock_prompt_title">Tessera のロック解除</string>
-    <string name="unlock_keep_fingerprint">指紋でのロック解除を維持</string>
+    <string name="unlock_keep_biometric">生体認証でのロック解除を維持</string>
     <string name="unlock_password">マスターパスワード</string>
     <string name="unlock_button">ロック解除</string>
-    <string name="unlock_use_fingerprint">指紋を使用</string>
+    <string name="unlock_use_biometric">生体認証を使用</string>
 
     <string name="vault_lock">ロック</string>
     <string name="vault_settings">設定</string>

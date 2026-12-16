@@ -13,8 +13,8 @@
     <string name="error_network">他のデバイスに接続できません。データはすべてスマートフォンに残り、自宅で同期されます。</string>
     <string name="error_corrupt">保管庫のデータが破損しています</string>
     <string name="error_no_peers">自宅のネットワークに接続していません。データはすべてスマートフォンに残り、自宅で同期されます。</string>
-    <string name="error_new_fingerprint">新しい指紋が追加されました。一度マスターパスワードでロック解除してください。</string>
-    <string name="error_broken_fingerprint_key">スマートフォンから指紋用の鍵が失われました。一度マスターパスワードでロック解除すると、再設定されます。</string>
+    <string name="error_new_biometric">スマートフォンに新しい生体認証データが追加されました。一度マスターパスワードでロック解除してください。</string>
+    <string name="error_broken_biometric_key">スマートフォンから生体認証用の鍵が失われました。一度マスターパスワードでロック解除すると、再設定されます。</string>
 
     <string name="core_device_name_taken">%1$s という名前のデバイスがすでにあります</string>
     <string name="core_connect_wifi_first">先にスマートフォンを新しいデバイスと同じ Wi-Fi に接続してください</string>

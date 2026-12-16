@@ -34,10 +34,10 @@
 
     <string name="unlock_subtitle">Déverrouillez avec votre mot de passe principal</string>
     <string name="unlock_prompt_title">Déverrouiller Tessera</string>
-    <string name="unlock_keep_fingerprint">Garder le déverrouillage par empreinte</string>
+    <string name="unlock_keep_biometric">Garder le déverrouillage biométrique</string>
     <string name="unlock_password">Mot de passe principal</string>
     <string name="unlock_button">Déverrouiller</string>
-    <string name="unlock_use_fingerprint">Utiliser l\'empreinte</string>
+    <string name="unlock_use_biometric">Utiliser la biométrie</string>
 
     <string name="vault_lock">Verrouiller</string>
     <string name="vault_settings">Paramètres</string>

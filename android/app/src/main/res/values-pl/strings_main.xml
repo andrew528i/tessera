@@ -35,10 +35,10 @@
 
     <string name="unlock_subtitle">Odblokuj hasłem głównym</string>
     <string name="unlock_prompt_title">Odblokuj Tesserę</string>
-    <string name="unlock_keep_fingerprint">Zachowaj odblokowanie odciskiem palca</string>
+    <string name="unlock_keep_biometric">Zachowaj odblokowanie biometryczne</string>
     <string name="unlock_password">Hasło główne</string>
     <string name="unlock_button">Odblokuj</string>
-    <string name="unlock_use_fingerprint">Użyj odcisku palca</string>
+    <string name="unlock_use_biometric">Użyj biometrii</string>
 
     <string name="vault_lock">Zablokuj</string>
     <string name="vault_settings">Ustawienia</string>

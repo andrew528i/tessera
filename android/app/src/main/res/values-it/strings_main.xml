@@ -34,10 +34,10 @@
 
     <string name="unlock_subtitle">Sblocca con la tua password principale</string>
     <string name="unlock_prompt_title">Sblocca Tessera</string>
-    <string name="unlock_keep_fingerprint">Mantieni lo sblocco con impronta</string>
+    <string name="unlock_keep_biometric">Mantieni lo sblocco biometrico</string>
     <string name="unlock_password">Password principale</string>
     <string name="unlock_button">Sblocca</string>
-    <string name="unlock_use_fingerprint">Usa l\'impronta</string>
+    <string name="unlock_use_biometric">Usa la biometria</string>
 
     <string name="vault_lock">Blocca</string>
     <string name="vault_settings">Impostazioni</string>

@@ -13,8 +13,8 @@
     <string name="error_network">Twoje pozostałe urządzenia są poza zasięgiem. Wszystko zostaje na telefonie i zsynchronizuje się w domu.</string>
     <string name="error_corrupt">Dane sejfu są uszkodzone</string>
     <string name="error_no_peers">Nie jesteś w sieci domowej. Wszystko zostaje na telefonie i zsynchronizuje się w domu.</string>
-    <string name="error_new_fingerprint">Dodano nowy odcisk palca. Odblokuj raz hasłem głównym.</string>
-    <string name="error_broken_fingerprint_key">Telefon utracił klucz odcisku palca. Odblokuj raz hasłem głównym, aby skonfigurować go ponownie.</string>
+    <string name="error_new_biometric">Na telefonie dodano nowe dane biometryczne. Odblokuj raz hasłem głównym.</string>
+    <string name="error_broken_biometric_key">Telefon utracił klucz biometryczny. Odblokuj raz hasłem głównym, aby skonfigurować go ponownie.</string>
 
     <string name="core_device_name_taken">Inne urządzenie ma już nazwę %1$s</string>
     <string name="core_connect_wifi_first">Najpierw połącz telefon z tą samą siecią Wi-Fi co nowe urządzenie</string>

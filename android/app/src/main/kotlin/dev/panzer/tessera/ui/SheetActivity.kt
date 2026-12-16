@@ -246,7 +246,7 @@ abstract class SheetActivity : FragmentActivity() {
             if (canUseFingerprint) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Palette.accent)
-                    QuietButton(stringResource(R.string.unlock_use_fingerprint), onClick = { lifecycleScope.launch(Dispatchers.Main.immediate) { fingerprint() } })
+                    QuietButton(stringResource(R.string.unlock_use_biometric), onClick = { lifecycleScope.launch(Dispatchers.Main.immediate) { fingerprint() } })
                 }
             }
         }

@@ -13,8 +13,8 @@
     <string name="error_network">Gli altri tuoi dispositivi non sono raggiungibili. Tutto resta sul telefono e si sincronizza a casa.</string>
     <string name="error_corrupt">I dati della cassaforte sono danneggiati</string>
     <string name="error_no_peers">Non sei sulla rete di casa. Tutto resta sul telefono e si sincronizza a casa.</string>
-    <string name="error_new_fingerprint">È stata aggiunta una nuova impronta. Sblocca una volta con la password principale.</string>
-    <string name="error_broken_fingerprint_key">Il telefono ha perso la chiave dell\'impronta. Sblocca una volta con la password principale per configurarla di nuovo.</string>
+    <string name="error_new_biometric">Sono stati aggiunti nuovi dati biometrici sul telefono. Sblocca una volta con la password principale.</string>
+    <string name="error_broken_biometric_key">Il telefono ha perso la chiave biometrica. Sblocca una volta con la password principale per configurarla di nuovo.</string>
 
     <string name="core_device_name_taken">C\'è già un dispositivo chiamato %1$s</string>
     <string name="core_connect_wifi_first">Prima connetti il telefono alla stessa rete Wi-Fi del nuovo dispositivo</string>

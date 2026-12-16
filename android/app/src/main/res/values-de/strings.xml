@@ -13,8 +13,8 @@
     <string name="error_network">Deine anderen Geräte sind nicht erreichbar. Alles bleibt auf dem Smartphone und wird zu Hause synchronisiert.</string>
     <string name="error_corrupt">Die Tresordaten sind beschädigt</string>
     <string name="error_no_peers">Nicht in deinem Heimnetz. Alles bleibt auf dem Smartphone und wird zu Hause synchronisiert.</string>
-    <string name="error_new_fingerprint">Ein neuer Fingerabdruck wurde hinzugefügt. Entsperre einmal mit dem Master-Passwort.</string>
-    <string name="error_broken_fingerprint_key">Das Smartphone hat den Fingerabdruck-Schlüssel verloren. Entsperre einmal mit dem Master-Passwort, um ihn neu einzurichten.</string>
+    <string name="error_new_biometric">Auf dem Smartphone wurden neue biometrische Daten hinzugefügt. Entsperre einmal mit dem Master-Passwort.</string>
+    <string name="error_broken_biometric_key">Das Smartphone hat den biometrischen Schlüssel verloren. Entsperre einmal mit dem Master-Passwort, um ihn neu einzurichten.</string>
 
     <string name="core_device_name_taken">Ein anderes Gerät heißt bereits %1$s</string>
     <string name="core_connect_wifi_first">Verbinde das Smartphone zuerst mit demselben WLAN wie das neue Gerät</string>

@@ -13,8 +13,8 @@
     <string name="error_network">Seus outros dispositivos estão fora de alcance. Tudo fica no celular e é sincronizado em casa.</string>
     <string name="error_corrupt">Os dados do cofre estão danificados</string>
     <string name="error_no_peers">Você não está na rede de casa. Tudo fica no celular e é sincronizado em casa.</string>
-    <string name="error_new_fingerprint">Uma nova impressão digital foi adicionada. Desbloqueie uma vez com a senha mestra.</string>
-    <string name="error_broken_fingerprint_key">O celular perdeu a chave da impressão digital. Desbloqueie uma vez com a senha mestra para configurá-la de novo.</string>
+    <string name="error_new_biometric">Novos dados biométricos foram adicionados ao celular. Desbloqueie uma vez com a senha mestra.</string>
+    <string name="error_broken_biometric_key">O celular perdeu a chave biométrica. Desbloqueie uma vez com a senha mestra para configurá-la de novo.</string>
 
     <string name="core_device_name_taken">Já existe um dispositivo chamado %1$s</string>
     <string name="core_connect_wifi_first">Primeiro conecte o celular ao mesmo Wi-Fi do novo dispositivo</string>

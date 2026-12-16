@@ -41,14 +41,14 @@
     <string name="settings_sms_relay_subtitle">По тому же зашифрованному каналу, что и синхронизация. Компьютеры забывают коды через 5 минут.</string>
 
     <string name="settings_security_section">Безопасность</string>
-    <string name="settings_fingerprint">Разблокировка по отпечатку</string>
-    <string name="settings_fingerprint_missing">На этом телефоне не настроен отпечаток. Нажмите, чтобы добавить его в настройках Android.</string>
-    <string name="settings_fingerprint_subtitle">Ключ хранится в защищённом чипе телефона</string>
-    <string name="settings_fingerprint_turn_on">Включить разблокировку по отпечатку</string>
+    <string name="settings_biometric">Разблокировка по биометрии</string>
+    <string name="settings_biometric_missing">На этом телефоне не настроены отпечаток или лицо. Нажмите, чтобы добавить их в настройках Android.</string>
+    <string name="settings_biometric_subtitle">Ключ хранится в защищённом чипе телефона</string>
+    <string name="settings_biometric_turn_on">Включить разблокировку по биометрии</string>
     <string name="settings_block_screenshots">Запретить скриншоты</string>
     <string name="settings_block_screenshots_subtitle">Скрывает Tessera на скриншотах и в списке недавних приложений</string>
     <string name="settings_auto_lock">Автоблокировка</string>
-    <string name="settings_auto_lock_subtitle_fingerprint">После выхода из Tessera или заполнения логина, а при выключении экрана сразу. При возвращении всегда запрашивается отпечаток.</string>
+    <string name="settings_auto_lock_subtitle_biometric">После выхода из Tessera или заполнения логина, а при выключении экрана сразу. При возвращении всегда запрашивается биометрия.</string>
     <string name="settings_auto_lock_subtitle_password">После выхода из Tessera или заполнения логина, а при выключении экрана сразу. При возвращении всегда запрашивается мастер-пароль.</string>
     <string name="settings_auto_lock_value">%1$d мин</string>
     <string name="settings_auto_lock_after">Блокировать через</string>
@@ -102,7 +102,7 @@
         <item quantity="other">%1$d записи, каждая хранится 30 дней</item>
     </plurals>
 
-    <string name="settings_password_changed">Мастер-пароль изменён. Снова включите разблокировку по отпечатку ниже.</string>
+    <string name="settings_password_changed">Мастер-пароль изменён. Снова включите разблокировку по биометрии ниже.</string>
     <string name="settings_current_password">Текущий пароль</string>
     <string name="settings_new_password">Новый пароль</string>
     <string name="settings_password_short">Не менее 8 символов</string>

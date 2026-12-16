@@ -13,8 +13,8 @@
     <string name="error_network">Vos autres appareils sont hors de portée. Tout reste sur le téléphone et se synchronise à la maison.</string>
     <string name="error_corrupt">Les données du coffre-fort sont endommagées</string>
     <string name="error_no_peers">Vous n\'êtes pas sur votre réseau domestique. Tout reste sur le téléphone et se synchronise à la maison.</string>
-    <string name="error_new_fingerprint">Une nouvelle empreinte a été ajoutée. Déverrouillez une fois avec le mot de passe principal.</string>
-    <string name="error_broken_fingerprint_key">Le téléphone a perdu la clé d\'empreinte. Déverrouillez une fois avec le mot de passe principal pour la reconfigurer.</string>
+    <string name="error_new_biometric">De nouvelles données biométriques ont été ajoutées sur le téléphone. Déverrouillez une fois avec le mot de passe principal.</string>
+    <string name="error_broken_biometric_key">Le téléphone a perdu la clé biométrique. Déverrouillez une fois avec le mot de passe principal pour la reconfigurer.</string>
 
     <string name="core_device_name_taken">Un autre appareil s\'appelle déjà %1$s</string>
     <string name="core_connect_wifi_first">Connectez d\'abord le téléphone au même Wi-Fi que le nouvel appareil</string>

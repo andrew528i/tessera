@@ -39,14 +39,14 @@
     <string name="settings_sms_relay_subtitle">Über dieselbe verschlüsselte Verbindung wie die Synchronisierung. Computer vergessen Codes nach 5 Minuten.</string>
 
     <string name="settings_security_section">Sicherheit</string>
-    <string name="settings_fingerprint">Mit Fingerabdruck entsperren</string>
-    <string name="settings_fingerprint_missing">Auf diesem Smartphone ist kein Fingerabdruck eingerichtet. Tippe, um einen in den Android-Einstellungen hinzuzufügen.</string>
-    <string name="settings_fingerprint_subtitle">Der Schlüssel liegt im Sicherheitschip des Smartphones</string>
-    <string name="settings_fingerprint_turn_on">Entsperren per Fingerabdruck aktivieren</string>
+    <string name="settings_biometric">Mit Biometrie entsperren</string>
+    <string name="settings_biometric_missing">Auf diesem Smartphone ist weder Fingerabdruck noch Gesicht eingerichtet. Tippe, um eines in den Android-Einstellungen hinzuzufügen.</string>
+    <string name="settings_biometric_subtitle">Der Schlüssel liegt im Sicherheitschip des Smartphones</string>
+    <string name="settings_biometric_turn_on">Biometrisches Entsperren aktivieren</string>
     <string name="settings_block_screenshots">Screenshots blockieren</string>
     <string name="settings_block_screenshots_subtitle">Blendet Tessera in Screenshots und den letzten Apps aus</string>
     <string name="settings_auto_lock">Automatisch sperren</string>
-    <string name="settings_auto_lock_subtitle_fingerprint">Nachdem du Tessera verlässt oder einen Login ausfüllst, und sofort, wenn sich der Bildschirm ausschaltet. Beim Zurückkehren wird immer dein Fingerabdruck verlangt.</string>
+    <string name="settings_auto_lock_subtitle_biometric">Nachdem du Tessera verlässt oder einen Login ausfüllst, und sofort, wenn sich der Bildschirm ausschaltet. Beim Zurückkehren wird immer deine Biometrie verlangt.</string>
     <string name="settings_auto_lock_subtitle_password">Nachdem du Tessera verlässt oder einen Login ausfüllst, und sofort, wenn sich der Bildschirm ausschaltet. Beim Zurückkehren wird immer dein Master-Passwort verlangt.</string>
     <string name="settings_auto_lock_value">%1$d Min.</string>
     <string name="settings_auto_lock_after">Automatisch sperren nach</string>
@@ -92,7 +92,7 @@
         <item quantity="other">%1$d Einträge, jeweils 30 Tage aufbewahrt</item>
     </plurals>
 
-    <string name="settings_password_changed">Master-Passwort geändert. Aktiviere das Entsperren per Fingerabdruck unten wieder.</string>
+    <string name="settings_password_changed">Master-Passwort geändert. Aktiviere das biometrische Entsperren unten wieder.</string>
     <string name="settings_current_password">Aktuelles Passwort</string>
     <string name="settings_new_password">Neues Passwort</string>
     <string name="settings_password_short">Mindestens 8 Zeichen</string>

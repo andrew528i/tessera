@@ -13,8 +13,8 @@
     <string name="error_network">Другие ваши устройства недоступны. Всё сохраняется на телефоне и синхронизируется дома.</string>
     <string name="error_corrupt">Данные хранилища повреждены</string>
     <string name="error_no_peers">Вы не в домашней сети. Всё сохраняется на телефоне и синхронизируется дома.</string>
-    <string name="error_new_fingerprint">Добавлен новый отпечаток. Один раз разблокируйте мастер-паролем.</string>
-    <string name="error_broken_fingerprint_key">Телефон потерял ключ отпечатка. Один раз разблокируйте мастер-паролем, чтобы настроить его заново.</string>
+    <string name="error_new_biometric">На телефоне добавлены новые биометрические данные. Один раз разблокируйте мастер-паролем.</string>
+    <string name="error_broken_biometric_key">Телефон потерял ключ биометрии. Один раз разблокируйте мастер-паролем, чтобы настроить его заново.</string>
 
     <string name="core_device_name_taken">Устройство с именем %1$s уже есть</string>
     <string name="core_connect_wifi_first">Сначала подключите телефон к той же сети Wi-Fi, что и новое устройство</string>

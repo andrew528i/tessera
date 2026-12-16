@@ -34,10 +34,10 @@
 
     <string name="unlock_subtitle">Desbloqueie com sua senha mestra</string>
     <string name="unlock_prompt_title">Desbloquear o Tessera</string>
-    <string name="unlock_keep_fingerprint">Manter o desbloqueio por impressão digital</string>
+    <string name="unlock_keep_biometric">Manter o desbloqueio biométrico</string>
     <string name="unlock_password">Senha mestra</string>
     <string name="unlock_button">Desbloquear</string>
-    <string name="unlock_use_fingerprint">Usar impressão digital</string>
+    <string name="unlock_use_biometric">Usar biometria</string>
 
     <string name="vault_lock">Bloquear</string>
     <string name="vault_settings">Configurações</string>

@@ -40,14 +40,14 @@
     <string name="settings_sms_relay_subtitle">Pela mesma conexão criptografada da sincronização. Os computadores esquecem os códigos após 5 minutos.</string>
 
     <string name="settings_security_section">Segurança</string>
-    <string name="settings_fingerprint">Desbloquear com impressão digital</string>
-    <string name="settings_fingerprint_missing">Nenhuma impressão digital configurada neste celular. Toque para adicionar uma nas configurações do Android.</string>
-    <string name="settings_fingerprint_subtitle">A chave fica no chip de segurança do celular</string>
-    <string name="settings_fingerprint_turn_on">Ativar desbloqueio por impressão digital</string>
+    <string name="settings_biometric">Desbloquear com biometria</string>
+    <string name="settings_biometric_missing">Nenhuma impressão digital ou rosto configurado neste celular. Toque para adicionar nas configurações do Android.</string>
+    <string name="settings_biometric_subtitle">A chave fica no chip de segurança do celular</string>
+    <string name="settings_biometric_turn_on">Ativar desbloqueio biométrico</string>
     <string name="settings_block_screenshots">Bloquear capturas de tela</string>
     <string name="settings_block_screenshots_subtitle">Oculta o Tessera em capturas de tela e nos apps recentes</string>
     <string name="settings_auto_lock">Bloqueio automático</string>
-    <string name="settings_auto_lock_subtitle_fingerprint">Depois que você sai do Tessera ou preenche um login, e na hora em que a tela apaga. Ao voltar, sempre pede sua impressão digital.</string>
+    <string name="settings_auto_lock_subtitle_biometric">Depois que você sai do Tessera ou preenche um login, e na hora em que a tela apaga. Ao voltar, sempre pede sua biometria.</string>
     <string name="settings_auto_lock_subtitle_password">Depois que você sai do Tessera ou preenche um login, e na hora em que a tela apaga. Ao voltar, sempre pede sua senha mestra.</string>
     <string name="settings_auto_lock_value">%1$d min</string>
     <string name="settings_auto_lock_after">Bloquear automaticamente após</string>
@@ -97,7 +97,7 @@
         <item quantity="other">%1$d itens, cada um guardado por 30 dias</item>
     </plurals>
 
-    <string name="settings_password_changed">Senha mestra alterada. Ative de novo o desbloqueio por impressão digital abaixo.</string>
+    <string name="settings_password_changed">Senha mestra alterada. Ative de novo o desbloqueio biométrico abaixo.</string>
     <string name="settings_current_password">Senha atual</string>
     <string name="settings_new_password">Nova senha</string>
     <string name="settings_password_short">Pelo menos 8 caracteres</string>

@@ -53,10 +53,10 @@ class Biometric(private val context: Context) {
             cipher
         } catch (_: KeyPermanentlyInvalidatedException) {
             disable()
-            throw FingerprintsChanged(R.string.error_new_fingerprint)
+            throw FingerprintsChanged(R.string.error_new_biometric)
         } catch (_: GeneralSecurityException) {
             disable()
-            throw FingerprintsChanged(R.string.error_broken_fingerprint_key)
+            throw FingerprintsChanged(R.string.error_broken_biometric_key)
         }
     }
 

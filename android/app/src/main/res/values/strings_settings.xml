@@ -39,14 +39,14 @@
     <string name="settings_sms_relay_subtitle">Over the same encrypted link as sync. Computers forget codes after 5 minutes.</string>
 
     <string name="settings_security_section">Security</string>
-    <string name="settings_fingerprint">Unlock with fingerprint</string>
-    <string name="settings_fingerprint_missing">No fingerprint is set up on this phone. Tap to add one in Android settings.</string>
-    <string name="settings_fingerprint_subtitle">The key lives in the phone\'s secure chip</string>
-    <string name="settings_fingerprint_turn_on">Turn on fingerprint unlock</string>
+    <string name="settings_biometric">Unlock with biometrics</string>
+    <string name="settings_biometric_missing">No fingerprint or face is set up on this phone. Tap to add one in Android settings.</string>
+    <string name="settings_biometric_subtitle">The key lives in the phone\'s secure chip</string>
+    <string name="settings_biometric_turn_on">Turn on biometric unlock</string>
     <string name="settings_block_screenshots">Block screenshots</string>
     <string name="settings_block_screenshots_subtitle">Hides Tessera in screenshots and recent apps</string>
     <string name="settings_auto_lock">Auto-lock</string>
-    <string name="settings_auto_lock_subtitle_fingerprint">After you leave Tessera or fill a login, and at once when the screen turns off. Coming back always asks for your fingerprint.</string>
+    <string name="settings_auto_lock_subtitle_biometric">After you leave Tessera or fill a login, and at once when the screen turns off. Coming back always asks for your biometrics.</string>
     <string name="settings_auto_lock_subtitle_password">After you leave Tessera or fill a login, and at once when the screen turns off. Coming back always asks for your master password.</string>
     <string name="settings_auto_lock_value">%1$d min</string>
     <string name="settings_auto_lock_after">Auto-lock after</string>
@@ -92,7 +92,7 @@
         <item quantity="other">%1$d items, each kept for 30 days</item>
     </plurals>
 
-    <string name="settings_password_changed">Master password changed. Turn fingerprint unlock back on below.</string>
+    <string name="settings_password_changed">Master password changed. Turn biometric unlock back on below.</string>
     <string name="settings_current_password">Current password</string>
     <string name="settings_new_password">New password</string>
     <string name="settings_password_short">At least 8 characters</string>

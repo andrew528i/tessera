@@ -33,10 +33,10 @@
 
     <string name="unlock_subtitle">Mit deinem Master-Passwort entsperren</string>
     <string name="unlock_prompt_title">Tessera entsperren</string>
-    <string name="unlock_keep_fingerprint">Entsperren per Fingerabdruck beibehalten</string>
+    <string name="unlock_keep_biometric">Biometrisches Entsperren beibehalten</string>
     <string name="unlock_password">Master-Passwort</string>
     <string name="unlock_button">Entsperren</string>
-    <string name="unlock_use_fingerprint">Fingerabdruck verwenden</string>
+    <string name="unlock_use_biometric">Biometrie verwenden</string>
 
     <string name="vault_lock">Sperren</string>
     <string name="vault_settings">Einstellungen</string>

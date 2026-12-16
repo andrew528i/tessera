@@ -38,14 +38,14 @@
     <string name="settings_sms_relay_subtitle">同期と同じ暗号化された接続で送信します。パソコンは 5 分後にコードを消去します。</string>
 
     <string name="settings_security_section">セキュリティ</string>
-    <string name="settings_fingerprint">指紋でロック解除</string>
-    <string name="settings_fingerprint_missing">このスマートフォンには指紋が登録されていません。タップして Android の設定で追加してください。</string>
-    <string name="settings_fingerprint_subtitle">鍵はスマートフォンのセキュリティチップに保存されます</string>
-    <string name="settings_fingerprint_turn_on">指紋でのロック解除をオンにする</string>
+    <string name="settings_biometric">生体認証でロック解除</string>
+    <string name="settings_biometric_missing">このスマートフォンには指紋も顔も登録されていません。タップして Android の設定で追加してください。</string>
+    <string name="settings_biometric_subtitle">鍵はスマートフォンのセキュリティチップに保存されます</string>
+    <string name="settings_biometric_turn_on">生体認証でのロック解除をオンにする</string>
     <string name="settings_block_screenshots">スクリーンショットをブロック</string>
     <string name="settings_block_screenshots_subtitle">スクリーンショットと最近使ったアプリで Tessera を非表示にします</string>
     <string name="settings_auto_lock">自動ロック</string>
-    <string name="settings_auto_lock_subtitle_fingerprint">Tessera を離れたときやログインを入力したあとにロックし、画面がオフになるとすぐにロックします。戻るときは必ず指紋が必要です。</string>
+    <string name="settings_auto_lock_subtitle_biometric">Tessera を離れたときやログインを入力したあとにロックし、画面がオフになるとすぐにロックします。戻るときは必ず生体認証が必要です。</string>
     <string name="settings_auto_lock_subtitle_password">Tessera を離れたときやログインを入力したあとにロックし、画面がオフになるとすぐにロックします。戻るときは必ずマスターパスワードが必要です。</string>
     <string name="settings_auto_lock_value">%1$d 分</string>
     <string name="settings_auto_lock_after">自動ロックまでの時間</string>
@@ -87,7 +87,7 @@
         <item quantity="other">%1$d 件（それぞれ 30 日間保管）</item>
     </plurals>
 
-    <string name="settings_password_changed">マスターパスワードを変更しました。下で指紋でのロック解除をもう一度オンにしてください。</string>
+    <string name="settings_password_changed">マスターパスワードを変更しました。下で生体認証でのロック解除をもう一度オンにしてください。</string>
     <string name="settings_current_password">現在のパスワード</string>
     <string name="settings_new_password">新しいパスワード</string>
     <string name="settings_password_short">8 文字以上</string>

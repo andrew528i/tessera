@@ -40,14 +40,14 @@
     <string name="settings_sms_relay_subtitle">Por la misma conexión cifrada que la sincronización. Las computadoras olvidan los códigos a los 5 minutos.</string>
 
     <string name="settings_security_section">Seguridad</string>
-    <string name="settings_fingerprint">Desbloquear con huella</string>
-    <string name="settings_fingerprint_missing">No hay ninguna huella configurada en este teléfono. Toca para añadir una en los ajustes de Android.</string>
-    <string name="settings_fingerprint_subtitle">La clave se guarda en el chip de seguridad del teléfono</string>
-    <string name="settings_fingerprint_turn_on">Activar el desbloqueo con huella</string>
+    <string name="settings_biometric">Desbloquear con biometría</string>
+    <string name="settings_biometric_missing">No hay ninguna huella ni rostro configurados en este teléfono. Toca para añadirlos en los ajustes de Android.</string>
+    <string name="settings_biometric_subtitle">La clave se guarda en el chip de seguridad del teléfono</string>
+    <string name="settings_biometric_turn_on">Activar el desbloqueo biométrico</string>
     <string name="settings_block_screenshots">Bloquear capturas de pantalla</string>
     <string name="settings_block_screenshots_subtitle">Oculta Tessera en las capturas de pantalla y en las apps recientes</string>
     <string name="settings_auto_lock">Bloqueo automático</string>
-    <string name="settings_auto_lock_subtitle_fingerprint">Después de salir de Tessera o de rellenar un inicio de sesión, y al instante cuando se apaga la pantalla. Al volver, siempre te pide la huella.</string>
+    <string name="settings_auto_lock_subtitle_biometric">Después de salir de Tessera o de rellenar un inicio de sesión, y al instante cuando se apaga la pantalla. Al volver, siempre te pide la biometría.</string>
     <string name="settings_auto_lock_subtitle_password">Después de salir de Tessera o de rellenar un inicio de sesión, y al instante cuando se apaga la pantalla. Al volver, siempre te pide la contraseña maestra.</string>
     <string name="settings_auto_lock_value">%1$d min</string>
     <string name="settings_auto_lock_after">Bloquear automáticamente tras</string>
@@ -97,7 +97,7 @@
         <item quantity="other">%1$d elementos, cada uno se conserva 30 días</item>
     </plurals>
 
-    <string name="settings_password_changed">Contraseña maestra cambiada. Vuelve a activar el desbloqueo con huella más abajo.</string>
+    <string name="settings_password_changed">Contraseña maestra cambiada. Vuelve a activar el desbloqueo biométrico más abajo.</string>
     <string name="settings_current_password">Contraseña actual</string>
     <string name="settings_new_password">Contraseña nueva</string>
     <string name="settings_password_short">Al menos 8 caracteres</string>

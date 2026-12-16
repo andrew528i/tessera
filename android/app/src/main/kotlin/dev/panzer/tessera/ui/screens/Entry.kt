@@ -239,7 +239,7 @@ private suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSet
     val biometric = app.biometric
     if (settings?.biometric != true || !biometric.available || biometric.enrolled) return
     val _ = runCatching {
-        val outcome = biometric.authenticate(activity, biometric.encrypter(), activity.getString(R.string.unlock_keep_fingerprint))
+        val outcome = biometric.authenticate(activity, biometric.encrypter(), activity.getString(R.string.unlock_keep_biometric))
         if (outcome is Biometric.Outcome.Passed) biometric.store(outcome.cipher, app.vault.keySecret())
     }
 }
@@ -419,7 +419,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
         if (canUseBiometric) {
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Palette.accent)
-                QuietButton(stringResource(R.string.unlock_use_fingerprint), onClick = { withFingerprint() }, tag = "fingerprint")
+                QuietButton(stringResource(R.string.unlock_use_biometric), onClick = { withFingerprint() }, tag = "fingerprint")
             }
         }
     }

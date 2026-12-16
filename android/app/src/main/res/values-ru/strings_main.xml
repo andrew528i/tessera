@@ -35,10 +35,10 @@
 
     <string name="unlock_subtitle">Разблокируйте мастер-паролем</string>
     <string name="unlock_prompt_title">Разблокировка Tessera</string>
-    <string name="unlock_keep_fingerprint">Сохранить разблокировку по отпечатку</string>
+    <string name="unlock_keep_biometric">Сохранить разблокировку по биометрии</string>
     <string name="unlock_password">Мастер-пароль</string>
     <string name="unlock_button">Разблокировать</string>
-    <string name="unlock_use_fingerprint">По отпечатку</string>
+    <string name="unlock_use_biometric">По биометрии</string>
 
     <string name="vault_lock">Заблокировать</string>
     <string name="vault_settings">Настройки</string>

@@ -41,14 +41,14 @@
     <string name="settings_sms_relay_subtitle">Tym samym szyfrowanym połączeniem co synchronizacja. Komputery zapominają kody po 5 minutach.</string>
 
     <string name="settings_security_section">Bezpieczeństwo</string>
-    <string name="settings_fingerprint">Odblokowanie odciskiem palca</string>
-    <string name="settings_fingerprint_missing">Na tym telefonie nie skonfigurowano odcisku palca. Stuknij, aby dodać go w ustawieniach Androida.</string>
-    <string name="settings_fingerprint_subtitle">Klucz jest przechowywany w bezpiecznym układzie telefonu</string>
-    <string name="settings_fingerprint_turn_on">Włącz odblokowanie odciskiem palca</string>
+    <string name="settings_biometric">Odblokowanie biometrią</string>
+    <string name="settings_biometric_missing">Na tym telefonie nie skonfigurowano odcisku palca ani twarzy. Stuknij, aby dodać je w ustawieniach Androida.</string>
+    <string name="settings_biometric_subtitle">Klucz jest przechowywany w bezpiecznym układzie telefonu</string>
+    <string name="settings_biometric_turn_on">Włącz odblokowanie biometryczne</string>
     <string name="settings_block_screenshots">Blokuj zrzuty ekranu</string>
     <string name="settings_block_screenshots_subtitle">Ukrywa Tesserę na zrzutach ekranu i w ostatnich aplikacjach</string>
     <string name="settings_auto_lock">Automatyczna blokada</string>
-    <string name="settings_auto_lock_subtitle_fingerprint">Po wyjściu z Tessery lub wypełnieniu loginu, a od razu po wyłączeniu ekranu. Po powrocie zawsze trzeba użyć odcisku palca.</string>
+    <string name="settings_auto_lock_subtitle_biometric">Po wyjściu z Tessery lub wypełnieniu loginu, a od razu po wyłączeniu ekranu. Po powrocie zawsze trzeba użyć biometrii.</string>
     <string name="settings_auto_lock_subtitle_password">Po wyjściu z Tessery lub wypełnieniu loginu, a od razu po wyłączeniu ekranu. Po powrocie zawsze trzeba podać hasło główne.</string>
     <string name="settings_auto_lock_value">%1$d min</string>
     <string name="settings_auto_lock_after">Blokuj automatycznie po</string>
@@ -102,7 +102,7 @@
         <item quantity="other">%1$d wpisu, każdy przechowywany przez 30 dni</item>
     </plurals>
 
-    <string name="settings_password_changed">Hasło główne zostało zmienione. Włącz ponownie odblokowanie odciskiem palca poniżej.</string>
+    <string name="settings_password_changed">Hasło główne zostało zmienione. Włącz ponownie odblokowanie biometryczne poniżej.</string>
     <string name="settings_current_password">Obecne hasło</string>
     <string name="settings_new_password">Nowe hasło</string>
     <string name="settings_password_short">Co najmniej 8 znaków</string>

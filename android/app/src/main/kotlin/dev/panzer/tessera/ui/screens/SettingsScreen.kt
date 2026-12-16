@@ -314,8 +314,8 @@ fun SettingsScreen(
                     Column {
                         if (!biometric.available) {
                             SettingRow(
-                                title = stringResource(R.string.settings_fingerprint),
-                                subtitle = stringResource(R.string.settings_fingerprint_missing),
+                                title = stringResource(R.string.settings_biometric),
+                                subtitle = stringResource(R.string.settings_biometric_missing),
                                 onClick = {
                                     app.expectingReturn = true
                                     activity.startActivity(Intent(android.provider.Settings.ACTION_BIOMETRIC_ENROLL))
@@ -323,15 +323,15 @@ fun SettingsScreen(
                                 tag = "enrollFingerprint",
                             )
                         } else SettingRow(
-                            title = stringResource(R.string.settings_fingerprint),
-                            subtitle = stringResource(R.string.settings_fingerprint_subtitle),
+                            title = stringResource(R.string.settings_biometric),
+                            subtitle = stringResource(R.string.settings_biometric_subtitle),
                             onClick = null,
                             trailing = {
                                 Toggle(settings.biometric && biometric.enrolled, { enabled ->
                                     scope.launch(Dispatchers.Main.immediate) {
                                         if (enabled) {
                                             runCatching {
-                                                val outcome = biometric.authenticate(activity, biometric.encrypter(), activity.getString(R.string.settings_fingerprint_turn_on))
+                                                val outcome = biometric.authenticate(activity, biometric.encrypter(), activity.getString(R.string.settings_biometric_turn_on))
                                                 if (outcome !is Biometric.Outcome.Passed) return@launch
                                                 biometric.store(outcome.cipher, vault.keySecret())
                                                 app.settings.setBiometric(true)
@@ -354,7 +354,7 @@ fun SettingsScreen(
                         Divider()
                         SettingRow(
                             title = stringResource(R.string.settings_auto_lock),
-                            subtitle = if (settings.biometric && biometric.enrolled) stringResource(R.string.settings_auto_lock_subtitle_fingerprint)
+                            subtitle = if (settings.biometric && biometric.enrolled) stringResource(R.string.settings_auto_lock_subtitle_biometric)
                             else stringResource(R.string.settings_auto_lock_subtitle_password),
                             onClick = { pickingLock = true },
                             trailing = { Text(stringResource(R.string.settings_auto_lock_value, settings.autoLockMinutes), color = Palette.accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 12.dp)) },

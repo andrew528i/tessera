@@ -14,8 +14,8 @@
     <string name="error_network">Your other devices are out of reach. Everything stays on the phone and syncs at home.</string>
     <string name="error_corrupt">The vault data is damaged</string>
     <string name="error_no_peers">Not on your home network. Everything stays on the phone and syncs at home.</string>
-    <string name="error_new_fingerprint">A new fingerprint was added. Unlock with the master password once.</string>
-    <string name="error_broken_fingerprint_key">The phone lost the fingerprint key. Unlock with the master password once to set it up again.</string>
+    <string name="error_new_biometric">New biometrics were added on the phone. Unlock with the master password once.</string>
+    <string name="error_broken_biometric_key">The phone lost the biometric key. Unlock with the master password once to set it up again.</string>
 
     <string name="core_device_name_taken">Another device is already called %1$s</string>
     <string name="core_connect_wifi_first">Connect the phone to the same Wi-Fi as the new device first</string>

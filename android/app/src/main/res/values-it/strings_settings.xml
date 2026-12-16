@@ -40,14 +40,14 @@
     <string name="settings_sms_relay_subtitle">Tramite lo stesso collegamento cifrato della sincronizzazione. I computer dimenticano i codici dopo 5 minuti.</string>
 
     <string name="settings_security_section">Sicurezza</string>
-    <string name="settings_fingerprint">Sblocca con l\'impronta</string>
-    <string name="settings_fingerprint_missing">Su questo telefono non è configurata nessuna impronta. Tocca per aggiungerne una nelle impostazioni di Android.</string>
-    <string name="settings_fingerprint_subtitle">La chiave resta nel chip di sicurezza del telefono</string>
-    <string name="settings_fingerprint_turn_on">Attiva lo sblocco con impronta</string>
+    <string name="settings_biometric">Sblocca con la biometria</string>
+    <string name="settings_biometric_missing">Su questo telefono non sono configurati né impronta né volto. Tocca per aggiungerli nelle impostazioni di Android.</string>
+    <string name="settings_biometric_subtitle">La chiave resta nel chip di sicurezza del telefono</string>
+    <string name="settings_biometric_turn_on">Attiva lo sblocco biometrico</string>
     <string name="settings_block_screenshots">Blocca screenshot</string>
     <string name="settings_block_screenshots_subtitle">Nasconde Tessera negli screenshot e nelle app recenti</string>
     <string name="settings_auto_lock">Blocco automatico</string>
-    <string name="settings_auto_lock_subtitle_fingerprint">Dopo che esci da Tessera o compili un login, e subito quando lo schermo si spegne. Al ritorno ti chiede sempre l\'impronta.</string>
+    <string name="settings_auto_lock_subtitle_biometric">Dopo che esci da Tessera o compili un login, e subito quando lo schermo si spegne. Al ritorno ti chiede sempre la biometria.</string>
     <string name="settings_auto_lock_subtitle_password">Dopo che esci da Tessera o compili un login, e subito quando lo schermo si spegne. Al ritorno ti chiede sempre la password principale.</string>
     <string name="settings_auto_lock_value">%1$d min</string>
     <string name="settings_auto_lock_after">Blocco automatico dopo</string>
@@ -97,7 +97,7 @@
         <item quantity="other">%1$d elementi, ognuno conservato per 30 giorni</item>
     </plurals>
 
-    <string name="settings_password_changed">Password principale cambiata. Riattiva lo sblocco con impronta qui sotto.</string>
+    <string name="settings_password_changed">Password principale cambiata. Riattiva lo sblocco biometrico qui sotto.</string>
     <string name="settings_current_password">Password attuale</string>
     <string name="settings_new_password">Nuova password</string>
     <string name="settings_password_short">Almeno 8 caratteri</string>

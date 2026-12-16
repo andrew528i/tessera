@@ -33,10 +33,10 @@
 
     <string name="unlock_subtitle">Unlock with your master password</string>
     <string name="unlock_prompt_title">Unlock Tessera</string>
-    <string name="unlock_keep_fingerprint">Keep fingerprint unlock on</string>
+    <string name="unlock_keep_biometric">Keep biometric unlock on</string>
     <string name="unlock_password">Master password</string>
     <string name="unlock_button">Unlock</string>
-    <string name="unlock_use_fingerprint">Use fingerprint</string>
+    <string name="unlock_use_biometric">Use biometrics</string>
 
     <string name="vault_lock">Lock</string>
     <string name="vault_settings">Settings</string>

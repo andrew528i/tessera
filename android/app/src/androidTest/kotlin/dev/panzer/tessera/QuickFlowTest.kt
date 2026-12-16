@@ -31,6 +31,17 @@ class QuickFlowTest {
         device.wait(Until.findObject(selector), 15_000)
             ?: error("no $what on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
 
+    private fun steady(selector: androidx.test.uiautomator.BySelector, what: String): UiObject2 {
+        var last = find(selector, what).visibleBounds
+        repeat(20) {
+            Thread.sleep(150)
+            val now = find(selector, what).visibleBounds
+            if (now == last) return find(selector, what)
+            last = now
+        }
+        return find(selector, what)
+    }
+
     private fun clipboard(): String {
         var text = ""
         val deadline = System.currentTimeMillis() + 5_000
@@ -78,9 +89,7 @@ class QuickFlowTest {
         try {
             shell("cmd statusbar click-tile $tile")
             find(By.clazz("android.widget.EditText").pkg(app.packageName), "the search field").text = title
-            find(By.text(title).clazz("android.widget.TextView"), "the entry")
-            device.waitForIdle()
-            find(By.text(title).clazz("android.widget.TextView"), "the entry").click()
+            steady(By.text(title).clazz("android.widget.TextView"), "the entry").click()
             find(By.desc("Copy Username"), "the username copy button")
             clearClipboard()
             find(By.desc("Copy Password"), "the password copy button").click()

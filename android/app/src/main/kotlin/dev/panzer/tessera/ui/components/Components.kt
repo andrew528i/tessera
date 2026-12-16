@@ -450,24 +450,19 @@ fun EntryChoice(entry: Entry, tag: String, modifier: Modifier = Modifier, onClic
         Avatar(entry.title, size = 38.dp, websites = entry.urls)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(entry.title, color = Palette.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            EntrySubtitle(entry.tags, entry.username)
+            EntryLines(entry.title, entry.tags, entry.username)
         }
     }
 }
 
 @Composable
-fun EntrySubtitle(tags: List<Tag>, detail: String?) {
-    if (tags.isEmpty() && detail == null) return
-    Row(
-        modifier = Modifier.padding(top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (detail != null) {
-            Text(detail, color = Palette.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        }
+fun EntryLines(title: String, tags: List<Tag>, detail: String?) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         tags.forEach { TagLabel(it) }
+    }
+    if (detail != null) {
+        Text(detail, color = Palette.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

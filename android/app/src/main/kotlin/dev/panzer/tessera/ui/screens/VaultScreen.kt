@@ -108,7 +108,7 @@ import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.TOTP
 import dev.panzer.tessera.ui.components.ALL_GROUPS
 import dev.panzer.tessera.ui.components.Avatar
-import dev.panzer.tessera.ui.components.EntrySubtitle
+import dev.panzer.tessera.ui.components.EntryLines
 import dev.panzer.tessera.ui.components.GroupActions
 import dev.panzer.tessera.ui.components.GroupPills
 import dev.panzer.tessera.ui.components.HoldChoice
@@ -481,8 +481,11 @@ private fun EntryRow(entry: Entry, showGroup: Boolean, onMessage: (String) -> Un
             Avatar(entry.title, websites = entry.urls)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(entry.title.ifBlank { stringResource(R.string.vault_untitled) }, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                EntrySubtitle(entry.tags, ending ?: entry.username ?: entry.urls.firstNotNullOfOrNull { Search.site(it) })
+                EntryLines(
+                    entry.title.ifBlank { stringResource(R.string.vault_untitled) },
+                    entry.tags,
+                    ending ?: entry.username ?: entry.urls.firstNotNullOfOrNull { Search.site(it) },
+                )
             }
             if (showGroup) entry.groupName?.let { Badge(it) }
         }

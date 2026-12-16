@@ -22,6 +22,12 @@ public class LoginFormActivity extends Activity {
         username.setHint("Username");
         username.setAutofillHints(View.AUTOFILL_HINT_USERNAME);
         username.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText name = new EditText(this);
+        name.setHint("First name");
+        name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        EditText phone = new EditText(this);
+        phone.setHint("Phone");
+        phone.setInputType(InputType.TYPE_CLASS_PHONE);
         EditText dial = new EditText(this);
         dial.setHint("Dial");
         dial.setInputType(InputType.TYPE_CLASS_PHONE);
@@ -117,6 +123,10 @@ public class LoginFormActivity extends Activity {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(48, 1000, 48, 48);
+        if (fields.contains("contact")) {
+            layout.addView(name);
+            layout.addView(phone);
+        }
         if (fields.contains("username")) layout.addView(username);
         if (fields.contains("dialer")) layout.addView(dial);
         if (fields.contains("current")) {

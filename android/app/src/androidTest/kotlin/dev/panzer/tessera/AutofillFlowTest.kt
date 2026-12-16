@@ -305,6 +305,16 @@ class AutofillFlowTest {
             pick("Team chat")
             dismiss()
             leave()
+
+            form("contact,username")
+            field("Username").click()
+            assertTrue("a contact with a name, a phone and an email is no login", !device.wait(Until.hasObject(By.text("Pick another login")), 3_000))
+            leave()
+            form("contact,username,password")
+            field("Username").click()
+            pick("Team chat")
+            dismiss()
+            leave()
         } finally {
             shell("settings delete secure autofill_service")
             shell("ime set $keyboard")

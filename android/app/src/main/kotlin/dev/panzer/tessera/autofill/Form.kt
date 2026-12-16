@@ -101,7 +101,8 @@ data class Form(
             if (boxes.isNotEmpty()) fields.replaceAll { field -> if (boxes.any { it === field.second }) Role.Code to field.second else field }
             val passwords = fields.filter { it.first == Role.Password }
             val codes = fields.filter { it.first == Role.Code }
-            var usernames = fields.filter { it.first == Role.Username && !wifi }
+            val contact = passwords.isEmpty() && fields.any { it.first == Role.Other && personName(it.second) }
+            var usernames = fields.filter { it.first == Role.Username && !wifi && !contact }
             val firstPassword = fields.indexOfFirst { it.first == Role.Password }
             if (usernames.isEmpty() && passwords.isNotEmpty() && !wifi) {
                 fields.take(firstPassword).lastOrNull { it.first == Role.Other }?.let { usernames = listOf(it) }
@@ -124,7 +125,7 @@ data class Form(
                 fresh = fresh.map { it.autofillId!! },
                 current = value(passwords.map { it.second }.filter { node -> fresh.none { it === node } }),
                 submit = buttons.firstOrNull { it.first > lastField }?.second?.autofillId ?: buttons.lastOrNull()?.second?.autofillId,
-                hidden = if (usernames.isEmpty()) hidden.map { it.autofillId!! } else emptyList(),
+                hidden = if (usernames.isEmpty() && !contact) hidden.map { it.autofillId!! } else emptyList(),
                 network = network,
                 focused = focused?.autofillId,
                 cards = cards.map { (part, node) ->
@@ -253,6 +254,13 @@ data class Form(
                 .lowercase()
         }
 
+        private fun personName(node: AssistStructure.ViewNode): Boolean {
+            val textClass = node.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT
+            return textClass && node.inputType and InputType.TYPE_MASK_VARIATION == InputType.TYPE_TEXT_VARIATION_PERSON_NAME ||
+                node.autofillHints.orEmpty().any { it == View.AUTOFILL_HINT_NAME || it.startsWith("personName") } ||
+                attributes(node)["autocomplete"].orEmpty().split(' ').any { it in personNames }
+        }
+
         private fun role(node: AssistStructure.ViewNode): Role {
             val hints = node.autofillHints.orEmpty().map { it.lowercase() }
             val attributes = attributes(node)
@@ -287,6 +295,7 @@ data class Form(
             }
         }
 
+        private val personNames = setOf("name", "given-name", "family-name", "additional-name", "honorific-prefix", "honorific-suffix")
         private const val MIN_CODE = 4
         private const val MAX_CODE = 8
     }

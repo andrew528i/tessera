@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -32,9 +33,17 @@ data class AppSettings(
     val setupSeen: Int = 0,
     val generatorStyle: String = "",
     val generatorLength: Int = 0,
+    val declined: Set<String> = emptySet(),
 )
 
-const val SETUP_VERSION = 1
+const val SETUP_VERSION = 2
+
+object Prompts {
+    const val SERVICE = "service"
+    const val NETWORK = "network"
+    const val SMS = "sms"
+    const val NOTIFICATIONS = "notifications"
+}
 
 const val DEFAULT_AUTO_LOCK = 3
 val AUTO_LOCK_CHOICES = listOf(1, 3, 5, 15)
@@ -66,6 +75,7 @@ class Settings(private val context: Context) {
         val setupSeen = intPreferencesKey("setup_seen")
         val generatorStyle = stringPreferencesKey("generator_style")
         val generatorLength = intPreferencesKey("generator_length")
+        val declined = stringSetPreferencesKey("declined_prompts")
     }
 
     private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -87,6 +97,7 @@ class Settings(private val context: Context) {
         setupSeen = stored[Keys.setupSeen] ?: 0,
         generatorStyle = stored[Keys.generatorStyle].orEmpty(),
         generatorLength = stored[Keys.generatorLength] ?: 0,
+        declined = stored[Keys.declined].orEmpty(),
     )
 
     suspend fun setBiometric(value: Boolean) = context.store.edit { it[Keys.biometric] = value }
@@ -117,6 +128,10 @@ class Settings(private val context: Context) {
     suspend fun setSmsRelay(value: Boolean) = context.store.edit { it[Keys.smsRelay] = value }
 
     suspend fun setSetupSeen(value: Int) = context.store.edit { it[Keys.setupSeen] = value }
+
+    suspend fun decline(prompts: Collection<String>) = context.store.edit { it[Keys.declined] = it[Keys.declined].orEmpty() + prompts }
+
+    suspend fun forgetDeclined(prompts: Collection<String>) = context.store.edit { it[Keys.declined] = it[Keys.declined].orEmpty() - prompts.toSet() }
 
     suspend fun forgetVault() = context.store.edit {
         it.remove(Keys.lastSync)

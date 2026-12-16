@@ -11,6 +11,7 @@ import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.data.SmsCodes
 import dev.panzer.tessera.data.SmsReceiver
 import dev.panzer.tessera.data.Stage
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,8 +26,15 @@ import uniffi.tessera.Kind
 
 @RunWith(AndroidJUnit4::class)
 class WebAutofillTest {
+    private companion object {
+        val SAVE_ANSWERS = listOf("[autofill] saved:", "[autofill] could not save", "[autofill] nothing to save")
+    }
+
     @get:Rule
     val clean = LeavesNoEntries()
+
+    @get:Rule
+    val service = ServiceOff()
 
     private val arguments = InstrumentationRegistry.getArguments()
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
@@ -53,6 +61,23 @@ class WebAutofillTest {
     private fun pick(text: String, substring: Boolean = false): UiObject2 =
         device.wait(Until.findObject(if (substring) By.textContains(text) else By.text(text)), 15_000)
             ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+
+    private fun journal(): List<String> =
+        File(app.getExternalFilesDir(null), "logs/tessera.log").takeIf(File::exists)?.readLines().orEmpty()
+
+    private fun saveIfOffered() {
+        val offer = device.wait(Until.findObject(By.res("android:id/autofill_save_yes")), 10_000) ?: return
+        val before = journal().size
+        offer.click()
+        val deadline = System.currentTimeMillis() + 15_000
+        while (true) {
+            val lines = journal()
+            val fresh = if (lines.size >= before) lines.drop(before) else lines
+            if (fresh.any { line -> SAVE_ANSWERS.any { it in line } }) return
+            assertTrue("Tessera answers the save request", System.currentTimeMillis() < deadline)
+            Thread.sleep(150)
+        }
+    }
 
     private fun dismiss() {
         if (device.wait(Until.hasObject(By.text("Pick another login")), 2_000)) device.pressBack()
@@ -107,6 +132,22 @@ class WebAutofillTest {
     }
 
     @Test
+    fun aSiteWithPasskeysOffersToTurnThemOnWhileTesseraIsOffForThem() {
+        page("passkey")
+        input("Email").click()
+        pick("Turn on passkeys in Tessera").click()
+        pick("Turn on").click()
+        assertTrue("the system screen for passwords and passkeys opens", device.wait(Until.hasObject(By.pkg("com.android.settings")), 10_000))
+        device.pressBack()
+        service.turnOn()
+        page("passkey")
+        input("Email").click()
+        dismiss()
+        assertTrue("nothing to turn on any more", !device.hasObject(By.text("Turn on passkeys in Tessera")))
+        device.pressBack()
+    }
+
+    @Test
     fun signUpSavesTheGeneratedPasswordForTheSiteBeforeTheFormIsSent() {
         val existing = runBlocking {
             app.vault.create(
@@ -157,7 +198,7 @@ class WebAutofillTest {
         }
         val made = echo().substringAfter("password=").substringBefore(' ')
         pick("Create account").click()
-        device.wait(Until.findObject(By.res("android:id/autofill_save_yes")), 10_000)?.click()
+        saveIfOffered()
         val deadline = System.currentTimeMillis() + 15_000
         while (true) {
             val holding = app.vault.entries.value.filter { entry -> runBlocking { app.vault.item(entry.id) }.fields.any { it.name == "password" && it.value == made } }
@@ -183,7 +224,7 @@ class WebAutofillTest {
             val made = device.wait(Until.findObject(By.textContains("password=")), 15_000)?.text
                 ?.substringAfter("password=")?.substringBefore(' ')?.takeIf { it.isNotEmpty() } ?: error("the $variant page did not get the password")
             pick("Create account").click()
-            device.wait(Until.findObject(By.res("android:id/autofill_save_yes")), 10_000)?.click()
+            saveIfOffered()
             val deadline = System.currentTimeMillis() + 15_000
             while (true) {
                 val holding = app.vault.entries.value.filter { entry -> runBlocking { app.vault.item(entry.id) }.fields.any { it.name == "password" && it.value == made } }

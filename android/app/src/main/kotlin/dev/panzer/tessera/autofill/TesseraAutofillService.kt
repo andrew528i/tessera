@@ -34,6 +34,8 @@ import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.CodeNotifications
 import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.Networks
+import dev.panzer.tessera.data.PasswordService
+import dev.panzer.tessera.data.Prompts
 import dev.panzer.tessera.data.SmsCodes
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.describe
@@ -50,6 +52,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.tessera.FieldValue
@@ -170,6 +173,9 @@ class TesseraAutofillService : AutofillService() {
         val known = if (unlocked) vault.entries.value else withContext(Dispatchers.IO) { app.index.load() }
         val matches = candidates(known, form, earlier)
         val filling = form.copy(passwords = form.stored)
+        if (form.webauthn && PasswordService.passkeysOn(this) == false && Prompts.SERVICE !in app.settings.values.first().declined) {
+            builder.addDataset(AutofillActivity.authenticated(this, inline.next(getString(R.string.autofill_passkeys_off), getString(R.string.autofill_passkeys_site)), filling, AutofillActivity.Mode.Passkeys, null))
+        }
         matches.forEach { entry ->
             val presentation = inline.next(entry.title, fills(entry, filling))
             val id = ENTRY_DATASET + entry.id + ENTRY_SEPARATOR + entry.username.orEmpty()

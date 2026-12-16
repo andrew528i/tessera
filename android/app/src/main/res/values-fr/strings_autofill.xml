@@ -11,6 +11,8 @@
     <string name="autofill_no_logins_match">Aucun identifiant ne correspond</string>
     <string name="autofill_no_logins_in_group">Aucun identifiant dans ce groupe</string>
     <string name="autofill_pick_another">Choisir un autre identifiant</string>
+    <string name="autofill_passkeys_off">Activer les clés d\'accès dans Tessera</string>
+    <string name="autofill_passkeys_site">Ce site permet de se connecter avec des clés d\'accès</string>
     <string name="autofill_hold_hint">Maintenez un identifiant appuyé pour ne remplir qu\'un seul de ses champs</string>
     <string name="autofill_which_field">Que mettre dans ce champ ?</string>
     <string name="autofill_code_copied">Code à usage unique copié</string>

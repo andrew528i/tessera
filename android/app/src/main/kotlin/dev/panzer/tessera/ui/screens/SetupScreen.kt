@@ -1,9 +1,11 @@
 package dev.panzer.tessera.ui.screens
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import android.view.autofill.AutofillManager
 import androidx.activity.compose.BackHandler
@@ -30,8 +32,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LockPerson
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -61,6 +66,9 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.CodeNotifications
+import dev.panzer.tessera.data.PasswordService
+import dev.panzer.tessera.data.Permissions
+import dev.panzer.tessera.data.Prompts
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.SmsReceiver
 import dev.panzer.tessera.ui.components.IconAction
@@ -71,15 +79,39 @@ import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+@SuppressLint("InlinedApi")
 class Grants(private val context: Context) {
     val autofill: Boolean = context.getSystemService(AutofillManager::class.java).hasEnabledAutofillServices()
     val sms: Boolean = SmsReceiver.allowed(context)
     val notifications: Boolean = CodeNotifications.allowed(context)
     val smsCodes: Boolean = BuildConfig.SMS && context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
+    val camera: Boolean = Permissions.missing(context, Manifest.permission.CAMERA).isEmpty()
+    val networkAsked: Boolean = Permissions.known(context, Manifest.permission.ACCESS_LOCAL_NETWORK)
+    val network: Boolean = Permissions.missing(context, Manifest.permission.ACCESS_LOCAL_NETWORK).isEmpty()
+    val unified: Boolean = PasswordService.unified
+    val separatePasskeys: Boolean = Build.VERSION.SDK_INT == Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+    val service: Boolean = autofill && PasswordService.passkeysOn(context) != false
+    val missing: Set<String> = buildSet {
+        if (!service) add(Prompts.SERVICE)
+        if (networkAsked && !network) add(Prompts.NETWORK)
+        if (smsCodes && !sms) add(Prompts.SMS)
+        if (smsCodes && !notifications) add(Prompts.NOTIFICATIONS)
+    }
 
-    fun chooseAutofill() {
+    fun chooseService() {
         TesseraApplication.of(context).expectingReturn = true
-        context.startActivity(Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, "package:${context.packageName}".toUri()))
+        PasswordService.choose(context)
+    }
+
+    fun choosePasskeys() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        TesseraApplication.of(context).expectingReturn = true
+        androidx.credentials.CredentialManager.create(context).createSettingsPendingIntent().send()
+    }
+
+    fun notificationSettings() {
+        TesseraApplication.of(context).expectingReturn = true
+        context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
     }
 
     fun appInfo() {
@@ -89,7 +121,7 @@ class Grants(private val context: Context) {
 }
 
 @Composable
-fun rememberGrants(activity: FragmentActivity): Grants {
+fun rememberGrants(context: Context): Grants {
     var revision by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current
     DisposableEffect(lifecycle) {
@@ -97,7 +129,7 @@ fun rememberGrants(activity: FragmentActivity): Grants {
         lifecycle.lifecycle.addObserver(observer)
         onDispose { lifecycle.lifecycle.removeObserver(observer) }
     }
-    return remember(revision) { Grants(activity) }
+    return remember(revision) { Grants(context) }
 }
 
 class PermissionRequest(val blocked: Boolean, private val start: () -> Unit) {
@@ -114,6 +146,7 @@ fun rememberPermissionRequest(activity: FragmentActivity, permission: String, on
     return PermissionRequest(blocked) { launcher.launch(permission) }
 }
 
+@SuppressLint("InlinedApi")
 @Composable
 fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
     val app = TesseraApplication.of(activity)
@@ -126,8 +159,11 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
     val notifications = rememberPermissionRequest(activity, Manifest.permission.POST_NOTIFICATIONS) {
         scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsNotification(true) }
     }
+    val camera = rememberPermissionRequest(activity, Manifest.permission.CAMERA) {}
+    val network = rememberPermissionRequest(activity, Manifest.permission.ACCESS_LOCAL_NETWORK) {}
     val finish: () -> Unit = {
         scope.launch(Dispatchers.Main.immediate) {
+            app.settings.decline(grants.missing)
             app.settings.setSetupSeen(SETUP_VERSION)
             onDone()
         }
@@ -135,7 +171,7 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
     BackHandler(onBack = finish)
     val smsOn = grants.sms && settings.smsCodes
     val notificationsOn = grants.notifications && settings.smsNotification
-    val everything = grants.autofill && (!grants.smsCodes || smsOn && notificationsOn)
+    val everything = grants.service && (!grants.networkAsked || grants.network) && (!grants.smsCodes || smsOn && notificationsOn)
 
     Column(
         Modifier
@@ -159,12 +195,48 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
         Spacer(Modifier.height(4.dp))
         SetupItem(
             icon = Icons.Rounded.Key,
-            title = stringResource(R.string.setup_autofill_title),
-            text = stringResource(R.string.setup_autofill_text),
-            done = grants.autofill,
+            title = stringResource(if (grants.unified) R.string.setup_service_title else R.string.setup_autofill_title),
+            text = stringResource(if (grants.unified) R.string.setup_service_text else R.string.setup_autofill_text),
+            hint = stringResource(R.string.service_hint).takeIf { grants.unified },
+            done = grants.service,
             action = stringResource(R.string.setup_choose),
-            onAction = grants::chooseAutofill,
+            onAction = grants::chooseService,
             tag = "setupAutofill",
+        )
+        if (grants.separatePasskeys) {
+            SetupItem(
+                icon = Icons.Rounded.LockPerson,
+                title = stringResource(R.string.setup_passkeys_title),
+                text = stringResource(R.string.setup_passkeys_text),
+                done = false,
+                action = stringResource(R.string.setup_choose),
+                onAction = grants::choosePasskeys,
+                tag = "setupPasskeys",
+            )
+        }
+        if (grants.networkAsked) {
+            SetupItem(
+                icon = Icons.Rounded.Wifi,
+                title = stringResource(R.string.setup_network_title),
+                text = stringResource(R.string.setup_network_text),
+                done = grants.network,
+                action = stringResource(R.string.setup_allow),
+                onAction = network::launch,
+                blocked = network.blocked && !grants.network,
+                onAppInfo = grants::appInfo,
+                tag = "setupNetwork",
+            )
+        }
+        SetupItem(
+            icon = Icons.Rounded.QrCodeScanner,
+            title = stringResource(R.string.setup_camera_title),
+            text = stringResource(R.string.setup_camera_text),
+            done = grants.camera,
+            action = stringResource(R.string.setup_allow),
+            onAction = camera::launch,
+            blocked = camera.blocked && !grants.camera,
+            onAppInfo = grants::appInfo,
+            tag = "setupCamera",
         )
         if (grants.smsCodes) {
             SetupItem(
@@ -208,6 +280,7 @@ private fun SetupItem(
     action: String,
     onAction: () -> Unit,
     tag: String,
+    hint: String? = null,
     blocked: Boolean = false,
     onAppInfo: () -> Unit = {},
 ) {
@@ -225,6 +298,10 @@ private fun SetupItem(
                     Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.text)
                     Spacer(Modifier.height(2.dp))
                     Text(text, style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                    if (hint != null && !done) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(hint, style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                    }
                     if (blocked) {
                         Spacer(Modifier.height(8.dp))
                         Text(stringResource(R.string.setup_blocked_help), style = MaterialTheme.typography.bodyMedium, color = Palette.warning)

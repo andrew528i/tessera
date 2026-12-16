@@ -23,13 +23,23 @@
     <string name="settings_background_sync">Synchronisation en arrière-plan</string>
     <string name="settings_background_sync_subtitle">Télécharge les modifications chiffrées à la maison, même quand Tessera est verrouillé</string>
 
-    <string name="settings_autofill_section">Saisie automatique</string>
     <string name="settings_autofill_on">Tessera remplit les mots de passe</string>
     <string name="settings_autofill_off">Utiliser Tessera pour la saisie automatique</string>
     <string name="settings_autofill_on_subtitle">Dans les applis et le navigateur. Dans Vanadium, activez aussi Paramètres → Services de saisie automatique → Saisie automatique via un autre service.</string>
     <string name="settings_autofill_off_subtitle">Appuyez pour choisir Tessera comme service de saisie automatique</string>
-    <string name="settings_setup">Autorisations et configuration</string>
-    <string name="settings_setup_subtitle">Tout ce que Tessera peut utiliser sur ce téléphone, au même endroit</string>
+    <string name="settings_permissions_section">Autorisations</string>
+    <string name="permissions_all_allowed">Tout est autorisé</string>
+    <plurals name="permissions_missing">
+        <item quantity="one">%1$d non autorisée</item>
+        <item quantity="many">%1$d non autorisées</item>
+        <item quantity="other">%1$d non autorisées</item>
+    </plurals>
+    <string name="permission_allowed">Autorisé. Touchez pour le modifier dans les paramètres Android</string>
+    <string name="permission_not_allowed">Non autorisé. Touchez pour l\'autoriser</string>
+    <string name="settings_service_on">Tessera remplit les mots de passe et les clés d\'accès</string>
+    <string name="settings_service_off">Utiliser Tessera pour les mots de passe et les clés d\'accès</string>
+    <string name="settings_passkeys_off">Utiliser Tessera pour les clés d\'accès</string>
+    <string name="settings_passkeys_unknown_subtitle">Touchez pour vérifier que Tessera est activé pour les mots de passe et les clés d\'accès</string>
 
     <string name="settings_sms_section">Codes reçus par SMS</string>
     <string name="settings_sms_codes">Suggérer les codes reçus par SMS</string>

@@ -8,6 +8,6 @@ object Permissions {
     fun missing(context: Context, vararg names: String): List<String> =
         names.filter { known(context, it) && ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
 
-    private fun known(context: Context, name: String): Boolean =
+    fun known(context: Context, name: String): Boolean =
         runCatching { context.packageManager.getPermissionInfo(name, 0) }.isSuccess
 }

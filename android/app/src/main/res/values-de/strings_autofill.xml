@@ -11,6 +11,8 @@
     <string name="autofill_no_logins_match">Keine passenden Logins</string>
     <string name="autofill_no_logins_in_group">Keine Logins in dieser Gruppe</string>
     <string name="autofill_pick_another">Anderen Login wählen</string>
+    <string name="autofill_passkeys_off">Passkeys in Tessera einschalten</string>
+    <string name="autofill_passkeys_site">Diese Website unterstützt die Anmeldung mit Passkeys</string>
     <string name="autofill_hold_hint">Halten Sie einen Login gedrückt, um nur eines seiner Felder einzufügen</string>
     <string name="autofill_which_field">Was gehört in dieses Feld?</string>
     <string name="autofill_code_copied">Einmalcode kopiert</string>

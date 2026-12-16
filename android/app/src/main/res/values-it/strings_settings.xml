@@ -23,13 +23,23 @@
     <string name="settings_background_sync">Sincronizzazione in background</string>
     <string name="settings_background_sync_subtitle">Scarica le modifiche cifrate a casa, anche quando Tessera è bloccato</string>
 
-    <string name="settings_autofill_section">Compilazione automatica</string>
     <string name="settings_autofill_on">Tessera compila le password</string>
     <string name="settings_autofill_off">Usa Tessera per la compilazione automatica</string>
     <string name="settings_autofill_on_subtitle">Nelle app e nel browser. In Vanadium attiva anche Impostazioni → Servizi di compilazione automatica → Compilazione automatica con un altro servizio.</string>
     <string name="settings_autofill_off_subtitle">Tocca per scegliere Tessera come servizio di compilazione automatica</string>
-    <string name="settings_setup">Autorizzazioni e configurazione</string>
-    <string name="settings_setup_subtitle">Tutto ciò che Tessera può usare su questo telefono, in un unico posto</string>
+    <string name="settings_permissions_section">Autorizzazioni</string>
+    <string name="permissions_all_allowed">Tutto consentito</string>
+    <plurals name="permissions_missing">
+        <item quantity="one">%1$d non consentita</item>
+        <item quantity="many">%1$d non consentite</item>
+        <item quantity="other">%1$d non consentite</item>
+    </plurals>
+    <string name="permission_allowed">Consentito. Tocca per cambiarlo nelle impostazioni di Android</string>
+    <string name="permission_not_allowed">Non consentito. Tocca per consentirlo</string>
+    <string name="settings_service_on">Tessera compila password e passkey</string>
+    <string name="settings_service_off">Usa Tessera per password e passkey</string>
+    <string name="settings_passkeys_off">Usa Tessera per le passkey</string>
+    <string name="settings_passkeys_unknown_subtitle">Tocca per verificare che Tessera sia attiva per password e passkey</string>
 
     <string name="settings_sms_section">Codici dagli SMS</string>
     <string name="settings_sms_codes">Suggerisci codici dagli SMS</string>

@@ -11,6 +11,8 @@
     <string name="autofill_no_logins_match">Подходящих логинов нет</string>
     <string name="autofill_no_logins_in_group">В этой группе нет логинов</string>
     <string name="autofill_pick_another">Выбрать другой логин</string>
+    <string name="autofill_passkeys_off">Включить ключи доступа в Tessera</string>
+    <string name="autofill_passkeys_site">Этот сайт поддерживает вход по ключу доступа</string>
     <string name="autofill_hold_hint">Удерживайте логин, чтобы вставить только одно его поле</string>
     <string name="autofill_which_field">Что вставить в это поле?</string>
     <string name="autofill_code_copied">Одноразовый код скопирован</string>

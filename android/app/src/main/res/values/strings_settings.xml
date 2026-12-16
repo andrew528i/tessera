@@ -22,13 +22,22 @@
     <string name="settings_background_sync">Background sync</string>
     <string name="settings_background_sync_subtitle">Downloads encrypted changes at home, even while Tessera is locked</string>
 
-    <string name="settings_autofill_section">Autofill</string>
     <string name="settings_autofill_on">Tessera fills passwords</string>
     <string name="settings_autofill_off">Use Tessera for autofill</string>
     <string name="settings_autofill_on_subtitle">In apps and in the browser. In Vanadium also turn on Settings → Autofill services → Autofill using another service.</string>
     <string name="settings_autofill_off_subtitle">Tap to choose Tessera as the autofill service</string>
-    <string name="settings_setup">Permissions and setup</string>
-    <string name="settings_setup_subtitle">Everything Tessera may use on this phone, in one place</string>
+    <string name="settings_permissions_section">Permissions</string>
+    <string name="permissions_all_allowed">All allowed</string>
+    <plurals name="permissions_missing">
+        <item quantity="one">%1$d not allowed</item>
+        <item quantity="other">%1$d not allowed</item>
+    </plurals>
+    <string name="permission_allowed">Allowed. Tap to change it in Android settings</string>
+    <string name="permission_not_allowed">Not allowed. Tap to allow</string>
+    <string name="settings_service_on">Tessera fills passwords and passkeys</string>
+    <string name="settings_service_off">Use Tessera for passwords and passkeys</string>
+    <string name="settings_passkeys_off">Use Tessera for passkeys</string>
+    <string name="settings_passkeys_unknown_subtitle">Tap to check that Tessera is on for passwords and passkeys</string>
 
     <string name="settings_sms_section">Codes from SMS</string>
     <string name="settings_sms_codes">Suggest codes from SMS</string>

@@ -21,13 +21,21 @@
     <string name="settings_background_sync">バックグラウンド同期</string>
     <string name="settings_background_sync_subtitle">Tessera がロック中でも、自宅で暗号化された変更をダウンロードします</string>
 
-    <string name="settings_autofill_section">自動入力</string>
     <string name="settings_autofill_on">Tessera がパスワードを入力します</string>
     <string name="settings_autofill_off">Tessera で自動入力</string>
     <string name="settings_autofill_on_subtitle">アプリとブラウザで使えます。Vanadium では [設定] → [自動入力サービス] → [別のサービスを使用して自動入力] もオンにしてください。</string>
     <string name="settings_autofill_off_subtitle">タップして Tessera を自動入力サービスに選択</string>
-    <string name="settings_setup">権限と設定</string>
-    <string name="settings_setup_subtitle">このスマートフォンで Tessera が使えるものをまとめて管理</string>
+    <string name="settings_permissions_section">権限</string>
+    <string name="permissions_all_allowed">すべて許可済み</string>
+    <plurals name="permissions_missing">
+        <item quantity="other">未許可: %1$d 件</item>
+    </plurals>
+    <string name="permission_allowed">許可済み。タップすると Android の設定で変更できます</string>
+    <string name="permission_not_allowed">未許可。タップして許可する</string>
+    <string name="settings_service_on">Tessera がパスワードとパスキーを入力中</string>
+    <string name="settings_service_off">パスワードとパスキーに Tessera を使う</string>
+    <string name="settings_passkeys_off">パスキーに Tessera を使う</string>
+    <string name="settings_passkeys_unknown_subtitle">タップして、パスワードとパスキーに Tessera がオンになっているか確認する</string>
 
     <string name="settings_sms_section">SMS のコード</string>
     <string name="settings_sms_codes">SMS のコードを候補に表示</string>

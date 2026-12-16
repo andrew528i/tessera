@@ -100,6 +100,7 @@ import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.data.NoPeers
+import dev.panzer.tessera.data.Prompts
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.SyncState
@@ -116,7 +117,9 @@ import dev.panzer.tessera.ui.components.HoldChoice
 import dev.panzer.tessera.ui.components.HoldMenu
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Mark
+import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
+import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TagChip
 import dev.panzer.tessera.ui.components.UNGROUPED
 import dev.panzer.tessera.ui.components.Ungated
@@ -143,7 +146,7 @@ import uniffi.tessera.shownValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onSettings: () -> Unit, onMessage: (String) -> Unit) {
+fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onSettings: () -> Unit, onPermissions: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
     val app = TesseraApplication.of(context)
     val vault = app.vault
@@ -203,6 +206,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                         layout(placeable.width, placeable.height + shift) { placeable.place(0, shift) }
                     },
             ) {
+                TurnOnReminder(onPermissions)
                 SearchField(query, onFocus = { searching = it }) { query = it }
                 TagFilter(searching || query.isNotEmpty() || tag != null, tags, entries, tag) { tagName = it?.name }
                 GroupPills(tabs, entries, groups, filterKey, Modifier.padding(bottom = 10.dp), actions)
@@ -495,6 +499,69 @@ private fun EntryRow(entry: Entry, showGroup: Boolean, onMessage: (String) -> Un
             if (showGroup) entry.groupName?.let { Badge(it) }
         }
     }
+}
+
+@Composable
+private fun TurnOnReminder(onPermissions: () -> Unit) {
+    val context = LocalContext.current
+    val app = TesseraApplication.of(context)
+    val settings by app.settings.values.collectAsStateWithLifecycle(null)
+    val grants = rememberGrants(context)
+    val scope = rememberCoroutineScope()
+    val declined = settings?.declined ?: return
+    LaunchedEffect(grants, declined) {
+        val given = declined - grants.missing
+        if (given.isNotEmpty()) app.settings.forgetDeclined(given)
+    }
+    val asking = grants.missing - declined
+    if (asking.isEmpty()) return
+    val service = asking == setOf(Prompts.SERVICE)
+    val names = asking.map { stringResource(promptName(it, grants.unified)) }
+    Panel(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 6.dp).testTag("reminder")) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 4.dp)) {
+            Text(
+                stringResource(
+                    when {
+                        !service -> R.string.reminder_missing_title
+                        grants.unified -> R.string.reminder_both_title
+                        else -> R.string.reminder_autofill_title
+                    },
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                color = Palette.text,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                when {
+                    !service -> names.joinToString(", ")
+                    grants.unified -> stringResource(R.string.service_hint)
+                    else -> stringResource(R.string.reminder_text)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.muted,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                QuietButton(
+                    stringResource(R.string.reminder_later),
+                    onClick = { scope.launch(Dispatchers.Main.immediate) { app.settings.decline(asking) } },
+                    color = Palette.muted,
+                    tag = "reminderLater",
+                )
+                QuietButton(
+                    stringResource(if (service) R.string.reminder_turn_on else R.string.reminder_review),
+                    onClick = if (service) grants::chooseService else onPermissions,
+                    tag = "reminderTurnOn",
+                )
+            }
+        }
+    }
+}
+
+private fun promptName(prompt: String, unified: Boolean): Int = when (prompt) {
+    Prompts.SERVICE -> if (unified) R.string.setup_service_title else R.string.setup_autofill_title
+    Prompts.NETWORK -> R.string.setup_network_title
+    Prompts.SMS -> R.string.setup_sms_title
+    else -> R.string.setup_notifications_title
 }
 
 @Composable

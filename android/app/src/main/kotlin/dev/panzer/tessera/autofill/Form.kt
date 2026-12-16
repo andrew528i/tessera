@@ -23,6 +23,7 @@ data class Form(
     val network: String? = null,
     val focused: AutofillId? = null,
     val cards: List<CardField> = emptyList(),
+    val webauthn: Boolean = false,
 ) {
     val codeTargets: List<AutofillId> get() = codes.ifEmpty { if (usernames.isEmpty() && numeric) passwords else emptyList() }
 
@@ -48,6 +49,7 @@ data class Form(
             var wifi = false
             var ssid: AssistStructure.ViewNode? = null
             var heading: String? = null
+            var webauthn = false
             fun visit(node: AssistStructure.ViewNode, shown: Boolean) {
                 val visible = shown && node.visibility == View.VISIBLE
                 when (node.idEntry) {
@@ -63,6 +65,7 @@ data class Form(
                     if (node.autofillType == View.AUTOFILL_TYPE_LIST && (node.autofillId == focusedId || (focused == null && node.isFocused))) focused = node
                 }
                 if (visible && node.autofillId != null && node.autofillType == View.AUTOFILL_TYPE_TEXT) {
+                    if (node.autofillHints.orEmpty().any { it.trim().equals("webauthn", ignoreCase = true) } || "webauthn" in attributes(node)["autocomplete"].orEmpty().split(' ')) webauthn = true
                     fields += role(node) to node
                     if (node.autofillId == focusedId || (focused == null && node.isFocused)) focused = node
                 } else if (node.autofillId != null && node.autofillType == View.AUTOFILL_TYPE_TEXT && role(node) == Role.Username) {
@@ -133,6 +136,7 @@ data class Form(
                         options = node.autofillOptions?.map { it.toString() }.takeIf { node.autofillType == View.AUTOFILL_TYPE_LIST },
                     )
                 },
+                webauthn = webauthn,
             )
         }
 
@@ -146,7 +150,7 @@ data class Form(
         private const val MAX_BOXES = 8
         private val codeWords = Regex("""(?<![a-z])(otp|totp|2fa|mfa|sms|code)(?![a-z])|one.?time|verification|two.?factor|authenticator|код|смс|одноразов|двухфактор|аутентификат""")
         private val camelCase = Regex("""(\p{Ll})(\p{Lu})""")
-        private val otherCodes = Regex("""promo|coupon|voucher|gift|postal|zip|post.?code|country|area|referr|invite|cvc|cvv|csc|security.?code|card|cc-|промо|купон|индекс|подар|приглаш|карт""")
+        private val otherCodes = Regex("""passkey|promo|coupon|voucher|gift|postal|zip|post.?code|country|area|referr|invite|cvc|cvv|csc|security.?code|card|cc-|промо|купон|индекс|подар|приглаш|карт""")
         private val passwordWords = Regex("""passw|passcode|пароль|парол""")
         private val currentWords = Regex("""(?<![a-z])(current|old|existing)(?![a-z])|текущ|стар|прежн""")
         private val newPasswordWords = Regex("""(?<![a-z])(new|create|choose|register|sign up|signup|confirm|repeat|retype|again)(?![a-z])|нов|придума|созда|регистр|повтор|ещё раз|еще раз""")

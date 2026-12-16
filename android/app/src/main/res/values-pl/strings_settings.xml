@@ -24,13 +24,24 @@
     <string name="settings_background_sync">Synchronizacja w tle</string>
     <string name="settings_background_sync_subtitle">Pobiera zaszyfrowane zmiany w domu, nawet gdy Tessera jest zablokowana</string>
 
-    <string name="settings_autofill_section">Autouzupełnianie</string>
     <string name="settings_autofill_on">Tessera wypełnia hasła</string>
     <string name="settings_autofill_off">Używaj Tessery do autouzupełniania</string>
     <string name="settings_autofill_on_subtitle">W aplikacjach i w przeglądarce. W Vanadium włącz też Ustawienia → Usługi autouzupełniania → Autouzupełnianie przez inną usługę.</string>
     <string name="settings_autofill_off_subtitle">Stuknij, aby wybrać Tesserę jako usługę autouzupełniania</string>
-    <string name="settings_setup">Uprawnienia i konfiguracja</string>
-    <string name="settings_setup_subtitle">Wszystko, z czego Tessera może korzystać na tym telefonie, w jednym miejscu</string>
+    <string name="settings_permissions_section">Uprawnienia</string>
+    <string name="permissions_all_allowed">Wszystko dozwolone</string>
+    <plurals name="permissions_missing">
+        <item quantity="one">Niedozwolone: %1$d</item>
+        <item quantity="few">Niedozwolone: %1$d</item>
+        <item quantity="many">Niedozwolone: %1$d</item>
+        <item quantity="other">Niedozwolone: %1$d</item>
+    </plurals>
+    <string name="permission_allowed">Dozwolone. Stuknij, aby zmienić w ustawieniach Androida</string>
+    <string name="permission_not_allowed">Niedozwolone. Stuknij, aby zezwolić</string>
+    <string name="settings_service_on">Tessera wypełnia hasła i klucze dostępu</string>
+    <string name="settings_service_off">Używaj Tessera do haseł i kluczy dostępu</string>
+    <string name="settings_passkeys_off">Używaj Tessera do kluczy dostępu</string>
+    <string name="settings_passkeys_unknown_subtitle">Dotknij, aby sprawdzić, czy Tessera jest włączona dla haseł i kluczy dostępu</string>
 
     <string name="settings_sms_section">Kody z SMS-ów</string>
     <string name="settings_sms_codes">Podpowiadaj kody z SMS-ów</string>

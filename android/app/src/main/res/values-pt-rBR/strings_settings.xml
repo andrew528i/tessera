@@ -23,13 +23,23 @@
     <string name="settings_background_sync">Sincronização em segundo plano</string>
     <string name="settings_background_sync_subtitle">Baixa as alterações criptografadas em casa, mesmo com o Tessera bloqueado</string>
 
-    <string name="settings_autofill_section">Preenchimento automático</string>
     <string name="settings_autofill_on">O Tessera preenche as senhas</string>
     <string name="settings_autofill_off">Usar o Tessera no preenchimento automático</string>
     <string name="settings_autofill_on_subtitle">Em apps e no navegador. No Vanadium, ative também Configurações → Serviços de preenchimento automático → Preencher automaticamente usando outro serviço.</string>
     <string name="settings_autofill_off_subtitle">Toque para escolher o Tessera como serviço de preenchimento automático</string>
-    <string name="settings_setup">Permissões e configuração</string>
-    <string name="settings_setup_subtitle">Tudo o que o Tessera pode usar neste celular, em um só lugar</string>
+    <string name="settings_permissions_section">Permissões</string>
+    <string name="permissions_all_allowed">Tudo permitido</string>
+    <plurals name="permissions_missing">
+        <item quantity="one">%1$d não permitida</item>
+        <item quantity="many">%1$d não permitidas</item>
+        <item quantity="other">%1$d não permitidas</item>
+    </plurals>
+    <string name="permission_allowed">Permitido. Toque para mudar nas configurações do Android</string>
+    <string name="permission_not_allowed">Não permitido. Toque para permitir</string>
+    <string name="settings_service_on">O Tessera preenche senhas e chaves de acesso</string>
+    <string name="settings_service_off">Usar o Tessera para senhas e chaves de acesso</string>
+    <string name="settings_passkeys_off">Usar o Tessera para chaves de acesso</string>
+    <string name="settings_passkeys_unknown_subtitle">Toque para verificar se o Tessera está ativo para senhas e chaves de acesso</string>
 
     <string name="settings_sms_section">Códigos de SMS</string>
     <string name="settings_sms_codes">Sugerir códigos de SMS</string>

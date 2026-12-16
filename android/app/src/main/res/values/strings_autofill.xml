@@ -11,6 +11,8 @@
     <string name="autofill_no_logins_match">No logins match</string>
     <string name="autofill_no_logins_in_group">No logins in this group</string>
     <string name="autofill_pick_another">Pick another login</string>
+    <string name="autofill_passkeys_off">Turn on passkeys in Tessera</string>
+    <string name="autofill_passkeys_site">This site signs in with passkeys</string>
     <string name="autofill_hold_hint">Touch and hold a login to fill just one of its fields</string>
     <string name="autofill_which_field">What goes in this field?</string>
     <string name="autofill_code_copied">One-time code copied</string>

@@ -28,7 +28,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import dev.panzer.tessera.data.Prompts
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.generator
@@ -77,8 +80,10 @@ class VaultListTest {
         }
     }
 
+    private val service = ServiceOff()
+
     @get:Rule
-    val rules: RuleChain = RuleChain.outerRule(unlocked).around(LeavesNoEntries()).around(compose)
+    val rules: RuleChain = RuleChain.outerRule(service).around(unlocked).around(LeavesNoEntries()).around(compose)
 
     private fun SemanticsNodeInteractionsProvider.exists(tag: String) =
         onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -164,6 +169,38 @@ class VaultListTest {
         compose.onNodeWithTag("weak:Health two").performScrollTo().performClick()
         waitFor("title")
         assertEquals("Health two", text("title"))
+    }
+
+    @Test
+    fun missingPermissionsAreAskedForOnceAndAgainOnlyAfterBeingTakenBack() {
+        val device = UiDevice.getInstance(instrumentation)
+        val prompts = listOf(Prompts.SERVICE, Prompts.NETWORK, Prompts.SMS, Prompts.NOTIFICATIONS)
+        listOf("RECEIVE_SMS", "POST_NOTIFICATIONS", "ACCESS_LOCAL_NETWORK").forEach { device.executeShellCommand("pm grant ${app.packageName} android.permission.$it") }
+        try {
+            runBlocking { app.settings.forgetDeclined(prompts) }
+            waitFor("reminder")
+            compose.onNodeWithTag("reminderLater").performClick()
+            waitGone("reminder")
+            assertTrue("a polite no is remembered", Prompts.SERVICE in runBlocking { app.settings.values.first().declined })
+
+            runBlocking { app.settings.forgetDeclined(prompts) }
+            waitFor("reminder")
+            compose.onNodeWithTag("reminderTurnOn").performClick()
+            assertTrue("the system screen opens", device.wait(Until.hasObject(By.pkg("com.android.settings")), 10_000))
+            service.turnOn()
+            runBlocking { app.settings.decline(listOf(Prompts.SERVICE)) }
+            device.pressBack()
+            waitGone("reminder")
+            compose.waitUntil(5_000) { Prompts.SERVICE !in runBlocking { app.settings.values.first().declined } }
+
+            compose.onNodeWithTag("settings").performClick()
+            waitFor("permissions")
+            compose.onNodeWithTag("permissions").performScrollTo().performClick()
+            waitFor("autofill")
+            waitFor("permission:camera")
+        } finally {
+            runBlocking { app.settings.forgetDeclined(prompts) }
+        }
     }
 
     @Test

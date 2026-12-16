@@ -11,6 +11,8 @@
     <string name="autofill_no_logins_match">Ningún inicio de sesión coincide</string>
     <string name="autofill_no_logins_in_group">No hay inicios de sesión en este grupo</string>
     <string name="autofill_pick_another">Elegir otro inicio de sesión</string>
+    <string name="autofill_passkeys_off">Activar llaves de acceso en Tessera</string>
+    <string name="autofill_passkeys_site">Este sitio permite iniciar sesión con llaves de acceso</string>
     <string name="autofill_hold_hint">Mantén pulsado un inicio de sesión para rellenar solo uno de sus campos</string>
     <string name="autofill_which_field">¿Qué va en este campo?</string>
     <string name="autofill_code_copied">Código de un solo uso copiado</string>

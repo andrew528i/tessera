@@ -24,13 +24,24 @@
     <string name="settings_background_sync">Фоновая синхронизация</string>
     <string name="settings_background_sync_subtitle">Загружает зашифрованные изменения дома, даже когда Tessera заблокирована</string>
 
-    <string name="settings_autofill_section">Автозаполнение</string>
     <string name="settings_autofill_on">Tessera заполняет пароли</string>
     <string name="settings_autofill_off">Использовать Tessera для автозаполнения</string>
     <string name="settings_autofill_on_subtitle">В приложениях и браузере. В Vanadium также включите Настройки → Сервисы автозаполнения → Автозаполнение с помощью другого сервиса.</string>
     <string name="settings_autofill_off_subtitle">Нажмите, чтобы выбрать Tessera сервисом автозаполнения</string>
-    <string name="settings_setup">Разрешения и настройка</string>
-    <string name="settings_setup_subtitle">Всё, что Tessera может использовать на этом телефоне, в одном месте</string>
+    <string name="settings_permissions_section">Разрешения</string>
+    <string name="permissions_all_allowed">Всё разрешено</string>
+    <plurals name="permissions_missing">
+        <item quantity="one">Не разрешено: %1$d</item>
+        <item quantity="few">Не разрешено: %1$d</item>
+        <item quantity="many">Не разрешено: %1$d</item>
+        <item quantity="other">Не разрешено: %1$d</item>
+    </plurals>
+    <string name="permission_allowed">Разрешено. Нажмите, чтобы изменить в настройках Android</string>
+    <string name="permission_not_allowed">Не разрешено. Нажмите, чтобы разрешить</string>
+    <string name="settings_service_on">Tessera заполняет пароли и ключи доступа</string>
+    <string name="settings_service_off">Использовать Tessera для паролей и ключей доступа</string>
+    <string name="settings_passkeys_off">Использовать Tessera для ключей доступа</string>
+    <string name="settings_passkeys_unknown_subtitle">Нажмите, чтобы проверить, что Tessera включена для паролей и ключей доступа</string>
 
     <string name="settings_sms_section">Коды из SMS</string>
     <string name="settings_sms_codes">Предлагать коды из SMS</string>

@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -63,6 +64,7 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Permissions
+import dev.panzer.tessera.data.Prompts
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.describe
@@ -78,6 +80,7 @@ import dev.panzer.tessera.ui.screens.GroupsScreen
 import dev.panzer.tessera.ui.screens.HealthScreen
 import dev.panzer.tessera.ui.screens.HistoryScreen
 import dev.panzer.tessera.ui.screens.ItemScreen
+import dev.panzer.tessera.ui.screens.PermissionsScreen
 import dev.panzer.tessera.ui.screens.RecoveryDialog
 import dev.panzer.tessera.ui.screens.SettingsScreen
 import dev.panzer.tessera.ui.screens.SetupScreen
@@ -97,7 +100,9 @@ class MainActivity : FragmentActivity() {
     private var pairingLink by mutableStateOf<String?>(null)
     private var opening by mutableStateOf<String?>(null)
     private val veil = Veil()
-    private val askNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val askNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) lifecycleScope.launch { TesseraApplication.of(this@MainActivity).settings.decline(setOf(Prompts.NETWORK)) }
+    }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean = Touches.dispatch(event) { super.dispatchTouchEvent(it) }
 
@@ -111,10 +116,12 @@ class MainActivity : FragmentActivity() {
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         pairingLink = link(intent)
         opening = route(intent)
-        if (Permissions.missing(this, Manifest.permission.ACCESS_LOCAL_NETWORK).isNotEmpty()) {
-            askNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-        }
         val app = TesseraApplication.of(this)
+        lifecycleScope.launch {
+            if (Permissions.missing(this@MainActivity, Manifest.permission.ACCESS_LOCAL_NETWORK).isNotEmpty() && Prompts.NETWORK !in app.settings.values.first().declined) {
+                askNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+            }
+        }
         setContent {
             val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
             LaunchedEffect(settings.secureScreen) {
@@ -260,6 +267,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onOpen = { navigation.navigate("item/$it") },
                         onCreate = { kind, group -> navigation.navigate("new/${kind.name}" + (group?.let { "?group=${Uri.encode(it)}" } ?: "")) },
                         onSettings = { navigation.navigate("settings") },
+                        onPermissions = { navigation.navigate("permissions") },
                         onMessage = message,
                     )
                 }
@@ -338,11 +346,11 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onBack = { navigation.popBackStack() },
                         onGroups = { navigation.navigate("groups") },
                         onTrash = { navigation.navigate("trash") },
-                        onSetup = { navigation.navigate("setup") },
                         onGenerated = { navigation.navigate("generated") },
                         onGenerator = { navigation.navigate("generator") },
                         onHealth = { navigation.navigate("health") },
                         onDevices = { navigation.navigate("devices") },
+                        onPermissions = { navigation.navigate("permissions") },
                         onMessage = message,
                     )
                 }
@@ -364,6 +372,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                 }
             }
             composable("generator") { Screen { GeneratorScreen(onBack = { navigation.popBackStack() }) } }
+            composable("permissions") { Screen { PermissionsScreen(activity, onBack = { navigation.popBackStack() }) } }
             composable("health") {
                 Screen { HealthScreen(onBack = { navigation.popBackStack() }, onOpen = { navigation.navigate("item/$it") }, onMessage = message) }
             }

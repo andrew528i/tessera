@@ -56,6 +56,9 @@ public class WebFormActivity extends Activity {
                 body = "<form id=f onsubmit=\"this.innerHTML='<p>Signed in</p>';report();return false\"><input name=email type=email autocomplete=username placeholder=Email>"
                     + "<button type=button onclick=\"document.getElementById('f').querySelector('input').style.display='none';this.outerHTML='<input name=password type=password autocomplete=current-password placeholder=Password><button>Sign in</button>';report()\">Next</button></form>";
                 break;
+            case "passkey":
+                body = "<form onsubmit='return false'><input name=email type=email autocomplete='username webauthn' placeholder=Email><button>Next</button></form>";
+                break;
             case "otp":
                 body = "<form onsubmit='return false'><input name=code inputmode=numeric autocomplete=one-time-code maxlength=6 placeholder='Code from SMS'><button>Confirm</button></form>";
                 break;

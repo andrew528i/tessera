@@ -2,6 +2,7 @@ package dev.panzer.tessera
 
 import android.content.ClipboardManager
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -37,14 +38,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
 
 @RunWith(AndroidJUnit4::class)
 class VaultFlowTest {
+    private val service = ServiceOff()
+
+    private val compose = createAndroidComposeRule<MainActivity>()
+
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val rules: RuleChain = RuleChain.outerRule(service).around(compose)
 
     private val arguments = InstrumentationRegistry.getArguments()
 
@@ -96,6 +102,15 @@ class VaultFlowTest {
             compose.onNodeWithTag("setupSms").assertIsDisplayed()
         } else {
             compose.onNodeWithTag("setupSms").assertDoesNotExist()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            compose.onNodeWithTag("setupAutofillAction").performScrollTo().performClick()
+            assertTrue("the system screen for passwords and passkeys opens", device.wait(Until.hasObject(By.pkg("com.android.settings")), 10_000))
+            service.turnOn()
+            device.pressBack()
+            waitFor("setupAutofill")
+            compose.waitUntil(10_000) { !compose.exists("setupAutofillAction") }
         }
         compose.onNodeWithTag("setupDone").performScrollTo().performClick()
         waitFor("entries")

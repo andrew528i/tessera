@@ -137,6 +137,34 @@ impl CardNetwork {
         Some(network)
     }
 
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Visa => "VISA",
+            Self::Mastercard => "Mastercard",
+            Self::Amex => "AMEX",
+            Self::Mir => "МИР",
+            Self::UnionPay => "UnionPay",
+            Self::Jcb => "JCB",
+            Self::Discover => "DISCOVER",
+            Self::Diners => "Diners Club",
+            Self::Maestro => "Maestro",
+        }
+    }
+
+    pub fn colors(self) -> [u32; 2] {
+        match self {
+            Self::Visa => [0x1A2A6C, 0x2F55C4],
+            Self::Mastercard => [0x2A1A12, 0xB4501E],
+            Self::Amex => [0x0E4F5E, 0x2B8DA3],
+            Self::Mir => [0x0E4A30, 0x2E8B57],
+            Self::UnionPay => [0x4F0E19, 0xB02A37],
+            Self::Jcb => [0x0B3A2C, 0x1F7A5C],
+            Self::Discover => [0x3F230A, 0xCF7A28],
+            Self::Diners => [0x1B232C, 0x52606D],
+            Self::Maestro => [0x1C2850, 0x7B2752],
+        }
+    }
+
     fn groups(self, length: usize) -> &'static [usize] {
         match (self, length) {
             (Self::Amex, ..=15) => &[4, 6, 5],
@@ -163,6 +191,72 @@ fn grouped(text: &str, network: Option<CardNetwork>) -> String {
         start = end;
     }
     parts.join(" ")
+}
+
+pub fn card_colors(network: Option<CardNetwork>, icon: Option<&[u8]>, tile: u32) -> [u32; 2] {
+    if let Some((hue, saturation)) = icon.and_then(dominant) {
+        return muted(hue, saturation);
+    }
+    if let Some(network) = network {
+        return network.colors();
+    }
+    let (hue, saturation, _) = hsv(tile);
+    muted(hue, saturation)
+}
+
+fn dominant(rgba: &[u8]) -> Option<(f32, f32)> {
+    let (mut x, mut y, mut weight, mut saturation) = (0f32, 0f32, 0f32, 0f32);
+    for pixel in rgba.chunks_exact(4) {
+        if pixel[3] < 200 {
+            continue;
+        }
+        let (hue, pure, value) = hsv(u32::from(pixel[0]) << 16 | u32::from(pixel[1]) << 8 | u32::from(pixel[2]));
+        if pure < 0.2 || value < 0.15 {
+            continue;
+        }
+        let strength = pure * value;
+        x += hue.to_radians().cos() * strength;
+        y += hue.to_radians().sin() * strength;
+        saturation += pure * strength;
+        weight += strength;
+    }
+    (weight > 0.0).then(|| ((y.atan2(x).to_degrees() + 360.0) % 360.0, saturation / weight))
+}
+
+fn muted(hue: f32, saturation: f32) -> [u32; 2] {
+    let saturation = saturation.min(0.55);
+    [rgb(hue, saturation, 0.26), rgb(hue, saturation * 0.85, 0.44)]
+}
+
+fn hsv(color: u32) -> (f32, f32, f32) {
+    let [red, green, blue] = [(color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF].map(|channel| channel as f32 / 255.0);
+    let high = red.max(green).max(blue);
+    let spread = high - red.min(green).min(blue);
+    let hue = if spread == 0.0 {
+        0.0
+    } else if high == red {
+        60.0 * ((green - blue) / spread).rem_euclid(6.0)
+    } else if high == green {
+        60.0 * ((blue - red) / spread + 2.0)
+    } else {
+        60.0 * ((red - green) / spread + 4.0)
+    };
+    (hue, if high == 0.0 { 0.0 } else { spread / high }, high)
+}
+
+fn rgb(hue: f32, saturation: f32, value: f32) -> u32 {
+    let chroma = value * saturation;
+    let side = chroma * (1.0 - ((hue / 60.0).rem_euclid(2.0) - 1.0).abs());
+    let (red, green, blue) = match (hue / 60.0) as u32 % 6 {
+        0 => (chroma, side, 0.0),
+        1 => (side, chroma, 0.0),
+        2 => (0.0, chroma, side),
+        3 => (0.0, side, chroma),
+        4 => (side, 0.0, chroma),
+        _ => (chroma, 0.0, side),
+    };
+    let channel = |part: f32| ((part + value - chroma) * 255.0).round().clamp(0.0, 255.0) as u32;
+    channel(red) << 16 | channel(green) << 8 | channel(blue)
 }
 
 pub fn typed_value(name: &str, text: &str) -> Option<String> {
@@ -286,6 +380,23 @@ mod tests {
         assert_eq!(typed_shown(field::CARD_EXPIRY, "0429"), "04/29");
         assert_eq!(typed_value(field::CARD_CVV, "12a345"), Some("1234".into()));
         assert_eq!(typed_value(field::TITLE, "anything"), None, "other fields are typed freely");
+    }
+
+    #[test]
+    fn a_card_takes_a_calm_color_from_the_bank_icon_then_the_network_then_the_tile() {
+        let red_logo: Vec<u8> = (0..64).flat_map(|index| if index % 2 == 0 { [220, 30, 40, 255] } else { [255, 255, 255, 255] }).collect();
+        let [start, end] = card_colors(Some(CardNetwork::Visa), Some(&red_logo), 0x445566);
+        let (hue, saturation, value) = hsv(start);
+        assert!(!(10.0..=350.0).contains(&hue), "the red of the logo, got {hue}");
+        assert!(saturation <= 0.56 && (value - 0.26).abs() < 0.01, "calm and dark enough for white text");
+        assert!(hsv(end).2 > value, "the gradient brightens");
+        let blank = vec![255u8; 64 * 4];
+        assert_eq!(card_colors(Some(CardNetwork::Visa), Some(&blank), 0x445566), CardNetwork::Visa.colors(), "a white icon leaves the network colors");
+        assert_eq!(card_colors(Some(CardNetwork::Mir), None, 0x445566), CardNetwork::Mir.colors());
+        let [tile_start, _] = card_colors(None, None, 0x7A5C45);
+        assert!((hsv(tile_start).0 - hsv(0x7A5C45).0).abs() < 2.0, "the tile hue without a network");
+        assert_eq!(rgb(120.0, 1.0, 1.0), 0x00FF00);
+        assert_eq!(hsv(0xFF0000), (0.0, 1.0, 1.0));
     }
 
     #[test]

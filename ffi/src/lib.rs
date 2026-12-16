@@ -1101,6 +1101,20 @@ pub fn search_entries(entries: Vec<Entry>, query: String, labels: Vec<TagLabel>,
     search::rank(&candidates, &query, &labels, now).into_iter().map(|index| entries[index].clone()).collect()
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct CardFace {
+    pub label: String,
+    pub start: u32,
+    pub end: u32,
+}
+
+#[uniffi::export]
+pub fn card_face(number: String, icon: Option<Vec<u8>>, tile: u32) -> CardFace {
+    let network = CoreCardNetwork::of(&number);
+    let [start, end] = format::card_colors(network, icon.as_deref(), tile);
+    CardFace { label: network.map(CoreCardNetwork::label).unwrap_or_default().to_owned(), start, end }
+}
+
 #[uniffi::export]
 pub fn card_network(number: String) -> Option<CardNetwork> {
     CoreCardNetwork::of(&number).map(CardNetwork::from)

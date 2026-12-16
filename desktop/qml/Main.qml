@@ -7,6 +7,9 @@ Overlay {
     sshKeys: backend.sshKeys
     generatorLengths: JSON.parse(backend.generatorLengths)
     searchEntries: (candidates, query) => JSON.parse(backend.searchEntries(JSON.stringify(candidates), query))
+    typedValue: (name, text) => backend.typedValue(name, text)
+    typedShown: (name, value) => backend.typedShown(name, value)
+    cardFace: (number, url, tile) => JSON.parse(backend.cardFace(number, url, tile))
 
     onUnlockRequested: password => backend.unlock(password)
     onLockRequested: backend.lock()
@@ -21,6 +24,7 @@ Overlay {
     onEditorTotpCaptureRequested: backend.captureEditorTotp()
     onTotpImportRequested: (path, uri) => backend.importTotpIntoEntry(path, uri)
     onEntryDeleteRequested: path => backend.deleteEntry(path)
+    onPasskeyExportRequested: (path, password, file) => backend.exportPasskey(path, password, file)
     onGroupCreateRequested: path => backend.createGroup(path)
     onGroupRenameRequested: (oldPath, newPath) => backend.renameGroup(oldPath, newPath)
     onGroupDeleteRequested: path => backend.deleteGroup(path)

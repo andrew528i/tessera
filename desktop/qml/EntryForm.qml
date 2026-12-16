@@ -18,6 +18,10 @@ ColumnLayout {
     property bool totpOptions: false
     property string originalSnapshot: ""
     property var groups: []
+    property var typedValue: (name, text) => text
+    property var typedShown: (name, value) => value
+    property string passkey: ""
+    property bool dropPasskey: false
     property var groupOptions: []
     readonly property string rootGroupLabel: "General"
     readonly property var kinds: ["login", "note", "card"].concat(sshKeys ? ["ssh"] : [])
@@ -93,6 +97,7 @@ ColumnLayout {
     }
 
     component PlainField: TextField {
+        property string mask: ""
         Layout.fillWidth: true
         background: Item {}
         leftPadding: 0
@@ -108,6 +113,7 @@ ColumnLayout {
         enabled: !form.busy
         selectByMouse: true
         onTextChanged: form.edited()
+        onTextEdited: if (mask) form.applyMask(this)
         Keys.onReturnPressed: event => form.acceptField(event)
         Keys.onEnterPressed: event => form.acceptField(event)
         Keys.onTabPressed: event => {
@@ -125,6 +131,7 @@ ColumnLayout {
         id: secret
         property alias text: input.text
         property alias input: input
+        property alias mask: input.mask
         property bool shown: false
         property string name: ""
         Layout.fillWidth: true
@@ -221,22 +228,39 @@ ColumnLayout {
         urlField.text = values["urls"] || ""
         passwordField.text = values["password"] || ""
         holderField.text = values["card.holder"] || ""
-        numberField.text = values["card.number"] || ""
-        expiryField.text = values["card.expiry"] || ""
-        cvvField.text = values["card.cvv"] || ""
-        pinField.text = values["card.pin"] || ""
+        numberField.text = masked("card.number", values["card.number"])
+        expiryField.text = masked("card.expiry", values["card.expiry"])
+        cvvField.text = masked("card.cvv", values["card.cvv"])
+        pinField.text = masked("card.pin", values["card.pin"])
         publicKeyField.text = values["ssh.public"] || ""
         privateKeyField.text = values["ssh.private"] || ""
         passphraseField.text = values["ssh.passphrase"] || ""
         notesField.text = values["notes"] || ""
         totpField.text = values["totp"] || ""
+        passkey = values["passkey"] || ""
+        dropPasskey = false
         syncTotpOptions()
         markClean()
         edited()
     }
 
+    function masked(name, value) {
+        return typedShown(name, typedValue(name, value || ""))
+    }
+
+    function applyMask(field) {
+        const atEnd = field.cursorPosition === field.text.length
+        const position = field.cursorPosition
+        const shown = masked(field.mask, field.text)
+        if (shown === field.text) {
+            return
+        }
+        field.text = shown
+        field.cursorPosition = atEnd ? shown.length : Math.min(position, shown.length)
+    }
+
     function state() {
-        return JSON.stringify([kind, titleField.text, groupField.editText, values()])
+        return JSON.stringify([kind, titleField.text, groupField.editText, values(), dropPasskey])
     }
 
     function markClean() {
@@ -259,10 +283,10 @@ ColumnLayout {
             result["urls"] = urlField.text.trim()
         } else if (kind === "card") {
             result["card.holder"] = holderField.text
-            result["card.number"] = numberField.text
-            result["card.expiry"] = expiryField.text
-            result["card.cvv"] = cvvField.text
-            result["card.pin"] = pinField.text
+            result["card.number"] = typedValue("card.number", numberField.text)
+            result["card.expiry"] = typedValue("card.expiry", expiryField.text)
+            result["card.cvv"] = typedValue("card.cvv", cvvField.text)
+            result["card.pin"] = typedValue("card.pin", pinField.text)
             result["urls"] = urlField.text.trim()
         } else if (kind === "ssh") {
             result["ssh.public"] = publicKeyField.text.trim()
@@ -305,6 +329,8 @@ ColumnLayout {
         for (const field of [urlField, holderField, numberField, expiryField, cvvField, pinField, publicKeyField, privateKeyField, passphraseField, notesField]) {
             field.text = ""
         }
+        passkey = ""
+        dropPasskey = false
         numberField.shown = false
         cvvField.shown = false
         pinField.shown = false
@@ -392,7 +418,7 @@ ColumnLayout {
         if (busy || validationError || !titleField.text.trim()) {
             return
         }
-        saveRequested({
+        const request = {
             "originalPath": originalPath,
             "kind": kind,
             "group": normalizedGroup(),
@@ -402,7 +428,11 @@ ColumnLayout {
             "digits": digitsField.value,
             "algorithm": algorithmField.currentText,
             "snapshot": originalSnapshot
-        })
+        }
+        if (dropPasskey) {
+            request["removePasskey"] = true
+        }
+        saveRequested(request)
     }
 
     function generate() {
@@ -743,19 +773,64 @@ ColumnLayout {
                 }
                 FieldRow {
                     label: "Number"
-                    SecretField { id: numberField; name: "entryCardNumberField" }
+                    SecretField { id: numberField; name: "entryCardNumberField"; mask: "card.number" }
                 }
                 FieldRow {
                     label: "Expiry"
-                    PlainField { id: expiryField; objectName: "entryCardExpiryField"; placeholderText: "MM/YY" }
+                    PlainField { id: expiryField; objectName: "entryCardExpiryField"; placeholderText: "MM/YY"; mask: "card.expiry" }
                 }
                 FieldRow {
                     label: "CVV"
-                    SecretField { id: cvvField; name: "entryCardCvvField" }
+                    SecretField { id: cvvField; name: "entryCardCvvField"; mask: "card.cvv" }
                 }
                 FieldRow {
                     label: "PIN"
-                    SecretField { id: pinField; name: "entryCardPinField" }
+                    SecretField { id: pinField; name: "entryCardPinField"; mask: "card.pin" }
+                }
+            }
+
+            Card {
+                objectName: "entryPasskey"
+                visible: form.passkey.length > 0
+
+                FieldRow {
+                    label: "Passkey"
+                    first: true
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            Layout.fillWidth: true
+                            text: form.passkey
+                            elide: Text.ElideRight
+                            color: form.dropPasskey ? theme.faint : theme.windowText
+                            font.pixelSize: 12
+                            font.strikeout: form.dropPasskey
+                        }
+                        OverlayButton {
+                            objectName: "entryPasskeyRemove"
+                            variant: form.dropPasskey ? "quiet" : "danger"
+                            implicitHeight: 26
+                            fontSize: 11
+                            text: form.dropPasskey ? "Keep" : "Remove"
+                            enabled: !form.busy
+                            onClicked: {
+                                form.dropPasskey = !form.dropPasskey
+                                form.edited()
+                            }
+                        }
+                    }
+                }
+                Label {
+                    visible: form.dropPasskey
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 12
+                    Layout.rightMargin: 12
+                    Layout.bottomMargin: 8
+                    text: "Removed when you save. The site still lists this passkey until you remove it there too."
+                    wrapMode: Text.WordWrap
+                    color: theme.warning
+                    font.pixelSize: 11
                 }
             }
 

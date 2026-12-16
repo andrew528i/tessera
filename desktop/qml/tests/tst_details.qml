@@ -52,6 +52,70 @@ OverlayTestCase {
         verify(copyMetadata[copyMetadata.length - 1][0] > now())
     }
 
+    function test_a_card_copies_what_is_tapped_and_turns_over() {
+        const [, visa] = kindEntries()
+        root.setEntries(entries.concat([visa]), ["Personal", "Work"])
+        open("visa")
+        root.showDetails()
+        root.setDetails("/Visa", [
+            field("card.holder", "Card holder", "J Doe"),
+            withChanges(field("card.number", "Card number", "4111111111111111", true), { "shown": "4111 1111 1111 1111", "masked": "•••• •••• •••• 1111" }),
+            withChanges(field("card.expiry", "Expiry", "0429"), { "shown": "04/29", "masked": "••••••••••" }),
+            withChanges(field("card.cvv", "CVV", "123", true), { "shown": "123", "masked": "•••" }),
+            withChanges(field("card.pin", "PIN", "4321", true), { "shown": "4321", "masked": "••••" }),
+            field("notes", "Notes", "Travel card", false, true)
+        ], [], "", 0)
+        settle()
+        const card = child("detailsCard")
+        verify(card.visible)
+        compare(findChild(card, "cardValue:card.number").text, "•••• •••• •••• 1111")
+        compare(findChild(card, "cardValue:card.holder").text, "J DOE")
+        compare(findChild(card, "cardValue:card.expiry").text, "04/29")
+        compare(detailsText("notes"), "Travel card", "the other fields stay under the card")
+        compare(findItem("detailsField:card.number"), null, "card values are not listed twice")
+        mouseClick(findChild(card, "cardValue:card.number"))
+        compare(copiedValues[copiedValues.length - 1], ["4111111111111111", "Card number copied for 15 seconds."])
+        click(item("detailsCopyCvv"))
+        compare(copiedValues[copiedValues.length - 1], ["123", "CVV copied for 15 seconds."])
+        click(item("detailsCopyPin"))
+        compare(copiedValues[copiedValues.length - 1], ["4321", "PIN copied for 15 seconds."])
+        mouseClick(findChild(card, "cardReveal"))
+        compare(findChild(card, "cardValue:card.number").text, "4111 1111 1111 1111")
+        verify(!card.back)
+        click(item("detailsCardTurn"))
+        verify(card.back)
+        compare(findChild(card, "cardValue:card.cvv").text, "123", "the back shows what the front revealed")
+        click(item("detailsFieldsView"))
+        settle()
+        verify(!card.visible)
+        compare(detailsText("card.number"), "•••• •••• •••• 1111")
+    }
+
+    function test_a_passkey_folds_its_details_and_exports_with_the_master_password() {
+        root.showDetails()
+        root.setDetails("/Work/GitHub", githubFields().concat([
+            field("passkey", "Passkey", "github.com  ·  octocat"),
+            withChanges(field("passkey.name", "Username", "octocat"), { "passkeyDetail": true }),
+            withChanges(field("passkey.id", "Key ID", "AAEC"), { "passkeyDetail": true })
+        ]), [], "", 0)
+        settle()
+        compare(detailsText("passkey"), "github.com  ·  octocat")
+        compare(findItem("detailsField:passkey.id"), null, "the details stay folded")
+        verify(!item("detailsPasskeyExport").visible)
+        click(item("detailsPasskeyMore"))
+        settle()
+        compare(detailsText("passkey.id"), "AAEC")
+        click(item("detailsPasskeyExport"))
+        verify(item("passkeyExportPanel").visible)
+        verify(!item("passkeyExportConfirm").enabled, "no export without the master password")
+        item("passkeyExportPassword").text = "correct horse battery"
+        verify(item("passkeyExportConfirm").enabled)
+        child("entryDetails").finishPasskeyExport("file:///home/me/My%20Shop.passkey")
+        compare(passkeyExports, [["/Work/GitHub", "correct horse battery", "/home/me/My Shop.passkey"]])
+        verify(!item("passkeyExportPanel").visible)
+        compare(item("passkeyExportPassword").text, "", "the password is not kept")
+    }
+
     function test_details_show_any_fields_and_copy_the_main_secret() {
         const [note, card] = kindEntries()
         root.setEntries(entries.concat([note, withChanges(card, { "ending": "•••• •••• •••• 1111" })]), ["Personal", "Work"])
@@ -71,6 +135,9 @@ OverlayTestCase {
         root.setDetails("/Visa", fields, [], "", 0)
         settle()
         verify(child("detailsEditButton").enabled)
+        verify(child("detailsCard").visible, "a card opens as a card")
+        click(item("detailsFieldsView"))
+        settle()
         compare(detailsText("card.holder"), "J DOE")
         compare(detailsText("card.number"), "•••• •••• •••• 1111")
         compare(detailsText("card.expiry"), "04/29")

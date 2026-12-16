@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::fmt;
+use std::fs;
 use std::io::{BufReader, Write};
 use std::net::Shutdown;
+use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,7 +13,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tessera_api::{
-    Code, Created, Entry, ErrorCode, FieldInput, Generated, GeneratedView, GroupView, ItemView, Request, Response, Revealed, Secret, SmsCode, Style,
+    Code, Created, Entry, ErrorCode, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, ItemView, Request, Response, Revealed, Secret, SmsCode, Style,
 };
 use tessera_core::format::{masked_value, shown_value};
 use tessera_core::{Id, Kind, Tag};
@@ -26,6 +28,7 @@ const CUSTOM_PREFIX: &str = "custom.";
 const COMMON_FIELDS: [&str; 2] = ["notes", "totp"];
 pub const SECRET_FIELDS: [&str; 7] = ["password", "totp", "card.number", "card.cvv", "card.pin", "ssh.private", "ssh.passphrase"];
 const MULTILINE_FIELDS: [&str; 4] = ["notes", "urls", "ssh.public", "ssh.private"];
+const PASSKEY_FIELDS: [&str; 5] = ["passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
 const HIDDEN_FIELDS: [&str; 9] = ["title", "totp", "group", "trashed", "passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
 const CARD_FIELDS: [&str; 5] = ["card.holder", "card.number", "card.expiry", "card.cvv", "card.pin"];
 const DETAIL_ORDER: [&str; 12] = [
@@ -251,10 +254,13 @@ impl Client {
                 "multiline": MULTILINE_FIELDS.contains(&name.as_str()) || value.contains('\n'),
             }));
         }
-        if let Some(rp) = values.get("passkey.rp").filter(|rp| !rp.is_empty()) {
-            let name = values.get("passkey.name").filter(|name| !name.is_empty());
-            let line = name.map_or_else(|| rp.clone(), |name| format!("{rp}  ·  {name}"));
+        if let Some(line) = passkey_line(&values) {
             fields.push(json!({ "name": "passkey", "label": "Passkey", "value": line, "secret": false, "multiline": false }));
+            for (name, label) in [("passkey.name", "Username"), ("passkey.id", "Key ID")] {
+                if let Some(value) = values.get(name).filter(|value| !value.is_empty()) {
+                    fields.push(json!({ "name": name, "label": label, "value": value, "secret": false, "multiline": false, "passkeyDetail": true }));
+                }
+            }
         }
         let attachments = if features::FILES {
             item.attachments.iter().map(|attachment| json!({ "name": attachment.name, "size": size_text(attachment.size) })).collect()
@@ -273,8 +279,26 @@ impl Client {
         if !editable_kind(kind) {
             return Err(Failure::from("This entry cannot be edited here"));
         }
-        let editor = form_fields(kind).map(|name| (name.to_owned(), values.get(name).cloned().unwrap_or_default())).collect();
+        let mut editor: BTreeMap<String, String> = form_fields(kind).map(|name| (name.to_owned(), values.get(name).cloned().unwrap_or_default())).collect();
+        if let Some(line) = passkey_line(&values) {
+            editor.insert("passkey".into(), line);
+        }
         Ok(Editable { values: editor, snapshot: snapshot(&item, &values) })
+    }
+
+    pub fn export_passkey(&self, path: &str, password: &str, file: &str) -> Outcome<()> {
+        let exported: ExportedPasskey = {
+            let mut session = guard(&self.session);
+            self.call(&mut session, &Request::ExportPasskey { id: id(path)?, password: Zeroizing::new(password.to_owned()) }, REQUEST_TIMEOUT)?
+        };
+        let mut output = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(file)
+            .map_err(|error| Failure::from(format!("Cannot write {file}: {error}")))?;
+        output.write_all(exported.file.as_bytes()).map_err(|error| Failure::from(format!("Cannot write {file}: {error}")))
     }
 
     pub fn import_totp(&self, path: &str, value: &str) -> Outcome<String> {
@@ -341,6 +365,9 @@ impl Client {
             value: (!value.is_empty()).then(|| Zeroizing::new(value)),
             name,
         }));
+        if request.get("removePasskey").and_then(Value::as_bool) == Some(true) {
+            fields.extend(PASSKEY_FIELDS.map(|name| FieldInput { name: name.into(), value: None, protected: false }));
+        }
         let mut session = guard(&self.session);
         let group = self.group_id(&mut session, &group, true)?;
         if original.is_empty() {
@@ -592,6 +619,12 @@ fn snapshot(item: &ItemView, values: &BTreeMap<String, String>) -> String {
     json!({ "group": group, "fields": values }).to_string()
 }
 
+fn passkey_line(values: &BTreeMap<String, String>) -> Option<String> {
+    let rp = values.get("passkey.rp").filter(|rp| !rp.is_empty())?;
+    let name = values.get("passkey.name").filter(|name| !name.is_empty());
+    Some(name.map_or_else(|| rp.clone(), |name| format!("{rp}  ·  {name}")))
+}
+
 fn editable_kind(kind: Kind) -> bool {
     match kind {
         Kind::Login | Kind::Note | Kind::Card => true,
@@ -640,6 +673,7 @@ fn guard<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
     use std::thread;
     use std::time::Duration;
 
@@ -1031,7 +1065,7 @@ mod tests {
         let passkey = json!([
             { "name": "passkey.rp", "value": "shop.test" }, { "name": "passkey.id", "value": "AAEC" },
             { "name": "passkey.user", "value": "dXNlcg" }, { "name": "passkey.name", "value": "me@shop.test" },
-            { "name": "passkey.key", "value": "private-key-bytes", "protected": true },
+            { "name": "passkey.key", "value": "AQID", "protected": true },
         ]);
         vault.daemon.unlocked(&[json!({ "op": "update", "id": path, "fields": passkey })]);
         let fields = vault.client.details(&path).unwrap().0;
@@ -1040,13 +1074,39 @@ mod tests {
             .filter(|field| field["name"].as_str().unwrap().starts_with("passkey"))
             .map(|field| (field["name"].clone(), field["value"].clone()))
             .collect();
-        assert_eq!(passkeys, [(json!("passkey"), json!("shop.test  ·  me@shop.test"))]);
-        assert!(!Value::from(fields).to_string().contains("private-key-bytes"));
+        assert_eq!(
+            passkeys,
+            [
+                (json!("passkey"), json!("shop.test  ·  me@shop.test")),
+                (json!("passkey.name"), json!("me@shop.test")),
+                (json!("passkey.id"), json!("AAEC")),
+            ]
+        );
+        assert!(!Value::from(fields).to_string().contains("AQID"), "the private key never reaches the window");
         let editable = vault.client.editable(&path).unwrap();
         let mut values = serde_json::to_value(&editable.values).unwrap();
         values["password"] = json!("changed");
         vault.save("Shop", "login", "", &path, &editable.snapshot, values).unwrap();
         assert_eq!(vault.stored(&path)["passkey.rp"], "shop.test");
+        assert_eq!(vault.client.value(&path, "password").unwrap().as_str(), "changed");
+
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("Shop.passkey");
+        let file = file.to_str().unwrap();
+        assert!(vault.client.export_passkey(&path, "wrong horse", file).is_err(), "a wrong master password exports nothing");
+        assert!(!std::path::Path::new(file).exists());
+        vault.client.export_passkey(&path, MASTER, file).unwrap();
+        assert!(fs::read_to_string(file).unwrap().contains("\"relyingParty\": \"shop.test\""));
+        assert_eq!(fs::metadata(file).unwrap().permissions().mode() & 0o777, 0o600, "only the owner reads the file");
+
+        let editable = vault.client.editable(&path).unwrap();
+        assert_eq!(editable.values["passkey"], "shop.test  ·  me@shop.test");
+        let values = serde_json::to_value(&editable.values).unwrap();
+        vault
+            .client
+            .save_entry(&json!({ "originalPath": path, "kind": "login", "group": "", "title": "Shop", "values": values, "snapshot": editable.snapshot, "removePasskey": true }))
+            .unwrap();
+        assert!(vault.stored(&path).get("passkey.rp").is_none(), "the editor removes the passkey");
         assert_eq!(vault.client.value(&path, "password").unwrap().as_str(), "changed");
     }
 

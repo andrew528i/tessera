@@ -21,6 +21,7 @@ TestCase {
     property var savedSnapshots: []
     property var unlockPasswords: []
     property var deletedEntries: []
+    property var passkeyExports: []
     property var createdGroups: []
     property var renamedGroups: []
     property var deletedGroups: []
@@ -91,14 +92,14 @@ TestCase {
 
     function init() {
         for (const name of ["selectedValues", "copiedValues", "copyMetadata", "openedUrls", "detailRequests", "totpImports",
-                            "generatedValues", "savedEntries", "savedSnapshots", "unlockPasswords", "deletedEntries",
+                            "generatedValues", "savedEntries", "savedSnapshots", "unlockPasswords", "deletedEntries", "passkeyExports",
                             "createdGroups", "renamedGroups", "deletedGroups", "smsSelections", "generatedRequests",
                             "generatedUses", "generatedForgets", "closeRequests"]) {
             testCase[name] = []
         }
         const component = Qt.createComponent(Qt.resolvedUrl("../Overlay.qml"))
         verify(component.status === Component.Ready, component.errorString())
-        root = component.createObject(null, { "searchEntries": searchEntries })
+        root = component.createObject(null, { "searchEntries": searchEntries, "typedValue": (name, text) => text, "typedShown": (name, value) => value, "cardFace": (number, url, tile) => ({ "label": "VISA", "start": "#1a2a6c", "end": "#2f55c4" }) })
         verify(root !== null, "cannot create Overlay.qml")
         root.generatorLengths = {
             "words": { "from": 4, "to": 8, "initial": 4 },
@@ -110,6 +111,7 @@ TestCase {
         record(root.copyValueRequested, "copiedValues", (value, message) => [value, message])
         record(root.copyValueRequested, "copyMetadata", (value, message, validUntil, sensitive) => [validUntil, sensitive])
         record(root.urlOpenRequested, "openedUrls", url => url)
+        record(root.passkeyExportRequested, "passkeyExports", (path, password, file) => [path, password, file])
         record(root.detailsRequested, "detailRequests", (path, hasTotp, silent) => [path, hasTotp, silent])
         record(root.totpImportRequested, "totpImports", (path, uri) => [path, uri])
         record(root.generateRequested, "generatedValues", (...values) => values)

@@ -357,6 +357,52 @@ OverlayTestCase {
         compare(savedEntries[savedEntries.length - 1].values, { "notes": "ASUS\ncorrect horse", "totp": "" })
     }
 
+    function test_card_fields_are_shown_masked_and_saved_plain() {
+        const form = child("entryForm")
+        form.typedValue = (name, text) => text.replace(/\D/g, "")
+        form.typedShown = (name, value) => name === "card.expiry" && value.length > 2 ? value.slice(0, 2) + "/" + value.slice(2) : value.replace(/(\d{4})(?=\d)/g, "$1 ")
+        root.startAdd()
+        click(item("entryKindButton:card"))
+        settle()
+        child("entryTitleField").text = "Masked"
+        const number = child("entryCardNumberField")
+        number.forceActiveFocus()
+        for (const character of "41111") {
+            keyClick(character)
+        }
+        compare(number.text, "4111 1", "a space appears while typing")
+        compare(number.cursorPosition, number.text.length, "the cursor stays at the end")
+        const expiry = child("entryCardExpiryField")
+        expiry.forceActiveFocus()
+        for (const character of "0429") {
+            keyClick(character)
+        }
+        compare(expiry.text, "04/29")
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].values["card.number"], "41111")
+        compare(savedEntries[savedEntries.length - 1].values["card.expiry"], "0429")
+        root.discardEditor()
+    }
+
+    function test_a_passkey_is_removed_only_when_saved() {
+        root.startEdit(entries[0])
+        root.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "secret", "urls": "https://github.com", "passkey": "github.com  ·  octocat" }, "snapshot")
+        settle()
+        const form = child("entryForm")
+        verify(item("entryPasskey").visible)
+        verify(!form.changed())
+        click(item("entryPasskeyRemove"))
+        verify(form.dropPasskey)
+        verify(form.changed(), "a removed passkey is an edit")
+        click(item("entryPasskeyRemove"))
+        verify(!form.dropPasskey)
+        verify(!form.changed())
+        click(item("entryPasskeyRemove"))
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].removePasskey, true)
+        root.discardEditor()
+    }
+
     function test_editing_keeps_the_kind_and_loads_every_field() {
         const card = kindEntries()[1]
         root.setEntries(entries.concat([card]), ["Personal", "Work"])

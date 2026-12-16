@@ -14,6 +14,7 @@ QtObject {
     readonly property color highlightedText: "#ffffff"
     readonly property color selection: "#262c35"
     readonly property color danger: "#c94f5d"
+    readonly property color warning: "#f5b544"
     readonly property var tagOrder: ["note", "card", "ssh", "wifi", "app", "totp", "passkey", "files"]
     readonly property var tagLabels: ({ "note": "Note", "card": "Card", "ssh": "SSH key", "wifi": "Wi-Fi", "app": "App", "totp": "2FA", "passkey": "Passkey", "files": "Files" })
     readonly property var tagTints: ({ "note": "#f5b544", "card": "#f2876b", "ssh": "#9bb0c9", "wifi": "#3d8bfd", "app": "#4fc1c9", "totp": "#6fc28b", "passkey": "#b794f6", "files": "#8c919a" })

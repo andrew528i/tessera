@@ -22,6 +22,9 @@ ApplicationWindow {
     property string status: ""
     property bool statusError: false
     required property var searchEntries
+    required property var typedValue
+    required property var typedShown
+    required property var cardFace
     property var allEntries: []
     property var targetContext: ({})
     property var availableGroups: []
@@ -70,6 +73,7 @@ ApplicationWindow {
     signal editorTotpCaptureRequested()
     signal totpImportRequested(string path, string uri)
     signal entryDeleteRequested(string path)
+    signal passkeyExportRequested(string path, string password, string file)
     signal groupCreateRequested(string path)
     signal groupRenameRequested(string oldPath, string newPath)
     signal groupDeleteRequested(string path)
@@ -1187,6 +1191,8 @@ ApplicationWindow {
             EntryDetails {
                 id: entryDetails
                 objectName: "entryDetails"
+                cardFace: window.cardFace
+                onPasskeyExportRequested: (path, password, file) => window.passkeyExportRequested(path, password, file)
                 visible: window.view === "details" && !window.unlockVisible
                 Layout.fillWidth: true
                 maxFieldsHeight: Math.max(160, window.fixedHeight - 230)
@@ -1213,6 +1219,8 @@ ApplicationWindow {
             EntryForm {
                 id: entryForm
                 objectName: "entryForm"
+                typedValue: window.typedValue
+                typedShown: window.typedShown
                 visible: window.view === "editor" && !window.unlockVisible
                 busy: window.loading
                 sshKeys: window.sshKeys

@@ -1,5 +1,7 @@
+import QtCore
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Dialogs
 import QtQuick.Layouts
 
 ColumnLayout {
@@ -18,6 +20,22 @@ ColumnLayout {
     property bool ready: false
     property bool fieldsLoaded: false
     property int maxFieldsHeight: 360
+    property var cardFace: (number, url, tile) => ({ "label": "", "start": "#23262b", "end": "#454b55" })
+    property bool cardView: true
+    property bool passkeyOpen: false
+    property bool passkeyExporting: false
+    readonly property bool isCard: entry.kind === "card" && fieldsLoaded && !!field("card.number")
+    readonly property var cardFields: {
+        const result = {}
+        for (const item of fields) {
+            if (item.name.startsWith("card.")) {
+                result[item.name] = item
+            }
+        }
+        return result
+    }
+    readonly property var listedFields: fieldsLoaded
+        ? fields.filter(item => !(isCard && cardView && item.name.startsWith("card.")) && (passkeyOpen || !item.passkeyDetail)) : []
     readonly property color dangerColor: palette.danger
     readonly property var kindLabels: ({ "login": "Login", "note": "Note", "card": "Card", "ssh": "SSH key" })
     spacing: 8
@@ -29,8 +47,15 @@ ColumnLayout {
     signal deleteRequested(string path)
     signal copyRequested(string value, string message, double validUntil, bool sensitive)
     signal refreshRequested()
+    signal passkeyExportRequested(string path, string password, string file)
 
     onEntryChanged: {
+        cardView = true
+        passkeyOpen = false
+        passkeyExporting = false
+        passkeyPassword.text = ""
+        bankCard.back = false
+        bankCard.shown = false
         confirmDelete = false
         expiresAt = 0
         rolloverRequested = false
@@ -149,8 +174,75 @@ ColumnLayout {
         }
     }
 
+    RowLayout {
+        visible: details.isCard
+        spacing: 6
+
+        OverlayButton {
+            objectName: "detailsCardView"
+            variant: details.cardView ? "primary" : "quiet"
+            Layout.preferredHeight: 26
+            fontSize: 11
+            text: "Card"
+            onClicked: details.cardView = true
+        }
+        OverlayButton {
+            objectName: "detailsFieldsView"
+            variant: details.cardView ? "quiet" : "primary"
+            Layout.preferredHeight: 26
+            fontSize: 11
+            text: "Fields"
+            onClicked: details.cardView = false
+        }
+    }
+
+    BankCard {
+        id: bankCard
+        objectName: "detailsCard"
+        visible: details.isCard && details.cardView
+        Layout.fillWidth: true
+        Layout.maximumWidth: 360
+        Layout.preferredHeight: Math.round(width / 1.586)
+        title: details.entry.title || ""
+        fields: details.cardFields
+        face: details.isCard ? details.cardFace(details.field("card.number").value, details.entry.url || "", palette.tile(details.entry.title)) : ({ "label": "", "start": "#23262b", "end": "#454b55" })
+        onCopyRequested: field => details.copyField(field)
+    }
+
+    RowLayout {
+        visible: details.isCard && details.cardView
+        spacing: 6
+
+        OverlayButton {
+            objectName: "detailsCardTurn"
+            variant: "quiet"
+            Layout.preferredHeight: 26
+            fontSize: 11
+            text: bankCard.back ? "Front side" : "Back side"
+            onClicked: bankCard.back = !bankCard.back
+        }
+        OverlayButton {
+            objectName: "detailsCopyCvv"
+            visible: !!details.cardFields["card.cvv"]
+            variant: "quiet"
+            Layout.preferredHeight: 26
+            fontSize: 11
+            text: "Copy CVV"
+            onClicked: details.copyField(details.cardFields["card.cvv"])
+        }
+        OverlayButton {
+            objectName: "detailsCopyPin"
+            visible: !!details.cardFields["card.pin"]
+            variant: "quiet"
+            Layout.preferredHeight: 26
+            fontSize: 11
+            text: "Copy PIN"
+            onClicked: details.copyField(details.cardFields["card.pin"])
+        }
+    }
+
     Rectangle {
-        visible: !details.fieldsLoaded || details.fields.length > 0 || details.attachments.length > 0
+        visible: !details.fieldsLoaded || details.listedFields.length > 0 || details.attachments.length > 0
         Layout.fillWidth: true
         Layout.preferredHeight: visible ? Math.min(fieldsColumn.implicitHeight, details.maxFieldsHeight) : 0
         radius: 10
@@ -185,7 +277,7 @@ ColumnLayout {
                 }
 
                 Repeater {
-                    model: details.fieldsLoaded ? details.fields : []
+                    model: details.listedFields
 
                     Item {
                         id: row
@@ -261,7 +353,19 @@ ColumnLayout {
                                 ToolTip.text: "Open " + row.modelData.value
                             }
                             OverlayButton {
+                                objectName: "detailsPasskeyMore"
+                                visible: row.modelData.name === "passkey"
+                                variant: "quiet"
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.preferredWidth: 52
+                                Layout.preferredHeight: 28
+                                fontSize: 11
+                                text: details.passkeyOpen ? "Less" : "More"
+                                onClicked: details.passkeyOpen = !details.passkeyOpen
+                            }
+                            OverlayButton {
                                 objectName: "detailsCopyButton:" + row.modelData.name
+                                visible: row.modelData.name !== "passkey"
                                 variant: "quiet"
                                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
                                 Layout.preferredWidth: 32
@@ -273,6 +377,20 @@ ColumnLayout {
                                 ToolTip.text: "Copy " + row.modelData.label.toLowerCase()
                             }
                         }
+                    }
+                }
+
+                OverlayButton {
+                    objectName: "detailsPasskeyExport"
+                    visible: details.passkeyOpen && !!details.field("passkey")
+                    variant: "quiet"
+                    Layout.margins: 6
+                    Layout.preferredHeight: 28
+                    fontSize: 11
+                    text: "Export to a file…"
+                    onClicked: {
+                        details.passkeyExporting = true
+                        passkeyPassword.forceActiveFocus()
                     }
                 }
 
@@ -420,6 +538,68 @@ ColumnLayout {
                 onClicked: details.deleteRequested(details.entry.path)
             }
         }
+    }
+
+    ColumnLayout {
+        objectName: "passkeyExportPanel"
+        visible: details.passkeyExporting
+        Layout.fillWidth: true
+        spacing: 8
+
+        Label {
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            text: "The file holds the passkey itself. Anyone who gets it can sign in as you, so import it into the other password manager right away and then delete the file."
+            wrapMode: Text.WordWrap
+            color: palette.windowText
+            font.pixelSize: 11
+        }
+        TextField {
+            id: passkeyPassword
+            objectName: "passkeyExportPassword"
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            echoMode: TextInput.Password
+            placeholderText: "Master password"
+            onAccepted: if (text) passkeyFile.open()
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Item { Layout.fillWidth: true }
+            OverlayButton {
+                objectName: "passkeyExportCancel"
+                text: "Cancel"
+                onClicked: {
+                    passkeyPassword.text = ""
+                    details.passkeyExporting = false
+                }
+            }
+            OverlayButton {
+                objectName: "passkeyExportConfirm"
+                variant: "primary"
+                enabled: passkeyPassword.text.length > 0
+                text: "Export…"
+                onClicked: passkeyFile.open()
+            }
+        }
+    }
+
+    FileDialog {
+        id: passkeyFile
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "passkey"
+        nameFilters: ["Passkey files (*.passkey)"]
+        currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
+        selectedFile: currentFolder + "/" + (details.entry.title || "passkey").replace(/[^\p{L}\p{N} ._-]/gu, "_") + ".passkey"
+        onAccepted: details.finishPasskeyExport(selectedFile)
+    }
+
+    function finishPasskeyExport(file) {
+        passkeyExportRequested(entry.path, passkeyPassword.text, decodeURIComponent(file.toString().replace(/^file:\/\//, "")))
+        passkeyPassword.text = ""
+        passkeyExporting = false
     }
 
     RowLayout {

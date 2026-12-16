@@ -6,6 +6,8 @@ use std::sync::{Mutex, PoisonError};
 use image::RgbaImage;
 use tessera_icons::{Http, Icons};
 
+const SAMPLE: u32 = 24;
+
 const CORNER: f32 = 0.28;
 const AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 
@@ -47,6 +49,15 @@ impl WebsiteIcons {
                 None
             }
         }
+    }
+
+    pub fn pixels(&self, site: &str) -> Option<Vec<u8>> {
+        let tile = self.tile(site);
+        if site.is_empty() || !tile.exists() {
+            return None;
+        }
+        let picture = image::open(tile).ok()?.to_rgba8();
+        Some(image::imageops::resize(&picture, SAMPLE, SAMPLE, image::imageops::FilterType::Triangle).into_raw())
     }
 
     fn tile(&self, site: &str) -> PathBuf {

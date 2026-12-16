@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use serde_json::Value;
+use tessera_core::format;
 use zeroize::Zeroizing;
 
 use crate::client::Client;
@@ -116,6 +117,15 @@ pub mod qobject {
         #[cxx_name = "searchEntries"]
         fn search_entries(self: &Backend, candidates: &QString, query: &QString) -> QString;
         #[qinvokable]
+        #[cxx_name = "cardFace"]
+        fn card_face(self: &Backend, number: &QString, url: &QString, tile: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "typedValue"]
+        fn typed_value(self: &Backend, name: &QString, text: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "typedShown"]
+        fn typed_shown(self: &Backend, name: &QString, value: &QString) -> QString;
+        #[qinvokable]
         #[cxx_name = "rememberSearch"]
         fn remember_search(self: Pin<&mut Backend>, text: &QString);
         #[qinvokable]
@@ -142,6 +152,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "deleteEntry"]
         fn delete_entry(self: Pin<&mut Backend>, path: &QString);
+        #[qinvokable]
+        #[cxx_name = "exportPasskey"]
+        fn export_passkey(self: Pin<&mut Backend>, path: &QString, password: &QString, file: &QString);
         #[qinvokable]
         #[cxx_name = "createGroup"]
         fn create_group(self: Pin<&mut Backend>, name: &QString);
@@ -418,6 +431,19 @@ impl qobject::Backend {
         QString::from(controller::search_entries(&candidates.to_string(), &query.to_string()).as_str())
     }
 
+    pub fn card_face(&self, number: &QString, url: &QString, tile: &QString) -> QString {
+        QString::from(self.rust().controller.card_face(&number.to_string(), &url.to_string(), &tile.to_string()).as_str())
+    }
+
+    pub fn typed_value(&self, name: &QString, text: &QString) -> QString {
+        let text = text.to_string();
+        QString::from(format::typed_value(&name.to_string(), &text).unwrap_or(text).as_str())
+    }
+
+    pub fn typed_shown(&self, name: &QString, value: &QString) -> QString {
+        QString::from(format::typed_shown(&name.to_string(), &value.to_string()).as_str())
+    }
+
     pub fn remember_search(self: Pin<&mut Self>, text: &QString) {
         let text = text.to_string();
         self.drive(move |controller| controller.remember_search(text));
@@ -455,6 +481,11 @@ impl qobject::Backend {
     pub fn import_totp_into_entry(self: Pin<&mut Self>, path: &QString, uri: &QString) {
         let (path, uri) = (path.to_string(), uri.to_string());
         self.drive(move |controller| controller.import_totp_into_entry(path, uri));
+    }
+
+    pub fn export_passkey(self: Pin<&mut Self>, path: &QString, password: &QString, file: &QString) {
+        let (path, password, file) = (path.to_string(), Zeroizing::new(password.to_string()), file.to_string());
+        self.drive(move |controller| controller.export_passkey(path, password, file));
     }
 
     pub fn delete_entry(self: Pin<&mut Self>, path: &QString) {

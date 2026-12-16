@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use tessera_api::Style;
 use tessera_core::Tag;
+use tessera_core::format::{self, CardNetwork};
 use tessera_core::generator::{Kind, Style as CoreStyle};
 use tessera_core::search::{self, Candidate};
 use zeroize::Zeroizing;
@@ -211,6 +212,13 @@ impl Controller {
         *current = window;
         drop(current);
         self.ui(Update::TargetContext { caption, class, desktop });
+    }
+
+    pub fn card_face(&self, number: &str, url: &str, tile: &str) -> String {
+        let network = CardNetwork::of(number);
+        let tile = u32::from_str_radix(tile.trim_start_matches('#'), 16).unwrap_or_default();
+        let [start, end] = format::card_colors(network, self.icons.pixels(&icons::site(url)).as_deref(), tile);
+        serde_json::json!({ "label": network.map(CardNetwork::label).unwrap_or_default(), "start": format!("#{start:06x}"), "end": format!("#{end:06x}") }).to_string()
     }
 
     pub fn remember_search(&mut self, text: String) {
@@ -471,6 +479,32 @@ impl Controller {
 
     pub fn import_totp_into_entry(&mut self, path: String, uri: String) {
         self.mutate(move |client| client.import_totp(&path, &uri).map(drop), "TOTP imported from QR");
+    }
+
+    pub fn export_passkey(&mut self, path: String, password: Zeroizing<String>, file: String) {
+        if self.locking || self.reading_value || self.loading_entries {
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText("Exporting the passkey…".into()));
+        let client = self.client.clone();
+        self.work(
+            move || client.export_passkey(&path, &password, &file),
+            move |controller, done| {
+                if token != controller.session_generation {
+                    return;
+                }
+                controller.reading_value = false;
+                controller.ui(Update::Loading(false));
+                match done {
+                    Ok(()) => controller.ui(Update::StatusText("Passkey saved to the file".into())),
+                    Err(failure) => controller.ui(Update::Error(failure.message().to_owned())),
+                }
+            },
+        );
     }
 
     pub fn delete_entry(&mut self, path: String) {
@@ -1541,6 +1575,16 @@ mod tests {
         let lengths: Value = serde_json::from_str(&generator_lengths()).unwrap();
         assert_eq!(lengths["words"], serde_json::json!({ "from": 4, "to": 8, "initial": 4 }));
         assert!(lengths.get("strong").is_none());
+    }
+
+    #[test]
+    fn a_card_face_names_its_network_and_falls_back_to_its_colors() {
+        let fixture = Fixture::unlocked();
+        let face: Value = serde_json::from_str(&fixture.controller.card_face("4111 1111 1111 1111", "", "#445566")).unwrap();
+        assert_eq!(face, serde_json::json!({ "label": "VISA", "start": "#1a2a6c", "end": "#2f55c4" }));
+        let plain: Value = serde_json::from_str(&fixture.controller.card_face("9999", "https://unknown.example", "#7a5c45")).unwrap();
+        assert_eq!(plain["label"], "");
+        assert_ne!(plain["start"], face["start"]);
     }
 
     #[test]

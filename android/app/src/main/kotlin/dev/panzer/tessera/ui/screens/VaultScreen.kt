@@ -38,11 +38,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.KeyboardActionHandler
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Add
@@ -67,7 +64,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -108,18 +104,20 @@ import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.SyncState
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.CARD_NUMBER
+import dev.panzer.tessera.ui.TOTP
 import dev.panzer.tessera.ui.components.ALL_GROUPS
 import dev.panzer.tessera.ui.components.Avatar
 import dev.panzer.tessera.ui.components.EntrySubtitle
 import dev.panzer.tessera.ui.components.GroupActions
 import dev.panzer.tessera.ui.components.GroupPills
+import dev.panzer.tessera.ui.components.HoldChoice
+import dev.panzer.tessera.ui.components.HoldMenu
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.TagChip
 import dev.panzer.tessera.ui.components.UNGROUPED
-import dev.panzer.tessera.ui.components.HoldChoice
-import dev.panzer.tessera.ui.components.HoldMenu
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.groupFilter
@@ -127,8 +125,6 @@ import dev.panzer.tessera.ui.components.rememberGroupTabs
 import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.kindNames
-import dev.panzer.tessera.ui.CARD_NUMBER
-import dev.panzer.tessera.ui.TOTP
 import dev.panzer.tessera.ui.quickFields
 import dev.panzer.tessera.ui.theme.Palette
 import kotlin.math.roundToInt
@@ -375,10 +371,6 @@ private fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (St
     val keyboard = WindowInsets.isImeVisible
     LaunchedEffect(keyboard) { if (!keyboard) focus.clearFocus() }
     val search = stringResource(R.string.vault_search)
-    val state = rememberTextFieldState(query)
-    val latest = rememberUpdatedState(onChange)
-    LaunchedEffect(query) { if (state.text.toString() != query) state.setTextAndPlaceCursorAtEnd(query) }
-    LaunchedEffect(state) { snapshotFlow { state.text.toString() }.collect { app.touched(); latest.value(it) } }
     Row(
         modifier = Modifier
             .padding(horizontal = 20.dp, vertical = 4.dp)
@@ -394,12 +386,16 @@ private fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (St
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) Text(search, color = Palette.faint, fontSize = 17.sp)
             BasicTextField(
-                state = state,
+                value = query,
+                onValueChange = {
+                    app.touched()
+                    onChange(it)
+                },
+                singleLine = true,
                 textStyle = TextStyle(color = Palette.text, fontSize = 17.sp),
                 cursorBrush = SolidColor(Palette.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                onKeyboardAction = KeyboardActionHandler { focus.clearFocus() },
-                lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 modifier = Modifier.fillMaxWidth().onFocusChanged { onFocus(it.isFocused) }.semantics { contentDescription = search }.testTag("search"),
             )
         }

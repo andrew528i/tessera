@@ -20,6 +20,7 @@ const val CARD_NUMBER = "card.number"
 const val CARD_EXPIRY = "card.expiry"
 const val CARD_CVV = "card.cvv"
 const val CARD_PIN = "card.pin"
+val CARD_FIELDS = listOf(CARD_NUMBER, CARD_HOLDER, CARD_EXPIRY, CARD_CVV, CARD_PIN)
 const val PASSKEY_RP = "passkey.rp"
 const val PASSKEY_ID = "passkey.id"
 const val PASSKEY_USER = "passkey.user"

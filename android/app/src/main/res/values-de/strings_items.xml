@@ -13,6 +13,14 @@
     <string name="field_card_expiry">Ablaufdatum, MM/JJ</string>
     <string name="field_card_cvv">CVV</string>
     <string name="field_card_pin">PIN</string>
+    <string name="card_view">Karte</string>
+    <string name="card_details">Details</string>
+    <string name="card_tap_hint">Tippe auf einen Wert auf der Karte, um ihn zu kopieren, oder auf die Karte selbst, um sie umzudrehen.</string>
+    <string name="card_expires">Gültig bis</string>
+    <string name="card_show_back">Rückseite</string>
+    <string name="card_show_front">Vorderseite</string>
+    <string name="card_copy_cvv">CVV kopieren</string>
+    <string name="card_copy_pin">PIN kopieren</string>
     <string name="field_ssh_public">Öffentlicher Schlüssel</string>
     <string name="field_ssh_private">Privater Schlüssel</string>
     <string name="field_ssh_passphrase">Passphrase</string>

@@ -1,5 +1,6 @@
 package dev.panzer.tessera
 
+import android.content.ClipboardManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -201,6 +203,54 @@ class VaultListTest {
         } finally {
             runBlocking { app.settings.forgetDeclined(prompts) }
         }
+    }
+
+    @Test
+    fun aCardOpensAsACardThatCopiesWhatIsTappedAndTurnsOver() {
+        runBlocking {
+            app.vault.create(
+                Kind.CARD,
+                listOf(
+                    FieldValue("title", "Travel card", false),
+                    FieldValue("card.holder", "Jane Doe", false),
+                    FieldValue("card.number", "4111111111111111", true),
+                    FieldValue("card.expiry", "0429", false),
+                    FieldValue("card.cvv", "123", true),
+                    FieldValue("card.pin", "4321", true),
+                ),
+                null,
+            )
+        }
+        fun copied(): String? {
+            var text: String? = null
+            instrumentation.runOnMainSync {
+                text = compose.activity.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
+            }
+            return text
+        }
+        waitFor("entry:Travel card")
+        compose.onNodeWithTag("entry:Travel card").performClick()
+        waitFor("cardFront")
+        assertEquals("•••• •••• •••• 1111", text("card:card.number"))
+        compose.onNodeWithTag("card:card.number", useUnmergedTree = true).performClick()
+        compose.waitUntil(5_000) { copied() == "4111111111111111" }
+        compose.onNodeWithTag("cardReveal").performClick()
+        compose.waitUntil(5_000) { text("card:card.number") == "4111 1111 1111 1111" }
+        compose.onNodeWithTag("card:card.expiry", useUnmergedTree = true).performClick()
+        compose.waitUntil(5_000) { copied() == "0429" }
+
+        compose.onNodeWithTag("copyPin").performClick()
+        compose.waitUntil(5_000) { copied() == "4321" }
+        compose.onNodeWithTag("cardTurn").performClick()
+        waitFor("cardBack")
+        compose.onNodeWithTag("card:card.cvv", useUnmergedTree = true).performClick()
+        compose.waitUntil(5_000) { copied() == "123" }
+
+        compose.onNodeWithTag("cardBack").performTouchInput { swipeLeft() }
+        waitFor("field:card.number")
+        waitGone("cardBack")
+        compose.onNodeWithTag("cardView").performClick()
+        waitFor("cardBack")
     }
 
     @Test

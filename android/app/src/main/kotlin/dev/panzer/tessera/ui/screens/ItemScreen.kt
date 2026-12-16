@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -45,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +73,11 @@ import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.Networks
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.CARD_CVV
+import dev.panzer.tessera.ui.CARD_FIELDS
+import dev.panzer.tessera.ui.CARD_NUMBER
+import dev.panzer.tessera.ui.CARD_PIN
+import dev.panzer.tessera.ui.FieldSpec
 import dev.panzer.tessera.ui.PASSKEY
 import dev.panzer.tessera.ui.PASSKEY_NAME
 import dev.panzer.tessera.ui.PASSKEY_RP
@@ -78,11 +86,13 @@ import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.TOTP
 import dev.panzer.tessera.ui.URLS
 import dev.panzer.tessera.ui.components.Avatar
+import dev.panzer.tessera.ui.components.BankCard
 import dev.panzer.tessera.ui.components.Countdown
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.FieldRow
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
+import dev.panzer.tessera.ui.components.Pill
 import dev.panzer.tessera.ui.components.QrCode
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SectionLabel
@@ -103,7 +113,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.tessera.AttachmentInfo
 import uniffi.tessera.Code
+import uniffi.tessera.Field
 import uniffi.tessera.ItemDetails
+import uniffi.tessera.Kind
 import uniffi.tessera.Tag
 import uniffi.tessera.TesseraException
 import uniffi.tessera.maskedValue
@@ -126,6 +138,8 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     var attaching by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<AttachmentInfo?>(null) }
     var sharing by remember { mutableStateOf(false) }
+    val pages = rememberPagerState { 2 }
+    var back by rememberSaveable(id) { mutableStateOf(false) }
     val now = rememberNow()
 
     LaunchedEffect(id, entries) {
@@ -202,6 +216,26 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     val urls = current.entry.urls.filter { Search.app(it) == null }
     val apps = current.entry.urls.mapNotNull(Search::app).filterNot { Tag.WIFI in current.entry.tags && it == Networks.SETTINGS }
     val network = Networks.named(current.entry).takeIf { Tag.WIFI in current.entry.tags }
+    val card = kind == Kind.CARD && values[CARD_NUMBER] != null
+    val listed = if (card) ordered.filter { it.first.name !in CARD_FIELDS } else ordered
+    val labels = ordered.associate { (spec, _) -> spec.name to stringResource(spec.label) }
+
+    @Composable
+    fun FieldRows(rows: List<Pair<FieldSpec, Field>>) {
+        rows.forEachIndexed { index, (spec, field) ->
+            if (index > 0) Divider()
+            val label = stringResource(spec.label)
+            FieldRow(
+                label = label,
+                value = shownValue(spec.name, field.value),
+                protected = field.protected,
+                monospace = spec.monospace,
+                onCopy = { copy(label, field.value, field.protected) },
+                modifier = Modifier.testTag("field:${spec.name}"),
+                masked = maskedValue(spec.name, field.value),
+            )
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -234,32 +268,43 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                     }
                 }
             }
-            if (ordered.isNotEmpty() || code != null || totpBroken || passkey != null) {
+            if (card) {
+                val cardValues = CARD_FIELDS.mapNotNull { name -> values[name]?.let { name to it.value } }.toMap()
+                val copyCard = { name: String, value: String -> copy(labels[name] ?: name, value, values[name]?.protected == true) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill(stringResource(R.string.card_view), pages.currentPage == 0, { scope.launch { pages.animateScrollToPage(0) } }, tag = "cardView")
+                    Pill(stringResource(R.string.card_details), pages.currentPage == 1, { scope.launch { pages.animateScrollToPage(1) } }, tag = "detailsView")
+                }
+                HorizontalPager(pages, verticalAlignment = Alignment.Top, pageSpacing = 20.dp) { page ->
+                    if (page == 0) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            BankCard(current.entry.title, current.entry.urls, cardValues, back, onTurn = { back = !back }, onCopy = copyCard)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Pill(stringResource(if (back) R.string.card_show_front else R.string.card_show_back), false, { back = !back }, tag = "cardTurn")
+                                cardValues[CARD_CVV]?.let { cvv -> Pill(stringResource(R.string.card_copy_cvv), false, { copyCard(CARD_CVV, cvv) }, tag = "copyCvv") }
+                                cardValues[CARD_PIN]?.let { pin -> Pill(stringResource(R.string.card_copy_pin), false, { copyCard(CARD_PIN, pin) }, tag = "copyPin") }
+                            }
+                            Text(stringResource(R.string.card_tap_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.padding(start = 4.dp))
+                        }
+                    } else {
+                        Panel { Column { FieldRows(ordered.filter { it.first.name in CARD_FIELDS }) } }
+                    }
+                }
+            }
+            if (listed.isNotEmpty() || code != null || totpBroken || passkey != null) {
                 Panel {
                     Column {
-                        ordered.forEachIndexed { index, (spec, field) ->
-                            if (index > 0) Divider()
-                            val label = stringResource(spec.label)
-                            FieldRow(
-                                label = label,
-                                value = shownValue(spec.name, field.value),
-                                protected = field.protected,
-                                monospace = spec.monospace,
-                                onCopy = { copy(label, field.value, field.protected) },
-                                modifier = Modifier.testTag("field:${spec.name}"),
-                                masked = maskedValue(spec.name, field.value),
-                            )
-                        }
+                        FieldRows(listed)
                         code?.let { totp ->
-                            if (ordered.isNotEmpty()) Divider()
+                            if (listed.isNotEmpty()) Divider()
                             TotpRow(totp) { copy(resources.getString(R.string.item_one_time_code), totp.code, true) }
                         }
                         if (code == null && totpBroken) {
-                            if (ordered.isNotEmpty()) Divider()
+                            if (listed.isNotEmpty()) Divider()
                             FieldRow(stringResource(R.string.item_one_time_code), stringResource(R.string.item_totp_broken), protected = false, onCopy = null, modifier = Modifier.testTag("totpBroken"))
                         }
                         passkey?.let { shown ->
-                            if (ordered.isNotEmpty() || code != null) Divider()
+                            if (listed.isNotEmpty() || code != null) Divider()
                             FieldRow(stringResource(R.string.item_passkey), shown, protected = false, onCopy = null, modifier = Modifier.testTag("field:passkey"))
                         }
                     }

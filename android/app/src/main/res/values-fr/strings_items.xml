@@ -13,6 +13,14 @@
     <string name="field_card_expiry">Expiration, MM/AA</string>
     <string name="field_card_cvv">CVV</string>
     <string name="field_card_pin">Code PIN</string>
+    <string name="card_view">Carte</string>
+    <string name="card_details">Détails</string>
+    <string name="card_tap_hint">Touchez une valeur sur la carte pour la copier, ou la carte pour la retourner.</string>
+    <string name="card_expires">Expire</string>
+    <string name="card_show_back">Verso</string>
+    <string name="card_show_front">Recto</string>
+    <string name="card_copy_cvv">Copier le CVV</string>
+    <string name="card_copy_pin">Copier le PIN</string>
     <string name="field_ssh_public">Clé publique</string>
     <string name="field_ssh_private">Clé privée</string>
     <string name="field_ssh_passphrase">Phrase secrète</string>

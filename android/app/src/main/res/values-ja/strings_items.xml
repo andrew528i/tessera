@@ -13,6 +13,14 @@
     <string name="field_card_expiry">有効期限（MM/YY）</string>
     <string name="field_card_cvv">CVV</string>
     <string name="field_card_pin">PIN</string>
+    <string name="card_view">カード</string>
+    <string name="card_details">詳細</string>
+    <string name="card_tap_hint">カード上の値をタップするとコピーでき、カード自体をタップすると裏返ります。</string>
+    <string name="card_expires">有効期限</string>
+    <string name="card_show_back">裏面</string>
+    <string name="card_show_front">表面</string>
+    <string name="card_copy_cvv">CVV をコピー</string>
+    <string name="card_copy_pin">PIN をコピー</string>
     <string name="field_ssh_public">公開鍵</string>
     <string name="field_ssh_private">秘密鍵</string>
     <string name="field_ssh_passphrase">パスフレーズ</string>

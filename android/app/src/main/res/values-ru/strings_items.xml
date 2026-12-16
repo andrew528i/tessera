@@ -13,6 +13,14 @@
     <string name="field_card_expiry">Срок действия, ММ/ГГ</string>
     <string name="field_card_cvv">CVV</string>
     <string name="field_card_pin">PIN-код</string>
+    <string name="card_view">Карта</string>
+    <string name="card_details">Поля</string>
+    <string name="card_tap_hint">Нажмите на значение на карте, чтобы скопировать его, или на саму карту, чтобы перевернуть.</string>
+    <string name="card_expires">Срок</string>
+    <string name="card_show_back">Оборот</string>
+    <string name="card_show_front">Лицевая сторона</string>
+    <string name="card_copy_cvv">Скопировать CVV</string>
+    <string name="card_copy_pin">Скопировать PIN</string>
     <string name="field_ssh_public">Открытый ключ</string>
     <string name="field_ssh_private">Закрытый ключ</string>
     <string name="field_ssh_passphrase">Кодовая фраза</string>

@@ -1,9 +1,11 @@
 package dev.panzer.tessera
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.panzer.tessera.data.Apps
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.ui.MainActivity
@@ -25,6 +28,7 @@ import dev.panzer.tessera.ui.components.ALL_GROUPS
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -126,6 +130,14 @@ class AppIconsTest {
         val stored = runBlocking { app.vault.app(packageName) }!!
         assertNotNull("the app icon is stored as a tile", stored.icon)
         assertTrue("the icon is a PNG tile", stored.icon!!.size > 8 && stored.icon!![0] == 0x89.toByte())
+        val storedBitmap = BitmapFactory.decodeByteArray(stored.icon, 0, stored.icon!!.size)
+        assertEquals("stored app tiles share the rounded tile shape", 0, Color.alpha(storedBitmap.getPixel(0, 0)))
+        assertEquals(255, Color.alpha(storedBitmap.getPixel(storedBitmap.width / 2, storedBitmap.height / 2)))
+        val resolved = runBlocking { Apps.resolve(instrumentation.targetContext, packageName, app.vault) }
+        val resolvedBitmap = resolved.icon?.asAndroidBitmap()
+        assertNotNull(resolvedBitmap)
+        assertEquals("rendered app icons are clipped to the rounded tile shape", 0, Color.alpha(resolvedBitmap!!.getPixel(0, 0)))
+        assertEquals(255, Color.alpha(resolvedBitmap.getPixel(resolvedBitmap.width / 2, resolvedBitmap.height / 2)))
     }
 
     @Test

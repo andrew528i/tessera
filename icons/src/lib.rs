@@ -13,7 +13,7 @@ use image::{ImageFormat, RgbaImage};
 use resvg::{tiny_skia, usvg};
 
 pub use links::{declared, manifest, manifest_icons, square};
-pub use tile::{SIZE, tile};
+pub use tile::{SIZE, app_tile, tile};
 pub use web::{Http, Page, Web};
 
 const SMALLEST: u32 = 16;
@@ -239,9 +239,9 @@ pub fn sharpen_due(size: u32, last_attempt: Option<u64>, last_via_vpn: bool, on_
     }
 }
 
-pub fn tile_png(bytes: &[u8]) -> Option<Vec<u8>> {
+pub fn app_tile_png(bytes: &[u8]) -> Option<Vec<u8>> {
     let picture = picture(bytes)?;
-    let rendered = tile(&picture.image);
+    let rendered = app_tile(&picture.image);
     let mut encoded = Cursor::new(Vec::new());
     rendered.write_to(&mut encoded, ImageFormat::Png).ok()?;
     Some(encoded.into_inner())
@@ -362,11 +362,11 @@ mod tests {
     }
 
     #[test]
-    fn an_app_picture_becomes_a_square_tile_png() {
-        let tile = tile_png(&png(64)).unwrap();
+    fn an_app_picture_becomes_a_rounded_tile_png() {
+        let tile = app_tile_png(&png(64)).unwrap();
         assert_eq!(&tile[..8], b"\x89PNG\r\n\x1a\n");
         assert_eq!((u32::from_be_bytes(tile[16..20].try_into().unwrap()), u32::from_be_bytes(tile[20..24].try_into().unwrap())), (SIZE, SIZE));
-        assert!(tile_png(b"not an image").is_none());
+        assert!(app_tile_png(b"not an image").is_none());
     }
 
     #[test]

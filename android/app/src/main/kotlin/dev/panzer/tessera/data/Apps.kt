@@ -1,15 +1,22 @@
 package dev.panzer.tessera.data
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.drawable.toBitmap
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
 import java.io.ByteArrayOutputStream
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -86,13 +93,52 @@ object Apps {
             if (cached != null && cached.updated == info.lastUpdateTime) return@runCatching cached
             val application = info.applicationInfo ?: return@runCatching null
             val label = manager.getApplicationLabel(application).toString().trim().takeIf { it.isNotEmpty() }
-            val bitmap = manager.getApplicationIcon(application).toBitmap(ICON_SIZE, ICON_SIZE)
+            val bitmap = icon(context, manager, application)
             val bytes = ByteArrayOutputStream().use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
                 out.toByteArray()
             }
             Installed(label, bitmap, bytes, info.lastUpdateTime).also { installedCache.put(packageName, it) }
         }.getOrNull()
+    }
+
+    private fun icon(context: Context, manager: android.content.pm.PackageManager, application: ApplicationInfo): Bitmap {
+        val drawable = manager.getApplicationIcon(application)
+        val composed = Bitmap.createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(composed)
+        if (drawable is AdaptiveIconDrawable) {
+            drawable.background?.let { layer ->
+                layer.setBounds(0, 0, ICON_SIZE, ICON_SIZE)
+                layer.draw(canvas)
+            }
+            drawable.foreground?.let { layer ->
+                layer.setBounds(0, 0, ICON_SIZE, ICON_SIZE)
+                layer.draw(canvas)
+            }
+        } else {
+            val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: ICON_SIZE
+            val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: ICON_SIZE
+            val scale = minOf(ICON_SIZE.toFloat() / width, ICON_SIZE.toFloat() / height)
+            val drawnWidth = (width * scale).roundToInt().coerceIn(1, ICON_SIZE)
+            val drawnHeight = (height * scale).roundToInt().coerceIn(1, ICON_SIZE)
+            val left = (ICON_SIZE - drawnWidth) / 2
+            val top = (ICON_SIZE - drawnHeight) / 2
+            drawable.setBounds(left, top, left + drawnWidth, top + drawnHeight)
+            drawable.draw(canvas)
+        }
+        return rounded(composed)
+    }
+
+    private fun rounded(source: Bitmap): Bitmap {
+        val side = ICON_SIZE.toFloat()
+        val output = Bitmap.createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        }
+        val radius = side * 0.28f
+        canvas.drawRoundRect(RectF(0f, 0f, side, side), radius, radius, paint)
+        return output
     }
 
     private fun packageOf(url: String): String? = url.trim().lowercase()
@@ -103,6 +149,7 @@ object Apps {
 
     private fun decode(bytes: ByteArray): Bitmap? = runCatching {
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-        if (bitmap.width == size && bitmap.height == size) bitmap else Bitmap.createScaledBitmap(bitmap, size, size, true)
+        val fitted = if (bitmap.width == size && bitmap.height == size) bitmap else Bitmap.createScaledBitmap(bitmap, size, size, true)
+        rounded(fitted)
     }.getOrNull()
 }

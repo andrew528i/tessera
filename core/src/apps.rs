@@ -30,7 +30,7 @@ impl Vault {
                 if bytes.len() > MAX_APP_SOURCE {
                     return Err(invalid("the app icon is too large"));
                 }
-                let tile = tessera_icons::tile_png(bytes).ok_or_else(|| invalid("the app icon is not a picture"))?;
+                let tile = tessera_icons::app_tile_png(bytes).ok_or_else(|| invalid("the app icon is not a picture"))?;
                 if tile.len() > MAX_APP_ICON {
                     return Err(invalid("the app icon is too large"));
                 }
@@ -168,6 +168,9 @@ mod tests {
         assert_eq!(stored.name, "Slack");
         let icon = stored.icon.unwrap();
         assert_eq!(png_size(&icon), (192, 192), "an app icon is a website-style tile");
+        let pixels = image::load_from_memory(&icon).unwrap().to_rgba8();
+        assert_eq!(pixels.get_pixel(0, 0)[3], 0, "an app icon has the rounded corners of a tile");
+        assert_eq!(pixels.get_pixel(96, 96)[3], 255);
         assert!(icon.len() <= MAX_APP_ICON);
         assert!(!vault.remember_app("com.slack", "Slack", Some(&png(64))).unwrap(), "the same app does not churn the vault");
         assert!(vault.remember_app("com.slack", "Slack Workspace", None).unwrap());

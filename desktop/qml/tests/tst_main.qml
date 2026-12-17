@@ -439,4 +439,89 @@ TestCase {
         compare(main.selectedPath, "/Work/GitLab")
         compare(main.detailsTab, "details")
     }
+    function test_search_field_uses_the_shared_magnifier_icon() {
+        const icon = named("searchIcon")
+        verify(icon !== null)
+        verify(icon.width >= 15 && icon.height >= 15)
+        compare(icon.children.length, 2)
+        const lens = icon.children[0]
+        const handle = icon.children[1]
+        verify(lens.radius > 0 && lens.border.width > 0)
+        verify(handle.rotation === 45, "the handle points down and to the right")
+    }
+
+    function detailsFieldsForTest() {
+        return [
+            { "name": "username", "label": "Username", "value": "octocat", "shown": "octocat", "masked": "octocat", "secret": false, "multiline": false },
+            { "name": "password", "label": "Password", "value": null, "shown": "••••••••••", "masked": "••••••••••", "secret": true, "multiline": false },
+            { "name": "website:1", "label": "Website", "value": "https://github.com", "shown": "https://github.com", "masked": "https://github.com", "secret": false, "multiline": false }
+        ]
+    }
+
+    function test_details_actions_stay_on_one_row_at_the_minimum_window_width() {
+        main.width = 720
+        main.height = 480
+        settle()
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", 2000000030)
+        settle()
+        const open = named("detailsOpenButton")
+        const edit = named("detailsEditButton")
+        const trash = named("detailsDeleteButton")
+        const separator = named("detailsActionSeparator")
+        const pane = named("detailsPane")
+        verify(open && edit && trash && separator && pane)
+        verify(open.visible && edit.visible && trash.visible && separator.visible)
+        const openY = open.mapToItem(main.contentItem, 0, 0).y
+        compare(edit.mapToItem(main.contentItem, 0, 0).y, openY)
+        compare(trash.mapToItem(main.contentItem, 0, 0).y, openY)
+        const left = pane.mapToItem(main.contentItem, 0, 0).x
+        const right = left + pane.width
+        verify(open.mapToItem(main.contentItem, 0, 0).x >= left)
+        verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= right + 0.5)
+        const column = named("detailsColumn")
+        verify(column !== null)
+        const contentRight = column.mapToItem(main.contentItem, column.width, 0).x
+        verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= contentRight + 0.5, "the actions stay inside the padded details content")
+        verify(separator.mapToItem(main.contentItem, 0, 0).x >= edit.mapToItem(main.contentItem, edit.width, 0).x)
+        verify(separator.mapToItem(main.contentItem, 0, 0).x <= trash.mapToItem(main.contentItem, 0, 0).x)
+    }
+
+    function test_narrow_window_keeps_the_long_label_wrapped_and_actions_fitting() {
+        const source = "Lock when the screen locks or the computer sleeps"
+        const translated = qsTranslate("MainWindow", source)
+        if (translated === source) {
+            return
+        }
+        main.width = 720
+        main.height = 480
+        main.selectSection("settings")
+        settle()
+        const label = item(translated)
+        verify(label !== null, "the long setting label is shown")
+        const sidebar = named("sidebar")
+        const labelPos = label.mapToItem(main.contentItem, 0, 0)
+        const sidebarRight = sidebar.mapToItem(main.contentItem, sidebar.width, 0).x
+        verify(labelPos.x >= sidebarRight - 0.5, "the label starts inside the settings pane")
+        verify(labelPos.x + label.width <= main.width + 0.5, "the label fits inside the window")
+        verify(label.height + 0.5 >= label.contentHeight, "the wrapped label is not clipped vertically")
+        verify(label.lineCount >= 1)
+        main.selectSection("passwords")
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", 2000000030)
+        settle()
+        const open = named("detailsOpenButton")
+        const edit = named("detailsEditButton")
+        const trash = named("detailsDeleteButton")
+        const pane = named("detailsPane")
+        verify(open && edit && trash && pane)
+        verify(open.visible && edit.visible && trash.visible)
+        const left = pane.mapToItem(main.contentItem, 0, 0).x
+        verify(open.mapToItem(main.contentItem, 0, 0).x >= left - 0.5)
+        verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= left + pane.width + 0.5, "all three actions fit in the details pane")
+        const openY = open.mapToItem(main.contentItem, 0, 0).y
+        compare(edit.mapToItem(main.contentItem, 0, 0).y, openY)
+        compare(trash.mapToItem(main.contentItem, 0, 0).y, openY)
+    }
+
 }

@@ -571,6 +571,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Layout.topMargin: 0
+        spacing: 6
 
         OverlayButton {
             objectName: "detailsBackButton"
@@ -581,23 +582,21 @@ ColumnLayout {
             ToolTip.visible: hovered
             ToolTip.text: qsTr("Back")
         }
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: actions.implicitHeight
-            Flow {
-                id: actions
-                anchors.right: parent.right
-                width: Math.min(parent.width, childrenRect.width)
-                spacing: 6
-                OverlayButton { objectName: "detailsOpenButton"; text: qsTr("Open URL"); visible: !!details.entry.url; onClicked: details.openRequested() }
-                OverlayButton { objectName: "detailsEditButton"; text: qsTr("Edit"); enabled: details.fieldsLoaded; onClicked: details.editRequested() }
-                OverlayButton {
-                    objectName: "detailsDeleteButton"
-                    variant: "danger"
-                    text: qsTr("Move to trash")
-                    onClicked: details.deleteRequested(details.entry.path)
-                }
-            }
+        OverlayButton { objectName: "detailsOpenButton"; text: qsTr("Open URL"); visible: !!details.entry.url; onClicked: details.openRequested() }
+        OverlayButton { objectName: "detailsEditButton"; text: qsTr("Edit"); enabled: details.fieldsLoaded; onClicked: details.editRequested() }
+        Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
+        Rectangle {
+            objectName: "detailsActionSeparator"
+            Layout.preferredWidth: 1
+            Layout.preferredHeight: 18
+            Layout.alignment: Qt.AlignVCenter
+            color: palette.mid
+        }
+        OverlayButton {
+            objectName: "detailsDeleteButton"
+            variant: "danger"
+            text: qsTr("Move to trash")
+            onClicked: details.deleteRequested(details.entry.path)
         }
     }
 

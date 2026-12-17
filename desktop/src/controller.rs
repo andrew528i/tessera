@@ -620,7 +620,7 @@ impl Controller {
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
-        self.ui(Update::StatusText("Loading the activity…".into()));
+        self.ui(Update::StatusText("Loading the journal…".into()));
         let client = self.client.clone();
         self.work(
             move || client.activity(),

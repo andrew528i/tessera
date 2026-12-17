@@ -69,7 +69,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Label {
-            text: qsTr("Activity")
+            text: qsTr("Journal")
             color: palette.windowText
             font.pixelSize: 15
             font.weight: Font.DemiBold

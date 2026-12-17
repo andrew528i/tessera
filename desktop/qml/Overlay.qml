@@ -257,7 +257,7 @@ ApplicationWindow {
             { "keys": "PgUp / PgDn", "label": qsTr("Page"), "action": "" },
             { "keys": "Ctrl+G", "label": qsTr("Manage groups"), "action": "groups" },
             { "keys": "Ctrl+I", "label": qsTr("Import and export"), "action": "import-export" },
-            { "keys": "Ctrl+Shift+A", "label": qsTr("Activity"), "action": "activity" },
+            { "keys": "Ctrl+Shift+A", "label": qsTr("Journal"), "action": "activity" },
             { "keys": "Ctrl+P", "label": qsTr("Generated passwords"), "action": "strong-password" },
             { "keys": "Esc", "label": qsTr("Close"), "action": "close" }
         ]).concat(common)
@@ -1495,7 +1495,7 @@ ApplicationWindow {
                         variant: "quiet"
                         text: qsTr("Lock")
                         fontSize: 11
-                        Layout.preferredWidth: 44
+                        Layout.minimumWidth: 44
                         Layout.preferredHeight: 28
                         onClicked: window.lockRequested()
                         Accessible.role: Accessible.Button
@@ -1514,7 +1514,7 @@ ApplicationWindow {
                         enabled: !window.loading
                         onClicked: window.showActivity()
                         ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Activity (Ctrl+Shift+A)")
+                        ToolTip.text: qsTr("Journal (Ctrl+Shift+A)")
                     }
                 }
 

@@ -74,9 +74,10 @@ ColumnLayout {
         property string label: ""
         property bool first: false
         property bool tall: false
+        property bool stacked: false
         default property alias content: slot.data
         Layout.fillWidth: true
-        implicitHeight: Math.max(40, slot.implicitHeight + (tall ? 16 : 8))
+        implicitHeight: stacked ? 62 : Math.max(40, slot.implicitHeight + (tall ? 16 : 8))
 
         Rectangle {
             visible: !row.first
@@ -89,8 +90,8 @@ ColumnLayout {
         Label {
             id: rowLabel
             x: 12
-            width: 96
-            y: row.tall ? 12 : (row.height - height) / 2
+            width: row.stacked ? row.width - 24 : 118
+            y: row.stacked ? 10 : (row.tall ? 12 : (row.height - height) / 2)
             text: row.label
             elide: Text.ElideRight
             color: theme.placeholderText
@@ -99,10 +100,10 @@ ColumnLayout {
         RowLayout {
             id: slot
             anchors.left: parent.left
-            anchors.leftMargin: 112
+            anchors.leftMargin: row.stacked ? 12 : 134
             anchors.right: parent.right
             anchors.rightMargin: 6
-            y: row.tall ? 6 : (row.height - height) / 2
+            y: row.stacked ? 28 : (row.tall ? 6 : (row.height - height) / 2)
             spacing: 2
         }
     }
@@ -667,6 +668,7 @@ ColumnLayout {
                 }
                 FieldRow {
                     label: qsTr("Group")
+                    stacked: true
 
                     FocusScope {
                         id: groupField

@@ -6,6 +6,40 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 HERE = ROOT / 'translations'
 LANGUAGES = ['de', 'en', 'es', 'fr', 'it', 'ja', 'pl', 'pt_BR', 'ru']
 IGNORE_LITERALS = {'Tessera', 'PIN', 'CVV', 'SMS', 'MM/YY', 'X', '', ' '}
+# Strings that read the same in a translation as in English without being untranslated.
+IDENTICAL_ALLOWED = {
+    '-----BEGIN OPENSSH PRIVATE KEY-----', '1 minute', '15 minutes', '2 minutes', 'Backup',
+    'CVV', 'Computer', 'Ctrl+L', 'Details', 'General', 'Hotkeys', 'Journal',
+    'Journal (Ctrl+Shift+A)', 'KeePassXC', 'Login', 'MM/YY', 'Name', 'Note', 'Notes', 'PIN',
+    'Passkey', 'Passphrase', 'Password', 'SMS', 'Super+P', 'TOTP', 'Tessera', 'Visible',
+    'Website', 'Websites', 'ssh-ed25519 AAAA…', 'tesserad: {error}', '{}: {error}',
+}
+CYRILLIC_TESSERA = re.compile(r'[Тт][её][сс][её][рp]', re.IGNORECASE)
+JAPANESE_TESSERA = re.compile(r'テッセラ|テセラ')
+LATIN_WORD = re.compile(r'[A-Za-z\u00C0-\u024F]+')
+
+
+def product_problems(lang, src, text):
+    problems = []
+    # The configuration option and binary name are technical identifiers, not the product name.
+    scan = re.sub(r'(?i)services\.tessera\.listen|tessera-desktop', '', text)
+    if 'Т' in scan or 'т' in scan:
+        if CYRILLIC_TESSERA.search(scan):
+            problems.append(f'{lang}.ts: transliterated product name in translation of {src!r}: {text!r}')
+    if JAPANESE_TESSERA.search(scan):
+        problems.append(f'{lang}.ts: transliterated product name in translation of {src!r}: {text!r}')
+    for word in LATIN_WORD.findall(scan):
+        low = word.lower()
+        if word in ('Tessera', 'tesserad'):
+            continue
+        if low.startswith(('tess', 'tesel', 'teser')) or low in ('tessère', 'tessérade'):
+            problems.append(f'{lang}.ts: transliterated or declined product name in {src!r}: {text!r}')
+            break
+    if 'Tessera' in src and 'Tessera' not in text:
+        problems.append(f'{lang}.ts: product name must stay "Tessera" in translation of {src!r}: {text!r}')
+    if 'tesserad' in src and 'tesserad' not in text:
+        problems.append(f'{lang}.ts: product name must stay "tesserad" in translation of {src!r}: {text!r}')
+    return problems
 
 def qml_sources():
     out = set()
@@ -46,6 +80,11 @@ def check_current():
                 text = (translation.text if translation is not None else '') or ''
                 if translation is not None and translation.attrib.get('type') in ('obsolete', 'unfinished', 'vanished') or not text.strip():
                     problems.append(f'{lang}.ts: no translation for {src!r}')
+                else:
+                    if lang != 'en' and text.strip() == src.strip() and re.search(r'[A-Za-z]{2,}', src):
+                        if src not in IDENTICAL_ALLOWED:
+                            problems.append(f'{lang}.ts: left untranslated: {src!r}')
+                    problems.extend(product_problems(lang, src, text))
                 seen[src] = True
         for src in sorted(expected - set(seen)):
             problems.append(f'{lang}.ts: missing source {src!r}')

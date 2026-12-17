@@ -43,26 +43,27 @@ Rectangle {
         anchors.left: parent.left
         anchors.leftMargin: 12
         anchors.verticalCenter: parent.verticalCenter
-        width: 15
-        height: 15
+        width: 16
+        height: 16
 
         Rectangle {
-            x: 0
-            y: 0
-            width: 11
-            height: 11
-            radius: 5.5
+            x: 1
+            y: 1
+            width: 10
+            height: 10
+            radius: 5
             color: "transparent"
-            border.width: 1.5
+            border.width: 1.6
             border.color: palette.placeholderText
         }
         Rectangle {
-            x: 9
-            y: 12
-            width: 7
-            height: 1.6
+            x: 9.2
+            y: 9.2
+            width: 5.2
+            height: 1.7
+            radius: 0.85
             color: palette.placeholderText
-            rotation: -45
+            rotation: 45
             transformOrigin: Item.TopLeft
         }
     }

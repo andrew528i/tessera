@@ -83,7 +83,7 @@ Window {
     readonly property var clipboardChoices: [[15, qsTr("15 seconds")], [30, qsTr("30 seconds")], [60, qsTr("1 minute")], [120, qsTr("2 minutes")]]
     readonly property var generatorStyles: [["strong", qsTr("Strong")], ["words", qsTr("Words")], ["pin", qsTr("PIN")], ["letters", qsTr("Letters")], ["symbols", qsTr("Symbols")]]
     readonly property var generatorLengths: api ? JSON.parse(api.generatorLengths) : ({})
-    readonly property var sectionNames: [["passwords", qsTr("Passwords")], ["devices", qsTr("Devices")], ["health", qsTr("Password health")], ["activity", qsTr("Activity")], ["importExport", qsTr("Import/Export")], ["trash", qsTr("Trash")], ["settings", qsTr("Settings")]]
+    readonly property var sectionNames: [["passwords", qsTr("Passwords")], ["devices", qsTr("Devices")], ["health", qsTr("Password check")], ["activity", qsTr("Journal")], ["importExport", qsTr("Import and export")], ["trash", qsTr("Trash")], ["settings", qsTr("Settings")]]
 
     TesseraPalette { id: theme }
     TesseraPalette { id: palette }
@@ -768,15 +768,17 @@ Window {
         Rectangle {
             id: sidebar
             objectName: "sidebar"
-            Layout.preferredWidth: 228
+            Layout.preferredWidth: main.width < 980 ? 144 : 228
+            Layout.minimumWidth: main.width < 980 ? 144 : 228
+            Layout.maximumWidth: 228
             Layout.fillHeight: true
             color: theme.base
             border.width: 0
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 12
-                spacing: 6
+                anchors.margins: main.width < 980 ? 6 : 12
+                spacing: main.height < 560 ? 4 : 6
 
                 Label {
                     text: qsTr("Tessera")
@@ -795,7 +797,7 @@ Window {
                         required property int index
                         objectName: "section:" + modelData[0]
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 34
+                        Layout.preferredHeight: main.height < 560 ? 28 : 34
                         radius: 7
                         color: main.section === modelData[0] ? theme.selection : (sectionMouse.containsMouse ? theme.midlight : "transparent")
                         Label {
@@ -836,9 +838,11 @@ Window {
                     elide: Text.ElideRight
                 }
 
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    columns: main.width < 980 ? 1 : 2
+                    columnSpacing: 6
+                    rowSpacing: 4
                     OverlayButton {
                         objectName: "sidebarLockButton"
                         Layout.fillWidth: true
@@ -866,7 +870,7 @@ Window {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 16
+                anchors.margins: main.width < 980 ? 6 : 16
                 spacing: 10
 
                 Rectangle {
@@ -1245,18 +1249,18 @@ Window {
         }
         RowLayout {
             anchors.fill: parent
-            spacing: 12
+            spacing: main.width < 980 ? 6 : 12
 
             ColumnLayout {
-                Layout.minimumWidth: 280
-                Layout.preferredWidth: 360
-                Layout.maximumWidth: 380
+                Layout.minimumWidth: main.width < 980 ? 150 : 280
+                Layout.preferredWidth: main.width < 980 ? 164 : 320
+                Layout.maximumWidth: main.width < 980 ? 172 : 360
                 Layout.fillHeight: true
                 spacing: 8
 
                 Rectangle {
                     id: setupCard
-                    visible: !main.settings.setupDone
+                    visible: !main.settings.setupDone && main.status.recovery !== true
                     Layout.fillWidth: true
                     Layout.preferredHeight: visible ? setupColumn.implicitHeight + 20 : 0
                     radius: 8
@@ -1299,7 +1303,7 @@ Window {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.margins: 10
                         spacing: 6
-                        Label { text: qsTr("Recover changes"); color: theme.warning; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Recover changes"); color: theme.warning; font.pixelSize: 12; font.weight: Font.DemiBold }
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
@@ -1324,7 +1328,7 @@ Window {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: main.width < 980 ? 4 : 6
                     ChipStrip {
                         id: groupStrip
                         objectName: "mainGroupStrip"
@@ -1343,8 +1347,8 @@ Window {
                         objectName: "mainNewEntryButton"
                         variant: "quiet"
                         text: "+"
-                        fontSize: 18
-                        Layout.preferredWidth: 32
+                        fontSize: main.width < 980 ? 16 : 18
+                        Layout.preferredWidth: main.width < 980 ? 28 : 32
                         Layout.preferredHeight: 28
                         onClicked: main.startNew(main.currentGroup)
                         ToolTip.visible: hovered
@@ -1354,8 +1358,8 @@ Window {
                         objectName: "groupMenuButton"
                         variant: "quiet"
                         text: "⋯"
-                        fontSize: 14
-                        Layout.preferredWidth: 32
+                        fontSize: main.width < 980 ? 12 : 14
+                        Layout.preferredWidth: main.width < 980 ? 28 : 32
                         Layout.preferredHeight: 28
                         onClicked: groupMenu.popup()
                         ToolTip.visible: hovered
@@ -1589,7 +1593,7 @@ Window {
                     id: detailsColumn
                     objectName: "detailsColumn"
                     anchors.fill: parent
-                    anchors.margins: 12
+                    anchors.margins: main.width < 980 ? 6 : 12
                     spacing: 8
                     visible: !main.editing && !main.creatingEntry
 
@@ -1893,17 +1897,22 @@ Window {
         Rectangle {
             anchors.centerIn: parent
             width: Math.min(520, parent.width - 40)
-            height: addColumn.implicitHeight + 36
+            height: Math.min(parent.height - 24, addColumn.implicitHeight + 36)
             radius: 12
             color: theme.window
             border.width: 1
             border.color: theme.mid
-            ColumnLayout {
-                id: addColumn
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+            Flickable {
+                anchors.fill: parent
                 anchors.margins: 18
+                contentWidth: width
+                contentHeight: addColumn.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                ColumnLayout {
+                id: addColumn
+                width: parent.width
                 spacing: 10
                 Label { text: main.joiningResult.length > 0 ? main.joiningResult : qsTr("Add a device"); color: main.joiningResult.length > 0 ? "#6fc28b" : theme.windowText; font.pixelSize: 17; font.weight: Font.DemiBold }
                 RowLayout {
@@ -1954,7 +1963,8 @@ Window {
                         anchors.centerIn: parent
                         property string rows: main.invite !== null && main.api ? main.api.qrMatrix(main.invite.link) : ""
                         property int side: rows.length > 0 ? rows.split("\n").length : 0
-                        property int cell: side > 0 ? Math.max(1, Math.floor(280 / side)) : 1
+                        property int limit: Math.min(280, Math.max(180, main.height - 300))
+                        property int cell: side > 0 ? Math.max(1, Math.floor(limit / side)) : 1
                         property var cells: {
                             const out = []
                             const lines = rows.length > 0 ? rows.split("\n") : []
@@ -2037,6 +2047,7 @@ Window {
                     visible: main.invite === null
                     spacing: 8
                     OverlayButton { objectName: "cancelAddDeviceIdle"; text: qsTr("Cancel"); onClicked: main.closeAddDevice() }
+                }
                 }
             }
         }
@@ -2139,7 +2150,7 @@ Window {
         ColumnLayout {
             anchors.fill: parent
             spacing: 10
-            Label { text: qsTr("Password health"); color: theme.windowText; font.pixelSize: 17; font.weight: Font.DemiBold }
+            Label { text: qsTr("Password check"); color: theme.windowText; font.pixelSize: 17; font.weight: Font.DemiBold }
             Label {
                 visible: main.health.reused.length === 0 && main.health.weak.length === 0
                 Layout.alignment: Qt.AlignHCenter

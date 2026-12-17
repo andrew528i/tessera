@@ -241,7 +241,7 @@ class VaultListTest {
         waitFor("log")
         compose.onNodeWithTag("log").performScrollTo().performClick()
         waitFor("logArea:passkey")
-        compose.onNodeWithTag("logArea:passkey").performClick()
+        compose.onNodeWithTag("logArea:passkey").performScrollTo().performClick()
         fun areas() = compose.onAllNodes(hasTestTag("logRecord")).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].first().text }.toSet()
         try {
             compose.waitUntil(5_000) { areas() == setOf("passkey") }

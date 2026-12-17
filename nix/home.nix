@@ -22,10 +22,28 @@ in
       defaultText = lib.literalMD "Tessera Desktop built from this repository";
       description = "The Tessera Desktop package. It also installs the D-Bus service that starts it on demand and its menu entry.";
     };
+    shortcut = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "Meta+P";
+      description = "Global shortcut of the quick window, managed by this configuration. The app binds it through the desktop and locks the setting in its Settings. null leaves it to the user.";
+    };
+    autostart = lib.mkOption {
+      type = lib.types.nullOr lib.types.bool;
+      default = null;
+      description = "Whether Tessera Desktop starts in the background at login, managed by this configuration. null leaves it to the user.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
     home.packages = [ cfg.package ];
+    home.file.".config/tessera-desktop/managed.ini" = lib.mkIf (cfg.shortcut != null || cfg.autostart != null) {
+      text = lib.concatStringsSep "\n" (
+        [ "[general]" ]
+        ++ lib.optional (cfg.shortcut != null) "shortcut=${cfg.shortcut}"
+        ++ lib.optional (cfg.autostart != null) "autostart=${lib.boolToString cfg.autostart}"
+      ) + "\n";
+    };
     home.activation.tesseraDesktopServices = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
       bus="/run/user/$(id -u)/bus"
       if [ -S "$bus" ]; then

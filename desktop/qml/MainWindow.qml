@@ -1940,6 +1940,8 @@ Window {
 
     component SettingsView: Item {
         ScrollView {
+            id: settingsScroll
+            objectName: "settingsScroll"
             anchors.fill: parent
             clip: true
             ColumnLayout {

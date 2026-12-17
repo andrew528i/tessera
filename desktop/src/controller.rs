@@ -1114,9 +1114,7 @@ impl Controller {
     }
 
     pub fn apply_autostart(&mut self, enabled: bool) {
-        if !self.settings.autostart_managed {
-            self.effects.push(Effect::ApplyAutostart(enabled));
-        }
+        self.effects.push(Effect::ApplyAutostart(enabled));
     }
 
     pub fn set_tray_icon(&mut self, enabled: bool) {

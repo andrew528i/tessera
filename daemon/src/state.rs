@@ -1,16 +1,17 @@
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use tessera_api::{ApiError, ErrorCode, SyncReport};
+use tessera_api::{ApiError, ErrorCode, ListenView, SyncReport};
 use tessera_core::clock::now_millis;
 use tessera_core::members::{Claim, DeviceKind, Member, Members, sign_device};
 use tessera_core::sync::{self, Replica, Report};
 use tessera_core::{Error, Keys, Result, Vault};
-use tessera_net::{Codes, Identity, Invites, LegacyDevice, PeerClient, RelayedCode, Trust};
+use tessera_net::{Codes, Event, Identity, Invites, LegacyDevice, PeerClient, PeerService, RelayedCode, Trust, serve};
+use tokio::net::TcpListener;
 use tokio::runtime::Handle;
-use tokio::sync::Notify;
+use tokio::sync::{Notify, broadcast};
 
 use crate::legacy::LegacyPeer;
 use crate::nearby::{Nearby, lan_address};
@@ -18,6 +19,8 @@ use crate::push::Push;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
 const CODES_TIMEOUT: Duration = Duration::from_secs(4);
+pub const DEFAULT_LISTEN_PORT: u16 = 7700;
+const LISTEN_FILE: &str = "listen.json";
 
 #[derive(Clone, Debug, Default)]
 pub struct SyncStatus {
@@ -43,12 +46,54 @@ pub struct Listen {
     pub port: u16,
 }
 
+struct ListenState {
+    configured: Option<Listen>,
+    enabled: bool,
+    port: u16,
+    stop: Option<tokio::sync::oneshot::Sender<()>>,
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+struct StoredListen {
+    #[serde(default)]
+    enabled: bool,
+    #[serde(default = "default_listen_port")]
+    port: u16,
+}
+
+impl Default for StoredListen {
+    fn default() -> Self {
+        Self { enabled: false, port: DEFAULT_LISTEN_PORT }
+    }
+}
+
+fn default_listen_port() -> u16 {
+    DEFAULT_LISTEN_PORT
+}
+
+fn stored_listen(state: &Path) -> StoredListen {
+    std::fs::read(state.join(LISTEN_FILE))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+fn store_listen(state: &Path, enabled: bool, port: u16) {
+    let stored = StoredListen { enabled, port };
+    if let Ok(bytes) = serde_json::to_vec(&stored)
+        && let Err(error) = std::fs::write(state.join(LISTEN_FILE), bytes)
+    {
+        eprintln!("tesserad: cannot store the listening setting: {error}");
+    }
+}
+
 pub struct Shared {
     pub replica: PathBuf,
     pub identity: Arc<Identity>,
     pub me: String,
     pub name: String,
-    pub listen: Option<Listen>,
+    listen: Mutex<ListenState>,
+    pub changes: broadcast::Sender<Event>,
     pub nearby: Option<Nearby>,
     pub server: Arc<Mutex<Replica>>,
     pub trust: Arc<Trust>,
@@ -82,12 +127,20 @@ impl Shared {
         let replica = state.join("replica.db");
         let server = Arc::new(Mutex::new(Replica::open(&replica)?));
         let trust = Arc::new(Trust::new(tessera_net::legacy_fingerprints(&legacy)));
+        let stored = stored_listen(&state);
+        let (changes, _) = broadcast::channel(64);
         Ok(Self {
             me: identity.fingerprint(),
             replica,
             identity: Arc::new(identity),
             name,
-            listen,
+            listen: Mutex::new(ListenState {
+                configured: listen,
+                enabled: stored.enabled,
+                port: stored.port,
+                stop: None,
+            }),
+            changes,
             nearby: None,
             server,
             trust,
@@ -132,13 +185,112 @@ impl Shared {
         self.trust.members(&lock(&self.server))
     }
 
+    fn active_listen(&self) -> Option<Listen> {
+        let listen = lock(&self.listen);
+        if let Some(configured) = &listen.configured {
+            return Some(Listen { host: configured.host.clone(), port: configured.port });
+        }
+        listen.enabled.then(|| Listen { host: None, port: listen.port })
+    }
+
+    fn listen_port(&self) -> u16 {
+        lock(&self.listen).port
+    }
+
     pub fn reachable_at(&self) -> Option<(String, u16)> {
-        let listen = self.listen.as_ref()?;
-        Some((listen.host.clone().or_else(lan_address)?, listen.port))
+        let listen = self.active_listen()?;
+        Some((listen.host.or_else(lan_address)?, listen.port))
     }
 
     pub fn listening(&self) -> Option<String> {
         self.reachable_at().map(|(host, port)| address(&host, port))
+    }
+
+    pub fn listen_view(&self) -> ListenView {
+        let managed = lock(&self.listen).configured.is_some();
+        ListenView { enabled: self.active_listen().is_some(), managed, address: self.listening(), port: self.listen_port() }
+    }
+
+    pub fn set_listen(self: &Arc<Self>, enabled: bool, port: Option<u16>) -> std::result::Result<ListenView, ApiError> {
+        if lock(&self.listen).configured.is_some() {
+            return Err(ApiError::new(ErrorCode::Invalid, "listening for other devices is set by the system configuration"));
+        }
+        if let Some(port) = port && port != 0 {
+            lock(&self.listen).port = port;
+        }
+        let current = lock(&self.listen).enabled;
+        if enabled != current {
+            if enabled {
+                let port = lock(&self.listen).port;
+                let bound = self.spawn_listen(Listen { host: None, port })?;
+                lock(&self.listen).stop = Some(bound);
+                if let Some(nearby) = &self.nearby {
+                    let _ = nearby.advertise(&self.me, port);
+                }
+            } else {
+                if let Some(stop) = lock(&self.listen).stop.take() {
+                    let _ = stop.send(());
+                }
+                if let Some(nearby) = &self.nearby {
+                    nearby.unadvertise();
+                }
+            }
+            lock(&self.listen).enabled = enabled;
+            let state = self.replica.parent().map(Path::to_path_buf).unwrap_or_default();
+            store_listen(&state, enabled, self.listen_port());
+            if let Err(error) = self.publish_profile() {
+                eprintln!("tesserad: cannot publish this device's address: {error}");
+            }
+            let shared = self.clone();
+            self.handle.spawn(async move {
+                let _ = shared.sync_all().await;
+            });
+        }
+        Ok(self.listen_view())
+    }
+
+    pub fn start_configured_listen(self: &Arc<Self>) -> std::result::Result<(), ApiError> {
+        let configured = {
+            let listen = lock(&self.listen);
+            if let Some(configured) = &listen.configured {
+                Some(Listen { host: configured.host.clone(), port: configured.port })
+            } else if listen.enabled {
+                Some(Listen { host: None, port: listen.port })
+            } else {
+                None
+            }
+        };
+        if let Some(listen) = configured {
+            let port = listen.port;
+            let stop = self.spawn_listen(listen)?;
+            lock(&self.listen).stop = Some(stop);
+            if let Some(nearby) = &self.nearby {
+                let _ = nearby.advertise(&self.me, port);
+            }
+        }
+        Ok(())
+    }
+
+    fn spawn_listen(self: &Arc<Self>, listen: Listen) -> std::result::Result<tokio::sync::oneshot::Sender<()>, ApiError> {
+        let (stop, stopped) = tokio::sync::oneshot::channel();
+        let shared = self.clone();
+        let bound = self.handle.block_on(async move {
+            let listener = TcpListener::bind(("0.0.0.0", listen.port))
+                .await
+                .map_err(|error| ApiError::new(ErrorCode::Network, format!("cannot listen on port {}: {error}", listen.port)))?;
+            let service = PeerService::new(shared.server.clone(), shared.trust.clone(), shared.invites.clone(), shared.codes.clone(), shared.changes.clone());
+            let boot = shared.clone();
+            tokio::spawn(async move {
+                let shutdown = async move {
+                    let _ = stopped.await;
+                };
+                if let Err(error) = serve(listener, &boot.identity, service, shutdown).await {
+                    eprintln!("tesserad: {error}");
+                }
+            });
+            Ok::<(), ApiError>(())
+        });
+        bound.map(|()| stop)
     }
 
     pub fn targets(&self) -> Result<Vec<Target>> {

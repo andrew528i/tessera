@@ -22,6 +22,9 @@ pub enum Request {
     Unlock { password: Secret },
     Lock,
     Pair { link: Secret, name: String },
+    RestoreBackup { data: Secret, password: Secret, name: String },
+    Listen,
+    SetListen { enabled: bool, #[serde(default)] port: Option<u16> },
     List,
     Trashed,
     Item { id: Id },
@@ -31,6 +34,7 @@ pub enum Request {
     Create { kind: Kind, fields: Vec<FieldInput>, #[serde(default)] group: Option<Id> },
     Update { id: Id, fields: Vec<FieldInput> },
     Move { id: Id, group: Option<Id> },
+    MoveMany { moves: Vec<MoveRef> },
     Trash { id: Id },
     Restore { id: Id },
     Purge { id: Id },
@@ -475,6 +479,25 @@ pub struct FieldInput {
     pub value: Option<Secret>,
     #[serde(default)]
     pub protected: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MoveRef {
+    pub id: Id,
+    pub group: Option<Id>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Moved {
+    pub moved: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ListenView {
+    pub enabled: bool,
+    pub managed: bool,
+    pub address: Option<String>,
+    pub port: u16,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

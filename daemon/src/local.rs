@@ -14,7 +14,7 @@ use serde_json::Value;
 use tessera_api::{
     ActivityView, ApiError, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedFile, ExportedPasskey, FieldInput,
     File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, ImportPreviewView, ImportReport, InviteView, LossView,
-    Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
+    Moved, Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
 };
 use tessera_core::clock::now_millis;
 use tessera_core::crypto::KdfParams;
@@ -139,6 +139,9 @@ impl Session {
                 done()
             }
             Request::Pair { link, name } => self.pair(&link, &name),
+            Request::RestoreBackup { data, password, name } => self.restore(&data, &password, &name),
+            Request::Listen => ok(self.shared.listen_view()),
+            Request::SetListen { enabled, port } => self.shared.set_listen(enabled, port).and_then(ok),
             Request::Generate { style } => ok(Generated { password: generate(style)? }),
             request => self.unlocked(request),
         }
@@ -221,6 +224,14 @@ impl Session {
             Request::Move { id, group } => {
                 vault.move_to(id, group)?;
                 done()
+            }
+            Request::MoveMany { moves } => {
+                let mut moved = 0;
+                for movement in moves {
+                    vault.move_to(movement.id, movement.group)?;
+                    moved += 1;
+                }
+                ok(Moved { moved })
             }
             Request::Trash { id } => {
                 vault.trash_item(id)?;
@@ -405,6 +416,9 @@ impl Session {
             | Request::Unlock { .. }
             | Request::Lock
             | Request::Pair { .. }
+            | Request::RestoreBackup { .. }
+            | Request::Listen
+            | Request::SetListen { .. }
             | Request::Generate { .. } => unreachable!("handled before unlocking"),
         }
     }
@@ -501,6 +515,40 @@ impl Session {
         done()
     }
 
+    fn restore(&mut self, data: &Secret, password: &Secret, name: &str) -> Reply {
+        if Vault::is_set_up(&self.shared.replica)? {
+            return Err(ApiError::new(ErrorCode::Invalid, "this device already holds a vault"));
+        }
+        let bytes = STANDARD
+            .decode(data.as_bytes())
+            .map_err(|_| ApiError::new(ErrorCode::Invalid, "the backup is not base64"))?;
+        let (_, opened) = backup::open(&bytes, password.as_bytes())?;
+        check_password(password)?;
+        let mut vault = Vault::create(&self.shared.replica, password.as_bytes(), KdfParams::recommended()?)?;
+        let name = if name.trim().is_empty() { self.shared.name.clone() } else { name.trim().to_owned() };
+        let statement = vault.sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name, kind: DeviceKind::Desktop })?;
+        vault.add_statements(&[statement])?;
+        let imported = match vault.import(&opened) {
+            Ok(imported) => imported,
+            Err(error) => {
+                drop(vault);
+                let replica = self.shared.replica.clone();
+                for suffix in ["", "-wal", "-shm"] {
+                    let mut path = replica.clone().into_os_string();
+                    path.push(suffix);
+                    let _ = fs::remove_file(path);
+                }
+                return Err(error.into());
+            }
+        };
+        self.opened(vault);
+        self.dirty = true;
+        self.shared.publish_profile()?;
+        self.shared.wake.notify_one();
+        self.sync_soon(Duration::ZERO);
+        ok(ImportReport { added: imported.added, merged: imported.merged, skipped: imported.skipped })
+    }
+
     fn change_password(&mut self, current: &Secret, new: &Secret) -> Reply {
         let vault = self.vault.take().ok_or_else(locked)?;
         let verified = vault.header().and_then(|header| header.unlock(current.as_bytes()));
@@ -560,8 +608,8 @@ fn devices(shared: &Shared) -> Reply {
 }
 
 fn invite(shared: &Shared, vault: &Vault, name: Option<&str>) -> Reply {
-    if shared.listen.is_none() {
-        return Err(ApiError::new(ErrorCode::Invalid, "this device does not listen for other devices, set services.tessera.listen"));
+    if shared.listening().is_none() {
+        return Err(ApiError::new(ErrorCode::Invalid, "this device does not listen for other devices, turn on letting devices connect in Settings or the services.tessera.listen option"));
     }
     let (host, port) = shared
         .reachable_at()
@@ -577,6 +625,7 @@ fn mutates(request: &Request) -> bool {
         Request::Create { .. }
             | Request::Update { .. }
             | Request::Move { .. }
+            | Request::MoveMany { .. }
             | Request::Trash { .. }
             | Request::Restore { .. }
             | Request::Purge { .. }

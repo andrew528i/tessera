@@ -7,7 +7,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
     ApiError, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, HealthView,
-    ImportReport, InviteView, ItemView, Request, Revealed, SmsCode, Status, Style, SyncReport,
+    ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, Request, Revealed, SmsCode, Status, Style, SyncReport,
 };
 use tessera_core::Kind;
 use tessera_core::members::DeviceKind;
@@ -667,4 +667,115 @@ fn import_review_rows_choices_changed_file_and_undo_replace_through_the_daemon()
         .unwrap_err();
     assert_eq!(error.message, "The file changed since it was read; read it again");
     let _: Option<PreviewRowView> = None;
+}
+
+#[test]
+fn a_laptop_restores_a_backup_as_its_own_vault() {
+    let founder = Daemon::start(None);
+    let mut desk = founder.client();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Mail"), input(field::PASSWORD, "hunter22")], group: None }).unwrap();
+    let exported: Exported = desk.call(&Request::Export { password: secret("correct horse battery") }).unwrap();
+
+    let laptop = Daemon::start(None);
+    let mut fresh = laptop.client();
+    let status: Status = fresh.call(&Request::Status).unwrap();
+    assert!(!status.vault);
+    let broken = fresh.call::<ImportReport>(&Request::RestoreBackup { data: secret("not base64!"), password: secret("x"), name: "Laptop".into() }).unwrap_err();
+    assert_eq!(broken.code, ErrorCode::Invalid);
+    let wrong = fresh
+        .call::<ImportReport>(&Request::RestoreBackup { data: exported.data.clone(), password: secret("wrong horse battery"), name: "Laptop".into() })
+        .unwrap_err();
+    assert_eq!(wrong.code, ErrorCode::WrongPassword);
+    let status: Status = fresh.call(&Request::Status).unwrap();
+    assert!(!status.vault, "a refused restore leaves the computer without a vault");
+    let report: ImportReport =
+        fresh.call(&Request::RestoreBackup { data: exported.data.clone(), password: secret("correct horse battery"), name: "Laptop".into() }).unwrap();
+    assert_eq!(report, ImportReport { added: 1, merged: 0, skipped: 0 });
+    let status: Status = fresh.call(&Request::Status).unwrap();
+    assert!(status.vault && status.unlocked, "the restored vault is open at once");
+    assert_eq!(titles(&mut fresh), ["Mail"]);
+    let devices: Vec<DeviceView> = fresh.call(&Request::Devices).unwrap();
+    let me = devices.iter().find(|device| device.this).unwrap();
+    assert_eq!((me.name.as_str(), me.kind.as_str()), ("Laptop", "desktop"));
+    let again = fresh.call::<ImportReport>(&Request::RestoreBackup { data: exported.data, password: secret("correct horse battery"), name: "Again".into() }).unwrap_err();
+    assert_eq!(again.code, ErrorCode::Invalid);
+}
+
+#[test]
+fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
+    let daemon = Daemon::start(None);
+    let mut client = daemon.client();
+    let view: ListenView = client.call(&Request::Listen).unwrap();
+    assert!(!view.enabled && !view.managed);
+    assert_eq!(client.call::<InviteView>(&Request::Invite { name: None }).unwrap_err().code, ErrorCode::Locked);
+    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    let refused = client.call::<InviteView>(&Request::Invite { name: None }).unwrap_err();
+    assert_eq!(refused.code, ErrorCode::Invalid, "the daemon does not listen yet");
+
+    let port = free_port();
+    let view: ListenView = client.call(&Request::SetListen { enabled: true, port: Some(port) }).unwrap();
+    assert!(view.enabled && !view.managed);
+    assert_eq!(view.address.as_deref().map(|address| address.ends_with(&format!(":{port}"))), Some(true));
+    let status: Status = client.call(&Request::Status).unwrap();
+    assert!(status.listening.is_some());
+    let invite: InviteView = client.call(&Request::Invite { name: Some("Phone".into()) }).unwrap();
+    assert!(!invite.link.is_empty());
+
+    let view: ListenView = client.call(&Request::SetListen { enabled: false, port: None }).unwrap();
+    assert!(!view.enabled && view.address.is_none());
+    let status: Status = client.call(&Request::Status).unwrap();
+    assert!(status.listening.is_none());
+    assert_eq!(client.call::<InviteView>(&Request::Invite { name: None }).unwrap_err().code, ErrorCode::Invalid);
+
+    let started = Instant::now();
+    let view: ListenView = loop {
+        match client.call::<ListenView>(&Request::SetListen { enabled: true, port: Some(port) }) {
+            Ok(view) => break view,
+            Err(error) if started.elapsed() < Duration::from_secs(10) => {
+                assert_eq!(error.code, ErrorCode::Network, "{}", error.message);
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(error) => panic!("the listener did not come back: {}", error.message),
+        }
+    };
+    assert!(view.enabled && view.address.is_some());
+
+    let managed = Daemon::start(Some(free_port()));
+    let mut client = managed.client();
+    let view: ListenView = client.call(&Request::Listen).unwrap();
+    assert!(view.enabled && view.managed && view.address.is_some());
+    let refused = client.call::<ListenView>(&Request::SetListen { enabled: false, port: None }).unwrap_err();
+    assert_eq!(refused.code, ErrorCode::Invalid);
+    let status: Status = client.call(&Request::Status).unwrap();
+    assert!(status.listening.is_some());
+}
+
+#[test]
+fn many_entries_move_in_one_request() {
+    let daemon = Daemon::start(None);
+    let mut client = daemon.client();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    let group: Created = client.call(&Request::CreateGroup { name: "Work".into() }).unwrap();
+    let first: Created = client.call(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "GitHub")], group: None }).unwrap();
+    let second: Created = client.call(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "GitLab")], group: None }).unwrap();
+    let moved: Moved = client
+        .call(&Request::MoveMany {
+            moves: vec![
+                MoveRef { id: first.id, group: Some(group.id) },
+                MoveRef { id: second.id, group: Some(group.id) },
+            ],
+        })
+        .unwrap();
+    assert_eq!(moved.moved, 2);
+    let entries: Vec<Entry> = client.call(&Request::List).unwrap();
+    assert!(entries.iter().all(|entry| entry.group.as_ref().is_some_and(|group| group.name == "Work")));
+    let moved: Moved = client.call(&Request::MoveMany { moves: vec![MoveRef { id: first.id, group: None }] }).unwrap();
+    assert_eq!(moved.moved, 1);
+    let entries: Vec<Entry> = client.call(&Request::List).unwrap();
+    assert_eq!(entries.iter().filter(|entry| entry.group.is_none()).map(|entry| entry.title.as_str()).collect::<Vec<_>>(), ["GitHub"]);
+    let missing = client
+        .call::<Moved>(&Request::MoveMany { moves: vec![MoveRef { id: second.id, group: Some(tessera_core::Id([9; 16])) }] })
+        .unwrap_err();
+    assert_eq!(missing.code, ErrorCode::NotFound);
 }

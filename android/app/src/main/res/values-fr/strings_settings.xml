@@ -425,6 +425,7 @@
     <string name="import_wrong_source_apple">Choisissez un export Apple Mots de passe (.csv)</string>
     <string name="import_source_installed">Installés sur ce téléphone</string>
     <string name="import_source_other">Autres</string>
+    <string name="import_source_other_browsers">Autres navigateurs</string>
     <string name="import_source_chromium">Chromium</string>
     <string name="import_source_librewolf">LibreWolf</string>
     <string name="import_source_brave">Brave</string>

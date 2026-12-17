@@ -413,6 +413,7 @@
     <string name="import_wrong_source_apple">Pick an Apple Passwords export (.csv)</string>
     <string name="import_source_installed">Installed on this phone</string>
     <string name="import_source_other">Other</string>
+    <string name="import_source_other_browsers">Other browsers</string>
     <string name="import_source_chromium">Chromium</string>
     <string name="import_source_librewolf">LibreWolf</string>
     <string name="import_source_brave">Brave</string>

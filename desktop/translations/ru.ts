@@ -1414,6 +1414,10 @@
         <translation>Другие</translation>
     </message>
     <message>
+        <source>Other browsers</source>
+        <translation>Другие браузеры</translation>
+    </message>
+    <message>
         <source>Pick a %1 export</source>
         <translation>Выберите экспорт %1</translation>
     </message>

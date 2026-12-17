@@ -124,6 +124,7 @@ OverlayTestCase {
         const view = child("importExport")
         click(child("importButton"))
         compare(view.stage, "source")
+        click(child("importOtherBrowsers"))
         click(child("importSourceChrome"))
         compare(view.source, "chrome")
         compare(view.stage, "pick")

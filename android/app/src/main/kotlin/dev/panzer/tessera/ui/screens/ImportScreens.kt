@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.lazy.LazyColumn
@@ -80,7 +82,6 @@ import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.SelectableRow
 import dev.panzer.tessera.ui.components.SettingRow
 import dev.panzer.tessera.ui.components.TesseraTextField
-import dev.panzer.tessera.ui.components.Tile
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.data.AppSettings
@@ -188,18 +189,28 @@ private fun ImportSourceLogo(info: uniffi.tessera.ImportSourceInfo) {
             }
         }
     }
-    val found = appIcon
-    if (found != null) {
-        Tile(title, found, 32.dp)
-    } else {
-        val icon = SourceLogos.icon(info.logo)
-        Box(
-            Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(32.dp * 0.28f))
-                .background(Palette.raised),
-            contentAlignment = Alignment.Center,
-        ) {
+    val tag = sourceTag(info.id)
+    Box(
+        Modifier
+            .size(32.dp)
+            .clip(RoundedCornerShape(32.dp * 0.28f))
+            .background(Palette.raised)
+            .testTag("sourceTile_$tag"),
+        contentAlignment = Alignment.Center,
+    ) {
+        val found = appIcon
+        if (found != null) {
+            Image(
+                bitmap = found,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(RoundedCornerShape(20.dp * 0.28f))
+                    .testTag("sourceAppIcon_$tag"),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            val icon = SourceLogos.icon(info.logo)
             if (icon != null) {
                 Image(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
             } else {
@@ -245,6 +256,9 @@ private fun ImportSourcePanel(
 ) {
     val installed = sources.filter { it.installed }
     val other = sources.filter { !it.installed }
+    val tools = other.filter { !BrowserDetection.isBrowserId(browserKeyOf(it.id)) }
+    val browsers = other.filter { BrowserDetection.isBrowserId(browserKeyOf(it.id)) }
+    var browsersExpanded by remember(sources) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (installed.isNotEmpty()) {
             Text(stringResource(R.string.import_source_installed), style = MaterialTheme.typography.labelLarge, color = Palette.muted)
@@ -266,7 +280,7 @@ private fun ImportSourcePanel(
         }
         Panel {
             Column {
-                other.forEachIndexed { index, info ->
+                tools.forEachIndexed { index, info ->
                     if (index > 0) Divider()
                     SettingRow(
                         stringResource(sourceTitleKey(info.titleKey)),
@@ -275,6 +289,36 @@ private fun ImportSourcePanel(
                         tag = "$tagPrefix${sourceTag(info.id)}",
                         leading = { ImportSourceLogo(info) },
                     )
+                }
+                if (browsers.isNotEmpty()) {
+                    if (tools.isNotEmpty()) Divider()
+                    SettingRow(
+                        stringResource(R.string.import_source_other_browsers),
+                        null,
+                        onClick = { browsersExpanded = !browsersExpanded },
+                        tag = "${tagPrefix}OtherBrowsers",
+                        leading = { Spacer(Modifier.size(32.dp)) },
+                        trailing = {
+                            Text(
+                                "›",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Palette.muted,
+                                modifier = Modifier.rotate(if (browsersExpanded) 90f else 0f),
+                            )
+                        },
+                    )
+                    if (browsersExpanded) {
+                        browsers.forEach { info ->
+                            Divider()
+                            SettingRow(
+                                stringResource(sourceTitleKey(info.titleKey)),
+                                null,
+                                onClick = { onPick(info) },
+                                tag = "$tagPrefix${sourceTag(info.id)}",
+                                leading = { ImportSourceLogo(info) },
+                            )
+                        }
+                    }
                 }
             }
         }

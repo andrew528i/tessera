@@ -313,6 +313,8 @@ class BackupFlowTest {
         val name = "chrome-import.csv"
         writeDownload(name, "name,url,username,password,note\nBrowser Site,https://browser.example/login,alice,secret-from-browser,Imported note\n", "text/csv")
         openSettingsRow("importBackup")
+        waitFor("sourceOtherBrowsers")
+        compose.onNodeWithTag("sourceOtherBrowsers").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitFor("sourceChrome")
         compose.onNodeWithTag("sourceChrome").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitFor("importChooseFile")

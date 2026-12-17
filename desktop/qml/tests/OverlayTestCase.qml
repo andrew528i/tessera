@@ -122,8 +122,8 @@ TestCase {
             { "id": "chrome", "origin": "file", "path": "" },
             { "id": "firefox", "origin": "file", "path": "" },
             { "id": "apple", "origin": "file", "path": "" },
-            { "id": "firefox-device", "origin": "device", "path": "/home/person/.mozilla/firefox/abc.default-release" },
-            { "id": "chrome-device", "origin": "device", "path": "/home/person/.config/google-chrome/Default" }
+            { "id": "firefox-device", "origin": "device", "path": "/home/person/.mozilla/firefox/abc.default-release", "installed": true },
+            { "id": "chrome-device", "origin": "device", "path": "/home/person/.config/google-chrome/Default", "installed": true }
         ]
         record(root.valueSelected, "selectedValues", (path, field, action) => [path, field, action])
         record(root.copyValueRequested, "copiedValues", (value, message) => [value, message])

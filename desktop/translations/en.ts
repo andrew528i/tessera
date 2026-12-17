@@ -1414,6 +1414,10 @@
         <translation>Other</translation>
     </message>
     <message>
+        <source>Other browsers</source>
+        <translation>Other browsers</translation>
+    </message>
+    <message>
         <source>Pick a %1 export</source>
         <translation>Pick a %1 export</translation>
     </message>

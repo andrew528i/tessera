@@ -619,8 +619,8 @@ TestCase {
 
     function test_import_sources_come_from_the_backend_and_found_profiles_are_offered() {
         fake.sources = fake.sources.concat([
-            { "id": "firefox-device", "origin": "device", "path": "/home/person/.mozilla/firefox/abc.default-release" },
-            { "id": "chrome-device", "origin": "device", "path": "/home/person/.config/google-chrome/Default" }
+            { "id": "firefox-device", "origin": "device", "path": "/home/person/.mozilla/firefox/abc.default-release", "installed": true },
+            { "id": "chrome-device", "origin": "device", "path": "/home/person/.config/google-chrome/Default", "installed": true }
         ])
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
         main.reloadStatus()
@@ -628,10 +628,17 @@ TestCase {
         settle()
         const view = named("mainImportExport")
         verify(view.visible)
+        press("importButton")
+        settle()
+        compare(view.stage, "source")
         compare(view.sources.length, 9)
         verify(named("importSourceChrome") !== null)
         verify(named("importSourceFirefox") !== null)
         verify(named("importSourceApple") !== null)
+        verify(!view.browsersExpanded)
+        verify(!named("importSourceChrome").parent.visible)
+        verify(!named("importSourceFirefox").parent.visible)
+        verify(named("importSourceApple").parent.visible)
         press("importSourceFirefoxDevice")
         compare(view.source, "firefox-device")
         compare(fake.last("previewImport"), ["previewImport", "/home/person/.mozilla/firefox/abc.default-release", "", ""])
@@ -654,10 +661,17 @@ TestCase {
         settle()
         const view = named("mainImportExport")
         verify(view.visible)
+        press("importButton")
+        settle()
+        compare(view.stage, "source")
         compare(view.installedSources.length, 2)
         compare(view.otherSources.length, 2)
+        compare(view.toolSources.length, 1)
+        compare(view.hiddenBrowserSources.length, 1)
         verify(named("importSourceBraveDevice") !== null)
         verify(named("importSourceFirefoxDevice") !== null)
+        verify(named("importOtherBrowsers") !== null)
+        verify(!named("importSourceChrome").parent.visible)
         verify(view.sourceIcon("brave-device").toString().endsWith("source-brave.svg"))
         press("importSourceBraveDevice")
         compare(view.source, "brave-device")
@@ -666,6 +680,11 @@ TestCase {
         compare(view.sourceHelpText(view.sourceHelpKey), "Brave → Settings → Passwords → Export")
         compare(view.sourceHelpText("import_source_firefox_device_subtitle"), "Reads saved logins from Firefox on this computer")
         view.reset()
+        press("importButton")
+        settle()
+        press("importOtherBrowsers")
+        verify(view.browsersExpanded)
+        verify(named("importSourceChrome").parent.visible)
         press("importSourceChrome")
         compare(view.source, "chrome")
         compare(view.stage, "pick")
@@ -692,6 +711,9 @@ TestCase {
         settle()
         const view = named("mainImportExport")
         verify(view.visible)
+        press("importButton")
+        settle()
+        compare(view.stage, "source")
         const logos = ["tessera", "keepassxc", "1password", "bitwarden", "apple", "chrome", "chromium", "firefox", "librewolf", "brave", "vivaldi", "edge", "opera", "samsung-internet", "duckduckgo", "vanadium"]
         for (let index = 0; index < logos.length; ++index) {
             verify(view.sourceIcon(logos[index]).toString().endsWith("source-" + logos[index] + ".svg"), logos[index])
@@ -706,6 +728,39 @@ TestCase {
         press("importProfile_1")
         compare(view.filePath, "/home/person/.mozilla/firefox/bbb.work")
         compare(fake.last("previewImport"), ["previewImport", "/home/person/.mozilla/firefox/bbb.work", "", ""])
+    }
+
+    function test_header_back_sits_left_of_title_and_other_browsers_expands_in_place() {
+        fake.sources = [
+            { "id": "tessera", "logo": "tessera", "origin": "file", "path": "", "installed": false },
+            { "id": "chrome", "logo": "chrome", "origin": "file", "path": "", "installed": false },
+            { "id": "firefox", "logo": "firefox", "origin": "file", "path": "", "installed": false }
+        ]
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        const back = named("importExportBack")
+        const title = named("importTitle")
+        verify(back !== null && title !== null)
+        verify(back.x < title.x, "back arrow sits to the left of the title")
+        verify(Math.abs((back.y + back.height / 2) - (title.y + title.height / 2)) < 12, "back arrow and title share the header line")
+        press("importButton")
+        settle()
+        compare(view.stage, "source")
+        verify(!view.browsersExpanded)
+        compare(view.toolSources.length, 1)
+        compare(view.hiddenBrowserSources.length, 2)
+        press("importOtherBrowsers")
+        verify(view.browsersExpanded)
+        verify(named("importSourceChrome").parent.visible)
+        verify(named("importSourceFirefox").parent.visible)
+        press("importOtherBrowsers")
+        verify(!view.browsersExpanded)
+        verify(!named("importSourceChrome").parent.visible)
+        press("importExportBack")
+        compare(view.stage, "home")
     }
 
     function test_journal_lists_locked_saves_imports_and_exports() {

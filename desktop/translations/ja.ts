@@ -1414,6 +1414,10 @@
         <translation>その他</translation>
     </message>
     <message>
+        <source>Other browsers</source>
+        <translation>その他のブラウザ</translation>
+    </message>
+    <message>
         <source>Pick a %1 export</source>
         <translation>%1のエクスポートを選択</translation>
     </message>

@@ -128,9 +128,9 @@ class ImportShotsTest {
     }
 
     private fun pickFile(name: String) {
-        val picker = device.wait(Until.findObject(By.textContains("Downloads")), 20_000)
+        val picker = device.wait(Until.findObject(By.desc("Show roots")), 20_000)
         assertTrue("the file picker opens", picker != null)
-        var listed = device.wait(Until.findObject(By.text(name)), 8_000)
+        var listed = device.wait(Until.findObject(By.text(name)), 3_000)
         if (listed == null) {
             chooseDownloads()
             listed = device.wait(Until.findObject(By.text(name)), 20_000)
@@ -177,13 +177,19 @@ class ImportShotsTest {
         try {
             openMain()
             openSettingsRow("importBackup")
-            waitFor("sourceChrome")
-            waitFor("sourceFirefox")
+            waitFor("sourceTessera")
             waitFor("sourceApple")
+            waitFor("sourceOtherBrowsers")
             assertTrue("no installed browser header without installed browsers", compose.onAllNodes(hasText("Installed on this phone")).fetchSemanticsNodes().isEmpty())
             assertTrue("export hints are not in the source list", compose.onAllNodes(hasText("Chrome → Password Manager → Export")).fetchSemanticsNodes().isEmpty())
+            assertTrue("uninstalled browsers start collapsed", !compose.exists("sourceChrome") && !compose.exists("sourceFirefox"))
+            assertTrue("Tessera sits in the same tile", compose.exists("sourceTile_Tessera"))
             compose.onNodeWithTag("sourceApple").performScrollTo()
             shot("01-import-sources.png")
+            compose.onNodeWithTag("sourceOtherBrowsers").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitFor("sourceChrome")
+            waitFor("sourceFirefox")
+            waitFor("sourceTile_Firefox")
             compose.onNodeWithTag("sourceChrome").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             waitFor("importSourceHint")
             waitForText("Chrome → Password Manager → Export")
@@ -200,10 +206,18 @@ class ImportShotsTest {
             openSettingsRow("importBackup")
             waitFor("sourceChrome")
             waitFor("sourceBrave")
+            waitFor("sourceOtherBrowsers")
             waitForText("Installed on this phone")
             assertTrue("Brave is offered as an installed browser", compose.exists("sourceBrave"))
             assertTrue("Tessera backup stays under Other", compose.exists("sourceTessera"))
+            assertTrue("installed Chrome sits in the common dark tile with a clipped app icon", compose.exists("sourceTile_Chrome") && compose.exists("sourceAppIcon_Chrome"))
+            assertTrue("installed Brave sits in the common dark tile", compose.exists("sourceTile_Brave"))
+            assertTrue("bundled Tessera logo uses the same tile", compose.exists("sourceTile_Tessera"))
+            assertTrue("uninstalled Firefox stays collapsed", !compose.exists("sourceFirefox"))
             shot("04-import-sources-installed.png")
+            compose.onNodeWithTag("sourceOtherBrowsers").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitFor("sourceFirefox")
+            waitFor("sourceTile_Firefox")
         } finally {
             BrowserDetection.overrideForTests = null
         }
@@ -217,10 +231,8 @@ class ImportShotsTest {
             openSettingsRow("importBackup")
             waitFor("sourceChrome")
             waitFor("sourceBrave")
+            waitFor("sourceOtherBrowsers")
             shot("sources-installed.png")
-            compose.onNodeWithTag("sourceApple").performScrollTo()
-            Thread.sleep(300)
-            shot("sources-installed-bottom.png")
         } finally {
             BrowserDetection.overrideForTests = null
         }
@@ -232,12 +244,10 @@ class ImportShotsTest {
         try {
             openMain()
             openSettingsRow("importBackup")
-            waitFor("sourceChrome")
+            waitFor("sourceTessera")
             waitFor("sourceApple")
+            waitFor("sourceOtherBrowsers")
             shot("sources-none.png")
-            compose.onNodeWithTag("sourceApple").performScrollTo()
-            Thread.sleep(300)
-            shot("sources-none-bottom.png")
         } finally {
             BrowserDetection.overrideForTests = null
         }
@@ -275,6 +285,8 @@ class ImportShotsTest {
                 "Router,http://192.168.1.1/,admin,hunter2-example,\n",
         )
         openSettingsRow("importBackup")
+        waitFor("sourceOtherBrowsers")
+        compose.onNodeWithTag("sourceOtherBrowsers").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitFor("sourceChrome")
         compose.onNodeWithTag("sourceChrome").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitFor("importChooseFile")

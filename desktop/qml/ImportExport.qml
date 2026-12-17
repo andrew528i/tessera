@@ -20,8 +20,11 @@ ColumnLayout {
     property var preview: ({})
     property var report: ({})
     property var sources: []
+    property bool browsersExpanded: false
     property var installedSources: sources.filter(function (entry) { return entry && entry.installed === true })
     property var otherSources: sources.filter(function (entry) { return !entry || entry.installed !== true })
+    property var toolSources: otherSources.filter(function (entry) { return !entry || !browserOf(entry.id) })
+    property var hiddenBrowserSources: otherSources.filter(function (entry) { return entry && browserOf(entry.id) !== "" })
     property real maxHeight: 100000
     spacing: 8
 
@@ -62,6 +65,7 @@ ColumnLayout {
         exportPath = ""
         groupName = "KeePassXC"
         placement = "group"
+        browsersExpanded = false
         preview = ({})
         report = ({})
     }
@@ -407,13 +411,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        Label {
-            text: qsTr("Import and export")
-            color: palette.windowText
-            font.pixelSize: 15
-            font.weight: Font.DemiBold
-        }
-        Item { Layout.fillWidth: true }
+        spacing: 8
         OverlayButton {
             objectName: "importExportBack"
             text: "←"
@@ -423,6 +421,14 @@ ColumnLayout {
             ToolTip.visible: hovered
             ToolTip.text: qsTr("Back")
         }
+        Label {
+            objectName: "importTitle"
+            text: qsTr("Import and export")
+            color: palette.windowText
+            font.pixelSize: 15
+            font.weight: Font.DemiBold
+        }
+        Item { Layout.fillWidth: true }
     }
 
     ColumnLayout {
@@ -529,12 +535,88 @@ ColumnLayout {
                             font.pixelSize: 11
                         }
                         Repeater {
-                            model: importExport.otherSources
+                            model: importExport.toolSources
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 0
                                 Rectangle {
                                     visible: index > 0
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 12
+                                    Layout.rightMargin: 12
+                                    height: 1
+                                    color: palette.mid
+                                }
+                                SourceRow {
+                                    source: modelData
+                                    text: importExport.sourceTitle(modelData.id)
+                                    enabled: !importExport.busy
+                                    onClicked: importExport.pickSource(modelData)
+                                }
+                            }
+                        }
+                        ColumnLayout {
+                            visible: importExport.hiddenBrowserSources.length > 0
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Rectangle {
+                                visible: importExport.toolSources.length > 0
+                                Layout.fillWidth: true
+                                Layout.leftMargin: 12
+                                Layout.rightMargin: 12
+                                height: 1
+                                color: palette.mid
+                            }
+                            Button {
+                                id: otherBrowsersButton
+                                objectName: "importOtherBrowsers"
+                                Layout.fillWidth: true
+                                implicitHeight: 44
+                                padding: 0
+                                hoverEnabled: true
+                                focusPolicy: Qt.StrongFocus
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Other browsers")
+                                text: qsTr("Other browsers")
+                                background: Rectangle {
+                                    color: otherBrowsersButton.activeFocus ? palette.selection : otherBrowsersButton.hovered ? palette.midlight : "transparent"
+                                }
+                                contentItem: Item {
+                                    implicitHeight: 44
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 12
+                                        anchors.rightMargin: 12
+                                        spacing: 10
+                                        Item { Layout.preferredWidth: 30; Layout.preferredHeight: 30 }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            Layout.alignment: Qt.AlignVCenter
+                                            text: otherBrowsersButton.text
+                                            color: palette.windowText
+                                            font.pixelSize: 13
+                                        }
+                                        Label {
+                                            Layout.alignment: Qt.AlignVCenter
+                                            text: "›"
+                                            color: palette.placeholderText
+                                            font.pixelSize: 17
+                                            rotation: importExport.browsersExpanded ? 90 : 0
+                                        }
+                                    }
+                                }
+                                onClicked: importExport.browsersExpanded = !importExport.browsersExpanded
+                                ToolTip.text: qsTr("Other browsers")
+                                ToolTip.delay: 500
+                            }
+                        }
+                        Repeater {
+                            model: importExport.hiddenBrowserSources
+                            ColumnLayout {
+                                visible: importExport.browsersExpanded
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Rectangle {
                                     Layout.fillWidth: true
                                     Layout.leftMargin: 12
                                     Layout.rightMargin: 12

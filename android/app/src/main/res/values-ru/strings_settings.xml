@@ -445,6 +445,7 @@
     <string name="import_wrong_source_apple">Выберите экспорт Apple Пароли (.csv)</string>
     <string name="import_source_installed">Установлены на этом телефоне</string>
     <string name="import_source_other">Другие</string>
+    <string name="import_source_other_browsers">Другие браузеры</string>
     <string name="import_source_chromium">Chromium</string>
     <string name="import_source_librewolf">LibreWolf</string>
     <string name="import_source_brave">Brave</string>

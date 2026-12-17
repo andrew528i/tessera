@@ -1468,14 +1468,14 @@ mod tests {
         let recycled = preview.rows.iter().filter(|row| row.in_recycle_bin).count();
         let importable = total - recycled;
         assert!(total > 10 && recycled == 1 && preview.rows.len() == total);
-        assert_eq!(preview.needs_password, false);
+        assert!(!preview.needs_password);
         assert!(preview.rows.iter().any(|row| row.in_recycle_bin && !row.checked_by_default));
 
         let kdbx = fixtures.join("keepassxc-keyfile-argon2id.kdbx");
         let key = fixtures.join("keepassxc-keyfile.key");
         let preview = vault.client.preview_import(kdbx.to_str().unwrap(), "probe-pass", key.to_str().unwrap()).unwrap();
         assert_eq!(preview.format, tessera_api::ImportFormat::Kdbx);
-        assert_eq!(preview.needs_password, true);
+        assert!(preview.needs_password);
         assert_eq!(preview.total, 20);
         assert!(vault.client.preview_import(kdbx.to_str().unwrap(), "wrong", key.to_str().unwrap()).is_err());
 
@@ -1504,7 +1504,7 @@ mod tests {
         assert_eq!(preview.entries, importable);
         assert_eq!(preview.edited, 0);
         assert_eq!(preview.restored, 0);
-        assert_eq!(preview.undone, false);
+        assert!(!preview.undone);
 
         let folder = tempfile::tempdir().unwrap();
         let backup = folder.path().join("backup.tessera");

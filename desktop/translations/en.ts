@@ -4,84 +4,176 @@
 <context>
     <name>Activity</name>
     <message>
-        <location filename="../qml/Activity.qml" line="64"/>
-        <source>Exported</source>
-        <translation>Exported</translation>
-    </message>
-    <message>
-        <location filename="../qml/Activity.qml" line="64"/>
-        <source>Imported</source>
-        <translation>Imported</translation>
-    </message>
-    <message>
-        <location filename="../qml/Activity.qml" line="72"/>
+        <location filename="../qml/Activity.qml" line="156"/>
         <source>Journal</source>
         <translation>Journal</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="85"/>
+        <location filename="../qml/Activity.qml" line="169"/>
         <source>Back</source>
         <translation>Back</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="91"/>
-        <source>No imports or exports yet</source>
-        <translation>No imports or exports yet</translation>
-    </message>
-    <message>
-        <location filename="../qml/Activity.qml" line="123"/>
+        <location filename="../qml/Activity.qml" line="207"/>
         <source>Undone</source>
         <translation>Undone</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="129"/>
+        <location filename="../qml/Activity.qml" line="213"/>
         <source>unknown device</source>
         <translation>unknown device</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="143"/>
+        <location filename="../qml/Activity.qml" line="227"/>
+        <location filename="../qml/Activity.qml" line="268"/>
         <source>Undo</source>
         <translation>Undo</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="174"/>
+        <location filename="../qml/Activity.qml" line="132"/>
         <source>This import is already undone</source>
         <translation>This import is already undone</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="176"/>
+        <location filename="../qml/Activity.qml" line="70"/>
+        <source>Export</source>
+        <translation>Export</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="70"/>
+        <source>Saved while locked</source>
+        <translation>Saved while locked</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="70"/>
+        <source>Import</source>
+        <translation>Import</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="78"/>
+        <source>Saved “%1” to Tessera</source>
+        <translation>Saved “%1” to Tessera</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="82"/>
+        <source>Updated the password of “%1”</source>
+        <translation>Updated the password of “%1”</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="86"/>
+        <source>Added the login to “%1”</source>
+        <translation>Added the login to “%1”</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="90"/>
+        <source>“%1” already has this password</source>
+        <translation>“%1” already has this password</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="96"/>
+        <source>Exported: %1</source>
+        <translation>Exported: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="107"/>
+        <source>1 entry added</source>
+        <translation>1 entry added</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="107"/>
+        <source>%1 entries added</source>
+        <translation>%1 entries added</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="110"/>
+        <source>replaced %1</source>
+        <translation>replaced %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="113"/>
+        <source>copied %1</source>
+        <translation>copied %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="116"/>
+        <source>updated %1</source>
+        <translation>updated %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="119"/>
+        <source>%1 skipped by you</source>
+        <translation>%1 skipped by you</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="122"/>
+        <source>%1 duplicates skipped</source>
+        <translation>%1 duplicates skipped</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="125"/>
+        <source>%1 left in the recycle bin</source>
+        <translation>%1 left in the recycle bin</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="127"/>
+        <source>The file holds nothing new</source>
+        <translation>The file holds nothing new</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="132"/>
+        <location filename="../qml/Activity.qml" line="141"/>
+        <source>Nothing will change: the login already has this password</source>
+        <translation>Nothing will change: the login already has this password</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="136"/>
+        <source>The login will move to the trash. It can be restored for 30 days</source>
+        <translation>The login will move to the trash. It can be restored for 30 days</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="139"/>
+        <source>The login will go back to its previous version</source>
+        <translation>The login will go back to its previous version</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="144"/>
         <source>1 entry will move to the trash</source>
         <translation>1 entry will move to the trash</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="176"/>
+        <location filename="../qml/Activity.qml" line="144"/>
         <source>%1 entries will move to the trash</source>
         <translation>%1 entries will move to the trash</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="177"/>
+        <location filename="../qml/Activity.qml" line="146"/>
         <source>%1 of them were edited after the import</source>
         <translation>%1 of them were edited after the import</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="178"/>
+        <location filename="../qml/Activity.qml" line="147"/>
         <source>. They can be restored for 30 days.</source>
         <translation>. They can be restored for 30 days.</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="179"/>
+        <location filename="../qml/Activity.qml" line="145"/>
         <source>Nothing from this import is left to undo</source>
         <translation>Nothing from this import is left to undo</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="184"/>
-        <source>Cancel</source>
-        <translation>Cancel</translation>
+        <location filename="../qml/Activity.qml" line="148"/>
+        <source>%1 replaced entries will go back to their previous version</source>
+        <translation>%1 replaced entries will go back to their previous version</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="190"/>
-        <source>Move to trash</source>
-        <translation>Move to trash</translation>
+        <location filename="../qml/Activity.qml" line="175"/>
+        <source>Nothing here yet</source>
+        <translation>Nothing here yet</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="262"/>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
     </message>
 </context>
 <context>

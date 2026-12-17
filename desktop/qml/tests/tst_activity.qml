@@ -64,4 +64,33 @@ OverlayTestCase {
         keyClick(Qt.Key_Escape)
         compare(root.view, "list")
     }
+
+    function test_the_journal_shows_locked_saves_and_plain_words() {
+        root.showActivity()
+        const view = child("activity")
+        root.setActivity([
+            { "id": "act3", "action": "inbox", "time": 1797456700000, "device": "Phone", "format": "", "outcome": "Saved \"Mail\"", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null },
+            { "id": "act4", "action": "import", "time": 1797456600000, "device": "Laptop", "format": "keepass-xml", "outcome": "1 added, 1 replaced, 0 copied, 0 updated, 2 skipped, 1 copies skipped, 1 left in recycle bin", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }
+        ])
+        const labels = descendants(root.contentItem).map(item => item.text || "")
+        verify(labels.includes("Saved while locked · Phone"))
+        verify(labels.includes("Import · Laptop"))
+        verify(labels.includes("Saved “Mail” to Tessera"))
+        verify(labels.includes("1 entry added · replaced 1 · 2 skipped by you · 1 duplicates skipped · 1 left in the recycle bin"))
+        verify(named("undoActivity:act3") !== null, "locked saves can be undone")
+        click(named("undoActivity:act3"))
+        root.setUndoPreview({ "entries": 0, "edited": 0, "restored": 0, "undone": false })
+        verify(named("undoConfirmText").text.includes("already has this password"))
+        verify(!named("undoConfirm").enabled)
+        root.setUndoPreview({ "entries": 0, "edited": 0, "restored": 1, "undone": false })
+        verify(named("undoConfirmText").text.includes("previous version"))
+        verify(named("undoConfirm").enabled)
+        click(named("undoConfirm"))
+        compare(undoImportRequests, ["act3"])
+        view.requestUndo("act3")
+        root.setUndoPreview({ "entries": 1, "edited": 0, "restored": 0, "undone": false })
+        verify(named("undoConfirmText").text.includes("move to the trash"))
+        view.forceActiveFocus()
+        keyClick(Qt.Key_Escape)
+    }
 }

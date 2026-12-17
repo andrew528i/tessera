@@ -26,26 +26,56 @@ import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.ui.MainActivity
 import java.io.File
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ImportShotsTest {
-    @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    private val compose = createAndroidComposeRule<MainActivity>()
 
     private val arguments = InstrumentationRegistry.getArguments()
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TesseraApplication
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val link = arguments.getString("link")
+    private val hubPassword = arguments.getString("password") ?: "correct horse battery"
+
+    private var setupSeen = 0
+    private val unlocked = object : ExternalResource() {
+        override fun before() {
+            assumeTrue("needs a test hub, run make check", link != null)
+            runBlocking {
+                setupSeen = app.settings.values.first().setupSeen
+                app.settings.setSetupSeen(SETUP_VERSION)
+                if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Shots phone")
+                if (app.vault.stage.value != Stage.Unlocked) {
+                    app.vault.unlock(hubPassword)
+                    app.vault.enter()
+                }
+            }
+            app.vault.ungate()
+        }
+
+        override fun after() {
+            runBlocking { app.settings.setSetupSeen(setupSeen) }
+        }
+    }
+
+    private val service = ServiceOff()
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(service).around(unlocked).around(LeavesNoEntries()).around(compose)
 
     private companion object {
-        const val FILES = "com.google.android.documentsui"
         const val APPLE_FILE = "apple-import.csv"
         const val CHROME_FILE = "chrome-import-shots.csv"
     }
@@ -87,22 +117,26 @@ class ImportShotsTest {
     }
 
     private fun chooseDownloads() {
-        clickWhenStable(By.desc("Show roots").pkg(FILES))
+        clickWhenStable(By.desc("Show roots"))
         Thread.sleep(400)
-        if (!device.wait(Until.hasObject(By.text("Files in Downloads").pkg(FILES)), 1_000)) {
-            clickWhenStable(By.res("android", "title").text("Downloads").pkg(FILES))
+        if (!device.wait(Until.hasObject(By.text("Files in Downloads")), 1_000)) {
+            clickWhenStable(By.res("android", "title").text("Downloads"))
         }
-        assertTrue("the picker shows Downloads", device.wait(Until.hasObject(By.text("Files in Downloads").pkg(FILES)), 15_000))
-        device.wait(Until.gone(By.text("Save to").pkg(FILES)), 5_000)
+        assertTrue("the picker shows Downloads", device.wait(Until.hasObject(By.text("Files in Downloads")), 15_000))
+        device.wait(Until.gone(By.text("Save to")), 5_000)
     }
 
     private fun pickFile(name: String) {
-        if (device.wait(Until.findObject(By.text(name).pkg(FILES)), 3_000) == null) {
+        val picker = device.wait(Until.findObject(By.textContains("Downloads")), 20_000)
+        assertTrue("the file picker opens", picker != null)
+        var listed = device.wait(Until.findObject(By.text(name)), 8_000)
+        if (listed == null) {
             chooseDownloads()
+            listed = device.wait(Until.findObject(By.text(name)), 20_000)
         }
-        val listed = device.wait(Until.findObject(By.text(name).pkg(FILES)), 20_000) ?: error("$name is not offered by the file picker")
+        if (listed == null) error("$name is not offered by the file picker")
         listed.click()
-        assertTrue("the file picker did not hand the app back", device.wait(Until.gone(By.pkg(FILES)), 20_000))
+        assertTrue("the file picker did not hand the app back", device.wait(Until.gone(By.desc("Show roots")), 20_000))
     }
 
     private fun writeDownload(name: String, content: String) {
@@ -115,13 +149,7 @@ class ImportShotsTest {
         context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) } ?: error("cannot write $name")
     }
 
-    private fun startVault(password: String) {
-        runBlocking {
-            if (app.vault.stage.value != Stage.Unpaired) app.reset(password)
-            app.vault.createVault(password, "Shots phone")
-            app.settings.setSetupSeen(SETUP_VERSION)
-            app.vault.enter()
-        }
+    private fun openMain() {
         waitFor("settings")
     }
 
@@ -144,7 +172,7 @@ class ImportShotsTest {
 
     @Test
     fun sourceListShowsTheBrowserSourcesAndHints() {
-        startVault(arguments.getString("password") ?: "correct horse battery")
+        openMain()
         openSettingsRow("importBackup")
         waitFor("sourceChrome")
         waitFor("sourceFirefox")
@@ -157,7 +185,7 @@ class ImportShotsTest {
 
     @Test
     fun appleReviewShowsTheTotpWarning() {
-        startVault(arguments.getString("password") ?: "correct horse battery")
+        openMain()
         writeDownload(
             APPLE_FILE,
             "Title,URL,Username,Password,Notes,OTPAuth\n" +
@@ -179,7 +207,7 @@ class ImportShotsTest {
 
     @Test
     fun browserImportGoesToItsOwnGroup() {
-        startVault(arguments.getString("password") ?: "correct horse battery")
+        openMain()
         writeDownload(
             CHROME_FILE,
             "name,url,username,password,note\n" +

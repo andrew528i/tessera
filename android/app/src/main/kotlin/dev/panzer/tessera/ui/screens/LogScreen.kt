@@ -6,12 +6,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -46,7 +48,6 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.describe
-import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.Pill
@@ -219,7 +220,7 @@ fun JournalScreen(onBack: () -> Unit, onMessage: (String) -> Unit, initialArea: 
             }
         }
         itemsIndexed(shown) { index, row ->
-            if (index > 0 && row !is ActionRow && shown[index - 1] !is ActionRow) Divider()
+            if (index > 0 && row !is ActionRow && shown[index - 1] !is ActionRow) JournalDivider()
             when (row) {
                 is ActionRow -> ActionCard(row.activity, time.format(Date(row.millis)), currentDevice) { undoing = row.activity }
                 is HumanRow -> HumanEvent(row, time.format(Date(row.millis)))
@@ -284,6 +285,11 @@ fun JournalScreen(onBack: () -> Unit, onMessage: (String) -> Unit, initialArea: 
             )
         }
     }
+}
+
+@Composable
+private fun JournalDivider() {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(Palette.outline))
 }
 
 @Composable

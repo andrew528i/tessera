@@ -451,7 +451,8 @@ fun SettingRow(title: String, subtitle: String?, onClick: (() -> Unit)?, trailin
         modifier = Modifier
             .fillMaxWidth()
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .then(if (subtitle == null) Modifier.height(52.dp) else Modifier.padding(vertical = 14.dp))
+            .padding(horizontal = 18.dp)
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,

@@ -277,6 +277,9 @@ class Vault(
         password: String,
         url: String,
         origin: GeneratedPassword?,
+        update: String? = null,
+        group: String? = null,
+        asNew: Boolean = false,
     ): String {
         val created = System.currentTimeMillis()
         val record = withContext(Dispatchers.IO) {
@@ -291,6 +294,9 @@ class Vault(
                 origin?.packageName,
                 origin?.username,
                 created.toULong(),
+                update,
+                group,
+                asNew,
             )
         }
         withContext(Dispatchers.IO) {
@@ -328,8 +334,10 @@ class Vault(
         changing: Boolean,
         picked: String?,
         asNew: Boolean,
+        update: String? = null,
+        group: String? = null,
     ): SavedLogin = changed {
-        it.saveLogin(domain, packageName, viaApp, title, username, password, current, signup, changing, picked, asNew)
+        it.saveLogin(domain, packageName, viaApp, title, username, password, current, signup, changing, picked, asNew, update, group)
     }
 
     private suspend fun applyPending(notify: Boolean): Int = handleInbox(call { it.applyInbox() }, notify)
@@ -393,11 +401,12 @@ class Vault(
         val (entries, groups) = call { it.entries() to it.groups() }
         val shown = visible(entries)
         _entries.value = shown
-        _groups.value = visible(groups, entries)
+        val shownGroups = visible(groups, entries)
+        _groups.value = shownGroups
         val endings = shown.filter { it.kind == Kind.CARD && it.trashed == null }.mapNotNull { card ->
             runCatching { call { it.item(card.id) }.fields.firstOrNull { it.name == CARD_NUMBER }?.value }.getOrNull()?.let { card.id to maskedValue(CARD_NUMBER, it) }
         }.toMap()
-        withContext(Dispatchers.IO) { runCatching { index.save(shown, endings) } }
+        withContext(Dispatchers.IO) { runCatching { index.save(shown, shownGroups, endings) } }
         refreshGenerated()
     }
 

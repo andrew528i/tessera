@@ -10,9 +10,11 @@
     <string name="autofill_save_confirm">Guardar</string>
     <string name="autofill_save_not_now">Ahora no</string>
     <string name="autofill_save_password_hint">Tessera guarda la contraseña en este teléfono.</string>
-    <string name="autofill_sheet_new">Guarda un inicio de sesión nuevo</string>
-    <string name="autofill_sheet_update">Actualiza la contraseña de “%1$s”</string>
-    <string name="autofill_sheet_as_new">Guardar como inicio de sesión nuevo</string>
+    <string name="autofill_save_update">Actualizar</string>
+    <string name="autofill_destination_new">Inicio de sesión nuevo</string>
+    <string name="autofill_destination_update">Actualizar “%1$s” › %2$s</string>
+    <string name="autofill_destination_new_group">Inicio de sesión nuevo › %1$s</string>
+    <string name="autofill_picker_update">Actualizar “%1$s”</string>
 
     <string name="autofill_search">Buscar</string>
     <string name="autofill_no_logins_yet">Aún no hay inicios de sesión. Añade uno en Tessera o guarda este después de iniciar sesión.</string>

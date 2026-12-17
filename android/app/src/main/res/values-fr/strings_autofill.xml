@@ -10,9 +10,11 @@
     <string name="autofill_save_confirm">Enregistrer</string>
     <string name="autofill_save_not_now">Pas maintenant</string>
     <string name="autofill_save_password_hint">Tessera garde le mot de passe sur ce téléphone.</string>
-    <string name="autofill_sheet_new">Enregistre un nouvel identifiant</string>
-    <string name="autofill_sheet_update">Met à jour le mot de passe de « %1$s »</string>
-    <string name="autofill_sheet_as_new">Enregistrer comme nouvel identifiant</string>
+    <string name="autofill_save_update">Mettre à jour</string>
+    <string name="autofill_destination_new">Nouvel identifiant</string>
+    <string name="autofill_destination_update">Mettre à jour « %1$s » › %2$s</string>
+    <string name="autofill_destination_new_group">Nouvel identifiant › %1$s</string>
+    <string name="autofill_picker_update">Mettre à jour « %1$s »</string>
 
     <string name="autofill_search">Rechercher</string>
     <string name="autofill_no_logins_yet">Aucun identifiant pour l\'instant. Ajoutez-en un dans Tessera, ou enregistrez celui-ci après vous être connecté.</string>

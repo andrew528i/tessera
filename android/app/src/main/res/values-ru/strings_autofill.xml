@@ -10,9 +10,11 @@
     <string name="autofill_save_confirm">Сохранить</string>
     <string name="autofill_save_not_now">Не сейчас</string>
     <string name="autofill_save_password_hint">Tessera хранит пароль на этом телефоне.</string>
-    <string name="autofill_sheet_new">Сохраняет новый логин</string>
-    <string name="autofill_sheet_update">Обновляет пароль для «%1$s»</string>
-    <string name="autofill_sheet_as_new">Сохранить как новый логин</string>
+    <string name="autofill_save_update">Обновить</string>
+    <string name="autofill_destination_new">Новый логин</string>
+    <string name="autofill_destination_update">Обновить «%1$s» › %2$s</string>
+    <string name="autofill_destination_new_group">Новый логин › %1$s</string>
+    <string name="autofill_picker_update">Обновить «%1$s»</string>
 
     <string name="autofill_search">Поиск</string>
     <string name="autofill_no_logins_yet">Логинов пока нет. Добавьте логин в Tessera или сохраните этот после входа.</string>

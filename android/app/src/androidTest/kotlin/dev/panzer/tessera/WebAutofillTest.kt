@@ -75,7 +75,7 @@ class WebAutofillTest {
         offer.click()
         val deadline = System.currentTimeMillis() + 15_000
         while (true) {
-            device.findObject(By.text("Save").pkg(app.packageName))?.let { button ->
+            (device.findObject(By.text("Save").pkg(app.packageName)) ?: device.findObject(By.text("Update").pkg(app.packageName)))?.let { button ->
                 button.click()
                 return
             }
@@ -98,8 +98,9 @@ class WebAutofillTest {
     }
 
     private fun confirmSave(login: String? = null, edit: String? = null) {
-        val button = device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 15_000)
-            ?: error("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+        var button = device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 15_000)
+        if (button == null) button = device.findObject(By.text("Update").pkg(app.packageName))
+        if (button == null) error("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
         val field = device.findObject(By.clazz("android.widget.EditText").pkg(app.packageName))
         if (login != null) assertEquals("the login is filled in the confirmation", login, field?.text.orEmpty())
         if (edit != null && field != null) field.text = edit

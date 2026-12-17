@@ -10,9 +10,11 @@
     <string name="autofill_save_confirm">Salvar</string>
     <string name="autofill_save_not_now">Agora não</string>
     <string name="autofill_save_password_hint">O Tessera guarda a senha neste celular.</string>
-    <string name="autofill_sheet_new">Salva um novo login</string>
-    <string name="autofill_sheet_update">Atualiza a senha de “%1$s”</string>
-    <string name="autofill_sheet_as_new">Salvar como novo login</string>
+    <string name="autofill_save_update">Atualizar</string>
+    <string name="autofill_destination_new">Novo login</string>
+    <string name="autofill_destination_update">Atualizar “%1$s” › %2$s</string>
+    <string name="autofill_destination_new_group">Novo login › %1$s</string>
+    <string name="autofill_picker_update">Atualizar “%1$s”</string>
 
     <string name="autofill_search">Pesquisar</string>
     <string name="autofill_no_logins_yet">Nenhum login ainda. Adicione um no Tessera ou salve este depois de entrar.</string>

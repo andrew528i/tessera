@@ -267,8 +267,8 @@ fun TesseraTextField(
     val app = TesseraApplication.of(LocalContext.current)
     var revealed by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
-    val current = if (editing.text == value) editing else TextFieldValue(value, TextRange(value.length))
+    var editing by remember { mutableStateOf(TextFieldValue(value, TextRange(0))) }
+    val current = if (editing.text == value) editing else TextFieldValue(value, TextRange(if (focused) value.length else 0))
     Column(modifier = modifier.fillMaxWidth()) {
         if (label.isNotEmpty()) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
@@ -299,7 +299,10 @@ fun TesseraTextField(
                     .padding(vertical = 15.dp)
                     .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
                     .let { if (label.isNotEmpty()) it.semantics { contentDescription = label } else it }
-                    .onFocusChanged { focused = it.isFocused }
+                    .onFocusChanged {
+                        focused = it.isFocused
+                        editing = editing.copy(selection = TextRange(if (it.isFocused) editing.text.length else 0))
+                    }
                     .testTag(tag),
                 singleLine = singleLine,
                 minLines = if (singleLine) 1 else 3,

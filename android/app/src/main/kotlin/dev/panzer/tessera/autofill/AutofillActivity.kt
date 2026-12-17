@@ -14,24 +14,34 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,8 +51,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,17 +81,25 @@ import dev.panzer.tessera.ui.USERNAME
 import dev.panzer.tessera.ui.components.ALL_GROUPS
 import dev.panzer.tessera.ui.components.Avatar
 import dev.panzer.tessera.ui.components.EntryChoice
+import dev.panzer.tessera.ui.components.Mark
+import dev.panzer.tessera.ui.components.Pill
+import dev.panzer.tessera.ui.components.SelectionMark
 import dev.panzer.tessera.ui.components.GroupPills
 import dev.panzer.tessera.ui.components.HoldChoice
 import dev.panzer.tessera.ui.components.HoldMenu
+import dev.panzer.tessera.ui.components.LocalVeil
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.SecondsLeft
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
+import dev.panzer.tessera.ui.components.Veil
 import dev.panzer.tessera.ui.components.groupFilter
+import dev.panzer.tessera.ui.screens.NewGroupDialog
 import dev.panzer.tessera.ui.components.rememberGroupTabs
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
+import androidx.activity.compose.BackHandler
+import dev.panzer.tessera.data.AppSettings
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -87,6 +107,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import uniffi.tessera.Entry
+import uniffi.tessera.GroupInfo
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
 import uniffi.tessera.TesseraException
@@ -100,6 +121,8 @@ class AutofillActivity : SheetActivity() {
     private class Choice(val part: Part, val label: String, val shown: String, val value: String, val expiresAt: Long? = null, val period: Long = 30)
 
     private class Held(val entry: Entry, val choices: List<Choice>)
+
+    private data class Plan(val ready: Boolean = false, val match: MatchResult? = null, val entries: List<Entry> = emptyList(), val groups: List<GroupInfo> = emptyList())
 
     private lateinit var form: Form
     private lateinit var mode: Mode
@@ -370,80 +393,319 @@ class AutofillActivity : SheetActivity() {
 
     @Composable
     private fun Confirm() {
+        val app = TesseraApplication.of(this@AutofillActivity)
+        val vault = app.vault
         val title = form.network?.let { if (it.isEmpty()) getString(R.string.autofill_save_wifi) else getString(R.string.autofill_save_wifi_named, it) }
             ?: Matcher.title(this@AutofillActivity, form.target)
+        val websites = listOfNotNull(
+            form.target.domain?.let { "https://${it.removePrefix("www.")}" },
+            form.target.packageName?.let { "androidapp://$it" },
+        )
         val secret = form.password.orEmpty()
-        val locked = TesseraApplication.of(this@AutofillActivity).vault.stage.value != Stage.Unlocked
-        val plan by produceState<MatchResult?>(null, login) {
-            value = if (!locked && form.network == null && secret.isNotEmpty()) {
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        TesseraAutofillService.match(this@AutofillActivity, form.target, login.trim().ifEmpty { null }, secret, form.current, signup && !changing, changing, RecentLogins.recall(form.target)?.entryId)
-                    }.getOrNull()
-                }
+        val locked = vault.stage.value != Stage.Unlocked
+        val entries by vault.entries.collectAsStateWithLifecycle()
+        val groups by vault.groups.collectAsStateWithLifecycle()
+        val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
+        val plan by produceState<Plan>(Plan(), login, locked) {
+            value = if (form.network != null) {
+                Plan(ready = true)
             } else {
-                null
-            }
-        }
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(title, size = 42.dp, websites = listOfNotNull(form.target.domain?.let { "https://${it.removePrefix("www.")}" }, form.target.packageName?.let { "androidapp://$it" }))
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.autofill_save_heading), style = MaterialTheme.typography.labelLarge, color = Palette.muted)
-                    Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("saveTarget"))
-                }
-            }
-            if (form.network == null) {
-                if (locked) {
-                    Text(
-                        stringResource(R.string.autofill_sheet_locked),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Palette.muted,
-                        modifier = Modifier.testTag("saveLocked"),
-                    )
-                } else {
-                    plan?.let { found ->
-                        val existing = found.title
-                        if (existing != null) {
-                            Text(
-                                stringResource(R.string.autofill_sheet_update, existing),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Palette.text,
-                                modifier = Modifier.testTag("saveAction"),
-                            )
-                            QuietButton(stringResource(R.string.autofill_sheet_as_new), onClick = { save(asNew = true) }, modifier = Modifier.offset(x = (-14).dp), tag = "saveAsNew")
+                withContext(Dispatchers.IO) {
+                    if (locked) {
+                        Plan(ready = true, entries = app.index.load(), groups = app.index.groups())
+                    } else {
+                        val found = if (secret.isNotEmpty()) {
+                            runCatching {
+                                TesseraAutofillService.match(
+                                    this@AutofillActivity,
+                                    form.target,
+                                    login.trim().ifEmpty { null },
+                                    secret,
+                                    form.current,
+                                    signup && !changing,
+                                    changing,
+                                    RecentLogins.recall(form.target)?.entryId,
+                                )
+                            }.getOrNull()
                         } else {
-                            Text(
-                                stringResource(R.string.autofill_sheet_new),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Palette.muted,
-                                modifier = Modifier.testTag("saveAction"),
-                            )
+                            null
                         }
+                        Plan(ready = true, match = found)
                     }
                 }
-                TesseraTextField(
-                    value = login,
-                    onValueChange = { login = it },
-                    label = stringResource(R.string.autofill_login_field),
-                    keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Done,
-                    onDone = { if (form.password != null) save() },
-                    tag = "saveLogin",
-                )
-            } else {
-                Text(stringResource(R.string.autofill_save_password_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                QuietButton(stringResource(R.string.autofill_save_not_now), onClick = { finish() }, tag = "saveNotNow")
-                Spacer(Modifier.width(12.dp))
-                PrimaryButton(stringResource(R.string.autofill_save_confirm), onClick = { save() }, enabled = form.password != null, tag = "saveConfirm")
+        }
+        val poolEntries = if (locked) plan.entries else entries
+        val poolGroups = if (locked) plan.groups else groups
+        val fallback = remember(plan, poolEntries, poolGroups, settings.saveGroup, locked, login) {
+            SaveDestinations.choose(if (locked) null else plan.match, poolEntries, poolGroups, form.target, settings.saveGroup, locked, login)
+        }
+        var chosen by remember { mutableStateOf<SaveDestination?>(null) }
+        val destination = if (form.network == null) chosen?.takeIf { SaveDestinations.valid(it, poolEntries, poolGroups) } ?: fallback else null
+        val matched = if (form.network == null) {
+            if (locked) {
+                SaveDestinations.lockedMatch(poolEntries, form.target, login)
+            } else {
+                plan.match?.id?.let { id -> poolEntries.firstOrNull { it.id == id } }
+            }
+        } else {
+            null
+        }
+        var picking by remember { mutableStateOf(false) }
+        var creatingGroup by remember { mutableStateOf(false) }
+        if (picking) BackHandler { picking = false }
+        val general = stringResource(R.string.entry_general)
+        val groupName: (String?) -> String = { id -> poolGroups.firstOrNull { it.id == id }?.name ?: general }
+        val destinationText = when (val current = destination) {
+            is SaveDestination.Update -> stringResource(R.string.autofill_destination_update, current.title, groupName(current.groupId))
+            is SaveDestination.New -> stringResource(R.string.autofill_destination_new_group, groupName(current.groupId))
+            null -> ""
+        }
+        val updateLabel = matched?.let { stringResource(R.string.autofill_picker_update, it.title) }.orEmpty()
+        val newLabel = stringResource(R.string.autofill_destination_new)
+        val newGroupId = (destination as? SaveDestination.New)?.groupId ?: SaveDestinations.defaultGroup(poolEntries, poolGroups, form.target, settings.saveGroup)
+        val primaryText = if (destination is SaveDestination.Update) stringResource(R.string.autofill_save_update) else stringResource(R.string.autofill_save_confirm)
+        fun pick(result: SaveDestination) {
+            chosen = result
+            picking = false
+            if (result is SaveDestination.New) lifecycleScope.launch(Dispatchers.Main.immediate) { app.settings.setSaveGroup(result.groupId) }
+        }
+        if (creatingGroup) {
+            val veil = remember { Veil() }
+            CompositionLocalProvider(LocalVeil provides veil) {
+                NewGroupDialog(
+                    onDismiss = { creatingGroup = false },
+                    onMessage = { Toast.makeText(this@AutofillActivity, it, Toast.LENGTH_SHORT).show() },
+                    onCreated = { id ->
+                        creatingGroup = false
+                        pick(SaveDestination.New(id))
+                    },
+                )
+            }
+        }
+        if (picking) {
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                SaveHeader(title, websites)
+                PickerPanel(
+                    matched = matched,
+                    destination = destination,
+                    updateLabel = updateLabel,
+                    newLabel = newLabel,
+                    newGroupId = newGroupId,
+                    groupName = groupName,
+                    groups = poolGroups,
+                    onUpdate = { matched?.let { pick(SaveDestination.Update(it.id, it.title, it.groupId)) } },
+                    onNew = { pick(SaveDestination.New(it)) },
+                    onCreateGroup = if (locked) null else ({ creatingGroup = true }),
+                )
+            }
+        } else {
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                SaveHeader(title, websites)
+                if (form.network == null) {
+                    TesseraTextField(
+                        value = login,
+                        onValueChange = { login = it },
+                        label = stringResource(R.string.autofill_login_field),
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Done,
+                        onDone = { if (form.password != null) save(destination) },
+                        tag = "saveLogin",
+                    )
+                    DestinationButton(destinationText, onClick = { picking = true })
+                    if (locked) {
+                        Text(
+                            stringResource(R.string.autofill_sheet_locked),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Palette.muted,
+                            modifier = Modifier.testTag("saveLocked"),
+                        )
+                    }
+                } else {
+                    Text(stringResource(R.string.autofill_save_password_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                }
+                SaveButtons(primaryText, form.password != null, onPrimary = { save(destination) }, onDismiss = { finish() })
             }
         }
     }
 
-    private fun save(asNew: Boolean = false) {
+    @Composable
+    private fun SaveHeader(title: String, websites: List<String>) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Mark(20.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.autofill_save_heading), style = MaterialTheme.typography.labelLarge, color = Palette.muted)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Avatar(title, size = 40.dp, websites = websites)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Palette.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).testTag("saveTarget"),
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun DestinationButton(text: String, onClick: () -> Unit) {
+        val shape = MaterialTheme.shapes.small
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(Palette.raised)
+                .border(1.dp, Palette.outline, shape)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(start = 16.dp, end = 10.dp, top = 14.dp, bottom = 14.dp)
+                .testTag("saveDestination"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text, style = MaterialTheme.typography.bodyLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = Palette.faint)
+        }
+    }
+
+    @Composable
+    private fun SaveButtons(primary: String, enabled: Boolean, onPrimary: () -> Unit, onDismiss: () -> Unit) {
+        val shape = MaterialTheme.shapes.small
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .height(46.dp)
+                    .widthIn(min = 88.dp)
+                    .clip(shape)
+                    .border(1.dp, Palette.outline, shape)
+                    .clickable(onClick = onDismiss)
+                    .padding(horizontal = 16.dp)
+                    .testTag("saveNotNow"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(stringResource(R.string.autofill_save_not_now), style = MaterialTheme.typography.labelLarge, color = Palette.muted)
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier
+                    .height(46.dp)
+                    .widthIn(min = 88.dp)
+                    .clip(shape)
+                    .background(if (enabled) Palette.accent else Palette.raised)
+                    .clickable(enabled = enabled, onClick = onPrimary)
+                    .padding(horizontal = 18.dp)
+                    .testTag("saveConfirm"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(primary, style = MaterialTheme.typography.labelLarge, color = if (enabled) Color.White else Palette.faint)
+            }
+        }
+    }
+
+    @Composable
+    private fun AddTile() {
+        val shape = MaterialTheme.shapes.extraSmall
+        Box(
+            Modifier.size(34.dp).clip(shape).background(Palette.raised).border(1.dp, Palette.outline, shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Add, contentDescription = null, tint = Palette.muted, modifier = Modifier.size(18.dp))
+        }
+    }
+
+    @Composable
+    private fun DestinationOption(
+        title: String,
+        detail: String,
+        icon: @Composable () -> Unit,
+        checked: Boolean,
+        onClick: () -> Unit,
+        tag: String,
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.RadioButton, onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .testTag(tag),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            icon()
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            SelectionMark(checked)
+        }
+    }
+
+    @Composable
+    private fun PickerPanel(
+        matched: Entry?,
+        destination: SaveDestination?,
+        updateLabel: String,
+        newLabel: String,
+        newGroupId: String?,
+        groupName: (String?) -> String,
+        groups: List<GroupInfo>,
+        onUpdate: () -> Unit,
+        onNew: (String?) -> Unit,
+        onCreateGroup: (() -> Unit)?,
+    ) {
+        val shape = MaterialTheme.shapes.medium
+        val selectedGroup = when (destination) {
+            is SaveDestination.New -> destination.groupId
+            is SaveDestination.Update -> destination.groupId
+            null -> null
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(Palette.raised)
+                .border(1.dp, Palette.outline, shape)
+                .testTag("destinationPicker"),
+        ) {
+            if (matched != null) {
+                DestinationOption(updateLabel, groupName(matched.groupId), { Avatar(matched.title, size = 34.dp, websites = matched.urls) }, destination is SaveDestination.Update, onUpdate, "pickUpdate")
+                HorizontalDivider(color = Palette.outline)
+            }
+            DestinationOption(newLabel, groupName(newGroupId), { AddTile() }, destination is SaveDestination.New, { onNew(newGroupId) }, "pickNew")
+            HorizontalDivider(color = Palette.outline)
+            GroupChoiceRow(groups, selectedGroup, destination != null, onPick = onNew, onNewGroup = onCreateGroup)
+        }
+    }
+
+    @Composable
+    private fun GroupChoiceRow(
+        groups: List<GroupInfo>,
+        selectedGroup: String?,
+        active: Boolean,
+        onPick: (String?) -> Unit,
+        onNewGroup: (() -> Unit)?,
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Pill(stringResource(R.string.entry_general), active && selectedGroup == null, { onPick(null) }, tag = "pickGroup:none")
+            groups.forEach { group ->
+                Pill(group.name, active && selectedGroup == group.id, { onPick(group.id) }, tag = "pickGroup:${group.name}")
+            }
+            if (onNewGroup != null) Pill(stringResource(R.string.edit_new_group_pill), false, onNewGroup, tag = "pickGroup:new")
+        }
+    }
+
+    private fun save(destination: SaveDestination? = null) {
         val password = form.password
         if (password.isNullOrEmpty()) {
             Diagnostics.log("autofill", "the save sheet got no password")
@@ -454,13 +716,16 @@ class AutofillActivity : SheetActivity() {
         val name = login.trim().ifEmpty { null }
         val app = TesseraApplication.of(this@AutofillActivity)
         val locked = app.vault.stage.value != Stage.Unlocked
-        Diagnostics.log("autofill", "confirmed the save for ${form.target.domain ?: form.target.packageName} username=${name != null} source=$loginSource new=$asNew in the sheet locked=$locked")
+        val update = (destination as? SaveDestination.Update)?.id
+        val group = (destination as? SaveDestination.New)?.groupId
+        val asNew = destination is SaveDestination.New
+        Diagnostics.log("autofill", "confirmed the save for ${form.target.domain ?: form.target.packageName} username=${name != null} source=$loginSource new=$asNew update=${update != null} group=${group != null} in the sheet locked=$locked")
         lifecycleScope.launch(Dispatchers.Main.immediate) {
             runCatching {
                 if (locked) {
                     val title = Matcher.title(this@AutofillActivity, form.target)
                     val origin = withContext(Dispatchers.IO) { app.generated.load().firstOrNull { it.password == password } }
-                    app.vault.saveLocked(form.target.domain, form.target.packageName, title, name, password, Matcher.url(form.target), origin)
+                    app.vault.saveLocked(form.target.domain, form.target.packageName, title, name, password, Matcher.url(form.target), origin, update, group, asNew)
                     getString(R.string.autofill_saved, title)
                 } else {
                     TesseraAutofillService.save(
@@ -474,6 +739,8 @@ class AutofillActivity : SheetActivity() {
                         changing,
                         RecentLogins.recall(form.target)?.entryId,
                         asNew,
+                        update,
+                        group,
                     )
                 }
             }

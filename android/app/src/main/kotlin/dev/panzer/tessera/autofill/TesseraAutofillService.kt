@@ -402,6 +402,8 @@ class TesseraAutofillService : AutofillService() {
             changing: Boolean = false,
             picked: String? = null,
             asNew: Boolean = false,
+            update: String? = null,
+            group: String? = null,
         ): String {
             if (network != null) return saveNetwork(context, target, network, password).also { ConfirmedSaves.note(target, null, password) }
             val vault = TesseraApplication.of(context).vault
@@ -409,10 +411,10 @@ class TesseraAutofillService : AutofillService() {
             val plan = match(context, target, name, password, current, signup, changing, picked, asNew)
             Diagnostics.log(
                 "autofill",
-                "save matched ${plan.title ?: "nothing"} because ${plan.reason}, of ${plan.related} logins of this target, changing=$changing signup=$signup new=$asNew",
+                "save matched ${plan.title ?: "nothing"} because ${plan.reason}, of ${plan.related} logins of this target, changing=$changing signup=$signup new=$asNew update=$update group=$group",
             )
             val title = Matcher.title(context, target)
-            val saved = vault.saveLogin(target.domain, target.packageName, target.viaApp, title, name, password, current, signup && !changing, changing, picked, asNew)
+            val saved = vault.saveLogin(target.domain, target.packageName, target.viaApp, title, name, password, current, signup && !changing, changing, picked, asNew, update, group)
             val message = when (saved.result) {
                 SaveResult.UPDATED_PASSWORD -> context.getString(R.string.autofill_updated_password, saved.title)
                 SaveResult.ADDED_LOGIN -> context.getString(R.string.autofill_added_login, saved.title)
@@ -449,7 +451,7 @@ class TesseraAutofillService : AutofillService() {
                 picked,
                 asNew,
             )
-            return MatchResult(found.existingTitle, found.reason, found.related.toInt())
+            return MatchResult(found.existingId, found.existingTitle, found.reason, found.related.toInt())
         }
 
         private suspend fun saveNetwork(context: Context, target: Target, network: String, password: String): String {

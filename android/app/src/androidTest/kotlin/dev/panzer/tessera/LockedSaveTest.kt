@@ -64,9 +64,24 @@ class LockedSaveTest {
         device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)?.click() ?: error("the save prompt did not appear")
     }
 
-    private fun sheet(): UiObject2 =
-        device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 15_000)
-            ?: error("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+    private fun sheet(): UiObject2 {
+        val deadline = System.currentTimeMillis() + 15_000
+        while (true) {
+            device.findObject(By.text("Save").pkg(app.packageName))?.let { return it }
+            device.findObject(By.text("Update").pkg(app.packageName))?.let { return it }
+            assertTrue("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() }, System.currentTimeMillis() < deadline)
+            Thread.sleep(100)
+        }
+    }
+
+    private fun lowest(text: String): UiObject2 {
+        val deadline = System.currentTimeMillis() + 15_000
+        while (true) {
+            device.findObjects(By.text(text)).maxByOrNull { it.visibleBounds.centerY() }?.let { return it }
+            assertTrue("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() }, System.currentTimeMillis() < deadline)
+            Thread.sleep(100)
+        }
+    }
 
     private fun waitFor(what: String, check: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 15_000
@@ -101,6 +116,7 @@ class LockedSaveTest {
 
     @After
     fun restore() {
+        runBlocking { app.vault.groups.value.filter { it.name in setOf("Work", "Home", "Personal") }.forEach { runCatching { app.vault.deleteGroup(it.id) } } }
         RecentLogins.forget(Target(null, target))
         shell("settings delete secure autofill_service")
         if (keyboard.isNotEmpty()) shell("ime set $keyboard")
@@ -124,6 +140,7 @@ class LockedSaveTest {
         assertEquals("the locked save sheet asks for no unlock", null, unlock)
         assertEquals("the login field of the save sheet is there", "locked@example.com", device.findObject(By.clazz("android.widget.EditText").pkg(app.packageName))?.text)
         assertNotNull("the locked sheet explains the save", device.findObject(By.text(app.getString(R.string.autofill_sheet_locked)).pkg(app.packageName)))
+        pick(app.getString(R.string.autofill_destination_new_group, app.getString(R.string.entry_general)))
         shot("inbox-sheet-locked.png")
         device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 5_000).click()
         waitFor("the draft is kept on this phone") { app.locked.load().any { it.username == "locked@example.com" && it.password == "locked-pass-1" } }
@@ -154,7 +171,7 @@ class LockedSaveTest {
         type("Password", "open-pass-1")
         submit()
         sheet()
-        pick(app.getString(R.string.autofill_sheet_new))
+        pick(app.getString(R.string.autofill_destination_new_group, app.getString(R.string.entry_general)))
         device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 5_000).click()
         waitFor("the login is saved right away") {
             app.vault.entries.value.any { it.username == "open@example.com" } &&
@@ -166,33 +183,99 @@ class LockedSaveTest {
     }
 
     @Test
-    fun theSaveAsNewLinkLinesUpWithTheSheetText() {
-        runBlocking {
+    fun aLockedPickerUsesTheIndexGroupsAndTitlesAndSavesIntoTheChosenGroup() {
+        val where = Target(null, target)
+        val title = Matcher.title(app, where)
+        val existing = runBlocking {
             app.locked.clear()
             if (app.vault.stage.value != Stage.Unlocked) {
                 app.vault.unlock(arguments.getString("password")!!)
                 app.vault.enter()
             }
+            val work = app.vault.groups.value.firstOrNull { it.name == "Work" }?.id ?: app.vault.createGroup("Work")
             app.vault.create(
                 Kind.LOGIN,
                 listOf(
-                    FieldValue("title", Matcher.title(app, Target(null, target)), false),
+                    FieldValue("title", title, false),
                     FieldValue("username", "existing@example.com", false),
                     FieldValue("password", "existing-pass-1", true),
                     FieldValue("urls", "androidapp://$target", false),
                 ),
-                null,
+                work,
             )
         }
+        runBlocking { app.vault.lock() }
         form()
         type("Username", "existing@example.com")
-        type("Password", "existing-pass-2")
+        type("Password", "locked-pass-2")
         submit()
+        val update = app.getString(R.string.autofill_destination_update, title, "Work")
         sheet()
-        pick(app.getString(R.string.autofill_sheet_update, Matcher.title(app, Target(null, target))))
-        pick(app.getString(R.string.autofill_sheet_as_new))
-        shot("inbox-sheet-alignment.png")
-        device.pressBack()
-        device.pressBack()
+        pick(update).click()
+        pick(app.getString(R.string.autofill_picker_update, title))
+        pick(app.getString(R.string.autofill_destination_new))
+        lowest("Work").click()
+        val chosen = app.getString(R.string.autofill_destination_new_group, "Work")
+        pick(chosen)
+        assertEquals("a new group cannot be made while locked", null, device.findObject(By.text(app.getString(R.string.edit_new_group_pill))))
+        device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 5_000).click()
+        waitFor("the locked save keeps its destination") {
+            app.locked.load().any { it.username == "existing@example.com" && it.password == "locked-pass-2" }
+        }
+        runBlocking {
+            app.vault.unlock(arguments.getString("password")!!)
+            app.vault.enter()
+        }
+        waitFor("the applied login lands in the chosen group") {
+            app.vault.entries.value.any { it.username == "existing@example.com" && it.groupName == "Work" && secret(it.id) == "locked-pass-2" }
+        }
+        assertEquals("the existing login keeps its password", "existing-pass-1", secret(existing))
+        assertEquals("the existing login keeps its group", "Work", app.vault.entries.value.first { it.id == existing }.groupName)
     }
+
+    @Test
+    fun aLockedSaveUpdatesTheMatchedLoginInItsGroup() {
+        val where = Target(null, target)
+        val title = Matcher.title(app, where)
+        val existing = runBlocking {
+            app.locked.clear()
+            if (app.vault.stage.value != Stage.Unlocked) {
+                app.vault.unlock(arguments.getString("password")!!)
+                app.vault.enter()
+            }
+            val work = app.vault.groups.value.firstOrNull { it.name == "Work" }?.id ?: app.vault.createGroup("Work")
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", title, false),
+                    FieldValue("username", "existing@example.com", false),
+                    FieldValue("password", "existing-pass-1", true),
+                    FieldValue("urls", "androidapp://$target", false),
+                ),
+                work,
+            )
+        }
+        runBlocking { app.vault.lock() }
+        form()
+        type("Username", "existing@example.com")
+        type("Password", "locked-pass-3")
+        submit()
+        val update = app.getString(R.string.autofill_destination_update, title, "Work")
+        sheet()
+        pick(update)
+        assertEquals("the primary says update", app.getString(R.string.autofill_save_update), sheet().text)
+        device.wait(Until.findObject(By.text(app.getString(R.string.autofill_save_update)).pkg(app.packageName)), 5_000).click()
+        waitFor("the locked save keeps its destination") {
+            app.locked.load().any { it.username == "existing@example.com" && it.password == "locked-pass-3" }
+        }
+        runBlocking {
+            app.vault.unlock(arguments.getString("password")!!)
+            app.vault.enter()
+        }
+        waitFor("the matched login is updated when unlocked") { secret(existing) == "locked-pass-3" }
+        assertEquals("no duplicate login is created", 1, app.vault.entries.value.count { it.username == "existing@example.com" })
+        assertEquals("the login keeps its group", "Work", app.vault.entries.value.first { it.id == existing }.groupName)
+    }
+
+    private fun secret(id: String): String? = runBlocking { app.vault.item(id) }.fields.firstOrNull { it.name == "password" }?.value
 }

@@ -91,4 +91,5 @@
     <string name="core_import_not_conflict">Wpis %1$s nie jest konfliktem</string>
     <string name="core_import_bitwarden_restricted">Ten eksport Bitwarden jest ograniczony do konta i może go otworzyć tylko konto Bitwarden, które go utworzyło. Wyeksportuj go ponownie z Bitwarden jako nieszyfrowany JSON lub JSON chroniony hasłem</string>
     <string name="core_import_bitwarden_kdf">Ustawienia KDF Bitwarden w tym pliku nie są obsługiwane</string>
+    <string name="core_import_firefox_primary_password">Ten profil Firefox ma hasło główne. Zamiast tego wyeksportuj dane logowania z Firefoksa do pliku</string>
 </resources>

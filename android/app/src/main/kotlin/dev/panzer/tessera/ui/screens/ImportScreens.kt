@@ -93,13 +93,29 @@ fun sourceTitleKey(key: String): Int = when (key) {
     "import_source_keepassxc" -> R.string.import_source_keepassxc
     "import_source_onepassword" -> R.string.import_source_onepassword
     "import_source_bitwarden" -> R.string.import_source_bitwarden
+    "import_source_chrome" -> R.string.import_source_chrome
+    "import_source_firefox" -> R.string.import_source_firefox
+    "import_source_apple" -> R.string.import_source_apple
     else -> R.string.import_source_tessera
+}
+
+fun sourceHelpKey(key: String): Int = when (key) {
+    "import_source_keepassxc_subtitle" -> R.string.import_source_keepassxc_subtitle
+    "import_source_onepassword_subtitle" -> R.string.import_source_onepassword_subtitle
+    "import_source_bitwarden_subtitle" -> R.string.import_source_bitwarden_subtitle
+    "import_source_chrome_subtitle" -> R.string.import_source_chrome_subtitle
+    "import_source_firefox_subtitle" -> R.string.import_source_firefox_subtitle
+    "import_source_apple_subtitle" -> R.string.import_source_apple_subtitle
+    else -> R.string.import_source_tessera_subtitle
 }
 
 fun sourcePickKey(id: String): Int = when (id) {
     "keepassxc" -> R.string.import_pick_keepassxc
     "onepassword" -> R.string.import_pick_onepassword
     "bitwarden" -> R.string.import_pick_bitwarden
+    "chrome" -> R.string.import_pick_chrome
+    "firefox" -> R.string.import_pick_firefox
+    "apple" -> R.string.import_pick_apple
     else -> R.string.import_pick_tessera
 }
 
@@ -107,6 +123,9 @@ fun sourceWrongKey(id: String): Int = when (id) {
     "keepassxc" -> R.string.import_wrong_source_keepassxc
     "onepassword" -> R.string.import_wrong_source_onepassword
     "bitwarden" -> R.string.import_wrong_source_bitwarden
+    "chrome" -> R.string.import_wrong_source_chrome
+    "firefox" -> R.string.import_wrong_source_firefox
+    "apple" -> R.string.import_wrong_source_apple
     else -> R.string.import_wrong_source_tessera
 }
 
@@ -115,6 +134,9 @@ fun sourceTag(id: String): String = when (id) {
     "keepassxc" -> "Keepassxc"
     "onepassword" -> "Onepassword"
     "bitwarden" -> "Bitwarden"
+    "chrome" -> "Chrome"
+    "firefox" -> "Firefox"
+    "apple" -> "Apple"
     else -> id.replaceFirstChar { it.uppercase() }
 }
 
@@ -122,6 +144,9 @@ fun sourceGroupName(id: String): String = when (id) {
     "keepassxc" -> "KeePassXC"
     "1password", "onepassword" -> "1Password"
     "bitwarden" -> "Bitwarden"
+    "chrome" -> "Chrome"
+    "firefox" -> "Firefox"
+    "apple" -> "Apple Passwords"
     else -> "KeePassXC"
 }
 
@@ -338,7 +363,7 @@ fun ImportFlowScreen(
 
     fun preparePlacement() {
         val chosenSource = source.orEmpty()
-        val grouped = chosenSource == "keepassxc" || chosenSource == "onepassword" || chosenSource == "bitwarden"
+        val grouped = chosenSource == "keepassxc" || chosenSource == "onepassword" || chosenSource == "bitwarden" || chosenSource == "chrome" || chosenSource == "firefox" || chosenSource == "apple"
         if (grouped) {
             placeGroup = true
             placeFolders = false
@@ -437,7 +462,7 @@ fun ImportFlowScreen(
                                     if (index > 0) Divider()
                                     SettingRow(
                                         stringResource(sourceTitleKey(info.titleKey)),
-                                        null,
+                                        stringResource(sourceHelpKey(info.helpKey)),
                                         onClick = {
                                             source = info.id
                                             step = ImportStep.Pick
@@ -854,7 +879,7 @@ fun BringPasswordsScreen(activity: androidx.fragment.app.FragmentActivity, onFin
                         if (index > 0) Divider()
                         SettingRow(
                             stringResource(sourceTitleKey(info.titleKey)),
-                            null,
+                            stringResource(sourceHelpKey(info.helpKey)),
                             onClick = { source = info.id },
                             tag = "bring${sourceTag(info.id)}",
                         )

@@ -256,7 +256,7 @@
     <string name="import_pick_onepassword">Pick a 1Password export</string>
     <string name="import_choose_button">Choose file</string>
     <string name="import_choose_another">Choose another file</string>
-    <string name="import_unsupported">%1$s is not a Tessera backup, a KeePassXC, 1Password or Bitwarden export. Pick a .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif or .json file</string>
+    <string name="import_unsupported">%1$s is not a Tessera backup or a KeePassXC, 1Password, Bitwarden, Chrome, Firefox or Apple Passwords export. Pick a .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif or .json file</string>
     <string name="import_wrong_source_tessera">Pick a Tessera backup (.tessera)</string>
     <string name="import_wrong_source_keepassxc">Pick a KeePassXC export (.kdbx, .xml, .csv, .html or .passkey)</string>
     <string name="import_wrong_source_onepassword">Pick a 1Password export (.1pux, .csv or .1pif)</string>
@@ -395,4 +395,20 @@
     <string name="activity_undo_inbox_trashed">The login will move to the trash. It can be restored for 30 days</string>
     <string name="activity_undo_inbox_restored">The login will go back to its previous version</string>
     <string name="activity_undo_inbox_none">Nothing will change: the login already has this password</string>
+    <string name="import_source_chrome">Chrome</string>
+    <string name="import_source_firefox">Firefox</string>
+    <string name="import_source_apple">Apple Passwords</string>
+    <string name="import_source_tessera_subtitle">Settings → Export</string>
+    <string name="import_source_keepassxc_subtitle">KeePassXC → Export, or pick a database</string>
+    <string name="import_source_onepassword_subtitle">1Password → File → Export</string>
+    <string name="import_source_bitwarden_subtitle">Bitwarden → Settings → Export vault</string>
+    <string name="import_source_chrome_subtitle">Chrome → Password Manager → Export</string>
+    <string name="import_source_firefox_subtitle">Firefox → Logins → Export</string>
+    <string name="import_source_apple_subtitle">On iPhone: Settings → Apps → Safari → Export</string>
+    <string name="import_pick_chrome">Pick a Chrome export</string>
+    <string name="import_pick_firefox">Pick a Firefox export</string>
+    <string name="import_pick_apple">Pick an Apple Passwords export</string>
+    <string name="import_wrong_source_chrome">Pick a Chrome export (.csv)</string>
+    <string name="import_wrong_source_firefox">Pick a Firefox export (.csv)</string>
+    <string name="import_wrong_source_apple">Pick an Apple Passwords export (.csv)</string>
 </resources>

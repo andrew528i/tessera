@@ -244,7 +244,7 @@
     <string name="import_pick_onepassword">1Passwordのエクスポートを選択</string>
     <string name="import_choose_button">ファイルを選択</string>
     <string name="import_choose_another">別のファイルを選択</string>
-    <string name="import_unsupported">%1$sはTesseraのバックアップ、KeePassXC、1Password、Bitwardenのエクスポートのいずれでもありません。.tessera、.kdbx、.xml、.csv、.html、.passkey、.1pux、.1pif、.jsonファイルを選択してください</string>
+    <string name="import_unsupported">%1$sはTesseraのバックアップ、KeePassXC、1Password、Bitwarden、Chrome、Firefox、Appleのパスワードのエクスポートのいずれでもありません。.tessera、.kdbx、.xml、.csv、.html、.passkey、.1pux、.1pif、.jsonファイルを選択してください</string>
     <string name="import_wrong_source_tessera">Tesseraのバックアップを選択してください（.tessera）</string>
     <string name="import_wrong_source_keepassxc">KeePassXCのエクスポートを選択してください（.kdbx、.xml、.csv、.html、.passkey）</string>
     <string name="import_wrong_source_onepassword">1Passwordのエクスポートを選択してください（.1pux、.csv、.1pif）</string>
@@ -379,4 +379,20 @@
     <string name="activity_undo_inbox_trashed">ログインはごみ箱に移動します。30日間は復元できます</string>
     <string name="activity_undo_inbox_restored">ログインは元のバージョンに戻ります</string>
     <string name="activity_undo_inbox_none">変更はありません。ログインにはすでにこのパスワードがあります</string>
+    <string name="import_source_chrome">Chrome</string>
+    <string name="import_source_firefox">Firefox</string>
+    <string name="import_source_apple">Appleのパスワード</string>
+    <string name="import_source_tessera_subtitle">設定 → エクスポート</string>
+    <string name="import_source_keepassxc_subtitle">KeePassXC → エクスポート、またはデータベースを選択</string>
+    <string name="import_source_onepassword_subtitle">1Password → ファイル → エクスポート</string>
+    <string name="import_source_bitwarden_subtitle">Bitwarden → 設定 → 保管庫をエクスポート</string>
+    <string name="import_source_chrome_subtitle">Chrome → パスワードマネージャー → エクスポート</string>
+    <string name="import_source_firefox_subtitle">Firefox → ログイン情報 → エクスポート</string>
+    <string name="import_source_apple_subtitle">iPhone：設定 → アプリ → Safari → エクスポート</string>
+    <string name="import_pick_chrome">Chromeのエクスポートを選択</string>
+    <string name="import_pick_firefox">Firefoxのエクスポートを選択</string>
+    <string name="import_pick_apple">Appleのパスワードのエクスポートを選択</string>
+    <string name="import_wrong_source_chrome">Chromeのエクスポート（.csv）を選択してください</string>
+    <string name="import_wrong_source_firefox">Firefoxのエクスポート（.csv）を選択してください</string>
+    <string name="import_wrong_source_apple">Appleのパスワードのエクスポート（.csv）を選択してください</string>
 </resources>

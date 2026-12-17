@@ -268,7 +268,7 @@
     <string name="import_pick_onepassword">Elige una exportación de 1Password</string>
     <string name="import_choose_button">Elegir archivo</string>
     <string name="import_choose_another">Elegir otro archivo</string>
-    <string name="import_unsupported">%1$s no es una copia de Tessera ni una exportación de KeePassXC, 1Password o Bitwarden. Elige un archivo .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif o .json</string>
+    <string name="import_unsupported">%1$s no es una copia de Tessera ni una exportación de KeePassXC, 1Password, Bitwarden, Chrome, Firefox o Apple Contraseñas. Elige un archivo .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif o .json</string>
     <string name="import_wrong_source_tessera">Elige una copia de Tessera (.tessera)</string>
     <string name="import_wrong_source_keepassxc">Elige una exportación de KeePassXC (.kdbx, .xml, .csv, .html o .passkey)</string>
     <string name="import_wrong_source_onepassword">Elige una exportación de 1Password (.1pux, .csv o .1pif)</string>
@@ -407,4 +407,20 @@
     <string name="activity_undo_inbox_trashed">El inicio de sesión irá a la papelera. Se puede restaurar durante 30 días</string>
     <string name="activity_undo_inbox_restored">El inicio de sesión volverá a su versión anterior</string>
     <string name="activity_undo_inbox_none">No cambiará nada: el inicio de sesión ya tiene esta contraseña</string>
+    <string name="import_source_chrome">Chrome</string>
+    <string name="import_source_firefox">Firefox</string>
+    <string name="import_source_apple">Apple Contraseñas</string>
+    <string name="import_source_tessera_subtitle">Ajustes → Exportar</string>
+    <string name="import_source_keepassxc_subtitle">KeePassXC → Exportar o elegir la base de datos</string>
+    <string name="import_source_onepassword_subtitle">1Password → Archivo → Exportar</string>
+    <string name="import_source_bitwarden_subtitle">Bitwarden → Ajustes → Exportar bóveda</string>
+    <string name="import_source_chrome_subtitle">Chrome → Gestor de contraseñas → Exportar</string>
+    <string name="import_source_firefox_subtitle">Firefox → Inicios de sesión → Exportar</string>
+    <string name="import_source_apple_subtitle">iPhone: Ajustes → Apps → Safari → Exportar</string>
+    <string name="import_pick_chrome">Elige una exportación de Chrome</string>
+    <string name="import_pick_firefox">Elige una exportación de Firefox</string>
+    <string name="import_pick_apple">Elige una exportación de Apple Contraseñas</string>
+    <string name="import_wrong_source_chrome">Elige una exportación de Chrome (.csv)</string>
+    <string name="import_wrong_source_firefox">Elige una exportación de Firefox (.csv)</string>
+    <string name="import_wrong_source_apple">Elige una exportación de Apple Contraseñas (.csv)</string>
 </resources>

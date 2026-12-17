@@ -80,6 +80,7 @@ object CoreMessages {
         "this is not a readable passkey file" to R.string.core_import_passkey_broken,
         "this Bitwarden export is account-restricted and can only be opened by the Bitwarden account that made it. Export it again from Bitwarden as unencrypted JSON or as password-protected JSON" to R.string.core_import_bitwarden_restricted,
         "the Bitwarden KDF settings in this file are not supported" to R.string.core_import_bitwarden_kdf,
+        "this Firefox profile has a primary password; export the logins from Firefox to a file" to R.string.core_import_firefox_primary_password,
         "The file changed since it was read; read it again" to R.string.core_import_changed,
         "entry {} is not a conflict" to R.string.core_import_not_conflict,
     )

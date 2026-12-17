@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -36,6 +39,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -47,18 +51,24 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Divider
+import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.Pill
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.OutlinedButton
@@ -116,6 +126,41 @@ fun sourceTag(id: String): String = when (id) {
     "onepassword" -> "Onepassword"
     "bitwarden" -> "Bitwarden"
     else -> id.replaceFirstChar { it.uppercase() }
+}
+
+@Composable
+fun ImportSourceIcon(id: String, size: Dp = 36.dp) {
+    val shape = RoundedCornerShape(size * 0.28f)
+    val background = when (id) {
+        "keepassxc" -> Color(0xFF3C8D2F)
+        "onepassword" -> Color(0xFF0364D3)
+        "bitwarden" -> Color(0xFF175DDC)
+        else -> Palette.accent
+    }
+    Box(Modifier.size(size).clip(shape).background(background), contentAlignment = Alignment.Center) {
+        if (id == "tessera") {
+            val gap = size * 0.06f
+            val cell = (size * 0.62f - gap) / 2
+            val tile = RoundedCornerShape(cell * 0.22f)
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    Box(Modifier.size(cell).clip(tile).background(Color.White.copy(alpha = 0.95f)))
+                    Box(Modifier.size(cell).clip(tile).background(Color.White.copy(alpha = 0.7f)))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    Box(Modifier.size(cell).clip(tile).background(Color.White.copy(alpha = 0.45f)))
+                    Box(Modifier.size(cell).clip(tile).background(Color.White.copy(alpha = 0.95f)))
+                }
+            }
+        } else {
+            val res = when (id) {
+                "keepassxc" -> R.drawable.ic_brand_keepassxc
+                "onepassword" -> R.drawable.ic_brand_onepassword
+                else -> R.drawable.ic_brand_bitwarden
+            }
+            Image(painterResource(res), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(size * 0.68f))
+        }
+    }
 }
 
 fun sourceGroupName(id: String): String = when (id) {
@@ -443,6 +488,7 @@ fun ImportFlowScreen(
                                             step = ImportStep.Pick
                                         },
                                         tag = "source${sourceTag(info.id)}",
+                                        leading = { ImportSourceIcon(info.id) },
                                     )
                                 }
                             }
@@ -857,6 +903,7 @@ fun BringPasswordsScreen(activity: androidx.fragment.app.FragmentActivity, onFin
                             null,
                             onClick = { source = info.id },
                             tag = "bring${sourceTag(info.id)}",
+                            leading = { ImportSourceIcon(info.id) },
                         )
                     }
                 }

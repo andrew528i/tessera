@@ -54,6 +54,8 @@ pub struct SaveRequest {
     pub changing: bool,
     pub picked: Option<Id>,
     pub as_new: bool,
+    pub group: Option<Id>,
+    pub update: Option<Id>,
     pub id: Option<Id>,
 }
 
@@ -199,6 +201,12 @@ pub fn match_save(candidates: &[Candidate], request: &SaveRequest) -> SaveMatch 
     if request.as_new {
         return SaveMatch { entry: None, title: None, reason: "the user asked for a new login", related: count };
     }
+    if let Some(id) = request.update {
+        return match candidates.iter().find(|candidate| candidate.id == id) {
+            Some(candidate) => SaveMatch { entry: Some(id), title: Some(candidate.title.clone()), reason: "the login picked in the sheet", related: count },
+            None => SaveMatch { entry: None, title: None, reason: "the picked login is gone", related: count },
+        };
+    }
     let existing: Option<&Candidate>;
     let reason: &'static str;
     if request.changing {
@@ -275,6 +283,8 @@ mod tests {
             changing: false,
             picked: None,
             as_new: false,
+            group: None,
+            update: None,
             id: None,
         }
     }

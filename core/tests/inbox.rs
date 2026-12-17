@@ -92,6 +92,9 @@ impl Phone {
             origin: None,
             created: 1_000,
             device: Id::default(),
+            update: None,
+            group: None,
+            as_new: false,
         }
     }
 
@@ -567,6 +570,8 @@ fn saving_a_login_through_the_core_follows_the_autofill_rules() {
         changing: false,
         picked: None,
         as_new: false,
+        group: None,
+        update: None,
         id: None,
     };
     let target = Target { domain: Some("shop.example".into()), package: None, via_app: false };
@@ -578,13 +583,15 @@ fn saving_a_login_through_the_core_follows_the_autofill_rules() {
     assert_eq!(vault.item(existing).unwrap().value(field::PASSWORD), Some("new-secret"));
 
     let other = Target { domain: Some("mail.example".into()), package: None, via_app: false };
-    let outcome = vault.save_login(&request(Target { domain: Some("mail.example".into()), package: None, via_app: false }, "Shop", Some("me@example.com"), "mail-secret")).unwrap();
-    match &outcome {
-        SaveOutcome::Created { title, .. } => assert_eq!(title, "Shop (mail.example)"),
+    let outcome = vault.save_login(&request(other, "Shop", Some("me@example.com"), "mail-secret")).unwrap();
+    let other_id = match &outcome {
+        SaveOutcome::Created { title, id } => {
+            assert_eq!(title, "Shop (mail.example)");
+            *id
+        }
         other => panic!("expected a separate entry, got {other:?}"),
-    }
+    };
     assert_eq!(vault.entries().unwrap().len(), 2);
-    let _ = other;
 
     let mut as_new = request(target.clone(), "Shop", Some("me@example.com"), "another-secret");
     as_new.as_new = true;
@@ -598,4 +605,20 @@ fn saving_a_login_through_the_core_follows_the_autofill_rules() {
         SaveOutcome::Created { title, .. } => assert_eq!(title, "Shop (shop.example) (shop.example)"),
         other => panic!("expected a separate entry, got {other:?}"),
     }
+
+    let work = vault.create_group("Work").unwrap();
+    let mut grouped = request(Target { domain: Some("chat.example".into()), package: None, via_app: false }, "Chat", Some("me@example.com"), "chat-secret");
+    grouped.group = Some(work);
+    let created = vault.save_login(&grouped).unwrap();
+    let created_id = created.id();
+    assert!(matches!(created, SaveOutcome::Created { .. }));
+    assert_eq!(vault.group_of(created_id).unwrap().map(|group| group.name), Some("Work".to_owned()));
+
+    let mut picked = request(target.clone(), "Wrong", Some("other@example.com"), "picked-secret");
+    picked.update = Some(other_id);
+    let updated = vault.save_login(&picked).unwrap();
+    assert!(matches!(updated, SaveOutcome::UpdatedPassword { id, .. } if id == other_id));
+    assert_eq!(vault.item(other_id).unwrap().value(field::PASSWORD), Some("picked-secret"));
+    assert_eq!(vault.item(other_id).unwrap().value(field::USERNAME), Some("me@example.com"));
+    assert_eq!(vault.group_of(other_id).unwrap(), None);
 }

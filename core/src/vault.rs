@@ -1519,7 +1519,9 @@ impl Vault {
             signup: false,
             changing: false,
             picked: None,
-            as_new: false,
+            as_new: payload.as_new,
+            group: payload.group,
+            update: payload.update,
             id: Some(inbox::item_id(record)?),
         };
         let matched = crate::save::match_save(&candidates, &request);
@@ -1653,6 +1655,7 @@ fn save_in_batch(
     _candidates: &[Candidate],
 ) -> Result<SavedLogin> {
     let name = request.username.as_deref().map(str::trim).filter(|name| !name.is_empty());
+    let group = request.group.filter(|id| batch.load(*id).is_ok_and(|target| target.kind == Kind::Group && target.trashed_at().is_none()));
     if let Some(id) = existing {
         let mut item = batch.entry(id)?;
         let title = item.value(field::TITLE).unwrap_or_default().trim().to_owned();
@@ -1698,6 +1701,9 @@ fn save_in_batch(
         }
         let changes = normalize(&changes)?;
         apply(&mut item, &changes, batch.stamp);
+        if let Some(group) = group {
+            item.set(field::GROUP, Some(group.to_string()), false, batch.stamp);
+        }
         let clash = match check_unique(taken, &item) {
             Ok(()) => None,
             Err(Error::Duplicate { id }) => Some(id),
@@ -2536,6 +2542,9 @@ mod tests {
                 origin: None,
                 created: 1,
                 device: Id::default(),
+                update: None,
+                group: None,
+                as_new: false,
             },
             vec![0; 32],
             |_| Ok(vec![1]),

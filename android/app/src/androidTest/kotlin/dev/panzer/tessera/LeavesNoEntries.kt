@@ -1,6 +1,7 @@
 package dev.panzer.tessera
 
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import dev.panzer.tessera.data.Stage
 import kotlinx.coroutines.runBlocking
 import org.junit.rules.ExternalResource
@@ -9,6 +10,7 @@ class LeavesNoEntries : ExternalResource() {
     private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TesseraApplication
     private val password = InstrumentationRegistry.getArguments().getString("password")
     private val link = InstrumentationRegistry.getArguments().getString("link")
+    private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private var kept: Set<String>? = null
 
     override fun before() {
@@ -16,6 +18,8 @@ class LeavesNoEntries : ExternalResource() {
     }
 
     override fun after() {
+        val context = InstrumentationRegistry.getInstrumentation().context.packageName
+        device.executeShellCommand("am force-stop $context")
         val kept = kept ?: return
         runBlocking {
             if (!unlock()) return@runBlocking

@@ -65,6 +65,17 @@ OverlayTestCase {
         compare(root.view, "list")
     }
 
+    function test_dates_follow_the_chosen_language() {
+        root.showActivity()
+        const view = child("activity")
+        view.dateLocale = Qt.locale("ru_RU")
+        const russian = view.whenText(1797456561000)
+        verify(/\d{2}\.\d{2}\.\d{4}/.test(russian), "Russian date format: " + russian)
+        view.dateLocale = Qt.locale("de_DE")
+        const german = view.whenText(1797456561000)
+        verify(/\d{2}\.\d{2}\.\d{2,4}/.test(german), "German date format: " + german)
+    }
+
     function test_the_journal_shows_locked_saves_and_plain_words() {
         root.showActivity()
         const view = child("activity")
@@ -76,8 +87,11 @@ OverlayTestCase {
         verify(labels.includes("Saved while locked · Phone"))
         verify(labels.includes("Import · Laptop"))
         verify(labels.includes("Saved “Mail” to Tessera"))
-        verify(labels.includes("1 entry added · replaced 1 · 2 skipped by you · 1 duplicates skipped · 1 left in the recycle bin"))
+        verify(labels.includes("1 entry added · replaced 1 · 2 skipped by you · 1 duplicate skipped · 1 left in the recycle bin"))
         verify(named("undoActivity:act3") !== null, "locked saves can be undone")
+        root.setActivity([{ "id": "act5", "action": "import", "time": 1797456600000, "device": "Laptop", "format": "keepass-xml", "outcome": "0 added, 0 replaced, 0 copied, 0 updated, 0 skipped, 2 copies skipped, 0 left in recycle bin", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }])
+        verify(descendants(root.contentItem).map(item => item.text || "").includes("2 duplicates skipped"))
+        root.setActivity([{ "id": "act3", "action": "inbox", "time": 1797456700000, "device": "Phone", "format": "", "outcome": "Saved \"Mail\"", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }])
         click(named("undoActivity:act3"))
         root.setUndoPreview({ "entries": 0, "edited": 0, "restored": 0, "undone": false })
         verify(named("undoConfirmText").text.includes("already has this password"))

@@ -32,6 +32,19 @@ OverlayTestCase {
         compare(details.totpCode, "")
     }
 
+    function test_the_one_time_code_is_ready_when_the_details_appear() {
+        root.showDetails()
+        settle()
+        const details = child("entryDetails")
+        verify(child("detailsTotp").visible, "the code block is reserved while details load")
+        verify(child("detailsTotp").height > 0, "the reserved code block has its height")
+        root.setDetails("/Work/GitHub", githubFields(), [], "123456", now() + 30)
+        settle()
+        compare(details.totpCode, "123456")
+        verify(!details.loading)
+        verify(!details.fieldsLoaded || details.fields.length > 0)
+    }
+
     function test_details_copy_buttons() {
         root.showDetails()
         root.setDetails("/Work/GitHub", githubFields(), [], "123456", now() + 30)

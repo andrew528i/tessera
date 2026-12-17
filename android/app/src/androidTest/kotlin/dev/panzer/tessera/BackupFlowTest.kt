@@ -86,7 +86,36 @@ class BackupFlowTest {
         compose.onNodeWithTag(tag).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
     }
 
+    private fun chooseDownloads() {
+        clickWhenStable(By.desc("Show roots").pkg(FILES))
+        Thread.sleep(400)
+        if (!device.wait(Until.hasObject(By.text("Files in Downloads").pkg(FILES)), 1_000)) {
+            clickWhenStable(By.res("android", "title").text("Downloads").pkg(FILES))
+        }
+        assertTrue("the picker shows Downloads", device.wait(Until.hasObject(By.text("Files in Downloads").pkg(FILES)), 15_000))
+        device.wait(Until.gone(By.text("Save to").pkg(FILES)), 5_000)
+    }
+
+    private fun chooseDocuments() {
+        clickWhenStable(By.desc("Show roots").pkg(FILES))
+        Thread.sleep(400)
+        for (attempt in 0 until 5) {
+            val internal = device.wait(Until.findObject(By.textStartsWith("sdk_").pkg(FILES)), 5_000)
+                ?: device.findObjects(By.res("android", "title")).firstOrNull { it.text != null && it.text != "Downloads" && it.text != "Recent" }
+            if (internal != null) {
+                runCatching { internal.click() }.onFailure { device.waitForIdle() }
+            }
+            if (device.wait(Until.hasObject(By.text("Documents").pkg(FILES)), 2_000)) {
+                break
+            }
+        }
+        clickWhenStable(By.text("Documents").pkg(FILES))
+    }
+
     private fun pickFile(name: String = file) {
+        if (device.wait(Until.findObject(By.text(name).pkg(FILES)), 3_000) == null) {
+            chooseDownloads()
+        }
         val listed = device.wait(Until.findObject(By.text(name).pkg(FILES)), 20_000) ?: error("$name is not offered by the file picker")
         listed.click()
         closed()
@@ -134,6 +163,7 @@ class BackupFlowTest {
         device.executeShellCommand("find /sdcard/Download -name tessera-*.tessera -delete")
         device.executeShellCommand("find /sdcard/Download -name opened.tessera -delete")
         device.executeShellCommand("find /sdcard/Documents -name tessera-*.tessera -delete")
+        device.executeShellCommand("content delete --uri content://media/external/downloads --where _display_name='keepass-import.xml'")
         device.executeShellCommand("find /sdcard/Download -name keepass-import.xml -delete")
     }
 
@@ -162,9 +192,12 @@ class BackupFlowTest {
         waitFor("exportError")
         type("exportPassword", password!!)
         compose.onNodeWithTag("exportConfirm").performClick()
-        val name = device.wait(Until.findObject(By.res("android", "title").pkg(FILES)), 60_000) ?: error("the save dialog did not open")
+        val name = device.wait(Until.findObject(By.clazz("android.widget.EditText").res("android", "title").pkg(FILES)), 60_000) ?: error("the save dialog did not open")
         assertEquals("the backup is named after today", file, name.text)
-        device.findObject(By.res("android", "button1").pkg(FILES)).click()
+        if (!device.hasObject(By.text("Files in Downloads").pkg(FILES))) {
+            chooseDownloads()
+        }
+        clickWhenStable(By.res("android", "button1").pkg(FILES))
         closed()
         waitForText("Exported")
         compose.waitUntil(15_000) { compose.onAllNodes(hasText("Exported", substring = true)).fetchSemanticsNodes().isEmpty() }
@@ -458,17 +491,7 @@ class BackupFlowTest {
         compose.onNodeWithTag("exportConfirm").performClick()
         val name = device.wait(Until.findObject(By.clazz("android.widget.EditText").res("android", "title").pkg(FILES)), 60_000) ?: error("the save dialog did not open")
         assertEquals("the backup is named after today", file, name.text)
-        clickWhenStable(By.desc("Show roots").pkg(FILES))
-        val internal = device.wait(Until.findObject(By.textStartsWith("sdk_").pkg(FILES)), 15_000)
-            ?: device.findObjects(By.res("android", "title")).firstOrNull { it.text != null && it.text != "Downloads" && it.text != "Recent" }
-            ?: error("the internal storage root is not offered")
-        try {
-            internal.click()
-        } catch (_: StaleObjectException) {
-            device.waitForIdle()
-            clickWhenStable(By.textStartsWith("sdk_").pkg(FILES))
-        }
-        clickWhenStable(By.text("Documents").pkg(FILES))
+        chooseDocuments()
         clickWhenStable(By.res("android", "button1").pkg(FILES))
         closed()
         waitForText("Exported")

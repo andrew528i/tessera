@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
@@ -71,7 +72,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-class HoldChoice(val label: String, val shown: String, val monospace: Boolean, val tag: String, val expiresAt: Long? = null, val period: Long = 30, val icon: ImageVector? = null)
+class HoldChoice(val label: String, val shown: String, val monospace: Boolean, val tag: String, val expiresAt: Long? = null, val period: Long = 30, val icon: ImageVector? = null, val color: Color? = null)
 
 @Composable
 fun HoldMenu(
@@ -194,12 +195,12 @@ fun HoldMenu(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             choice.icon?.let { icon ->
-                                Icon(icon, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(22.dp))
+                                Icon(icon, contentDescription = null, tint = choice.color ?: Palette.accent, modifier = Modifier.size(22.dp))
                                 Spacer(Modifier.width(14.dp))
                             }
                             Column(Modifier.weight(1f)) {
                                 if (choice.label.isNotEmpty()) Text(choice.label, style = MaterialTheme.typography.labelLarge, color = Palette.muted)
-                                Text(choice.shown, style = MaterialTheme.typography.titleMedium, color = Palette.text, fontFamily = if (choice.monospace) Mono else null, maxLines = 1)
+                                Text(choice.shown, style = MaterialTheme.typography.titleMedium, color = choice.color ?: Palette.text, fontFamily = if (choice.monospace) Mono else null, maxLines = 1)
                             }
                             choice.expiresAt?.let { expiresAt ->
                                 Spacer(Modifier.width(12.dp))

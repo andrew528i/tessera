@@ -44,12 +44,27 @@
     <string name="vault_empty_add">ログインを追加</string>
     <string name="vault_no_matches">「%1$s」に一致する項目はありません</string>
     <string name="vault_nothing_tagged">「%1$s」の項目はありません</string>
-    <string name="vault_empty_group">%1$s にはまだ何もありません。+ をタップして追加しましょう。</string>
+    <string name="vault_empty_group_title">ここにはまだ何もありません</string>
+    <string name="vault_empty_group_hint">既存の項目をここに移動するか、新しい項目を追加できます。</string>
+    <string name="vault_empty_group_choose">項目を選択</string>
     <string name="vault_empty_general">「一般」にはまだ何もありません</string>
     <string name="vault_add">追加</string>
     <string name="vault_new">新規作成</string>
     <string name="vault_new_entry">新しい項目</string>
     <string name="vault_new_entry_here">ここに新しい項目</string>
+    <string name="vault_choose_entries">項目を選択…</string>
+    <string name="vault_choose_title">項目を選択</string>
+    <string name="vault_in_group">%1$s の項目</string>
+    <string name="vault_other_entries">その他の項目</string>
+    <string name="vault_group_save_added">保存 · +%1$d</string>
+    <string name="vault_group_save_removed">保存 · −%1$d</string>
+    <string name="vault_group_save_both">保存 · +%1$d −%2$d</string>
+    <plurals name="vault_group_moved">
+        <item quantity="other">%1$d 件の項目を %2$s に移動しました</item>
+    </plurals>
+    <plurals name="vault_group_sent_general">
+        <item quantity="other">%1$d 件の項目を「一般」に移動しました</item>
+    </plurals>
     <string name="vault_search">検索</string>
     <string name="vault_clear_search">検索をクリア</string>
     <string name="vault_open">開く</string>

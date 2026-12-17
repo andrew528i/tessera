@@ -135,6 +135,7 @@
         <item quantity="other">%1$d записи</item>
     </plurals>
     <string name="settings_rename">Переименовать</string>
+    <string name="settings_rename_group">Переименовать группу</string>
     <string name="settings_new_group_button">+ Новая группа</string>
     <string name="settings_group_created">Группа «%1$s» создана</string>
     <string name="settings_group_renamed">Новое название: %1$s</string>

@@ -507,8 +507,9 @@ class VaultListTest {
         assertTrue("a short pull springs back", !compose.exists("groupName"))
 
         hold("group:Pulled")
-        compose.onNodeWithTag("groupMenu:edit").performClick()
+        compose.onNodeWithTag("groupMenu:rename").performClick()
         waitFor("groupName")
+        assertTrue("renaming a group has no delete button", !compose.exists("deleteGroup"))
         compose.onNodeWithTag("groupName").performTextClearance()
         compose.onNodeWithTag("groupName").performTextInput("Pulled two")
         compose.onNodeWithTag("saveGroup").performClick()
@@ -518,7 +519,8 @@ class VaultListTest {
         hold("group:Pulled two")
         compose.onNodeWithTag("group:Pulled two").assertIsSelected()
         assertTrue(compose.onAllNodes(hasText("New entry here") and hasAnyAncestor(hasTestTag("holdMenu")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-        assertTrue(compose.onAllNodes(hasText("Edit") and hasAnyAncestor(hasTestTag("holdMenu")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodes(hasText("Rename") and hasAnyAncestor(hasTestTag("holdMenu")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("a real group offers choosing entries and deleting", compose.exists("groupMenu:choose") && compose.exists("groupMenu:delete"))
         assertTrue(compose.onAllNodes(hasText("Pulled two", substring = true) and hasAnyAncestor(hasTestTag("holdMenu")), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         compose.onNodeWithTag("groupMenu:new").performClick()
         waitFor("kind:Login")
@@ -529,7 +531,10 @@ class VaultListTest {
         waitFor("group:Pulled two")
 
         hold("group:all")
-        assertTrue("All only offers a new entry", compose.exists("groupMenu:new") && !compose.exists("groupMenu:edit"))
+        assertTrue(
+            "All only offers a new entry",
+            compose.exists("groupMenu:new") && !compose.exists("groupMenu:choose") && !compose.exists("groupMenu:rename") && !compose.exists("groupMenu:delete"),
+        )
         compose.onNodeWithTag("groupMenu:new").performClick()
         waitFor("kind:Login")
         UiDevice.getInstance(instrumentation).pressBack()
@@ -537,9 +542,7 @@ class VaultListTest {
 
         login("Grouped login", "grouped@example.com", "grouped-Secret-1", pulled.id)
         hold("group:Pulled two")
-        compose.onNodeWithTag("groupMenu:edit").performClick()
-        waitFor("deleteGroup")
-        compose.onNodeWithTag("deleteGroup").performClick()
+        compose.onNodeWithTag("groupMenu:delete").performClick()
         waitFor("confirmDeleteGroup")
         assertTrue(compose.onAllNodes(hasText("Its 1 item moves to General."), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         compose.onNodeWithTag("confirmDeleteGroup").performClick()
@@ -552,9 +555,7 @@ class VaultListTest {
         compose.onNodeWithTag("saveGroup").performClick()
         waitFor("group:Empty")
         hold("group:Empty")
-        compose.onNodeWithTag("groupMenu:edit").performClick()
-        waitFor("deleteGroup")
-        compose.onNodeWithTag("deleteGroup").performClick()
+        compose.onNodeWithTag("groupMenu:delete").performClick()
         waitGone("group:Empty")
         assertTrue("an empty group goes without asking", !compose.exists("confirmDeleteGroup"))
     }

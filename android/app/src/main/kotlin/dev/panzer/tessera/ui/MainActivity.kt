@@ -77,6 +77,7 @@ import dev.panzer.tessera.ui.screens.DevicesScreen
 import dev.panzer.tessera.ui.screens.EditScreen
 import dev.panzer.tessera.ui.screens.GeneratedScreen
 import dev.panzer.tessera.ui.screens.GeneratorScreen
+import dev.panzer.tessera.ui.screens.GroupEntriesScreen
 import dev.panzer.tessera.ui.screens.GroupsScreen
 import dev.panzer.tessera.ui.screens.HealthScreen
 import dev.panzer.tessera.ui.screens.ImportFlowScreen
@@ -269,9 +270,21 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                     VaultScreen(
                         onOpen = { navigation.navigate("item/$it") },
                         onCreate = { kind, group -> navigation.navigate("new/${kind.name}" + (group?.let { "?group=${Uri.encode(it)}" } ?: "")) },
+                        onChooseEntries = { navigation.navigate("groupEntries/$it") },
                         onSettings = { navigation.navigate("settings") },
                         onPermissions = { navigation.navigate("permissions") },
                         onMessage = message,
+                    )
+                }
+            }
+            composable("groupEntries/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                Screen {
+                    GroupEntriesScreen(
+                        group = id,
+                        onBack = { navigation.popBackStack() },
+                        onMessage = message,
+                        onUndoable = undoable,
                     )
                 }
             }

@@ -11,20 +11,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,18 +33,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PriorityHigh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -71,29 +62,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.panzer.tessera.Features
 import dev.panzer.tessera.R
@@ -121,6 +104,7 @@ import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
+import dev.panzer.tessera.ui.components.SearchField
 import dev.panzer.tessera.ui.components.StatusMark
 import dev.panzer.tessera.ui.components.TagChip
 import dev.panzer.tessera.ui.components.UNGROUPED
@@ -149,7 +133,7 @@ import uniffi.tessera.shownValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onSettings: () -> Unit, onPermissions: () -> Unit, onMessage: (String) -> Unit) {
+fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onChooseEntries: (String) -> Unit, onSettings: () -> Unit, onPermissions: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
     val app = TesseraApplication.of(context)
     val vault = app.vault
@@ -165,6 +149,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
     var choosingGroup by remember { mutableStateOf<String?>(null) }
     var creatingGroup by remember { mutableStateOf(false) }
     var editingGroup by remember { mutableStateOf<GroupInfo?>(null) }
+    var deletingGroup by remember { mutableStateOf<GroupInfo?>(null) }
     var pulling by remember { mutableStateOf(false) }
     val header = remember(scope) { Collapsing(scope) }
     val actions = remember {
@@ -173,7 +158,9 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                 choosingGroup = group
                 choosing = true
             },
-            onEdit = { editingGroup = it },
+            onRename = { editingGroup = it },
+            onChoose = { onChooseEntries(it.id) },
+            onDelete = { deletingGroup = it },
             onCreate = { creatingGroup = true },
         )
     }
@@ -254,14 +241,12 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
                             item { EmptyVault(Modifier.fillParentMaxSize()) { onCreate(Kind.LOGIN, null) } }
                         } else if (visible.isEmpty()) {
                             item {
-                                Empty(
-                                    when {
-                                        query.isNotBlank() -> stringResource(R.string.vault_no_matches, query.trim())
-                                        tag != null -> stringResource(R.string.vault_nothing_tagged, Tags.label(context, tag))
-                                        named != null -> stringResource(R.string.vault_empty_group, named)
-                                        else -> stringResource(R.string.vault_empty_general)
-                                    },
-                                )
+                                when {
+                                    query.isNotBlank() -> Empty(stringResource(R.string.vault_no_matches, query.trim()))
+                                    tag != null -> Empty(stringResource(R.string.vault_nothing_tagged, Tags.label(context, tag)))
+                                    named != null -> EmptyGroup(Modifier.fillParentMaxSize(), onChoose = { onChooseEntries(key) }, onAdd = { onCreate(Kind.LOGIN, key) })
+                                    else -> Empty(stringResource(R.string.vault_empty_general))
+                                }
                             }
                         }
                         items(visible, key = { it.id }) { entry ->
@@ -314,6 +299,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onS
 
     if (creatingGroup) NewGroupDialog(onDismiss = { creatingGroup = false }, onMessage = onMessage, onCreated = { filterKey = it })
     editingGroup?.let { GroupEditor(it, onDismiss = { editingGroup = null }, onMessage = onMessage) }
+    deletingGroup?.let { GroupDeletion(it, onDone = { deletingGroup = null }, onMessage = onMessage) }
 }
 
 private class Collapsing(private val scope: CoroutineScope) {
@@ -375,54 +361,6 @@ private fun SyncLine(sync: SyncState) {
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(top = 2.dp, bottom = 14.dp).testTag("syncStatus"),
     )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (String) -> Unit) {
-    val app = TesseraApplication.of(LocalContext.current)
-    val focus = LocalFocusManager.current
-    val keyboard = WindowInsets.isImeVisible
-    LaunchedEffect(keyboard) { if (!keyboard) focus.clearFocus() }
-    val search = stringResource(R.string.vault_search)
-    Row(
-        modifier = Modifier
-            .padding(horizontal = 20.dp, vertical = 4.dp)
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .background(Palette.raised)
-            .border(1.dp, Palette.outline, MaterialTheme.shapes.small)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Rounded.Search, contentDescription = null, tint = Palette.faint, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text(search, color = Palette.faint, fontSize = 17.sp)
-            BasicTextField(
-                value = query,
-                onValueChange = {
-                    app.touched()
-                    onChange(it)
-                },
-                singleLine = true,
-                textStyle = TextStyle(color = Palette.text, fontSize = 17.sp),
-                cursorBrush = SolidColor(Palette.accent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().onFocusChanged { onFocus(it.isFocused) }.semantics { contentDescription = search }.testTag("search"),
-            )
-        }
-        if (query.isNotEmpty()) {
-            Icon(
-                Icons.Rounded.Close,
-                contentDescription = stringResource(R.string.vault_clear_search),
-                tint = Palette.muted,
-                modifier = Modifier.size(20.dp).clickable(role = Role.Button) { onChange("") }.testTag("clearSearch"),
-            )
-        }
-    }
-    Spacer(Modifier.height(12.dp))
 }
 
 private class Copyable(val name: String, val label: String, val value: String, val secret: Boolean, val expiresAt: Long? = null, val period: Long = 30)
@@ -593,13 +531,14 @@ private fun TagFilter(visible: Boolean, tags: List<Tag>, entries: List<Entry>, s
 }
 
 @Composable
-private fun Badge(text: String) {
+internal fun Badge(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelSmall,
         color = Palette.muted,
         maxLines = 1,
-        modifier = Modifier
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
             .padding(start = 6.dp)
             .clip(CircleShape)
             .background(Palette.raised)
@@ -626,7 +565,26 @@ private fun EmptyVault(modifier: Modifier, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun Empty(text: String) {
+private fun EmptyGroup(modifier: Modifier, onChoose: () -> Unit, onAdd: () -> Unit) {
+    Column(
+        modifier.padding(horizontal = 40.dp).testTag("emptyGroup"),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Mark(56.dp)
+        Spacer(Modifier.height(28.dp))
+        Text(stringResource(R.string.vault_empty_group_title), style = MaterialTheme.typography.headlineSmall, color = Palette.text, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.vault_empty_group_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(28.dp))
+        PrimaryButton(stringResource(R.string.vault_empty_group_choose), onClick = onChoose, tag = "chooseEntries")
+        QuietButton(stringResource(R.string.vault_new_entry_here), onClick = onAdd, tag = "emptyGroupAdd")
+        Spacer(Modifier.height(72.dp))
+    }
+}
+
+@Composable
+internal fun Empty(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodyLarge,

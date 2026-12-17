@@ -135,6 +135,7 @@
         <item quantity="other">%1$d wpisu</item>
     </plurals>
     <string name="settings_rename">Zmień nazwę</string>
+    <string name="settings_rename_group">Zmień nazwę grupy</string>
     <string name="settings_new_group_button">+ Nowa grupa</string>
     <string name="settings_group_created">Utworzono %1$s</string>
     <string name="settings_group_renamed">Zmieniono nazwę na %1$s</string>

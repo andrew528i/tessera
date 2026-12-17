@@ -128,6 +128,7 @@
         <item quantity="other">%1$d elementi</item>
     </plurals>
     <string name="settings_rename">Rinomina</string>
+    <string name="settings_rename_group">Rinomina gruppo</string>
     <string name="settings_new_group_button">+ Nuovo gruppo</string>
     <string name="settings_group_created">Creato: %1$s</string>
     <string name="settings_group_renamed">Rinominato in %1$s</string>

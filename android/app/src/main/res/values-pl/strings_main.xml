@@ -47,12 +47,33 @@
     <string name="vault_empty_add">Dodaj login</string>
     <string name="vault_no_matches">Brak wyników dla „%1$s”</string>
     <string name="vault_nothing_tagged">Nic z tagiem %1$s</string>
-    <string name="vault_empty_group">W grupie %1$s nic jeszcze nie ma. Stuknij +, aby coś tu dodać.</string>
+    <string name="vault_empty_group_title">Jeszcze nic tu nie ma</string>
+    <string name="vault_empty_group_hint">Przenieś tu istniejące wpisy lub dodaj nowy.</string>
+    <string name="vault_empty_group_choose">Wybierz wpisy</string>
     <string name="vault_empty_general">W grupie Ogólne nic jeszcze nie ma</string>
     <string name="vault_add">Dodaj</string>
     <string name="vault_new">Nowy wpis</string>
     <string name="vault_new_entry">Nowy wpis</string>
     <string name="vault_new_entry_here">Nowy wpis tutaj</string>
+    <string name="vault_choose_entries">Wybierz wpisy…</string>
+    <string name="vault_choose_title">Wybierz wpisy</string>
+    <string name="vault_in_group">W grupie %1$s</string>
+    <string name="vault_other_entries">Pozostałe wpisy</string>
+    <string name="vault_group_save_added">Zapisz · +%1$d</string>
+    <string name="vault_group_save_removed">Zapisz · −%1$d</string>
+    <string name="vault_group_save_both">Zapisz · +%1$d −%2$d</string>
+    <plurals name="vault_group_moved">
+        <item quantity="one">%1$d wpis przeniesiono do grupy %2$s</item>
+        <item quantity="few">%1$d wpisy przeniesiono do grupy %2$s</item>
+        <item quantity="many">%1$d wpisów przeniesiono do grupy %2$s</item>
+        <item quantity="other">%1$d wpisu przeniesiono do grupy %2$s</item>
+    </plurals>
+    <plurals name="vault_group_sent_general">
+        <item quantity="one">%1$d wpis przeniesiono do grupy Ogólne</item>
+        <item quantity="few">%1$d wpisy przeniesiono do grupy Ogólne</item>
+        <item quantity="many">%1$d wpisów przeniesiono do grupy Ogólne</item>
+        <item quantity="other">%1$d wpisu przeniesiono do grupy Ogólne</item>
+    </plurals>
     <string name="vault_search">Szukaj</string>
     <string name="vault_clear_search">Wyczyść wyszukiwanie</string>
     <string name="vault_open">Otwórz</string>

@@ -356,6 +356,8 @@ class Vault(private val context: Context, private val settings: Settings, privat
 
     suspend fun moveTo(id: String, group: String?) = changed { it.moveTo(id, group) }
 
+    suspend fun moveAll(moves: Map<String, String?>) = changed { core -> moves.forEach { (id, group) -> core.moveTo(id, group) } }
+
     suspend fun trash(id: String) = changed { it.trash(id) }
 
     suspend fun restore(id: String) = changed { it.restore(id) }

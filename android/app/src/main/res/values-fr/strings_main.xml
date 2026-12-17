@@ -46,12 +46,29 @@
     <string name="vault_empty_add">Ajouter un identifiant</string>
     <string name="vault_no_matches">Aucun résultat pour « %1$s »</string>
     <string name="vault_nothing_tagged">Aucun élément avec l\'étiquette %1$s</string>
-    <string name="vault_empty_group">Rien dans %1$s pour l\'instant. Appuyez sur + pour ajouter quelque chose ici.</string>
+    <string name="vault_empty_group_title">Rien ici pour l\'instant</string>
+    <string name="vault_empty_group_hint">Déplacez ici des éléments existants ou ajoutez-en un nouveau.</string>
+    <string name="vault_empty_group_choose">Choisir des éléments</string>
     <string name="vault_empty_general">Rien dans Général pour l\'instant</string>
     <string name="vault_add">Ajouter</string>
     <string name="vault_new">Nouveau</string>
     <string name="vault_new_entry">Nouvel élément</string>
     <string name="vault_new_entry_here">Nouvel élément ici</string>
+    <string name="vault_choose_entries">Choisir des éléments…</string>
+    <string name="vault_choose_title">Choisir des éléments</string>
+    <string name="vault_in_group">Dans %1$s</string>
+    <string name="vault_other_entries">Autres éléments</string>
+    <string name="vault_group_save_added">Enregistrer · +%1$d</string>
+    <string name="vault_group_save_removed">Enregistrer · −%1$d</string>
+    <string name="vault_group_save_both">Enregistrer · +%1$d −%2$d</string>
+    <plurals name="vault_group_moved">
+        <item quantity="one">%1$d élément déplacé vers %2$s</item>
+        <item quantity="other">%1$d éléments déplacés vers %2$s</item>
+    </plurals>
+    <plurals name="vault_group_sent_general">
+        <item quantity="one">%1$d élément déplacé vers Général</item>
+        <item quantity="other">%1$d éléments déplacés vers Général</item>
+    </plurals>
     <string name="vault_search">Rechercher</string>
     <string name="vault_clear_search">Effacer la recherche</string>
     <string name="vault_open">Ouvrir</string>

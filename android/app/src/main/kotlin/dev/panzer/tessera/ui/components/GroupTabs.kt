@@ -19,6 +19,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -99,7 +101,7 @@ fun rememberGroupTabs(groups: List<GroupInfo>, selected: String, onSelected: (St
     return remember(order, pager, pills, scope) { GroupTabs(order, pager, pills, scope) }
 }
 
-class GroupActions(val onNew: (String?) -> Unit, val onEdit: (GroupInfo) -> Unit, val onCreate: () -> Unit)
+class GroupActions(val onNew: (String?) -> Unit, val onRename: (GroupInfo) -> Unit, val onChoose: (GroupInfo) -> Unit, val onDelete: (GroupInfo) -> Unit, val onCreate: () -> Unit)
 
 @Composable
 fun GroupPills(tabs: GroupTabs, entries: List<Entry>, groups: List<GroupInfo>, selected: String, modifier: Modifier = Modifier, actions: GroupActions? = null) {
@@ -178,7 +180,7 @@ private fun PillRow(tabs: GroupTabs, entries: List<Entry>, groups: List<GroupInf
     ) {
         item { GroupPill(stringResource(R.string.group_all_count, entries.size), selected == ALL_GROUPS, "group:all", null, actions) { tabs.show(ALL_GROUPS) } }
         if (groups.isNotEmpty()) {
-            item { GroupPill(stringResource(R.string.group_general_count, entries.count { it.groupId == null }), selected == UNGROUPED, "group:none", null, actions) { tabs.show(UNGROUPED) } }
+            item { GroupPill(stringResource(R.string.group_general_count, entries.count { it.groupId == null }), selected == UNGROUPED, "group:none", null, actions, ungrouped = true) { tabs.show(UNGROUPED) } }
         }
         items(groups, key = { it.id }) { group ->
             GroupPill("${group.name}  ${entries.count { it.groupId == group.id }}", selected == group.id, "group:${group.name}", group, actions) { tabs.show(group.id) }
@@ -187,20 +189,35 @@ private fun PillRow(tabs: GroupTabs, entries: List<Entry>, groups: List<GroupInf
 }
 
 @Composable
-private fun GroupPill(text: String, selected: Boolean, tag: String, group: GroupInfo?, actions: GroupActions?, onClick: () -> Unit) {
+private fun GroupPill(text: String, selected: Boolean, tag: String, group: GroupInfo?, actions: GroupActions?, ungrouped: Boolean = false, onClick: () -> Unit) {
     if (actions == null) {
         Pill(text, selected, onClick, tag = tag)
         return
     }
     var pressed by remember { mutableStateOf(false) }
     val choices = listOfNotNull(
-        HoldChoice("", stringResource(if (group == null) R.string.vault_new_entry else R.string.vault_new_entry_here), false, "groupMenu:new", icon = Icons.Rounded.Add),
-        group?.let { HoldChoice("", stringResource(R.string.item_edit), false, "groupMenu:edit", icon = Icons.Rounded.Edit) },
+        HoldChoice("", stringResource(if (group != null || ungrouped) R.string.vault_new_entry_here else R.string.vault_new_entry), false, "groupMenu:new", icon = Icons.Rounded.Add),
+        group?.let { HoldChoice("", stringResource(R.string.vault_choose_entries), false, "groupMenu:choose", icon = Icons.Rounded.Checklist) },
+        group?.let { HoldChoice("", stringResource(R.string.settings_rename), false, "groupMenu:rename", icon = Icons.Rounded.Edit) },
+        group?.let { HoldChoice("", stringResource(R.string.settings_delete_group_button), false, "groupMenu:delete", icon = Icons.Rounded.Delete, color = Palette.danger) },
     )
     HoldMenu(
-        actionLabel = stringResource(if (group == null) R.string.vault_new_entry else R.string.settings_edit_group),
+        actionLabel = stringResource(
+            when {
+                group != null -> R.string.settings_edit_group
+                ungrouped -> R.string.vault_new_entry_here
+                else -> R.string.vault_new_entry
+            },
+        ),
         choices = { choices },
-        onChoose = { index -> if (index == 0) actions.onNew(group?.id) else group?.let(actions.onEdit) },
+        onChoose = { index ->
+            when (index) {
+                0 -> actions.onNew(group?.id)
+                1 -> group?.let(actions.onChoose)
+                2 -> group?.let(actions.onRename)
+                3 -> group?.let(actions.onDelete)
+            }
+        },
         onOpenChange = { pressed = it },
     ) { hold ->
         Pill(text, selected || pressed, onClick, modifier = hold, tag = tag)

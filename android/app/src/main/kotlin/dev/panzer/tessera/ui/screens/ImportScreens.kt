@@ -71,6 +71,7 @@ import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
+import dev.panzer.tessera.ui.components.SearchField
 import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.SettingRow
 import dev.panzer.tessera.ui.components.TesseraTextField

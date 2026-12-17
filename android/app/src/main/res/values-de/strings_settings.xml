@@ -121,6 +121,7 @@
         <item quantity="other">%1$d Einträge</item>
     </plurals>
     <string name="settings_rename">Umbenennen</string>
+    <string name="settings_rename_group">Gruppe umbenennen</string>
     <string name="settings_new_group_button">+ Neue Gruppe</string>
     <string name="settings_group_created">%1$s erstellt</string>
     <string name="settings_group_renamed">Umbenannt in %1$s</string>

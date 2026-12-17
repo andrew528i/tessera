@@ -114,6 +114,7 @@
         <item quantity="other">%1$d 件</item>
     </plurals>
     <string name="settings_rename">名前を変更</string>
+    <string name="settings_rename_group">グループ名を変更</string>
     <string name="settings_new_group_button">+ 新しいグループ</string>
     <string name="settings_group_created">%1$s を作成しました</string>
     <string name="settings_group_renamed">%1$s に名前を変更しました</string>

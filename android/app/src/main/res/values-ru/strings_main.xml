@@ -47,12 +47,33 @@
     <string name="vault_empty_add">Добавить логин</string>
     <string name="vault_no_matches">По запросу «%1$s» ничего не найдено</string>
     <string name="vault_nothing_tagged">Нет записей с тегом «%1$s»</string>
-    <string name="vault_empty_group">В группе «%1$s» пока пусто. Нажмите +, чтобы добавить запись.</string>
+    <string name="vault_empty_group_title">Здесь пока пусто</string>
+    <string name="vault_empty_group_hint">Перенесите сюда существующие записи или добавьте новую.</string>
+    <string name="vault_empty_group_choose">Выбрать записи</string>
     <string name="vault_empty_general">В «Общих» пока пусто</string>
     <string name="vault_add">Добавить</string>
     <string name="vault_new">Новая запись</string>
     <string name="vault_new_entry">Новая запись</string>
     <string name="vault_new_entry_here">Новая запись здесь</string>
+    <string name="vault_choose_entries">Выбрать записи…</string>
+    <string name="vault_choose_title">Выбрать записи</string>
+    <string name="vault_in_group">В группе «%1$s»</string>
+    <string name="vault_other_entries">Остальные записи</string>
+    <string name="vault_group_save_added">Сохранить · +%1$d</string>
+    <string name="vault_group_save_removed">Сохранить · −%1$d</string>
+    <string name="vault_group_save_both">Сохранить · +%1$d −%2$d</string>
+    <plurals name="vault_group_moved">
+        <item quantity="one">%1$d запись перенесена в группу «%2$s»</item>
+        <item quantity="few">%1$d записи перенесены в группу «%2$s»</item>
+        <item quantity="many">%1$d записей перенесено в группу «%2$s»</item>
+        <item quantity="other">%1$d записи перенесено в группу «%2$s»</item>
+    </plurals>
+    <plurals name="vault_group_sent_general">
+        <item quantity="one">%1$d запись перенесена в «Общие»</item>
+        <item quantity="few">%1$d записи перенесены в «Общие»</item>
+        <item quantity="many">%1$d записей перенесено в «Общие»</item>
+        <item quantity="other">%1$d записи перенесено в «Общие»</item>
+    </plurals>
     <string name="vault_search">Поиск</string>
     <string name="vault_clear_search">Очистить поиск</string>
     <string name="vault_open">Открыть</string>

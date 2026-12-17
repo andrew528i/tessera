@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.describe
-import dev.panzer.tessera.ui.components.OutlinedButton
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Ungated
@@ -83,11 +82,6 @@ fun GroupEditor(group: GroupInfo, onDismiss: () -> Unit, onMessage: (String) -> 
     val scope = rememberCoroutineScope()
     var name by remember(group.id) { mutableStateOf(group.name) }
     var busy by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
-    if (deleting) {
-        GroupDeletion(group, onDone = onDismiss, onMessage = onMessage)
-        return
-    }
     val changed = name.isNotBlank() && name.trim() != group.name
     fun save() {
         val chosen = name.trim()
@@ -105,7 +99,7 @@ fun GroupEditor(group: GroupInfo, onDismiss: () -> Unit, onMessage: (String) -> 
     Ungated {
         ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.veiled(), containerColor = Palette.surface) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(R.string.settings_edit_group), style = MaterialTheme.typography.titleLarge, color = Palette.text)
+                Text(stringResource(R.string.settings_rename_group), style = MaterialTheme.typography.titleLarge, color = Palette.text)
                 TesseraTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -116,13 +110,6 @@ fun GroupEditor(group: GroupInfo, onDismiss: () -> Unit, onMessage: (String) -> 
                     tag = "groupName",
                 )
                 PrimaryButton(text = stringResource(R.string.settings_save), onClick = { save() }, enabled = changed && !busy, tag = "saveGroup")
-                OutlinedButton(
-                    stringResource(R.string.settings_delete_group_button),
-                    onClick = { deleting = true },
-                    modifier = Modifier.padding(top = 8.dp),
-                    color = Palette.danger,
-                    tag = "deleteGroup",
-                )
             }
         }
     }

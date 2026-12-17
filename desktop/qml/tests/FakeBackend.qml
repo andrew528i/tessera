@@ -6,7 +6,7 @@ QtObject {
     property string mainSection: "passwords"
     property bool undoAvailable: false
     property bool sshKeys: false
-    property string generatorLengths: "{\"words\":{\"from\":4,\"to\":8,\"initial\":4},\"pin\":{\"from\":4,\"to\":12,\"initial\":6}}"
+    property string generatorLengths: "{\"strong\":{\"from\":8,\"to\":64,\"initial\":20},\"words\":{\"from\":4,\"to\":8,\"initial\":4},\"pin\":{\"from\":4,\"to\":12,\"initial\":6},\"letters\":{\"from\":8,\"to\":64,\"initial\":20},\"symbols\":{\"from\":8,\"to\":64,\"initial\":20}}"
     property var prefs: ({
         "shortcut": "Super+P",
         "shortcutManaged": false,
@@ -65,7 +65,10 @@ QtObject {
     function typedValue(name, text) { return text }
     function typedShown(name, value) { return value }
     function cardFace(number, url, tile) { return "{\"label\":\"VISA\",\"start\":\"#1a2a6c\",\"end\":\"#2f55c4\"}" }
-    function qrMatrix(text) { return "00000\n01010\n00000" }
+    function qrMatrix(text) {
+        if (text.length === 0) return ""
+        return "00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00001111111001111111110110011011111110000\n00001000001001110111111011001010000010000\n00001011101001000101111010011010111010000\n00001011101001111111101000110010111010000\n00001011101000101110001000010010111010000\n00001000001010010001100111101010000010000\n00001111111010101010101010101011111110000\n00000000000001100001111001100000000000000\n00001001011010101110001010100101000000000\n00001001110000100110011000111111000010000\n00001011111101101110000111100011011010000\n00001000100100110100101101011111010100000\n00001111001111000011101001101010110010000\n00000001110000001011010111001001100010000\n00001111011001101111111010010000011100000\n00001001100100110100110111001101010100000\n00000011101101011001011001011110110010000\n00000100100011101010010000100000000000000\n00000111011010001110110000000100010110000\n00000010010101100111100101011011100110000\n00000111001010010000010001011000100110000\n00000110000000100001000010001111001010000\n00001101001011100010110101101001111010000\n00000100010010011111000111101001000000000\n00001001111011101010011001001111111110000\n00000000000011001100111111101000110010000\n00001111111001010000111010001010100100000\n00001000001010111110111011101000100100000\n00001011101000001111001011111111100110000\n00001011101011001001101000111000100110000\n00001011101001001011101010111001101010000\n00001000001001100100010001101100110000000\n00001111111010111111101101001011101100000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000"
+    }
     function commit() { fake.settingsChanged(); fake.statusChanged() }
     function loadDetails(path) { record("loadDetails", [path]) }
     function loadTrash() { record("loadTrash") }
@@ -113,6 +116,7 @@ QtObject {
     function saveEntry(request) { record("saveEntry", [request]) }
     function revertVersion(path, version) { record("revertVersion", [path, version]) }
     function changePassword(current, fresh, confirm) { record("changePassword", [current, fresh, confirm]) }
+    function recover(password) { record("recover", [password]) }
     function initVault(password, confirm, name) { record("initVault", [password, confirm, name]) }
     function joinVault(link, password, name) { record("joinVault", [link, password, name]) }
     function restoreVault(data, password, confirm, name) { record("restoreVault", [data, password, confirm, name]) }
@@ -133,4 +137,6 @@ QtObject {
     signal settingsChanged()
     signal statusChanged()
     signal screenReady(string screen, string data)
+    signal websiteIconReady(string site, string icon, int quality)
+    signal duplicateEntry(string path, string message)
 }

@@ -247,8 +247,10 @@ TestCase {
         main.handleScreen("invite", { "link": "tessera://PAIR", "expires": 2000000060000 })
         settle()
         verify(named("addDeviceQr").visible)
-        compare(named("addDeviceQr").width, 260)
-        verify(named("inviteCountdown").text.indexOf("Expires in") === 0)
+        compare(named("addDeviceQr").width, named("addDeviceQr").height)
+        verify(named("addDeviceQr").width > 100)
+        verify(named("inviteCountdown").text.indexOf("Works once,") === 0, named("inviteCountdown").text)
+        verify(/Works once, (1:00|0:59) left/.test(named("inviteCountdown").text), named("inviteCountdown").text)
         press("copyPairingCommand")
         compare(fake.last("copyValue")[1], "tessera pair 'tessera://PAIR'")
         main.handleScreen("devices", [
@@ -256,7 +258,7 @@ TestCase {
             { "fingerprint": "phone1", "name": "Pixel 9", "kind": "mobile", "this": false, "added": 1, "seen": 1999990000000, "addresses": [] },
             { "fingerprint": "phone2", "name": "Pixel 9", "kind": "mobile", "this": false, "added": 2, "seen": 2000000000000, "addresses": [] }
         ])
-        compare(main.joiningResult, "Pixel 9 joined")
+        compare(main.joiningResult, "Pixel 9 joined the vault and is syncing now.")
         press("cancelAddDevice")
         verify(!named("addDeviceDialog").visible)
     }
@@ -340,5 +342,101 @@ TestCase {
         fake.commit()
         settle()
         verify(!named("setupUseShortcut").visible)
+    }
+
+    function test_countdown_uses_the_real_invite_expiry_in_minutes_and_seconds() {
+        main.openAddDevice()
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        main.handleScreen("invite", { "link": "tessera://PAIR?x=1", "expires": 2000000065000 })
+        settle()
+        compare(named("inviteCountdown").text, "Works once, 1:05 left")
+    }
+
+    function test_rows_show_the_website_icon_path_from_the_backend_and_update_it() {
+        const github = Object.assign({}, entries()[0], { "icon": "file:///tmp/github.png", "site": "github.com", "sites": "github.com" })
+        main.setEntries([github], ["Work"])
+        settle()
+        const row = named("entryRow:GitHub")
+        verify(row !== null)
+        const image = descendants(row).find(current => current.objectName === "entryIconImage")
+        verify(image !== null, "the row has an icon image")
+        compare(image.source, "file:///tmp/github.png")
+        fake.websiteIconReady("github.com", "file:///tmp/github-2.png", 3)
+        settle()
+        compare(descendants(named("entryRow:GitHub")).find(current => current.objectName === "entryIconImage").source, "file:///tmp/github-2.png")
+    }
+
+    function descendants(start) {
+        const found = []
+        const stack = [start]
+        while (stack.length > 0) {
+            const current = stack.pop()
+            found.push(current)
+            stack.push(...current.children)
+        }
+        return found
+    }
+
+    function test_ctrl_a_and_shift_arrows_select_the_passwords_list() {
+        settle()
+        mouseClick(named("entryRow:GitHub"), 20, 20)
+        settle()
+        keyClick(Qt.Key_Down, Qt.ShiftModifier)
+        settle()
+        compare(main.selectedPaths.length, 2)
+        verify(main.selectedPaths.indexOf("/Work/GitHub") >= 0 && main.selectedPaths.indexOf("/Work/GitLab") >= 0)
+        keyClick(Qt.Key_A, Qt.ControlModifier)
+        settle()
+        compare(main.selectedPaths.length, 3)
+    }
+
+    function test_groups_reorder_by_drag_signal_and_keep_the_menu_alternative() {
+        settle()
+        const strip = named("mainGroupStrip")
+        verify(strip.reorderable)
+        strip.moved(1, 2)
+        settle()
+        compare(fake.last("moveGroup"), ["moveGroup", "Work", 1])
+        main.currentGroup = "Personal"
+        settle()
+        main.moveCurrentGroup(-1)
+        settle()
+        compare(fake.last("moveGroup"), ["moveGroup", "Personal", 0])
+        main.currentGroup = "Work"
+        settle()
+        main.moveCurrentGroup(1)
+        settle()
+        compare(fake.last("moveGroup"), ["moveGroup", "Work", 1])
+        main.moveCurrentGroup(-1)
+        settle()
+        compare(fake.last("moveGroup"), ["moveGroup", "Work", 1], "the first group does not move above the top")
+    }
+
+    function test_recovery_banner_opens_the_dialog_and_recovers_with_the_other_password() {
+        fake.info.recovery = true
+        main.reloadStatus()
+        settle()
+        verify(named("recoveryBanner").visible)
+        press("recoveryBannerButton")
+        settle()
+        verify(main.recoverOpen)
+        named("recoverPassword").field.text = "other-secret"
+        press("recoverSubmit")
+        compare(fake.last("recover"), ["recover", "other-secret"])
+    }
+
+    function test_duplicate_dialog_opens_the_saved_entry_or_keeps_editing() {
+        settle()
+        main.showDuplicate("/Work/GitHub", "This entry already exists. Open it from the list to change it.")
+        settle()
+        verify(main.duplicateOpen)
+        press("duplicateKeepEditing")
+        verify(!main.duplicateOpen)
+        main.showDuplicate("/Work/GitLab", "This entry already exists.")
+        settle()
+        press("duplicateOpenSaved")
+        settle()
+        compare(main.selectedPath, "/Work/GitLab")
+        compare(main.detailsTab, "details")
     }
 }

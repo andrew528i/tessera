@@ -45,6 +45,7 @@ fn run(open: bool) -> ExitCode {
     }
     backend::OPEN_AT_START.store(open, Ordering::SeqCst);
     native::ffi::prepare_application();
+    native::apply_language(&crate::settings::load(&crate::settings::config_dir()).language);
     let mut engine = QQmlApplicationEngine::new();
     if let Some(mut engine) = engine.as_mut() {
         engine

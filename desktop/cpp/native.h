@@ -16,5 +16,7 @@ int execApplication();
 bool trayAvailable();
 void trayShow(const QString& labels, const QString& tooltip, int iconState);
 void trayHide();
+bool applyLanguage(const QString& language);
+QString translate(const QString& context, const QString& text);
 
 }

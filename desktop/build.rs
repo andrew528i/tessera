@@ -3,7 +3,7 @@ use std::path::Path;
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 use qt_build_utils::{QResource, QResourceFile, QResources};
 
-const QML: [&str; 16] = [
+const QML: [&str; 17] = [
     "qml/Main.qml",
     "qml/Overlay.qml",
     "qml/BankCard.qml",
@@ -20,11 +20,23 @@ const QML: [&str; 16] = [
     "qml/ImportExport.qml",
     "qml/Activity.qml",
     "qml/MainWindow.qml",
+    "qml/SearchBox.qml",
 ];
 
 fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let files = ["qml/Search.js", "qml/Groups.js", "qml/qr-code.png"].map(|file| QResourceFile::new(root.join(file)).alias(file));
+    let mut resources_files: Vec<QResourceFile> = ["qml/Search.js", "qml/Groups.js", "qml/qr-code.png"]
+        .into_iter()
+        .map(|file| QResourceFile::new(root.join(file)).alias(file))
+        .collect();
+    for language in ["de", "en", "es", "fr", "it", "ja", "pl", "pt_BR", "ru"] {
+        let name = format!("translations/{language}.qm");
+        println!("cargo::rerun-if-changed={name}");
+        resources_files.push(QResourceFile::new(root.join(&name)).alias(&name));
+    }
+    let qml_files: Vec<String> = QML.iter().map(|file| root.join(file).to_string_lossy().into_owned()).collect();
+    let _ = qml_files;
+    let files = resources_files;
     let resources = QResources::new().resource(QResource::new().files(files));
     println!("cargo::rerun-if-changed=data/kwin-target.js");
     println!("cargo::rustc-link-arg=-Wl,--push-state,--no-as-needed");

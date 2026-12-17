@@ -28,9 +28,9 @@ function buildGroups(entries, groupPaths, ungrouped) {
             }
         }
     }
-    const chips = [{ "name": "", "label": "All  " + (entries || []).length }]
+    const chips = [{ "name": "", "label": qsTr("All") + "  " + (entries || []).length }]
     if (names.length > 0 && general > 0) {
-        chips.push({ "name": ungrouped, "label": "General  " + general })
+        chips.push({ "name": ungrouped, "label": qsTr("General") + "  " + general })
     }
     return { "groups": names, "chips": chips.concat(names.map(name => ({ "name": name, "label": name + "  " + (counts[name] || 0) }))) }
 }
@@ -53,13 +53,13 @@ function filterEntries(entries, query, rank, group, ungrouped, tag) {
 
 function ago(seconds) {
     if (seconds < 60) {
-        return "just now"
+        return qsTr("just now")
     }
     if (seconds < 3600) {
-        return Math.floor(seconds / 60) + " min ago"
+        return qsTr("%1 min ago").arg(Math.floor(seconds / 60))
     }
     if (seconds < 86400) {
-        return Math.floor(seconds / 3600) + " h ago"
+        return qsTr("%1 h ago").arg(Math.floor(seconds / 3600))
     }
-    return Math.floor(seconds / 86400) + " d ago"
+    return qsTr("%1 d ago").arg(Math.floor(seconds / 86400))
 }

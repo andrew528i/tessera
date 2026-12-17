@@ -6,7 +6,7 @@ pub fn scan(interactive: bool) -> Result<Option<String>, String> {
     let Some(capture) = platform::screenshot(interactive)? else {
         return Ok(None);
     };
-    let read = read(&capture, if interactive { "in the selected area" } else { "on the screen" });
+    let read = read(&capture, &crate::native::tr(if interactive { "in the selected area" } else { "on the screen" }));
     if let Err(error) = std::fs::remove_file(&capture) {
         eprintln!("Cannot remove the screen capture {}: {error}", capture.display());
     }
@@ -18,7 +18,7 @@ pub fn matrix(text: &str) -> Vec<Vec<bool>> {
         return Vec::new();
     };
     let width = code.width();
-    let quiet = 2;
+    let quiet = 4;
     let side = width + quiet * 2;
     let mut rows = vec![vec![false; side]; side];
     for y in 0..width {
@@ -30,16 +30,16 @@ pub fn matrix(text: &str) -> Vec<Vec<bool>> {
 }
 
 fn read(capture: &Path, place: &str) -> Result<String, String> {
-    let picture = image::open(capture).map_err(|_| "The screen capture is empty.".to_owned())?.to_luma8();
+    let picture = image::open(capture).map_err(|_| crate::native::tr("The screen capture is empty."))?.to_luma8();
     let mut prepared = rqrr::PreparedImage::prepare(picture);
     let uri = prepared
         .detect_grids()
         .iter()
         .find_map(|grid| grid.decode().ok().map(|(_, content)| content))
-        .ok_or_else(|| format!("No QR code was found {place}."))?;
+        .ok_or_else(|| crate::native::trn("No QR code was found %1.", &[place]))?;
     let uri = uri.trim().to_owned();
     if !uri.to_lowercase().starts_with("otpauth://totp/") {
-        return Err("The QR code does not contain a TOTP configuration.".into());
+        return Err(crate::native::tr("The QR code does not contain a TOTP configuration."));
     }
     Ok(uri)
 }
@@ -66,12 +66,31 @@ mod tests {
     #[test]
     fn a_pairing_link_becomes_a_square_matrix_with_a_quiet_zone() {
         let rows = matrix("tessera pair 'example'");
-        assert!(rows.len() >= 25 && rows.iter().all(|row| row.len() == rows.len()));
-        for border in [0, 1, rows.len() - 1, rows.len() - 2] {
+        assert!(rows.len() >= 29 && rows.iter().all(|row| row.len() == rows.len()));
+        for border in [0, 1, 2, 3, rows.len() - 1, rows.len() - 2, rows.len() - 3, rows.len() - 4] {
             assert!(rows[border].iter().all(|cell| !cell), "the quiet zone is clear");
             assert!(rows.iter().all(|row| !row[border]));
         }
         assert!(rows.iter().any(|row| row.iter().any(|cell| *cell)), "the code has dark cells");
+    }
+
+    #[test]
+    fn a_pairing_link_matrix_decodes_back_to_the_link() {
+        let link = "tessera://PAIR?host=10.0.0.2&port=7700&token=example";
+        let rows = matrix(link);
+        let side = rows.len() as u32;
+        let scale = 8;
+        let picture = image::GrayImage::from_fn(side * scale, side * scale, |x, y| {
+            let dark = rows[(y / scale) as usize][(x / scale) as usize];
+            image::Luma([if dark { 0 } else { 255 }])
+        });
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("pair.png");
+        picture.save(&path).unwrap();
+        let open = image::open(&path).unwrap().to_luma8();
+        let mut prepared = rqrr::PreparedImage::prepare(open);
+        let decoded: Vec<String> = prepared.detect_grids().iter().filter_map(|grid| grid.decode().ok().map(|(_, content)| content)).collect();
+        assert!(decoded.contains(&link.to_owned()), "decoded {decoded:?}");
     }
 
     #[test]

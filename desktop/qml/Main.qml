@@ -78,6 +78,13 @@ Item {
             mainWindow.wizardBusy = false
             mainWindow.wizardError = message
             mainWindow.lastError = message
+            if (mainWindow.recoverOpen) {
+                mainWindow.recoverError = message
+            }
+        }
+        function onDuplicateEntry(path, message) {
+            overlay.showDuplicate(path, message)
+            mainWindow.showDuplicate(path, message)
         }
         function onEntrySaved(path) {
             mainWindow.editorSaved(path)
@@ -85,6 +92,10 @@ Item {
         function onMutationDone(message) {
             mainWindow.showMessage(message, false)
             mainWindow.wizardBusy = false
+            if (mainWindow.recoverOpen) {
+                mainWindow.recoverOpen = false
+                mainWindow.recoverError = ""
+            }
         }
     }
 
@@ -175,10 +186,11 @@ Item {
             overlay.setDetailsTotp(path, totp, validUntil)
             mainWindow.setDetails(path, mainWindow.detailsFields, [], totp, validUntil)
         }
-        onEditorValuesReady: (path, values, snapshot) => {
+        onEditorValuesReady: (path, values, protectedList, snapshot) => {
             const parsed = JSON.parse(values)
-            overlay.setEditorValues(path, parsed, snapshot)
-            mainWindow.setEditorValues(path, parsed, snapshot)
+            const protectedNames = JSON.parse(protectedList)
+            overlay.setEditorValues(path, parsed, snapshot, protectedNames)
+            mainWindow.setEditorValues(path, parsed, snapshot, protectedNames)
         }
         onEditorTotpReady: uri => {
             overlay.setEditorTotp(uri)

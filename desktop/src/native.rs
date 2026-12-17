@@ -32,6 +32,10 @@ pub mod ffi {
         fn trayShow(labels: &QString, tooltip: &QString, icon_state: i32);
         #[rust_name = "tray_hide"]
         fn trayHide();
+        #[rust_name = "apply_language"]
+        fn applyLanguage(language: &QString) -> bool;
+        #[rust_name = "translate_text"]
+        fn translate(context: &QString, text: &QString) -> QString;
     }
 
     extern "Rust" {
@@ -41,4 +45,20 @@ pub mod ffi {
 
 fn tray_action(id: &QString) {
     crate::platform::tray_action(&id.to_string());
+}
+
+pub fn tr(text: &str) -> String {
+    ffi::translate_text(&QString::from("rust"), &QString::from(text)).to_string()
+}
+
+pub fn apply_language(language: &str) -> bool {
+    ffi::apply_language(&QString::from(language))
+}
+
+pub fn trn(text: &str, args: &[&str]) -> String {
+    let mut out = tr(text);
+    for (index, arg) in args.iter().enumerate() {
+        out = out.replace(&format!("%{}", index + 1), arg);
+    }
+    out
 }

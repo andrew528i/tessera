@@ -10,7 +10,7 @@ ApplicationWindow {
     width: 500
     height: fixedHeight
     visible: false
-    title: "Tessera"
+    title: qsTr("Tessera")
     flags: Qt.Dialog | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     color: "transparent"
     x: Screen.virtualX + Math.round((Screen.width - width) / 2)
@@ -34,7 +34,7 @@ ApplicationWindow {
     property var targetContext: ({})
     property var availableGroups: []
     property var groupChoices: []
-    property var groupChips: [{ "name": "", "label": "All" }]
+    property var groupChips: [{ "name": "", "label": qsTr("All") }]
     property string currentGroup: ""
     property var tagChips: []
     property string currentTag: ""
@@ -55,6 +55,9 @@ ApplicationWindow {
     property bool savingEntry: false
     property bool resubmitAfterUnlock: false
     property bool loading: false
+    property bool duplicateOpen: false
+    property string duplicatePath: ""
+    property string duplicateMessage: ""
     property bool unlockVisible: false
     property bool showMasterPassword: false
     property bool sshKeys: false
@@ -112,7 +115,7 @@ ApplicationWindow {
         if (unlockVisible) {
             masterPassword.forceActiveFocus()
         } else if (view === "list") {
-            search.forceActiveFocus()
+            search.focusInput()
         } else if (view === "generated") {
             generatedView.forceActiveFocus()
         } else if (view === "details") {
@@ -157,106 +160,106 @@ ApplicationWindow {
 
     function helpModel(currentView) {
         const common = [
-            { "keys": "F1 / ?", "label": "Hotkeys", "action": "help" },
-            { "keys": "Ctrl+L", "label": "Lock session", "action": "lock" }
+            { "keys": "F1 / ?", "label": qsTr("Hotkeys"), "action": "help" },
+            { "keys": "Ctrl+L", "label": qsTr("Lock session"), "action": "lock" }
         ]
         if (currentView === "details") {
             return [
-                { "keys": "Ctrl+E", "label": "Edit", "action": "edit" },
-                { "keys": "Ctrl+Enter", "label": "Open URL", "action": "open" },
-                { "keys": "Enter", "label": entryDetails.entry.kind === "login" ? "Type password" : "Copy " + (entryDetails.primaryLabel || "value"), "action": "details-enter" },
+                { "keys": "Ctrl+E", "label": qsTr("Edit"), "action": "edit" },
+                { "keys": "Ctrl+Enter", "label": qsTr("Open URL"), "action": "open" },
+                { "keys": "Enter", "label": entryDetails.entry.kind === "login" ? qsTr("Type password") : qsTr("Copy %1").arg(entryDetails.primaryLabel || qsTr("value")), "action": "details-enter" },
             ].concat(entryDetails.entry.kind === "card" ? [
-                { "keys": "Ctrl+1…5", "label": "Type number, expiry, CVV, holder, PIN", "action": "" },
-                { "keys": "Ctrl+Alt+1…5", "label": "Copy them instead", "action": "" }
+                { "keys": "Ctrl+1…5", "label": qsTr("Type number, expiry, CVV, holder, PIN"), "action": "" },
+                { "keys": "Ctrl+Alt+1…5", "label": qsTr("Copy them instead"), "action": "" }
             ] : [
-                { "keys": "Ctrl+1", "label": "Type username", "action": "username" },
-                { "keys": "Ctrl+3", "label": "Type TOTP", "action": "totp" }
+                { "keys": "Ctrl+1", "label": qsTr("Type username"), "action": "username" },
+                { "keys": "Ctrl+3", "label": qsTr("Type TOTP"), "action": "totp" }
             ]).concat([
-                { "keys": "Ctrl+Alt+C", "label": "Copy secret", "action": "copy-details-secret" },
-                { "keys": "Ctrl+Alt+T", "label": "Copy TOTP", "action": "copy-details-totp" },
-                { "keys": "Del, Enter", "label": "Delete", "action": "delete-entry" },
-                { "keys": "PgUp / PgDn", "label": "Scroll", "action": "" },
-                { "keys": "Esc / Ctrl+D", "label": "Back", "action": "back" }
+                { "keys": "Ctrl+Alt+C", "label": qsTr("Copy secret"), "action": "copy-details-secret" },
+                { "keys": "Ctrl+Alt+T", "label": qsTr("Copy TOTP"), "action": "copy-details-totp" },
+                { "keys": "Del, Enter", "label": qsTr("Delete"), "action": "delete-entry" },
+                { "keys": "PgUp / PgDn", "label": qsTr("Scroll"), "action": "" },
+                { "keys": "Esc / Ctrl+D", "label": qsTr("Back"), "action": "back" }
             ]).concat(common)
         }
         if (currentView === "editor") {
             const login = entryForm.kind === "login"
             return [
-                { "keys": "Ctrl+Enter", "label": "Save", "action": "save" }
+                { "keys": "Ctrl+Enter", "label": qsTr("Save"), "action": "save" }
             ].concat(login ? [
-                { "keys": "Ctrl+G", "label": "Generate", "action": "generate" }
+                { "keys": "Ctrl+G", "label": qsTr("Generate"), "action": "generate" }
             ] : []).concat(entryForm.creating ? [
-                { "keys": "Alt+1…" + entryForm.kinds.length, "label": "Entry type", "action": "" }
+                { "keys": "Alt+1…" + entryForm.kinds.length, "label": qsTr("Entry type"), "action": "" }
             ] : []).concat([
-                { "keys": "Ctrl+W", "label": "Discard", "action": "cancel" },
-                { "keys": "Esc", "label": "Keep draft", "action": "keep-draft" },
-                { "keys": "F1", "label": "Hotkeys", "action": "help" },
-                { "keys": "Ctrl+L", "label": "Lock session", "action": "lock" }
+                { "keys": "Ctrl+W", "label": qsTr("Discard"), "action": "cancel" },
+                { "keys": "Esc", "label": qsTr("Keep draft"), "action": "keep-draft" },
+                { "keys": "F1", "label": qsTr("Hotkeys"), "action": "help" },
+                { "keys": "Ctrl+L", "label": qsTr("Lock session"), "action": "lock" }
             ])
         }
         if (currentView === "groups") {
             return [
-                { "keys": "Ctrl+N", "label": "New group", "action": "new-group" },
-                { "keys": "Enter", "label": "Rename", "action": "rename-group" },
-                { "keys": "Del", "label": "Delete", "action": "delete-group" },
-                { "keys": "Esc", "label": "Back", "action": "back" }
+                { "keys": "Ctrl+N", "label": qsTr("New group"), "action": "new-group" },
+                { "keys": "Enter", "label": qsTr("Rename"), "action": "rename-group" },
+                { "keys": "Del", "label": qsTr("Delete"), "action": "delete-group" },
+                { "keys": "Esc", "label": qsTr("Back"), "action": "back" }
             ].concat(common)
         }
         if (currentView === "generated") {
             return [
-                { "keys": "Enter", "label": "Type", "action": "type-generated" },
-                { "keys": "Ctrl+Alt+2", "label": "Copy", "action": "copy-generated" },
-                { "keys": "Ctrl+R", "label": "Generate", "action": "regenerate" },
-                { "keys": "Ctrl+Alt+G", "label": "Generator settings", "action": "generator" },
-                { "keys": "Ctrl+S", "label": "Save as login", "action": "save-generated" },
-                { "keys": "Del", "label": "Forget", "action": "forget-generated" },
-                { "keys": "Esc", "label": "Back", "action": "back" }
+                { "keys": "Enter", "label": qsTr("Type"), "action": "type-generated" },
+                { "keys": "Ctrl+Alt+2", "label": qsTr("Copy"), "action": "copy-generated" },
+                { "keys": "Ctrl+R", "label": qsTr("Generate"), "action": "regenerate" },
+                { "keys": "Ctrl+Alt+G", "label": qsTr("Generator settings"), "action": "generator" },
+                { "keys": "Ctrl+S", "label": qsTr("Save as login"), "action": "save-generated" },
+                { "keys": "Del", "label": qsTr("Forget"), "action": "forget-generated" },
+                { "keys": "Esc", "label": qsTr("Back"), "action": "back" }
             ].concat(common)
         }
         if (currentView === "importExport") {
             return [
-                { "keys": "Esc", "label": "Back", "action": "back" }
+                { "keys": "Esc", "label": qsTr("Back"), "action": "back" }
             ].concat(common)
         }
         if (currentView === "activity") {
             return [
-                { "keys": "Esc", "label": "Back", "action": "back" }
+                { "keys": "Esc", "label": qsTr("Back"), "action": "back" }
             ].concat(common)
         }
         if (currentView === "unlock") {
             return [
-                { "keys": "Enter", "label": "Unlock", "action": "unlock" },
-                { "keys": "Ctrl+H", "label": "Show / hide", "action": "toggle-master" },
-                { "keys": "Esc", "label": "Close", "action": "close" }
+                { "keys": "Enter", "label": qsTr("Unlock"), "action": "unlock" },
+                { "keys": "Ctrl+H", "label": qsTr("Show / hide"), "action": "toggle-master" },
+                { "keys": "Esc", "label": qsTr("Close"), "action": "close" }
             ].concat(common)
         }
         return [
-            { "keys": "Enter, click", "label": "Open", "action": "details" },
+            { "keys": "Enter, click", "label": qsTr("Open"), "action": "details" },
         ].concat(currentEntry()?.kind === "card" ? [
-            { "keys": "Ctrl+1", "label": "Card number", "action": "slot-1" },
-            { "keys": "Ctrl+2", "label": "Expiry", "action": "slot-2" },
-            { "keys": "Ctrl+3", "label": "CVV", "action": "slot-3" },
-            { "keys": "Ctrl+4", "label": "Card holder", "action": "slot-4" },
-            { "keys": "Ctrl+5", "label": "PIN", "action": "slot-5" },
-            { "keys": "Ctrl+Alt+1…5", "label": "Copy instead", "action": "" }
+            { "keys": "Ctrl+1", "label": qsTr("Card number"), "action": "slot-1" },
+            { "keys": "Ctrl+2", "label": qsTr("Expiry"), "action": "slot-2" },
+            { "keys": "Ctrl+3", "label": qsTr("CVV"), "action": "slot-3" },
+            { "keys": "Ctrl+4", "label": qsTr("Card holder"), "action": "slot-4" },
+            { "keys": "Ctrl+5", "label": qsTr("PIN"), "action": "slot-5" },
+            { "keys": "Ctrl+Alt+1…5", "label": qsTr("Copy instead"), "action": "" }
         ] : [
-            { "keys": "Ctrl+1", "label": "Username", "action": "username" },
-            { "keys": "Ctrl+2", "label": "Password", "action": "password" },
-            { "keys": "Ctrl+3", "label": "TOTP", "action": "totp" },
-            { "keys": "Ctrl+Alt+1…3", "label": "Copy instead", "action": "copy-password" }
+            { "keys": "Ctrl+1", "label": qsTr("Username"), "action": "username" },
+            { "keys": "Ctrl+2", "label": qsTr("Password"), "action": "password" },
+            { "keys": "Ctrl+3", "label": qsTr("TOTP"), "action": "totp" },
+            { "keys": "Ctrl+Alt+1…3", "label": qsTr("Copy instead"), "action": "copy-password" }
         ]).concat([
-            { "keys": "Ctrl+0", "label": "SMS code", "action": "sms" },
-            { "keys": "Ctrl+Enter", "label": "Open URL", "action": "open" },
-            { "keys": "Ctrl+N", "label": "New entry", "action": "new" },
-            { "keys": "Ctrl+E", "label": "Edit", "action": "edit-current" },
-            { "keys": "Ctrl+D", "label": "Details", "action": "details" },
-            { "keys": "Tab / Shift+Tab", "label": "Next group", "action": "next-group" },
-            { "keys": "PgUp / PgDn", "label": "Page", "action": "" },
-            { "keys": "Ctrl+G", "label": "Manage groups", "action": "groups" },
-            { "keys": "Ctrl+I", "label": "Import and export", "action": "import-export" },
-            { "keys": "Ctrl+Shift+A", "label": "Activity", "action": "activity" },
-            { "keys": "Ctrl+P", "label": "Generated passwords", "action": "strong-password" },
-            { "keys": "Esc", "label": "Close", "action": "close" }
+            { "keys": "Ctrl+0", "label": qsTr("SMS code"), "action": "sms" },
+            { "keys": "Ctrl+Enter", "label": qsTr("Open URL"), "action": "open" },
+            { "keys": "Ctrl+N", "label": qsTr("New entry"), "action": "new" },
+            { "keys": "Ctrl+E", "label": qsTr("Edit"), "action": "edit-current" },
+            { "keys": "Ctrl+D", "label": qsTr("Details"), "action": "details" },
+            { "keys": "Tab / Shift+Tab", "label": qsTr("Next group"), "action": "next-group" },
+            { "keys": "PgUp / PgDn", "label": qsTr("Page"), "action": "" },
+            { "keys": "Ctrl+G", "label": qsTr("Manage groups"), "action": "groups" },
+            { "keys": "Ctrl+I", "label": qsTr("Import and export"), "action": "import-export" },
+            { "keys": "Ctrl+Shift+A", "label": qsTr("Activity"), "action": "activity" },
+            { "keys": "Ctrl+P", "label": qsTr("Generated passwords"), "action": "strong-password" },
+            { "keys": "Esc", "label": qsTr("Close"), "action": "close" }
         ]).concat(common)
     }
 
@@ -393,7 +396,7 @@ ApplicationWindow {
 
     function elsewhere() {
         const found = ranked(allEntries, search.text, false).length
-        return found > 0 ? found + (found === 1 ? " match" : " matches") + " in All groups" : "Nothing in the other groups either"
+        return found > 0 ? (found === 1 ? qsTr("%1 match in All groups").arg(found) : qsTr("%1 matches in All groups").arg(found)) : qsTr("Nothing in the other groups either")
     }
 
     function neighbourOf(path) {
@@ -490,7 +493,7 @@ ApplicationWindow {
         pendingEntryPath = recentEntryPath()
         list.currentIndex = -1
         search.text = searchText
-        status = pendingTotpImport ? "QR scanned. Select an entry and press Enter to add or replace its TOTP." : ""
+        status = pendingTotpImport ? qsTr("QR scanned. Select an entry and press Enter to add or replace its TOTP.") : ""
         statusError = false
         hideHelp()
         if (view !== "editor") {
@@ -533,7 +536,7 @@ ApplicationWindow {
         }
         currentGroup = name
         reloadModel()
-        search.forceActiveFocus()
+        search.focusInput()
     }
 
     function rebuildTags() {
@@ -553,7 +556,7 @@ ApplicationWindow {
     function selectTag(name) {
         currentTag = currentTag === name ? "" : name
         reloadModel()
-        search.forceActiveFocus()
+        search.focusInput()
     }
 
     function cycleGroup(reverse) {
@@ -586,7 +589,7 @@ ApplicationWindow {
         unlockVisible = false
         loading = false
         if (Date.now() >= noticeUntil) {
-            status = pendingTotpImport ? "QR scanned. Select an entry and press Enter to add or replace its TOTP." : ""
+            status = pendingTotpImport ? qsTr("QR scanned. Select an entry and press Enter to add or replace its TOTP.") : ""
             statusError = false
         }
         reloadModel()
@@ -611,7 +614,7 @@ ApplicationWindow {
             return
         }
         if (!smsBanner.fresh) {
-            status = "No SMS code in the last 5 minutes"
+            status = qsTr("No SMS code in the last 5 minutes")
             statusError = false
             return
         }
@@ -750,7 +753,7 @@ ApplicationWindow {
         }
         const missing = field === "totp" ? !entry.hasTotp : field === "password" ? !entry.hasPassword : !entry.username
         if (missing) {
-            status = field === "totp" ? "This entry has no TOTP" : "This entry has no " + field
+            status = field === "totp" ? qsTr("This entry has no TOTP") : qsTr("This entry has no %1").arg(field)
             statusError = false
             return
         }
@@ -768,7 +771,7 @@ ApplicationWindow {
         }
         const url = view === "details" ? entryDetails.entry.url : currentEntry()?.url
         if (!url) {
-            status = "This entry has no URL"
+            status = qsTr("This entry has no URL")
             statusError = false
             return
         }
@@ -913,6 +916,8 @@ ApplicationWindow {
         entryDetails.attachments = []
         entryDetails.totpCode = ""
         entryDetails.totpPeriod = entry.totpPeriod || 30
+        entryDetails.fieldsLoaded = false
+        entryDetails.ready = false
         entryDetails.loading = true
         hideHelp()
         view = "details"
@@ -985,12 +990,12 @@ ApplicationWindow {
         const title = entryForm.title.trim()
         let error = ""
         if (!title) {
-            error = "Title is required"
+            error = qsTr("Title is required")
         } else if (group.includes("/")) {
-            error = "Group names cannot contain /"
+            error = qsTr("Group names cannot contain /")
         } else if (entryForm.totpUri.toLowerCase().startsWith("otpauth:")
             && !entryForm.totpUri.toLowerCase().startsWith("otpauth://totp/")) {
-            error = "Only otpauth://totp URIs are supported"
+            error = qsTr("Only otpauth://totp URIs are supported")
         }
         entryForm.validationError = error
     }
@@ -1050,18 +1055,49 @@ ApplicationWindow {
     function requestDiscard() {
         if (entryForm.changed() && !discardArmed) {
             discardArmed = true
-            status = "Press Ctrl+W again to throw this draft away"
+            status = qsTr("Press Ctrl+W again to throw this draft away")
             statusError = false
             return
         }
         discardEditor()
-        notify("Draft discarded")
+        notify(qsTr("Draft discarded"))
     }
 
-    function setEditorValues(path, values, snapshot) {
+    function setEditorValues(path, values, snapshot, protectedList) {
         loading = false
         if (view === "editor" && entryForm.originalPath === path) {
-            entryForm.setValues(values, snapshot)
+            entryForm.setValues(values, snapshot, protectedList || [])
+        }
+    }
+
+    function showDuplicate(path, message) {
+        duplicatePath = path
+        duplicateMessage = message
+        duplicateOpen = true
+    }
+
+    function openDuplicateSaved() {
+        const path = duplicatePath
+        duplicateOpen = false
+        entryForm.reset()
+        editorDraftAvailable = false
+        duplicatePath = ""
+        view = "list"
+        if (search.text.length > 0) {
+            search.text = ""
+        } else {
+            reloadModel()
+        }
+        let found = -1
+        for (let index = 0; index < entries.count; ++index) {
+            if (entries.get(index).path === path) {
+                found = index
+                break
+            }
+        }
+        if (found >= 0) {
+            list.currentIndex = found
+            showDetails()
         }
     }
 
@@ -1106,7 +1142,7 @@ ApplicationWindow {
         view = "list"
         search.text = ""
         pendingEntryPath = path
-        notify("Entry saved")
+        notify(qsTr("Entry saved"))
         Qt.callLater(focusCurrentField)
     }
 
@@ -1344,101 +1380,30 @@ ApplicationWindow {
                     Layout.preferredHeight: shown ? 42 : 0
                     opacity: shown ? 1 : 0
                     clip: true
-                    radius: 8
-                    color: palette.base
-                    border.width: 1
-                    border.color: search.activeFocus ? palette.highlight : palette.mid
+                    color: "transparent"
 
-                    Mark {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 13
-                        anchors.verticalCenter: parent.verticalCenter
-                        size: 14
-                    }
-
-                    TextInput {
+                    SearchBox {
                         id: search
-                        objectName: "searchInput"
-                        anchors.left: parent.left
-                        anchors.right: clearSearch.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: 36
-                        anchors.rightMargin: 8
-                        color: palette.windowText
-                        selectionColor: palette.highlight
-                        selectedTextColor: palette.highlightedText
-                        selectByMouse: true
-                        font.pixelSize: 13
-                        clip: true
-                        onTextChanged: {
+                        objectName: "overlaySearch"
+                        anchors.fill: parent
+                        onEdited: function(text) {
                             list.currentIndex = -1
                             window.reloadModel()
                             window.searchEdited(text)
                         }
-                        Keys.onDownPressed: {
-                            if (list.currentIndex < entries.count - 1) {
-                                list.currentIndex += 1
-                            }
-                        }
-                        Keys.onUpPressed: {
-                            if (list.currentIndex > 0) {
-                                list.currentIndex -= 1
-                            }
-                        }
-                        Keys.onReturnPressed: window.acceptSelection()
-                        Keys.onEnterPressed: window.acceptSelection()
-                        Keys.onEscapePressed: window.escapeAction()
-                        Keys.onPressed: event => {
-                            if (event.key === Qt.Key_Question) {
-                                window.toggleHelp()
-                                event.accepted = true
-                            } else {
-                                if (event.key === Qt.Key_Control) {
-                                    ctrlHelpTimer.restart()
-                                }
-                                event.accepted = false
-                            }
-                        }
-                        Keys.onReleased: event => {
-                            if (event.key === Qt.Key_Control) {
-                                ctrlHelpTimer.stop()
-                                if (!window.helpPinned) {
-                                    window.helpVisible = false
-                                }
-                            }
-                            event.accepted = false
-                        }
-                    }
-
-                    Rectangle {
-                        id: clearSearch
-                        anchors.right: parent.right
-                        anchors.rightMargin: 6
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 30
-                        height: 30
-                        radius: 7
-                        visible: search.text.length > 0
-                        color: clearMouse.containsMouse ? translucent(palette.windowText, 0.08) : "transparent"
-
-                        Label {
-                            anchors.centerIn: parent
-                            text: "×"
-                            color: palette.placeholderText
-                            font.pixelSize: 17
-                        }
-                        MouseArea {
-                            id: clearMouse
-                            objectName: "clearSearchButton"
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onClicked: {
-                                search.clear()
-                                search.forceActiveFocus()
+                        onNextRequested: if (list.currentIndex < entries.count - 1) { list.currentIndex += 1 }
+                        onPreviousRequested: if (list.currentIndex > 0) { list.currentIndex -= 1 }
+                        onAccepted: window.acceptSelection()
+                        onEscapePressed: window.escapeAction()
+                        onQuestionPressed: window.toggleHelp()
+                        onControlPressed: ctrlHelpTimer.restart()
+                        onControlReleased: function() {
+                            ctrlHelpTimer.stop()
+                            if (!window.helpPinned) {
+                                window.helpVisible = false
                             }
                         }
                     }
-
                 }
 
                 RowLayout {
@@ -1469,7 +1434,7 @@ ApplicationWindow {
                         enabled: !window.loading
                         onClicked: window.startAdd()
                         ToolTip.visible: hovered
-                        ToolTip.text: "New entry (Ctrl+N)"
+                        ToolTip.text: qsTr("New entry (Ctrl+N)")
                     }
 
                     OverlayButton {
@@ -1482,7 +1447,7 @@ ApplicationWindow {
                         enabled: !window.loading
                         onClicked: window.showGenerated()
                         ToolTip.visible: hovered
-                        ToolTip.text: "Generated passwords (Ctrl+P)"
+                        ToolTip.text: qsTr("Generated passwords (Ctrl+P)")
                     }
 
                     OverlayButton {
@@ -1495,7 +1460,7 @@ ApplicationWindow {
                         enabled: !window.loading
                         onClicked: window.showGroupManager()
                         ToolTip.visible: hovered
-                        ToolTip.text: "Groups (Ctrl+G)"
+                        ToolTip.text: qsTr("Groups (Ctrl+G)")
                     }
 
                     OverlayButton {
@@ -1508,7 +1473,7 @@ ApplicationWindow {
                         enabled: !window.loading
                         onClicked: window.showImportExport()
                         ToolTip.visible: hovered
-                        ToolTip.text: "Import and export (Ctrl+I)"
+                        ToolTip.text: qsTr("Import and export (Ctrl+I)")
                     }
 
                     OverlayButton {
@@ -1520,23 +1485,23 @@ ApplicationWindow {
                         Layout.preferredHeight: 28
                         onClicked: window.toggleHelp()
                         Accessible.role: Accessible.Button
-                        Accessible.name: "Shortcuts"
+                        Accessible.name: qsTr("Shortcuts")
                         ToolTip.visible: hovered
-                        ToolTip.text: "Shortcuts (F1)"
+                        ToolTip.text: qsTr("Shortcuts (F1)")
                     }
 
                     OverlayButton {
                         objectName: "lockButton"
                         variant: "quiet"
-                        text: "Lock"
+                        text: qsTr("Lock")
                         fontSize: 11
                         Layout.preferredWidth: 44
                         Layout.preferredHeight: 28
                         onClicked: window.lockRequested()
                         Accessible.role: Accessible.Button
-                        Accessible.name: "Lock"
+                        Accessible.name: qsTr("Lock")
                         ToolTip.visible: hovered
-                        ToolTip.text: "Lock now (Ctrl+L)"
+                        ToolTip.text: qsTr("Lock now (Ctrl+L)")
                     }
 
                     OverlayButton {
@@ -1549,7 +1514,7 @@ ApplicationWindow {
                         enabled: !window.loading
                         onClicked: window.showActivity()
                         ToolTip.visible: hovered
-                        ToolTip.text: "Activity (Ctrl+Shift+A)"
+                        ToolTip.text: qsTr("Activity (Ctrl+Shift+A)")
                     }
                 }
 
@@ -1584,7 +1549,7 @@ ApplicationWindow {
                     anchors.right: setupButton.left
                     anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "This computer has no vault yet"
+                    text: qsTr("This computer has no vault yet")
                     color: palette.placeholderText
                     font.pixelSize: 13
                     elide: Text.ElideRight
@@ -1599,7 +1564,7 @@ ApplicationWindow {
                     height: 30
                     variant: "primary"
                     fontSize: 11
-                    text: "Set up Tessera"
+                    text: qsTr("Set up Tessera")
                     onClicked: window.setupRequested()
                 }
             }
@@ -1629,7 +1594,7 @@ ApplicationWindow {
                     anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
                     visible: masterPassword.text.length === 0
-                    text: "Master password"
+                    text: qsTr("Master password")
                     color: palette.placeholderText
                     font.pixelSize: 13
                     elide: Text.ElideRight
@@ -1663,7 +1628,7 @@ ApplicationWindow {
                     width: 64
                     height: 30
                     fontSize: 10
-                    text: window.showMasterPassword ? "Hide" : "Show"
+                    text: window.showMasterPassword ? qsTr("Hide") : qsTr("Show")
                     onClicked: window.showMasterPassword = !window.showMasterPassword
                 }
             }
@@ -1705,7 +1670,7 @@ ApplicationWindow {
                         Label {
                             id: smsLabel
                             anchors.centerIn: parent
-                            text: "SMS"
+                            text: qsTr("SMS")
                             color: palette.highlight
                             font.pixelSize: 10
                             font.weight: Font.DemiBold
@@ -1722,28 +1687,28 @@ ApplicationWindow {
                     Label {
                         objectName: "smsCodeSource"
                         Layout.fillWidth: true
-                        text: window.smsCode ? window.smsCode.sender + "  ·  " + (smsBanner.age < 1 ? "just now" : smsBanner.age + " min ago") : ""
+                        text: window.smsCode ? qsTr("%1  ·  %2").arg(window.smsCode.sender).arg(smsBanner.age < 1 ? qsTr("just now") : qsTr("%1 min ago").arg(smsBanner.age)) : ""
                         elide: Text.ElideRight
                         color: palette.placeholderText
                         font.pixelSize: 11
                     }
                     OverlayButton {
                         objectName: "smsTypeButton"
-                        text: "Type"
+                        text: qsTr("Type")
                         Layout.preferredHeight: 32
                         enabled: !window.loading
                         onClicked: window.chooseSms("type")
                         ToolTip.visible: hovered
-                        ToolTip.text: "Type the code (Ctrl+0)"
+                        ToolTip.text: qsTr("Type the code (Ctrl+0)")
                     }
                     OverlayButton {
                         objectName: "smsCopyButton"
-                        text: "Copy"
+                        text: qsTr("Copy")
                         Layout.preferredHeight: 32
                         enabled: !window.loading
                         onClicked: window.chooseSms("copy")
                         ToolTip.visible: hovered
-                        ToolTip.text: "Copy the code (Ctrl+Alt+0)"
+                        ToolTip.text: qsTr("Copy the code (Ctrl+Alt+0)")
                     }
                 }
             }
@@ -1799,7 +1764,7 @@ ApplicationWindow {
                         hoverEnabled: true
                         onClicked: {
                             list.currentIndex = index
-                            search.forceActiveFocus()
+                            search.focusInput()
                             window.acceptSelection()
                         }
                     }
@@ -1827,7 +1792,7 @@ ApplicationWindow {
                                 Label {
                                     id: entryTitle
                                     width: Math.min(implicitWidth, parent.width - (entryTags.width > 0 ? entryTags.width + parent.spacing : 0))
-                                    text: title || "Untitled"
+                                    text: title || qsTr("Untitled")
                                     elide: Text.ElideRight
                                     color: palette.windowText
                                     font.pixelSize: 13
@@ -1909,18 +1874,18 @@ ApplicationWindow {
 
                     Label {
                         Layout.alignment: Qt.AlignHCenter
-                        text: window.allEntries.length === 0 ? "No entries yet"
-                            : search.text.length > 0 ? "No matching entries"
-                            : "Nothing in this group yet"
+                        text: window.allEntries.length === 0 ? qsTr("No entries yet")
+                            : search.text.length > 0 ? qsTr("No matching entries")
+                            : qsTr("Nothing in this group yet")
                         color: palette.windowText
                         font.pixelSize: 12
                     }
                     Label {
                         Layout.alignment: Qt.AlignHCenter
-                        text: window.allEntries.length === 0 ? "Ctrl+N adds the first one"
+                        text: window.allEntries.length === 0 ? qsTr("Ctrl+N adds the first one")
                             : search.text.length > 0 && window.currentGroup ? window.elsewhere()
-                            : search.text.length > 0 ? "Try another search"
-                            : "Ctrl+N adds one here"
+                            : search.text.length > 0 ? qsTr("Try another search")
+                            : qsTr("Ctrl+N adds one here")
                         color: palette.placeholderText
                         font.pixelSize: 10
                     }
@@ -1943,7 +1908,7 @@ ApplicationWindow {
                         Layout.preferredHeight: 20
                     }
                     Label {
-                        text: "Loading…"
+                        text: qsTr("Loading…")
                         color: palette.placeholderText
                         font.pixelSize: 11
                     }
@@ -1979,7 +1944,7 @@ ApplicationWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     variant: "quiet"
                     fontSize: 10
-                    text: "Undo"
+                    text: qsTr("Undo")
                     onClicked: window.undoRequested()
                 }
             }
@@ -2077,7 +2042,7 @@ ApplicationWindow {
                     }
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: window.loading ? "Unlocking…" : "Unlock Tessera"
+                        text: window.loading ? qsTr("Unlocking…") : qsTr("Unlock Tessera")
                         color: unlockButton.enabled || window.loading ? palette.highlightedText : palette.placeholderText
                         font.pixelSize: 11
                         font.weight: Font.DemiBold
@@ -2169,6 +2134,33 @@ ApplicationWindow {
         enabled: (window.view === "list" || window.view === "editor") && !window.unlockVisible
         onActivated: window.view === "editor" ? entryForm.focusNext(true) : window.cycleGroup(true)
     }
+    Dialog {
+        id: duplicateDialog
+        visible: window.duplicateOpen
+        title: qsTr("This entry already exists")
+        modal: true
+        x: Math.round((window.width - width) / 2)
+        y: Math.round((window.height - height) / 2)
+        width: Math.min(420, window.width - 32)
+        contentItem: ColumnLayout {
+            spacing: 10
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: window.duplicateMessage.length > 0 ? window.duplicateMessage : qsTr("An entry with these values already exists in the vault.")
+                color: theme.windowText
+                font.pixelSize: 12
+            }
+            RowLayout {
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                OverlayButton { objectName: "duplicateKeepEditing"; text: qsTr("Keep editing"); onClicked: window.duplicateOpen = false }
+                OverlayButton { objectName: "duplicateOpenSaved"; variant: "primary"; text: qsTr("Open saved"); onClicked: window.openDuplicateSaved() }
+            }
+        }
+        onClosed: window.duplicateOpen = false
+    }
+
     Shortcut {
         sequence: "Escape"
         onActivated: window.escapeAction()

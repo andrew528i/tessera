@@ -27,6 +27,7 @@ tessera-api = { path = "../api" }
 tessera-core = { path = "../core" }
 tessera-icons = { path = "../icons" }
 url = "2.5"
+x11rb = { version = "0.14", features = ["xtest"] }
 zbus = { version = "6.6", default-features = false, features = ["default-rt", "proxy", "service"] }
 zeroize = "1.9"
 

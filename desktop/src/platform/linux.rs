@@ -132,11 +132,11 @@ pub fn screenshot(interactive: bool) -> Result<Option<PathBuf>, String> {
             .ok()
             .and_then(|address| address.to_file_path().ok())
             .map(Some)
-            .ok_or_else(|| "The screen capture is empty.".to_owned()),
+            .ok_or_else(|| crate::native::tr("The screen capture is empty.")),
         Err(ashpd::Error::Response(ResponseError::Cancelled)) if interactive => Ok(None),
         Err(error) => {
             eprintln!("Screenshot failed: {error}");
-            Err("Could not capture the QR code.".into())
+            Err(crate::native::tr("Could not capture the QR code."))
         }
     }
 }
@@ -293,7 +293,7 @@ impl Typer {
 
 async fn type_into_portal(text: &str, restore: &Mutex<Option<String>>, live: &impl Fn() -> bool, allowed: &impl Fn() -> bool) -> Result<(), String> {
     if text.is_empty() {
-        return Err("The selected value is empty".into());
+        return Err(crate::native::tr("The selected value is empty"));
     }
     let portal = RemoteDesktop::new().await.map_err(described)?;
     let session = limited(portal.create_session(CreateSessionOptions::default())).await?;
@@ -336,7 +336,7 @@ where
             return Ok(());
         }
         if !allowed() {
-            return Err("Window changed during Auto-Type. Typing stopped.".to_owned());
+            return Err(crate::native::tr("Window changed during Auto-Type. Typing stopped."));
         }
         let (symbol, shifted) = keysym(character);
         if shifted {
@@ -355,14 +355,14 @@ where
 async fn limited<T>(request: impl Future<Output = Result<T, ashpd::Error>>) -> Result<T, String> {
     let deadline = async {
         async_io::Timer::after(REQUEST_TIMEOUT).await;
-        Err("Remote input request timed out".to_owned())
+        Err(crate::native::tr("Remote input request timed out"))
     };
     future::or(async { request.await.map_err(described) }, deadline).await
 }
 
 fn described(error: ashpd::Error) -> String {
     match error {
-        ashpd::Error::Response(_) => "Remote input was not allowed".into(),
+        ashpd::Error::Response(_) => crate::native::tr("Remote input was not allowed"),
         error => error.to_string(),
     }
 }

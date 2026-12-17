@@ -105,17 +105,17 @@ ColumnLayout {
     function ago(created) {
         const minutes = Math.max(0, Math.floor((now - created) / 60000))
         if (minutes < 1) {
-            return "just now"
+            return qsTr("just now")
         }
         if (minutes < 60) {
-            return minutes + " min ago"
+            return qsTr("%1 min ago").arg(minutes)
         }
         const hours = Math.floor(minutes / 60)
         if (hours < 24) {
-            return hours + " h ago"
+            return qsTr("%1 h ago").arg(hours)
         }
         const days = Math.floor(hours / 24)
-        return days === 1 ? "yesterday" : days + " days ago"
+        return days === 1 ? qsTr("yesterday") : qsTr("%1 days ago").arg(days)
     }
 
     TesseraPalette { id: theme }
@@ -126,7 +126,7 @@ ColumnLayout {
 
         Label {
             Layout.fillWidth: true
-            text: generated.settingsOpen ? "Generator settings" : "New password"
+            text: generated.settingsOpen ? qsTr("Generator settings") : qsTr("New password")
             color: theme.windowText
             font.pixelSize: 15
             font.weight: Font.DemiBold
@@ -138,7 +138,7 @@ ColumnLayout {
             Layout.preferredWidth: 40
             onClicked: generated.settingsOpen = !generated.settingsOpen
             ToolTip.visible: hovered
-            ToolTip.text: "Generator settings"
+            ToolTip.text: qsTr("Generator settings")
         }
         OverlayButton {
             objectName: "generatedBack"
@@ -146,7 +146,7 @@ ColumnLayout {
             Layout.preferredWidth: 40
             onClicked: generated.closeRequested()
             ToolTip.visible: hovered
-            ToolTip.text: "Back"
+            ToolTip.text: qsTr("Back")
         }
     }
 
@@ -258,7 +258,7 @@ ColumnLayout {
             }
             Label {
                 Layout.fillWidth: true
-                text: generated.placeLabel ? "Kept for " + generated.placeLabel + " once you use it" : "Kept here once you use it"
+                text: generated.placeLabel ? qsTr("Kept for %1 once you use it").arg(generated.placeLabel) : qsTr("Kept here once you use it")
                 color: theme.placeholderText
                 font.pixelSize: 10
                 horizontalAlignment: Text.AlignHCenter
@@ -271,14 +271,14 @@ ColumnLayout {
                 OverlayButton {
                     objectName: "regeneratePassword"
                     variant: "quiet"
-                    text: "Generate"
+                    text: qsTr("Generate")
                     enabled: !generated.busy
                     onClicked: generated.regenerateRequested()
                 }
                 Item { Layout.fillWidth: true }
                 OverlayButton {
                     objectName: "copyFreshPassword"
-                    text: "Copy"
+                    text: qsTr("Copy")
                     enabled: !generated.busy && generated.fresh.length > 0
                     onClicked: {
                         generated.currentIndex = 0
@@ -288,7 +288,7 @@ ColumnLayout {
                 OverlayButton {
                     objectName: "typeFreshPassword"
                     variant: "primary"
-                    text: "Type"
+                    text: qsTr("Type")
                     enabled: !generated.busy && generated.fresh.length > 0
                     onClicked: {
                         generated.currentIndex = 0
@@ -307,7 +307,7 @@ ColumnLayout {
 
     Label {
         visible: generated.keptCount > 0
-        text: "Kept, not saved yet"
+        text: qsTr("Kept, not saved yet")
         color: theme.placeholderText
         font.pixelSize: 11
         Layout.topMargin: 6
@@ -373,7 +373,7 @@ ColumnLayout {
                 spacing: 12
 
                 EntryIcon {
-                    title: keptRow.place || "Generated"
+                    title: keptRow.place || qsTr("Generated")
                     size: 30
                 }
                 ColumnLayout {
@@ -382,7 +382,7 @@ ColumnLayout {
 
                     Label {
                         Layout.fillWidth: true
-                        text: keptRow.deleting ? "Enter or Delete forgets it, Esc keeps it" : (keptRow.place || "Unknown window") + (keptRow.username ? "  ·  " + keptRow.username : "")
+                        text: keptRow.deleting ? qsTr("Enter or Delete forgets it, Esc keeps it") : (keptRow.place || qsTr("Unknown window")) + (keptRow.username ? "  ·  " + keptRow.username : "")
                         color: keptRow.deleting ? generated.dangerColor : theme.windowText
                         font.pixelSize: 13
                         font.weight: Font.DemiBold
@@ -390,7 +390,7 @@ ColumnLayout {
                     }
                     Label {
                         Layout.fillWidth: true
-                        text: generated.ago(keptRow.created) + "  ·  " + (keptRow.selected && generated.revealed ? keptRow.password : "•".repeat(12) + (keptRow.selected ? "   Ctrl+H shows it" : ""))
+                        text: qsTr("%1  ·  %2").arg(generated.ago(keptRow.created)).arg(keptRow.selected && generated.revealed ? keptRow.password : "•".repeat(12) + (keptRow.selected ? qsTr("   Ctrl+H shows it") : ""))
                         color: theme.placeholderText
                         font.pixelSize: 11
                         font.family: keptRow.selected && generated.revealed ? "monospace" : Qt.application.font.family
@@ -400,7 +400,7 @@ ColumnLayout {
                 OverlayButton {
                     objectName: "saveKept:" + keptRow.index
                     variant: "quiet"
-                    text: "Save as login"
+                    text: qsTr("Save as login")
                     visible: keptRow.selected || rowMouse.containsMouse
                     enabled: !generated.busy
                     onClicked: {
@@ -411,7 +411,7 @@ ColumnLayout {
                 OverlayButton {
                     objectName: "forgetKept:" + keptRow.index
                     variant: "danger"
-                    text: keptRow.deleting ? "Forget" : "Delete"
+                    text: keptRow.deleting ? qsTr("Forget") : qsTr("Delete")
                     visible: keptRow.selected || rowMouse.containsMouse
                     enabled: !generated.busy
                     onClicked: {

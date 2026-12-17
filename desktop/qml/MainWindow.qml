@@ -14,7 +14,7 @@ Window {
     minimumWidth: 720
     minimumHeight: 480
     visible: api ? api.mainVisible : false
-    title: "Tessera"
+    title: qsTr("Tessera")
     color: theme.window
     property var api: null
     property string section: api ? api.mainSection : "passwords"
@@ -28,6 +28,9 @@ Window {
     property var selectedPaths: []
     property var detailsEntry: ({})
     property var detailsFields: []
+    property var detailsAttachments: []
+    property bool detailsLoading: true
+    property bool detailsLoaded: false
     property var detailsTotp: ""
     property double detailsExpires: 0
     property int detailsPeriod: 30
@@ -41,6 +44,10 @@ Window {
     property var baselineDevices: []
     property string joiningName: ""
     property string joiningResult: ""
+    property double inviteNow: 0
+    property double inviteShownAt: 0
+    property double countdownNow: Date.now()
+    readonly property int countdownSeconds: invite ? Math.max(0, Math.floor((invite.expires - (inviteNow + Math.max(0, countdownNow - inviteShownAt))) / 1000)) : 0
     property bool editing: false
     property bool creatingEntry: false
     property bool chooseEntriesOpen: false
@@ -63,15 +70,20 @@ Window {
     property bool recordingShortcut: false
     property string recordedShortcut: ""
     property string lastError: ""
+    property bool recoverOpen: false
+    property string recoverError: ""
+    property bool duplicateOpen: false
+    property string duplicatePath: ""
+    property string duplicateMessage: ""
     property bool wizardBusy: false
     readonly property string ungrouped: "\u0000general"
     readonly property color errorColor: theme.danger
-    readonly property var languages: [["system", "System default"], ["en", "English"], ["de", "Deutsch"], ["es", "Español"], ["fr", "Français"], ["it", "Italiano"], ["ja", "日本語"], ["pl", "Polski"], ["pt_BR", "Português (Brasil)"], ["ru", "Русский"]]
-    readonly property var lockChoices: [[15, "15 minutes"], [60, "1 hour"], [240, "4 hours"], [1440, "24 hours"], [0, "Never"]]
-    readonly property var clipboardChoices: [[15, "15 seconds"], [30, "30 seconds"], [60, "1 minute"], [120, "2 minutes"]]
-    readonly property var generatorStyles: [["strong", "Strong"], ["words", "Words"], ["pin", "PIN"], ["letters", "Letters"], ["symbols", "Symbols"]]
+    readonly property var languages: [["system", qsTr("System default")], ["en", "English"], ["de", "Deutsch"], ["es", "Español"], ["fr", "Français"], ["it", "Italiano"], ["ja", "日本語"], ["pl", "Polski"], ["pt_BR", "Português (Brasil)"], ["ru", "Русский"]]
+    readonly property var lockChoices: [[15, qsTr("15 minutes")], [60, qsTr("1 hour")], [240, qsTr("4 hours")], [1440, qsTr("24 hours")], [0, qsTr("Never")]]
+    readonly property var clipboardChoices: [[15, qsTr("15 seconds")], [30, qsTr("30 seconds")], [60, qsTr("1 minute")], [120, qsTr("2 minutes")]]
+    readonly property var generatorStyles: [["strong", qsTr("Strong")], ["words", qsTr("Words")], ["pin", qsTr("PIN")], ["letters", qsTr("Letters")], ["symbols", qsTr("Symbols")]]
     readonly property var generatorLengths: api ? JSON.parse(api.generatorLengths) : ({})
-    readonly property var sectionNames: [["passwords", "Passwords"], ["devices", "Devices"], ["health", "Password health"], ["activity", "Activity"], ["importExport", "Import/Export"], ["trash", "Trash"], ["settings", "Settings"]]
+    readonly property var sectionNames: [["passwords", qsTr("Passwords")], ["devices", qsTr("Devices")], ["health", qsTr("Password health")], ["activity", qsTr("Activity")], ["importExport", qsTr("Import/Export")], ["trash", qsTr("Trash")], ["settings", qsTr("Settings")]]
 
     TesseraPalette { id: theme }
     TesseraPalette { id: palette }
@@ -107,6 +119,7 @@ Window {
         ignoreUnknownSignals: true
         function onSettingsChanged() { main.reloadSettings() }
         function onStatusChanged() { main.reloadStatus() }
+        function onWebsiteIconReady(site, icon, quality) { main.setWebsiteIcon(site, icon, quality) }
     }
 
     Component.onCompleted: {
@@ -197,6 +210,9 @@ Window {
         if (detailsEntry.path && !entries.some(entry => entry.path === detailsEntry.path) && !editing) {
             detailsEntry = ({})
         }
+        if (main.selectedPath.length > 0 && main.detailsLoading && !editing && !creatingEntry) {
+            selectEntry(main.selectedPath)
+        }
     }
 
     function filtered() {
@@ -212,6 +228,8 @@ Window {
         detailsEntry = entries.find(entry => entry.path === path) || ({})
         detailsTab = "details"
         detailsFields = []
+        detailsLoading = true
+        detailsLoaded = false
         lastError = ""
         api.loadDetails(path, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
     }
@@ -221,11 +239,44 @@ Window {
             return
         }
         detailsFields = fields
+        detailsAttachments = attachments || []
+        detailsLoaded = true
+        detailsLoading = false
         detailsTotp = totp || ""
         detailsExpires = validUntil || 0
         if (messageText.length === 0 || !messageError) {
             lastError = ""
         }
+    }
+
+    function selectAllVisible() {
+        const paths = main.filtered().map(entry => entry.path)
+        main.selectedPaths = paths
+        if (paths.length > 0 && main.selectedPath === "") {
+            main.selectedPath = paths[0]
+            main.detailsEntry = entries.find(entry => entry.path === paths[0]) || ({})
+        }
+    }
+
+    function moveSelection(delta, extend) {
+        const visible = main.filtered()
+        if (visible.length === 0) {
+            return
+        }
+        let index = visible.findIndex(entry => entry.path === main.selectedPath)
+        index = index < 0 ? (delta > 0 ? 0 : visible.length - 1) : Math.max(0, Math.min(visible.length - 1, index + delta))
+        const path = visible[index].path
+        if (extend) {
+            const selected = main.selectedPaths.length > 0 ? main.selectedPaths.slice() : (main.selectedPath.length > 0 ? [main.selectedPath] : [])
+            if (selected.indexOf(path) < 0) {
+                selected.push(path)
+            }
+            main.selectedPaths = selected
+        } else {
+            main.selectedPaths = []
+        }
+        main.selectEntry(path)
+        entryList.positionViewAtIndex(index, ListView.Contain)
     }
 
     function itemById(id) {
@@ -259,21 +310,70 @@ Window {
         api.editEntry(selectedPath)
     }
 
-    function setEditorValues(path, values, snapshot) {
-        const entry = path && path.length > 0 ? itemById(path) : {}
-        editorForm.start(entry && entry.path ? entry : {}, !(path && path.length > 0))
-        editorForm.setValues(values || {}, snapshot || "")
-        if (path && path.length > 0) {
-            editorForm.originalPath = path
-            editorForm.creating = false
-        }
+    function setEditorValues(path, values, snapshot, protectedList) {
+        pendingEditorPath = path || ""
+        pendingEditorValues = values || ({})
+        pendingEditorSnapshot = snapshot || ""
+        pendingEditorProtected = protectedList || []
+        editorValuesRequested()
         if (editing || creatingEntry) {
             section = "passwords"
         }
     }
 
     function setEditorTotp(uri) {
-        editorForm.setTotp(uri)
+        pendingEditorTotp = uri || ""
+        editorTotpRequested()
+    }
+
+    function setWebsiteIcon(site, icon, quality) {
+        const items = entries.slice()
+        let changed = false
+        for (let index = 0; index < items.length; ++index) {
+            const entry = items[index]
+            const matches = entry.site === site
+                || (("\n" + (entry.sites || entry.site || "") + "\n").indexOf("\n" + site + "\n") >= 0 && quality > (entry.iconQuality || 0))
+            if (matches) {
+                items[index] = Object.assign({}, entry, { "site": site, "icon": icon, "iconQuality": quality })
+                changed = true
+            }
+        }
+        if (changed) {
+            entries = items
+        }
+        if (detailsEntry && detailsEntry.site === site) {
+            detailsEntry = Object.assign({}, detailsEntry, { "icon": icon })
+        }
+    }
+
+    function showDuplicate(path, message) {
+        duplicatePath = path
+        duplicateMessage = message
+        duplicateOpen = true
+    }
+
+    function openDuplicateSaved() {
+        const path = duplicatePath
+        duplicateOpen = false
+        main.editorResetRequested()
+        editing = false
+        creatingEntry = false
+        section = "passwords"
+        if (path && path.length > 0) {
+            selectEntry(path)
+        }
+    }
+
+    function openRecovery() {
+        recoverError = ""
+        recoverOpen = true
+    }
+
+    function submitRecovery() {
+        if (recoverPassword.text.length === 0 || !main.api) {
+            return
+        }
+        main.api.recover(recoverPassword.text)
     }
 
     function editorSaved(path) {
@@ -283,7 +383,10 @@ Window {
         detailsEntry = ({ "path": path })
         detailsFields = []
         detailsTab = "details"
-        editorForm.reset()
+        detailsLoaded = false
+        detailsLoading = true
+        duplicateOpen = false
+        main.editorResetRequested()
     }
 
     function handleScreen(screen, data) {
@@ -305,7 +408,7 @@ Window {
     function cancelEditor() {
         editing = false
         creatingEntry = false
-        editorForm.reset()
+        main.editorResetRequested()
     }
 
     function deleteSelected() {
@@ -318,6 +421,35 @@ Window {
         if (paths.indexOf(selectedPath) >= 0) {
             selectedPath = ""
             detailsEntry = ({})
+        }
+    }
+
+    function moveCurrentGroup(delta) {
+        const names = main.groupList()
+        const at = names.indexOf(main.currentGroup)
+        if (at < 0) {
+            return
+        }
+        const target = Math.max(0, Math.min(names.length - 1, at + delta))
+        if (target !== at) {
+            main.api.moveGroup(main.currentGroup, target)
+        }
+    }
+
+    function moveGroupChip(from, to) {
+        const chips = Groups.buildGroups(main.entries, main.groupPaths, main.ungrouped).chips
+        const names = Groups.buildGroups(main.entries, main.groupPaths, main.ungrouped).groups
+        if (from < 0 || from >= chips.length || to < 0 || to >= chips.length) {
+            return
+        }
+        const moving = chips[from].name
+        if (moving === "" || moving === main.ungrouped || names.indexOf(moving) < 0) {
+            return
+        }
+        const offset = chips.length - names.length
+        const target = Math.max(0, Math.min(names.length - 1, to - offset))
+        if (target !== names.indexOf(moving)) {
+            main.api.moveGroup(moving, target)
         }
     }
 
@@ -348,7 +480,7 @@ Window {
     property var groupIds: ({})
 
     function createGroupFromMenu() {
-        groupDialogTitle = "New group"
+        groupDialogTitle = qsTr("New group")
         groupDialogEdit = false
         groupDialogOpen = true
     }
@@ -358,7 +490,7 @@ Window {
     property string groupDialogName: ""
 
     function renameGroupFromMenu(name) {
-        groupDialogTitle = "Rename group"
+        groupDialogTitle = qsTr("Rename group")
         groupDialogEdit = true
         groupDialogName = name
         groupDialogOpen = true
@@ -462,7 +594,7 @@ Window {
             const known = baselineDevices.map(device => device.fingerprint)
             const joined = devices.find(device => !device.this && known.indexOf(device.fingerprint) < 0)
             if (joined) {
-                joiningResult = joined.name + " joined"
+                joiningResult = qsTr("%1 joined the vault and is syncing now.").arg(joined.name)
                 joinedTimer.start()
             }
         }
@@ -479,9 +611,13 @@ Window {
     property bool addDeviceOpen: false
 
     function showInvite(data) {
+        inviteNow = main.status.now ? Number(main.status.now) : Date.now()
+        inviteShownAt = Date.now()
+        countdownNow = Date.now()
         invite = data
         baselineDevices = devices.slice()
         pollTimer.restart()
+        countdownTimer.restart()
     }
 
     function closeAddDevice() {
@@ -509,12 +645,12 @@ Window {
     }
 
     function timeAgo(millis) {
-        return Groups.ago(Math.max(0, Math.floor((Date.now() - millis) / 1000)))
+        return Groups.ago(Math.max(0, Math.floor(((main.status.now ? Number(main.status.now) : Date.now()) - millis) / 1000)))
     }
 
     function trashDaysLeft(trashed) {
-        const days = Math.floor((Date.now() - trashed) / 86400000)
-        return Math.max(0, 30 - days)
+        const days = Math.floor(((main.status.now ? Number(main.status.now) : Date.now()) - trashed) / 86400000)
+        return Math.max(0, Math.min(30, 30 - days))
     }
 
     function openHistory() {
@@ -541,8 +677,8 @@ Window {
     property string restoreFileName: ""
 
     function copy(text, label) {
-        api.copyValue(text, label || "Copied", Date.now() / 1000 + 15, true)
-        showMessage(label || "Copied", false)
+        api.copyValue(text, label || qsTr("Copied"), Date.now() / 1000 + 15, true)
+        showMessage(label || qsTr("Copied"), false)
     }
 
     function recordShortcutKey(event) {
@@ -603,11 +739,20 @@ Window {
 
     Timer { id: messageTimer; interval: 6000; onTriggered: main.messageText = "" }
     Timer { id: pollTimer; interval: 2000; repeat: true; onTriggered: main.refreshDevicesIfJoining() }
-    Timer { id: countdownTimer; interval: 1000; repeat: true; running: main.invite !== null; onTriggered: main.invite = main.invite }
+    Timer { id: countdownTimer; interval: 1000; repeat: true; running: main.invite !== null; onTriggered: main.countdownNow = Date.now() }
     Timer { id: joinedTimer; interval: 1600; onTriggered: main.closeAddDevice() }
     Timer { id: statusTimer; interval: 30000; repeat: true; running: true; onTriggered: main.api.requestStatus() }
 
-    Shortcut { sequence: "Ctrl+F"; enabled: main.visible; onActivated: { main.section = "passwords"; searchField.forceActiveFocus() } }
+    signal focusSearchRequested()
+    signal editorResetRequested()
+    signal editorValuesRequested()
+    signal editorTotpRequested()
+    property string pendingEditorPath: ""
+    property var pendingEditorValues: ({})
+    property string pendingEditorSnapshot: ""
+    property var pendingEditorProtected: []
+    property string pendingEditorTotp: ""
+    Shortcut { sequence: "Ctrl+F"; enabled: main.visible; onActivated: { main.section = "passwords"; main.focusSearchRequested() } }
     Shortcut { sequence: "Ctrl+N"; enabled: main.visible; onActivated: main.startNew("") }
     Shortcut { sequence: "Ctrl+E"; enabled: main.visible; onActivated: main.startEdit() }
     Shortcut { sequence: "Delete"; enabled: main.visible && main.section === "passwords" && !main.editing; onActivated: main.deleteSelected() }
@@ -623,7 +768,7 @@ Window {
         Rectangle {
             id: sidebar
             objectName: "sidebar"
-            Layout.preferredWidth: 208
+            Layout.preferredWidth: 228
             Layout.fillHeight: true
             color: theme.base
             border.width: 0
@@ -634,7 +779,7 @@ Window {
                 spacing: 6
 
                 Label {
-                    text: "Tessera"
+                    text: qsTr("Tessera")
                     color: theme.windowText
                     font.pixelSize: 17
                     font.weight: Font.DemiBold
@@ -697,15 +842,15 @@ Window {
                     OverlayButton {
                         objectName: "sidebarLockButton"
                         Layout.fillWidth: true
-                        text: main.status.unlocked ? "Lock" : "Unlock…"
+                        text: main.status.unlocked ? qsTr("Lock") : qsTr("Unlock…")
                         onClicked: main.status.unlocked ? main.api.lock() : main.showUnlockPanel()
                         ToolTip.visible: hovered
-                        ToolTip.text: "Ctrl+L"
+                        ToolTip.text: qsTr("Ctrl+L")
                     }
                     OverlayButton {
                         objectName: "sidebarSyncButton"
                         Layout.fillWidth: true
-                        text: main.status.syncing ? "Syncing…" : "Sync now"
+                        text: main.status.syncing ? qsTr("Syncing…") : qsTr("Sync now")
                         enabled: !!main.status.unlocked && !main.status.syncing
                         onClicked: main.api.syncNow()
                         ToolTip.visible: hovered
@@ -748,7 +893,7 @@ Window {
                         anchors.verticalCenter: parent.verticalCenter
                         variant: "quiet"
                         fontSize: 11
-                        text: "Undo"
+                        text: qsTr("Undo")
                         onClicked: main.api.undo()
                     }
                 }
@@ -854,20 +999,23 @@ Window {
                 }
             }
 
-            ChooseEntriesDialog {
-                id: chooseDialog
-                anchors.fill: parent
-                visible: main.chooseEntriesOpen
-                objectName: "chooseEntriesDialog"
-            }
-
-            AddDeviceDialog {
-                id: addDeviceDialog
-                anchors.fill: parent
-                visible: main.addDeviceOpen
-                objectName: "addDeviceDialog"
-            }
         }
+    }
+
+    ChooseEntriesDialog {
+        id: chooseDialog
+        anchors.fill: parent
+        z: 50
+        visible: main.chooseEntriesOpen
+        objectName: "chooseEntriesDialog"
+    }
+
+    AddDeviceDialog {
+        id: addDeviceDialog
+        anchors.fill: parent
+        z: 50
+        visible: main.addDeviceOpen
+        objectName: "addDeviceDialog"
     }
 
     component LabeledField: ColumnLayout {
@@ -1054,6 +1202,47 @@ Window {
     property bool sideUnlockPanel: false
 
     component PasswordsView: Item {
+        Connections {
+            target: main
+            function onFocusSearchRequested() { searchField.focusInput() }
+            function onEditorResetRequested() { editorForm.reset() }
+            function onEditorValuesRequested() {
+                const path = main.pendingEditorPath
+                const entry = path && path.length > 0 ? main.itemById(path) : {}
+                editorForm.start(entry && entry.path ? entry : {}, !(path && path.length > 0))
+                editorForm.setValues(main.pendingEditorValues, main.pendingEditorSnapshot, main.pendingEditorProtected)
+                if (path && path.length > 0) {
+                    editorForm.originalPath = path
+                    editorForm.creating = false
+                }
+            }
+            function onEditorTotpRequested() { editorForm.setTotp(main.pendingEditorTotp) }
+        }
+        Shortcut {
+            sequence: "Ctrl+A"
+            enabled: main.section === "passwords" && !main.editing && !main.creatingEntry && !searchField.active
+            onActivated: main.selectAllVisible()
+        }
+        Shortcut {
+            sequence: "Down"
+            enabled: main.section === "passwords" && !main.editing && !main.creatingEntry && !searchField.active
+            onActivated: main.moveSelection(1, false)
+        }
+        Shortcut {
+            sequence: "Up"
+            enabled: main.section === "passwords" && !main.editing && !main.creatingEntry && !searchField.active
+            onActivated: main.moveSelection(-1, false)
+        }
+        Shortcut {
+            sequence: "Shift+Down"
+            enabled: main.section === "passwords" && !main.editing && !main.creatingEntry && !searchField.active
+            onActivated: main.moveSelection(1, true)
+        }
+        Shortcut {
+            sequence: "Shift+Up"
+            enabled: main.section === "passwords" && !main.editing && !main.creatingEntry && !searchField.active
+            onActivated: main.moveSelection(-1, true)
+        }
         RowLayout {
             anchors.fill: parent
             spacing: 12
@@ -1067,7 +1256,7 @@ Window {
 
                 Rectangle {
                     id: setupCard
-                    visible: !main.settings.setupDone && main.settings.shortcutManaged === false || (!main.settings.setupDone)
+                    visible: !main.settings.setupDone
                     Layout.fillWidth: true
                     Layout.preferredHeight: visible ? setupColumn.implicitHeight + 20 : 0
                     radius: 8
@@ -1083,7 +1272,9 @@ Window {
                         spacing: 6
                         Label { text: qsTr("Finish setting up"); color: theme.windowText; font.pixelSize: 12; font.weight: Font.DemiBold }
                         Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Open Tessera with %1 from anywhere.").arg(main.settings.shortcut || "Super+P"); color: theme.placeholderText; font.pixelSize: 11 }
-                        RowLayout {
+                        Flow {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: implicitHeight
                             spacing: 6
                             OverlayButton { objectName: "setupUseShortcut"; variant: "quiet"; fontSize: 11; text: qsTr("Use %1").arg(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P"); onClicked: main.api.setShortcut(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P") }
                             OverlayButton { objectName: "setupAutostart"; variant: main.settings.autostart ? "primary" : "normal"; fontSize: 11; text: qsTr("Start at login"); onClicked: main.api.setAutostart(!main.settings.autostart) }
@@ -1093,39 +1284,42 @@ Window {
                 }
 
                 Rectangle {
+                    objectName: "recoveryBanner"
+                    visible: main.status.recovery === true
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 34
-                    radius: 7
+                    Layout.preferredHeight: visible ? recoveryColumn.implicitHeight + 20 : 0
+                    radius: 8
                     color: theme.base
                     border.width: 1
-                    border.color: searchField.activeFocus ? theme.highlight : theme.mid
-                    TextInput {
-                        id: searchField
-                        objectName: "mainSearch"
+                    border.color: theme.warning
+                    ColumnLayout {
+                        id: recoveryColumn
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        color: theme.windowText
-                        selectionColor: theme.highlight
-                        selectedTextColor: theme.highlightedText
-                        font.pixelSize: 13
-                        clip: true
-                        onTextChanged: main.searchText = text
-                        Keys.onEscapePressed: text = ""
-                        Keys.onDownPressed: entryList.incrementCurrentIndex()
-                        Keys.onUpPressed: entryList.decrementCurrentIndex()
+                        anchors.margins: 10
+                        spacing: 6
+                        Label { text: qsTr("Recover changes"); color: theme.warning; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: qsTr("The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password.")
+                            color: theme.windowText
+                            font.pixelSize: 11
+                        }
+                        OverlayButton { objectName: "recoveryBannerButton"; fontSize: 11; variant: "primary"; text: qsTr("Recover changes…"); onClicked: main.openRecovery() }
                     }
-                    Label {
-                        anchors.right: parent.right
-                        anchors.rightMargin: 10
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: searchField.text.length === 0
-                        text: qsTr("Search")
-                        color: theme.faint
-                        font.pixelSize: 13
-                    }
+                }
+
+                SearchBox {
+                    id: searchField
+                    objectName: "mainSearch"
+                    Layout.fillWidth: true
+                    placeholder: qsTr("Search")
+                    onPreviousRequested: function() { main.moveSelection(-1, false) }
+                    onEdited: function(text) { main.searchText = text }
+                    onEscapePressed: function() { main.searchText = "" }
+                    onNextRequested: function() { main.moveSelection(1, false) }
                 }
 
                 RowLayout {
@@ -1140,8 +1334,10 @@ Window {
                         model: Groups.buildGroups(main.entries, main.groupPaths, main.ungrouped).chips
                         current: main.currentGroup
                         background: theme.window
+                        reorderable: true
                         onPicked: name => { main.currentGroup = name; entryList.currentIndex = -1 }
                         onDropped: name => { main.currentGroup = name; main.moveSelectedTo(name === main.ungrouped ? "" : name) }
+                        onMoved: (from, to) => main.moveGroupChip(from, to)
                     }
                     OverlayButton {
                         objectName: "mainNewEntryButton"
@@ -1161,7 +1357,6 @@ Window {
                         fontSize: 14
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 28
-                        enabled: main.currentGroup.length > 0
                         onClicked: groupMenu.popup()
                         ToolTip.visible: hovered
                         ToolTip.text: qsTr("Group menu")
@@ -1171,54 +1366,44 @@ Window {
                 Menu {
                     id: groupMenu
                     objectName: "groupMenu"
-                    MenuItem { objectName: "groupNewEntry"; text: qsTr("New entry here"); onTriggered: main.startNew(main.currentGroup) }
-                    MenuItem { objectName: "groupChooseEntries"; text: qsTr("Choose entries…"); onTriggered: main.chooseEntriesFor(main.currentGroup) }
-                    MenuItem { objectName: "groupRename"; text: qsTr("Rename"); onTriggered: main.renameGroupFromMenu(main.currentGroup) }
+                    MenuItem { objectName: "groupNewEntry"; enabled: main.currentGroup.length > 0; text: qsTr("New entry here"); onTriggered: main.startNew(main.currentGroup) }
+                    MenuItem { objectName: "groupChooseEntries"; enabled: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.groupList().indexOf(main.currentGroup) >= 0; text: qsTr("Choose entries…"); onTriggered: main.chooseEntriesFor(main.currentGroup) }
+                    MenuItem { objectName: "groupRename"; enabled: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.groupList().indexOf(main.currentGroup) >= 0; text: qsTr("Rename"); onTriggered: main.renameGroupFromMenu(main.currentGroup) }
+                    MenuItem { objectName: "groupCreate"; text: qsTr("New group…"); onTriggered: main.createGroupFromMenu() }
                     MenuSeparator {}
-                    MenuItem { objectName: "groupMoveUp"; text: qsTr("Move up"); enabled: main.groupList().indexOf(main.currentGroup) > 0; onTriggered: main.api.moveGroup(main.currentGroup, main.groupList().indexOf(main.currentGroup) - 1) }
-                    MenuItem { objectName: "groupMoveDown"; text: qsTr("Move down"); enabled: main.groupList().indexOf(main.currentGroup) >= 0 && main.groupList().indexOf(main.currentGroup) < main.groupList().length - 1; onTriggered: main.api.moveGroup(main.currentGroup, main.groupList().indexOf(main.currentGroup) + 1) }
+                    MenuItem { objectName: "groupMoveUp"; text: qsTr("Move up"); enabled: main.groupList().indexOf(main.currentGroup) > 0; onTriggered: main.moveCurrentGroup(-1) }
+                    MenuItem { objectName: "groupMoveDown"; text: qsTr("Move down"); enabled: main.groupList().indexOf(main.currentGroup) >= 0 && main.groupList().indexOf(main.currentGroup) < main.groupList().length - 1; onTriggered: main.moveCurrentGroup(1) }
                     MenuSeparator {}
                     MenuItem { objectName: "groupDelete"; text: qsTr("Delete group"); enabled: main.currentGroup.length > 0 && main.groupList().indexOf(main.currentGroup) >= 0; onTriggered: main.deleteGroupFromMenu(main.currentGroup) }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    TextInput {
-                        id: groupNameInput
-                        objectName: "groupNameInput"
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 28
-                        color: theme.windowText
-                        selectionColor: theme.highlight
-                        selectedTextColor: theme.highlightedText
-                        font.pixelSize: 12
-                        visible: main.currentGroup === main.ungrouped || main.currentGroup === ""
-                        clip: true
-                        Keys.onReturnPressed: { main.api.createGroup(text.trim()); text = "" }
-                        Keys.onEnterPressed: { main.api.createGroup(text.trim()); text = "" }
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        visible: main.currentGroup !== "" && main.currentGroup !== main.ungrouped
-                        text: main.currentGroup
-                        color: theme.windowText
-                        font.pixelSize: 13
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                    }
                 }
 
                 ListView {
                     id: entryList
                     objectName: "mainEntryList"
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    Layout.fillHeight: main.filtered().length > 0
                     clip: true
                     spacing: 2
                     model: main.filtered()
                     currentIndex: -1
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.List
+                    Accessible.name: qsTr("Passwords")
                     boundsBehavior: Flickable.StopAtBounds
+                    Keys.onPressed: function(event) {
+                        if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                            main.moveSelection(event.key === Qt.Key_Down ? 1 : -1, (event.modifiers & Qt.ShiftModifier) !== 0)
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            if (main.selectedPath.length > 0) {
+                                main.startEdit()
+                            }
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Delete) {
+                            main.deleteSelected()
+                            event.accepted = true
+                        }
+                    }
                     DropArea {
                         anchors.fill: parent
                         keys: ["text/plain"]
@@ -1315,7 +1500,7 @@ Window {
                                     entryList.currentIndex = maskRow.index
                                     main.selectEntry(maskRow.modelData.path)
                                 }
-                                searchField.forceActiveFocus()
+                                entryList.forceActiveFocus()
                             }
                         }
                         Keys.onPressed: function(event) {
@@ -1353,20 +1538,38 @@ Window {
                     }
                 }
 
-                RowLayout {
-                    visible: main.filtered().length === 0 && main.entries.length > 0
+                Item {
+                    objectName: "mainEmptyState"
+                    visible: main.filtered().length === 0 && !main.editing && !main.creatingEntry
                     Layout.fillWidth: true
-                    Label {
-                        Layout.fillWidth: true
-                        text: main.currentGroup.length > 0 ? qsTr("Nothing here yet") : qsTr("No matches")
-                        color: theme.placeholderText
-                        font.pixelSize: 13
-                    }
-                    OverlayButton {
-                        objectName: "emptyChooseEntries"
-                        visible: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped
-                        text: qsTr("Choose entries…")
-                        onClicked: main.chooseEntriesFor(main.currentGroup)
+                    Layout.fillHeight: true
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        width: parent.width - 20
+                        spacing: 8
+                        Label {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            text: main.entries.length === 0 ? qsTr("No entries yet") : (main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped ? qsTr("Nothing here yet") : qsTr("No matches"))
+                            color: theme.placeholderText
+                            font.pixelSize: 13
+                        }
+                        RowLayout {
+                            Layout.alignment: Qt.AlignHCenter
+                            spacing: 8
+                            visible: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.entries.length > 0
+                            OverlayButton {
+                                objectName: "emptyChooseEntries"
+                                variant: "primary"
+                                text: qsTr("Choose entries…")
+                                onClicked: main.chooseEntriesFor(main.currentGroup)
+                            }
+                            OverlayButton {
+                                objectName: "emptyNewEntry"
+                                text: qsTr("New entry here")
+                                onClicked: main.startNew(main.currentGroup)
+                            }
+                        }
                     }
                 }
             }
@@ -1395,21 +1598,26 @@ Window {
                         spacing: 6
                         OverlayButton { objectName: "detailsTab"; variant: main.detailsTab === "details" ? "primary" : "quiet"; fontSize: 12; text: qsTr("Details"); enabled: main.selectedPath.length > 0; onClicked: main.detailsTab = "details" }
                         OverlayButton { objectName: "historyTab"; variant: main.detailsTab === "history" ? "primary" : "quiet"; fontSize: 12; text: qsTr("History"); enabled: main.selectedPath.length > 0; onClicked: main.openHistory() }
-                        Label { Layout.fillWidth: true; text: main.selectedPath.length > 0 ? (main.detailsEntry.title || "") : ""; color: theme.placeholderText; font.pixelSize: 12; elide: Text.ElideRight }
-                        OverlayButton { objectName: "detailsEditButton"; visible: main.selectedPath.length > 0 && main.detailsTab === "details"; text: qsTr("Edit"); onClicked: main.startEdit() }
+                        Item { Layout.fillWidth: true }
                     }
 
                     EntryDetails {
+                        id: detailsPanel
+                        objectName: "mainDetails"
                         visible: main.detailsTab === "details"
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
+                        Layout.fillHeight: false
+                        embedded: true
                         maxFieldsHeight: 460
                         entry: main.detailsEntry
                         fields: main.detailsFields
+                        attachments: main.detailsAttachments
                         totpCode: main.detailsTotp
+                        expiresAt: main.detailsExpires
+                        ready: main.detailsLoaded
+                        fieldsLoaded: main.detailsLoaded
+                        loading: main.detailsLoading
                         totpPeriod: main.detailsEntry.totpPeriod || 30
-                        ready: main.detailsFields.length > 0
-                        fieldsLoaded: main.detailsFields.length > 0
                         cardFace: main.api.cardFace
                         onCopyRequested: function(value, message, validUntil, sensitive) { main.api.copyValue(value, message, validUntil, sensitive) }
                         onWebsiteOpenRequested: url => main.api.openUrl(url)
@@ -1419,6 +1627,12 @@ Window {
                         onRefreshRequested: main.api.loadDetails(main.selectedPath, !!main.detailsEntry.hasTotp, true, main.detailsEntry.totpPeriod || 30)
                         onPasskeyExportRequested: (path, password, file) => main.api.exportPasskey(path, password, file)
                         onCloseRequested: main.selectedPath = ""
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        visible: main.detailsTab === "details"
                     }
 
                     ListView {
@@ -1432,26 +1646,40 @@ Window {
                         model: main.historyVersions
                         delegate: Rectangle {
                             required property var modelData
-                            width: historyList.width
-                            height: 54
+                            width: historyList.width - 8
+                            height: 58
                             radius: 6
                             color: theme.window
-                            Column {
-                                anchors.left: parent.left
+                            RowLayout {
+                                anchors.fill: parent
                                 anchors.leftMargin: 10
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 2
-                                Label { text: new Date(modelData.at).toLocaleString(); color: theme.windowText; font.pixelSize: 12 }
-                                Label { text: modelData.fields.map(field => field.name).join(", "); color: theme.placeholderText; font.pixelSize: 11; elide: Text.ElideRight; width: 320 }
-                            }
-                            OverlayButton {
-                                objectName: "restoreVersion:" + modelData.version.m
-                                anchors.right: parent.right
                                 anchors.rightMargin: 8
-                                anchors.verticalCenter: parent.verticalCenter
-                                fontSize: 11
-                                text: qsTr("Restore this version")
-                                onClicked: { restoreVersionConfirm.version = modelData.version; restoreVersionConfirm.open() }
+                                spacing: 8
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 2
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: new Date(modelData.at).toLocaleString()
+                                        color: theme.windowText
+                                        font.pixelSize: 12
+                                        elide: Text.ElideRight
+                                    }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: modelData.fields.map(field => field.name).join(", ")
+                                        color: theme.placeholderText
+                                        font.pixelSize: 11
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                                OverlayButton {
+                                    objectName: "restoreVersion:" + modelData.version.m
+                                    Layout.preferredHeight: 28
+                                    fontSize: 11
+                                    text: qsTr("Restore this version")
+                                    onClicked: { restoreVersionConfirm.version = modelData.version; restoreVersionConfirm.open() }
+                                }
                             }
                         }
                     }
@@ -1545,8 +1773,13 @@ Window {
                 Layout.fillHeight: true
                 radius: 9
                 color: theme.base
+                border.width: 1
+                border.color: theme.mid
+
                 ListView {
                     id: devicesList
+                    objectName: "devicesList"
+                    visible: main.devices.length > 0
                     anchors.fill: parent
                     anchors.margins: 8
                     clip: true
@@ -1555,43 +1788,57 @@ Window {
                     delegate: Rectangle {
                         required property var modelData
                         objectName: "deviceRow:" + modelData.name
-                        width: devicesList.width
+                        width: devicesList.width - 8
                         height: 62
                         radius: 7
                         color: theme.window
-                        Column {
-                            anchors.left: parent.left
+                        border.width: 1
+                        border.color: theme.mid
+
+                        RowLayout {
+                            anchors.fill: parent
                             anchors.leftMargin: 12
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 2
-                            Row {
-                                spacing: 8
-                                Label { text: modelData.name; color: theme.windowText; font.pixelSize: 13; font.weight: Font.DemiBold }
-                                Label { visible: modelData.this; text: qsTr("This computer"); color: theme.highlight; font.pixelSize: 11 }
-                                Label { visible: modelData.addresses && modelData.addresses.length > 0; text: qsTr("online now"); color: theme.windowText; font.pixelSize: 11 }
-                            }
-                            Label {
-                                text: (modelData.kind === "mobile" ? qsTr("Phone") : qsTr("Computer")) + (modelData.seen ? " · " + qsTr("last seen %1").arg(main.timeAgo(modelData.seen)) : "")
-                                color: theme.placeholderText
-                                font.pixelSize: 11
-                            }
-                        }
-                        Row {
-                            anchors.right: parent.right
                             anchors.rightMargin: 8
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 6
+                            spacing: 8
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                RowLayout {
+                                    spacing: 8
+                                    Label {
+                                        text: modelData.name
+                                        color: theme.windowText
+                                        font.pixelSize: 13
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                        Layout.maximumWidth: 240
+                                    }
+                                    Label { visible: modelData.this; text: qsTr("This computer"); color: theme.highlight; font.pixelSize: 11 }
+                                    Label { visible: modelData.addresses && modelData.addresses.length > 0; text: qsTr("online now"); color: "#6fc28b"; font.pixelSize: 11 }
+                                    Item { Layout.fillWidth: true }
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: (modelData.kind === "mobile" ? qsTr("Phone") : qsTr("Computer")) + (modelData.seen ? " · " + qsTr("last seen %1").arg(main.timeAgo(modelData.seen)) : "")
+                                    color: theme.placeholderText
+                                    font.pixelSize: 11
+                                }
+                            }
                             OverlayButton { objectName: "renameDevice:" + modelData.name; fontSize: 11; text: qsTr("Rename"); onClicked: main.startRenameDevice(modelData) }
                             OverlayButton { objectName: "removeDevice:" + modelData.name; visible: !modelData.this; fontSize: 11; variant: "danger"; text: qsTr("Remove"); onClicked: main.startRemoveDevice(modelData) }
                         }
                     }
                 }
-            }
-            Label {
-                visible: main.devices.length === 0
-                text: qsTr("No devices yet")
-                color: theme.placeholderText
-                font.pixelSize: 12
+
+                Label {
+                    visible: main.devices.length === 0
+                    anchors.centerIn: parent
+                    text: qsTr("No devices yet")
+                    color: theme.placeholderText
+                    font.pixelSize: 13
+                }
             }
         }
     }
@@ -1658,9 +1905,9 @@ Window {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.margins: 18
                 spacing: 10
-                Label { text: main.joiningResult.length > 0 ? main.joiningResult : qsTr("Add a device"); color: theme.windowText; font.pixelSize: 17; font.weight: Font.DemiBold }
+                Label { text: main.joiningResult.length > 0 ? main.joiningResult : qsTr("Add a device"); color: main.joiningResult.length > 0 ? "#6fc28b" : theme.windowText; font.pixelSize: 17; font.weight: Font.DemiBold }
                 RowLayout {
-                    visible: !main.listen.enabled
+                    visible: main.invite === null && !main.listen.enabled
                     Layout.fillWidth: true
                     spacing: 8
                     Label {
@@ -1678,7 +1925,9 @@ Window {
                     }
                 }
                 Label {
-                    visible: main.listen.enabled && main.listen.managed
+                    visible: main.invite === null && main.listen.managed && !main.listen.enabled
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
                     text: qsTr("Set by your system configuration")
                     color: theme.placeholderText
                     font.pixelSize: 11
@@ -1688,6 +1937,7 @@ Window {
                     objectName: "showCodeButton"
                     visible: main.invite === null && main.listen.enabled
                     variant: "primary"
+                    Layout.alignment: Qt.AlignLeft
                     text: qsTr("Show code")
                     onClicked: main.api.addDevice(addName.text)
                 }
@@ -1698,87 +1948,98 @@ Window {
                     height: qrCanvas.height + 24
                     radius: 10
                     color: "#ffffff"
-                    Canvas {
+                    Item {
                         id: qrCanvas
                         objectName: "addDeviceQr"
-                        width: 260
-                        height: 260
-                        property var rows: main.invite !== null && main.api ? main.api.qrMatrix(main.invite.link) : ""
-                        onRowsChanged: requestPaint()
-                        onPaint: {
-                            const context = getContext("2d")
-                            context.fillStyle = "#ffffff"
-                            context.fillRect(0, 0, width, height)
-                            if (!rows) {
-                                return
-                            }
-                            const lines = rows.split("\n")
-                            const side = Math.max(lines.length, 1)
-                            const cell = width / side
-                            context.fillStyle = "#141619"
+                        anchors.centerIn: parent
+                        property string rows: main.invite !== null && main.api ? main.api.qrMatrix(main.invite.link) : ""
+                        property int side: rows.length > 0 ? rows.split("\n").length : 0
+                        property int cell: side > 0 ? Math.max(1, Math.floor(280 / side)) : 1
+                        property var cells: {
+                            const out = []
+                            const lines = rows.length > 0 ? rows.split("\n") : []
                             for (let y = 0; y < lines.length; ++y) {
                                 for (let x = 0; x < lines[y].length; ++x) {
                                     if (lines[y][x] === "1") {
-                                        context.fillRect(Math.floor(x * cell), Math.floor(y * cell), Math.ceil(cell), Math.ceil(cell))
+                                        out.push({ "x": x, "y": y })
                                     }
                                 }
+                            }
+                            return out
+                        }
+                        width: side * cell
+                        height: side * cell
+                        Repeater {
+                            model: qrCanvas.cells
+                            Rectangle {
+                                required property var modelData
+                                x: modelData.x * qrCanvas.cell
+                                y: modelData.y * qrCanvas.cell
+                                width: qrCanvas.cell
+                                height: qrCanvas.cell
+                                color: "#141619"
                             }
                         }
                     }
                 }
+                Label {
+                    visible: main.invite !== null
+                    Layout.fillWidth: true
+                    text: qsTr("Scan it in Tessera on the other phone. On a computer run this while Tessera stays open here:")
+                    color: theme.placeholderText
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                }
                 Rectangle {
                     visible: main.invite !== null
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 34
+                    Layout.preferredHeight: commandLabel.implicitHeight + 20
                     radius: 7
                     color: theme.base
                     border.width: 1
                     border.color: theme.mid
                     Label {
+                        id: commandLabel
                         anchors.left: parent.left
-                        anchors.leftMargin: 10
                         anchors.right: parent.right
-                        anchors.rightMargin: 70
                         anchors.verticalCenter: parent.verticalCenter
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
                         text: main.invite !== null ? "tessera pair '" + main.invite.link + "'" : ""
                         color: theme.windowText
                         font.pixelSize: 11
                         font.family: "monospace"
-                        elide: Text.ElideMiddle
+                        wrapMode: Text.WrapAnywhere
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
+                    }
+                }
+                RowLayout {
+                    visible: main.invite !== null
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Label {
+                        objectName: "inviteCountdown"
+                        Layout.fillWidth: true
+                        text: qsTr("Works once, %1:%2 left").arg(Math.floor(main.countdownSeconds / 60)).arg((main.countdownSeconds % 60 < 10 ? "0" : "") + (main.countdownSeconds % 60))
+                        color: main.countdownSeconds <= 0 ? theme.warning : theme.placeholderText
+                        font.pixelSize: 12
                     }
                     OverlayButton {
                         objectName: "copyPairingCommand"
-                        anchors.right: parent.right
-                        anchors.rightMargin: 4
-                        anchors.verticalCenter: parent.verticalCenter
                         fontSize: 11
-                        text: qsTr("Copy")
+                        text: qsTr("Copy command")
                         onClicked: main.api.copyValue("tessera pair '" + main.invite.link + "'", qsTr("Copied"), Date.now() / 1000 + 15, true)
                     }
-                }
-                Label {
-                    visible: main.invite !== null
-                    objectName: "inviteCountdown"
-                    text: qsTr("Expires in %1").arg(main.expiresText())
-                    color: theme.placeholderText
-                    font.pixelSize: 12
+                    OverlayButton { objectName: "cancelAddDevice"; text: qsTr("Cancel"); onClicked: main.closeAddDevice() }
                 }
                 RowLayout {
+                    visible: main.invite === null
                     spacing: 8
-                    OverlayButton { objectName: "cancelAddDevice"; text: qsTr("Cancel"); onClicked: main.closeAddDevice() }
+                    OverlayButton { objectName: "cancelAddDeviceIdle"; text: qsTr("Cancel"); onClicked: main.closeAddDevice() }
                 }
             }
         }
-    }
-
-    function expiresText() {
-        if (!invite || !invite.expires) {
-            return "0:00"
-        }
-        const left = Math.max(0, Math.floor((invite.expires - Date.now()) / 1000))
-        const minutes = Math.floor(left / 60)
-        const seconds = left % 60
-        return minutes + ":" + (seconds < 10 ? "0" : "") + seconds
     }
 
     component TrashView: Item {
@@ -1791,44 +2052,54 @@ Window {
                 Label { text: qsTr("Trash"); color: theme.windowText; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.fillWidth: true }
                 OverlayButton { objectName: "emptyTrashButton"; visible: main.trash.length > 0; variant: "danger"; text: qsTr("Empty trash"); onClicked: { main.emptyTrashOpen = true; emptyTrashDialog.open() } }
             }
-            ListView {
-                id: trashList
-                objectName: "trashList"
+            Rectangle {
                 visible: main.trash.length > 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                clip: true
-                spacing: 4
-                model: main.trash
-                delegate: Rectangle {
-                    required property var modelData
-                    objectName: "trashRow:" + modelData.title
-                    width: trashList.width
-                    height: 54
-                    radius: 7
-                    color: theme.base
-                    Column {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 2
-                        Label { text: modelData.title; color: theme.windowText; font.pixelSize: 13 }
-                        Label { text: qsTr("Deleted %1 · removed in %2 days").arg(main.timeAgo(modelData.trashed)).arg(main.trashDaysLeft(modelData.trashed)); color: theme.placeholderText; font.pixelSize: 11 }
-                    }
-                    Row {
-                        anchors.right: parent.right
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 6
-                        OverlayButton { objectName: "restoreTrash:" + modelData.title; fontSize: 11; text: qsTr("Restore"); onClicked: main.restoreTrash(modelData.path) }
-                        OverlayButton { objectName: "purgeTrash:" + modelData.title; fontSize: 11; variant: "danger"; text: qsTr("Delete forever"); onClicked: { main.purgePath = modelData.path; purgeDialog.open() } }
+                radius: 9
+                color: theme.base
+                border.width: 1
+                border.color: theme.mid
+                ListView {
+                    id: trashList
+                    objectName: "trashList"
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    clip: true
+                    spacing: 4
+                    model: main.trash
+                    delegate: Rectangle {
+                        required property var modelData
+                        objectName: "trashRow:" + modelData.title
+                        width: trashList.width - 8
+                        height: 54
+                        radius: 7
+                        color: theme.window
+                        border.width: 1
+                        border.color: theme.mid
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 8
+                            spacing: 8
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Label { Layout.fillWidth: true; text: modelData.title; color: theme.windowText; font.pixelSize: 13; elide: Text.ElideRight }
+                                Label { Layout.fillWidth: true; elide: Text.ElideRight; text: qsTr("Deleted %1 · removed in %2 days").arg(main.timeAgo(modelData.trashed)).arg(main.trashDaysLeft(modelData.trashed)); color: theme.placeholderText; font.pixelSize: 11 }
+                            }
+                            OverlayButton { objectName: "restoreTrash:" + modelData.title; fontSize: 11; text: qsTr("Restore"); onClicked: main.restoreTrash(modelData.path) }
+                            OverlayButton { objectName: "purgeTrash:" + modelData.title; fontSize: 11; variant: "danger"; text: qsTr("Delete forever"); onClicked: { main.purgePath = modelData.path; purgeDialog.open() } }
+                        }
                     }
                 }
             }
             Label {
                 visible: main.trash.length === 0
-                Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: 40
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
                 text: qsTr("The trash is empty")
                 color: theme.placeholderText
                 font.pixelSize: 13
@@ -1938,54 +2209,90 @@ Window {
         }
     }
 
+    component ToggleSwitch: Rectangle {
+        id: toggle
+        objectName: "toggle"
+        property bool checked: false
+        signal toggled()
+        function clicked() { toggle.toggled() }
+        width: 40
+        height: 22
+        radius: 11
+        color: checked ? theme.highlight : theme.mid
+        border.width: 1
+        border.color: activeFocus ? theme.windowText : (checked ? theme.highlight : theme.faint)
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: qsTr("On or off")
+        Accessible.checkable: true
+        Accessible.checked: checked
+        activeFocusOnTab: true
+        Keys.onSpacePressed: toggle.toggled()
+        Keys.onReturnPressed: toggle.toggled()
+        Keys.onEnterPressed: toggle.toggled()
+        Rectangle {
+            width: 16
+            height: 16
+            radius: 8
+            y: 3
+            x: toggle.checked ? toggle.width - width - 3 : 3
+            color: toggle.checked ? theme.highlightedText : theme.placeholderText
+            Behavior on x { NumberAnimation { duration: 90 } }
+        }
+        MouseArea {
+            anchors.fill: parent
+            onClicked: toggle.toggled()
+        }
+    }
+
+    component SettingsCard: Rectangle {
+        id: card
+        Layout.fillWidth: true
+        Layout.preferredHeight: implicitHeight
+        implicitHeight: cardColumn.implicitHeight + 24
+        radius: 8
+        color: theme.base
+        border.width: 1
+        border.color: theme.mid
+        default property alias content: cardColumn.data
+        ColumnLayout {
+            id: cardColumn
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 12
+            spacing: 8
+        }
+    }
+
     component SettingsView: Item {
         ScrollView {
             id: settingsScroll
             objectName: "settingsScroll"
             anchors.fill: parent
             clip: true
+            contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical.policy: ScrollBar.AlwaysOn
             ColumnLayout {
-                width: parent.width - 20
-                spacing: 14
+                width: settingsScroll.availableWidth
+                spacing: 12
 
                 Label { text: qsTr("General"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold }
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: generalColumn.implicitHeight + 20
-                    radius: 8
-                    color: theme.base
+                SettingsCard {
                     ColumnLayout {
-                        id: generalColumn
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.margins: 10
-                        spacing: 8
+                        Layout.fillWidth: true
+                        spacing: 6
                         Label { text: qsTr("Open Tessera with"); color: theme.placeholderText; font.pixelSize: 11 }
                         RowLayout {
-                            spacing: 6
+                            Layout.fillWidth: true
+                            spacing: 8
                             Label {
                                 objectName: "shortcutValue"
                                 Layout.fillWidth: true
                                 text: main.recordingShortcut ? (main.recordedShortcut.length > 0 ? main.recordedShortcut : qsTr("Press the keys, Enter to keep, Esc to cancel")) : (main.settings.shortcutManaged ? qsTr("Set by your system configuration") : (main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : qsTr("No shortcut")))
                                 color: main.recordingShortcut ? theme.highlight : (main.settings.shortcutManaged ? theme.warning : theme.windowText)
                                 font.pixelSize: 13
-                                focus: main.recordingShortcut
-                                Keys.onPressed: function(event) {
-                                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                        if (main.recordedShortcut.length > 0) {
-                                            main.api.setShortcut(main.recordedShortcut)
-                                        }
-                                        main.recordingShortcut = false
-                                        event.accepted = true
-                                    } else if (event.key === Qt.Key_Escape) {
-                                        main.recordingShortcut = false
-                                        event.accepted = true
-                                    } else {
-                                        main.recordShortcutKey(event)
-                                        event.accepted = true
-                                    }
-                                }
+                                elide: Text.ElideRight
                             }
                             OverlayButton {
                                 objectName: "shortcutChange"
@@ -2014,72 +2321,56 @@ Window {
                             focus: main.recordingShortcut
                             Layout.preferredWidth: 1
                             Layout.preferredHeight: 1
-                            Keys.onPressed: function(event) { settingsShortcutKeys(event) }
+                            Keys.onPressed: function(event) { main.settingsShortcutKeys(event) }
                         }
+                    }
+                }
+                SettingsCard {
+                    visible: !main.settings.shortcutManaged && main.settings.shortcutBackend === "manual" && main.settings.shortcut.length > 0
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("No global shortcut service here. Bind a key to this command in your desktop settings:"); color: theme.placeholderText; font.pixelSize: 11 }
                         RowLayout {
-                            visible: !main.settings.shortcutManaged && main.settings.shortcutBackend !== "portal" && main.settings.shortcut.length > 0
                             Layout.fillWidth: true
-                            spacing: 6
-                            Label { Layout.fillWidth: true; text: qsTr("No global shortcut service here. Bind a key to this command in your desktop settings:"); color: theme.placeholderText; font.pixelSize: 11; wrapMode: Text.WordWrap }
-                            Label { objectName: "shortcutCommand"; text: "tessera-desktop"; color: theme.windowText; font.pixelSize: 11; font.family: "monospace" }
+                            spacing: 8
+                            Label { objectName: "shortcutCommand"; Layout.fillWidth: true; text: "tessera-desktop"; color: theme.windowText; font.pixelSize: 12; font.family: "monospace"; elide: Text.ElideRight }
                             OverlayButton { objectName: "copyShortcutCommand"; fontSize: 11; text: qsTr("Copy"); onClicked: main.copy("tessera-desktop", qsTr("Command copied")) }
                         }
                     }
                 }
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: generalRow.implicitHeight + 20
-                    radius: 8
-                    color: theme.base
+                SettingsCard {
                     RowLayout {
-                        id: generalRow
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.margins: 10
-                        spacing: 8
-                        Label { Layout.fillWidth: true; text: main.settings.autostartManaged ? qsTr("Start at login: set by your system configuration") : qsTr("Start at login"); color: theme.windowText; font.pixelSize: 13 }
-                        OverlayButton { objectName: "autostartToggle"; enabled: !main.settings.autostartManaged; variant: main.settings.autostart ? "primary" : "normal"; text: main.settings.autostart ? qsTr("On") : qsTr("Off"); onClicked: main.api.setAutostart(!main.settings.autostart) }
+                        Layout.fillWidth: true
+                        spacing: 12
+                        Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.settings.autostartManaged ? qsTr("Start at login: set by your system configuration") : qsTr("Start at login"); color: theme.windowText; font.pixelSize: 13 }
+                        ToggleSwitch { objectName: "autostartToggle"; enabled: !main.settings.autostartManaged; checked: main.settings.autostart; onToggled: main.api.setAutostart(!main.settings.autostart) }
                     }
                 }
-                Rectangle {
+                SettingsCard {
                     visible: main.api && main.api.trayAvailable()
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: trayRow.implicitHeight + 20
-                    radius: 8
-                    color: theme.base
                     RowLayout {
-                        id: trayRow
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.margins: 10
-                        spacing: 8
+                        Layout.fillWidth: true
+                        spacing: 12
                         Label { Layout.fillWidth: true; text: qsTr("Show icon in the tray"); color: theme.windowText; font.pixelSize: 13 }
-                        OverlayButton { objectName: "trayIconToggle"; variant: main.settings.trayIcon ? "primary" : "normal"; text: main.settings.trayIcon ? qsTr("On") : qsTr("Off"); onClicked: main.api.setTrayIcon(!main.settings.trayIcon) }
+                        ToggleSwitch { objectName: "trayIconToggle"; checked: main.settings.trayIcon; onToggled: main.api.setTrayIcon(!main.settings.trayIcon) }
                     }
                 }
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: languageColumn.implicitHeight + 20
-                    radius: 8
-                    color: theme.base
+                SettingsCard {
                     ColumnLayout {
-                        id: languageColumn
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.margins: 10
+                        Layout.fillWidth: true
                         spacing: 6
                         Label { text: qsTr("Language"); color: theme.placeholderText; font.pixelSize: 11 }
-                        RowLayout {
-                            spacing: 4
+                        Flow {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: implicitHeight
+                            spacing: 6
                             Repeater {
                                 model: main.languages
                                 delegate: OverlayButton {
                                     required property var modelData
                                     objectName: "language:" + modelData[0]
-                                    fontSize: 10
+                                    fontSize: 11
                                     variant: main.settings.language === modelData[0] ? "primary" : "normal"
                                     text: modelData[1]
                                     onClicked: main.api.setLanguage(modelData[0])
@@ -2088,24 +2379,22 @@ Window {
                         }
                     }
                 }
-                OverlayButton { objectName: "settingsQuit"; variant: "danger"; text: qsTr("Quit Tessera"); onClicked: main.api.quitApp() }
-
-                Label { text: qsTr("Security"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold }
-                Rectangle {
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: securityColumn.implicitHeight + 20
-                    radius: 8
-                    color: theme.base
+                    OverlayButton { objectName: "settingsQuit"; variant: "danger"; text: qsTr("Quit Tessera"); onClicked: main.api.quitApp() }
+                    Item { Layout.fillWidth: true }
+                }
+
+                Label { text: qsTr("Security"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+                SettingsCard {
                     ColumnLayout {
-                        id: securityColumn
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.margins: 10
-                        spacing: 8
+                        Layout.fillWidth: true
+                        spacing: 6
                         Label { text: qsTr("Lock after"); color: theme.placeholderText; font.pixelSize: 11 }
-                        RowLayout {
-                            spacing: 4
+                        Flow {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: implicitHeight
+                            spacing: 6
                             Repeater {
                                 model: main.lockChoices
                                 delegate: OverlayButton {
@@ -2118,14 +2407,19 @@ Window {
                                 }
                             }
                         }
+                        Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; Layout.bottomMargin: 4; height: 1; color: theme.mid }
                         RowLayout {
-                            spacing: 8
-                            Label { Layout.fillWidth: true; text: qsTr("Lock when the screen locks or the computer sleeps"); color: theme.windowText; font.pixelSize: 13 }
-                            OverlayButton { objectName: "lockOnScreenLockToggle"; variant: main.settings.lockOnScreenLock ? "primary" : "normal"; text: main.settings.lockOnScreenLock ? qsTr("On") : qsTr("Off"); onClicked: main.api.setLockOnScreenLock(!main.settings.lockOnScreenLock) }
+                            Layout.fillWidth: true
+                            spacing: 12
+                            Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Lock when the screen locks or the computer sleeps"); color: theme.windowText; font.pixelSize: 13 }
+                            ToggleSwitch { objectName: "lockOnScreenLockToggle"; checked: main.settings.lockOnScreenLock; onToggled: main.api.setLockOnScreenLock(!main.settings.lockOnScreenLock) }
                         }
+                        Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; Layout.bottomMargin: 4; height: 1; color: theme.mid }
                         Label { text: qsTr("Clear copied passwords after"); color: theme.placeholderText; font.pixelSize: 11 }
-                        RowLayout {
-                            spacing: 4
+                        Flow {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: implicitHeight
+                            spacing: 6
                             Repeater {
                                 model: main.clipboardChoices
                                 delegate: OverlayButton {
@@ -2139,25 +2433,20 @@ Window {
                             }
                         }
                         RowLayout {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 4
                             spacing: 8
                             OverlayButton { objectName: "changePasswordButton"; text: qsTr("Change master password"); onClicked: { main.changePasswordOpen = true; changePasswordDialog.open() } }
                             OverlayButton { objectName: "lockNowButton"; text: qsTr("Lock now"); onClicked: main.api.lock() }
+                            Item { Layout.fillWidth: true }
                         }
                     }
                 }
 
-                Label { text: qsTr("Sync and devices"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold }
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: syncColumn.implicitHeight + 20
-                    radius: 8
-                    color: theme.base
+                Label { text: qsTr("Sync and devices"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+                SettingsCard {
                     ColumnLayout {
-                        id: syncColumn
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.margins: 10
+                        Layout.fillWidth: true
                         spacing: 8
                         Label {
                             objectName: "syncStatusLine"
@@ -2168,35 +2457,33 @@ Window {
                             font.pixelSize: 12
                         }
                         RowLayout {
+                            Layout.fillWidth: true
                             spacing: 8
                             OverlayButton { objectName: "settingsSyncNow"; enabled: !main.status.syncing; text: main.status.syncing ? qsTr("Syncing…") : qsTr("Sync now"); onClicked: main.api.syncNow() }
                             OverlayButton { objectName: "settingsDevicesLink"; variant: "quiet"; text: qsTr("Open Devices"); onClicked: main.selectSection("devices") }
+                            Item { Layout.fillWidth: true }
                         }
+                        Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; Layout.bottomMargin: 4; height: 1; color: theme.mid }
                         RowLayout {
-                            spacing: 8
-                            Label { Layout.fillWidth: true; text: main.listen.managed ? qsTr("Let other devices connect to this computer: set by your system configuration") : qsTr("Let other devices connect to this computer"); color: theme.windowText; font.pixelSize: 13; wrapMode: Text.Wrap }
-                            OverlayButton { objectName: "listenToggle"; enabled: !main.listen.managed; variant: main.listen.enabled ? "primary" : "normal"; text: main.listen.enabled ? qsTr("On") : qsTr("Off"); onClicked: main.api.setListen(!main.listen.enabled) }
+                            Layout.fillWidth: true
+                            spacing: 12
+                            Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.listen.managed ? qsTr("Let other devices connect to this computer: set by your system configuration") : qsTr("Let other devices connect to this computer"); color: theme.windowText; font.pixelSize: 13 }
+                            ToggleSwitch { objectName: "listenToggle"; enabled: !main.listen.managed; checked: main.listen.enabled; onToggled: main.api.setListen(!main.listen.enabled) }
                         }
-                        Label { visible: main.listen.enabled && main.listen.address.length > 0; text: qsTr("Reachable at %1").arg(main.listen.address); color: theme.placeholderText; font.pixelSize: 11 }
+                        Label { visible: main.listen.enabled && main.listen.address.length > 0; Layout.fillWidth: true; text: qsTr("Reachable at %1").arg(main.listen.address); color: theme.placeholderText; font.pixelSize: 11 }
                     }
                 }
 
-                Label { text: qsTr("Passwords"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold }
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: passwordsColumn.implicitHeight + 20
-                    radius: 8
-                    color: theme.base
+                Label { text: qsTr("Passwords"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+                SettingsCard {
                     ColumnLayout {
-                        id: passwordsColumn
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.margins: 10
-                        spacing: 8
+                        Layout.fillWidth: true
+                        spacing: 6
                         Label { text: qsTr("Generator style"); color: theme.placeholderText; font.pixelSize: 11 }
-                        RowLayout {
-                            spacing: 4
+                        Flow {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: implicitHeight
+                            spacing: 6
                             Repeater {
                                 model: main.generatorStyles
                                 delegate: OverlayButton {
@@ -2209,9 +2496,11 @@ Window {
                                 }
                             }
                         }
-                        RowLayout {
-                            spacing: 8
-                            Label { text: qsTr("Length"); color: theme.placeholderText; font.pixelSize: 11 }
+                        Label { text: qsTr("Length"); color: theme.placeholderText; font.pixelSize: 11; Layout.topMargin: 4 }
+                        Flow {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: implicitHeight
+                            spacing: 6
                             Repeater {
                                 model: main.generatorLengthOptions()
                                 delegate: OverlayButton {
@@ -2223,29 +2512,32 @@ Window {
                                 }
                             }
                         }
+                        Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; Layout.bottomMargin: 4; height: 1; color: theme.mid }
                         RowLayout {
-                            spacing: 8
+                            Layout.fillWidth: true
+                            spacing: 12
                             Label { Layout.fillWidth: true; text: qsTr("Website icons"); color: theme.windowText; font.pixelSize: 13 }
-                            OverlayButton { objectName: "websiteIconsToggle"; variant: main.settings.websiteIcons ? "primary" : "normal"; text: main.settings.websiteIcons ? qsTr("On") : qsTr("Off"); onClicked: main.api.setWebsiteIcons(!main.settings.websiteIcons) }
+                            ToggleSwitch { objectName: "websiteIconsToggle"; checked: main.settings.websiteIcons; onToggled: main.api.setWebsiteIcons(!main.settings.websiteIcons) }
                         }
                     }
                 }
 
-                Label { text: qsTr("Backup"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold }
-                RowLayout {
-                    spacing: 8
-                    OverlayButton { objectName: "backupOpen"; text: qsTr("Export or import a backup…"); onClicked: main.selectSection("importExport") }
+                Label { text: qsTr("Backup"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+                SettingsCard {
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Export an encrypted backup, or import a backup from Tessera or another password manager."); color: theme.placeholderText; font.pixelSize: 12 }
+                        OverlayButton { objectName: "backupOpen"; text: qsTr("Open Backup"); onClicked: main.selectSection("importExport") }
+                    }
                 }
-                Item { Layout.preferredHeight: 12 }
+                Item { Layout.preferredHeight: 8 }
             }
         }
     }
 
     function generatorLengthOptions() {
-        const info = generatorLengths[settings.generatorStyle]
-        if (!info) {
-            return []
-        }
+        const info = generatorLengths[settings.generatorStyle] || { "from": 8, "to": 32, "initial": 20 }
         const options = []
         const from = info.from
         const to = Math.min(info.to, from + 12)
@@ -2443,6 +2735,63 @@ Window {
         standardButtons: Dialog.Ok | Dialog.Cancel
         onAccepted: main.api.changePassword(changeCurrent.text, changeNew.text, changeRepeat.text)
         onClosed: { main.changePasswordOpen = false; changeCurrent.text = ""; changeNew.text = ""; changeRepeat.text = "" }
+    }
+
+
+    Dialog {
+        id: recoverDialog
+        visible: main.recoverOpen
+        title: qsTr("Recover changes")
+        modal: true
+        x: Math.round((main.width - width) / 2)
+        y: Math.round((main.height - height) / 2)
+        width: 420
+        contentItem: ColumnLayout {
+            spacing: 10
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password. Enter it once to bring them back.")
+                color: theme.windowText
+                font.pixelSize: 12
+            }
+            LabeledField { id: recoverPassword; objectName: "recoverPassword"; label: qsTr("The other master password"); secret: true }
+            Label { visible: main.recoverError.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.recoverError; color: theme.danger; font.pixelSize: 12 }
+            RowLayout {
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                OverlayButton { objectName: "recoverLater"; text: qsTr("Later"); onClicked: { main.recoverOpen = false; recoverPassword.text = "" } }
+                OverlayButton { objectName: "recoverSubmit"; variant: "primary"; enabled: recoverPassword.text.length > 0; text: qsTr("Recover"); onClicked: main.submitRecovery() }
+            }
+        }
+        onClosed: { main.recoverOpen = false; recoverPassword.text = ""; main.recoverError = "" }
+    }
+
+    Dialog {
+        id: duplicateDialog
+        visible: main.duplicateOpen
+        title: qsTr("This entry already exists")
+        modal: true
+        x: Math.round((main.width - width) / 2)
+        y: Math.round((main.height - height) / 2)
+        width: 380
+        contentItem: ColumnLayout {
+            spacing: 10
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: main.duplicateMessage.length > 0 ? main.duplicateMessage : qsTr("An entry with these values already exists in the vault.")
+                color: theme.windowText
+                font.pixelSize: 12
+            }
+            RowLayout {
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                OverlayButton { objectName: "duplicateKeepEditing"; text: qsTr("Keep editing"); onClicked: { main.duplicateOpen = false } }
+                OverlayButton { objectName: "duplicateOpenSaved"; variant: "primary"; text: qsTr("Open saved"); onClicked: main.openDuplicateSaved() }
+            }
+        }
+        onClosed: main.duplicateOpen = false
     }
 
     function loadBackupFile(url) {

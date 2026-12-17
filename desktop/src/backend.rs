@@ -81,7 +81,7 @@ pub mod qobject {
         fn details_totp_ready(self: Pin<&mut Backend>, path: QString, totp: QString, valid_until: f64);
         #[qsignal]
         #[cxx_name = "editorValuesReady"]
-        fn editor_values_ready(self: Pin<&mut Backend>, path: QString, values: QString, snapshot: QString);
+        fn editor_values_ready(self: Pin<&mut Backend>, path: QString, values: QString, protected_list: QString, snapshot: QString);
         #[qsignal]
         #[cxx_name = "editorTotpReady"]
         fn editor_totp_ready(self: Pin<&mut Backend>, uri: QString);
@@ -91,6 +91,9 @@ pub mod qobject {
         #[qsignal]
         #[cxx_name = "mutationDone"]
         fn mutation_done(self: Pin<&mut Backend>, message: QString);
+        #[qsignal]
+        #[cxx_name = "duplicateEntry"]
+        fn duplicate_entry(self: Pin<&mut Backend>, path: QString, message: QString);
         #[qsignal]
         #[cxx_name = "passwordGenerated"]
         fn password_generated(self: Pin<&mut Backend>, password: QString);
@@ -386,6 +389,8 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "changePassword"]
         fn change_password(self: Pin<&mut Backend>, current: &QString, fresh: &QString, confirm: &QString);
+        #[cxx_name = "recover"]
+        fn recover(self: Pin<&mut Backend>, password: &QString);
     }
 
     impl cxx_qt::Threading for Backend {}
@@ -410,7 +415,7 @@ pub struct BackendRust {
     desktop: Option<Desktop>,
     events: Arc<dyn Fn(Event) + Send + Sync>,
     phrases: crate::tray::Table,
-    shortcut: Option<crate::platform::shortcut::Portal>,
+    shortcut: Option<crate::platform::shortcut::Binding>,
 }
 
 struct SystemClock {
@@ -618,8 +623,8 @@ impl Backend {
             Update::ShowUnlock => self.unlock_shown(),
             Update::ClearSecrets => self.secrets_cleared(),
             Update::Entries { entries, groups } => self.entries_ready(json(&Value::from(entries)), json(&Value::from(groups))),
-            Update::Error(message) => self.error_shown(text(&message)),
-            Update::Status(message) => self.status_shown(text(&message)),
+            Update::Error(message) => self.error_shown(text(&crate::native::tr(&message))),
+            Update::Status(message) => self.status_shown(text(&crate::native::tr(&message))),
             Update::SmsCodes(codes) => self.sms_codes_ready(json(&Value::from(codes))),
             Update::Generated(items) => self.generated_ready(json(&Value::from(items))),
             Update::FreshPassword(password) => self.fresh_password_ready(text(password.as_str())),
@@ -630,19 +635,21 @@ impl Backend {
             Update::DetailsTotp { path, totp, valid_until } => self.details_totp_ready(text(&path), text(totp.as_str()), valid_until),
             Update::EditorValues { path, editable } => {
                 let values = serde_json::to_value(&editable.values).unwrap_or_default();
-                self.editor_values_ready(text(&path), json(&values), text(&editable.snapshot));
+                let guarded = serde_json::to_value(&editable.protected).unwrap_or_default();
+                self.editor_values_ready(text(&path), json(&values), json(&guarded), text(&editable.snapshot));
             }
             Update::EditorTotp(uri) => self.editor_totp_ready(text(&uri)),
             Update::EntrySaved(path) => self.entry_saved(text(&path)),
-            Update::MutationFinished(message) => self.mutation_done(text(&message)),
+            Update::Duplicate { path, message } => self.duplicate_entry(text(&path), text(&message)),
+            Update::MutationFinished(message) => self.mutation_done(text(&crate::native::tr(&message))),
             Update::PasswordGenerated(password) => self.password_generated(text(password.as_str())),
             Update::WebsiteIcon { site, url, quality } => self.website_icon_ready(text(&site), text(&url), quality.try_into().unwrap_or(i32::MAX)),
             Update::Loading(loading) => self.loading_assigned(loading),
-            Update::StatusText(status) => self.status_assigned(text(&status)),
+            Update::StatusText(status) => self.status_assigned(text(&crate::native::tr(&status))),
             Update::StatusError(error) => self.status_error_assigned(error),
             Update::UnlockVisible(visible) => self.unlock_visible_assigned(visible),
             Update::ImportPreview(preview) => {
-                let value = serde_json::to_value(&preview).unwrap_or_default();
+                let value = serde_json::to_value(preview).unwrap_or_default();
                 self.import_preview_ready(json(&value));
             }
             Update::ImportDone(report) => {
@@ -654,20 +661,21 @@ impl Backend {
                 self.activity_ready(json(&value));
             }
             Update::UndoPreview(preview) => {
-                let value = serde_json::to_value(&preview).unwrap_or_default();
+                let value = serde_json::to_value(preview).unwrap_or_default();
                 self.undo_preview_ready(json(&value));
             }
             Update::ExportLost(lost) => {
                 let value = serde_json::to_value(&lost).unwrap_or_default();
                 self.export_lost(json(&value));
             }
-            Update::ExportDone(message) => self.export_done(text(&message)),
+            Update::ExportDone(message) => self.export_done(text(&crate::native::tr(&message))),
             Update::MainShow(section) => {
                 self.as_mut().set_main_section(text(&section));
                 self.as_mut().set_main_visible(true);
             }
             Update::MainHide => self.as_mut().set_main_visible(false),
             Update::SettingsChanged => {
+                crate::native::apply_language(&self.rust().controller.settings.language);
                 self.as_mut().settings_changed();
                 self.as_mut().refresh_tray();
             }
@@ -684,12 +692,9 @@ impl Backend {
         let Some(shortcut) = shortcut else {
             return;
         };
-        if crate::platform::shortcut::selected() != crate::platform::shortcut::Backend::Portal {
-            return;
-        }
         let events = self.as_ref().rust().events.clone();
-        match crate::platform::shortcut::Portal::bind(&shortcut, move || events(Event::Show)) {
-            Ok(portal) => self.as_mut().rust_mut().shortcut = Some(portal),
+        match crate::platform::shortcut::Binding::bind(&shortcut, move || events(Event::Show)) {
+            Ok(binding) => self.as_mut().rust_mut().shortcut = Some(binding),
             Err(error) => eprintln!("Cannot bind the global shortcut: {error}"),
         }
     }
@@ -917,6 +922,7 @@ impl qobject::Backend {
             "shortcutManaged": settings.shortcut_managed,
             "shortcutBackend": match crate::platform::shortcut::selected() {
                 crate::platform::shortcut::Backend::Portal => "portal",
+                crate::platform::shortcut::Backend::X11 => "x11",
                 crate::platform::shortcut::Backend::Manual => "manual",
             },
             "autostart": settings.autostart,
@@ -1169,6 +1175,11 @@ impl qobject::Backend {
         let rows = crate::qr::matrix(&text.to_string());
         let encoded: Vec<String> = rows.iter().map(|row| row.iter().map(|cell| if *cell { '1' } else { '0' }).collect()).collect();
         QString::from(&encoded.join("\n"))
+    }
+
+    pub fn recover(self: Pin<&mut Self>, password: &QString) {
+        let password = Zeroizing::new(password.to_string());
+        self.drive(move |controller| controller.recover(password));
     }
 
     pub fn change_password(self: Pin<&mut Self>, current: &QString, fresh: &QString, confirm: &QString) {

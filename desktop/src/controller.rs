@@ -50,6 +50,7 @@ pub enum Update {
     EditorValues { path: String, editable: Editable },
     EditorTotp(String),
     EntrySaved(String),
+    Duplicate { path: String, message: String },
     MutationFinished(String),
     PasswordGenerated(Zeroizing<String>),
     WebsiteIcon { site: String, url: String, quality: u32 },
@@ -437,7 +438,7 @@ impl Controller {
         let normalized = match totp::normalize(value, "Imported TOTP", settings.period.into(), settings.digits.into(), &settings.algorithm) {
             Ok(normalized) => normalized,
             Err(failure) => {
-                self.ui(Update::Error(format!("Cannot import TOTP from QR: {failure}")));
+                self.ui(Update::Error(crate::native::trn("Cannot import TOTP from QR: %1", &[&failure.to_string()])));
                 return;
             }
         };
@@ -694,10 +695,8 @@ impl Controller {
                 match done {
                     Ok((undone, activity)) => {
                         controller.ui(Update::Activity(activity));
-                        controller.ui(Update::Status(format!(
-                            "Moved {} to the trash; they can be restored for 30 days",
-                            if undone.trashed == 1 { "1 entry".to_owned() } else { format!("{} entries", undone.trashed) }
-                        )));
+                        let moved = if undone.trashed == 1 { crate::native::tr("1 entry") } else { crate::native::trn("%1 entries", &[&undone.trashed.to_string()]) };
+                        controller.ui(Update::Status(crate::native::trn("Moved %1 to the trash; they can be restored for 30 days", &[&moved])));
                         controller.load_entries(true);
                     }
                     Err(failure) => controller.import_failed(failure),
@@ -767,7 +766,7 @@ impl Controller {
                 match done {
                     Ok(_) => {
                         controller.ui(Update::StatusText(String::new()));
-                        controller.ui(Update::ExportDone(format!("Exported to {target}")));
+                        controller.ui(Update::ExportDone(crate::native::trn("Exported to %1", &[&target])));
                     }
                     Err(failure) => controller.import_failed(failure),
                 }
@@ -843,6 +842,11 @@ impl Controller {
                     Err(failure) if failure.locked() => {
                         controller.reading_value = false;
                         controller.unlock_required();
+                    }
+                    Err(Failure::Duplicate { path, message }) => {
+                        controller.reading_value = false;
+                        controller.ui(Update::Duplicate { path, message: crate::native::tr(&message) });
+                        controller.load_entries(false);
                     }
                     Err(failure) => controller.mutation_failed(token, failure.message()),
                 }
@@ -1019,7 +1023,7 @@ impl Controller {
                             status.sync_error = None;
                         }
                         controller.ui(Update::StatusChanged);
-                        let message = format!("Synced: {} received, {} sent", report.received, report.sent);
+                        let message = crate::native::trn("Synced: %1 received, %2 sent", &[&report.received.to_string(), &report.sent.to_string()]);
                         controller.ui(Update::Status(message.clone()));
                         controller.effects.push(Effect::Notify(message));
                         controller.refresh_status();
@@ -1475,6 +1479,44 @@ impl Controller {
         self.mutate(move |client| client.change_password(&current, &new), "Master password changed");
     }
 
+    pub fn recover(&mut self, password: Zeroizing<String>) {
+        if password.is_empty() {
+            self.failed("Enter the other master password");
+            return;
+        }
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText(crate::native::tr("Recovering the changes…")));
+        let client = self.client.clone();
+        self.work(
+            move || client.recover(&password),
+            move |controller, done| {
+                if token != controller.session_generation {
+                    return;
+                }
+                match done {
+                    Ok(count) if controller.client.unlocked() => {
+                        let template = if count == 1 { "Recovered %1 entry" } else { "Recovered %1 entries" };
+                        let message = crate::native::trn(template, &[&count.to_string()]);
+                        controller.mutation_finished(token, &message);
+                        controller.refresh_status();
+                    }
+                    Ok(_) => {}
+                    Err(failure) if failure.locked() => {
+                        controller.reading_value = false;
+                        controller.unlock_required();
+                    }
+                    Err(failure) => controller.mutation_failed(token, failure.message()),
+                }
+            },
+        );
+    }
+
     pub fn move_group(&mut self, name: String, index: i32) {
         let index = usize::try_from(index).unwrap_or_default();
         self.mutate(move |client| client.move_group(&name, index), "Group moved");
@@ -1707,9 +1749,13 @@ impl Controller {
         let current = self.current_target.lock().unwrap_or_else(PoisonError::into_inner).clone();
         if self.follows_windows && (expected.is_empty() || expected != current) {
             self.typing_active = false;
-            let message = if expected.is_empty() { "Target window is unknown." } else { "Window changed." };
-            eprintln!("Auto-Type stopped: {message} expected={expected:?} current={current:?}");
-            self.ui(Update::Status(format!("{message} Auto-Type stopped; nothing was copied.")));
+            let message = if expected.is_empty() {
+                crate::native::tr("Target window is unknown. Auto-Type stopped; nothing was copied.")
+            } else {
+                crate::native::tr("Window changed. Auto-Type stopped; nothing was copied.")
+            };
+            eprintln!("Auto-Type stopped: {} expected={expected:?} current={current:?}", if expected.is_empty() { "Target window is unknown." } else { "Window changed." });
+            self.ui(Update::Status(message));
             return;
         }
         self.effects.push(Effect::Type { text: value, expected, valid_until });
@@ -1821,7 +1867,7 @@ impl Controller {
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
-        self.ui(Update::StatusText(format!("{message}…")));
+        self.ui(Update::StatusText(crate::native::trn("%1…", &[message])));
         let client = self.client.clone();
         self.work(
             move || operation(&client),
@@ -2024,6 +2070,7 @@ mod tests {
                     Update::Entries { entries, .. } => format!("entries {}", entries.len()),
                     Update::Error(message) => format!("error {message}"),
                     Update::Status(message) => format!("status {message}"),
+                    Update::Duplicate { path, .. } => format!("duplicate {path}"),
                     Update::SmsCodes(_) => "sms".to_owned(),
                     Update::Generated(_) => "generated".to_owned(),
                     Update::FreshPassword(_) => "fresh".to_owned(),

@@ -1,0 +1,2938 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="es" sourcelanguage="en">
+<context>
+    <name>Activity</name>
+    <message>
+        <source>Exported</source>
+        <translation>Exportado</translation>
+    </message>
+    <message>
+        <source>Imported</source>
+        <translation>Importado</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Actividad</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Atrás</translation>
+    </message>
+    <message>
+        <source>No imports or exports yet</source>
+        <translation>Aún no hay importaciones ni exportaciones</translation>
+    </message>
+    <message>
+        <source>Undone</source>
+        <translation>Deshecho</translation>
+    </message>
+    <message>
+        <source>unknown device</source>
+        <translation>dispositivo desconocido</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Deshacer</translation>
+    </message>
+    <message>
+        <source>This import is already undone</source>
+        <translation>Esta importación ya se ha deshecho.</translation>
+    </message>
+    <message>
+        <source>1 entry will move to the trash</source>
+        <translation>1 entrada se moverá a la papelera</translation>
+    </message>
+    <message>
+        <source>%1 entries will move to the trash</source>
+        <translation>Las entradas de %1 se moverán a la papelera</translation>
+    </message>
+    <message>
+        <source>%1 of them were edited after the import</source>
+        <translation>%1 de ellos fueron editados después de la importación.</translation>
+    </message>
+    <message>
+        <source>. They can be restored for 30 days.</source>
+        <translation>. Se pueden restaurar durante 30 días.</translation>
+    </message>
+    <message>
+        <source>Nothing from this import is left to undo</source>
+        <translation>No queda nada que deshacer de esta importación</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Move to trash</source>
+        <translation>Mover a la papelera</translation>
+    </message>
+</context>
+<context>
+    <name>BankCard</name>
+    <message>
+        <source>Hide</source>
+        <translation>Ocultar</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostrar</translation>
+    </message>
+    <message>
+        <source>Card holder</source>
+        <translation>Titular</translation>
+    </message>
+    <message>
+        <source>Expires</source>
+        <translation>Vence</translation>
+    </message>
+    <message>
+        <source>CVV</source>
+        <translation>CVV</translation>
+    </message>
+    <message>
+        <source>PIN</source>
+        <translation>PIN</translation>
+    </message>
+</context>
+<context>
+    <name>ChipStrip</name>
+    <message>
+        <source>Groups</source>
+        <translation>Grupos</translation>
+    </message>
+</context>
+<context>
+    <name>EntryDetails</name>
+    <message>
+        <source>Login</source>
+        <translation>Inicio de sesión</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>Nota</translation>
+    </message>
+    <message>
+        <source>Card</source>
+        <translation>Tarjeta</translation>
+    </message>
+    <message>
+        <source>SSH key</source>
+        <translation>Clave SSH</translation>
+    </message>
+    <message>
+        <source>%1 copied for 15 seconds.</source>
+        <translation>%1 copió durante 15 segundos.</translation>
+    </message>
+    <message>
+        <source>Code copied for 15 seconds.</source>
+        <translation>Código copiado durante 15 segundos.</translation>
+    </message>
+    <message>
+        <source>Untitled</source>
+        <translation>Sin título</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>General</translation>
+    </message>
+    <message>
+        <source>Title copied for 15 seconds.</source>
+        <translation>Título copiado durante 15 segundos.</translation>
+    </message>
+    <message>
+        <source>Copy title</source>
+        <translation>Copiar título</translation>
+    </message>
+    <message>
+        <source>Fields</source>
+        <translation>Campos</translation>
+    </message>
+    <message>
+        <source>Front side</source>
+        <translation>Anverso</translation>
+    </message>
+    <message>
+        <source>Back side</source>
+        <translation>Reverso</translation>
+    </message>
+    <message>
+        <source>Copy CVV</source>
+        <translation>Copiar CVV</translation>
+    </message>
+    <message>
+        <source>Copy PIN</source>
+        <translation>Copiar PIN</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Cargando…</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Ocultar</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostrar</translation>
+    </message>
+    <message>
+        <source>Open </source>
+        <translation>Abrir</translation>
+    </message>
+    <message>
+        <source>Less</source>
+        <translation>menos</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>Más</translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation>Copiar %1</translation>
+    </message>
+    <message>
+        <source>Export to a file…</source>
+        <translation>Exportar a un archivo…</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>Archivos</translation>
+    </message>
+    <message>
+        <source>One-time code</source>
+        <translation>Código de un solo uso</translation>
+    </message>
+    <message>
+        <source>Copy code</source>
+        <translation>Copiar código</translation>
+    </message>
+    <message>
+        <source>The file holds the passkey itself. Anyone who gets it can sign in as you, so import it into the other password manager right away and then delete the file.</source>
+        <translation>El archivo contiene la propia llave. Quien lo obtenga podrá iniciar sesión como tú, así que impórtalo enseguida en el otro gestor de contraseñas y luego borra el archivo.</translation>
+    </message>
+    <message>
+        <source>Master password</source>
+        <translation>Contraseña maestra</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Exportar</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Atrás</translation>
+    </message>
+    <message>
+        <source>Open URL</source>
+        <translation>Abrir URL</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Editar</translation>
+    </message>
+    <message>
+        <source>Move to trash</source>
+        <translation>Mover a la papelera</translation>
+    </message>
+</context>
+<context>
+    <name>EntryForm</name>
+    <message>
+        <source>Login</source>
+        <translation>Inicio de sesión</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>Nota</translation>
+    </message>
+    <message>
+        <source>Card</source>
+        <translation>Tarjeta</translation>
+    </message>
+    <message>
+        <source>SSH key</source>
+        <translation>Clave SSH</translation>
+    </message>
+    <message>
+        <source>Title is required</source>
+        <translation>Se requiere título</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Ocultar</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostrar</translation>
+    </message>
+    <message>
+        <source>New entry</source>
+        <translation>Nuevo elemento</translation>
+    </message>
+    <message>
+        <source>Edit </source>
+        <translation>Editar</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Título</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation>Grupo</translation>
+    </message>
+    <message>
+        <source>+ New group</source>
+        <translation>+ Nuevo grupo</translation>
+    </message>
+    <message>
+        <source>New group name</source>
+        <translation>Nuevo nombre de grupo</translation>
+    </message>
+    <message>
+        <source>Group names cannot contain /</source>
+        <translation>El nombre del grupo no puede contener /</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Añadir</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>Usuario</translation>
+    </message>
+    <message>
+        <source>name or email</source>
+        <translation>nombre o correo electrónico</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Contraseña</translation>
+    </message>
+    <message>
+        <source>optional</source>
+        <translation>Opcionales</translation>
+    </message>
+    <message>
+        <source>Generate</source>
+        <translation>Generar</translation>
+    </message>
+    <message>
+        <source>Card holder</source>
+        <translation>Titular</translation>
+    </message>
+    <message>
+        <source>as printed on the card</source>
+        <translation>como está impreso en la tarjeta</translation>
+    </message>
+    <message>
+        <source>Number</source>
+        <translation>Número</translation>
+    </message>
+    <message>
+        <source>Expiry</source>
+        <translation>Caducidad</translation>
+    </message>
+    <message>
+        <source>MM/YY</source>
+        <translation>MM/AA</translation>
+    </message>
+    <message>
+        <source>CVV</source>
+        <translation>CVV</translation>
+    </message>
+    <message>
+        <source>PIN</source>
+        <translation>PIN</translation>
+    </message>
+    <message>
+        <source>Passkey</source>
+        <translation>Llave de acceso</translation>
+    </message>
+    <message>
+        <source>Keep</source>
+        <translation>Conservar</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Quitar</translation>
+    </message>
+    <message>
+        <source>Removed when you save. The site still lists this passkey until you remove it there too.</source>
+        <translation>Se quitará al guardar. El sitio seguirá mostrando esta llave de acceso hasta que la quites allí también.</translation>
+    </message>
+    <message>
+        <source>Websites</source>
+        <translation>Sitios web</translation>
+    </message>
+    <message>
+        <source>website</source>
+        <translation>Sitio web</translation>
+    </message>
+    <message>
+        <source>Add website</source>
+        <translation>Agregar sitio web</translation>
+    </message>
+    <message>
+        <source>Public key</source>
+        <translation>Clave pública</translation>
+    </message>
+    <message>
+        <source>ssh-ed25519 AAAA…</source>
+        <translation>ssh-ed25519 AAAAA...</translation>
+    </message>
+    <message>
+        <source>Private key</source>
+        <translation>Clave privada</translation>
+    </message>
+    <message>
+        <source>-----BEGIN OPENSSH PRIVATE KEY-----</source>
+        <translation>-----COMENZAR ABRIR LA CLAVE PRIVADA-----</translation>
+    </message>
+    <message>
+        <source>Hidden · </source>
+        <translation>Oculto · </translation>
+    </message>
+    <message>
+        <source> lines</source>
+        <translation> lineas</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>No establecido</translation>
+    </message>
+    <message>
+        <source>Paste or type</source>
+        <translation>Pegar o escribir</translation>
+    </message>
+    <message>
+        <source>Passphrase</source>
+        <translation>Frase de contraseña</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>Notas</translation>
+    </message>
+    <message>
+        <source>Write anything</source>
+        <translation>escribe cualquier cosa</translation>
+    </message>
+    <message>
+        <source>+  Add a one-time code</source>
+        <translation>+ Agregar un código de un solo uso</translation>
+    </message>
+    <message>
+        <source>One-time code</source>
+        <translation>Código de un solo uso</translation>
+    </message>
+    <message>
+        <source>secret or otpauth:// link</source>
+        <translation>enlace secreto u otpauth://</translation>
+    </message>
+    <message>
+        <source>Read a QR code from the screen</source>
+        <translation>Leer un código QR desde la pantalla</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Ajustes</translation>
+    </message>
+    <message>
+        <source> digits · </source>
+        <translation> dígitos · </translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Listo</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Cambiar</translation>
+    </message>
+    <message>
+        <source>Custom fields</source>
+        <translation>Campos personalizados</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nombre</translation>
+    </message>
+    <message>
+        <source>Value</source>
+        <translation>Valor</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>Oculto</translation>
+    </message>
+    <message>
+        <source>Visible</source>
+        <translation>Visibles</translation>
+    </message>
+    <message>
+        <source>Field name</source>
+        <translation>Nombre del campo</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>Descartar</translation>
+    </message>
+    <message>
+        <source>Add entry</source>
+        <translation>Agregar entrada</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Guardar</translation>
+    </message>
+</context>
+<context>
+    <name>GeneratedPasswords</name>
+    <message>
+        <source>just now</source>
+        <translation>ahora mismo</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>%1 hace minutos</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>Hace %1 h</translation>
+    </message>
+    <message>
+        <source>yesterday</source>
+        <translation>ayer</translation>
+    </message>
+    <message>
+        <source>%1 days ago</source>
+        <translation>%1 hace días</translation>
+    </message>
+    <message>
+        <source>Generator settings</source>
+        <translation>Configuración del generador</translation>
+    </message>
+    <message>
+        <source>New password</source>
+        <translation>Contraseña nueva</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Atrás</translation>
+    </message>
+    <message>
+        <source>Kept for %1 once you use it</source>
+        <translation>Guardado para %1 una vez que lo uses</translation>
+    </message>
+    <message>
+        <source>Kept here once you use it</source>
+        <translation>Guardado aquí una vez que lo uses.</translation>
+    </message>
+    <message>
+        <source>Generate</source>
+        <translation>Generar</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copiar</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tipo</translation>
+    </message>
+    <message>
+        <source>Kept, not saved yet</source>
+        <translation>Mantenido, aún no guardado</translation>
+    </message>
+    <message>
+        <source>Generated</source>
+        <translation>generado</translation>
+    </message>
+    <message>
+        <source>Enter or Delete forgets it, Esc keeps it</source>
+        <translation>Enter o Delete lo olvida, Esc lo mantiene</translation>
+    </message>
+    <message>
+        <source>Unknown window</source>
+        <translation>ventana desconocida</translation>
+    </message>
+    <message>
+        <source>%1  ·  %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>   Ctrl+H shows it</source>
+        <translation>   Ctrl+H lo muestra</translation>
+    </message>
+    <message>
+        <source>Save as login</source>
+        <translation>Guardar como inicio de sesión</translation>
+    </message>
+    <message>
+        <source>Forget</source>
+        <translation>olvidar</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Eliminar</translation>
+    </message>
+</context>
+<context>
+    <name>GroupManager</name>
+    <message>
+        <source>Group name is required</source>
+        <translation>El nombre del grupo es obligatorio.</translation>
+    </message>
+    <message>
+        <source>Group names cannot contain /</source>
+        <translation>El nombre del grupo no puede contener /</translation>
+    </message>
+    <message>
+        <source>The group already has this name</source>
+        <translation>El grupo ya tiene este nombre.</translation>
+    </message>
+    <message>
+        <source>This group already exists</source>
+        <translation>Este grupo ya existe</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Grupos</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Nuevo grupo</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Atrás</translation>
+    </message>
+    <message>
+        <source>Group name</source>
+        <translation>Nombre del grupo</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Añadir</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source> entry</source>
+        <translation> entrada</translation>
+    </message>
+    <message>
+        <source> entries</source>
+        <translation> entradas</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Cambiar nombre</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Eliminar</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Guardar</translation>
+    </message>
+    <message>
+        <source>Delete this group? Its entries move to General.</source>
+        <translation>¿Eliminar este grupo? Sus entradas pasan a General.</translation>
+    </message>
+    <message>
+        <source>Delete group</source>
+        <translation>Eliminar grupo</translation>
+    </message>
+    <message>
+        <source>No groups</source>
+        <translation>Sin grupos</translation>
+    </message>
+</context>
+<context>
+    <name>Groups</name>
+    <message>
+        <source>All</source>
+        <translation>Todo</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>General</translation>
+    </message>
+    <message>
+        <source>just now</source>
+        <translation>ahora mismo</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>%1 hace minutos</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>Hace %1 h</translation>
+    </message>
+    <message>
+        <source>%1 d ago</source>
+        <translation>%1 hace d</translation>
+    </message>
+</context>
+<context>
+    <name>ImportExport</name>
+    <message>
+        <source>Import and export</source>
+        <translation>Importar y exportar</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Atrás</translation>
+    </message>
+    <message>
+        <source>Import from a file…</source>
+        <translation>Importar desde un archivo…</translation>
+    </message>
+    <message>
+        <source>Export to a Tessera backup…</source>
+        <translation>Exportar a una copia de Tessera</translation>
+    </message>
+    <message>
+        <source>Export to KeePass XML…</source>
+        <translation>Exportar a KeePass XML</translation>
+    </message>
+    <message>
+        <source>Tessera backups open with the master password. KeePass XML is an open file KeePassXC can import; attachments, earlier versions, tags and icons stay behind.</source>
+        <translation>Las copias de seguridad de Tessera se abren con la contraseña maestra. KeePass XML es un archivo abierto que KeePassXC puede importar; los archivos adjuntos, las versiones anteriores, las etiquetas y los íconos se quedan atrás.</translation>
+    </message>
+    <message>
+        <source>Where do your passwords come from?</source>
+        <translation>¿De dónde vienen tus contraseñas?</translation>
+    </message>
+    <message>
+        <source>Tessera backup</source>
+        <translation>Copia de Tessera</translation>
+    </message>
+    <message>
+        <source>KeePassXC</source>
+        <translation>KeePassXC</translation>
+    </message>
+    <message>
+        <source>Pick a KeePassXC export or database</source>
+        <translation>Elige una exportación o base de KeePassXC</translation>
+    </message>
+    <message>
+        <source>Pick a Tessera backup file</source>
+        <translation>Elige un archivo de copia de Tessera</translation>
+    </message>
+    <message>
+        <source>Choose another file…</source>
+        <translation>Elegir otro archivo</translation>
+    </message>
+    <message>
+        <source>Choose file…</source>
+        <translation>Elegir archivo</translation>
+    </message>
+    <message>
+        <source>Password for the file</source>
+        <translation>Contraseña del archivo</translation>
+    </message>
+    <message>
+        <source>Key file: </source>
+        <translation>Archivo clave: </translation>
+    </message>
+    <message>
+        <source>No key file</source>
+        <translation>Sin archivo de clave</translation>
+    </message>
+    <message>
+        <source>Choose key file…</source>
+        <translation>Elegir archivo de clave</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Vista previa</translation>
+    </message>
+    <message>
+        <source>Check what will be imported</source>
+        <translation>Revisa lo que se importará</translation>
+    </message>
+    <message>
+        <source>%1 entries: %2 logins, %3 notes, %4 cards, %5 SSH keys, %6 passkeys</source>
+        <translation>Entradas %1: inicios de sesión %2, notas %3, tarjetas %4, claves SSH %5, claves de acceso %6</translation>
+    </message>
+    <message>
+        <source>The file holds nothing to import</source>
+        <translation>El archivo no contiene nada para importar.</translation>
+    </message>
+    <message>
+        <source>Skipped &quot;%1&quot;: %2</source>
+        <translation>Omitido &quot;%1&quot;: %2</translation>
+    </message>
+    <message>
+        <source>in the KeePassXC recycle bin</source>
+        <translation>en la papelera de reciclaje de KeePassXC</translation>
+    </message>
+    <message>
+        <source>the passkey key could not be converted</source>
+        <translation>no se pudo convertir la clave de passkey</translation>
+    </message>
+    <message>
+        <source>Expired</source>
+        <translation>caducado</translation>
+    </message>
+    <message>
+        <source>One-time code kept as a custom field</source>
+        <translation>código de un solo uso guardado como campo personalizado</translation>
+    </message>
+    <message>
+        <source>Tags are not imported</source>
+        <translation>Las etiquetas no se importan</translation>
+    </message>
+    <message>
+        <source>Earlier versions are not imported</source>
+        <translation>Las versiones anteriores no se importan</translation>
+    </message>
+    <message>
+        <source>Attachments are not imported</source>
+        <translation>Los archivos adjuntos no se importan</translation>
+    </message>
+    <message>
+        <source>The icon is not imported</source>
+        <translation>El icono no se importa.</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Continuar</translation>
+    </message>
+    <message>
+        <source>Where should the entries go?</source>
+        <translation>¿Dónde deben ir las entradas?</translation>
+    </message>
+    <message>
+        <source>Keep folders as groups</source>
+        <translation>Mantener carpetas como grupos</translation>
+    </message>
+    <message>
+        <source>Put everything in one group</source>
+        <translation>Poner todo en un grupo</translation>
+    </message>
+    <message>
+        <source>No group</source>
+        <translation>Sin grupo</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Importar</translation>
+    </message>
+    <message>
+        <source>Imported</source>
+        <translation>Importado</translation>
+    </message>
+    <message>
+        <source>1 entry added</source>
+        <translation>1 entrada agregada</translation>
+    </message>
+    <message>
+        <source>%1 entries added</source>
+        <translation>Se agregaron entradas %1</translation>
+    </message>
+    <message>
+        <source>%1 duplicates skipped</source>
+        <translation>Duplicados de %1 omitidos</translation>
+    </message>
+    <message>
+        <source>%1 renamed</source>
+        <translation>%1 renombrados</translation>
+    </message>
+    <message>
+        <source>%1 skipped</source>
+        <translation>%1 omitidos</translation>
+    </message>
+    <message>
+        <source>The file holds nothing new</source>
+        <translation>El archivo no contiene nada nuevo</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Listo</translation>
+    </message>
+    <message>
+        <source>Export to a Tessera backup</source>
+        <translation>Exportar a una copia de Tessera</translation>
+    </message>
+    <message>
+        <source>Export to KeePass XML</source>
+        <translation>Exportar a KeePass XML</translation>
+    </message>
+    <message>
+        <source>Master password</source>
+        <translation>Contraseña maestra</translation>
+    </message>
+    <message>
+        <source>Not everything will be exported</source>
+        <translation>No todo se exportará</translation>
+    </message>
+    <message>
+        <source>Everything fits this format</source>
+        <translation>Todo se ajusta a este formato.</translation>
+    </message>
+    <message>
+        <source>1 attachment will not be exported</source>
+        <translation>1 archivo adjunto no se exportará</translation>
+    </message>
+    <message>
+        <source>%1 attachments will not be exported</source>
+        <translation>Los archivos adjuntos %1 no se exportarán</translation>
+    </message>
+    <message>
+        <source>1 entry&apos;s earlier versions will not be exported</source>
+        <translation>Las versiones anteriores de 1 entrada no se exportarán</translation>
+    </message>
+    <message>
+        <source>%1 entries&apos; earlier versions will not be exported</source>
+        <translation>Las versiones anteriores de las entradas %1 no se exportarán</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Export anyway…</source>
+        <translation>Exportar igualmente</translation>
+    </message>
+    <message>
+        <source>Choose file and export…</source>
+        <translation>Elija el archivo y exporte...</translation>
+    </message>
+    <message>
+        <source>KeePassXC file</source>
+        <translation>Archivo KeePassXC</translation>
+    </message>
+    <message>
+        <source>Key file</source>
+        <translation>archivo clave</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Exportar</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>Tessera is locked</source>
+        <translation>Tessera está cerrada</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>desbloqueado</translation>
+    </message>
+    <message>
+        <source>Unlocked · synced {ago}</source>
+        <translation>Desbloqueado · sincronizado {ago}</translation>
+    </message>
+    <message>
+        <source>Unlocked · not synced yet</source>
+        <translation>Desbloqueado · aún no sincronizado</translation>
+    </message>
+    <message>
+        <source>Sync failed - {reason}</source>
+        <translation>Error de sincronización - {reason}</translation>
+    </message>
+    <message>
+        <source>Action needed - recover your changes</source>
+        <translation>Acción necesaria: recupere sus cambios</translation>
+    </message>
+    <message>
+        <source>Tessera - locked</source>
+        <translation>Tesela - cerrada</translation>
+    </message>
+    <message>
+        <source>Tessera - unlocked</source>
+        <translation>Tesela - desbloqueada</translation>
+    </message>
+    <message>
+        <source>Tessera - unlocked · synced {ago}</source>
+        <translation>Tessera - desbloqueado · sincronizado {ago}</translation>
+    </message>
+    <message>
+        <source>Tessera - sync failed: {reason}</source>
+        <translation>Tessera - error de sincronización: {reason}</translation>
+    </message>
+    <message>
+        <source>Tessera - recovery needed</source>
+        <translation>Tessera: se necesita recuperación</translation>
+    </message>
+    <message>
+        <source>Open Tessera</source>
+        <translation>Tesela abierta</translation>
+    </message>
+    <message>
+        <source>Generate password</source>
+        <translation>Generar contraseña</translation>
+    </message>
+    <message>
+        <source>Sync now</source>
+        <translation>Sincronizar ahora</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Bloquear</translation>
+    </message>
+    <message>
+        <source>Unlock…</source>
+        <translation>Desbloquear</translation>
+    </message>
+    <message>
+        <source>Devices…</source>
+        <translation>Dispositivos</translation>
+    </message>
+    <message>
+        <source>Settings…</source>
+        <translation>Ajustes</translation>
+    </message>
+    <message>
+        <source>Quit Tessera</source>
+        <translation>Salir de Tessera</translation>
+    </message>
+    <message>
+        <source>just now</source>
+        <translation>ahora mismo</translation>
+    </message>
+    <message>
+        <source>{n} min ago</source>
+        <translation>{n} hace minutos</translation>
+    </message>
+    <message>
+        <source>{n} h ago</source>
+        <translation>Hace {n} h</translation>
+    </message>
+    <message>
+        <source>{n} d ago</source>
+        <translation>{n} hace d</translation>
+    </message>
+</context>
+<context>
+    <name>MainWindow</name>
+    <message>
+        <source>Tessera</source>
+        <translation>tesela</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Valor predeterminado del sistema</translation>
+    </message>
+    <message>
+        <source>15 minutes</source>
+        <translation>15 minutos</translation>
+    </message>
+    <message>
+        <source>1 hour</source>
+        <translation>1 hora</translation>
+    </message>
+    <message>
+        <source>4 hours</source>
+        <translation>4 horas</translation>
+    </message>
+    <message>
+        <source>24 hours</source>
+        <translation>24 horas</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>nunca</translation>
+    </message>
+    <message>
+        <source>15 seconds</source>
+        <translation>15 segundos</translation>
+    </message>
+    <message>
+        <source>30 seconds</source>
+        <translation>30 segundos</translation>
+    </message>
+    <message>
+        <source>1 minute</source>
+        <translation>1 minuto</translation>
+    </message>
+    <message>
+        <source>2 minutes</source>
+        <translation>2 minutos</translation>
+    </message>
+    <message>
+        <source>Strong</source>
+        <translation>Segura</translation>
+    </message>
+    <message>
+        <source>Words</source>
+        <translation>Palabras</translation>
+    </message>
+    <message>
+        <source>PIN</source>
+        <translation>PIN</translation>
+    </message>
+    <message>
+        <source>Letters</source>
+        <translation>Letras</translation>
+    </message>
+    <message>
+        <source>Symbols</source>
+        <translation>Símbolos</translation>
+    </message>
+    <message>
+        <source>Passwords</source>
+        <translation>Contraseñas</translation>
+    </message>
+    <message>
+        <source>Devices</source>
+        <translation>Dispositivos</translation>
+    </message>
+    <message>
+        <source>Password health</source>
+        <translation>Estado de la contraseña</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Actividad</translation>
+    </message>
+    <message>
+        <source>Import/Export</source>
+        <translation>Importar/Exportar</translation>
+    </message>
+    <message>
+        <source>Trash</source>
+        <translation>Papelera</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Ajustes</translation>
+    </message>
+    <message>
+        <source>Tessera keeps running in the background. Open it with the shortcut or from the application menu.</source>
+        <translation>Tessera sigue ejecutándose en segundo plano. Ábrelo con el acceso directo o desde el menú de la aplicación.</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Nuevo grupo</translation>
+    </message>
+    <message>
+        <source>Rename group</source>
+        <translation>Cambiar nombre del grupo</translation>
+    </message>
+    <message>
+        <source>%1 joined the vault and is syncing now.</source>
+        <translation>%1 se unió a la bóveda y ya se está sincronizando.</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Copiada</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Bloquear</translation>
+    </message>
+    <message>
+        <source>Unlock…</source>
+        <translation>Desbloquear</translation>
+    </message>
+    <message>
+        <source>Ctrl+L</source>
+        <translation>Ctrl+L</translation>
+    </message>
+    <message>
+        <source>Syncing…</source>
+        <translation>Sincronizando…</translation>
+    </message>
+    <message>
+        <source>Sync now</source>
+        <translation>Sincronizar ahora</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Deshacer</translation>
+    </message>
+    <message>
+        <source>Welcome to Tessera</source>
+        <translation>Bienvenido a Tessera</translation>
+    </message>
+    <message>
+        <source>This computer has no vault yet. Choose how to start.</source>
+        <translation>Esta computadora aún no tiene bóveda. Elige cómo empezar.</translation>
+    </message>
+    <message>
+        <source>Create a new vault</source>
+        <translation>Crear una bóveda nueva</translation>
+    </message>
+    <message>
+        <source>Join your vault from another device</source>
+        <translation>Únase a su bóveda desde otro dispositivo</translation>
+    </message>
+    <message>
+        <source>Restore from a backup file</source>
+        <translation>Restaurar desde un archivo de copia de seguridad</translation>
+    </message>
+    <message>
+        <source>Master password (at least 8 characters)</source>
+        <translation>Contraseña maestra (al menos 8 caracteres)</translation>
+    </message>
+    <message>
+        <source>Repeat the password</source>
+        <translation>repetir la contraseña</translation>
+    </message>
+    <message>
+        <source>Device name</source>
+        <translation>Nombre del dispositivo</translation>
+    </message>
+    <message>
+        <source>Creating…</source>
+        <translation>Creando…</translation>
+    </message>
+    <message>
+        <source>Create vault</source>
+        <translation>Crear bóveda</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Atrás</translation>
+    </message>
+    <message>
+        <source>On your phone open Settings → Devices → Add device. On another computer open Devices → Add device. Copy the pairing link and paste it here.</source>
+        <translation>En su teléfono, abra Configuración → Dispositivos → Agregar dispositivo. En otra computadora, abra Dispositivos → Agregar dispositivo. Copie el enlace de emparejamiento y péguelo aquí.</translation>
+    </message>
+    <message>
+        <source>Pairing link</source>
+        <translation>Enlace de vinculación</translation>
+    </message>
+    <message>
+        <source>Master password</source>
+        <translation>Contraseña maestra</translation>
+    </message>
+    <message>
+        <source>Joining…</source>
+        <translation>Unirse…</translation>
+    </message>
+    <message>
+        <source>Join the vault</source>
+        <translation>Únete a la bóveda</translation>
+    </message>
+    <message>
+        <source>No file chosen</source>
+        <translation>Ningún archivo elegido</translation>
+    </message>
+    <message>
+        <source>Choose file…</source>
+        <translation>Elegir archivo</translation>
+    </message>
+    <message>
+        <source>Choose a Tessera backup</source>
+        <translation>Elija una copia de seguridad de Tessera</translation>
+    </message>
+    <message>
+        <source>Backup password</source>
+        <translation>Contraseña de respaldo</translation>
+    </message>
+    <message>
+        <source>Restoring…</source>
+        <translation>Restaurando…</translation>
+    </message>
+    <message>
+        <source>Restore the vault</source>
+        <translation>Restaurar la bóveda</translation>
+    </message>
+    <message>
+        <source>Unlock Tessera</source>
+        <translation>Desbloquear Tessera</translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation>Desbloquear</translation>
+    </message>
+    <message>
+        <source>Finish setting up</source>
+        <translation>Terminar de configurar</translation>
+    </message>
+    <message>
+        <source>Open Tessera with %1 from anywhere.</source>
+        <translation>Abre Tessera con %1 desde cualquier lugar.</translation>
+    </message>
+    <message>
+        <source>Use %1</source>
+        <translation>Utilice %1</translation>
+    </message>
+    <message>
+        <source>Start at login</source>
+        <translation>Empezar al iniciar sesión</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Descartar</translation>
+    </message>
+    <message>
+        <source>Recover changes</source>
+        <translation>Recuperar cambios</translation>
+    </message>
+    <message>
+        <source>The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password.</source>
+        <translation>La contraseña maestra se cambió en dos dispositivos al mismo tiempo. Algunos cambios en esta computadora se guardaron con la otra contraseña.</translation>
+    </message>
+    <message>
+        <source>Recover changes…</source>
+        <translation>Recuperar cambios</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Buscar</translation>
+    </message>
+    <message>
+        <source>New entry (Ctrl+N)</source>
+        <translation>Nueva entrada (Ctrl+N)</translation>
+    </message>
+    <message>
+        <source>Group menu</source>
+        <translation>Menú de grupo</translation>
+    </message>
+    <message>
+        <source>New entry here</source>
+        <translation>Nuevo elemento aquí</translation>
+    </message>
+    <message>
+        <source>Choose entries…</source>
+        <translation>Elegir elementos…</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Cambiar nombre</translation>
+    </message>
+    <message>
+        <source>New group…</source>
+        <translation>Nuevo grupo</translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation>Subir</translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation>Bajar</translation>
+    </message>
+    <message>
+        <source>Delete group</source>
+        <translation>Eliminar grupo</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Editar</translation>
+    </message>
+    <message>
+        <source>Move to group</source>
+        <translation>Mover al grupo</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>General</translation>
+    </message>
+    <message>
+        <source>Move to trash</source>
+        <translation>Mover a la papelera</translation>
+    </message>
+    <message>
+        <source>No entries yet</source>
+        <translation>Aún no hay entradas</translation>
+    </message>
+    <message>
+        <source>Nothing here yet</source>
+        <translation>Todavía no hay nada aquí</translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translation>No hay coincidencias</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Detalles</translation>
+    </message>
+    <message>
+        <source>History</source>
+        <translation>Historia</translation>
+    </message>
+    <message>
+        <source>Restore this version</source>
+        <translation>Restaurar esta versión</translation>
+    </message>
+    <message>
+        <source>No older versions yet</source>
+        <translation>Aún no hay versiones anteriores</translation>
+    </message>
+    <message>
+        <source>Select an entry to see its details</source>
+        <translation>Selecciona una entrada para ver sus detalles</translation>
+    </message>
+    <message>
+        <source>Restore this version? The current values stay in the history.</source>
+        <translation>¿Restaurar esta versión? Los valores actuales quedan en la historia.</translation>
+    </message>
+    <message>
+        <source>Group name</source>
+        <translation>Nombre del grupo</translation>
+    </message>
+    <message>
+        <source>Add a device</source>
+        <translation>Añadir un dispositivo</translation>
+    </message>
+    <message>
+        <source>This computer</source>
+        <translation>esta computadora</translation>
+    </message>
+    <message>
+        <source>online now</source>
+        <translation>En línea ahora</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Teléfono</translation>
+    </message>
+    <message>
+        <source>Computer</source>
+        <translation>Computadora</translation>
+    </message>
+    <message>
+        <source>last seen %1</source>
+        <translation>visto por última vez %1</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Quitar</translation>
+    </message>
+    <message>
+        <source>No devices yet</source>
+        <translation>Aún no hay dispositivos</translation>
+    </message>
+    <message>
+        <source>Rename device</source>
+        <translation>Cambiar nombre del dispositivo</translation>
+    </message>
+    <message>
+        <source>Remove this device?</source>
+        <translation>¿Quitar este dispositivo?</translation>
+    </message>
+    <message>
+        <source>The device loses access to the vault and will not receive new changes.</source>
+        <translation>El dispositivo pierde el acceso a la bóveda y no recibirá nuevos cambios.</translation>
+    </message>
+    <message>
+        <source>If the device was lost or stolen, change the master password afterwards.</source>
+        <translation>Si el dispositivo se pierde o se lo roban, cambie la contraseña maestra posteriormente.</translation>
+    </message>
+    <message>
+        <source>Change master password</source>
+        <translation>Cambiar la contraseña maestra</translation>
+    </message>
+    <message>
+        <source>Other devices can reach this computer only while it accepts connections.</source>
+        <translation>Otros dispositivos pueden acceder a esta computadora solo mientras acepta conexiones.</translation>
+    </message>
+    <message>
+        <source>Set by your system configuration</source>
+        <translation>Establecido por la configuración de su sistema</translation>
+    </message>
+    <message>
+        <source>Let other devices connect</source>
+        <translation>Permitir que otros dispositivos se conecten</translation>
+    </message>
+    <message>
+        <source>Device name (optional)</source>
+        <translation>Nombre del dispositivo (opcional)</translation>
+    </message>
+    <message>
+        <source>Show code</source>
+        <translation>Mostrar código</translation>
+    </message>
+    <message>
+        <source>Scan it in Tessera on the other phone. On a computer run this while Tessera stays open here:</source>
+        <translation>Escanéalo con Tessera en el otro teléfono. En una computadora, ejecuta esto mientras Tessera sigue abierto aquí:</translation>
+    </message>
+    <message>
+        <source>Works once, %1:%2 left</source>
+        <translation>Sirve una vez, quedan %1:%2</translation>
+    </message>
+    <message>
+        <source>Copy command</source>
+        <translation>Copiar comando</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Empty trash</source>
+        <translation>Vaciar papelera</translation>
+    </message>
+    <message>
+        <source>Deleted %1 · removed in %2 days</source>
+        <translation>Eliminado %1 · eliminado en %2 días</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>Restaurar</translation>
+    </message>
+    <message>
+        <source>Delete forever</source>
+        <translation>Eliminar para siempre</translation>
+    </message>
+    <message>
+        <source>The trash is empty</source>
+        <translation>La papelera está vacía</translation>
+    </message>
+    <message>
+        <source>Empty the trash?</source>
+        <translation>¿Vaciar la papelera?</translation>
+    </message>
+    <message>
+        <source>Everything in the trash is deleted forever.</source>
+        <translation>Todo lo que está en la papelera se elimina para siempre.</translation>
+    </message>
+    <message>
+        <source>Delete forever?</source>
+        <translation>¿Eliminar para siempre?</translation>
+    </message>
+    <message>
+        <source>This entry cannot be restored.</source>
+        <translation>Esta entrada no se puede restaurar.</translation>
+    </message>
+    <message>
+        <source>All your passwords look good</source>
+        <translation>Todas tus contraseñas se ven bien</translation>
+    </message>
+    <message>
+        <source>Reused passwords</source>
+        <translation>Contraseñas repetidas</translation>
+    </message>
+    <message>
+        <source>Weak passwords</source>
+        <translation>Contraseñas débiles</translation>
+    </message>
+    <message>
+        <source>score %1 of 4</source>
+        <translation>puntuación %1 de 4</translation>
+    </message>
+    <message>
+        <source>On or off</source>
+        <translation>Encendido o apagado</translation>
+    </message>
+    <message>
+        <source>Open Tessera with</source>
+        <translation>Abre Tessera con</translation>
+    </message>
+    <message>
+        <source>Press the keys, Enter to keep, Esc to cancel</source>
+        <translation>Presione las teclas Enter para mantener, Esc para cancelar.</translation>
+    </message>
+    <message>
+        <source>No shortcut</source>
+        <translation>Sin atajos</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Cambiar</translation>
+    </message>
+    <message>
+        <source>Desktop shortcut settings</source>
+        <translation>Configuración de accesos directos en el escritorio</translation>
+    </message>
+    <message>
+        <source>No global shortcut service here. Bind a key to this command in your desktop settings:</source>
+        <translation>Aquí no hay servicio de acceso directo global. Vincula una clave a este comando en la configuración de tu escritorio:</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copiar</translation>
+    </message>
+    <message>
+        <source>Command copied</source>
+        <translation>Comando copiado</translation>
+    </message>
+    <message>
+        <source>Start at login: set by your system configuration</source>
+        <translation>Comenzar al iniciar sesión: establecido por la configuración de su sistema</translation>
+    </message>
+    <message>
+        <source>Show icon in the tray</source>
+        <translation>Mostrar icono en la bandeja</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Idioma</translation>
+    </message>
+    <message>
+        <source>Quit Tessera</source>
+        <translation>Salir de Tessera</translation>
+    </message>
+    <message>
+        <source>Security</source>
+        <translation>Seguridad</translation>
+    </message>
+    <message>
+        <source>Lock after</source>
+        <translation>Bloquear después</translation>
+    </message>
+    <message>
+        <source>Lock when the screen locks or the computer sleeps</source>
+        <translation>Bloquear cuando la pantalla se bloquea o la computadora duerme</translation>
+    </message>
+    <message>
+        <source>Clear copied passwords after</source>
+        <translation>Borrar contraseñas copiadas después</translation>
+    </message>
+    <message>
+        <source>Lock now</source>
+        <translation>Bloquear ahora</translation>
+    </message>
+    <message>
+        <source>Sync and devices</source>
+        <translation>Sincronización y dispositivos</translation>
+    </message>
+    <message>
+        <source>Open Devices</source>
+        <translation>Dispositivos abiertos</translation>
+    </message>
+    <message>
+        <source>Let other devices connect to this computer: set by your system configuration</source>
+        <translation>Permitir que otros dispositivos se conecten a esta computadora: establecido por la configuración de su sistema</translation>
+    </message>
+    <message>
+        <source>Let other devices connect to this computer</source>
+        <translation>Permitir que otros dispositivos se conecten a esta computadora</translation>
+    </message>
+    <message>
+        <source>Reachable at %1</source>
+        <translation>Accesible en %1</translation>
+    </message>
+    <message>
+        <source>Generator style</source>
+        <translation>Estilo generador</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation>Longitud</translation>
+    </message>
+    <message>
+        <source>Website icons</source>
+        <translation>Iconos de sitios web</translation>
+    </message>
+    <message>
+        <source>Backup</source>
+        <translation>Copia de seguridad</translation>
+    </message>
+    <message>
+        <source>Export an encrypted backup, or import a backup from Tessera or another password manager.</source>
+        <translation>Exporte una copia de seguridad cifrada o importe una copia de seguridad desde Tessera u otro administrador de contraseñas.</translation>
+    </message>
+    <message>
+        <source>Open Backup</source>
+        <translation>Abrir copia de seguridad</translation>
+    </message>
+    <message>
+        <source>No vault on this computer</source>
+        <translation>No hay bóveda en esta computadora</translation>
+    </message>
+    <message>
+        <source>Locked</source>
+        <translation>bloqueado</translation>
+    </message>
+    <message>
+        <source>Sync failed - %1</source>
+        <translation>Error de sincronización - %1</translation>
+    </message>
+    <message>
+        <source>Recovery needed</source>
+        <translation>Recuperación necesaria</translation>
+    </message>
+    <message>
+        <source>Unlocked · synced %1</source>
+        <translation>Desbloqueado · sincronizado %1</translation>
+    </message>
+    <message>
+        <source>Unlocked · not synced yet</source>
+        <translation>Desbloqueado · aún no sincronizado</translation>
+    </message>
+    <message>
+        <source>Last sync failed - %1</source>
+        <translation>La última sincronización falló: %1</translation>
+    </message>
+    <message>
+        <source>Last synced %1</source>
+        <translation>Última sincronización: %1</translation>
+    </message>
+    <message>
+        <source>Not synced yet</source>
+        <translation>Aún no sincronizado</translation>
+    </message>
+    <message>
+        <source>Choose entries for %1</source>
+        <translation>Elija entradas para %1</translation>
+    </message>
+    <message>
+        <source>In this group</source>
+        <translation>en este grupo</translation>
+    </message>
+    <message>
+        <source>No entries in this group yet</source>
+        <translation>Aún no hay entradas en este grupo.</translation>
+    </message>
+    <message>
+        <source>Other entries</source>
+        <translation>Otros elementos</translation>
+    </message>
+    <message>
+        <source>Save · +%1 −%2</source>
+        <translation>Guardar · +%1 −%2</translation>
+    </message>
+    <message>
+        <source>Current password</source>
+        <translation>Contraseña actual</translation>
+    </message>
+    <message>
+        <source>New password (at least 8 characters)</source>
+        <translation>Nueva contraseña (al menos 8 caracteres)</translation>
+    </message>
+    <message>
+        <source>Repeat the new password</source>
+        <translation>Repita la nueva contraseña</translation>
+    </message>
+    <message>
+        <source>The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password. Enter it once to bring them back.</source>
+        <translation>La contraseña maestra se cambió en dos dispositivos al mismo tiempo. Algunos cambios en esta computadora se guardaron con la otra contraseña. Introdúcelo una vez para traerlos de vuelta.</translation>
+    </message>
+    <message>
+        <source>The other master password</source>
+        <translation>La otra contraseña maestra</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>Más tarde</translation>
+    </message>
+    <message>
+        <source>Recover</source>
+        <translation>Recuperar</translation>
+    </message>
+    <message>
+        <source>This entry already exists</source>
+        <translation>Este elemento ya existe</translation>
+    </message>
+    <message>
+        <source>An entry with these values already exists in the vault.</source>
+        <translation>Ya existe una entrada con estos valores en el almacén.</translation>
+    </message>
+    <message>
+        <source>Keep editing</source>
+        <translation>Seguir editando</translation>
+    </message>
+    <message>
+        <source>Open saved</source>
+        <translation>Abrir el guardado</translation>
+    </message>
+    <message>
+        <source>The file could not be read.</source>
+        <translation>No se pudo leer el archivo</translation>
+    </message>
+</context>
+<context>
+    <name>Overlay</name>
+    <message>
+        <source>Tessera</source>
+        <translation>tesela</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Todo</translation>
+    </message>
+    <message>
+        <source>Hotkeys</source>
+        <translation>Teclas de acceso rápido</translation>
+    </message>
+    <message>
+        <source>Lock session</source>
+        <translation>Bloquear sesión</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Editar</translation>
+    </message>
+    <message>
+        <source>Open URL</source>
+        <translation>Abrir URL</translation>
+    </message>
+    <message>
+        <source>Type password</source>
+        <translation>Escriba la contraseña</translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation>Copiar %1</translation>
+    </message>
+    <message>
+        <source>value</source>
+        <translation>valor</translation>
+    </message>
+    <message>
+        <source>Type number, expiry, CVV, holder, PIN</source>
+        <translation>Número de tipo, caducidad, CVV, titular, PIN</translation>
+    </message>
+    <message>
+        <source>Copy them instead</source>
+        <translation>Cópialos en su lugar</translation>
+    </message>
+    <message>
+        <source>Type username</source>
+        <translation>Escriba nombre de usuario</translation>
+    </message>
+    <message>
+        <source>Type TOTP</source>
+        <translation>Tipo TOTP</translation>
+    </message>
+    <message>
+        <source>Copy secret</source>
+        <translation>Copiar secreto</translation>
+    </message>
+    <message>
+        <source>Copy TOTP</source>
+        <translation>Copiar TOTP</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Eliminar</translation>
+    </message>
+    <message>
+        <source>Scroll</source>
+        <translation>Desplazarse</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Atrás</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Guardar</translation>
+    </message>
+    <message>
+        <source>Generate</source>
+        <translation>Generar</translation>
+    </message>
+    <message>
+        <source>Entry type</source>
+        <translation>Tipo de entrada</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>Descartar</translation>
+    </message>
+    <message>
+        <source>Keep draft</source>
+        <translation>mantener borrador</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Nuevo grupo</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Cambiar nombre</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tipo</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copiar</translation>
+    </message>
+    <message>
+        <source>Generator settings</source>
+        <translation>Configuración del generador</translation>
+    </message>
+    <message>
+        <source>Save as login</source>
+        <translation>Guardar como inicio de sesión</translation>
+    </message>
+    <message>
+        <source>Forget</source>
+        <translation>olvidar</translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation>Desbloquear</translation>
+    </message>
+    <message>
+        <source>Show / hide</source>
+        <translation>Mostrar/ocultar</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Abrir</translation>
+    </message>
+    <message>
+        <source>Card number</source>
+        <translation>Número de tarjeta</translation>
+    </message>
+    <message>
+        <source>Expiry</source>
+        <translation>Caducidad</translation>
+    </message>
+    <message>
+        <source>CVV</source>
+        <translation>CVV</translation>
+    </message>
+    <message>
+        <source>Card holder</source>
+        <translation>Titular</translation>
+    </message>
+    <message>
+        <source>PIN</source>
+        <translation>PIN</translation>
+    </message>
+    <message>
+        <source>Copy instead</source>
+        <translation>Copiar en su lugar</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>Usuario</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Contraseña</translation>
+    </message>
+    <message>
+        <source>TOTP</source>
+        <translation>TOTP</translation>
+    </message>
+    <message>
+        <source>SMS code</source>
+        <translation>código SMS</translation>
+    </message>
+    <message>
+        <source>New entry</source>
+        <translation>Nuevo elemento</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Detalles</translation>
+    </message>
+    <message>
+        <source>Next group</source>
+        <translation>Siguiente grupo</translation>
+    </message>
+    <message>
+        <source>Page</source>
+        <translation>Página</translation>
+    </message>
+    <message>
+        <source>Manage groups</source>
+        <translation>Administrar grupos</translation>
+    </message>
+    <message>
+        <source>Import and export</source>
+        <translation>Importar y exportar</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Actividad</translation>
+    </message>
+    <message>
+        <source>Generated passwords</source>
+        <translation>Contraseñas generadas</translation>
+    </message>
+    <message>
+        <source>%1 match in All groups</source>
+        <translation>Partido %1 en Todos los grupos</translation>
+    </message>
+    <message>
+        <source>%1 matches in All groups</source>
+        <translation>Partidos %1 en Todos los grupos</translation>
+    </message>
+    <message>
+        <source>Nothing in the other groups either</source>
+        <translation>Nada en los otros grupos tampoco.</translation>
+    </message>
+    <message>
+        <source>QR scanned. Select an entry and press Enter to add or replace its TOTP.</source>
+        <translation>QR escaneado. Seleccione una entrada y presione Entrar para agregar o reemplazar su TOTP.</translation>
+    </message>
+    <message>
+        <source>No SMS code in the last 5 minutes</source>
+        <translation>Ningún código SMS en los últimos 5 minutos</translation>
+    </message>
+    <message>
+        <source>This entry has no TOTP</source>
+        <translation>Esta entrada no tiene TOTP</translation>
+    </message>
+    <message>
+        <source>This entry has no %1</source>
+        <translation>Esta entrada no tiene %1</translation>
+    </message>
+    <message>
+        <source>This entry has no URL</source>
+        <translation>Esta entrada no tiene URL</translation>
+    </message>
+    <message>
+        <source>Title is required</source>
+        <translation>Se requiere título</translation>
+    </message>
+    <message>
+        <source>Group names cannot contain /</source>
+        <translation>El nombre del grupo no puede contener /</translation>
+    </message>
+    <message>
+        <source>Only otpauth://totp URIs are supported</source>
+        <translation>Sólo se admiten los URI otpauth://totp</translation>
+    </message>
+    <message>
+        <source>Press Ctrl+W again to throw this draft away</source>
+        <translation>Presione Ctrl+W nuevamente para descartar este borrador.</translation>
+    </message>
+    <message>
+        <source>Draft discarded</source>
+        <translation>Borrador descartado</translation>
+    </message>
+    <message>
+        <source>Entry saved</source>
+        <translation>Entrada guardada</translation>
+    </message>
+    <message>
+        <source>New entry (Ctrl+N)</source>
+        <translation>Nueva entrada (Ctrl+N)</translation>
+    </message>
+    <message>
+        <source>Generated passwords (Ctrl+P)</source>
+        <translation>Contraseñas generadas (Ctrl+P)</translation>
+    </message>
+    <message>
+        <source>Groups (Ctrl+G)</source>
+        <translation>Grupos (Ctrl+G)</translation>
+    </message>
+    <message>
+        <source>Import and export (Ctrl+I)</source>
+        <translation>Importar y exportar (Ctrl+I)</translation>
+    </message>
+    <message>
+        <source>Shortcuts</source>
+        <translation>Atajos</translation>
+    </message>
+    <message>
+        <source>Shortcuts (F1)</source>
+        <translation>Atajos (F1)</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Bloquear</translation>
+    </message>
+    <message>
+        <source>Lock now (Ctrl+L)</source>
+        <translation>Bloquear ahora (Ctrl+L)</translation>
+    </message>
+    <message>
+        <source>Activity (Ctrl+Shift+A)</source>
+        <translation>Actividad (Ctrl+Mayús+A)</translation>
+    </message>
+    <message>
+        <source>This computer has no vault yet</source>
+        <translation>Esta computadora aún no tiene bóveda</translation>
+    </message>
+    <message>
+        <source>Set up Tessera</source>
+        <translation>Configurar Tessera</translation>
+    </message>
+    <message>
+        <source>Master password</source>
+        <translation>Contraseña maestra</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Ocultar</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostrar</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>%1  ·  %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>just now</source>
+        <translation>ahora mismo</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>%1 hace minutos</translation>
+    </message>
+    <message>
+        <source>Type the code (Ctrl+0)</source>
+        <translation>Escribe el código (Ctrl+0)</translation>
+    </message>
+    <message>
+        <source>Copy the code (Ctrl+Alt+0)</source>
+        <translation>Copia el código (Ctrl+Alt+0)</translation>
+    </message>
+    <message>
+        <source>Untitled</source>
+        <translation>Sin título</translation>
+    </message>
+    <message>
+        <source>No entries yet</source>
+        <translation>Aún no hay entradas</translation>
+    </message>
+    <message>
+        <source>No matching entries</source>
+        <translation>No hay entradas coincidentes</translation>
+    </message>
+    <message>
+        <source>Nothing in this group yet</source>
+        <translation>Nada en este grupo todavía</translation>
+    </message>
+    <message>
+        <source>Ctrl+N adds the first one</source>
+        <translation>Ctrl+N agrega el primero</translation>
+    </message>
+    <message>
+        <source>Try another search</source>
+        <translation>Intenta otra búsqueda</translation>
+    </message>
+    <message>
+        <source>Ctrl+N adds one here</source>
+        <translation>Ctrl+N agrega uno aquí</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Cargando…</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Deshacer</translation>
+    </message>
+    <message>
+        <source>Unlocking…</source>
+        <translation>Desbloqueando…</translation>
+    </message>
+    <message>
+        <source>Unlock Tessera</source>
+        <translation>Desbloquear Tessera</translation>
+    </message>
+    <message>
+        <source>This entry already exists</source>
+        <translation>Este elemento ya existe</translation>
+    </message>
+    <message>
+        <source>An entry with these values already exists in the vault.</source>
+        <translation>Ya existe una entrada con estos valores en el almacén.</translation>
+    </message>
+    <message>
+        <source>Keep editing</source>
+        <translation>Seguir editando</translation>
+    </message>
+    <message>
+        <source>Open saved</source>
+        <translation>Abrir el guardado</translation>
+    </message>
+</context>
+<context>
+    <name>SearchBox</name>
+    <message>
+        <source>Clear search</source>
+        <translation>Borrar búsqueda</translation>
+    </message>
+</context>
+<context>
+    <name>rust</name>
+    <message>
+        <source>%1 entries</source>
+        <translation>Entradas %1</translation>
+    </message>
+    <message>
+        <source>%1…</source>
+        <translation>%1…</translation>
+    </message>
+    <message>
+        <source>1 entry</source>
+        <translation>1 entrada</translation>
+    </message>
+    <message>
+        <source>Action needed - recover your changes</source>
+        <translation>Acción necesaria: recupere sus cambios</translation>
+    </message>
+    <message>
+        <source>An entry with the same title and username is already saved. Change one of them to keep both, or open the saved one instead.</source>
+        <translation>Ya hay un elemento guardado con el mismo título y usuario. Cambia uno de los dos para conservar ambos, o abre el guardado.</translation>
+    </message>
+    <message>
+        <source>An entry with the same title is already saved. Change the title to keep both, or open the saved one instead.</source>
+        <translation>Ya hay un elemento guardado con el mismo título. Cambia el título para conservar ambos, o abre el guardado.</translation>
+    </message>
+    <message>
+        <source>Auto-Type is disabled for password or TOTP values containing Tab or line breaks. Copy the value explicitly.</source>
+        <translation>El tipo automático está deshabilitado para contraseñas o valores TOTP que contienen tabulaciones o saltos de línea. Copie el valor explícitamente.</translation>
+    </message>
+    <message>
+        <source>CVV</source>
+        <translation>CVV</translation>
+    </message>
+    <message>
+        <source>Cannot import TOTP from QR: %1</source>
+        <translation>No se puede importar TOTP desde QR: %1</translation>
+    </message>
+    <message>
+        <source>Cannot write %1: %2</source>
+        <translation>No se puede escribir %1: %2</translation>
+    </message>
+    <message>
+        <source>Card holder</source>
+        <translation>Titular</translation>
+    </message>
+    <message>
+        <source>Card number</source>
+        <translation>Número de tarjeta</translation>
+    </message>
+    <message>
+        <source>Checking what will be exported…</source>
+        <translation>Comprobando lo que se exportará...</translation>
+    </message>
+    <message>
+        <source>Checking what will move to the trash…</source>
+        <translation>Comprobando qué irá a la papelera...</translation>
+    </message>
+    <message>
+        <source>Choose a group name without /</source>
+        <translation>Elija un nombre de grupo sin /</translation>
+    </message>
+    <message>
+        <source>Could not capture the QR code.</source>
+        <translation>No se pudo capturar el código QR.</translation>
+    </message>
+    <message>
+        <source>Deleted forever</source>
+        <translation>eliminado para siempre</translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation>Dispositivo</translation>
+    </message>
+    <message>
+        <source>Device removed</source>
+        <translation>Dispositivo eliminado</translation>
+    </message>
+    <message>
+        <source>Device renamed</source>
+        <translation>Dispositivo renombrado</translation>
+    </message>
+    <message>
+        <source>Devices…</source>
+        <translation>Dispositivos</translation>
+    </message>
+    <message>
+        <source>Enter the other master password</source>
+        <translation>Ingrese la otra contraseña maestra</translation>
+    </message>
+    <message>
+        <source>Entry changed while it was being edited. Reload it and try again.</source>
+        <translation>La entrada cambió mientras se estaba editando. Vuelve a cargarlo y vuelve a intentarlo.</translation>
+    </message>
+    <message>
+        <source>Expiry</source>
+        <translation>Caducidad</translation>
+    </message>
+    <message>
+        <source>Exported to %1</source>
+        <translation>Exportado a %1</translation>
+    </message>
+    <message>
+        <source>Exporting the passkey…</source>
+        <translation>Exportando la clave de acceso...</translation>
+    </message>
+    <message>
+        <source>Exporting…</source>
+        <translation>Exportando…</translation>
+    </message>
+    <message>
+        <source>Generate password</source>
+        <translation>Generar contraseña</translation>
+    </message>
+    <message>
+        <source>Group created</source>
+        <translation>Grupo creado</translation>
+    </message>
+    <message>
+        <source>Group deleted</source>
+        <translation>Grupo eliminado</translation>
+    </message>
+    <message>
+        <source>Group moved</source>
+        <translation>grupo movido</translation>
+    </message>
+    <message>
+        <source>Group names cannot contain /</source>
+        <translation>El nombre del grupo no puede contener /</translation>
+    </message>
+    <message>
+        <source>Group renamed</source>
+        <translation>Grupo renombrado</translation>
+    </message>
+    <message>
+        <source>Imported TOTP</source>
+        <translation>TOTP importado</translation>
+    </message>
+    <message>
+        <source>Importing the entries…</source>
+        <translation>Importando las entradas…</translation>
+    </message>
+    <message>
+        <source>Key ID</source>
+        <translation>ID de la llave</translation>
+    </message>
+    <message>
+        <source>Loading entries…</source>
+        <translation>Cargando entradas…</translation>
+    </message>
+    <message>
+        <source>Loading the activity…</source>
+        <translation>Cargando la actividad…</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Bloquear</translation>
+    </message>
+    <message>
+        <source>Master password changed</source>
+        <translation>Contraseña maestra cambiada</translation>
+    </message>
+    <message>
+        <source>Move to Trash</source>
+        <translation>Mover a la papelera</translation>
+    </message>
+    <message>
+        <source>Moved</source>
+        <translation>movido</translation>
+    </message>
+    <message>
+        <source>Moved %1 to the trash; they can be restored for 30 days</source>
+        <translation>Movió %1 a la papelera; Se pueden restaurar durante 30 días.</translation>
+    </message>
+    <message>
+        <source>Moved back</source>
+        <translation>retrocedido</translation>
+    </message>
+    <message>
+        <source>Moved to Trash</source>
+        <translation>Movido a la papelera</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Red</translation>
+    </message>
+    <message>
+        <source>No QR code was found %1.</source>
+        <translation>No se encontró ningún código QR %1.</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>Notas</translation>
+    </message>
+    <message>
+        <source>Only notes and keys can span several lines</source>
+        <translation>Sólo las notas y las claves pueden abarcar varias líneas</translation>
+    </message>
+    <message>
+        <source>Open Tessera</source>
+        <translation>Tesela abierta</translation>
+    </message>
+    <message>
+        <source>PIN</source>
+        <translation>PIN</translation>
+    </message>
+    <message>
+        <source>Passkey</source>
+        <translation>Llave de acceso</translation>
+    </message>
+    <message>
+        <source>Passkey saved to the file</source>
+        <translation>Llave de acceso guardada en el archivo</translation>
+    </message>
+    <message>
+        <source>Passphrase</source>
+        <translation>Frase de contraseña</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Contraseña</translation>
+    </message>
+    <message>
+        <source>Password copied</source>
+        <translation>Contraseña copiada</translation>
+    </message>
+    <message>
+        <source>Paste the pairing link from the other device</source>
+        <translation>Pegue el enlace de emparejamiento del otro dispositivo</translation>
+    </message>
+    <message>
+        <source>Private key</source>
+        <translation>Clave privada</translation>
+    </message>
+    <message>
+        <source>Public key</source>
+        <translation>Clave pública</translation>
+    </message>
+    <message>
+        <source>Quit Tessera</source>
+        <translation>Salir de Tessera</translation>
+    </message>
+    <message>
+        <source>Reading the file…</source>
+        <translation>Leyendo el archivo...</translation>
+    </message>
+    <message>
+        <source>Reading the selected value…</source>
+        <translation>Leyendo el valor seleccionado…</translation>
+    </message>
+    <message>
+        <source>Recovered %1 entries</source>
+        <translation>Entradas %1 recuperadas</translation>
+    </message>
+    <message>
+        <source>Recovered %1 entry</source>
+        <translation>Entrada %1 recuperada</translation>
+    </message>
+    <message>
+        <source>Recovering the changes…</source>
+        <translation>Recuperando los cambios…</translation>
+    </message>
+    <message>
+        <source>Remote input request timed out</source>
+        <translation>Se agotó el tiempo de espera de la solicitud de entrada remota</translation>
+    </message>
+    <message>
+        <source>Remote input was not allowed</source>
+        <translation>No se permitió la entrada remota</translation>
+    </message>
+    <message>
+        <source>Restored</source>
+        <translation>Restaurado</translation>
+    </message>
+    <message>
+        <source>Restored from Trash</source>
+        <translation>Restaurado de la Papelera</translation>
+    </message>
+    <message>
+        <source>SMS codes are not available: {failure}</source>
+        <translation>Los códigos SMS no están disponibles: {failure}</translation>
+    </message>
+    <message>
+        <source>Saving the entry…</source>
+        <translation>Guardando la entrada…</translation>
+    </message>
+    <message>
+        <source>Setting up the vault…</source>
+        <translation>Configurando la bóveda...</translation>
+    </message>
+    <message>
+        <source>Settings…</source>
+        <translation>Ajustes</translation>
+    </message>
+    <message>
+        <source>Super+P</source>
+        <translation>Súper+P</translation>
+    </message>
+    <message>
+        <source>Sync failed - {reason}</source>
+        <translation>Error de sincronización - {reason}</translation>
+    </message>
+    <message>
+        <source>Sync now</source>
+        <translation>Sincronizar ahora</translation>
+    </message>
+    <message>
+        <source>Synced: %1 received, %2 sent</source>
+        <translation>Sincronizado: %1 recibido, %2 enviado</translation>
+    </message>
+    <message>
+        <source>TOTP algorithm must be SHA1, SHA256 or SHA512</source>
+        <translation>El algoritmo TOTP debe ser SHA1, SHA256 o SHA512</translation>
+    </message>
+    <message>
+        <source>TOTP digits must be 6, 7 or 8</source>
+        <translation>Los dígitos del TOTP deben ser 6, 7 u 8</translation>
+    </message>
+    <message>
+        <source>TOTP imported from QR</source>
+        <translation>TOTP importado desde QR</translation>
+    </message>
+    <message>
+        <source>TOTP imported from the screen. Review and save the entry.</source>
+        <translation>TOTP importado desde la pantalla. Revise y guarde la entrada.</translation>
+    </message>
+    <message>
+        <source>TOTP period and digits must be numbers</source>
+        <translation>El período y los dígitos del TOTP deben ser números.</translation>
+    </message>
+    <message>
+        <source>TOTP period must be between 1 and 300 seconds</source>
+        <translation>El período TOTP debe estar entre 1 y 300 segundos.</translation>
+    </message>
+    <message>
+        <source>Target window is unknown.</source>
+        <translation>La ventana de destino es desconocida.</translation>
+    </message>
+    <message>
+        <source>Target window is unknown. Auto-Type stopped; nothing was copied.</source>
+        <translation>La ventana de destino es desconocida. Auto-tipo detenido; No se copió nada.</translation>
+    </message>
+    <message>
+        <source>Tessera - locked</source>
+        <translation>Tesela - cerrada</translation>
+    </message>
+    <message>
+        <source>Tessera - recovery needed</source>
+        <translation>Tessera: se necesita recuperación</translation>
+    </message>
+    <message>
+        <source>Tessera - sync failed: {reason}</source>
+        <translation>Tessera - error de sincronización: {reason}</translation>
+    </message>
+    <message>
+        <source>Tessera - unlocked</source>
+        <translation>Tesela - desbloqueada</translation>
+    </message>
+    <message>
+        <source>Tessera - unlocked · synced {ago}</source>
+        <translation>Tessera - desbloqueado · sincronizado {ago}</translation>
+    </message>
+    <message>
+        <source>Tessera is locked</source>
+        <translation>Tessera está cerrada</translation>
+    </message>
+    <message>
+        <source>Tessera request failed</source>
+        <translation>La solicitud de tesera falló</translation>
+    </message>
+    <message>
+        <source>That version is no longer there</source>
+        <translation>esa versión ya no existe</translation>
+    </message>
+    <message>
+        <source>The QR code does not contain a TOTP configuration.</source>
+        <translation>El código QR no contiene una configuración TOTP.</translation>
+    </message>
+    <message>
+        <source>The TOTP expired before it could be used. Request a new code.</source>
+        <translation>El TOTP expiró antes de poder utilizarse. Solicite un nuevo código.</translation>
+    </message>
+    <message>
+        <source>The TOTP expired. Auto-Type stopped; nothing was copied.</source>
+        <translation>El TOTP expiró. Auto-tipo detenido; No se copió nada.</translation>
+    </message>
+    <message>
+        <source>The TOTP expired. Request a new code; nothing was copied.</source>
+        <translation>El TOTP expiró. Solicitar un nuevo código; No se copió nada.</translation>
+    </message>
+    <message>
+        <source>The TOTP secret is required</source>
+        <translation>Se requiere el secreto TOTP</translation>
+    </message>
+    <message>
+        <source>The TOTP secret must be valid Base32</source>
+        <translation>El secreto TOTP debe ser Base32 válido</translation>
+    </message>
+    <message>
+        <source>The Tessera daemon closed the session; unlock again</source>
+        <translation>El demonio Tessera cerró la sesión; desbloquear de nuevo</translation>
+    </message>
+    <message>
+        <source>The Tessera daemon did not answer</source>
+        <translation>El demonio Tessera no respondió.</translation>
+    </message>
+    <message>
+        <source>The Tessera daemon is not running</source>
+        <translation>El demonio Tessera no se está ejecutando</translation>
+    </message>
+    <message>
+        <source>The Tessera daemon sent an unreadable reply</source>
+        <translation>El demonio Tessera envió una respuesta ilegible.</translation>
+    </message>
+    <message>
+        <source>The chosen key is not on the keyboard</source>
+        <translation>La tecla elegida no está en el teclado.</translation>
+    </message>
+    <message>
+        <source>The entry has no %1</source>
+        <translation>La entrada no tiene %1</translation>
+    </message>
+    <message>
+        <source>The entry no longer exists</source>
+        <translation>La entrada ya no existe</translation>
+    </message>
+    <message>
+        <source>The entry type cannot change</source>
+        <translation>El tipo de entrada no puede cambiar</translation>
+    </message>
+    <message>
+        <source>The entry was not loaded completely. Reload it and try again.</source>
+        <translation>La entrada no se cargó por completo. Vuelve a cargarlo y vuelve a intentarlo.</translation>
+    </message>
+    <message>
+        <source>The global shortcut is not bound: {error}</source>
+        <translation>El atajo global no está vinculado: {error}</translation>
+    </message>
+    <message>
+        <source>The group no longer exists</source>
+        <translation>El grupo ya no existe</translation>
+    </message>
+    <message>
+        <source>The import is no longer there</source>
+        <translation>La importación ya no está</translation>
+    </message>
+    <message>
+        <source>The master password needs at least 8 characters</source>
+        <translation>La contraseña maestra debe tener al menos 8 caracteres</translation>
+    </message>
+    <message>
+        <source>The otpauth URI must contain exactly one secret</source>
+        <translation>El URI de otpauth debe contener exactamente un secreto</translation>
+    </message>
+    <message>
+        <source>The passwords do not match</source>
+        <translation>Las contraseñas no coinciden</translation>
+    </message>
+    <message>
+        <source>The screen capture is empty.</source>
+        <translation>La captura de pantalla está vacía.</translation>
+    </message>
+    <message>
+        <source>The selected value is empty</source>
+        <translation>El valor seleccionado está vacío</translation>
+    </message>
+    <message>
+        <source>The shortcut needs Ctrl, Alt or Meta and a key</source>
+        <translation>El atajo necesita Ctrl, Alt o Meta y una tecla</translation>
+    </message>
+    <message>
+        <source>The vault is not open yet</source>
+        <translation>La bóveda aún no está abierta</translation>
+    </message>
+    <message>
+        <source>There is no value to copy.</source>
+        <translation>No hay ningún valor para copiar.</translation>
+    </message>
+    <message>
+        <source>This desktop has no global shortcut service</source>
+        <translation>Este escritorio no tiene servicio de acceso directo global</translation>
+    </message>
+    <message>
+        <source>This entry already exists. Open it from the list to change it.</source>
+        <translation>Esta entrada ya existe. Ábralo de la lista para cambiarlo.</translation>
+    </message>
+    <message>
+        <source>This entry cannot be edited here</source>
+        <translation>Esta entrada no se puede editar aquí</translation>
+    </message>
+    <message>
+        <source>This group already exists</source>
+        <translation>Este grupo ya existe</translation>
+    </message>
+    <message>
+        <source>Title is required</source>
+        <translation>Se requiere título</translation>
+    </message>
+    <message>
+        <source>Trash emptied</source>
+        <translation>Papelera vaciada</translation>
+    </message>
+    <message>
+        <source>Typing in progress…</source>
+        <translation>Escribiendo en progreso...</translation>
+    </message>
+    <message>
+        <source>Undoing the import…</source>
+        <translation>Deshacer la importación…</translation>
+    </message>
+    <message>
+        <source>Unknown entry</source>
+        <translation>Entrada desconocida</translation>
+    </message>
+    <message>
+        <source>Unknown entry type</source>
+        <translation>Tipo de entrada desconocido</translation>
+    </message>
+    <message>
+        <source>Unlock the vault</source>
+        <translation>Desbloquear la bóveda</translation>
+    </message>
+    <message>
+        <source>Unlocked</source>
+        <translation>desbloqueado</translation>
+    </message>
+    <message>
+        <source>Unlocked · not synced yet</source>
+        <translation>Desbloqueado · aún no sincronizado</translation>
+    </message>
+    <message>
+        <source>Unlocked · synced {ago}</source>
+        <translation>Desbloqueado · sincronizado {ago}</translation>
+    </message>
+    <message>
+        <source>Unlocking the vault…</source>
+        <translation>Desbloqueando la bóveda...</translation>
+    </message>
+    <message>
+        <source>Unlock…</source>
+        <translation>Desbloquear</translation>
+    </message>
+    <message>
+        <source>Unsupported entry field</source>
+        <translation>Campo de entrada no admitido</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>Usuario</translation>
+    </message>
+    <message>
+        <source>Vault unlocked. Loading entries…</source>
+        <translation>Bóveda desbloqueada. Cargando entradas…</translation>
+    </message>
+    <message>
+        <source>Version restored</source>
+        <translation>Versión restaurada</translation>
+    </message>
+    <message>
+        <source>Website</source>
+        <translation>Sitio web</translation>
+    </message>
+    <message>
+        <source>Window changed during Auto-Type. Typing stopped.</source>
+        <translation>La ventana cambió durante el tipo automático. Se detuvo la escritura.</translation>
+    </message>
+    <message>
+        <source>Window changed.</source>
+        <translation>La ventana cambió.</translation>
+    </message>
+    <message>
+        <source>Window changed. Auto-Type stopped; nothing was copied.</source>
+        <translation>La ventana cambió. Auto-tipo detenido; No se copió nada.</translation>
+    </message>
+    <message>
+        <source>another device is already called {}</source>
+        <translation>otro dispositivo ya se llama {}</translation>
+    </message>
+    <message>
+        <source>cannot listen on port {}: {error}</source>
+        <translation>no se puede escuchar en el puerto {}: {error}</translation>
+    </message>
+    <message>
+        <source>cannot read {path}: {error}</source>
+        <translation>no se puede leer {path}: {error}</translation>
+    </message>
+    <message>
+        <source>cannot write {}: {error}</source>
+        <translation>no puedo escribir {}: {error}</translation>
+    </message>
+    <message>
+        <source>cryptography failure</source>
+        <translation>falla de criptografía</translation>
+    </message>
+    <message>
+        <source>handled before unlocking</source>
+        <translation>manejado antes de desbloquear</translation>
+    </message>
+    <message>
+        <source>in the selected area</source>
+        <translation>en el área seleccionada</translation>
+    </message>
+    <message>
+        <source>just now</source>
+        <translation>ahora mismo</translation>
+    </message>
+    <message>
+        <source>listening for other devices is set by the system configuration</source>
+        <translation>La escucha de otros dispositivos está establecida por la configuración del sistema.</translation>
+    </message>
+    <message>
+        <source>on the screen</source>
+        <translation>en la pantalla</translation>
+    </message>
+    <message>
+        <source>remove this device from another one</source>
+        <translation>quitar este dispositivo de otro</translation>
+    </message>
+    <message>
+        <source>replies always serialize</source>
+        <translation>las respuestas siempre se serializan</translation>
+    </message>
+    <message>
+        <source>responses always serialize</source>
+        <translation>las respuestas siempre se serializan</translation>
+    </message>
+    <message>
+        <source>storage: {0}</source>
+        <translation>almacenamiento: {0}</translation>
+    </message>
+    <message>
+        <source>tesserad: cannot publish this device&apos;s address: {error}</source>
+        <translation>tesserad: no se puede publicar la dirección de este dispositivo: {error}</translation>
+    </message>
+    <message>
+        <source>tesserad: cannot store the listening setting: {error}</source>
+        <translation>tesserad: no se puede almacenar la configuración de escucha: {error}</translation>
+    </message>
+    <message>
+        <source>tesserad: {error}</source>
+        <translation>teselada: {error}</translation>
+    </message>
+    <message>
+        <source>the Tessera daemon is not running ({}: {error})</source>
+        <translation>el demonio Tessera no se está ejecutando ({}: {error})</translation>
+    </message>
+    <message>
+        <source>the backup is not base64</source>
+        <translation>la copia de seguridad no es base64</translation>
+    </message>
+    <message>
+        <source>the daemon closed the connection</source>
+        <translation>el demonio cerró la conexión</translation>
+    </message>
+    <message>
+        <source>the daemon connection broke: {error}</source>
+        <translation>la conexión del demonio se rompió: {error}</translation>
+    </message>
+    <message>
+        <source>the export folder does not exist</source>
+        <translation>la carpeta de exportación no existe</translation>
+    </message>
+    <message>
+        <source>the export path has no folder</source>
+        <translation>la ruta de exportación no tiene carpeta</translation>
+    </message>
+    <message>
+        <source>the export path is a directory</source>
+        <translation>la ruta de exportación es un directorio</translation>
+    </message>
+    <message>
+        <source>the export path must be absolute</source>
+        <translation>la ruta de exportación debe ser absoluta</translation>
+    </message>
+    <message>
+        <source>the file already exists; choose overwrite to replace it</source>
+        <translation>el archivo ya existe; elija sobrescribir para reemplazarlo</translation>
+    </message>
+    <message>
+        <source>the file is larger than {} bytes</source>
+        <translation>el archivo tiene más de {} bytes</translation>
+    </message>
+    <message>
+        <source>the file is not base64</source>
+        <translation>el archivo no es base64</translation>
+    </message>
+    <message>
+        <source>the file path must be absolute</source>
+        <translation>la ruta del archivo debe ser absoluta</translation>
+    </message>
+    <message>
+        <source>the master password needs at least 8 characters</source>
+        <translation>La contraseña maestra debe tener al menos 8 caracteres</translation>
+    </message>
+    <message>
+        <source>the message is too long</source>
+        <translation>el mensaje es demasiado largo</translation>
+    </message>
+    <message>
+        <source>the old hub</source>
+        <translation>el viejo centro</translation>
+    </message>
+    <message>
+        <source>the password was changed on another device, unlock with the new one</source>
+        <translation>la contraseña fue cambiada en otro dispositivo, desbloquear con la nueva</translation>
+    </message>
+    <message>
+        <source>the sync task failed</source>
+        <translation>la tarea de sincronización falló</translation>
+    </message>
+    <message>
+        <source>the vault data is damaged</source>
+        <translation>Los datos de la bóveda están dañados</translation>
+    </message>
+    <message>
+        <source>the vault is locked</source>
+        <translation>La bóveda está bloqueada</translation>
+    </message>
+    <message>
+        <source>this device already holds a vault</source>
+        <translation>Este dispositivo ya tiene una bóveda</translation>
+    </message>
+    <message>
+        <source>this device does not listen for other devices, turn on letting devices connect in Settings or the services.tessera.listen option</source>
+        <translation>este dispositivo no escucha otros dispositivos, active permitir que los dispositivos se conecten en Configuración o en la opción services.tessera.listen</translation>
+    </message>
+    <message>
+        <source>this device has no network address the others can reach, connect it to the network first</source>
+        <translation>este dispositivo no tiene una dirección de red a la que los demás puedan acceder, conéctelo a la red primero</translation>
+    </message>
+    <message>
+        <source>this device holds no vault yet</source>
+        <translation>Este dispositivo aún no tiene ninguna bóveda</translation>
+    </message>
+    <message>
+        <source>this entry already exists</source>
+        <translation>Este elemento ya existe</translation>
+    </message>
+    <message>
+        <source>this file is not a Tessera backup or a KeePassXC export</source>
+        <translation>este archivo no es una copia de seguridad de Tessera ni una exportación de KeePassXC</translation>
+    </message>
+    <message>
+        <source>unexpected reply: {error}</source>
+        <translation>respuesta inesperada: {error}</translation>
+    </message>
+    <message>
+        <source>unreadable reply: {error}</source>
+        <translation>respuesta ilegible: {error}</translation>
+    </message>
+    <message>
+        <source>unreadable request: {error}</source>
+        <translation>solicitud ilegible: {error}</translation>
+    </message>
+    <message>
+        <source>wrong password</source>
+        <translation>Contraseña incorrecta</translation>
+    </message>
+    <message>
+        <source>{path} is not a file</source>
+        <translation>{path} no es un archivo</translation>
+    </message>
+    <message>
+        <source>{} did not answer</source>
+        <translation>{} no respondió</translation>
+    </message>
+    <message>
+        <source>{}: {error}</source>
+        <translation>{}: {error}</translation>
+    </message>
+</context>
+</TS>

@@ -1,6 +1,9 @@
 #include "native.h"
 
+#include <QtCore/QCoreApplication>
+#include <QtCore/QLocale>
 #include <QtCore/QMetaObject>
+#include <QtCore/QTranslator>
 #include <QtCore/QMimeData>
 #include <QtCore/QUrl>
 #include <QtCore/QVariant>
@@ -47,6 +50,7 @@ protected:
 namespace {
 
 QSystemTrayIcon* tray = nullptr;
+QTranslator* translator = nullptr;
 QMenu* trayMenu = nullptr;
 
 QIcon trayIcon(int state)
@@ -203,6 +207,45 @@ void openUrl(const QString& url)
 void quit()
 {
     QCoreApplication::quit();
+}
+
+bool applyLanguage(const QString& language)
+{
+    if (translator) {
+        QCoreApplication::removeTranslator(translator);
+        delete translator;
+        translator = nullptr;
+    }
+    QString code = language;
+    if (code.isEmpty() || code == QStringLiteral("system")) {
+        const QLocale locale = QLocale::system();
+        code = locale.name();
+        const QString languagePart = locale.language() == QLocale::Portuguese ? QStringLiteral("pt_BR") : QLocale(locale.language()).name();
+        code = languagePart;
+        if (code == QStringLiteral("en")) {
+            return false;
+        }
+    }
+    if (code == QStringLiteral("en")) {
+        return false;
+    }
+    if (code == QStringLiteral("pt")) {
+        code = QStringLiteral("pt_BR");
+    }
+    auto* loaded = new QTranslator;
+    const bool found = loaded->load(QStringLiteral(":/translations/%1.qm").arg(code));
+    if (!found) {
+        delete loaded;
+        return false;
+    }
+    translator = loaded;
+    QCoreApplication::installTranslator(translator);
+    return true;
+}
+
+QString translate(const QString& context, const QString& text)
+{
+    return QCoreApplication::translate(context.toUtf8().constData(), text.toUtf8().constData());
 }
 
 }

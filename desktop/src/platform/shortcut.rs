@@ -5,12 +5,14 @@ use std::thread;
 use ashpd::desktop::global_shortcuts::{BindShortcutsOptions, GlobalShortcuts, NewShortcut};
 use ashpd::desktop::{CreateSessionOptions, ResponseError};
 use futures_lite::StreamExt;
+use std::time::Duration;
 
 pub const SHORTCUT_ID: &str = "toggle";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Backend {
     Portal,
+    X11,
     Manual,
 }
 
@@ -37,8 +39,14 @@ impl Session {
     }
 }
 
-pub fn select(portal: bool, _session: Session) -> Backend {
-    if portal { Backend::Portal } else { Backend::Manual }
+pub fn select(portal: bool, session: Session) -> Backend {
+    if portal {
+        Backend::Portal
+    } else if session.x11 {
+        Backend::X11
+    } else {
+        Backend::Manual
+    }
 }
 
 fn key_name(raw: &str) -> Option<String> {
@@ -236,6 +244,175 @@ async fn configure_portal() -> Result<(), String> {
     configured
 }
 
+fn keysym(key: &str) -> Option<u32> {
+    let upper = key.to_ascii_uppercase();
+    if upper.len() == 1 && upper.chars().next().is_some_and(|character| character.is_ascii_alphanumeric()) {
+        return Some(upper.as_bytes()[0] as u32);
+    }
+    let symbol = match upper.as_str() {
+        "SPACE" => 0x0020,
+        "RETURN" | "ENTER" => 0xff0d,
+        "ESC" | "ESCAPE" => 0xff1b,
+        "TAB" => 0xff09,
+        "BACKSPACE" => 0xff08,
+        "DELETE" => 0xffff,
+        "INSERT" => 0xff63,
+        "HOME" => 0xff50,
+        "END" => 0xff57,
+        "PGUP" | "PAGEUP" | "PAGE_UP" => 0xff55,
+        "PGDOWN" | "PAGEDOWN" | "PAGE_DOWN" => 0xff56,
+        "UP" => 0xff52,
+        "DOWN" => 0xff54,
+        "LEFT" => 0xff51,
+        "RIGHT" => 0xff53,
+        "PRINT" => 0xff61,
+        _ => {
+            if let Some(number) = upper.strip_prefix('F').and_then(|rest| rest.parse::<u8>().ok()).filter(|number| (1..=12).contains(number)) {
+                0xffbe + u32::from(number - 1)
+            } else {
+                return None;
+            }
+        }
+    };
+    Some(symbol)
+}
+
+pub struct X11Grab {
+    running: Arc<AtomicBool>,
+}
+
+impl X11Grab {
+    pub fn bind(shortcut: &str, sink: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
+        let combination = parse(shortcut).ok_or_else(|| "The shortcut needs Ctrl, Alt or Meta and a key".to_owned())?;
+        let symbol = keysym(&combination.key).ok_or_else(|| format!("The shortcut key {} is not supported on X11", combination.key))?;
+        let running = Arc::new(AtomicBool::new(true));
+        let flag = running.clone();
+        let sink: Arc<dyn Fn() + Send + Sync> = Arc::new(sink);
+        let (ready, wait) = std::sync::mpsc::channel::<Result<(), String>>();
+        thread::Builder::new()
+            .name("tessera-x11-shortcut".into())
+            .spawn(move || {
+                if let Err(error) = run_x11(&combination, symbol, &flag, sink, ready) {
+                    eprintln!("The global shortcut is not bound: {error}");
+                }
+            })
+            .map_err(|error| error.to_string())?;
+        match wait.recv_timeout(Duration::from_secs(5)) {
+            Ok(Ok(())) => Ok(Self { running }),
+            Ok(Err(error)) => {
+                running.store(false, Ordering::SeqCst);
+                Err(error)
+            }
+            Err(_) => {
+                running.store(false, Ordering::SeqCst);
+                Err("The X11 connection did not answer".to_owned())
+            }
+        }
+    }
+
+    pub fn stop(&self) {
+        self.running.store(false, Ordering::SeqCst);
+    }
+
+    pub fn configure(&self) -> Result<(), String> {
+        Err("This desktop uses an X11 key grab that needs no extra configuration".to_owned())
+    }
+}
+
+fn run_x11(
+    combination: &Combination,
+    symbol: u32,
+    running: &AtomicBool,
+    sink: Arc<dyn Fn() + Send + Sync>,
+    ready: std::sync::mpsc::Sender<Result<(), String>>,
+) -> Result<(), String> {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::{ConnectionExt, GrabMode, ModMask};
+    use x11rb::protocol::Event;
+    let (connection, screen_number) = x11rb::connect(None).map_err(|error| error.to_string())?;
+    let setup = connection.setup();
+    let screen = &setup.roots[screen_number];
+    let root = screen.root;
+    let count = u32::from(setup.max_keycode - setup.min_keycode) + 1;
+    let mapping = connection
+        .get_keyboard_mapping(setup.min_keycode, count as u8)
+        .map_err(|error| error.to_string())?
+        .reply()
+        .map_err(|error| error.to_string())?;
+    let per = usize::from(mapping.keysyms_per_keycode);
+    let keycode = mapping
+        .keysyms
+        .chunks(per)
+        .enumerate()
+        .find(|(_, keysyms)| keysyms.contains(&symbol))
+        .map(|(index, _)| setup.min_keycode + index as u8)
+        .ok_or_else(|| "The chosen key is not on the keyboard".to_owned())?;
+    let mut mods = 0u16;
+    if combination.meta {
+        mods |= u16::from(ModMask::M4);
+    }
+    if combination.ctrl {
+        mods |= u16::from(ModMask::CONTROL);
+    }
+    if combination.alt {
+        mods |= u16::from(ModMask::M1);
+    }
+    if combination.shift {
+        mods |= u16::from(ModMask::SHIFT);
+    }
+    let locks = [0u16, 2, 16, 8, 128, 2 | 16, 2 | 8, 16 | 8, 2 | 16 | 8];
+    for extra in locks {
+        connection
+            .grab_key(false, root, (mods | extra).into(), keycode, GrabMode::ASYNC, GrabMode::ASYNC)
+            .map_err(|error| error.to_string())?
+            .check()
+            .map_err(|error| format!("Another program already holds this shortcut ({error})"))?;
+    }
+    connection.flush().map_err(|error| error.to_string())?;
+    let _ = ready.send(Ok(()));
+    while running.load(Ordering::SeqCst) {
+        match connection.poll_for_event() {
+            Ok(Some(Event::KeyPress(event))) if event.detail == keycode && (u16::from(event.state) & mods) == mods => sink(),
+            Ok(_) => thread::sleep(Duration::from_millis(15)),
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    for extra in locks {
+        let _ = connection.ungrab_key(keycode, root, (mods | extra).into());
+    }
+    let _ = connection.flush();
+    Ok(())
+}
+
+pub enum Binding {
+    Portal(Portal),
+    X11(X11Grab),
+}
+
+impl Binding {
+    pub fn bind(shortcut: &str, sink: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
+        match selected() {
+            Backend::Portal => Portal::bind(shortcut, sink).map(Binding::Portal),
+            Backend::X11 => X11Grab::bind(shortcut, sink).map(Binding::X11),
+            Backend::Manual => Err("This desktop has no global shortcut service".to_owned()),
+        }
+    }
+
+    pub fn stop(&self) {
+        match self {
+            Binding::Portal(portal) => portal.stop(),
+            Binding::X11(grab) => grab.stop(),
+        }
+    }
+
+    pub fn configure(&self) -> Result<(), String> {
+        match self {
+            Binding::Portal(portal) => portal.configure(),
+            Binding::X11(grab) => grab.configure(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -278,6 +455,59 @@ mod tests {
         assert_eq!(select(true, wayland), Backend::Portal);
         assert_eq!(select(true, x11), Backend::Portal);
         assert_eq!(select(false, wayland), Backend::Manual);
-        assert_eq!(select(false, x11), Backend::Manual);
+        assert_eq!(select(false, x11), Backend::X11);
+    }
+
+    #[test]
+    fn x11_grab_receives_the_shortcut_under_a_real_display() {
+        use x11rb::connection::Connection;
+        use x11rb::protocol::xproto::ConnectionExt;
+        use std::sync::atomic::AtomicUsize;
+        use x11rb::protocol::xtest::ConnectionExt as XtestExt;
+        if std::env::var_os("DISPLAY").is_none() || x11rb::connect(None).is_err() {
+            return;
+        }
+        let hits = Arc::new(AtomicUsize::new(0));
+        let counter = hits.clone();
+        let grab = X11Grab::bind("Super+P", move || {
+            counter.fetch_add(1, Ordering::SeqCst);
+        })
+        .expect("the X11 shortcut binds");
+        let (connection, screen) = x11rb::connect(None).expect("an X11 connection");
+        let setup = connection.setup();
+        let root = setup.roots[screen].root;
+        let count = u32::from(setup.max_keycode - setup.min_keycode) + 1;
+        let mapping = connection.get_keyboard_mapping(setup.min_keycode, count as u8).unwrap().reply().unwrap();
+        let per = usize::from(mapping.keysyms_per_keycode);
+        let keycode_for = |symbol: u32| -> u8 {
+            mapping
+                .keysyms
+                .chunks(per)
+                .enumerate()
+                .find(|(_, keysyms)| keysyms.contains(&symbol))
+                .map(|(index, _)| setup.min_keycode + index as u8)
+                .expect("the key is mapped")
+        };
+        let (super_key, p_key) = (keycode_for(0xffeb), keycode_for(0x50));
+        for (kind, key) in [(2u8, super_key), (2, p_key), (3, p_key), (3, super_key)] {
+            connection.xtest_fake_input(kind, key, 0, root, 0, 0, 0).unwrap().check().unwrap();
+        }
+        connection.flush().unwrap();
+        for _ in 0..100 {
+            if hits.load(Ordering::SeqCst) > 0 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        grab.stop();
+        assert!(hits.load(Ordering::SeqCst) >= 1, "the sink sees Super+P");
+    }
+
+    #[test]
+    fn x11_keysyms_cover_letters_and_named_keys() {
+        assert_eq!(keysym("P"), Some(0x50));
+        assert_eq!(keysym("Return"), Some(0xff0d));
+        assert_eq!(keysym("F5"), Some(0xffc2));
+        assert_eq!(keysym("Unicorns"), None);
     }
 }

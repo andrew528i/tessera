@@ -24,7 +24,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -61,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.BrowserDetection
+import dev.panzer.tessera.data.SourceLogos
+import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.Pill
@@ -74,6 +80,7 @@ import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.SelectableRow
 import dev.panzer.tessera.ui.components.SettingRow
 import dev.panzer.tessera.ui.components.TesseraTextField
+import dev.panzer.tessera.ui.components.Tile
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.data.AppSettings
@@ -168,19 +175,38 @@ fun browserTitle(id: String): String = when (browserKeyOf(id)) {
     else -> ""
 }
 
-fun browserIcon(id: String): Int? = when (browserKeyOf(id)) {
-    "chrome" -> R.drawable.ic_browser_chrome
-    "chromium" -> R.drawable.ic_browser_chromium
-    "firefox" -> R.drawable.ic_browser_firefox
-    "librewolf" -> R.drawable.ic_browser_librewolf
-    "brave" -> R.drawable.ic_browser_brave
-    "vivaldi" -> R.drawable.ic_browser_vivaldi
-    "edge" -> R.drawable.ic_browser_edge
-    "opera" -> R.drawable.ic_browser_opera
-    "samsung-internet" -> R.drawable.ic_browser_samsung_internet
-    "duckduckgo" -> R.drawable.ic_browser_duckduckgo
-    "vanadium" -> R.drawable.ic_browser_vanadium
-    else -> null
+@Composable
+private fun ImportSourceLogo(info: uniffi.tessera.ImportSourceInfo) {
+    val context = LocalContext.current
+    val title = stringResource(sourceTitleKey(info.titleKey))
+    val browserId = browserKeyOf(info.id)
+    var appIcon by remember(info.id, info.installed) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(info.id, info.installed) {
+        if (info.installed && browserId.isNotEmpty()) {
+            BrowserDetection.installedPackage(context, browserId)?.let { packageName ->
+                appIcon = WebsiteIcons.appIcon(context, packageName)
+            }
+        }
+    }
+    val found = appIcon
+    if (found != null) {
+        Tile(title, found, 32.dp)
+    } else {
+        val icon = SourceLogos.icon(info.logo)
+        Box(
+            Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(32.dp * 0.28f))
+                .background(Palette.raised),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (icon != null) {
+                Image(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
+            } else {
+                Text(title.trim().firstOrNull()?.uppercase() ?: "?", color = Palette.text)
+            }
+        }
+    }
 }
 
 fun sourceTag(id: String): String = when (id) {
@@ -226,15 +252,12 @@ private fun ImportSourcePanel(
                 Column {
                     installed.forEachIndexed { index, info ->
                         if (index > 0) Divider()
-                        val icon = browserIcon(info.id)
                         SettingRow(
                             stringResource(sourceTitleKey(info.titleKey)),
                             stringResource(sourceHelpKey(info.helpKey)),
                             onClick = { onPick(info) },
                             tag = "$tagPrefix${sourceTag(info.id)}",
-                            leading = icon?.let { drawable ->
-                                { Image(painterResource(drawable), contentDescription = null, modifier = Modifier.size(22.dp)) }
-                            },
+                            leading = { ImportSourceLogo(info) },
                         )
                     }
                 }
@@ -245,15 +268,12 @@ private fun ImportSourcePanel(
             Column {
                 other.forEachIndexed { index, info ->
                     if (index > 0) Divider()
-                    val icon = browserIcon(info.id)
                     SettingRow(
                         stringResource(sourceTitleKey(info.titleKey)),
                         stringResource(sourceHelpKey(info.helpKey)),
                         onClick = { onPick(info) },
                         tag = "$tagPrefix${sourceTag(info.id)}",
-                        leading = icon?.let { drawable ->
-                            { Image(painterResource(drawable), contentDescription = null, modifier = Modifier.size(22.dp)) }
-                        },
+                        leading = { ImportSourceLogo(info) },
                     )
                 }
             }

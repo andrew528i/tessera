@@ -1904,6 +1904,10 @@ fn desktop_detection_finds_profiles_in_standard_flatpak_snap_and_nix_locations()
         ]
     );
     assert_eq!(found[0].profile.as_deref().map(std::path::Path::new), Some(first.as_path()));
+    assert_eq!(found[0].profiles.len(), 2);
+    assert_eq!(found[0].profiles[0].name, "Default");
+    assert_eq!(std::path::Path::new(&found[0].profiles[0].path), first.as_path());
+    assert_eq!(found[0].profiles[1].name, "Other");
     assert_eq!(found[1].profile.as_deref().map(std::path::Path::new), Some(librewolf.as_path()));
     assert_eq!(found[2].profile, None);
     assert_eq!(found[3].profile.as_deref().map(std::path::Path::new), Some(chromium.as_path()));
@@ -1920,13 +1924,20 @@ fn desktop_detection_finds_profiles_in_standard_flatpak_snap_and_nix_locations()
     );
     assert_eq!(entries[0].origin, import::SourceOrigin::FoundOnDevice);
     assert_eq!(entries[0].path, first.to_string_lossy());
+    assert_eq!(entries[0].profiles.len(), 2);
     assert_eq!(entries[1].origin, import::SourceOrigin::FoundOnDevice);
     assert_eq!(entries[2].origin, import::SourceOrigin::File);
     assert!(entries[..8].iter().all(|entry| entry.installed));
     assert!(entries[8..].iter().all(|entry| !entry.installed));
     assert_eq!(ids[8], "tessera");
-    assert!(ids.contains(&"firefox"));
+    assert!(!ids.contains(&"firefox"));
+    assert!(!ids.contains(&"chrome"));
     assert!(ids.contains(&"apple"));
+    let unique: std::collections::BTreeSet<&str> = ids.iter().copied().collect();
+    assert_eq!(unique.len(), entries.len());
+    assert!(entries.iter().all(|entry| !entry.logo.is_empty()));
+    assert_eq!(entries[8].logo, "tessera");
+    assert_eq!(entries.last().unwrap().logo, "apple");
     assert!(import::desktop_browsers_in(&TempDir::new().unwrap().path().join("empty")).is_empty());
 }
 
@@ -1947,25 +1958,111 @@ fn installed_browser_sources_come_first_on_android_and_firefox_falls_back_to_fil
     assert_eq!(entries[0].help_key, "import_source_firefox_subtitle");
 
     let detected = [
-        import::DetectedBrowser { browser: import::Browser::Vanadium, profile: None },
-        import::DetectedBrowser { browser: import::Browser::Firefox, profile: None },
-        import::DetectedBrowser { browser: import::Browser::Chrome, profile: None },
-        import::DetectedBrowser { browser: import::Browser::Brave, profile: None },
+        import::DetectedBrowser { browser: import::Browser::Vanadium, profile: None, profiles: Vec::new(), icon: None },
+        import::DetectedBrowser { browser: import::Browser::Firefox, profile: None, profiles: Vec::new(), icon: None },
+        import::DetectedBrowser { browser: import::Browser::Chrome, profile: None, profiles: Vec::new(), icon: None },
+        import::DetectedBrowser { browser: import::Browser::Brave, profile: None, profiles: Vec::new(), icon: None },
     ];
     let android = import::available_sources(import::Platform::Android, &detected);
     let ids: Vec<&str> = android.iter().map(|entry| entry.id).collect();
     assert_eq!(
-        &ids[..4],
-        ["chrome", "firefox", "brave", "vanadium"]
+        ids,
+        [
+            "chrome",
+            "firefox",
+            "brave",
+            "vanadium",
+            "samsung-internet",
+            "edge",
+            "opera",
+            "vivaldi",
+            "duckduckgo",
+            "tessera",
+            "keepassxc",
+            "1password",
+            "bitwarden",
+            "apple"
+        ]
     );
     assert!(android[..4].iter().all(|entry| entry.installed));
+    assert!(android[4..].iter().all(|entry| !entry.installed));
     assert_eq!(android[0].title_key, "import_source_chrome");
     assert_eq!(android[0].help_key, "import_source_chrome_subtitle");
     assert_eq!(android[2].title_key, "import_source_brave");
     assert_eq!(android[2].help_key, "import_source_brave_subtitle");
-    assert_eq!(ids[4], "tessera");
-    assert!(!ids.contains(&"apple") || android.iter().find(|entry| entry.id == "apple").is_some_and(|entry| !entry.installed));
-    assert!(!android.iter().skip(4).any(|entry| entry.id == "chrome" || entry.id == "firefox"));
+    assert!(android.iter().all(|entry| !entry.logo.is_empty()));
+    let unique: std::collections::BTreeSet<&str> = ids.iter().copied().collect();
+    assert_eq!(unique.len(), android.len());
+}
+
+#[test]
+fn desktop_detection_keeps_one_row_per_browser_with_compact_profile_choices_and_icons() {
+    let home = TempDir::new().unwrap();
+    let root = home.path();
+    let native = root.join(".mozilla/firefox");
+    let default = native.join("aaa.default-release");
+    let work = native.join("bbb.work");
+    firefox_profile_fixture(&default);
+    firefox_profile_fixture(&work);
+    let flatpak = root.join(".var/app/org.mozilla.firefox/.mozilla/firefox/ccc.default-release");
+    firefox_profile_fixture(&flatpak);
+    std::fs::write(
+        native.join("profiles.ini"),
+        format!(
+            "[Profile0]\nName=Work\nIsRelative=1\nPath={}\n\n[Profile1]\nName=Default\nIsRelative=1\nPath={}\nDefault=1\n",
+            work.file_name().unwrap().to_string_lossy(),
+            default.file_name().unwrap().to_string_lossy()
+        ),
+    )
+    .unwrap();
+    // Native and Flatpak installs of Brave are one product with one top-level source.
+    chrome_profile_fixture(&root.join(".config/BraveSoftware/Brave-Browser/Default"));
+    chrome_profile_fixture(&root.join(".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser/Default"));
+    // The installed icon theme is preferred over the bundled fallback.
+    let applications = root.join(".local/share/applications");
+    std::fs::create_dir_all(&applications).unwrap();
+    std::fs::write(applications.join("brave-browser.desktop"), "[Desktop Entry]\nName=Brave\nIcon=brave-browser\n").unwrap();
+    let icons = root.join(".local/share/icons/hicolor/scalable/apps");
+    std::fs::create_dir_all(&icons).unwrap();
+    let icon_path = icons.join("brave-browser.svg");
+    std::fs::write(&icon_path, "<svg xmlns=\"http://www.w3.org/2000/svg\"/>").unwrap();
+
+    let found = import::desktop_browsers_in(root);
+    let firefox: Vec<&import::DetectedBrowser> = found.iter().filter(|entry| entry.browser == import::Browser::Firefox).collect();
+    assert_eq!(firefox.len(), 1);
+    assert_eq!(firefox[0].profiles.len(), 3);
+    assert_eq!(firefox[0].profiles[0].name, "Default");
+    assert_eq!(std::path::Path::new(&firefox[0].profiles[0].path), default.as_path());
+    let names: std::collections::BTreeSet<&str> = firefox[0].profiles.iter().map(|profile| profile.name.as_str()).collect();
+    assert_eq!(names, ["Default", "Work", "ccc.default-release"].into_iter().collect());
+    let brave: Vec<&import::DetectedBrowser> = found.iter().filter(|entry| entry.browser == import::Browser::Brave).collect();
+    assert_eq!(brave.len(), 1);
+    assert_eq!(brave[0].icon.as_deref().map(std::path::Path::new), Some(icon_path.as_path()));
+
+    let entries = import::available_sources(import::Platform::Desktop, &found);
+    let ids: Vec<&str> = entries.iter().map(|entry| entry.id).collect();
+    assert_eq!(ids.iter().filter(|id| **id == "firefox-device").count(), 1);
+    assert_eq!(ids.iter().filter(|id| **id == "brave-device").count(), 1);
+    assert!(!ids.iter().any(|id| *id == "firefox" || *id == "brave"));
+    let unique: std::collections::BTreeSet<&str> = ids.iter().copied().collect();
+    assert_eq!(unique.len(), entries.len());
+    assert!(entries[..found.len()].iter().all(|entry| entry.installed));
+    assert_eq!(entries[0].profiles.len(), 3);
+    let brave_entry = entries.iter().find(|entry| entry.id == "brave-device").unwrap();
+    assert_eq!(brave_entry.icon.as_deref().map(std::path::Path::new), Some(icon_path.as_path()));
+
+    // Without a Default flag, the most recently used login database is chosen first.
+    let recent = TempDir::new().unwrap();
+    let base = recent.path().join(".mozilla/firefox");
+    let older = base.join("older.default-release");
+    let newer = base.join("newer.work");
+    firefox_profile_fixture(&older);
+    firefox_profile_fixture(&newer);
+    let old_time = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    std::fs::OpenOptions::new().write(true).open(older.join("logins.json")).unwrap().set_modified(old_time).unwrap();
+    let detected = import::desktop_browsers_in(recent.path());
+    assert_eq!(detected.len(), 1);
+    assert_eq!(std::path::Path::new(&detected[0].profiles[0].path), newer.as_path());
 }
 
 #[test]

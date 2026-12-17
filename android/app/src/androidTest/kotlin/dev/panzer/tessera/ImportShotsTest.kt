@@ -210,6 +210,40 @@ class ImportShotsTest {
     }
 
     @Test
+    fun sourceListInstalledShot() {
+        BrowserDetection.overrideForTests = setOf("com.android.chrome", "com.brave.browser")
+        try {
+            openMain()
+            openSettingsRow("importBackup")
+            waitFor("sourceChrome")
+            waitFor("sourceBrave")
+            shot("sources-installed.png")
+            compose.onNodeWithTag("sourceApple").performScrollTo()
+            Thread.sleep(300)
+            shot("sources-installed-bottom.png")
+        } finally {
+            BrowserDetection.overrideForTests = null
+        }
+    }
+
+    @Test
+    fun sourceListNoneShot() {
+        BrowserDetection.overrideForTests = emptySet()
+        try {
+            openMain()
+            openSettingsRow("importBackup")
+            waitFor("sourceChrome")
+            waitFor("sourceApple")
+            shot("sources-none.png")
+            compose.onNodeWithTag("sourceApple").performScrollTo()
+            Thread.sleep(300)
+            shot("sources-none-bottom.png")
+        } finally {
+            BrowserDetection.overrideForTests = null
+        }
+    }
+
+    @Test
     fun appleReviewShowsTheTotpWarning() {
         openMain()
         writeDownload(

@@ -658,7 +658,7 @@ TestCase {
         compare(view.otherSources.length, 2)
         verify(named("importSourceBraveDevice") !== null)
         verify(named("importSourceFirefoxDevice") !== null)
-        verify(view.sourceIcon("brave-device").toString().endsWith("browser-brave.svg"))
+        verify(view.sourceIcon("brave-device").toString().endsWith("source-brave.svg"))
         press("importSourceBraveDevice")
         compare(view.source, "brave-device")
         compare(view.stage, "pick")
@@ -669,7 +669,43 @@ TestCase {
         press("importSourceChrome")
         compare(view.source, "chrome")
         compare(view.stage, "pick")
-        compare(view.sourceIcon("chrome").toString().endsWith("browser-chrome.svg"), true)
+        compare(view.sourceIcon("chrome").toString().endsWith("source-chrome.svg"), true)
+    }
+
+    function test_every_source_has_a_logo_and_firefox_profiles_are_chosen_inside_the_source() {
+        fake.sources = [
+            {
+                "id": "firefox-device", "logo": "firefox", "origin": "device",
+                "path": "/home/person/.mozilla/firefox/aaa.default-release", "installed": true,
+                "helpKey": "import_source_firefox_device_subtitle",
+                "profiles": [
+                    { "name": "Default", "path": "/home/person/.mozilla/firefox/aaa.default-release" },
+                    { "name": "Work", "path": "/home/person/.mozilla/firefox/bbb.work" }
+                ]
+            },
+            { "id": "tessera", "logo": "tessera", "origin": "file", "path": "", "installed": false },
+            { "id": "chrome", "logo": "chrome", "origin": "file", "path": "", "installed": false }
+        ]
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        verify(view.visible)
+        const logos = ["tessera", "keepassxc", "1password", "bitwarden", "apple", "chrome", "chromium", "firefox", "librewolf", "brave", "vivaldi", "edge", "opera", "samsung-internet", "duckduckgo", "vanadium"]
+        for (let index = 0; index < logos.length; ++index) {
+            verify(view.sourceIcon(logos[index]).toString().endsWith("source-" + logos[index] + ".svg"), logos[index])
+        }
+        press("importSourceFirefoxDevice")
+        compare(view.stage, "profile")
+        compare(view.source, "firefox-device")
+        verify(named("importProfile_0") !== null)
+        verify(named("importProfile_1") !== null)
+        compare(named("importProfile_0").text, "Default")
+        compare(named("importProfile_1").text, "Work")
+        press("importProfile_1")
+        compare(view.filePath, "/home/person/.mozilla/firefox/bbb.work")
+        compare(fake.last("previewImport"), ["previewImport", "/home/person/.mozilla/firefox/bbb.work", "", ""])
     }
 
     function test_journal_lists_locked_saves_imports_and_exports() {

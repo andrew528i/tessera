@@ -33,6 +33,19 @@ object BrowserDetection {
         return detect(installed)
     }
 
+    /** First installed package for this browser, choosing the stable package before beta/nightly variants. */
+    fun installedPackage(context: Context, browserId: String): String? {
+        overrideForTests?.let { packages -> return preferredPackage(browserId, packages) }
+        val browser = BROWSERS.firstOrNull { it.id == browserId } ?: return null
+        val manager = context.packageManager
+        return browser.packages.firstOrNull { isInstalled(manager, it) }
+    }
+
+    fun preferredPackage(browserId: String, packages: Set<String>): String? {
+        val browser = BROWSERS.firstOrNull { it.id == browserId } ?: return null
+        return browser.packages.firstOrNull { it in packages }
+    }
+
     private fun isInstalled(manager: PackageManager, packageName: String): Boolean = try {
         manager.getPackageInfo(packageName, 0)
         true

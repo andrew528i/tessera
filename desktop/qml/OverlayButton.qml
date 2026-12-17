@@ -4,6 +4,8 @@ import QtQuick.Controls.Basic
 Button {
     id: control
     property string variant: "normal"
+    property bool iconTile: false
+    property bool alignLeft: false
     property int fontSize: 11
     readonly property color dangerColor: palette.danger
     readonly property bool primary: variant === "primary"
@@ -11,7 +13,7 @@ Button {
     readonly property bool quiet: variant === "quiet"
 
     implicitWidth: Math.max(64, contentItem.implicitWidth + 20)
-    implicitHeight: 32
+    implicitHeight: iconTile ? 40 : 32
     padding: 8
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
@@ -27,12 +29,20 @@ Button {
 
         Row {
             id: contentRow
-            anchors.centerIn: parent
-            spacing: 5
+            x: control.alignLeft ? 12 : (parent.width - width) / 2
+            y: (parent.height - height) / 2
+            spacing: control.iconTile ? 8 : 5
 
+            EntryIcon {
+                objectName: "buttonIconTile"
+                visible: control.iconTile && control.icon.source.toString().length > 0
+                title: control.text
+                source: control.icon.source
+                size: 30
+            }
             Image {
                 objectName: "buttonIcon"
-                visible: control.icon.source.toString().length > 0
+                visible: !control.iconTile && control.icon.source.toString().length > 0
                 source: control.icon.source
                 width: visible ? 16 : 0
                 height: visible ? 16 : 0
@@ -44,7 +54,7 @@ Button {
             Label {
                 visible: control.text.length > 0
                 text: control.text
-                horizontalAlignment: Text.AlignHCenter
+                horizontalAlignment: control.alignLeft ? Text.AlignLeft : Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
                 color: !control.enabled ? palette.placeholderText

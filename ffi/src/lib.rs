@@ -378,6 +378,7 @@ pub enum ImportSourceOrigin {
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct ImportSourceInfo {
     pub id: String,
+    pub logo: String,
     pub title_key: String,
     pub help_key: String,
     pub formats: Vec<ImportFormat>,
@@ -388,6 +389,7 @@ pub struct ImportSourceInfo {
 fn source_entry(entry: &core_import::SourceEntry) -> ImportSourceInfo {
     ImportSourceInfo {
         id: entry.id.to_owned(),
+        logo: entry.logo.to_owned(),
         title_key: entry.title_key.to_owned(),
         help_key: entry.help_key.to_owned(),
         formats: entry.formats.iter().copied().map(ImportFormat::of).collect(),
@@ -925,7 +927,12 @@ impl Tessera {
         let detected: Vec<core_import::DetectedBrowser> = detected_browsers
             .iter()
             .filter_map(|key| {
-                core_import::Browser::from_key(key).map(|browser| core_import::DetectedBrowser { browser, profile: None })
+                core_import::Browser::from_key(key).map(|browser| core_import::DetectedBrowser {
+                    browser,
+                    profile: None,
+                    profiles: Vec::new(),
+                    icon: None,
+                })
             })
             .collect();
         core_import::available_sources(core_import::Platform::Android, &detected).iter().map(source_entry).collect()
@@ -2163,15 +2170,47 @@ mod tests {
         let sources = tessera.import_sources(vec![]);
         assert_eq!(
             sources.iter().map(|source| source.id.as_str()).collect::<Vec<_>>(),
-            ["tessera", "keepassxc", "1password", "bitwarden", "chrome", "firefox", "apple"]
+            [
+                "chrome",
+                "firefox",
+                "brave",
+                "samsung-internet",
+                "edge",
+                "opera",
+                "vivaldi",
+                "duckduckgo",
+                "vanadium",
+                "tessera",
+                "keepassxc",
+                "1password",
+                "bitwarden",
+                "apple"
+            ]
         );
+        assert!(sources.iter().all(|source| !source.installed && !source.logo.is_empty()));
         let installed = tessera.import_sources(vec!["brave".into(), "chrome".into()]);
         assert_eq!(
             installed.iter().map(|source| source.id.as_str()).collect::<Vec<_>>(),
-            ["chrome", "brave", "tessera", "keepassxc", "1password", "bitwarden", "firefox", "apple"]
+            [
+                "chrome",
+                "brave",
+                "firefox",
+                "samsung-internet",
+                "edge",
+                "opera",
+                "vivaldi",
+                "duckduckgo",
+                "vanadium",
+                "tessera",
+                "keepassxc",
+                "1password",
+                "bitwarden",
+                "apple"
+            ]
         );
         let brave = installed.iter().find(|source| source.id == "brave").unwrap();
         assert!(brave.installed);
+        assert_eq!(brave.logo, "brave");
         assert_eq!(brave.title_key, "import_source_brave");
         assert_eq!(brave.help_key, "import_source_brave_subtitle");
         assert_eq!(brave.origin, ImportSourceOrigin::File);

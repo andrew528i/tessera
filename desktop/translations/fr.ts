@@ -1457,6 +1457,14 @@
         <source>Vivaldi → Settings → Privacy → Passwords → Export</source>
         <translation>Vivaldi → Réglages → Confidentialité → Mots de passe → Exporter</translation>
     </message>
+    <message>
+        <source>Choose a profile</source>
+        <translation>Choisir un profil</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>Installés</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>

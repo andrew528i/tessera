@@ -968,6 +968,7 @@ impl qobject::Backend {
             .map(|entry| {
                 serde_json::json!({
                     "id": entry.id,
+                    "logo": entry.logo,
                     "origin": match entry.origin {
                         tessera_core::import::SourceOrigin::File => "file",
                         tessera_core::import::SourceOrigin::FoundOnDevice => "device",
@@ -976,6 +977,11 @@ impl qobject::Backend {
                     "installed": entry.installed,
                     "titleKey": entry.title_key,
                     "helpKey": entry.help_key,
+                    "icon": entry.icon,
+                    "profiles": entry.profiles.iter().map(|profile| serde_json::json!({
+                        "name": profile.name,
+                        "path": profile.path,
+                    })).collect::<Vec<_>>(),
                 })
             })
             .collect();

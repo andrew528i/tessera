@@ -10,6 +10,7 @@ ColumnLayout {
     property string source: ""
     property string filePath: ""
     property string fileName: ""
+    property var profiles: []
     property string keyFilePath: ""
     property string sourceHelpKey: ""
     property string password: ""
@@ -36,6 +37,8 @@ ColumnLayout {
             closeRequested()
         } else if (stage === "source" || stage === "summary" || stage === "exportCredentials") {
             reset()
+        } else if (stage === "profile") {
+            stage = "source"
         } else if (stage === "pick") {
             stage = "source"
         } else if (stage === "credentials") {
@@ -52,6 +55,7 @@ ColumnLayout {
         source = ""
         filePath = ""
         fileName = ""
+        profiles = []
         keyFilePath = ""
         sourceHelpKey = ""
         password = ""
@@ -115,9 +119,25 @@ ColumnLayout {
         }
     }
 
-    function sourceIcon(id) {
-        const base = browserOf(id)
-        return base ? Qt.resolvedUrl("icons/browser-" + base + ".svg") : ""
+    function sourceLogo(id) {
+        switch (id) {
+        case "keepass": case "keepassxc": return "keepassxc"
+        case "1password": case "onepassword": return "1password"
+        case "bitwarden": return "bitwarden"
+        case "apple": return "apple"
+        case "tessera": return "tessera"
+        default:
+            const base = browserOf(id)
+            return base || "tessera"
+        }
+    }
+
+    function sourceIcon(id, logo, installedIcon) {
+        if (installedIcon) {
+            return installedIcon.startsWith("file:") ? installedIcon : "file://" + installedIcon
+        }
+        const key = logo || sourceLogo(id)
+        return Qt.resolvedUrl("icons/source-" + key + ".svg")
     }
 
     function helpKeyForId(id) {
@@ -210,6 +230,7 @@ ColumnLayout {
         source = kind === "keepassxc" ? "keepass" : kind
         filePath = ""
         fileName = ""
+        profiles = []
         keyFilePath = ""
         sourceHelpKey = helpKey || helpKeyForId(source)
         password = ""
@@ -225,6 +246,7 @@ ColumnLayout {
             source = item.id
             filePath = item.path
             fileName = ""
+            profiles = item.profiles || []
             keyFilePath = ""
             sourceHelpKey = item.helpKey || helpKeyForId(item.id)
             password = ""
@@ -232,11 +254,24 @@ ColumnLayout {
             report = ({})
             placement = "group"
             groupName = groupFor(item.id)
+            if (profiles.length > 1) {
+                stage = "profile"
+                return
+            }
             stage = "pick"
             requestPreview()
             return
         }
         startImport(item.id, item.helpKey)
+    }
+
+    function chooseProfile(profile) {
+        if (!profile || !profile.path) {
+            return
+        }
+        filePath = profile.path
+        stage = "pick"
+        requestPreview()
     }
 
     function pickFile(path) {
@@ -396,7 +431,7 @@ ColumnLayout {
                 spacing: 8
                 Label {
                     visible: importExport.installedSources.length > 0
-                    text: qsTr("On this computer")
+                    text: qsTr("Installed")
                     color: palette.placeholderText
                     font.pixelSize: 11
                 }
@@ -406,7 +441,9 @@ ColumnLayout {
                         objectName: importExport.sourceObjectName(modelData.id)
                         Layout.fillWidth: true
                         text: importExport.sourceTitle(modelData.id)
-                        icon.source: importExport.sourceIcon(modelData.id)
+                        icon.source: importExport.sourceIcon(modelData.id, modelData.logo, modelData.icon)
+                        iconTile: true
+                        alignLeft: true
                         enabled: !importExport.busy
                         onClicked: importExport.pickSource(modelData)
                     }
@@ -423,7 +460,9 @@ ColumnLayout {
                         objectName: importExport.sourceObjectName(modelData.id)
                         Layout.fillWidth: true
                         text: importExport.sourceTitle(modelData.id)
-                        icon.source: importExport.sourceIcon(modelData.id)
+                        icon.source: importExport.sourceIcon(modelData.id, modelData.logo, modelData.icon)
+                        iconTile: true
+                        alignLeft: true
                         enabled: !importExport.busy
                         onClicked: importExport.pickSource(modelData)
                     }
@@ -435,6 +474,55 @@ ColumnLayout {
             text: "←"
             Layout.preferredWidth: 40
             onClicked: importExport.reset()
+        }
+    }
+
+    ColumnLayout {
+        visible: importExport.stage === "profile"
+        Layout.fillWidth: true
+        spacing: 8
+        Label {
+            text: importExport.sourceTitle(importExport.source)
+            color: palette.windowText
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+        }
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTr("Choose a profile")
+            color: palette.placeholderText
+            font.pixelSize: 11
+        }
+        ScrollView {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(profileButtons.implicitHeight, Math.max(64, importExport.maxHeight - 168))
+            clip: true
+            contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ColumnLayout {
+                id: profileButtons
+                width: parent.width
+                spacing: 8
+                Repeater {
+                    model: importExport.profiles
+                    OverlayButton {
+                        objectName: "importProfile_" + index
+                        Layout.fillWidth: true
+                        text: modelData.name
+                        enabled: !importExport.busy
+                        onClicked: importExport.chooseProfile(modelData)
+                    }
+                }
+            }
+        }
+        OverlayButton {
+            objectName: "importProfileBack"
+            text: "←"
+            Layout.preferredWidth: 40
+            enabled: !importExport.busy
+            onClicked: importExport.back()
         }
     }
 

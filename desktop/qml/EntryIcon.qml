@@ -10,6 +10,7 @@ Rectangle {
     width: size
     height: size
     radius: Math.round(size * 0.28)
+    clip: true
     color: hasImage ? "transparent" : palette.tile(title)
 
     TesseraPalette { id: palette }

@@ -322,24 +322,50 @@ impl Browser {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProfileChoice {
+    pub name: String,
+    pub path: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DetectedBrowser {
     pub browser: Browser,
+    /// Preferred profile for display or direct reading, if one was found.
     pub profile: Option<String>,
+    /// Profiles that hold logins, the default or most recently used one first.
+    pub profiles: Vec<ProfileChoice>,
+    /// Path to the browser's installed desktop icon, when the icon theme has one.
+    pub icon: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceEntry {
     pub id: &'static str,
+    pub logo: &'static str,
     pub title_key: &'static str,
     pub help_key: &'static str,
     pub formats: &'static [Format],
     pub origin: SourceOrigin,
     pub installed: bool,
     pub path: String,
+    pub profiles: Vec<ProfileChoice>,
+    pub icon: Option<String>,
 }
 
-/// Builds the source list every client renders. Installed browsers come first
-/// in the platform's order, then the shared file sources stay available lower down.
+fn base_logo(source: Source) -> &'static str {
+    match source {
+        Source::Tessera => "tessera",
+        Source::KeePassXc => "keepassxc",
+        Source::OnePassword => "1password",
+        Source::Bitwarden => "bitwarden",
+        Source::Apple => "apple",
+        Source::Chrome | Source::ChromeDevice => "chrome",
+        Source::Firefox | Source::FirefoxDevice => "firefox",
+    }
+}
+
+/// Builds the source list every client renders: one row per product, installed
+/// browsers first in platform order, then every other source once.
 pub fn available_sources(platform: Platform, detected: &[DetectedBrowser]) -> Vec<SourceEntry> {
     let mut entries = Vec::new();
     let order = match platform {
@@ -350,63 +376,97 @@ pub fn available_sources(platform: Platform, detected: &[DetectedBrowser]) -> Ve
         let Some(found) = detected.iter().find(|found| found.browser == *browser) else {
             continue;
         };
-        let profile = found.profile.clone().unwrap_or_default();
         if platform == Platform::Desktop {
-            if browser.direct_profile() && !profile.is_empty() && usable_firefox(Path::new(&profile)) {
+            if browser.direct_profile() && !found.profiles.is_empty() {
                 entries.push(SourceEntry {
                     id: browser.device_key(),
+                    logo: browser.key(),
                     title_key: browser.device_title_key(),
                     help_key: browser.device_help_key(),
                     formats: browser.formats(),
                     origin: SourceOrigin::FoundOnDevice,
                     installed: true,
-                    path: profile,
+                    path: found.profiles[0].path.clone(),
+                    profiles: found.profiles.clone(),
+                    icon: found.icon.clone(),
                 });
             } else if browser.direct_profile() {
                 entries.push(SourceEntry {
                     id: browser.key(),
+                    logo: browser.key(),
                     title_key: browser.title_key(),
                     help_key: browser.help_key(),
                     formats: browser.formats(),
                     origin: SourceOrigin::File,
                     installed: true,
-                    path: profile,
+                    path: found.profile.clone().unwrap_or_default(),
+                    profiles: Vec::new(),
+                    icon: found.icon.clone(),
                 });
             } else {
                 entries.push(SourceEntry {
                     id: browser.device_key(),
+                    logo: browser.key(),
                     title_key: browser.device_title_key(),
                     help_key: browser.help_key(),
                     formats: browser.formats(),
                     origin: SourceOrigin::File,
                     installed: true,
-                    path: profile,
+                    path: found.profile.clone().unwrap_or_default(),
+                    profiles: Vec::new(),
+                    icon: found.icon.clone(),
                 });
             }
         } else {
             entries.push(SourceEntry {
                 id: browser.key(),
+                logo: browser.key(),
                 title_key: browser.title_key(),
                 help_key: browser.help_key(),
                 formats: browser.formats(),
                 origin: SourceOrigin::File,
                 installed: true,
                 path: String::new(),
+                profiles: Vec::new(),
+                icon: None,
             });
         }
     }
+    for browser in order {
+        if detected.iter().any(|found| found.browser == *browser) {
+            continue;
+        }
+        entries.push(SourceEntry {
+            id: browser.key(),
+            logo: browser.key(),
+            title_key: browser.title_key(),
+            help_key: browser.help_key(),
+            formats: browser.formats(),
+            origin: SourceOrigin::File,
+            installed: false,
+            path: String::new(),
+            profiles: Vec::new(),
+            icon: None,
+        });
+    }
     for info in SOURCES.iter().filter(|info| matches!(info.origin, SourceOrigin::File)) {
+        if matches!(info.source, Source::Chrome | Source::Firefox) {
+            continue;
+        }
         if entries.iter().any(|entry| entry.id == info.source.key()) {
             continue;
         }
         entries.push(SourceEntry {
             id: info.source.key(),
+            logo: base_logo(info.source),
             title_key: info.title_key,
             help_key: info.help_key,
             formats: info.formats,
             origin: info.origin,
             installed: false,
             path: String::new(),
+            profiles: Vec::new(),
+            icon: None,
         });
     }
     entries
@@ -718,14 +778,22 @@ pub fn local_browsers() -> Vec<DetectedBrowser> {
 pub fn desktop_browsers_in(home: &Path) -> Vec<DetectedBrowser> {
     let mut found = Vec::new();
     for browser in Browser::DESKTOP_ORDER {
-        let profile = desktop_profile(home, *browser);
-        let installed = browser
-            .desktop_binaries()
-            .iter()
-            .any(|name| nix_profile_binaries(home).iter().any(|root| root.join(name).is_file()));
-        if profile.is_some() || installed {
-            found.push(DetectedBrowser { browser: *browser, profile: profile.map(|path| path.to_string_lossy().into_owned()) });
+        let profiles = if browser.direct_profile() { firefox_profile_choices(home, *browser) } else { Vec::new() };
+        let preferred = if browser.direct_profile() {
+            profiles.first().map(|profile| profile.path.clone()).or_else(|| firefox_any_profile(home, *browser).map(|path| path.to_string_lossy().into_owned()))
+        } else {
+            chrome_preferred_profile(home, *browser).map(|path| path.to_string_lossy().into_owned())
+        };
+        let installed = preferred.is_some() || binary_installed(home, *browser) || !profiles.is_empty();
+        if !installed {
+            continue;
         }
+        found.push(DetectedBrowser {
+            browser: *browser,
+            profile: preferred,
+            profiles,
+            icon: desktop_icon(home, *browser),
+        });
     }
     found
 }
@@ -741,101 +809,312 @@ fn nix_profile_binaries(home: &Path) -> Vec<PathBuf> {
     .collect()
 }
 
-fn desktop_profile(home: &Path, browser: Browser) -> Option<PathBuf> {
+fn binary_installed(home: &Path, browser: Browser) -> bool {
+    let roots = nix_profile_binaries(home);
+    browser.desktop_binaries().iter().any(|name| roots.iter().any(|root| root.join(name).is_file()))
+}
+
+fn firefox_profile_choices(home: &Path, browser: Browser) -> Vec<ProfileChoice> {
+    let mut candidates: Vec<(String, String, bool, u64)> = Vec::new();
+    let mut seen: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
     for base in browser.desktop_profile_bases() {
         let base = home.join(base);
-        let found = if browser.direct_profile() { firefox_profile_at(&base) } else { chrome_profile_at(&base) };
-        if found.is_some() {
-            return found;
+        if !base.is_dir() {
+            continue;
         }
+        let mut listed: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
+        if let Ok(ini) = std::fs::read_to_string(base.join("profiles.ini")) {
+            for block in ini.split('[').skip(1) {
+                let Some((name, body)) = block.split_once(']') else {
+                    continue;
+                };
+                if !name.trim().starts_with("Profile") {
+                    continue;
+                }
+                let mut values: HashMap<&str, &str> = HashMap::new();
+                for line in body.lines() {
+                    if let Some((key, value)) = line.split_once('=') {
+                        values.insert(key.trim(), value.trim());
+                    }
+                }
+                let Some(path) = values.get("Path").filter(|path| !path.is_empty()) else {
+                    continue;
+                };
+                let relative = values.get("IsRelative").is_none_or(|value| *value != "0");
+                let path = if relative { base.join(path) } else { PathBuf::from(path) };
+                let key = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+                listed.insert(key.clone());
+                let Some(path_text) = usable_firefox_path(&path) else {
+                    continue;
+                };
+                if !seen.insert(key) {
+                    continue;
+                }
+                let default = values.get("Default").is_some_and(|value| *value == "1");
+                let name = values
+                    .get("Name")
+                    .filter(|name| !name.is_empty())
+                    .map(|name| (*name).to_owned())
+                    .or_else(|| path.file_name().map(|name| name.to_string_lossy().into_owned()))
+                    .unwrap_or_else(|| "Profile".into());
+                candidates.push((name, path_text, default, logins_modified(&path)));
+            }
+        }
+        let mut directories: Vec<PathBuf> = std::fs::read_dir(&base)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.is_dir())
+            .collect();
+        directories.sort();
+        for path in directories {
+            let key = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+            if listed.contains(&key) || !seen.insert(key.clone()) {
+                continue;
+            }
+            let Some(path_text) = usable_firefox_path(&path) else {
+                continue;
+            };
+            let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "Profile".into());
+            candidates.push((name, path_text, false, logins_modified(&path)));
+        }
+    }
+    candidates.sort_by(|left, right| {
+        right.2.cmp(&left.2).then_with(|| right.3.cmp(&left.3)).then_with(|| left.0.cmp(&right.0)).then_with(|| left.1.cmp(&right.1))
+    });
+    candidates
+        .into_iter()
+        .map(|(name, path, _, _)| ProfileChoice { name, path })
+        .collect()
+}
+
+fn usable_firefox_path(path: &Path) -> Option<String> {
+    usable_firefox(path).then(|| path.to_string_lossy().into_owned())
+}
+
+fn logins_modified(path: &Path) -> u64 {
+    std::fs::metadata(path.join("logins.json"))
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0)
+}
+
+fn firefox_any_profile(home: &Path, browser: Browser) -> Option<PathBuf> {
+    for base in browser.desktop_profile_bases() {
+        let base = home.join(base);
+        if !base.is_dir() {
+            continue;
+        }
+        let mut profiles: Vec<(PathBuf, bool)> = Vec::new();
+        if let Ok(ini) = std::fs::read_to_string(base.join("profiles.ini")) {
+            for block in ini.split('[').skip(1) {
+                let Some((name, body)) = block.split_once(']') else {
+                    continue;
+                };
+                if !name.trim().starts_with("Profile") {
+                    continue;
+                }
+                let mut values: HashMap<&str, &str> = HashMap::new();
+                for line in body.lines() {
+                    if let Some((key, value)) = line.split_once('=') {
+                        values.insert(key.trim(), value.trim());
+                    }
+                }
+                let Some(path) = values.get("Path").filter(|path| !path.is_empty()) else {
+                    continue;
+                };
+                let relative = values.get("IsRelative").is_none_or(|value| *value != "0");
+                let path = if relative { base.join(path) } else { PathBuf::from(path) };
+                profiles.push((path, values.get("Default").is_some_and(|value| *value == "1")));
+            }
+        }
+        if let Some((path, _)) = profiles.iter().find(|(path, default)| *default && path.is_dir()) {
+            return Some(path.clone());
+        }
+        let mut directories: Vec<PathBuf> = std::fs::read_dir(&base)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.is_dir())
+            .collect();
+        directories.sort();
+        if let Some(path) = directories.iter().find(|path| path.file_name().is_some_and(|name| name.to_string_lossy().ends_with("default-release"))) {
+            return Some(path.clone());
+        }
+        if let Some((path, _)) = profiles.into_iter().find(|(path, _)| path.is_dir()) {
+            return Some(path);
+        }
+        if let Some(path) = directories.into_iter().next() {
+            return Some(path);
+        }
+        return Some(base);
     }
     None
 }
 
-fn firefox_profile_at(base: &Path) -> Option<PathBuf> {
-    if !base.is_dir() {
-        return None;
-    }
-    let mut profiles: Vec<(PathBuf, bool)> = Vec::new();
-    if let Ok(ini) = std::fs::read_to_string(base.join("profiles.ini")) {
-        for block in ini.split('[').skip(1) {
-            let Some((name, body)) = block.split_once(']') else {
-                continue;
-            };
-            if !name.trim().starts_with("Profile") {
+fn chrome_preferred_profile(home: &Path, browser: Browser) -> Option<PathBuf> {
+    let mut candidates: Vec<(bool, u64, PathBuf)> = Vec::new();
+    let mut seen: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
+    for base in browser.desktop_profile_bases() {
+        let base = home.join(base);
+        if !base.is_dir() {
+            continue;
+        }
+        let mut found_here = false;
+        let default = base.join("Default");
+        if default.join("Login Data").is_file() {
+            let key = std::fs::canonicalize(&default).unwrap_or_else(|_| default.clone());
+            if seen.insert(key) {
+                candidates.push((true, file_modified(&default.join("Login Data")), default.clone()));
+            }
+            found_here = true;
+        }
+        let mut directories: Vec<PathBuf> = std::fs::read_dir(&base)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.is_dir() && path.join("Login Data").is_file())
+            .collect();
+        directories.sort();
+        for path in directories {
+            let key = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+            if !seen.insert(key) {
                 continue;
             }
-            let mut values: HashMap<&str, &str> = HashMap::new();
-            for line in body.lines() {
-                if let Some((key, value)) = line.split_once('=') {
-                    values.insert(key.trim(), value.trim());
-                }
+            found_here = true;
+            candidates.push((path == default, file_modified(&path.join("Login Data")), path));
+        }
+        if !found_here {
+            let path = if default.is_dir() { default } else { base };
+            let key = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+            if seen.insert(key) {
+                candidates.push((path.ends_with("Default"), 0, path));
             }
-            let Some(path) = values.get("Path").filter(|path| !path.is_empty()) else {
-                continue;
-            };
-            let relative = values.get("IsRelative").is_none_or(|value| *value != "0");
-            let path = if relative { base.join(path) } else { PathBuf::from(path) };
-            let default = values.get("Default").is_some_and(|value| *value == "1");
-            profiles.push((path, default));
         }
     }
-    if let Some((path, _)) = profiles.iter().find(|(path, default)| *default && usable_firefox(path)) {
-        return Some(path.clone());
-    }
-    if let Some((path, _)) = profiles.iter().find(|(path, _)| usable_firefox(path)) {
-        return Some(path.clone());
-    }
-    if let Some((path, _)) = profiles.iter().find(|(path, default)| *default && path.is_dir()) {
-        return Some(path.clone());
-    }
-    let mut directories: Vec<PathBuf> = std::fs::read_dir(base)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.is_dir())
-        .collect();
-    directories.sort();
-    if let Some(path) = directories.iter().find(|path| usable_firefox(path)) {
-        return Some(path.clone());
-    }
-    if let Some(path) = directories.iter().find(|path| path.file_name().is_some_and(|name| name.to_string_lossy().ends_with("default-release"))) {
-        return Some(path.clone());
-    }
-    if let Some(path) = profiles.into_iter().find(|(path, _)| path.is_dir()).map(|(path, _)| path) {
-        return Some(path);
-    }
-    directories.into_iter().next()
+    candidates.sort_by(|left, right| {
+        right.0.cmp(&left.0).then_with(|| right.1.cmp(&left.1)).then_with(|| left.2.cmp(&right.2))
+    });
+    candidates.into_iter().next().map(|(_, _, path)| path)
+}
+
+fn file_modified(path: &Path) -> u64 {
+    std::fs::metadata(path)
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0)
 }
 
 fn usable_firefox(path: &Path) -> bool {
     path.join("logins.json").is_file() && path.join("key4.db").is_file()
 }
 
-fn chrome_profile_at(base: &Path) -> Option<PathBuf> {
-    if !base.is_dir() {
+fn desktop_icon(home: &Path, browser: Browser) -> Option<String> {
+    let dirs = application_dirs(home);
+    for desktop_name in desktop_file_names(browser) {
+        for dir in &dirs {
+            let file = dir.join(desktop_name);
+            let Ok(text) = std::fs::read_to_string(&file) else {
+                continue;
+            };
+            let Some(icon) = text.lines().find_map(|line| line.trim().strip_prefix("Icon=")) else {
+                continue;
+            };
+            let icon = icon.trim();
+            if icon.is_empty() {
+                continue;
+            }
+            if Path::new(icon).is_file() {
+                return Some(icon.to_owned());
+            }
+            if let Some(found) = find_theme_icon(home, icon) {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
+fn application_dirs(home: &Path) -> Vec<PathBuf> {
+    [
+        home.join(".local/share/applications"),
+        home.join(".local/share/flatpak/exports/share/applications"),
+        home.join(".nix-profile/share/applications"),
+        PathBuf::from("/run/current-system/sw/share/applications"),
+        PathBuf::from("/usr/local/share/applications"),
+        PathBuf::from("/usr/share/applications"),
+        PathBuf::from("/var/lib/flatpak/exports/share/applications"),
+        PathBuf::from("/var/lib/snapd/desktop/applications"),
+    ]
+    .into_iter()
+    .collect()
+}
+
+fn desktop_file_names(browser: Browser) -> &'static [&'static str] {
+    match browser {
+        Browser::Firefox => &["firefox.desktop", "firefox-esr.desktop", "org.mozilla.firefox.desktop"],
+        Browser::LibreWolf => &["librewolf.desktop", "io.gitlab.librewolf-community.desktop"],
+        Browser::Chrome => &["google-chrome.desktop", "google-chrome-stable.desktop", "com.google.Chrome.desktop"],
+        Browser::Chromium => &["chromium.desktop", "chromium-browser.desktop", "org.chromium.Chromium.desktop"],
+        Browser::Brave => &["brave-browser.desktop", "brave.desktop", "com.brave.Browser.desktop"],
+        Browser::Vivaldi => &["vivaldi-stable.desktop", "vivaldi.desktop", "com.vivaldi.Vivaldi.desktop"],
+        Browser::Edge => &["microsoft-edge.desktop", "microsoft-edge-stable.desktop", "com.microsoft.Edge.desktop"],
+        Browser::Opera => &["opera.desktop", "com.opera.Opera.desktop"],
+        _ => &[],
+    }
+}
+
+fn find_theme_icon(home: &Path, name: &str) -> Option<String> {
+    if name.contains('/') || name.contains('\\') || name.contains("..") {
         return None;
     }
-    let default = base.join("Default");
-    if default.join("Login Data").is_file() {
-        return Some(default);
+    let roots = [
+        home.join(".local/share/icons"),
+        home.join(".icons"),
+        home.join(".local/share/flatpak/exports/share/icons"),
+        home.join(".nix-profile/share/icons"),
+        PathBuf::from("/run/current-system/sw/share/icons"),
+        PathBuf::from("/usr/local/share/icons"),
+        PathBuf::from("/usr/share/icons"),
+        PathBuf::from("/var/lib/flatpak/exports/share/icons"),
+        PathBuf::from("/var/lib/snapd/desktop/icons"),
+    ];
+    for extension in ["svg", "png", "xpm"] {
+        let file_name = format!("{name}.{extension}");
+        for root in &roots {
+            let mut found = Vec::new();
+            collect_icon_files(root, &file_name, 0, &mut found);
+            found.sort();
+            if let Some(path) = found.into_iter().next() {
+                return Some(path);
+            }
+        }
     }
-    let mut directories: Vec<PathBuf> = std::fs::read_dir(base)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.is_dir() && path.join("Login Data").is_file())
-        .collect();
-    directories.sort();
-    if let Some(path) = directories.into_iter().next() {
-        return Some(path);
+    None
+}
+
+fn collect_icon_files(directory: &Path, file_name: &str, depth: usize, found: &mut Vec<String>) {
+    if depth > 4 || found.len() >= 8 {
+        return;
     }
-    if default.is_dir() {
-        return Some(default);
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_icon_files(&path, file_name, depth + 1, found);
+        } else if path.file_name().is_some_and(|name| name == file_name) {
+            found.push(path.to_string_lossy().into_owned());
+        }
     }
-    Some(base.to_path_buf())
 }
 
 pub(crate) fn head_text(bytes: &[u8]) -> Option<&str> {

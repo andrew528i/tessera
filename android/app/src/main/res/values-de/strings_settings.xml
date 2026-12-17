@@ -12,15 +12,12 @@
     <string name="settings_sync_now">Jetzt synchronisieren</string>
     <string name="settings_syncing">Wird synchronisiert…</string>
     <string name="settings_last_synced">Zuletzt synchronisiert %1$s</string>
-    <string name="settings_sync_hint">Synchronisiert im Heimnetz mit deinen anderen Geräten</string>
     <plurals name="settings_synced_with">
         <item quantity="one">Mit %1$d Gerät synchronisiert: %2$d empfangen, %3$d gesendet</item>
         <item quantity="other">Mit %1$d Geräten synchronisiert: %2$d empfangen, %3$d gesendet</item>
     </plurals>
     <string name="settings_devices">Geräte</string>
-    <string name="settings_devices_subtitle">Computer oder Smartphone hinzufügen, umbenennen oder entfernen</string>
     <string name="settings_background_sync">Synchronisierung im Hintergrund</string>
-    <string name="settings_background_sync_subtitle">Lädt zu Hause verschlüsselte Änderungen herunter, auch wenn Tessera gesperrt ist</string>
 
     <string name="settings_autofill_on">Tessera füllt Passwörter aus</string>
     <string name="settings_autofill_off">Tessera für Autofill verwenden</string>
@@ -45,22 +42,15 @@
 
     <string name="settings_sms_section">Codes aus SMS</string>
     <string name="settings_sms_codes">Codes aus SMS vorschlagen</string>
-    <string name="settings_sms_codes_subtitle">Über der Tastatur, 5 Minuten lang nach Eingang der Nachricht, auch wenn Tessera gesperrt ist</string>
     <string name="settings_sms_notification">Aus einer Benachrichtigung kopieren</string>
-    <string name="settings_sms_notification_subtitle">Für Apps, deren Codefeld Autofill nicht erreicht. Der Code selbst wird nicht angezeigt.</string>
     <string name="settings_sms_relay">An den Computer zu Hause senden</string>
-    <string name="settings_sms_relay_subtitle">Über dieselbe verschlüsselte Verbindung wie die Synchronisierung. Computer vergessen Codes nach 5 Minuten.</string>
 
     <string name="settings_security_section">Sicherheit</string>
     <string name="settings_biometric">Mit Biometrie entsperren</string>
-    <string name="settings_biometric_missing">Auf diesem Smartphone ist weder Fingerabdruck noch Gesicht eingerichtet. Tippe, um eines in den Android-Einstellungen hinzuzufügen.</string>
-    <string name="settings_biometric_subtitle">Der Schlüssel liegt im Sicherheitschip des Smartphones</string>
+    <string name="settings_biometric_missing">In den Android-Einstellungen einrichten</string>
     <string name="settings_biometric_turn_on">Biometrisches Entsperren aktivieren</string>
     <string name="settings_block_screenshots">Screenshots blockieren</string>
-    <string name="settings_block_screenshots_subtitle">Blendet Tessera in Screenshots und den letzten Apps aus</string>
     <string name="settings_auto_lock">Automatisch sperren</string>
-    <string name="settings_auto_lock_subtitle_biometric">Nachdem du Tessera verlässt oder einen Login ausfüllst, und sofort, wenn sich der Bildschirm ausschaltet. Beim Zurückkehren wird immer deine Biometrie verlangt.</string>
-    <string name="settings_auto_lock_subtitle_password">Nachdem du Tessera verlässt oder einen Login ausfüllst, und sofort, wenn sich der Bildschirm ausschaltet. Beim Zurückkehren wird immer dein Master-Passwort verlangt.</string>
     <string name="settings_auto_lock_value">%1$d Min.</string>
     <string name="settings_auto_lock_after">Automatisch sperren nach</string>
     <plurals name="settings_auto_lock_choice">
@@ -73,7 +63,7 @@
 
     <string name="settings_appearance_section">Darstellung</string>
     <string name="settings_website_icons">Website-Symbole</string>
-    <string name="settings_website_icons_subtitle">Direkt von der jeweiligen Website geladen, nie über Dritte, und auf dem Smartphone gespeichert</string>
+    <string name="settings_website_icons_subtitle">Direkt von den Websites geladen</string>
 
     <string name="settings_organize_section">Organisieren</string>
     <string name="settings_passwords_section">Passwörter</string>
@@ -92,17 +82,14 @@
         <item quantity="other">%1$d Gruppen</item>
     </plurals>
     <string name="settings_generated">Generierte Passwörter</string>
-    <string name="settings_generated_empty">Für Registrierungen erstellte Passwörter, bereit zum Speichern als Login</string>
     <plurals name="settings_generated_unsaved">
-        <item quantity="one">%1$d Passwort noch nicht als Login gespeichert</item>
-        <item quantity="other">%1$d Passwörter noch nicht als Login gespeichert</item>
+        <item quantity="one">%1$d ungespeichertes Passwort</item>
+        <item quantity="other">%1$d ungespeicherte Passwörter</item>
     </plurals>
     <string name="settings_trash">Papierkorb</string>
-    <string name="settings_trash_kept">Einträge bleiben dort 30 Tage</string>
-    <string name="settings_trash_empty_kept">Leer. Einträge bleiben dort 30 Tage</string>
     <plurals name="settings_trash_count">
-        <item quantity="one">%1$d Eintrag, jeweils 30 Tage aufbewahrt</item>
-        <item quantity="other">%1$d Einträge, jeweils 30 Tage aufbewahrt</item>
+        <item quantity="one">%1$d Eintrag</item>
+        <item quantity="other">%1$d Einträge</item>
     </plurals>
 
     <string name="settings_password_changed">Master-Passwort geändert. Aktiviere das biometrische Entsperren unten wieder.</string>
@@ -174,7 +161,7 @@
     <string name="backup_import_row_subtitle">Die Einträge einer Backup-Datei zu diesem Tresor hinzufügen</string>
     <string name="backup_phone_section">Dieses Smartphone</string>
     <string name="backup_reset">Tessera zurücksetzen</string>
-    <string name="backup_reset_subtitle">Dieses Smartphone aus dem Tresor entfernen und die Daten von Tessera löschen. Andere Apps und Dateien bleiben unverändert</string>
+    <string name="backup_reset_subtitle">Löscht nur Tessera-Daten auf diesem Gerät</string>
     <string name="backup_export_title">Backup exportieren</string>
     <string name="backup_export_text">Das Backup enthält alles aus diesem Tresor und lässt sich mit dem Master-Passwort öffnen, das du jetzt eingibst. Bewahre es an einem Ort auf, an den nur du herankommst.</string>
     <string name="backup_export">Exportieren</string>
@@ -249,13 +236,11 @@
     <string name="recovery_later">Später</string>
     <string name="settings_troubleshooting_section">Fehlersuche</string>
     <string name="journal_title">Journal</string>
-    <string name="journal_row_subtitle">Importe, Exporte und was Tessera auf diesem Telefon getan hat</string>
-    <string name="journal_intro">Wird nur auf diesem Telefon gespeichert und automatisch erneuert, bleibt also unter etwa 1 MB. Enthält keine Passwörter, Schlüssel oder Codes.</string>
-    <string name="log_empty">Noch keine Einträge</string>
+    <string name="journal_row_subtitle">Importe, Exporte und Aktivität</string>
+    <string name="log_empty">Hier ist noch nichts</string>
     <string name="log_all">Alle</string>
     <string name="import_export_section">Import und Export</string>
     <string name="import_row">Importieren</string>
-    <string name="import_row_subtitle">Aus einer Tessera-Sicherung, KeePassXC, 1Password oder Bitwarden</string>
     <string name="export_row_tessera">Exportieren</string>
     <string name="export_row_tessera_subtitle">Mit deinem Master-Passwort verschlüsselt</string>
     <string name="export_saved">Exportiert</string>
@@ -263,11 +248,8 @@
     <string name="import_back">Zurück</string>
     <string name="import_source_title">Woher kommen deine Passwörter?</string>
     <string name="import_source_tessera">Tessera-Sicherung</string>
-    <string name="import_source_tessera_subtitle">Eine .tessera-Datei</string>
     <string name="import_source_keepassxc">KeePassXC</string>
-    <string name="import_source_keepassxc_subtitle">Eine .kdbx-Datenbank oder ein .xml-, .csv- oder .html-Export</string>
     <string name="import_source_onepassword">1Password</string>
-    <string name="import_source_onepassword_subtitle">Ein .1pux-Archiv oder ein .csv- oder .1pif-Export</string>
     <string name="import_source_skip">Überspringen</string>
     <string name="import_pick_tessera">Wähle eine Tessera-Sicherungsdatei</string>
     <string name="import_pick_keepassxc">Wähle einen KeePassXC-Export oder eine Datenbank</string>
@@ -394,12 +376,18 @@
     <string name="import_skipped_user">%1$d von Ihnen übersprungen</string>
     <string name="import_recycle_left">%1$d im Papierkorb belassen</string>
     <string name="activity_undo_restored">%1$d ersetzte Einträge kehren zu ihrer vorherigen Version zurück</string>
-    <string name="log_share">Protokoll teilen</string>
+    <string name="log_share">Journal teilen</string>
     <string name="import_source_bitwarden">Bitwarden</string>
-    <string name="import_source_bitwarden_subtitle">Ein .json- oder .csv-Export; verschlüsseltes .json funktioniert auch</string>
     <string name="import_pick_bitwarden">Wähle einen Bitwarden-Export</string>
     <string name="import_wrong_source_bitwarden">Wähle einen Bitwarden-Export (.json oder .csv)</string>
     <string name="import_file_password_needed">Gib das Passwort für diese Datei ein</string>
     <string name="import_warning_favorites">Favoriten werden nicht importiert</string>
     <string name="import_warning_passkeys">Nur ein Passkey dieses Eintrags wird importiert</string>
+    <string name="journal_filter_imports">Importe</string>
+    <string name="journal_filter_technical">Technisch</string>
+    <string name="journal_event_sync_failed">Synchronisierung mit deinen anderen Geräten fehlgeschlagen</string>
+    <string name="journal_event_saved">Passwort gespeichert</string>
+    <string name="journal_event_signed_in">Mit Passkey angemeldet</string>
+    <string name="journal_event_passkey_saved">Passkey gespeichert</string>
+    <string name="activity_exported_count">Exportiert: %1$d</string>
 </resources>

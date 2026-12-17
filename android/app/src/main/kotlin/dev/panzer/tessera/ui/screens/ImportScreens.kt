@@ -61,6 +61,7 @@ import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.Pill
 import dev.panzer.tessera.ui.components.IconAction
+import dev.panzer.tessera.ui.components.OutlinedButton
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
@@ -93,13 +94,6 @@ fun sourceTitleKey(key: String): Int = when (key) {
     "import_source_onepassword" -> R.string.import_source_onepassword
     "import_source_bitwarden" -> R.string.import_source_bitwarden
     else -> R.string.import_source_tessera
-}
-
-fun sourceHelpKey(key: String): Int = when (key) {
-    "import_source_keepassxc_subtitle" -> R.string.import_source_keepassxc_subtitle
-    "import_source_onepassword_subtitle" -> R.string.import_source_onepassword_subtitle
-    "import_source_bitwarden_subtitle" -> R.string.import_source_bitwarden_subtitle
-    else -> R.string.import_source_tessera_subtitle
 }
 
 fun sourcePickKey(id: String): Int = when (id) {
@@ -443,7 +437,7 @@ fun ImportFlowScreen(
                                     if (index > 0) Divider()
                                     SettingRow(
                                         stringResource(sourceTitleKey(info.titleKey)),
-                                        stringResource(sourceHelpKey(info.helpKey)),
+                                        null,
                                         onClick = {
                                             source = info.id
                                             step = ImportStep.Pick
@@ -465,16 +459,27 @@ fun ImportFlowScreen(
                         if (chosen != null && format != null) {
                             Text(chosen.name, style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.testTag("pickedFile"))
                         }
-                        PrimaryButton(
-                            text = stringResource(if (chosen == null) R.string.import_choose_button else R.string.import_choose_another),
-                            onClick = {
-                                app.expectingReturn = true
-                                pickFile.launch(arrayOf("*/*"))
-                            },
-                            busy = busy,
-                            tag = "importChooseFile",
-                        )
-                        if (chosen != null && format != null && !app.vault.needsPassword(format!!)) {
+                        if (chosen == null || error != null) {
+                            PrimaryButton(
+                                text = stringResource(if (chosen == null) R.string.import_choose_button else R.string.import_choose_another),
+                                onClick = {
+                                    app.expectingReturn = true
+                                    pickFile.launch(arrayOf("*/*"))
+                                },
+                                busy = busy,
+                                tag = "importChooseFile",
+                            )
+                        } else {
+                            OutlinedButton(
+                                text = stringResource(R.string.import_choose_another),
+                                onClick = {
+                                    app.expectingReturn = true
+                                    pickFile.launch(arrayOf("*/*"))
+                                },
+                                tag = "importChooseFile",
+                            )
+                        }
+                        if (chosen != null && format != null && error == null && !app.vault.needsPassword(format!!)) {
                             PrimaryButton(stringResource(R.string.import_continue), onClick = { continueCredentials() }, modifier = Modifier.testTag("importUnencryptedContinue"), tag = "")
                         }
                     }
@@ -539,9 +544,12 @@ fun ImportFlowScreen(
                     }
                     ImportStep.Preview -> {}
                 }
+                if (step != ImportStep.Preview) error?.let { message ->
+                    Text(message, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("importError"))
+                }
             }
         }
-        error?.let {
+        if (step == ImportStep.Preview) error?.let {
             Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 20.dp).testTag("importError"))
         }
     }
@@ -622,7 +630,9 @@ private fun ReviewList(
             color = Palette.muted,
             modifier = Modifier.padding(horizontal = 20.dp).testTag("importReviewSummary"),
         )
-        SearchField(query, onFocus = {}, onChange = onQuery)
+        if (preview.rows.isNotEmpty()) {
+            SearchField(query, onFocus = {}, onChange = onQuery)
+        }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 8.dp)) {
             sections.forEach { section ->
                 val open = query.isNotBlank() || expanded[section.id] ?: (section.id != "copies" && section.id != "recycle")
@@ -656,7 +666,7 @@ private fun ReviewList(
                                 }.padding(6.dp).testTag("sectionSelect:${section.id}"),
                             )
                         }
-                        if (section.id == "conflicts" && open) {
+                        if (section.id == "conflicts" && open && conflictRows.size > 1) {
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -694,6 +704,16 @@ private fun ReviewList(
                             onChoice = { choice -> onConflicts(conflictChoices + (row.key to choice)) },
                         )
                     }
+                }
+            }
+            if (sections.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        if (query.isNotBlank()) stringResource(R.string.vault_no_matches, query.trim()) else stringResource(R.string.import_nothing),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Palette.muted,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).testTag("importEmpty"),
+                    )
                 }
             }
         }
@@ -834,7 +854,7 @@ fun BringPasswordsScreen(activity: androidx.fragment.app.FragmentActivity, onFin
                         if (index > 0) Divider()
                         SettingRow(
                             stringResource(sourceTitleKey(info.titleKey)),
-                            stringResource(sourceHelpKey(info.helpKey)),
+                            null,
                             onClick = { source = info.id },
                             tag = "bring${sourceTag(info.id)}",
                         )

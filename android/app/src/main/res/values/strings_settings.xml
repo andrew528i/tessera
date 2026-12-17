@@ -12,15 +12,12 @@
     <string name="settings_sync_now">Sync now</string>
     <string name="settings_syncing">Syncing…</string>
     <string name="settings_last_synced">Last synced %1$s</string>
-    <string name="settings_sync_hint">Syncs with your other devices on the home network</string>
     <plurals name="settings_synced_with">
         <item quantity="one">Synced with %1$d device: %2$d received, %3$d sent</item>
         <item quantity="other">Synced with %1$d devices: %2$d received, %3$d sent</item>
     </plurals>
     <string name="settings_devices">Devices</string>
-    <string name="settings_devices_subtitle">Add a computer or a phone, rename or remove one</string>
     <string name="settings_background_sync">Background sync</string>
-    <string name="settings_background_sync_subtitle">Downloads encrypted changes at home, even while Tessera is locked</string>
 
     <string name="settings_autofill_on">Tessera fills passwords</string>
     <string name="settings_autofill_off">Use Tessera for autofill</string>
@@ -45,22 +42,15 @@
 
     <string name="settings_sms_section">Codes from SMS</string>
     <string name="settings_sms_codes">Suggest codes from SMS</string>
-    <string name="settings_sms_codes_subtitle">Above the keyboard for 5 minutes after the message arrives, also while Tessera is locked</string>
     <string name="settings_sms_notification">Copy from a notification</string>
-    <string name="settings_sms_notification_subtitle">For apps whose code field autofill cannot reach. The code itself is not shown.</string>
     <string name="settings_sms_relay">Send to the computer at home</string>
-    <string name="settings_sms_relay_subtitle">Over the same encrypted link as sync. Computers forget codes after 5 minutes.</string>
 
     <string name="settings_security_section">Security</string>
     <string name="settings_biometric">Unlock with biometrics</string>
-    <string name="settings_biometric_missing">No fingerprint or face is set up on this phone. Tap to add one in Android settings.</string>
-    <string name="settings_biometric_subtitle">The key lives in the phone\'s secure chip</string>
+    <string name="settings_biometric_missing">Set up in Android settings</string>
     <string name="settings_biometric_turn_on">Turn on biometric unlock</string>
     <string name="settings_block_screenshots">Block screenshots</string>
-    <string name="settings_block_screenshots_subtitle">Hides Tessera in screenshots and recent apps</string>
     <string name="settings_auto_lock">Auto-lock</string>
-    <string name="settings_auto_lock_subtitle_biometric">After you leave Tessera or fill a login, and at once when the screen turns off. Coming back always asks for your biometrics.</string>
-    <string name="settings_auto_lock_subtitle_password">After you leave Tessera or fill a login, and at once when the screen turns off. Coming back always asks for your master password.</string>
     <string name="settings_auto_lock_value">%1$d min</string>
     <string name="settings_auto_lock_after">Auto-lock after</string>
     <plurals name="settings_auto_lock_choice">
@@ -73,7 +63,7 @@
 
     <string name="settings_appearance_section">Appearance</string>
     <string name="settings_website_icons">Website icons</string>
-    <string name="settings_website_icons_subtitle">Downloaded straight from each site, never through a third party, and kept on the phone</string>
+    <string name="settings_website_icons_subtitle">Fetched from the sites themselves</string>
 
     <string name="settings_organize_section">Organize</string>
     <string name="settings_passwords_section">Passwords</string>
@@ -92,17 +82,14 @@
         <item quantity="other">%1$d groups</item>
     </plurals>
     <string name="settings_generated">Generated passwords</string>
-    <string name="settings_generated_empty">Passwords made for sign-up forms, ready to save as logins</string>
     <plurals name="settings_generated_unsaved">
-        <item quantity="one">%1$d password not saved as a login yet</item>
-        <item quantity="other">%1$d passwords not saved as a login yet</item>
+        <item quantity="one">%1$d unsaved password</item>
+        <item quantity="other">%1$d unsaved passwords</item>
     </plurals>
     <string name="settings_trash">Trash</string>
-    <string name="settings_trash_kept">Items stay there for 30 days</string>
-    <string name="settings_trash_empty_kept">Empty. Items stay there for 30 days</string>
     <plurals name="settings_trash_count">
-        <item quantity="one">%1$d item, each kept for 30 days</item>
-        <item quantity="other">%1$d items, each kept for 30 days</item>
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
     </plurals>
 
     <string name="settings_password_changed">Master password changed. Turn biometric unlock back on below.</string>
@@ -174,7 +161,7 @@
     <string name="backup_import_row_subtitle">Add the entries of a backup file to this vault</string>
     <string name="backup_phone_section">This phone</string>
     <string name="backup_reset">Reset Tessera</string>
-    <string name="backup_reset_subtitle">Take this phone out of the vault and clear Tessera\'s own data. Other apps and files stay as they are</string>
+    <string name="backup_reset_subtitle">Clears Tessera\'s data here only</string>
     <string name="backup_export_title">Export a backup</string>
     <string name="backup_export_text">The backup holds everything in this vault and opens with the master password you enter now. Keep it somewhere only you can reach.</string>
     <string name="backup_export">Export</string>
@@ -249,13 +236,11 @@
     <string name="recovery_later">Later</string>
     <string name="settings_troubleshooting_section">Troubleshooting</string>
     <string name="journal_title">Journal</string>
-    <string name="journal_row_subtitle">Imports, exports and what Tessera did on this phone</string>
-    <string name="journal_intro">Kept on this phone only and rotated by itself, so it never grows past about 1 MB. It holds no passwords, keys or codes.</string>
-    <string name="log_empty">Nothing logged yet</string>
+    <string name="journal_row_subtitle">Imports, exports and activity</string>
+    <string name="log_empty">Nothing here yet</string>
     <string name="log_all">All</string>
     <string name="import_export_section">Import and export</string>
     <string name="import_row">Import</string>
-    <string name="import_row_subtitle">From a Tessera backup, KeePassXC, 1Password or Bitwarden</string>
     <string name="export_row_tessera">Export</string>
     <string name="export_row_tessera_subtitle">Encrypted with your master password</string>
     <string name="export_saved">Exported</string>
@@ -263,11 +248,8 @@
     <string name="import_back">Back</string>
     <string name="import_source_title">Where do your passwords come from?</string>
     <string name="import_source_tessera">Tessera backup</string>
-    <string name="import_source_tessera_subtitle">A .tessera file</string>
     <string name="import_source_keepassxc">KeePassXC</string>
-    <string name="import_source_keepassxc_subtitle">A .kdbx database or an .xml, .csv or .html export</string>
     <string name="import_source_onepassword">1Password</string>
-    <string name="import_source_onepassword_subtitle">A .1pux archive or a .csv or .1pif export</string>
     <string name="import_source_skip">Skip</string>
     <string name="import_pick_tessera">Pick a Tessera backup file</string>
     <string name="import_pick_keepassxc">Pick a KeePassXC export or database</string>
@@ -394,12 +376,18 @@
     <string name="import_skipped_user">%1$d skipped by you</string>
     <string name="import_recycle_left">%1$d left in the recycle bin</string>
     <string name="activity_undo_restored">%1$d replaced entries will go back to their previous version</string>
-    <string name="log_share">Share log</string>
+    <string name="log_share">Share journal</string>
     <string name="import_source_bitwarden">Bitwarden</string>
-    <string name="import_source_bitwarden_subtitle">A .json or .csv export; encrypted .json works too</string>
     <string name="import_pick_bitwarden">Pick a Bitwarden export</string>
     <string name="import_wrong_source_bitwarden">Pick a Bitwarden export (.json or .csv)</string>
     <string name="import_file_password_needed">Enter the password for this file</string>
     <string name="import_warning_favorites">Favourites are not imported</string>
     <string name="import_warning_passkeys">Only one passkey of this entry is imported</string>
+    <string name="journal_filter_imports">Imports</string>
+    <string name="journal_filter_technical">Technical</string>
+    <string name="journal_event_sync_failed">Couldn\'t sync with your other devices</string>
+    <string name="journal_event_saved">Password saved</string>
+    <string name="journal_event_signed_in">Signed in with a passkey</string>
+    <string name="journal_event_passkey_saved">Passkey saved</string>
+    <string name="activity_exported_count">Exported: %1$d</string>
 </resources>

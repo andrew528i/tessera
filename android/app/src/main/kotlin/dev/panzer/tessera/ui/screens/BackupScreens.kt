@@ -95,7 +95,7 @@ fun ImportExportSettings(onMessage: (String) -> Unit, onImport: () -> Unit, expo
             Column {
                 SettingRow(
                     stringResource(R.string.import_row),
-                    stringResource(R.string.import_row_subtitle),
+                    null,
                     onClick = {
                         app.expectingReturn = true
                         onImport()

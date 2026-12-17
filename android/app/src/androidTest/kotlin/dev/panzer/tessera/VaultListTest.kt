@@ -240,15 +240,19 @@ class VaultListTest {
         compose.onNodeWithTag("settings").performClick()
         waitFor("journal")
         compose.onNodeWithTag("journal").performScrollTo().performClick()
-        waitFor("logArea:passkey")
-        compose.onNodeWithTag("logArea:passkey").performScrollTo().performClick()
-        fun areas() = compose.onAllNodes(hasTestTag("logRecord")).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].first().text }.toSet()
-        try {
-            compose.waitUntil(5_000) { areas() == setOf("passkey") }
-        } catch (timeout: ComposeTimeoutException) {
-            throw AssertionError("only passkey records stay after picking the area, shown: ${areas()}", timeout)
+        waitFor("logArea:technical")
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText("$mark asked for a passkey, offered 1"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
         }
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText("$mark asked for a passkey, offered 1"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("logArea:technical").performScrollTo().performClick()
+        waitFor("logRecord")
+        try {
+            compose.waitUntil(5_000) {
+                compose.onAllNodes(hasText("$mark asked for a passkey, offered 1"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("the technical filter holds the raw record", timeout)
+        }
     }
 
     @Test
@@ -276,7 +280,7 @@ class VaultListTest {
         val times = headings.map { java.time.Instant.parse(it.substringBefore(' ')) }
         assertEquals("the records go oldest first", times, times.sorted())
         val device = UiDevice.getInstance(instrumentation)
-        val chooser = device.wait(Until.hasObject(By.pkg("com.android.intentresolver")), 10_000) || device.hasObject(By.text("Share log"))
+        val chooser = device.wait(Until.hasObject(By.pkg("com.android.intentresolver")), 10_000) || device.hasObject(By.text("Share journal"))
         assertTrue("the system share sheet opens", chooser)
         device.pressBack()
     }

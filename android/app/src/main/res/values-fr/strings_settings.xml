@@ -12,16 +12,13 @@
     <string name="settings_sync_now">Synchroniser</string>
     <string name="settings_syncing">Synchronisation…</string>
     <string name="settings_last_synced">Dernière synchronisation %1$s</string>
-    <string name="settings_sync_hint">Se synchronise avec vos autres appareils sur le réseau domestique</string>
     <plurals name="settings_synced_with">
         <item quantity="one">Synchronisé avec %1$d appareil : reçus %2$d, envoyés %3$d</item>
         <item quantity="many">Synchronisé avec %1$d appareils : reçus %2$d, envoyés %3$d</item>
         <item quantity="other">Synchronisé avec %1$d appareils : reçus %2$d, envoyés %3$d</item>
     </plurals>
     <string name="settings_devices">Appareils</string>
-    <string name="settings_devices_subtitle">Ajouter un ordinateur ou un téléphone, en renommer ou en retirer un</string>
     <string name="settings_background_sync">Synchronisation en arrière-plan</string>
-    <string name="settings_background_sync_subtitle">Télécharge les modifications chiffrées à la maison, même quand Tessera est verrouillé</string>
 
     <string name="settings_autofill_on">Tessera remplit les mots de passe</string>
     <string name="settings_autofill_off">Utiliser Tessera pour la saisie automatique</string>
@@ -47,22 +44,15 @@
 
     <string name="settings_sms_section">Codes reçus par SMS</string>
     <string name="settings_sms_codes">Suggérer les codes reçus par SMS</string>
-    <string name="settings_sms_codes_subtitle">Au-dessus du clavier pendant 5 minutes après la réception du message, même quand Tessera est verrouillé</string>
     <string name="settings_sms_notification">Copier depuis une notification</string>
-    <string name="settings_sms_notification_subtitle">Pour les applis dont le champ de code est hors de portée de la saisie automatique. Le code lui-même n\'est pas affiché.</string>
     <string name="settings_sms_relay">Envoyer à l\'ordinateur de la maison</string>
-    <string name="settings_sms_relay_subtitle">Via la même liaison chiffrée que la synchronisation. Les ordinateurs oublient les codes au bout de 5 minutes.</string>
 
     <string name="settings_security_section">Sécurité</string>
     <string name="settings_biometric">Déverrouiller par biométrie</string>
-    <string name="settings_biometric_missing">Aucune empreinte ni aucun visage n\'est configuré sur ce téléphone. Appuyez pour en ajouter dans les paramètres Android.</string>
-    <string name="settings_biometric_subtitle">La clé est conservée dans la puce sécurisée du téléphone</string>
+    <string name="settings_biometric_missing">À configurer dans les paramètres Android</string>
     <string name="settings_biometric_turn_on">Activer le déverrouillage biométrique</string>
     <string name="settings_block_screenshots">Bloquer les captures d\'écran</string>
-    <string name="settings_block_screenshots_subtitle">Masque Tessera dans les captures d\'écran et les applis récentes</string>
     <string name="settings_auto_lock">Verrouillage automatique</string>
-    <string name="settings_auto_lock_subtitle_biometric">Après avoir quitté Tessera ou rempli un identifiant, et immédiatement quand l\'écran s\'éteint. Au retour, la biométrie est toujours demandée.</string>
-    <string name="settings_auto_lock_subtitle_password">Après avoir quitté Tessera ou rempli un identifiant, et immédiatement quand l\'écran s\'éteint. Au retour, votre mot de passe principal est toujours demandé.</string>
     <string name="settings_auto_lock_value">%1$d min</string>
     <string name="settings_auto_lock_after">Verrouiller automatiquement après</string>
     <plurals name="settings_auto_lock_choice">
@@ -76,7 +66,7 @@
 
     <string name="settings_appearance_section">Apparence</string>
     <string name="settings_website_icons">Icônes des sites web</string>
-    <string name="settings_website_icons_subtitle">Téléchargées directement depuis chaque site, jamais via un tiers, et conservées sur le téléphone</string>
+    <string name="settings_website_icons_subtitle">Récupérées directement sur les sites</string>
 
     <string name="settings_organize_section">Organisation</string>
     <string name="settings_passwords_section">Mots de passe</string>
@@ -96,19 +86,16 @@
         <item quantity="other">%1$d groupes</item>
     </plurals>
     <string name="settings_generated">Mots de passe générés</string>
-    <string name="settings_generated_empty">Mots de passe créés pour des formulaires d\'inscription, prêts à être enregistrés comme identifiants</string>
     <plurals name="settings_generated_unsaved">
-        <item quantity="one">%1$d mot de passe pas encore enregistré comme identifiant</item>
-        <item quantity="many">%1$d mots de passe pas encore enregistrés comme identifiants</item>
-        <item quantity="other">%1$d mots de passe pas encore enregistrés comme identifiants</item>
+        <item quantity="one">%1$d mot de passe non enregistré</item>
+        <item quantity="many">%1$d mots de passe non enregistrés</item>
+        <item quantity="other">%1$d mots de passe non enregistrés</item>
     </plurals>
     <string name="settings_trash">Corbeille</string>
-    <string name="settings_trash_kept">Les éléments y restent 30 jours</string>
-    <string name="settings_trash_empty_kept">Vide. Les éléments y restent 30 jours</string>
     <plurals name="settings_trash_count">
-        <item quantity="one">%1$d élément, conservé 30 jours</item>
-        <item quantity="many">%1$d éléments, conservés 30 jours chacun</item>
-        <item quantity="other">%1$d éléments, conservés 30 jours chacun</item>
+        <item quantity="one">%1$d élément</item>
+        <item quantity="many">%1$d éléments</item>
+        <item quantity="other">%1$d éléments</item>
     </plurals>
 
     <string name="settings_password_changed">Mot de passe principal modifié. Réactivez le déverrouillage biométrique ci-dessous.</string>
@@ -185,7 +172,7 @@
     <string name="backup_import_row_subtitle">Ajouter les éléments d\'un fichier de sauvegarde à ce coffre-fort</string>
     <string name="backup_phone_section">Ce téléphone</string>
     <string name="backup_reset">Réinitialiser Tessera</string>
-    <string name="backup_reset_subtitle">Retirer ce téléphone du coffre-fort et effacer les données de Tessera. Les autres applis et fichiers restent intacts</string>
+    <string name="backup_reset_subtitle">Efface seulement les données de Tessera ici</string>
     <string name="backup_export_title">Exporter une sauvegarde</string>
     <string name="backup_export_text">La sauvegarde contient tout ce coffre-fort et s\'ouvre avec le mot de passe principal saisi maintenant. Conservez-la dans un endroit auquel vous seul avez accès.</string>
     <string name="backup_export">Exporter</string>
@@ -261,13 +248,11 @@
     <string name="recovery_later">Plus tard</string>
     <string name="settings_troubleshooting_section">Diagnostic</string>
     <string name="journal_title">Journal</string>
-    <string name="journal_row_subtitle">Importations, exportations et ce que Tessera a fait sur ce téléphone</string>
-    <string name="journal_intro">Conservé uniquement sur ce téléphone et renouvelé automatiquement, il ne dépasse donc jamais environ 1 Mo. Il ne contient aucun mot de passe, clé ou code.</string>
-    <string name="log_empty">Rien n’a encore été consigné</string>
+    <string name="journal_row_subtitle">Importations, exportations et activité</string>
+    <string name="log_empty">Rien ici pour l’instant</string>
     <string name="log_all">Tout</string>
     <string name="import_export_section">Importer et exporter</string>
     <string name="import_row">Importer</string>
-    <string name="import_row_subtitle">D’une sauvegarde Tessera, KeePassXC, 1Password ou Bitwarden</string>
     <string name="export_row_tessera">Exporter</string>
     <string name="export_row_tessera_subtitle">Chiffré avec votre mot de passe principal</string>
     <string name="export_saved">Exporté</string>
@@ -275,11 +260,8 @@
     <string name="import_back">Retour</string>
     <string name="import_source_title">D’où viennent vos mots de passe ?</string>
     <string name="import_source_tessera">Sauvegarde Tessera</string>
-    <string name="import_source_tessera_subtitle">Un fichier .tessera</string>
     <string name="import_source_keepassxc">KeePassXC</string>
-    <string name="import_source_keepassxc_subtitle">Une base .kdbx ou un export .xml, .csv ou .html</string>
     <string name="import_source_onepassword">1Password</string>
-    <string name="import_source_onepassword_subtitle">Une archive .1pux ou un export .csv ou .1pif</string>
     <string name="import_source_skip">Passer</string>
     <string name="import_pick_tessera">Choisissez un fichier de sauvegarde Tessera</string>
     <string name="import_pick_keepassxc">Choisissez un export ou une base KeePassXC</string>
@@ -408,10 +390,16 @@
     <string name="activity_undo_restored">%1$d entrées remplacées reviendront à leur version précédente</string>
     <string name="log_share">Partager le journal</string>
     <string name="import_source_bitwarden">Bitwarden</string>
-    <string name="import_source_bitwarden_subtitle">Un export .json ou .csv ; le .json chiffré fonctionne aussi</string>
     <string name="import_pick_bitwarden">Choisissez un export Bitwarden</string>
     <string name="import_wrong_source_bitwarden">Choisissez un export Bitwarden (.json ou .csv)</string>
     <string name="import_file_password_needed">Saisissez le mot de passe de ce fichier</string>
     <string name="import_warning_favorites">Les favoris ne sont pas importés</string>
     <string name="import_warning_passkeys">Une seule clé d’accès de cette entrée est importée</string>
+    <string name="journal_filter_imports">Importations</string>
+    <string name="journal_filter_technical">Technique</string>
+    <string name="journal_event_sync_failed">Impossible de synchroniser avec vos autres appareils</string>
+    <string name="journal_event_saved">Mot de passe enregistré</string>
+    <string name="journal_event_signed_in">Connexion avec une clé d’accès</string>
+    <string name="journal_event_passkey_saved">Clé d’accès enregistrée</string>
+    <string name="activity_exported_count">Exporté : %1$d</string>
 </resources>

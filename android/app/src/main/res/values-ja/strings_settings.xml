@@ -12,14 +12,11 @@
     <string name="settings_sync_now">今すぐ同期</string>
     <string name="settings_syncing">同期中…</string>
     <string name="settings_last_synced">最終同期：%1$s</string>
-    <string name="settings_sync_hint">自宅のネットワークで他のデバイスと同期します</string>
     <plurals name="settings_synced_with">
         <item quantity="other">%1$d 台のデバイスと同期：受信 %2$d 件、送信 %3$d 件</item>
     </plurals>
     <string name="settings_devices">デバイス</string>
-    <string name="settings_devices_subtitle">パソコンやスマートフォンの追加、名前の変更、削除</string>
     <string name="settings_background_sync">バックグラウンド同期</string>
-    <string name="settings_background_sync_subtitle">Tessera がロック中でも、自宅で暗号化された変更をダウンロードします</string>
 
     <string name="settings_autofill_on">Tessera がパスワードを入力します</string>
     <string name="settings_autofill_off">Tessera で自動入力</string>
@@ -43,22 +40,15 @@
 
     <string name="settings_sms_section">SMS のコード</string>
     <string name="settings_sms_codes">SMS のコードを候補に表示</string>
-    <string name="settings_sms_codes_subtitle">メッセージ受信から 5 分間キーボードの上に表示します。Tessera がロック中でも表示されます</string>
     <string name="settings_sms_notification">通知からコピー</string>
-    <string name="settings_sms_notification_subtitle">自動入力が届かないコード欄があるアプリ向けです。コード自体は表示されません。</string>
     <string name="settings_sms_relay">自宅のパソコンに送信</string>
-    <string name="settings_sms_relay_subtitle">同期と同じ暗号化された接続で送信します。パソコンは 5 分後にコードを消去します。</string>
 
     <string name="settings_security_section">セキュリティ</string>
     <string name="settings_biometric">生体認証でロック解除</string>
-    <string name="settings_biometric_missing">このスマートフォンには指紋も顔も登録されていません。タップして Android の設定で追加してください。</string>
-    <string name="settings_biometric_subtitle">鍵はスマートフォンのセキュリティチップに保存されます</string>
+    <string name="settings_biometric_missing">Androidの設定で設定してください</string>
     <string name="settings_biometric_turn_on">生体認証でのロック解除をオンにする</string>
     <string name="settings_block_screenshots">スクリーンショットをブロック</string>
-    <string name="settings_block_screenshots_subtitle">スクリーンショットと最近使ったアプリで Tessera を非表示にします</string>
     <string name="settings_auto_lock">自動ロック</string>
-    <string name="settings_auto_lock_subtitle_biometric">Tessera を離れたときやログインを入力したあとにロックし、画面がオフになるとすぐにロックします。戻るときは必ず生体認証が必要です。</string>
-    <string name="settings_auto_lock_subtitle_password">Tessera を離れたときやログインを入力したあとにロックし、画面がオフになるとすぐにロックします。戻るときは必ずマスターパスワードが必要です。</string>
     <string name="settings_auto_lock_value">%1$d 分</string>
     <string name="settings_auto_lock_after">自動ロックまでの時間</string>
     <plurals name="settings_auto_lock_choice">
@@ -70,7 +60,7 @@
 
     <string name="settings_appearance_section">表示</string>
     <string name="settings_website_icons">ウェブサイトのアイコン</string>
-    <string name="settings_website_icons_subtitle">第三者を介さず各サイトから直接ダウンロードし、スマートフォンに保存します</string>
+    <string name="settings_website_icons_subtitle">サイトから直接取得</string>
 
     <string name="settings_organize_section">整理</string>
     <string name="settings_passwords_section">パスワード</string>
@@ -88,15 +78,12 @@
         <item quantity="other">%1$d 個のグループ</item>
     </plurals>
     <string name="settings_generated">生成したパスワード</string>
-    <string name="settings_generated_empty">登録フォーム用に作成したパスワード。ログインとして保存できます</string>
     <plurals name="settings_generated_unsaved">
-        <item quantity="other">ログインとして未保存のパスワード：%1$d 件</item>
+        <item quantity="other">未保存のパスワード %1$d 件</item>
     </plurals>
     <string name="settings_trash">ゴミ箱</string>
-    <string name="settings_trash_kept">項目は 30 日間保管されます</string>
-    <string name="settings_trash_empty_kept">空です。項目は 30 日間保管されます</string>
     <plurals name="settings_trash_count">
-        <item quantity="other">%1$d 件（それぞれ 30 日間保管）</item>
+        <item quantity="other">%1$d 件</item>
     </plurals>
 
     <string name="settings_password_changed">マスターパスワードを変更しました。下で生体認証でのロック解除をもう一度オンにしてください。</string>
@@ -163,7 +150,7 @@
     <string name="backup_import_row_subtitle">バックアップファイルの項目をこの保管庫に追加します</string>
     <string name="backup_phone_section">このスマートフォン</string>
     <string name="backup_reset">Tessera をリセット</string>
-    <string name="backup_reset_subtitle">このスマートフォンを保管庫から外し、Tessera のデータを消去します。他のアプリやファイルはそのまま残ります</string>
+    <string name="backup_reset_subtitle">この端末のTesseraのデータだけを消去</string>
     <string name="backup_export_title">バックアップをエクスポート</string>
     <string name="backup_export_text">バックアップにはこの保管庫のすべてが含まれ、ここで入力するマスターパスワードで開けます。自分だけがアクセスできる場所に保管してください。</string>
     <string name="backup_export">エクスポート</string>
@@ -237,13 +224,11 @@
     <string name="recovery_later">後で</string>
     <string name="settings_troubleshooting_section">トラブルシューティング</string>
     <string name="journal_title">ジャーナル</string>
-    <string name="journal_row_subtitle">この端末でのインポート、エクスポート、Tesseraの動作</string>
-    <string name="journal_intro">この端末にのみ保存され自動的に切り替わるため、約1MBを超えません。パスワード、鍵、コードは含みません。</string>
-    <string name="log_empty">まだ記録はありません</string>
+    <string name="journal_row_subtitle">インポート、エクスポート、アクティビティ</string>
+    <string name="log_empty">まだ何もありません</string>
     <string name="log_all">すべて</string>
     <string name="import_export_section">インポートとエクスポート</string>
     <string name="import_row">インポート</string>
-    <string name="import_row_subtitle">Tesseraのバックアップ、KeePassXC、1Password、Bitwardenから</string>
     <string name="export_row_tessera">エクスポート</string>
     <string name="export_row_tessera_subtitle">マスターパスワードで暗号化</string>
     <string name="export_saved">エクスポートしました</string>
@@ -251,11 +236,8 @@
     <string name="import_back">戻る</string>
     <string name="import_source_title">パスワードの入手元は？</string>
     <string name="import_source_tessera">Tesseraのバックアップ</string>
-    <string name="import_source_tessera_subtitle">.tesseraファイル</string>
     <string name="import_source_keepassxc">KeePassXC</string>
-    <string name="import_source_keepassxc_subtitle">.kdbxデータベースまたは.xml、.csv、.htmlのエクスポート</string>
     <string name="import_source_onepassword">1Password</string>
-    <string name="import_source_onepassword_subtitle">.1puxアーカイブ、または.csv、.1pifのエクスポート</string>
     <string name="import_source_skip">スキップ</string>
     <string name="import_pick_tessera">Tesseraのバックアップファイルを選択</string>
     <string name="import_pick_keepassxc">KeePassXCのエクスポートまたはデータベースを選択</string>
@@ -378,12 +360,18 @@
     <string name="import_skipped_user">%1$d件をスキップ</string>
     <string name="import_recycle_left">%1$d件をゴミ箱に残す</string>
     <string name="activity_undo_restored">置き換えた%1$d件は元のバージョンに戻ります</string>
-    <string name="log_share">ログを共有</string>
+    <string name="log_share">ジャーナルを共有</string>
     <string name="import_source_bitwarden">Bitwarden</string>
-    <string name="import_source_bitwarden_subtitle">.jsonまたは.csvのエクスポート。暗号化された.jsonも対応</string>
     <string name="import_pick_bitwarden">Bitwardenのエクスポートを選択</string>
     <string name="import_wrong_source_bitwarden">Bitwardenのエクスポート（.jsonまたは.csv）を選択してください</string>
     <string name="import_file_password_needed">このファイルのパスワードを入力してください</string>
     <string name="import_warning_favorites">お気に入りはインポートされません</string>
     <string name="import_warning_passkeys">この項目のパスキーは1つだけインポートされます</string>
+    <string name="journal_filter_imports">インポート</string>
+    <string name="journal_filter_technical">技術情報</string>
+    <string name="journal_event_sync_failed">他のデバイスと同期できませんでした</string>
+    <string name="journal_event_saved">パスワードを保存しました</string>
+    <string name="journal_event_signed_in">パスキーでサインインしました</string>
+    <string name="journal_event_passkey_saved">パスキーを保存しました</string>
+    <string name="activity_exported_count">エクスポート: %1$d</string>
 </resources>

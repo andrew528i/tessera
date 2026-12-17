@@ -412,7 +412,7 @@ class AutofillActivity : SheetActivity() {
                                 color = Palette.text,
                                 modifier = Modifier.testTag("saveAction"),
                             )
-                            QuietButton(stringResource(R.string.autofill_sheet_as_new), onClick = { save(asNew = true) }, tag = "saveAsNew")
+                            QuietButton(stringResource(R.string.autofill_sheet_as_new), onClick = { save(asNew = true) }, modifier = Modifier.offset(x = (-14).dp), tag = "saveAsNew")
                         } else {
                             Text(
                                 stringResource(R.string.autofill_sheet_new),

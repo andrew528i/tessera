@@ -1,14 +1,19 @@
 package dev.panzer.tessera.ui.screens
 
+import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -17,28 +22,37 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import dev.panzer.tessera.R
+import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Diagnostics
-import dev.panzer.tessera.ui.components.Divider
+import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.IconAction
+import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.Pill
+import dev.panzer.tessera.ui.components.Ungated
+import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.theme.Palette
 import java.io.File
 import java.text.DateFormat
@@ -46,29 +60,133 @@ import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uniffi.tessera.ActivityInfo
 import uniffi.tessera.JournalRecord
 
 private const val FOLDED_LINES = 3
 
-@Composable
-fun LogScreen(onBack: () -> Unit) {
-    var records by remember { mutableStateOf<List<JournalRecord>?>(null) }
-    var area by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { records = withContext(Dispatchers.IO) { Diagnostics.records() } }
-    val areas = remember(records) { records.orEmpty().map { it.area }.distinct().sorted() }
-    val shown = remember(records, area) { records.orEmpty().filter { area == null || it.area == area } }
-    val time = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM) }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val share = stringResource(R.string.log_share)
+private sealed interface JournalRow {
+    val millis: Long
+}
 
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().testTag("log"), contentPadding = PaddingValues(bottom = 32.dp)) {
+private data class ActionRow(val activity: ActivityInfo) : JournalRow {
+    override val millis: Long = activity.time.toLong()
+}
+
+private enum class HumanKind { SyncFailed, Saved, PasskeySignedIn, PasskeySaved }
+
+private data class HumanRow(override val millis: Long, val kind: HumanKind, val detail: String? = null) : JournalRow
+
+private data class RecordRow(val record: JournalRecord) : JournalRow {
+    override val millis: Long = record.millis.toLong()
+}
+
+private fun initialFilter(area: String?): String = when (area) {
+    "import", "export", "activity" -> "import"
+    "sync" -> "sync"
+    "technical" -> "technical"
+    else -> "all"
+}
+
+private fun humanRow(record: JournalRecord): HumanRow? = when {
+    record.area == "sync" && (record.message.startsWith("failed:") || record.message.startsWith("nobody reachable:")) ->
+        HumanRow(record.millis.toLong(), HumanKind.SyncFailed)
+    record.area == "autofill" && record.message.startsWith("saved: ") ->
+        HumanRow(record.millis.toLong(), HumanKind.Saved, record.message.removePrefix("saved: ").trim().ifEmpty { null })
+    record.area == "passkey" && record.message.startsWith("signed in to ") ->
+        HumanRow(record.millis.toLong(), HumanKind.PasskeySignedIn)
+    record.area == "passkey" && record.message.startsWith("saved a new passkey for ") ->
+        HumanRow(record.millis.toLong(), HumanKind.PasskeySaved)
+    else -> null
+}
+
+private fun activityOutcome(context: Context, activity: ActivityInfo): String {
+    if (activity.action == "export") {
+        val count = activity.outcome.trim().substringBefore(' ').toIntOrNull()
+        return if (count != null) context.getString(R.string.activity_exported_count, count) else activity.outcome
+    }
+    val counts = mutableMapOf<String, Int>()
+    for (part in activity.outcome.split(',')) {
+        val match = Regex("""^(\d+)\s+(.+)$""").find(part.trim()) ?: continue
+        counts[match.groupValues[2]] = match.groupValues[1].toIntOrNull() ?: 0
+    }
+    val parts = listOfNotNull(
+        counts["added"]?.takeIf { it > 0 }?.let { context.resources.getQuantityString(R.plurals.import_added, it, it) },
+        counts["replaced"]?.takeIf { it > 0 }?.let { context.getString(R.string.import_replaced, it) },
+        counts["copied"]?.takeIf { it > 0 }?.let { context.getString(R.string.import_copied, it) },
+        counts["updated"]?.takeIf { it > 0 }?.let { context.getString(R.string.import_updated, it) },
+        counts["skipped"]?.takeIf { it > 0 }?.let { context.getString(R.string.import_skipped_user, it) },
+        counts["copies skipped"]?.takeIf { it > 0 }?.let { context.resources.getQuantityString(R.plurals.import_duplicates, it, it) },
+        counts["left in recycle bin"]?.takeIf { it > 0 }?.let { context.getString(R.string.import_recycle_left, it) },
+    )
+    return parts.joinToString(" · ").ifEmpty { context.getString(R.string.import_nothing) }
+}
+
+@Composable
+fun JournalScreen(onBack: () -> Unit, onMessage: (String) -> Unit, initialArea: String? = null) {
+    val context = LocalContext.current
+    val app = TesseraApplication.of(context)
+    val scope = rememberCoroutineScope()
+    var records by remember { mutableStateOf<List<JournalRecord>?>(null) }
+    var actions by remember { mutableStateOf<List<ActivityInfo>>(emptyList()) }
+    var currentDevice by remember { mutableStateOf<String?>(null) }
+    var filter by rememberSaveable { mutableStateOf(initialFilter(initialArea)) }
+    var revision by remember { mutableIntStateOf(0) }
+    var undoing by remember { mutableStateOf<ActivityInfo?>(null) }
+    var preview by remember { mutableStateOf<uniffi.tessera.UndoPreview?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(revision) {
+        records = withContext(Dispatchers.IO) { Diagnostics.records() }
+        runCatching { app.vault.activity() }.onSuccess { actions = it }.onFailure { error = describe(context, it) }
+        runCatching { app.vault.devices() }.onSuccess { peers -> currentDevice = peers.firstOrNull { it.`this` }?.name }
+    }
+    LaunchedEffect(undoing) {
+        val target = undoing ?: return@LaunchedEffect
+        preview = null
+        runCatching { app.vault.undoPreview(target.id) }.onSuccess { preview = it }.onFailure {
+            error = describe(context, it)
+            undoing = null
+        }
+    }
+
+    val humanRows = remember(records) {
+        val seen = mutableSetOf<HumanKind>()
+        records.orEmpty().mapNotNull(::humanRow).sortedByDescending { it.millis }.filter { row ->
+            row.kind != HumanKind.SyncFailed || seen.add(row.kind)
+        }
+    }
+    val allRows: List<JournalRow> = remember(actions, humanRows) {
+        (actions.map { ActionRow(it) } + humanRows).sortedByDescending { it.millis }
+    }
+    val shown: List<JournalRow> = remember(allRows, records, filter) {
+        when (filter) {
+            "import" -> allRows.filter { row -> row is ActionRow && row.activity.action == "import" }
+            "sync" -> allRows.filter { row -> row is HumanRow && row.kind == HumanKind.SyncFailed }
+            "technical" -> records.orEmpty().map { RecordRow(it) }.sortedByDescending { it.millis }
+            else -> allRows
+        }
+    }
+    val time = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
+    val share = stringResource(R.string.log_share)
+    val filters = listOf(
+        "all" to stringResource(R.string.log_all),
+        "import" to stringResource(R.string.journal_filter_imports),
+        "sync" to stringResource(R.string.settings_sync_section),
+        "technical" to stringResource(R.string.journal_filter_technical),
+    )
+
+    LazyColumn(
+        Modifier.fillMaxSize().background(Palette.background).statusBarsPadding().navigationBarsPadding().testTag("journal"),
+        contentPadding = PaddingValues(bottom = 32.dp),
+    ) {
         item {
-            Header(stringResource(R.string.log_title), onBack) {
-                if (!records.isNullOrEmpty()) {
+            Header(stringResource(R.string.journal_title), onBack) {
+                if (!records.isNullOrEmpty() || actions.isNotEmpty()) {
                     IconAction(Icons.Rounded.Share, share, {
                         scope.launch {
-                            val file = withContext(Dispatchers.IO) { Diagnostics.export(File(context.cacheDir, "shared")) }
+                            val file = withContext(Dispatchers.IO) { Diagnostics.export(File(context.cacheDir, "shared"), actions) }
                             val send = Intent(Intent.ACTION_SEND)
                                 .setType("text/plain")
                                 .putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, "${context.packageName}.files", file))
@@ -79,22 +197,15 @@ fun LogScreen(onBack: () -> Unit) {
                 }
             }
         }
-        item {
-            Text(
-                stringResource(R.string.log_intro),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Palette.muted,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            )
-        }
-        if (areas.size > 1) {
+        if (records != null) {
             item {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Pill(stringResource(R.string.log_all), area == null, { area = null }, tag = "logArea:all")
-                    areas.forEach { name -> Pill(name, area == name, { area = name }, tag = "logArea:$name") }
+                    filters.forEach { (tag, label) ->
+                        Pill(label, filter == tag, { filter = tag }, tag = "logArea:$tag")
+                    }
                 }
             }
         }
@@ -103,14 +214,144 @@ fun LogScreen(onBack: () -> Unit) {
                 Text(
                     stringResource(R.string.log_empty),
                     color = Palette.muted,
+                    style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp).testTag("logEmpty"),
                 )
             }
         }
-        itemsIndexed(shown) { index, record ->
-            if (index > 0) Divider()
-            Record(record, time.format(Date(record.millis.toLong())))
+        itemsIndexed(shown) { index, row ->
+            if (index > 0 && row !is ActionRow && shown[index - 1] !is ActionRow) JournalDivider()
+            when (row) {
+                is ActionRow -> ActionCard(row.activity, time.format(Date(row.millis)), currentDevice) { undoing = row.activity }
+                is HumanRow -> HumanEvent(row, time.format(Date(row.millis)))
+                is RecordRow -> Record(row.record, time.format(Date(row.millis)))
+            }
         }
+        error?.let { message ->
+            item { Text(message, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(20.dp)) }
+        }
+    }
+
+    undoing?.let { target ->
+        val shownPreview = preview
+        Ungated {
+            AlertDialog(
+                onDismissRequest = { if (!busy) undoing = null },
+                modifier = Modifier.veiled(),
+                containerColor = Palette.surface,
+                title = { Text(stringResource(R.string.activity_undo_title)) },
+                text = {
+                    val text = if (shownPreview == null || shownPreview.undone) {
+                        stringResource(R.string.activity_undo_wait)
+                    } else {
+                        val base = stringResource(R.string.activity_undo_text, shownPreview.entries.toInt(), shownPreview.edited.toInt())
+                        val restored = if (shownPreview.restored > 0u) "\n" + stringResource(R.string.activity_undo_restored, shownPreview.restored.toInt()) else ""
+                        base + restored
+                    }
+                    Text(
+                        text,
+                        color = Palette.muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.testTag("undoText"),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            if (busy) return@TextButton
+                            if (shownPreview != null && shownPreview.undone) {
+                                undoing = null
+                                return@TextButton
+                            }
+                            busy = true
+                            scope.launch(Dispatchers.Main.immediate) {
+                                runCatching { app.vault.undoImport(target.id) }
+                                    .onSuccess { count ->
+                                        onMessage(context.resources.getQuantityString(R.plurals.activity_undone_message, count.toInt(), count.toInt()))
+                                        undoing = null
+                                        revision++
+                                    }
+                                    .onFailure { error = describe(context, it); undoing = null }
+                                busy = false
+                            }
+                        },
+                        enabled = !busy && preview != null,
+                        modifier = Modifier.testTag("undoConfirm"),
+                    ) {
+                        Text(stringResource(if (preview?.undone == true) R.string.backup_cancel else R.string.activity_undo))
+                    }
+                },
+                dismissButton = { TextButton(onClick = { undoing = null }, enabled = !busy) { Text(stringResource(R.string.backup_cancel)) } },
+            )
+        }
+    }
+}
+
+@Composable
+private fun JournalDivider() {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(Palette.outline))
+}
+
+@Composable
+private fun ActionCard(activity: ActivityInfo, time: String, currentDevice: String?, onUndo: () -> Unit) {
+    val context = LocalContext.current
+    Panel(Modifier.padding(horizontal = 20.dp, vertical = 6.dp).testTag("activity:${activity.id}")) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    context.getString(if (activity.action == "export") R.string.activity_action_export else R.string.activity_action_import),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Palette.text,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(time, style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+            }
+            if (currentDevice != null && activity.device.isNotBlank() && activity.device != currentDevice) {
+                Text(activity.device, style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+            }
+            Text(activityOutcome(context, activity), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+            if (activity.action == "import") {
+                if (activity.undone != null) {
+                    Text(
+                        stringResource(R.string.activity_undone),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Palette.muted,
+                        modifier = Modifier.testTag("undone:${activity.id}"),
+                    )
+                } else {
+                    Text(
+                        stringResource(R.string.activity_undo),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Palette.accent,
+                        modifier = Modifier
+                            .clickable(role = Role.Button, onClick = onUndo)
+                            .padding(top = 8.dp, bottom = 2.dp)
+                            .testTag("undo:${activity.id}"),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HumanEvent(row: HumanRow, time: String) {
+    val text = when (row.kind) {
+        HumanKind.SyncFailed -> stringResource(R.string.journal_event_sync_failed)
+        HumanKind.Saved -> row.detail ?: stringResource(R.string.journal_event_saved)
+        HumanKind.PasskeySignedIn -> stringResource(R.string.journal_event_signed_in)
+        HumanKind.PasskeySaved -> stringResource(R.string.journal_event_passkey_saved)
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).testTag("logEvent"),
+    ) {
+        Text(time, style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Palette.text,
+            modifier = Modifier.padding(top = 2.dp),
+        )
     }
 }
 

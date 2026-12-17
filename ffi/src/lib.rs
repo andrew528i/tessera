@@ -17,6 +17,7 @@ use tessera_core::totp::Totp;
 use tessera_core::import::{self as core_import, Unlock};
 use tessera_core::members::{Claim, DeviceKind, Member, device_name, sign_device};
 use tessera_core::search::{self, Candidate};
+use tessera_core::site;
 use tessera_core::sync::{self, Replica};
 use tessera_core::{Change, Error, Id, Item, Keys, Kind as CoreKind, Tag as CoreTag, Vault, backup, files};
 use tessera_net::invites::INVITE_MILLIS;
@@ -356,6 +357,41 @@ pub enum ImportFormat {
     KeepassCsv,
     KeepassHtml,
     Passkey,
+    OnePux,
+    OnePasswordCsv,
+    OnePif,
+    BitwardenJson,
+    BitwardenCsv,
+    BitwardenEncryptedJson,
+    BitwardenRestrictedJson,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ImportSourceOrigin {
+    File,
+    FoundOnDevice,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ImportSourceInfo {
+    pub id: String,
+    pub title_key: String,
+    pub help_key: String,
+    pub formats: Vec<ImportFormat>,
+    pub origin: ImportSourceOrigin,
+}
+
+fn source_info(info: &core_import::SourceInfo) -> ImportSourceInfo {
+    ImportSourceInfo {
+        id: info.source.key().to_owned(),
+        title_key: info.title_key.to_owned(),
+        help_key: info.help_key.to_owned(),
+        formats: info.formats.iter().copied().map(ImportFormat::of).collect(),
+        origin: match info.origin {
+            core_import::SourceOrigin::File => ImportSourceOrigin::File,
+            core_import::SourceOrigin::FoundOnDevice => ImportSourceOrigin::FoundOnDevice,
+        },
+    }
 }
 
 impl ImportFormat {
@@ -367,6 +403,13 @@ impl ImportFormat {
             core_import::Format::KeePassCsv => Self::KeepassCsv,
             core_import::Format::KeePassHtml => Self::KeepassHtml,
             core_import::Format::Passkey => Self::Passkey,
+            core_import::Format::OnePassword1pux => Self::OnePux,
+            core_import::Format::OnePasswordCsv => Self::OnePasswordCsv,
+            core_import::Format::OnePassword1pif => Self::OnePif,
+            core_import::Format::BitwardenJson => Self::BitwardenJson,
+            core_import::Format::BitwardenCsv => Self::BitwardenCsv,
+            core_import::Format::BitwardenEncryptedJson => Self::BitwardenEncryptedJson,
+            core_import::Format::BitwardenRestrictedJson => Self::BitwardenRestrictedJson,
         }
     }
 
@@ -378,12 +421,21 @@ impl ImportFormat {
             Self::KeepassCsv => core_import::Format::KeePassCsv,
             Self::KeepassHtml => core_import::Format::KeePassHtml,
             Self::Passkey => core_import::Format::Passkey,
+            Self::OnePux => core_import::Format::OnePassword1pux,
+            Self::OnePasswordCsv => core_import::Format::OnePasswordCsv,
+            Self::OnePif => core_import::Format::OnePassword1pif,
+            Self::BitwardenJson => core_import::Format::BitwardenJson,
+            Self::BitwardenCsv => core_import::Format::BitwardenCsv,
+            Self::BitwardenEncryptedJson => core_import::Format::BitwardenEncryptedJson,
+            Self::BitwardenRestrictedJson => core_import::Format::BitwardenRestrictedJson,
         }
     }
 
     fn source(self) -> &'static str {
         match self {
             Self::TesseraBackup => "tessera",
+            Self::OnePux | Self::OnePasswordCsv | Self::OnePif => "1password",
+            Self::BitwardenJson | Self::BitwardenCsv | Self::BitwardenEncryptedJson | Self::BitwardenRestrictedJson => "bitwarden",
             _ => "keepassxc",
         }
     }
@@ -402,21 +454,6 @@ impl Placement {
             Self::KeepFolders => tessera_core::Placement::KeepFolders,
             Self::Group => tessera_core::Placement::Group(group.unwrap_or_else(|| "KeePassXC".to_owned())),
             Self::General => tessera_core::Placement::General,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
-pub enum ExportFormat {
-    KeepassXml,
-    TesseraBackup,
-}
-
-impl ExportFormat {
-    fn core(self) -> tessera_core::ExportFormat {
-        match self {
-            Self::KeepassXml => tessera_core::ExportFormat::KeePassXml,
-            Self::TesseraBackup => tessera_core::ExportFormat::TesseraBackup,
         }
     }
 }
@@ -589,16 +626,9 @@ pub struct ActivityInfo {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
-pub struct ExportLossInfo {
-    pub kind: String,
-    pub count: u32,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct ExportedFile {
     pub activity: String,
     pub data: Vec<u8>,
-    pub lost: Vec<ExportLossInfo>,
 }
 
 fn skipped_info(skipped: &core_import::Skipped) -> SkippedInfo {
@@ -618,6 +648,8 @@ fn warning_info(warning: &core_import::Warning) -> ImportWarning {
             core_import::Lost::History => "lost-history",
             core_import::Lost::Attachments => "lost-attachments",
             core_import::Lost::Icons => "lost-icons",
+            core_import::Lost::Favorites => "lost-favorites",
+            core_import::Lost::Passkeys => "lost-passkeys",
         },
     };
     let title = match warning {
@@ -804,6 +836,14 @@ fn changes(values: &[FieldValue]) -> Vec<Change> {
         .collect()
 }
 
+fn remove_me(vault: &mut Vault, me: &str) -> tessera_core::Result<()> {
+    if vault.members()?.contains(me) {
+        let statement = vault.sign_claim(Claim::Remove { fingerprint: me.to_owned() })?;
+        vault.add_statements(&[statement])?;
+    }
+    Ok(())
+}
+
 #[uniffi::export]
 impl Tessera {
     #[uniffi::constructor]
@@ -865,6 +905,10 @@ impl Tessera {
 
     pub fn import_source(&self, format: ImportFormat) -> String {
         format.source().to_owned()
+    }
+
+    pub fn import_sources(&self) -> Vec<ImportSourceInfo> {
+        core_import::known_sources().iter().map(source_info).collect()
     }
 
     pub fn needs_password(&self, format: ImportFormat) -> bool {
@@ -966,31 +1010,33 @@ impl Tessera {
         })
     }
 
-    pub fn export_file(&self, format: ExportFormat, password: String) -> Outcome<ExportedFile> {
+    pub fn export_file(&self, password: String) -> Outcome<ExportedFile> {
         let password = Zeroizing::new(password);
         self.with(|vault| {
             let device = device_label(&self.identity, vault);
-            let exported = vault.export(password.as_bytes(), format.core(), KdfParams::recommended()?, &device, now_millis())?;
-            Ok(ExportedFile {
-                activity: exported.activity.to_string(),
-                data: (*exported.data).clone(),
-                lost: exported
-                    .lost
-                    .iter()
-                    .map(|loss| ExportLossInfo { kind: loss.kind().to_owned(), count: loss.count() as u32 })
-                    .collect(),
-            })
+            let exported = vault.export(password.as_bytes(), KdfParams::recommended()?, &device, now_millis())?;
+            Ok(ExportedFile { activity: exported.activity.to_string(), data: (*exported.data).clone() })
         })
     }
 
     pub fn leave(&self, password: String) -> Outcome<()> {
         let password = Zeroizing::new(password);
         let mut vault = Vault::unlock(&self.replica, password.as_bytes())?;
-        let me = self.identity.fingerprint();
-        if vault.members()?.contains(&me) {
-            let statement = vault.sign_claim(Claim::Remove { fingerprint: me })?;
-            vault.add_statements(&[statement])?;
-        }
+        remove_me(&mut vault, &self.identity.fingerprint())?;
+        Ok(())
+    }
+
+    pub fn leave_unlocked(&self) -> Outcome<()> {
+        let mut guard = lock(&self.vault);
+        let vault = guard.as_mut().ok_or(TesseraError::Locked)?;
+        remove_me(vault, &self.identity.fingerprint())?;
+        Ok(())
+    }
+
+    pub fn leave_with_secret(&self, secret: Vec<u8>) -> Outcome<()> {
+        let secret = Zeroizing::new(secret);
+        let mut vault = Vault::with_keys(&self.replica, Keys::from_secret(&secret)?)?;
+        remove_me(&mut vault, &self.identity.fingerprint())?;
         Ok(())
     }
 
@@ -1689,6 +1735,16 @@ pub fn signup_style(style: Style) -> Style {
 }
 
 #[uniffi::export]
+pub fn site_base(host: String) -> String {
+    site::base(&host)
+}
+
+#[uniffi::export]
+pub fn site_same(left: String, right: String) -> bool {
+    site::same_site(&left, &right)
+}
+
+#[uniffi::export]
 pub fn search_entries(entries: Vec<Entry>, query: String, labels: Vec<TagLabel>, now: u64) -> Vec<Entry> {
     let tags: Vec<Vec<CoreTag>> = entries.iter().map(|entry| entry.tags.iter().copied().map(CoreTag::from).collect()).collect();
     let labels: Vec<(CoreTag, String)> = labels.into_iter().map(|label| (label.tag.into(), label.label)).collect();
@@ -2057,6 +2113,74 @@ mod tests {
         assert_eq!(titles("", vec![]), ["Mail", "Gmail", "Visa"]);
     }
     #[test]
+    fn a_onepassword_export_detects_and_imports_through_the_ffi() {
+        let kdf = || KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera.found("correct horse battery", "Pixel", kdf()).unwrap();
+        let pux = include_bytes!("../../core/tests/fixtures/onepassword.1pux");
+        assert_eq!(tessera.detect_format("renamed.bin".into(), pux.to_vec()), Some(ImportFormat::OnePux));
+        assert_eq!(tessera.detect_format("export.1pux".into(), Vec::new()), Some(ImportFormat::OnePux));
+        assert_eq!(tessera.import_source(ImportFormat::OnePux), "1password");
+        assert!(!tessera.needs_password(ImportFormat::OnePux));
+        let preview = tessera.preview_import(ImportFormat::OnePux, pux.to_vec(), None, None).unwrap();
+        assert_eq!((preview.format, preview.source.as_str(), preview.total), (ImportFormat::OnePux, "1password", 28));
+        assert!(preview.rows.iter().any(|row| row.title == "Archived login" && row.in_recycle_bin && !row.checked_by_default));
+        let imported = tessera
+            .import_file(ImportFormat::OnePux, pux.to_vec(), None, None, Placement::Group, Some("1Password".into()), ImportChoices::default())
+            .unwrap();
+        assert_eq!((imported.added, imported.skipped_recycle), (26, 2));
+        assert!(tessera.entries().unwrap().iter().all(|entry| entry.group_name.as_deref() == Some("1Password")));
+        assert_eq!(tessera.activity().unwrap()[0].format, "1password 1pux");
+    }
+
+    #[test]
+    fn a_bitwarden_export_detects_and_imports_through_the_ffi() {
+        let kdf = || KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera.found("correct horse battery", "Pixel", kdf()).unwrap();
+        let sources = tessera.import_sources();
+        assert_eq!(sources.iter().map(|source| source.id.as_str()).collect::<Vec<_>>(), ["tessera", "keepassxc", "1password", "bitwarden"]);
+        let bitwarden = sources.iter().find(|source| source.id == "bitwarden").unwrap();
+        assert_eq!(bitwarden.title_key, "import_source_bitwarden");
+        assert_eq!(bitwarden.help_key, "import_source_bitwarden_subtitle");
+        assert_eq!(bitwarden.origin, ImportSourceOrigin::File);
+        assert!(bitwarden.formats.contains(&ImportFormat::BitwardenEncryptedJson));
+        assert!(bitwarden.formats.contains(&ImportFormat::BitwardenRestrictedJson));
+
+        let json = include_bytes!("../../core/tests/fixtures/bitwarden.json");
+        assert_eq!(tessera.detect_format("renamed.bin".into(), json.to_vec()), Some(ImportFormat::BitwardenJson));
+        assert_eq!(tessera.import_source(ImportFormat::BitwardenJson), "bitwarden");
+        assert!(!tessera.needs_password(ImportFormat::BitwardenJson));
+        assert!(tessera.needs_password(ImportFormat::BitwardenEncryptedJson));
+        let preview = tessera.preview_import(ImportFormat::BitwardenJson, json.to_vec(), None, None).unwrap();
+        assert_eq!((preview.format, preview.source.as_str(), preview.total), (ImportFormat::BitwardenJson, "bitwarden", 10));
+        assert_eq!(preview.passkeys, 2);
+        let imported = tessera
+            .import_file(ImportFormat::BitwardenJson, json.to_vec(), None, None, Placement::Group, Some("Bitwarden".into()), ImportChoices::default())
+            .unwrap();
+        assert_eq!((imported.added, imported.skipped_recycle), (9, 1));
+        assert!(tessera.entries().unwrap().iter().any(|entry| entry.title == "Mail — Josué 📧" && entry.passkey.is_some()));
+
+        let encrypted = include_bytes!("../../core/tests/fixtures/bitwarden-encrypted-pbkdf2.json");
+        assert_eq!(tessera.detect_format("export.json".into(), encrypted.to_vec()), Some(ImportFormat::BitwardenEncryptedJson));
+        let preview = tessera.preview_import(ImportFormat::BitwardenEncryptedJson, encrypted.to_vec(), Some("export-secret".into()), None).unwrap();
+        assert_eq!(preview.total, 1);
+        let wrong = tessera.preview_import(ImportFormat::BitwardenEncryptedJson, encrypted.to_vec(), Some("wrong password".into()), None).unwrap_err();
+        assert!(matches!(wrong, TesseraError::WrongPassword));
+
+        let restricted = include_bytes!("../../core/tests/fixtures/bitwarden-restricted.json");
+        assert_eq!(tessera.detect_format("export.json".into(), restricted.to_vec()), Some(ImportFormat::BitwardenRestrictedJson));
+        let message = match tessera.preview_import(ImportFormat::BitwardenRestrictedJson, restricted.to_vec(), None, None).unwrap_err() {
+            TesseraError::Invalid { detail } => detail,
+            other => panic!("unexpected error {other:?}"),
+        };
+        assert!(message.contains("account-restricted"), "{message}");
+        assert_eq!(tessera.activity().unwrap()[0].format, "bitwarden json");
+    }
+
+    #[test]
     fn a_keepass_export_imports_and_undoes_through_the_ffi() {
         let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
         let directory = tempfile::TempDir::new().unwrap();
@@ -2090,9 +2214,8 @@ mod tests {
             tessera.preview_import(ImportFormat::Kdbx, kdbx.to_vec(), Some("wrong".into()), None),
             Err(TesseraError::WrongPassword)
         ));
-        let exported = tessera.export_file(ExportFormat::KeepassXml, "correct horse battery".into()).unwrap();
-        assert_eq!(tessera.detect_format("export.xml".into(), exported.data.clone()), Some(ImportFormat::KeepassXml));
-        assert!(exported.lost.is_empty());
+        let exported = tessera.export_file("correct horse battery".into()).unwrap();
+        assert_eq!(tessera.detect_format("backup.tessera".into(), exported.data.clone()), Some(ImportFormat::TesseraBackup));
         assert_eq!(tessera.activity().unwrap()[0].action, "export");
         let preview_undo = tessera.undo_preview_import(imported.activity.clone()).unwrap();
         assert_eq!((preview_undo.entries, preview_undo.edited, preview_undo.undone), (19, 0, false));

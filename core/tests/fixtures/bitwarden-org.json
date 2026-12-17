@@ -1,0 +1,122 @@
+{
+  "encrypted": false,
+  "collections": [
+    {
+      "id": "col-shared",
+      "organizationId": "org-1",
+      "name": "Shared",
+      "externalId": null
+    },
+    {
+      "id": "col-finance",
+      "organizationId": "org-1",
+      "name": "Finance",
+      "externalId": null
+    }
+  ],
+  "items": [
+    {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 1,
+      "name": "Shared login",
+      "notes": "Multi-line\nnotes with ü",
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://mail.example.com"
+          },
+          {
+            "match": null,
+            "uri": "https://mail.example.org/login?x=1"
+          },
+          {
+            "match": null,
+            "uri": ""
+          }
+        ],
+        "username": "josé@example.com",
+        "password": "pä$$wörd",
+        "totp": "otpauth://totp/Mail:jos%C3%A9@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Mail",
+        "fido2Credentials": []
+      },
+      "passwordHistory": [],
+      "revisionDate": "2026-01-02T03:04:05.678Z",
+      "creationDate": "2025-01-02T03:04:05.678Z",
+      "deletedDate": null,
+      "collectionIds": [
+        "col-shared"
+      ],
+      "attachments": []
+    },
+    {
+      "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "name": "Two collections login",
+      "notes": "",
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://bare.example"
+          }
+        ],
+        "username": "",
+        "password": "",
+        "totp": "JBSWY3DPEHPK3PXP",
+        "fido2Credentials": []
+      },
+      "revisionDate": "2026-01-02T03:04:05.678Z",
+      "creationDate": "2025-01-02T03:04:05.678Z",
+      "deletedDate": null,
+      "collectionIds": [
+        "col-shared",
+        "col-finance"
+      ]
+    },
+    {
+      "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      "organizationId": null,
+      "folderId": null,
+      "type": 2,
+      "name": "Collection note",
+      "notes": "1st line\n2nd line\n3rd line",
+      "favorite": false,
+      "fields": [
+        {
+          "name": "Text Field",
+          "value": "text-field-value",
+          "type": 0
+        },
+        {
+          "name": "Hidden Field",
+          "value": "hidden-field-value",
+          "type": 1
+        },
+        {
+          "name": "Boolean Field",
+          "value": "false",
+          "type": 2
+        }
+      ],
+      "secureNote": {
+        "type": 0
+      },
+      "revisionDate": "2026-01-02T03:04:05.678Z",
+      "creationDate": "2025-01-02T03:04:05.678Z",
+      "deletedDate": null,
+      "collectionIds": [
+        "col-finance"
+      ]
+    }
+  ]
+}

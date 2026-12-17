@@ -57,6 +57,7 @@ ApplicationWindow {
     property bool helpVisible: false
     property bool helpPinned: false
     property string pendingTotpImport: ""
+    property string pendingImportPath: ""
     property var smsCode: null
     property alias generatorStyle: generatedView.style
     property alias generatorLength: generatedView.length
@@ -94,8 +95,7 @@ ApplicationWindow {
     signal activityRequested()
     signal undoPreviewRequested(string id)
     signal undoImportRequested(string id)
-    signal exportPreviewRequested(string format, string password)
-    signal exportRequested(string format, string password, string path)
+    signal exportRequested(string password, string path)
 
     function translucent(color, opacity) {
         return Qt.rgba(color.r, color.g, color.b, opacity)
@@ -632,6 +632,11 @@ ApplicationWindow {
             resubmitAfterUnlock = false
             Qt.callLater(entryForm.submit)
         }
+        if (pendingImportPath) {
+            const path = pendingImportPath
+            pendingImportPath = ""
+            Qt.callLater(function() { openImport(path) })
+        }
     }
 
     function setSmsCodes(codes) {
@@ -667,6 +672,7 @@ ApplicationWindow {
         savingEntry = false
         resubmitAfterUnlock = false
         pendingTotpImport = ""
+        pendingImportPath = ""
         if (view !== "list") {
             view = "list"
         }
@@ -877,6 +883,22 @@ ApplicationWindow {
         Qt.callLater(focusCurrentField)
     }
 
+    function openImport(path) {
+        if (!path) {
+            return
+        }
+        if (loading || unlockVisible || view !== "list") {
+            pendingImportPath = path
+            return
+        }
+        pendingImportPath = ""
+        showImportExport()
+        if (view === "importExport") {
+            importExportView.openFile(path)
+            Qt.callLater(focusCurrentField)
+        }
+    }
+
     function showActivity() {
         if (loading || unlockVisible || view !== "list") {
             return
@@ -904,10 +926,6 @@ ApplicationWindow {
 
     function setUndoPreview(preview) {
         activityView.setUndoPreview(preview)
-    }
-
-    function setExportLosses(losses) {
-        importExportView.setExportLosses(losses)
     }
 
     function exportFinished(message) {
@@ -1280,8 +1298,7 @@ ApplicationWindow {
                 onNotify: message => window.notify(message)
                 onPreviewRequested: (path, password, keyFile) => window.importPreviewRequested(path, password, keyFile)
                 onImportRequested: (path, password, keyFile, placement, group) => window.importRequested(path, password, keyFile, placement, group)
-                onExportPreviewRequested: (format, password) => window.exportPreviewRequested(format, password)
-                onExportRequested: (format, password, path) => window.exportRequested(format, password, path)
+                onExportRequested: (password, path) => window.exportRequested(password, path)
             }
 
             Activity {

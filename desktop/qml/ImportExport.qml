@@ -8,7 +8,6 @@ ColumnLayout {
     property bool busy: false
     property string stage: "home"
     property string source: ""
-    property string exportFormat: ""
     property string filePath: ""
     property string fileName: ""
     property string keyFilePath: ""
@@ -18,14 +17,12 @@ ColumnLayout {
     property string placement: "group"
     property var preview: ({})
     property var report: ({})
-    property var losses: []
     spacing: 8
 
     signal closeRequested()
     signal previewRequested(string path, string password, string keyFile)
     signal importRequested(string path, string password, string keyFile, string placement, string group)
-    signal exportPreviewRequested(string format, string password)
-    signal exportRequested(string format, string password, string path)
+    signal exportRequested(string password, string path)
 
     TesseraPalette { id: palette }
 
@@ -42,15 +39,12 @@ ColumnLayout {
             stage = "credentials"
         } else if (stage === "placement") {
             stage = "preview"
-        } else if (stage === "exportLosses") {
-            stage = "exportCredentials"
         }
     }
 
     function reset() {
         stage = "home"
         source = ""
-        exportFormat = ""
         filePath = ""
         fileName = ""
         keyFilePath = ""
@@ -60,7 +54,6 @@ ColumnLayout {
         placement = "group"
         preview = ({})
         report = ({})
-        losses = []
     }
 
     function localPath(url) {
@@ -126,29 +119,35 @@ ColumnLayout {
         stage = "summary"
     }
 
-    function startExport(kind) {
-        exportFormat = kind
+    function startExport() {
         password = ""
         exportPath = ""
-        losses = []
         stage = "exportCredentials"
     }
 
-    function requestExportPreview() {
-        if (!busy && exportFormat && password.length > 0) {
-            exportPreviewRequested(exportFormat, password)
-        }
+    function openFile(path) {
+        reset()
+        source = "tessera"
+        filePath = path
+        fileName = baseName(path)
+        stage = "credentials"
     }
 
-    function setExportLosses(items) {
-        losses = items
-        stage = "exportLosses"
+    function exportDefaultName() {
+        const now = new Date()
+        const pad = value => String(value).padStart(2, "0")
+        return "tessera-" + now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + ".tessera"
+    }
+
+    function tesseraPath(path) {
+        return /\.tessera$/i.test(path) ? path : path + ".tessera"
     }
 
     function chooseExportFile(path) {
-        if (!busy && exportFormat && exportPath === "") {
-            exportPath = path
-            exportRequested(exportFormat, password, path)
+        if (!busy && exportPath === "" && password.length > 0) {
+            const target = tesseraPath(path)
+            exportPath = target
+            exportRequested(password, target)
         }
     }
 
@@ -197,21 +196,14 @@ ColumnLayout {
         OverlayButton {
             objectName: "exportTesseraButton"
             Layout.fillWidth: true
-            text: "Export to a Tessera backup…"
+            text: "Export…"
             enabled: !importExport.busy
-            onClicked: importExport.startExport("tessera")
-        }
-        OverlayButton {
-            objectName: "exportXmlButton"
-            Layout.fillWidth: true
-            text: "Export to KeePass XML…"
-            enabled: !importExport.busy
-            onClicked: importExport.startExport("xml")
+            onClicked: importExport.startExport()
         }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: "Tessera backups open with the master password. KeePass XML is an open file KeePassXC can import; attachments, earlier versions, tags and icons stay behind."
+            text: "Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions."
             color: palette.placeholderText
             font.pixelSize: 11
         }
@@ -372,7 +364,7 @@ ColumnLayout {
                 wrapMode: Text.WordWrap
                 color: palette.placeholderText
                 font.pixelSize: 11
-                text: (modelData.kind === "expired" ? "Expired" : modelData.kind === "totp" ? "One-time code kept as a custom field" : modelData.kind === "lost-tags" ? "Tags are not imported" : modelData.kind === "lost-history" ? "Earlier versions are not imported" : modelData.kind === "lost-attachments" ? "Attachments are not imported" : modelData.kind === "lost-icons" ? "The icon is not imported" : modelData.kind) + ": " + modelData.title
+                text: (modelData.kind === "expired" ? "Expired" : modelData.kind === "totp" ? "One-time code kept as a custom field" : modelData.kind === "lost-tags" ? "Tags are not imported" : modelData.kind === "lost-history" ? "Earlier versions are not imported" : modelData.kind === "lost-attachments" ? "Attachments are not imported" : modelData.kind === "lost-icons" ? "The icon is not imported" : modelData.kind === "lost-favorites" ? "Favourites are not imported" : modelData.kind === "lost-passkeys" ? "Only one passkey of this entry is imported" : modelData.kind) + ": " + modelData.title
             }
         }
         RowLayout {
@@ -495,7 +487,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
         Label {
-            text: importExport.exportFormat === "tessera" ? "Export to a Tessera backup" : "Export to KeePass XML"
+            text: "Export"
             color: palette.windowText
             font.pixelSize: 13
             font.weight: Font.DemiBold
@@ -511,7 +503,7 @@ ColumnLayout {
             echoMode: TextInput.Password
             text: importExport.password
             onTextChanged: importExport.password = text
-            onAccepted: importExport.requestExportPreview()
+            onAccepted: exportSaveDialog.open()
         }
         RowLayout {
             OverlayButton {
@@ -522,47 +514,9 @@ ColumnLayout {
                 onClicked: importExport.reset()
             }
             OverlayButton {
-                objectName: "exportPreviewButton"
-                text: "Continue"
-                enabled: !importExport.busy && importExport.password.length > 0
-                onClicked: importExport.requestExportPreview()
-            }
-        }
-    }
-
-    ColumnLayout {
-        visible: importExport.stage === "exportLosses"
-        Layout.fillWidth: true
-        spacing: 6
-        Label {
-            text: importExport.losses.length > 0 ? "Not everything will be exported" : "Everything fits this format"
-            color: palette.windowText
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
-        }
-        Repeater {
-            model: importExport.losses
-            Label {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                color: palette.placeholderText
-                font.pixelSize: 11
-                text: modelData.kind === "attachments"
-                    ? (modelData.count === 1 ? "1 attachment" : modelData.count + " attachments") + " will not be exported"
-                    : (modelData.count === 1 ? "1 entry's earlier versions" : modelData.count + " entries' earlier versions") + " will not be exported"
-            }
-        }
-        RowLayout {
-            OverlayButton {
-                objectName: "exportCancelButton"
-                text: "Cancel"
-                enabled: !importExport.busy
-                onClicked: importExport.reset()
-            }
-            OverlayButton {
                 objectName: "exportChooseButton"
-                text: importExport.losses.length > 0 ? "Export anyway…" : "Choose file and export…"
-                enabled: !importExport.busy
+                text: "Choose file and export…"
+                enabled: !importExport.busy && importExport.password.length > 0
                 onClicked: exportSaveDialog.open()
             }
         }
@@ -586,8 +540,9 @@ ColumnLayout {
         id: exportSaveDialog
         title: "Export"
         fileMode: FileDialog.SaveFile
-        defaultSuffix: importExport.exportFormat === "tessera" ? "tessera" : "xml"
-        nameFilters: importExport.exportFormat === "tessera" ? ["Tessera backup (*.tessera)"] : ["KeePass XML (*.xml)"]
+        defaultSuffix: "tessera"
+        nameFilters: ["Tessera (*.tessera)"]
+        selectedFile: currentFolder + "/" + importExport.exportDefaultName()
         onAccepted: importExport.chooseExportFile(importExport.localPath(selectedFile))
     }
 }

@@ -12,7 +12,6 @@
     <string name="settings_sync_now">Синхронизировать</string>
     <string name="settings_syncing">Синхронизация…</string>
     <string name="settings_last_synced">Последняя синхронизация: %1$s</string>
-    <string name="settings_sync_hint">Синхронизируется с другими вашими устройствами в домашней сети</string>
     <plurals name="settings_synced_with">
         <item quantity="one">Синхронизировано с %1$d устройством: получено %2$d, отправлено %3$d</item>
         <item quantity="few">Синхронизировано с %1$d устройствами: получено %2$d, отправлено %3$d</item>
@@ -20,9 +19,7 @@
         <item quantity="other">Синхронизировано с %1$d устройствами: получено %2$d, отправлено %3$d</item>
     </plurals>
     <string name="settings_devices">Устройства</string>
-    <string name="settings_devices_subtitle">Добавить компьютер или телефон, переименовать или удалить устройство</string>
     <string name="settings_background_sync">Фоновая синхронизация</string>
-    <string name="settings_background_sync_subtitle">Загружает зашифрованные изменения дома, даже когда Tessera заблокирована</string>
 
     <string name="settings_autofill_on">Tessera заполняет пароли</string>
     <string name="settings_autofill_off">Использовать Tessera для автозаполнения</string>
@@ -49,22 +46,15 @@
 
     <string name="settings_sms_section">Коды из SMS</string>
     <string name="settings_sms_codes">Предлагать коды из SMS</string>
-    <string name="settings_sms_codes_subtitle">Над клавиатурой в течение 5 минут после получения сообщения, даже когда Tessera заблокирована</string>
     <string name="settings_sms_notification">Копировать из уведомления</string>
-    <string name="settings_sms_notification_subtitle">Для приложений, где автозаполнение не достаёт до поля кода. Сам код не показывается.</string>
     <string name="settings_sms_relay">Отправлять на компьютер дома</string>
-    <string name="settings_sms_relay_subtitle">По тому же зашифрованному каналу, что и синхронизация. Компьютеры забывают коды через 5 минут.</string>
 
     <string name="settings_security_section">Безопасность</string>
     <string name="settings_biometric">Разблокировка по биометрии</string>
-    <string name="settings_biometric_missing">На этом телефоне не настроены отпечаток или лицо. Нажмите, чтобы добавить их в настройках Android.</string>
-    <string name="settings_biometric_subtitle">Ключ хранится в защищённом чипе телефона</string>
+    <string name="settings_biometric_missing">Настройте в настройках Android</string>
     <string name="settings_biometric_turn_on">Включить разблокировку по биометрии</string>
     <string name="settings_block_screenshots">Запретить скриншоты</string>
-    <string name="settings_block_screenshots_subtitle">Скрывает Tessera на скриншотах и в списке недавних приложений</string>
     <string name="settings_auto_lock">Автоблокировка</string>
-    <string name="settings_auto_lock_subtitle_biometric">После выхода из Tessera или заполнения логина, а при выключении экрана сразу. При возвращении всегда запрашивается биометрия.</string>
-    <string name="settings_auto_lock_subtitle_password">После выхода из Tessera или заполнения логина, а при выключении экрана сразу. При возвращении всегда запрашивается мастер-пароль.</string>
     <string name="settings_auto_lock_value">%1$d мин</string>
     <string name="settings_auto_lock_after">Блокировать через</string>
     <plurals name="settings_auto_lock_choice">
@@ -79,7 +69,7 @@
 
     <string name="settings_appearance_section">Внешний вид</string>
     <string name="settings_website_icons">Значки сайтов</string>
-    <string name="settings_website_icons_subtitle">Загружаются напрямую с каждого сайта, без посредников, и хранятся на телефоне</string>
+    <string name="settings_website_icons_subtitle">Загружаются с самих сайтов</string>
 
     <string name="settings_organize_section">Управление</string>
     <string name="settings_passwords_section">Пароли</string>
@@ -100,21 +90,18 @@
         <item quantity="other">%1$d группы</item>
     </plurals>
     <string name="settings_generated">Созданные пароли</string>
-    <string name="settings_generated_empty">Пароли, созданные для форм регистрации, которые можно сохранить как логины</string>
     <plurals name="settings_generated_unsaved">
-        <item quantity="one">%1$d пароль ещё не сохранён как логин</item>
-        <item quantity="few">%1$d пароля ещё не сохранены как логины</item>
-        <item quantity="many">%1$d паролей ещё не сохранены как логины</item>
-        <item quantity="other">%1$d пароля ещё не сохранены как логины</item>
+        <item quantity="one">%1$d несохранённый пароль</item>
+        <item quantity="few">%1$d несохранённых пароля</item>
+        <item quantity="many">%1$d несохранённых паролей</item>
+        <item quantity="other">%1$d несохранённого пароля</item>
     </plurals>
     <string name="settings_trash">Корзина</string>
-    <string name="settings_trash_kept">Записи хранятся в ней 30 дней</string>
-    <string name="settings_trash_empty_kept">Пусто. Записи хранятся в ней 30 дней</string>
     <plurals name="settings_trash_count">
-        <item quantity="one">%1$d запись, каждая хранится 30 дней</item>
-        <item quantity="few">%1$d записи, каждая хранится 30 дней</item>
-        <item quantity="many">%1$d записей, каждая хранится 30 дней</item>
-        <item quantity="other">%1$d записи, каждая хранится 30 дней</item>
+        <item quantity="one">%1$d запись</item>
+        <item quantity="few">%1$d записи</item>
+        <item quantity="many">%1$d записей</item>
+        <item quantity="other">%1$d записи</item>
     </plurals>
 
     <string name="settings_password_changed">Мастер-пароль изменён. Снова включите разблокировку по биометрии ниже.</string>
@@ -192,14 +179,11 @@
     <string name="backup_unwritable">Не удалось записать файл</string>
     <string name="backup_saved">Резервная копия сохранена. Она открывается текущим мастер-паролем.</string>
     <string name="backup_section">Резервная копия</string>
-    <string name="backup_export_row">Экспортировать зашифрованную копию</string>
-    <string name="backup_export_row_subtitle">Один файл со всеми записями, группами, файлами и предыдущими версиями, защищённый мастер-паролем</string>
-    <string name="backup_export_row_subtitle_without_files">Один файл со всеми записями, группами и предыдущими версиями, защищённый мастер-паролем</string>
     <string name="backup_import_row">Импортировать резервную копию</string>
     <string name="backup_import_row_subtitle">Добавить записи из файла резервной копии в это хранилище</string>
     <string name="backup_phone_section">Этот телефон</string>
     <string name="backup_reset">Сбросить Tessera</string>
-    <string name="backup_reset_subtitle">Отключить этот телефон от хранилища и удалить данные Tessera. Другие приложения и файлы останутся как есть</string>
+    <string name="backup_reset_subtitle">Очищает только данные Tessera на этом телефоне</string>
     <string name="backup_export_title">Экспорт резервной копии</string>
     <string name="backup_export_text">Резервная копия содержит всё хранилище и открывается мастер-паролем, который вы сейчас введёте. Храните её там, куда есть доступ только у вас.</string>
     <string name="backup_export">Экспортировать</string>
@@ -275,38 +259,31 @@
     <string name="recovery_recover">Восстановить</string>
     <string name="recovery_later">Позже</string>
     <string name="settings_troubleshooting_section">Диагностика</string>
-    <string name="log_title">Журнал диагностики</string>
-    <string name="log_row_subtitle">Что Tessera делала на этом телефоне: входы, ключи доступа, автозаполнение и синхронизация</string>
-    <string name="log_intro">Хранится только на этом телефоне и сам обновляется по кругу, поэтому не растёт больше 1 МБ. Паролей, ключей и кодов в нём нет.</string>
-    <string name="log_empty">Записей пока нет</string>
+    <string name="journal_title">Журнал</string>
+    <string name="journal_row_subtitle">Импорт, экспорт и активность</string>
+    <string name="log_empty">Здесь пока ничего нет</string>
     <string name="log_all">Все</string>
     <string name="import_export_section">Импорт и экспорт</string>
     <string name="import_row">Импорт</string>
-    <string name="import_row_subtitle">Из резервной копии Tessera или из KeePassXC</string>
-    <string name="activity_row">Активность</string>
-    <string name="activity_row_subtitle">Импорт и экспорт на ваших устройствах</string>
-    <string name="export_row_tessera">Экспорт в резервную копию Tessera</string>
-    <string name="export_row_tessera_subtitle">Закрытая копия, открывается мастер-паролем</string>
-    <string name="export_row_xml">Экспорт в KeePass XML</string>
-    <string name="export_row_xml_subtitle">Открытый файл, который импортирует KeePassXC</string>
+    <string name="export_row_tessera">Экспорт</string>
+    <string name="export_row_tessera_subtitle">Зашифровано вашим мастер-паролем</string>
     <string name="export_saved">Экспортировано</string>
-    <string name="export_losses_title">Не всё будет экспортировано</string>
-    <string name="export_loss_continue">Всё равно экспортировать</string>
     <string name="import_title">Импорт</string>
     <string name="import_back">Назад</string>
     <string name="import_source_title">Откуда ваши пароли?</string>
     <string name="import_source_tessera">Резервная копия Tessera</string>
-    <string name="import_source_tessera_subtitle">Файл .tessera</string>
     <string name="import_source_keepassxc">KeePassXC</string>
-    <string name="import_source_keepassxc_subtitle">База .kdbx или экспорт .xml, .csv или .html</string>
+    <string name="import_source_onepassword">1Password</string>
     <string name="import_source_skip">Пропустить</string>
     <string name="import_pick_tessera">Выберите файл резервной копии Tessera</string>
     <string name="import_pick_keepassxc">Выберите экспорт или базу KeePassXC</string>
+    <string name="import_pick_onepassword">Выберите экспорт 1Password</string>
     <string name="import_choose_button">Выбрать файл</string>
     <string name="import_choose_another">Выбрать другой файл</string>
-    <string name="import_unsupported">%1$s — не резервная копия Tessera и не экспорт KeePassXC. Выберите файл .tessera, .kdbx, .xml, .csv, .html или .passkey</string>
+    <string name="import_unsupported">%1$s — не резервная копия Tessera и не экспорт KeePassXC, 1Password или Bitwarden. Выберите файл .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif или .json</string>
     <string name="import_wrong_source_tessera">Выберите резервную копию Tessera (.tessera)</string>
     <string name="import_wrong_source_keepassxc">Выберите экспорт KeePassXC (.kdbx, .xml, .csv, .html или .passkey)</string>
+    <string name="import_wrong_source_onepassword">Выберите экспорт 1Password (.1pux, .csv или .1pif)</string>
     <string name="import_password_label">Пароль от файла</string>
     <string name="import_key_file">Выбрать файл ключа</string>
     <string name="import_key_file_none">Без файла ключа</string>
@@ -346,8 +323,6 @@
     <string name="import_delete_yes">Удалить</string>
     <string name="import_delete_no">Оставить</string>
     <string name="import_deleted">%1$s удалён</string>
-    <string name="activity_title">Активность</string>
-    <string name="activity_empty">Импортов и экспортов пока нет</string>
     <string name="activity_action_import">Импорт</string>
     <string name="activity_action_export">Экспорт</string>
     <string name="activity_undo">Отменить</string>
@@ -356,7 +331,7 @@
     <string name="activity_undo_text">%1$d записей переместятся в корзину, %2$d из них изменены после импорта. Их можно восстановить в течение 30 дней</string>
     <string name="activity_undo_wait">Проверяем, что перейдёт в корзину...</string>
     <string name="bring_title">Перенесите свои пароли</string>
-    <string name="bring_text">Tessera может перенести пароли из резервной копии Tessera или из KeePassXC</string>
+    <string name="bring_text">Tessera может перенести пароли из резервной копии Tessera или из другого менеджера паролей</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d логин</item>
         <item quantity="other">%1$d логинов</item>
@@ -384,14 +359,6 @@
     <plurals name="import_duplicates">
         <item quantity="one">%1$d дубликат пропущен</item>
         <item quantity="other">%1$d дубликатов пропущено</item>
-    </plurals>
-    <plurals name="export_loss_attachments">
-        <item quantity="one">%1$d вложение не будет экспортировано</item>
-        <item quantity="other">%1$d вложений не будет экспортировано</item>
-    </plurals>
-    <plurals name="export_loss_history">
-        <item quantity="one">предыдущие версии %1$d записи не будут экспортированы</item>
-        <item quantity="other">предыдущие версии %1$d записей не будут экспортированы</item>
     </plurals>
     <plurals name="activity_undone_message">
         <item quantity="one">%1$d запись перемещена в корзину</item>
@@ -442,6 +409,19 @@
     <string name="import_recycle_left">%1$d оставлено в корзине</string>
     <string name="activity_undo_restored">%1$d заменённых записей вернутся к предыдущей версии</string>
     <string name="log_share">Поделиться журналом</string>
+    <string name="import_source_bitwarden">Bitwarden</string>
+    <string name="import_pick_bitwarden">Выберите экспорт Bitwarden</string>
+    <string name="import_wrong_source_bitwarden">Выберите экспорт Bitwarden (.json или .csv)</string>
+    <string name="import_file_password_needed">Введите пароль для этого файла</string>
+    <string name="import_warning_favorites">Избранное не импортируется</string>
+    <string name="import_warning_passkeys">Импортируется только один ключ доступа этой записи</string>
+    <string name="journal_filter_imports">Импорт</string>
+    <string name="journal_filter_technical">Техническое</string>
+    <string name="journal_event_sync_failed">Не удалось синхронизироваться с другими устройствами</string>
+    <string name="journal_event_saved">Пароль сохранён</string>
+    <string name="journal_event_signed_in">Вход с ключом доступа</string>
+    <string name="journal_event_passkey_saved">Ключ доступа сохранён</string>
+    <string name="activity_exported_count">Экспортировано: %1$d</string>
     <string name="activity_action_inbox">Сохранено при блокировке</string>
     <string name="activity_undo_inbox_title">Отменить сохранённый логин?</string>
     <string name="activity_undo_inbox_trashed">Логин переместится в корзину. Его можно восстановить в течение 30 дней</string>

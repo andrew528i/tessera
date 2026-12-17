@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::Deserialize;
 use serde_json::Value;
 use tessera_api::{
-    ActivityView, ExportFormat, FileImportReport, ImportPreviewView, LossView, Placement, Style, UndoPreviewView,
+    ActivityView, FileImportReport, ImportPreviewView, Placement, Style, UndoPreviewView,
 };
 use tessera_core::Tag;
 use tessera_core::format::{self, CardNetwork};
@@ -59,8 +59,8 @@ pub enum Update {
     ImportDone(FileImportReport),
     Activity(Vec<ActivityView>),
     UndoPreview(UndoPreviewView),
-    ExportLost(Vec<LossView>),
     ExportDone(String),
+    OpenImport(String),
 }
 
 pub enum Effect {
@@ -382,6 +382,19 @@ impl Controller {
         }
     }
 
+    pub fn open_import(&mut self, path: String) {
+        if path.is_empty() {
+            return;
+        }
+        if !self.window.visible {
+            self.show();
+        } else {
+            self.last_activity = self.clock.uptime();
+            self.cancel_pending_value();
+        }
+        self.ui(Update::OpenImport(path));
+    }
+
     pub fn import_totp(&mut self, value: &str) {
         let settings = totp::settings(value);
         let normalized = match totp::normalize(value, "Imported TOTP", settings.period.into(), settings.digits.into(), &settings.algorithm) {
@@ -656,49 +669,12 @@ impl Controller {
         );
     }
 
-    pub fn export_preview(&mut self, format: String, password: Zeroizing<String>) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
-            return;
-        }
-        let format = match format.as_str() {
-            "tessera" => ExportFormat::TesseraBackup,
-            "xml" => ExportFormat::KeepassXml,
-            _ => return,
-        };
-        let token = self.session_generation;
-        self.reading_value = true;
-        self.ui(Update::Loading(true));
-        self.ui(Update::StatusError(false));
-        self.ui(Update::StatusText("Checking what will be exported…".into()));
-        let client = self.client.clone();
-        self.work(
-            move || client.export_preview(format, &password),
-            move |controller, lost| {
-                if token != controller.session_generation {
-                    return;
-                }
-                controller.reading_value = false;
-                controller.ui(Update::Loading(false));
-                match lost {
-                    Ok(lost) => {
-                        controller.ui(Update::StatusText(String::new()));
-                        controller.ui(Update::ExportLost(lost));
-                    }
-                    Err(failure) => controller.import_failed(failure),
-                }
-            },
-        );
-    }
 
-    pub fn export_file(&mut self, format: String, password: Zeroizing<String>, path: String) {
+
+    pub fn export_file(&mut self, password: Zeroizing<String>, path: String) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
             return;
         }
-        let format = match format.as_str() {
-            "tessera" => ExportFormat::TesseraBackup,
-            "xml" => ExportFormat::KeepassXml,
-            _ => return,
-        };
         let token = self.session_generation;
         self.reading_value = true;
         self.ui(Update::Loading(true));
@@ -707,7 +683,7 @@ impl Controller {
         let client = self.client.clone();
         let target = path.clone();
         self.work(
-            move || client.export_file(format, &password, &path, true),
+            move || client.export_file(&password, &path, true),
             move |controller, done| {
                 if token != controller.session_generation {
                     return;
@@ -1419,8 +1395,8 @@ mod tests {
                     Update::ImportDone(report) => format!("import done {}", report.added),
                     Update::Activity(items) => format!("activity {}", items.len()),
                     Update::UndoPreview(preview) => format!("undo preview {}", preview.entries),
-                    Update::ExportLost(lost) => format!("export lost {}", lost.len()),
                     Update::ExportDone(message) => format!("export {message}"),
+                    Update::OpenImport(path) => format!("open import {path}"),
                 }),
                 _ => None,
             })

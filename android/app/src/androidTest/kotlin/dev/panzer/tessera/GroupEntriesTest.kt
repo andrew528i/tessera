@@ -56,8 +56,7 @@ class GroupEntriesTest {
                 setupSeen = app.settings.values.first().setupSeen
                 app.settings.setSetupSeen(SETUP_VERSION)
                 if (app.vault.stage.value == Stage.Unpaired) {
-                    val failure = runCatching { app.vault.pair(link!!, "Emulator") }.exceptionOrNull()
-                    if (failure != null) app.vault.pair(link!!, "Emulator")
+                    app.vault.pair(link!!, "Emulator")
                 }
                 if (app.vault.stage.value != Stage.Unlocked) {
                     app.vault.unlock(password!!)

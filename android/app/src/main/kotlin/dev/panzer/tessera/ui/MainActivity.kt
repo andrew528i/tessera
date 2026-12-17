@@ -67,11 +67,12 @@ import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.Prompts
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
+import dev.panzer.tessera.data.TesseraFile
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.LocalVeil
 import dev.panzer.tessera.ui.components.Veil
 import dev.panzer.tessera.ui.components.veiled
-import dev.panzer.tessera.ui.screens.ActivityScreen
+import dev.panzer.tessera.ui.screens.JournalScreen
 import dev.panzer.tessera.ui.screens.AddDeviceScreen
 import dev.panzer.tessera.ui.screens.DevicesScreen
 import dev.panzer.tessera.ui.screens.EditScreen
@@ -83,7 +84,6 @@ import dev.panzer.tessera.ui.screens.HealthScreen
 import dev.panzer.tessera.ui.screens.ImportFlowScreen
 import dev.panzer.tessera.ui.screens.HistoryScreen
 import dev.panzer.tessera.ui.screens.ItemScreen
-import dev.panzer.tessera.ui.screens.LogScreen
 import dev.panzer.tessera.ui.screens.PermissionsScreen
 import dev.panzer.tessera.ui.screens.RecoveryDialog
 import dev.panzer.tessera.ui.screens.SettingsScreen
@@ -175,7 +175,7 @@ class MainActivity : FragmentActivity() {
     private fun route(intent: Intent?): String? = when {
         intent == null -> null
         intent.action == NEW_LOGIN -> "new/${Kind.LOGIN.name}"
-        else -> intent.getStringExtra(OPEN_ITEM)?.let { "item/$it" }
+        else -> TesseraFile.incoming(intent)?.let { TesseraFile.route(it) } ?: intent.getStringExtra(OPEN_ITEM)?.let { "item/$it" }
     }
 
     companion object {
@@ -367,9 +367,8 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onHealth = { navigation.navigate("health") },
                         onDevices = { navigation.navigate("devices") },
                         onPermissions = { navigation.navigate("permissions") },
-                        onLog = { navigation.navigate("log") },
+                        onJournal = { navigation.navigate("journal") },
                         onImport = { navigation.navigate("import") },
-                        onActivity = { navigation.navigate("activity") },
                         onMessage = message,
                     )
                 }
@@ -392,10 +391,15 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
             }
             composable("generator") { Screen { GeneratorScreen(onBack = { navigation.popBackStack() }) } }
             composable("permissions") { Screen { PermissionsScreen(activity, onBack = { navigation.popBackStack() }) } }
-            composable("log") { Screen { LogScreen(onBack = { navigation.popBackStack() }) } }
-            composable("import") {
+            composable("journal") { Screen { JournalScreen(onBack = { navigation.popBackStack() }, onMessage = message) } }
+            composable(
+                "import?file={file}",
+                arguments = listOf(navArgument("file") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
+                val file = TesseraFile.fromRoute(entry.arguments?.getString("file"))
                 Screen {
                     ImportFlowScreen(
+                        initialFile = file,
                         onBack = { navigation.popBackStack() },
                         onDone = { groupId ->
                             if (groupId != null) TesseraApplication.of(activity).filters.group.value = groupId
@@ -406,7 +410,6 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                     )
                 }
             }
-            composable("activity") { Screen { ActivityScreen(onBack = { navigation.popBackStack() }, onMessage = message) } }
             composable("health") {
                 Screen { HealthScreen(onBack = { navigation.popBackStack() }, onOpen = { navigation.navigate("item/$it") }, onMessage = message) }
             }

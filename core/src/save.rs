@@ -1,18 +1,13 @@
 use zeroize::Zeroizing;
 
 use crate::id::Id;
+use crate::site::{base, host};
 
 pub const EXACT: i32 = 100;
 pub const PAGE: i32 = 90;
 pub const SAME_SITE: i32 = 80;
 pub const APP: i32 = 60;
 
-const SECOND_LEVEL: &[&str] = &["co", "com", "org", "net", "gov", "ac", "edu", "or", "ne", "go"];
-const SHARED_HOSTING: &[&str] = &[
-    "github.io", "gitlab.io", "vercel.app", "netlify.app", "pages.dev", "herokuapp.com", "blogspot.com", "web.app",
-    "firebaseapp.com", "azurewebsites.net", "cloudfront.net", "appspot.com", "onrender.com", "fly.dev", "notion.site",
-    "surge.sh", "glitch.me",
-];
 const NOISE: &[&str] = &["com", "org", "net", "android", "app", "apps", "mobile", "client", "ru", "io", "dev", "www", "google"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -96,58 +91,12 @@ impl SaveOutcome {
     }
 }
 
-pub fn is_address(host: &str) -> bool {
-    let bare = match host.rsplit_once(':') {
-        Some((head, port)) if !port.is_empty() && port.chars().all(|character| character.is_ascii_digit()) && !head.ends_with(']') => head,
-        Some((head, port)) if !port.is_empty() && port.chars().all(|character| character.is_ascii_digit()) && head.starts_with('[') && host.contains("]:") => &host[..host.rfind(']').map_or(host.len(), |index| index + 1)],
-        _ => host,
-    };
-    if !bare.is_empty() && bare.chars().all(|character| character.is_ascii_digit() || character == '.') {
-        return true;
-    }
-    let inner = bare.strip_prefix('[').and_then(|rest| rest.strip_suffix(']')).unwrap_or(bare);
-    !inner.is_empty() && inner.chars().all(|character| character.is_ascii_hexdigit() || character == ':')
-}
-
-pub fn base(host: &str) -> String {
-    if is_address(host) {
-        return host.to_owned();
-    }
-    let lowercase = host.to_lowercase();
-    let labels: Vec<&str> = lowercase.trim_matches('.').split('.').filter(|label| !label.is_empty()).collect();
-    if labels.len() <= 2 {
-        return labels.join(".");
-    }
-    let suffix = labels[labels.len() - 2..].join(".");
-    let keep = if SHARED_HOSTING.contains(&suffix.as_str()) {
-        3
-    } else if labels.last().is_some_and(|last| last.len() == 2) && SECOND_LEVEL.contains(&labels[labels.len() - 2]) {
-        3
-    } else {
-        2
-    };
-    labels[labels.len().saturating_sub(keep)..].join(".")
-}
-
 pub fn tokens(package: &str) -> Vec<String> {
     package.to_lowercase().split('.').filter(|token| token.len() >= 2 && !NOISE.contains(token)).map(str::to_owned).collect()
 }
 
 pub fn app_token(host: &str) -> String {
     base(host).split('.').next().unwrap_or_default().to_owned()
-}
-
-pub fn host(url: &str) -> String {
-    let lowercase = url.trim().to_lowercase();
-    let without_scheme = match lowercase.find("://") {
-        Some(index) => &lowercase[index + 3..],
-        None => lowercase.as_str(),
-    };
-    let host = without_scheme
-        .split(['/', '?', ':'])
-        .next()
-        .unwrap_or_default();
-    host.strip_prefix("www.").unwrap_or(host).to_owned()
 }
 
 fn hosts(urls: &[String]) -> Vec<String> {
@@ -339,9 +288,9 @@ mod tests {
         assert_eq!(base("blog.alice.github.io"), "alice.github.io");
         assert_eq!(base("www.gosuslugi.ru"), "gosuslugi.ru");
         assert_eq!(host("https://WWW.GitHub.com/path?x=1"), "github.com");
-        assert!(is_address("192.168.1.1:80"));
-        assert!(is_address("[::1]:80"));
-        assert!(!is_address("dead.beef"));
+        assert!(crate::site::address("192.168.1.1:80"));
+        assert!(crate::site::address("[::1]:80"));
+        assert!(!crate::site::address("dead.beef"));
     }
 
     #[test]

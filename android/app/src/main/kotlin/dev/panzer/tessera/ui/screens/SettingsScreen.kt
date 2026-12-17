@@ -132,9 +132,8 @@ fun SettingsScreen(
     onHealth: () -> Unit,
     onDevices: () -> Unit,
     onPermissions: () -> Unit,
-    onLog: () -> Unit,
+    onJournal: () -> Unit,
     onImport: () -> Unit,
-    onActivity: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val app = TesseraApplication.of(activity)
@@ -150,6 +149,8 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     var changing by remember { mutableStateOf(false) }
     var pickingLock by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
+    var resetting by remember { mutableStateOf(false) }
     val now = rememberNow()
 
     Column(
@@ -174,8 +175,8 @@ fun SettingsScreen(
                                     sync.error != null -> sync.error
                                     else -> null
                                 },
-                                if (sync.last > 0) stringResource(R.string.settings_last_synced, ago(activity, sync.last, now)) else if (sync.error == null && !sync.running) stringResource(R.string.settings_sync_hint) else null,
-                            ).joinToString(". "),
+                                if (sync.last > 0) stringResource(R.string.settings_last_synced, ago(activity, sync.last, now)) else null,
+                            ).joinToString(". ").ifEmpty { null },
                             onClick = {
                                 if (sync.running) return@SettingRow
                                 scope.launch(Dispatchers.Main.immediate) {
@@ -187,11 +188,11 @@ fun SettingsScreen(
                             tag = "syncNow",
                         )
                         Divider()
-                        SettingRow(stringResource(R.string.settings_devices), stringResource(R.string.settings_devices_subtitle), onClick = onDevices, tag = "devices")
+                        SettingRow(stringResource(R.string.settings_devices), null, onClick = onDevices, tag = "devices")
                         Divider()
                         SettingRow(
                             title = stringResource(R.string.settings_background_sync),
-                            subtitle = stringResource(R.string.settings_background_sync_subtitle),
+                            subtitle = null,
                             onClick = null,
                             trailing = {
                                 Toggle(settings.backgroundSync, { scope.launch(Dispatchers.Main.immediate) { app.settings.setBackgroundSync(it) } }, tag = "backgroundSyncToggle")
@@ -208,8 +209,7 @@ fun SettingsScreen(
                         Divider()
                         SettingRow(
                             stringResource(R.string.settings_generated),
-                            if (generated.isEmpty()) stringResource(R.string.settings_generated_empty)
-                            else pluralStringResource(R.plurals.settings_generated_unsaved, generated.size, generated.size),
+                            if (generated.isEmpty()) null else pluralStringResource(R.plurals.settings_generated_unsaved, generated.size, generated.size),
                             onClick = onGenerated,
                             tag = "generatedList",
                         )
@@ -217,8 +217,7 @@ fun SettingsScreen(
                         SettingRow(
                             stringResource(R.string.settings_trash),
                             when (val size = trashCount) {
-                                null -> stringResource(R.string.settings_trash_kept)
-                                0 -> stringResource(R.string.settings_trash_empty_kept)
+                                null, 0 -> null
                                 else -> pluralStringResource(R.plurals.settings_trash_count, size, size)
                             },
                             onClick = onTrash,
@@ -252,10 +251,7 @@ fun SettingsScreen(
                         Column {
                             SettingRow(
                                 title = stringResource(R.string.settings_sms_codes),
-                                subtitle = when {
-                                    sms.blocked && !grants.sms -> stringResource(R.string.setup_blocked_help)
-                                    else -> stringResource(R.string.settings_sms_codes_subtitle)
-                                },
+                                subtitle = if (sms.blocked && !grants.sms) stringResource(R.string.setup_blocked_help) else null,
                                 onClick = if (sms.blocked && !grants.sms) grants::appInfo else null,
                                 trailing = {
                                     Toggle(settings.smsCodes && grants.sms, { enabled ->
@@ -269,10 +265,7 @@ fun SettingsScreen(
                             Divider()
                             SettingRow(
                                 title = stringResource(R.string.settings_sms_notification),
-                                subtitle = when {
-                                    notifications.blocked && !grants.notifications -> stringResource(R.string.setup_blocked_help)
-                                    else -> stringResource(R.string.settings_sms_notification_subtitle)
-                                },
+                                subtitle = if (notifications.blocked && !grants.notifications) stringResource(R.string.setup_blocked_help) else null,
                                 onClick = if (notifications.blocked && !grants.notifications) grants::appInfo else null,
                                 trailing = {
                                     Toggle(settings.smsNotification && grants.notifications, { enabled ->
@@ -286,7 +279,7 @@ fun SettingsScreen(
                             Divider()
                             SettingRow(
                                 title = stringResource(R.string.settings_sms_relay),
-                                subtitle = stringResource(R.string.settings_sms_relay_subtitle),
+                                subtitle = null,
                                 onClick = null,
                                 trailing = {
                                     Toggle(settings.smsRelay, { scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsRelay(it) } }, tag = "smsRelayToggle")
@@ -323,7 +316,7 @@ fun SettingsScreen(
                             )
                         } else SettingRow(
                             title = stringResource(R.string.settings_biometric),
-                            subtitle = stringResource(R.string.settings_biometric_subtitle),
+                            subtitle = null,
                             onClick = null,
                             trailing = {
                                 Toggle(settings.biometric && biometric.enrolled, { enabled ->
@@ -346,15 +339,14 @@ fun SettingsScreen(
                         Divider()
                         SettingRow(
                             title = stringResource(R.string.settings_block_screenshots),
-                            subtitle = stringResource(R.string.settings_block_screenshots_subtitle),
+                            subtitle = null,
                             onClick = null,
                             trailing = { Toggle(settings.secureScreen, { scope.launch(Dispatchers.Main.immediate) { app.settings.setSecureScreen(it) } }, tag = "secureToggle") },
                         )
                         Divider()
                         SettingRow(
                             title = stringResource(R.string.settings_auto_lock),
-                            subtitle = if (settings.biometric && biometric.enrolled) stringResource(R.string.settings_auto_lock_subtitle_biometric)
-                            else stringResource(R.string.settings_auto_lock_subtitle_password),
+                            subtitle = null,
                             onClick = { pickingLock = true },
                             trailing = { Text(stringResource(R.string.settings_auto_lock_value, settings.autoLockMinutes), color = Palette.accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 12.dp)) },
                             tag = "autoLock",
@@ -384,14 +376,37 @@ fun SettingsScreen(
                     )
                 }
             }
-            ImportExportSettings(onMessage, onImport = onImport, onActivity = onActivity)
+            ImportExportSettings(onMessage, onImport = onImport, exportOpen = exporting, onExportOpenChange = { exporting = it })
             Column {
                 SectionLabel(stringResource(R.string.settings_troubleshooting_section))
                 Panel {
-                    SettingRow(stringResource(R.string.log_title), stringResource(R.string.log_row_subtitle), onClick = onLog, tag = "log")
+                    SettingRow(stringResource(R.string.journal_title), stringResource(R.string.journal_row_subtitle), onClick = onJournal, tag = "journal")
+                }
+            }
+            Column {
+                SectionLabel(stringResource(R.string.backup_phone_section))
+                Panel {
+                    SettingRow(
+                        stringResource(R.string.backup_reset),
+                        stringResource(R.string.backup_reset_subtitle),
+                        onClick = { resetting = true },
+                        tag = "resetPhone",
+                        color = Palette.danger,
+                    )
                 }
             }
         }
+    }
+
+    if (resetting) {
+        ResetDialog(
+            activity = activity,
+            onExport = {
+                resetting = false
+                exporting = true
+            },
+            onDone = { resetting = false },
+        )
     }
 
     if (pickingLock) {

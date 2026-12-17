@@ -169,6 +169,7 @@ dependencies {
     implementation(libs.firebase.messaging)
     implementation(libs.zxing.core)
     implementation("${libs.jna.get()}@aar")
+    testImplementation(libs.jna)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
@@ -186,4 +187,8 @@ dependencies {
     androidTestImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.work.testing)
     debugImplementation(libs.compose.ui.test.manifest)
+}
+
+tasks.withType<Test>().configureEach {
+    systemProperty("jna.library.path", rootProject.file("../target/release").absolutePath)
 }

@@ -6,6 +6,8 @@ import dev.panzer.tessera.data.Networks
 import dev.panzer.tessera.data.Search
 import uniffi.tessera.Entry
 import uniffi.tessera.Kind
+import uniffi.tessera.siteBase
+import uniffi.tessera.siteSame as hostSame
 
 data class Target(val domain: String?, val packageName: String?, val viaApp: Boolean = false)
 
@@ -16,28 +18,9 @@ object Matcher {
     private const val PAGE = 90
     private const val SAME_SITE = 80
     private const val APP = 60
-    private val secondLevel = setOf("co", "com", "org", "net", "gov", "ac", "edu", "or", "ne", "go")
-    private val sharedHosting = setOf(
-        "github.io", "gitlab.io", "vercel.app", "netlify.app", "pages.dev", "herokuapp.com", "blogspot.com",
-        "web.app", "firebaseapp.com", "azurewebsites.net", "cloudfront.net", "appspot.com", "onrender.com",
-        "fly.dev", "notion.site", "surge.sh", "glitch.me",
-    )
     private val noise = setOf("com", "org", "net", "android", "app", "apps", "mobile", "client", "ru", "io", "dev", "www", "google")
 
-    private val address = Regex("""^[\d.]+(:\d+)?$|^\[?[0-9a-f:]+]?(:\d+)?$""")
-
-    fun base(host: String): String {
-        if (address.matches(host)) return host
-        val labels = host.lowercase().trim('.').split('.').filter { it.isNotEmpty() }
-        if (labels.size <= 2) return labels.joinToString(".")
-        val suffix = labels.takeLast(2).joinToString(".")
-        val keep = when {
-            suffix in sharedHosting -> 3
-            labels.last().length == 2 && labels[labels.size - 2] in secondLevel -> 3
-            else -> 2
-        }
-        return labels.takeLast(keep).joinToString(".")
-    }
+    fun base(host: String): String = siteBase(host)
 
     fun tokens(packageName: String?): List<String> =
         packageName?.lowercase()?.split('.')?.filter { it.length >= 2 && it !in noise }.orEmpty()
@@ -58,7 +41,7 @@ object Matcher {
         if (domain != null) {
             return when {
                 found.any { it == domain } -> EXACT
-                found.any { base(it) == base(domain) } -> SAME_SITE
+                found.any { hostSame(it, domain) } -> SAME_SITE
                 else -> 0
             }
         }
@@ -82,7 +65,7 @@ object Matcher {
         val packageName = target.packageName?.lowercase()
         if (packageName != null && apps(entry).any { it == "androidapp://$packageName" }) return true
         val domain = target.domain?.lowercase()?.removePrefix("www.")
-        if (domain != null) return hosts(entry).any { base(it) == base(domain) }
+        if (domain != null) return hosts(entry).any { hostSame(it, domain) }
         if (packageName == null) return false
         val names = tokens(packageName)
         return hosts(entry).any { appToken(it) in names }

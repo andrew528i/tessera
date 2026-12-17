@@ -1,0 +1,385 @@
+{
+  "encrypted": false,
+  "folders": [
+    {
+      "id": "folder-work",
+      "name": "Work"
+    },
+    {
+      "id": "folder-other",
+      "name": "Личное"
+    }
+  ],
+  "items": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "organizationId": null,
+      "folderId": "folder-work",
+      "type": 1,
+      "reprompt": 1,
+      "name": "Mail — Josué 📧",
+      "notes": "Multi-line\nnotes with ü",
+      "favorite": true,
+      "fields": [
+        {
+          "name": "Department",
+          "value": "R&D",
+          "type": 0,
+          "linkedId": null
+        },
+        {
+          "name": "Recovery PIN",
+          "value": "987654",
+          "type": 1,
+          "linkedId": null
+        },
+        {
+          "name": "Active",
+          "value": "true",
+          "type": 2,
+          "linkedId": null
+        },
+        {
+          "name": "Linked",
+          "value": null,
+          "type": 3,
+          "linkedId": 101
+        },
+        {
+          "name": "Empty",
+          "value": "",
+          "type": 0,
+          "linkedId": null
+        }
+      ],
+      "login": {
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://mail.example.com"
+          },
+          {
+            "match": null,
+            "uri": "https://mail.example.org/login?x=1"
+          },
+          {
+            "match": null,
+            "uri": ""
+          }
+        ],
+        "username": "josé@example.com",
+        "password": "pä$$wörd",
+        "totp": "otpauth://totp/Mail:jos%C3%A9@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Mail",
+        "fido2Credentials": [
+          {
+            "credentialId": "e8d88789-e916-e196-3cbd-81dafae71bbc",
+            "keyType": "public-key",
+            "keyAlgorithm": "ECDSA",
+            "keyCurve": "P-256",
+            "keyValue": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgjtPXWLTiHBWSYg8Z_5WUa-zNd7FXGWPd2T6CFhT-PA2hRANCAATXS9t8RMQP7UXL9bP1z59gtDj6Sj3jY8womFNqPLEuD4KQ8VHMRSrIobAgJ4xFlUg_Urk84gFRwvQJ3HB4luMT",
+            "rpId": "mail.example.com",
+            "userHandle": "cHJvYmUtdXNlcg",
+            "userName": "josé@example.com",
+            "counter": "0",
+            "rpName": "Mail",
+            "userDisplayName": "José",
+            "discoverable": "true",
+            "creationDate": "2026-01-02T03:04:05.678Z"
+          }
+        ]
+      },
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2025-12-31T12:00:00.000Z",
+          "password": "old-secret"
+        }
+      ],
+      "revisionDate": "2026-01-02T03:04:05.678Z",
+      "creationDate": "2025-01-02T03:04:05.678Z",
+      "deletedDate": null,
+      "collectionIds": [
+        null
+      ]
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "name": "Bare login",
+      "notes": "",
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://bare.example"
+          }
+        ],
+        "username": "",
+        "password": "",
+        "totp": "JBSWY3DPEHPK3PXP",
+        "fido2Credentials": []
+      },
+      "revisionDate": "2026-01-02T03:04:05.678Z",
+      "creationDate": "2025-01-02T03:04:05.678Z",
+      "deletedDate": null,
+      "collectionIds": null
+    },
+    {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "organizationId": null,
+      "folderId": "folder-work",
+      "type": 1,
+      "name": "Attachment login",
+      "notes": "",
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://files.example.com"
+          }
+        ],
+        "username": "files@example.com",
+        "password": "file-secret",
+        "totp": null,
+        "fido2Credentials": []
+      },
+      "attachments": [
+        {
+          "id": "a1",
+          "fileName": "codes.txt",
+          "size": "12",
+          "url": "https://files.example.com/a1"
+        }
+      ],
+      "passwordHistory": [],
+      "revisionDate": "2026-01-02T03:04:05.678Z",
+      "creationDate": "2025-01-02T03:04:05.678Z",
+      "deletedDate": null,
+      "collectionIds": null
+    },
+    {
+      "id": "44444444-4444-4444-8444-444444444444",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "name": "Two passkeys",
+      "notes": "",
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://two.example.com"
+          }
+        ],
+        "username": "two@example.com",
+        "password": "two-secret",
+        "totp": "%%% invalid totp %%%",
+        "fido2Credentials": [
+          {
+            "credentialId": "e8d88789-e916-e196-3cbd-81dafae71bbc",
+            "keyType": "public-key",
+            "keyAlgorithm": "ECDSA",
+            "keyCurve": "P-256",
+            "keyValue": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgjtPXWLTiHBWSYg8Z_5WUa-zNd7FXGWPd2T6CFhT-PA2hRANCAATXS9t8RMQP7UXL9bP1z59gtDj6Sj3jY8womFNqPLEuD4KQ8VHMRSrIobAgJ4xFlUg_Urk84gFRwvQJ3HB4luMT",
+            "rpId": "mail.example.com",
+            "userHandle": "cHJvYmUtdXNlcg",
+            "userName": "josé@example.com",
+            "counter": "0",
+            "rpName": "Mail",
+            "userDisplayName": "José",
+            "discoverable": "true",
+            "creationDate": "2026-01-02T03:04:05.678Z"
+          },
+          {
+            "credentialId": "b64.c2Vjb25kLWNyZWRlbnRpYWw",
+            "keyType": "public-key",
+            "keyAlgorithm": "ECDSA",
+            "keyCurve": "P-256",
+            "keyValue": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgjtPXWLTiHBWSYg8Z_5WUa-zNd7FXGWPd2T6CFhT-PA2hRANCAATXS9t8RMQP7UXL9bP1z59gtDj6Sj3jY8womFNqPLEuD4KQ8VHMRSrIobAgJ4xFlUg_Urk84gFRwvQJ3HB4luMT",
+            "rpId": "mail.example.org",
+            "userHandle": "cHJvYmUtdXNlcg",
+            "userName": "josé@example.com",
+            "counter": "0",
+            "rpName": "Mail",
+            "userDisplayName": "José",
+            "discoverable": "true",
+            "creationDate": "2026-01-02T03:04:05.678Z"
+          }
+        ]
+      },
+      "revisionDate": "2026-01-02T03:04:05.678Z",
+      "creationDate": "2025-01-02T03:04:05.678Z",
+      "deletedDate": null,
+      "collectionIds": null
+    },
+    {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "organizationId": null,
+      "folderId": "folder-other",
+      "type": 2,
+      "name": "Secure note — 秘密",
+      "notes": "1st line\n2nd line\n3rd line",
+      "favorite": false,
+      "fields": [
+        {
+          "name": "Text Field",
+          "value": "text-field-value",
+          "type": 0
+        },
+        {
+          "name": "Hidden Field",
+          "value": "hidden-field-value",
+          "type": 1
+        },
+        {
+          "name": "Boolean Field",
+          "value": "false",
+          "type": 2
+        }
+      ],
+      "secureNote": {
+        "type": 0
+      },
+      "revisionDate": "2026-01-02T03:04:05.678Z",
+      "creationDate": "2025-01-02T03:04:05.678Z",
+      "deletedDate": null,
+      "collectionIds": [
+        null
+      ]
+    },
+    {
+      "id": "66666666-6666-4666-8666-666666666666",
+      "organizationId": null,
+      "folderId": "folder-work",
+      "type": 3,
+      "name": "Card Name",
+      "notes": "card note",
+      "favorite": false,
+      "fields": [],
+      "card": {
+        "cardholderName": "Jane Doe",
+        "brand": "Visa",
+        "number": "4111 1111 1111 1111",
+        "expMonth": "7",
+        "expYear": "2031",
+        "code": "123"
+      },
+      "revisionDate": "2026-01-02T03:04:05.678Z",
+      "creationDate": "2025-01-02T03:04:05.678Z",
+      "deletedDate": null,
+      "collectionIds": null
+    },
+    {
+      "id": "77777777-7777-4777-8777-777777777777",
+      "organizationId": null,
+      "folderId": null,
+      "type": 4,
+      "name": "My Identity",
+      "notes": "identity note",
+      "favorite": false,
+      "fields": [],
+      "identity": {
+        "title": "Mrs",
+        "firstName": "Jane",
+        "middleName": "A",
+        "lastName": "Doe",
+        "address1": "1 North Calle Cesar Chavez",
+        "address2": null,
+        "address3": null,
+        "city": "Santa Barbara",
+        "state": "CA",
+        "postalCode": "93103",
+        "country": "United States",
+        "company": "My Employer",
+        "email": "myemail@gmail.com",
+        "phone": "123-123-1234",
+        "ssn": "123-12-1234",
+        "username": "myusername",
+        "passportNumber": "123456789",
+        "licenseNumber": "123456789"
+      },
+      "revisionDate": "2026-01-02T03:04:05.678Z",
+      "creationDate": "2025-01-02T03:04:05.678Z",
+      "deletedDate": null,
+      "collectionIds": null
+    },
+    {
+      "id": "88888888-8888-4888-8888-888888888888",
+      "organizationId": null,
+      "folderId": null,
+      "type": 5,
+      "name": "My ssh key",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "sshKey": {
+        "privateKey": "-----BEGIN OPENSSH PRIVATE KEY-----\nprobe-private-key\n-----END OPENSSH PRIVATE KEY-----",
+        "publicKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIProbePublicKey",
+        "keyFingerprint": "SHA256:probe-fingerprint"
+      },
+      "revisionDate": "2026-01-02T03:04:05.678Z",
+      "creationDate": "2025-01-02T03:04:05.678Z",
+      "deletedDate": null,
+      "collectionIds": null
+    },
+    {
+      "id": "99999999-9999-4999-8999-999999999999",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "name": "Deleted login",
+      "notes": "",
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://deleted.example.com"
+          }
+        ],
+        "username": "deleted@example.com",
+        "password": "deleted-secret",
+        "totp": null,
+        "fido2Credentials": []
+      },
+      "revisionDate": "2026-01-02T03:04:05.678Z",
+      "creationDate": "2025-01-02T03:04:05.678Z",
+      "deletedDate": "2026-01-02T04:00:00.000Z",
+      "collectionIds": null
+    },
+    {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "name": "",
+      "notes": "",
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://fallback.example"
+          }
+        ],
+        "username": "",
+        "password": "",
+        "totp": null,
+        "fido2Credentials": []
+      },
+      "revisionDate": "2026-01-02T03:04:05.678Z",
+      "creationDate": "2025-01-02T03:04:05.678Z",
+      "deletedDate": null,
+      "collectionIds": null
+    }
+  ]
+}

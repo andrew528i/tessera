@@ -185,9 +185,9 @@ Tessera Desktop comes as a Home Manager module and shows up in the application m
 
 ### Backups and moving devices
 
-- **Back up:** Settings, Export an encrypted backup on the phone, or `tessera export backup.tessera` on a computer. The file opens with the master password at the time of export.
+- **Back up:** Settings, Export on the phone, or `tessera export tessera-2026-01-31.tessera` on a computer. The file is encrypted with the master password you enter at export time; opening it on the phone starts the import flow, and on the desktop double-clicking it opens Tessera Desktop's import.
 - **Restore:** on a fresh phone choose Restore from a backup. The restored vault starts with that phone alone; add your other devices to it as usual.
-- **Merge:** Settings, Import a backup, or `tessera import backup.tessera`, adds the entries of a backup to the vault in use. Entries already there are kept, newer edits win and exact copies are skipped.
+- **Merge:** Settings, Import a backup, or `tessera import tessera-2026-01-31.tessera`, adds the entries of a backup to the vault in use. Entries already there are kept, newer edits win and exact copies are skipped.
 - **Move a device to another vault:** back it up, choose Reset Tessera in Settings, join the other vault, and import the backup there.
 
 ## Development

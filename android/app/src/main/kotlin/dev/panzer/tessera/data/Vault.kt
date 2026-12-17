@@ -28,11 +28,11 @@ import uniffi.tessera.Code
 import uniffi.tessera.Entry
 import uniffi.tessera.FieldValue
 import uniffi.tessera.ActivityInfo
-import uniffi.tessera.ExportFormat
 import uniffi.tessera.ExportedFile
 import uniffi.tessera.FileImportResult
 import uniffi.tessera.GroupInfo
 import uniffi.tessera.ImportFormat
+import uniffi.tessera.ImportSourceInfo
 import uniffi.tessera.ConflictChoice
 import uniffi.tessera.ImportChoices
 import uniffi.tessera.ImportPreview
@@ -174,6 +174,8 @@ class Vault(
 
     fun importSource(format: ImportFormat): String = core.importSource(format)
 
+    fun importSources(): List<ImportSourceInfo> = core.importSources()
+
     fun needsPassword(format: ImportFormat): Boolean = core.needsPassword(format)
 
     suspend fun previewImport(format: ImportFormat, data: ByteArray, password: String?, keyFile: ByteArray?): ImportPreview =
@@ -195,10 +197,28 @@ class Vault(
 
     suspend fun activity(): List<ActivityInfo> = call { it.activity() }
 
-    suspend fun exportFile(format: ExportFormat, password: String): ExportedFile = changed { it.exportFile(format, password) }
+    suspend fun exportFile(password: String): ExportedFile = changed { it.exportFile(password) }
 
     suspend fun reset(password: String) {
         call { it.leave(password) }
+        finishReset()
+    }
+
+    suspend fun resetUnlocked() {
+        call { it.leaveUnlocked() }
+        finishReset()
+    }
+
+    suspend fun resetWithSecret(secret: ByteArray) {
+        try {
+            call { it.leaveWithSecret(secret) }
+        } finally {
+            secret.fill(0)
+        }
+        finishReset()
+    }
+
+    private suspend fun finishReset() {
         if (call { it.peers() }.any { !it.`this` }) {
             withTimeoutOrNull(RESET_SYNC_MILLIS) { runCatching { exchange() } }
         }

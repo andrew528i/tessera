@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tessera_api::{
     ActivityView, ApiError, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedFile, ExportedPasskey, FieldInput,
-    File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, ImportPreviewView, ImportReport, InviteView, LossView,
+    File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, ImportPreviewView, ImportReport, InviteView,
     Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
 };
 use tessera_core::clock::now_millis;
@@ -387,18 +387,11 @@ impl Session {
             }
             Request::UndoImport { activity } => ok(Undone { trashed: vault.undo_import(activity)? }),
             Request::Activity => ok(vault.activity()?.iter().map(ActivityView::of).collect::<Vec<_>>()),
-            Request::ExportPreview { password, format } => {
-                let lost = vault.export_losses(password.as_bytes(), format.core())?;
-                ok(lost.iter().map(|loss| LossView { kind: loss.kind().to_owned(), count: loss.count() }).collect::<Vec<_>>())
-            }
-            Request::ExportFile { password, format, path, overwrite } => {
+            Request::ExportFile { password, path, overwrite } => {
                 let target = export_target(&path, overwrite)?;
-                let exported = vault.export(password.as_bytes(), format.core(), KdfParams::recommended()?, &self.shared.name, now_millis())?;
+                let exported = vault.export(password.as_bytes(), KdfParams::recommended()?, &self.shared.name, now_millis())?;
                 write_export(&target, &exported.data)?;
-                ok(ExportedFile {
-                    activity: exported.activity,
-                    lost: exported.lost.iter().map(|loss| LossView { kind: loss.kind().to_owned(), count: loss.count() }).collect(),
-                })
+                ok(ExportedFile { activity: exported.activity })
             }
             Request::Status
             | Request::Init { .. }
@@ -626,7 +619,10 @@ fn read_import(path: &str, password: Option<&str>, key_file: Option<&str>) -> Re
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
     let format = import::detect(&file_name, &bytes)
-        .ok_or_else(|| ApiError::new(ErrorCode::Invalid, "this file is not a Tessera backup or a KeePassXC export"))?;
+        .ok_or_else(|| {
+            let names: Vec<&str> = tessera_core::import::known_sources().iter().map(|info| info.source.name()).collect();
+            ApiError::new(ErrorCode::Invalid, format!("this file is not a {} export", names.join(", ")))
+        })?;
     let key = match key_file {
         Some(key_file) => Some(Zeroizing::new(read_input(key_file)?)),
         None => None,

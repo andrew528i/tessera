@@ -82,35 +82,46 @@ OverlayTestCase {
         compare(importPreviewRequests[1], ["/tmp/base.kdbx", "", "/tmp/base.key"])
     }
 
-    function test_export_shows_losses_before_writing_and_can_be_cancelled() {
+    function test_export_asks_for_the_password_then_saves_a_backup() {
         click(child("importExportButton"))
         const view = child("importExport")
-        click(child("exportXmlButton"))
-        compare(view.stage, "exportCredentials")
-        compare(view.exportFormat, "xml")
-        view.password = "master"
-        click(child("exportPreviewButton"))
-        compare(exportPreviewRequests, [["xml", "master"]])
-        root.setExportLosses([{ "kind": "attachments", "count": 2 }, { "kind": "history", "count": 1 }])
-        compare(view.stage, "exportLosses")
-        verify(descendants(root.contentItem).some(item => (item.text || "").includes("2 attachments will not be exported")))
-        click(child("exportCancelButton"))
-        compare(view.stage, "home")
-        compare(exportRequests, [])
-
-        root.showImportExport()
         click(child("exportTesseraButton"))
-        compare(view.exportFormat, "tessera")
+        compare(view.stage, "exportCredentials")
         view.password = "master"
-        click(child("exportPreviewButton"))
-        compare(exportPreviewRequests[1], ["tessera", "master"])
-        root.setExportLosses([])
-        verify(descendants(root.contentItem).some(item => (item.text || "").includes("Everything fits this format")))
         view.chooseExportFile("/tmp/backup.tessera")
-        compare(exportRequests, [["tessera", "master", "/tmp/backup.tessera"]])
+        compare(exportRequests, [["master", "/tmp/backup.tessera"]])
         root.exportFinished("Exported to /tmp/backup.tessera")
         compare(view.stage, "home")
         compare(view.password, "")
         compare(root.status, "Exported to /tmp/backup.tessera")
+    }
+
+    function test_export_appends_tessera_when_the_name_has_none() {
+        click(child("importExportButton"))
+        const view = child("importExport")
+        click(child("exportTesseraButton"))
+        view.password = "master"
+        view.chooseExportFile("/tmp/backup.bin")
+        compare(exportRequests, [["master", "/tmp/backup.bin.tessera"]])
+    }
+
+    function test_opening_a_tessera_file_goes_to_its_password_step() {
+        root.openImport("/tmp/opened.tessera")
+        compare(root.view, "importExport")
+        const view = child("importExport")
+        compare(view.stage, "credentials")
+        compare(view.source, "tessera")
+        compare(view.filePath, "/tmp/opened.tessera")
+        compare(view.fileName, "opened.tessera")
+    }
+
+    function test_opening_while_locked_opens_import_after_unlock() {
+        root.showUnlock()
+        root.openImport("/tmp/later.tessera")
+        compare(root.view, "list")
+        compare(root.pendingImportPath, "/tmp/later.tessera")
+        root.setEntries(entries, ["Personal", "Work"])
+        tryVerify(() => root.view === "importExport", 5000, "the import opens after unlock")
+        compare(child("importExport").filePath, "/tmp/later.tessera")
     }
 }

@@ -1,0 +1,4 @@
+collections,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp
+"Social,Marketing",login,Shared Twitter,,,0,twitter.com,me@example.com,password123,
+Finance,login,Bank,Bank PIN is 1234,PIN: 1234,0,https://bank.example,john,password123456,
+Finance,note,Finance note,Shared note,,0,,,,

@@ -4070,6 +4070,7 @@ dependencies = [
  "argon2",
  "aws-lc-rs",
  "base64 0.23.1",
+ "flate2",
  "keepass",
  "pollster",
  "proptest",

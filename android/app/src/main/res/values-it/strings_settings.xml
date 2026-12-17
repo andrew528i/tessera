@@ -12,16 +12,13 @@
     <string name="settings_sync_now">Sincronizza ora</string>
     <string name="settings_syncing">Sincronizzazione…</string>
     <string name="settings_last_synced">Ultima sincronizzazione: %1$s</string>
-    <string name="settings_sync_hint">Si sincronizza con gli altri tuoi dispositivi sulla rete di casa</string>
     <plurals name="settings_synced_with">
         <item quantity="one">Sincronizzato con %1$d dispositivo: %2$d ricevuti, %3$d inviati</item>
         <item quantity="many">Sincronizzato con %1$d dispositivi: %2$d ricevuti, %3$d inviati</item>
         <item quantity="other">Sincronizzato con %1$d dispositivi: %2$d ricevuti, %3$d inviati</item>
     </plurals>
     <string name="settings_devices">Dispositivi</string>
-    <string name="settings_devices_subtitle">Aggiungi un computer o un telefono, rinominalo o rimuovilo</string>
     <string name="settings_background_sync">Sincronizzazione in background</string>
-    <string name="settings_background_sync_subtitle">Scarica le modifiche cifrate a casa, anche quando Tessera è bloccato</string>
 
     <string name="settings_autofill_on">Tessera compila le password</string>
     <string name="settings_autofill_off">Usa Tessera per la compilazione automatica</string>
@@ -47,22 +44,15 @@
 
     <string name="settings_sms_section">Codici dagli SMS</string>
     <string name="settings_sms_codes">Suggerisci codici dagli SMS</string>
-    <string name="settings_sms_codes_subtitle">Sopra la tastiera per 5 minuti dopo l\'arrivo del messaggio, anche quando Tessera è bloccato</string>
     <string name="settings_sms_notification">Copia da una notifica</string>
-    <string name="settings_sms_notification_subtitle">Per le app il cui campo del codice non è raggiungibile dalla compilazione automatica. Il codice non viene mostrato.</string>
     <string name="settings_sms_relay">Invia al computer di casa</string>
-    <string name="settings_sms_relay_subtitle">Tramite lo stesso collegamento cifrato della sincronizzazione. I computer dimenticano i codici dopo 5 minuti.</string>
 
     <string name="settings_security_section">Sicurezza</string>
     <string name="settings_biometric">Sblocca con la biometria</string>
-    <string name="settings_biometric_missing">Su questo telefono non sono configurati né impronta né volto. Tocca per aggiungerli nelle impostazioni di Android.</string>
-    <string name="settings_biometric_subtitle">La chiave resta nel chip di sicurezza del telefono</string>
+    <string name="settings_biometric_missing">Imposta nelle impostazioni di Android</string>
     <string name="settings_biometric_turn_on">Attiva lo sblocco biometrico</string>
     <string name="settings_block_screenshots">Blocca screenshot</string>
-    <string name="settings_block_screenshots_subtitle">Nasconde Tessera negli screenshot e nelle app recenti</string>
     <string name="settings_auto_lock">Blocco automatico</string>
-    <string name="settings_auto_lock_subtitle_biometric">Dopo che esci da Tessera o compili un login, e subito quando lo schermo si spegne. Al ritorno ti chiede sempre la biometria.</string>
-    <string name="settings_auto_lock_subtitle_password">Dopo che esci da Tessera o compili un login, e subito quando lo schermo si spegne. Al ritorno ti chiede sempre la password principale.</string>
     <string name="settings_auto_lock_value">%1$d min</string>
     <string name="settings_auto_lock_after">Blocco automatico dopo</string>
     <plurals name="settings_auto_lock_choice">
@@ -76,7 +66,7 @@
 
     <string name="settings_appearance_section">Aspetto</string>
     <string name="settings_website_icons">Icone dei siti web</string>
-    <string name="settings_website_icons_subtitle">Scaricate direttamente da ogni sito, mai tramite terzi, e conservate sul telefono</string>
+    <string name="settings_website_icons_subtitle">Scaricati dai siti stessi</string>
 
     <string name="settings_organize_section">Organizza</string>
     <string name="settings_passwords_section">Password</string>
@@ -96,19 +86,16 @@
         <item quantity="other">%1$d gruppi</item>
     </plurals>
     <string name="settings_generated">Password generate</string>
-    <string name="settings_generated_empty">Password create per i moduli di registrazione, pronte da salvare come login</string>
     <plurals name="settings_generated_unsaved">
-        <item quantity="one">%1$d password non ancora salvata come login</item>
-        <item quantity="many">%1$d password non ancora salvate come login</item>
-        <item quantity="other">%1$d password non ancora salvate come login</item>
+        <item quantity="one">%1$d password non salvata</item>
+        <item quantity="many">%1$d password non salvate</item>
+        <item quantity="other">%1$d password non salvate</item>
     </plurals>
     <string name="settings_trash">Cestino</string>
-    <string name="settings_trash_kept">Gli elementi restano lì per 30 giorni</string>
-    <string name="settings_trash_empty_kept">Vuoto. Gli elementi restano lì per 30 giorni</string>
     <plurals name="settings_trash_count">
-        <item quantity="one">%1$d elemento, conservato per 30 giorni</item>
-        <item quantity="many">%1$d elementi, ognuno conservato per 30 giorni</item>
-        <item quantity="other">%1$d elementi, ognuno conservato per 30 giorni</item>
+        <item quantity="one">%1$d elemento</item>
+        <item quantity="many">%1$d elementi</item>
+        <item quantity="other">%1$d elementi</item>
     </plurals>
 
     <string name="settings_password_changed">Password principale cambiata. Riattiva lo sblocco biometrico qui sotto.</string>
@@ -181,14 +168,11 @@
     <string name="backup_unwritable">Impossibile scrivere il file</string>
     <string name="backup_saved">Backup salvato. Si apre con la tua password principale attuale.</string>
     <string name="backup_section">Backup</string>
-    <string name="backup_export_row">Esporta un backup cifrato</string>
-    <string name="backup_export_row_subtitle">Un unico file con ogni elemento, gruppo, file e versione precedente, protetto dalla tua password principale</string>
-    <string name="backup_export_row_subtitle_without_files">Un unico file con ogni elemento, gruppo e versione precedente, protetto dalla tua password principale</string>
     <string name="backup_import_row">Importa un backup</string>
     <string name="backup_import_row_subtitle">Aggiungi a questa cassaforte gli elementi di un file di backup</string>
     <string name="backup_phone_section">Questo telefono</string>
     <string name="backup_reset">Reimposta Tessera</string>
-    <string name="backup_reset_subtitle">Togli questo telefono dalla cassaforte e cancella i dati di Tessera. Le altre app e i file restano come sono</string>
+    <string name="backup_reset_subtitle">Cancella solo i dati di Tessera qui</string>
     <string name="backup_export_title">Esporta un backup</string>
     <string name="backup_export_text">Il backup contiene tutto ciò che c\'è in questa cassaforte e si apre con la password principale che inserisci ora. Conservalo in un posto a cui solo tu puoi accedere.</string>
     <string name="backup_export">Esporta</string>
@@ -263,38 +247,31 @@
     <string name="recovery_recover">Recupera</string>
     <string name="recovery_later">Più tardi</string>
     <string name="settings_troubleshooting_section">Diagnostica</string>
-    <string name="log_title">Registro di diagnostica</string>
-    <string name="log_row_subtitle">Cosa ha fatto Tessera su questo telefono: accessi, passkey, compilazione automatica e sincronizzazione</string>
-    <string name="log_intro">Resta solo su questo telefono e ruota da solo, quindi non supera mai circa 1 MB. Non contiene password, chiavi o codici.</string>
-    <string name="log_empty">Ancora nessuna voce</string>
+    <string name="journal_title">Diario</string>
+    <string name="journal_row_subtitle">Importazioni, esportazioni e attività</string>
+    <string name="log_empty">Ancora niente qui</string>
     <string name="log_all">Tutto</string>
     <string name="import_export_section">Importa ed esporta</string>
     <string name="import_row">Importa</string>
-    <string name="import_row_subtitle">Da un backup Tessera o da KeePassXC</string>
-    <string name="activity_row">Attività</string>
-    <string name="activity_row_subtitle">Importazioni ed esportazioni sui tuoi dispositivi</string>
-    <string name="export_row_tessera">Esporta come backup Tessera</string>
-    <string name="export_row_tessera_subtitle">La copia chiusa, si apre con la password principale</string>
-    <string name="export_row_xml">Esporta in KeePass XML</string>
-    <string name="export_row_xml_subtitle">Un file aperto che KeePassXC può importare</string>
+    <string name="export_row_tessera">Esporta</string>
+    <string name="export_row_tessera_subtitle">Cifrato con la tua password principale</string>
     <string name="export_saved">Esportato</string>
-    <string name="export_losses_title">Non tutto verrà esportato</string>
-    <string name="export_loss_continue">Esporta comunque</string>
     <string name="import_title">Importa</string>
     <string name="import_back">Indietro</string>
     <string name="import_source_title">Da dove vengono le tue password?</string>
     <string name="import_source_tessera">Backup Tessera</string>
-    <string name="import_source_tessera_subtitle">Un file .tessera</string>
     <string name="import_source_keepassxc">KeePassXC</string>
-    <string name="import_source_keepassxc_subtitle">Un database .kdbx o un export .xml, .csv o .html</string>
+    <string name="import_source_onepassword">1Password</string>
     <string name="import_source_skip">Salta</string>
     <string name="import_pick_tessera">Scegli un file di backup Tessera</string>
     <string name="import_pick_keepassxc">Scegli un export o database KeePassXC</string>
+    <string name="import_pick_onepassword">Scegli un export 1Password</string>
     <string name="import_choose_button">Scegli file</string>
     <string name="import_choose_another">Scegli un altro file</string>
-    <string name="import_unsupported">%1$s non è un backup Tessera né un export KeePassXC. Scegli un file .tessera, .kdbx, .xml, .csv, .html o .passkey</string>
+    <string name="import_unsupported">%1$s non è un backup Tessera né un export KeePassXC, 1Password o Bitwarden. Scegli un file .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif o .json</string>
     <string name="import_wrong_source_tessera">Scegli un backup Tessera (.tessera)</string>
     <string name="import_wrong_source_keepassxc">Scegli un export KeePassXC (.kdbx, .xml, .csv, .html o .passkey)</string>
+    <string name="import_wrong_source_onepassword">Scegli un export 1Password (.1pux, .csv o .1pif)</string>
     <string name="import_password_label">Password del file</string>
     <string name="import_key_file">Scegli file di chiave</string>
     <string name="import_key_file_none">Nessun file di chiave</string>
@@ -334,8 +311,6 @@
     <string name="import_delete_yes">Elimina</string>
     <string name="import_delete_no">Mantieni</string>
     <string name="import_deleted">%1$s eliminato</string>
-    <string name="activity_title">Attività</string>
-    <string name="activity_empty">Ancora nessuna importazione o esportazione</string>
     <string name="activity_action_import">Importazione</string>
     <string name="activity_action_export">Esportazione</string>
     <string name="activity_undo">Annulla</string>
@@ -344,7 +319,7 @@
     <string name="activity_undo_text">%1$d voci andranno nel cestino, %2$d modificate dopo l’importazione. Possono essere ripristinate per 30 giorni</string>
     <string name="activity_undo_wait">Controllo di cosa andrà nel cestino...</string>
     <string name="bring_title">Porta le tue password</string>
-    <string name="bring_text">Tessera può importare le tue password da un backup Tessera o da KeePassXC</string>
+    <string name="bring_text">Tessera può importare le tue password da un backup Tessera o da un altro gestore di password</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d accesso</item>
         <item quantity="other">%1$d accessi</item>
@@ -372,14 +347,6 @@
     <plurals name="import_duplicates">
         <item quantity="one">%1$d duplicato saltato</item>
         <item quantity="other">%1$d duplicati saltati</item>
-    </plurals>
-    <plurals name="export_loss_attachments">
-        <item quantity="one">%1$d allegato non verrà esportato</item>
-        <item quantity="other">%1$d allegati non verranno esportati</item>
-    </plurals>
-    <plurals name="export_loss_history">
-        <item quantity="one">versioni precedenti di %1$d voce non verranno esportate</item>
-        <item quantity="other">versioni precedenti di %1$d voci non verranno esportate</item>
     </plurals>
     <plurals name="activity_undone_message">
         <item quantity="one">%1$d voce spostata nel cestino</item>
@@ -421,7 +388,20 @@
     <string name="import_skipped_user">%1$d saltate da te</string>
     <string name="import_recycle_left">%1$d lasciate nel cestino</string>
     <string name="activity_undo_restored">%1$d voci sostituite torneranno alla versione precedente</string>
-    <string name="log_share">Condividi registro</string>
+    <string name="log_share">Condividi diario</string>
+    <string name="import_source_bitwarden">Bitwarden</string>
+    <string name="import_pick_bitwarden">Scegli un export Bitwarden</string>
+    <string name="import_wrong_source_bitwarden">Scegli un export Bitwarden (.json o .csv)</string>
+    <string name="import_file_password_needed">Inserisci la password per questo file</string>
+    <string name="import_warning_favorites">I preferiti non vengono importati</string>
+    <string name="import_warning_passkeys">Viene importata solo una passkey di questa voce</string>
+    <string name="journal_filter_imports">Importazioni</string>
+    <string name="journal_filter_technical">Tecnico</string>
+    <string name="journal_event_sync_failed">Sincronizzazione con gli altri dispositivi non riuscita</string>
+    <string name="journal_event_saved">Password salvata</string>
+    <string name="journal_event_signed_in">Accesso con chiave d\'accesso</string>
+    <string name="journal_event_passkey_saved">Chiave d\'accesso salvata</string>
+    <string name="activity_exported_count">Esportato: %1$d</string>
     <string name="activity_action_inbox">Salvato da bloccata</string>
     <string name="activity_undo_inbox_title">Annullare il login salvato?</string>
     <string name="activity_undo_inbox_trashed">Il login andrà nel cestino. Può essere ripristinato per 30 giorni</string>

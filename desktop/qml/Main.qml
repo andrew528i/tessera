@@ -39,8 +39,8 @@ Overlay {
     onActivityRequested: backend.loadActivity()
     onUndoPreviewRequested: id => backend.undoPreview(id)
     onUndoImportRequested: id => backend.undoImport(id)
-    onExportPreviewRequested: (format, password) => backend.exportPreview(format, password)
-    onExportRequested: (format, password, path) => backend.exportFile(format, password, path)
+    onExportRequested: (password, path) => backend.exportFile(password, path)
+    onOpenImport: path => overlay.openImport(path)
     onGenerateRequested: (style, length) => backend.generatePassword(style, length)
     onPanelHeightChanged: backend.fitPanel(panelHeight)
     onWidthChanged: backend.fitPanel(panelHeight)
@@ -79,7 +79,6 @@ Overlay {
         onImportFinished: report => overlay.importFinished(JSON.parse(report))
         onActivityReady: activity => overlay.setActivity(JSON.parse(activity))
         onUndoPreviewReady: preview => overlay.setUndoPreview(JSON.parse(preview))
-        onExportLost: losses => overlay.setExportLosses(JSON.parse(losses))
         onExportDone: message => overlay.exportFinished(message)
     }
 

@@ -119,6 +119,16 @@ class TesseraApplication : Application() {
         biometric.disable()
     }
 
+    suspend fun resetUnlocked() = withContext(NonCancellable) {
+        vault.resetUnlocked()
+        biometric.disable()
+    }
+
+    suspend fun resetWithSecret(secret: ByteArray) = withContext(NonCancellable) {
+        vault.resetWithSecret(secret)
+        biometric.disable()
+    }
+
     companion object {
         private const val RETURN_GRACE_MILLIS = 30_000L
 

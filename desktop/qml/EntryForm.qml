@@ -5,6 +5,7 @@ import QtQuick.Layouts
 ColumnLayout {
     id: form
     property string originalPath: ""
+    property string iconSource: ""
     property int maxCardsHeight: 520
     property string cleanState: ""
     property string kind: "login"
@@ -657,6 +658,7 @@ ColumnLayout {
 
                     EntryIcon {
                         title: titleField.text || form.kindLabels[form.kind]
+                        source: form.iconSource
                         size: 40
                     }
                     PlainField {
@@ -1323,7 +1325,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        Layout.topMargin: 2
+        Layout.topMargin: 8
         spacing: 8
 
         Label {
@@ -1348,4 +1350,6 @@ ColumnLayout {
             onClicked: form.submit()
         }
     }
+
+    Item { Layout.fillHeight: true }
 }

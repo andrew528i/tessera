@@ -56,10 +56,10 @@ function ago(seconds) {
         return qsTr("just now")
     }
     if (seconds < 3600) {
-        return qsTr("%1 min ago").arg(Math.floor(seconds / 60))
+        return qsTr("%1 min ago").arg(Math.floor(seconds / 60)).replace(/ /g, "\u00a0")
     }
     if (seconds < 86400) {
-        return qsTr("%1 h ago").arg(Math.floor(seconds / 3600))
+        return qsTr("%1 h ago").arg(Math.floor(seconds / 3600)).replace(/ /g, "\u00a0")
     }
-    return qsTr("%1 d ago").arg(Math.floor(seconds / 86400))
+    return qsTr("%1 d ago").arg(Math.floor(seconds / 86400)).replace(/ /g, "\u00a0")
 }

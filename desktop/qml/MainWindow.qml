@@ -1020,9 +1020,9 @@ Window {
                         visible: main.section === "activity"
                         Activity {
                             id: activityView
-                            anchors.left: parent.left
-                            anchors.right: parent.right
                             anchors.top: parent.top
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: Math.min(parent.width, 680)
                             height: implicitHeight
                             objectName: "mainActivity"
                             busy: false
@@ -1039,9 +1039,9 @@ Window {
                         visible: main.section === "importExport"
                         ImportExport {
                             id: importExportView
-                            anchors.left: parent.left
-                            anchors.right: parent.right
                             anchors.top: parent.top
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: Math.min(parent.width, 420)
                             height: implicitHeight
                             objectName: "mainImportExport"
                             busy: false
@@ -1320,7 +1320,10 @@ Window {
             onActivated: main.moveSelection(-1, true)
         }
         RowLayout {
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width, 1080)
             spacing: main.width < 980 ? 6 : 12
 
             ColumnLayout {
@@ -1782,8 +1785,10 @@ Window {
                     id: editorForm
                     objectName: "mainEditor"
                     visible: main.editing || main.creatingEntry
-                    anchors.fill: parent
-                    anchors.margins: 12
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width - 24, 560)
+                    height: parent.height - 24
+                    iconSource: main.detailsEntry.icon || ""
                     typedValue: (name, text) => main.api.typedValue(name, text)
                     typedShown: (name, value) => main.api.typedShown(name, value)
                     sshKeys: main.api.sshKeys
@@ -1836,7 +1841,10 @@ Window {
 
     component DevicesView: Item {
         ColumnLayout {
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width, 640)
             spacing: 10
             RowLayout {
                 Layout.fillWidth: true
@@ -1891,16 +1899,18 @@ Window {
                                 Label {
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
-                                    text: (modelData.kind === "mobile" ? qsTr("Phone") : qsTr("Computer"))
-                                        + (modelData.this ? "" : (modelData.addresses && modelData.addresses.length > 0
+                                    visible: text.length > 0
+                                    text: modelData.this ? "" : (modelData.kind === "mobile" ? qsTr("Phone") : qsTr("Computer"))
+                                        + (modelData.addresses && modelData.addresses.length > 0
                                             ? " · " + qsTr("online now")
-                                            : (modelData.seen ? " · " + qsTr("last seen %1").arg(main.timeAgo(modelData.seen)) : "")))
+                                            : (modelData.seen ? " · " + qsTr("last seen %1").arg(main.timeAgo(modelData.seen)) : ""))
                                     color: theme.placeholderText
                                     font.pixelSize: 11
                                 }
                             }
                             OverlayButton { objectName: "renameDevice:" + modelData.name; fontSize: 11; text: qsTr("Rename"); onClicked: main.startRenameDevice(modelData) }
-                            OverlayButton { objectName: "removeDevice:" + modelData.name; visible: !modelData.this; fontSize: 11; variant: "danger"; text: qsTr("Remove"); onClicked: main.startRemoveDevice(modelData) }
+                            OverlayButton { id: removeDeviceAction; objectName: "removeDevice:" + modelData.name; visible: !modelData.this; fontSize: 11; variant: "danger"; text: qsTr("Remove"); onClicked: main.startRemoveDevice(modelData) }
+                            Item { visible: modelData.this; Layout.preferredWidth: removeDeviceAction.implicitWidth; Layout.preferredHeight: 1 }
                         }
                     }
                 }
@@ -2124,7 +2134,10 @@ Window {
 
     component TrashView: Item {
         ColumnLayout {
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width, 640)
             spacing: 10
             RowLayout {
                 Layout.fillWidth: true
@@ -2213,7 +2226,10 @@ Window {
 
     component HealthView: Item {
         ColumnLayout {
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width, 640)
             spacing: 10
             Label { text: qsTr("Password check"); color: theme.windowText; font.pixelSize: 17; font.weight: Font.DemiBold }
             Label {
@@ -2358,8 +2374,7 @@ Window {
         Layout.bottomMargin: 9
         spacing: 12
         Label {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 80
+            Layout.maximumWidth: main.width < 980 ? 220 : 360
             Layout.alignment: Qt.AlignVCenter
             text: settingsRow.label
             color: settingsRow.labelColor
@@ -2368,7 +2383,7 @@ Window {
         }
     }
 
-    component SettingsChoiceRow: RowLayout {
+    component SettingsChoiceRow: ColumnLayout {
         id: choiceRow
         property string label: ""
         property var options: []
@@ -2381,38 +2396,32 @@ Window {
         Layout.rightMargin: 12
         Layout.topMargin: 9
         Layout.bottomMargin: 9
-        spacing: 12
+        spacing: 8
         Label {
-            Layout.preferredWidth: main.width < 980 ? 160 : 220
-            Layout.minimumWidth: main.width < 980 ? 110 : 160
-            Layout.maximumWidth: main.width < 980 ? 180 : 240
-            Layout.alignment: Qt.AlignVCenter
+            Layout.fillWidth: true
             text: choiceRow.label
             color: theme.windowText
             font.pixelSize: 13
             wrapMode: Text.WordWrap
         }
-        Item {
+        Flow {
+            id: choicesFlow
             Layout.fillWidth: true
-            Layout.preferredHeight: choicesFlow.implicitHeight
-            Flow {
-                id: choicesFlow
-                width: parent.width
-                spacing: main.width < 980 ? 4 : 6
-                Repeater {
-                    model: choiceRow.options
-                    delegate: OverlayButton {
-                        id: choiceButton
-                        required property var modelData
-                        readonly property var optionValue: choiceRow.numeric ? modelData : modelData[0]
-                        readonly property string optionText: choiceRow.numeric ? String(modelData) : modelData[1]
-                        objectName: choiceRow.prefix.length > 0 ? choiceRow.prefix + ":" + optionValue : ""
-                        implicitWidth: Math.max(56, contentItem.implicitWidth + 18)
-                        fontSize: 11
-                        variant: choiceRow.currentValue === optionValue ? "primary" : "normal"
-                        text: optionText
-                        onClicked: choiceRow.picked(optionValue)
-                    }
+            Layout.preferredHeight: implicitHeight
+            spacing: main.width < 980 ? 4 : 6
+            Repeater {
+                model: choiceRow.options
+                delegate: OverlayButton {
+                    id: choiceButton
+                    required property var modelData
+                    readonly property var optionValue: choiceRow.numeric ? modelData : modelData[0]
+                    readonly property string optionText: choiceRow.numeric ? String(modelData) : modelData[1]
+                    objectName: choiceRow.prefix.length > 0 ? choiceRow.prefix + ":" + optionValue : ""
+                    implicitWidth: Math.max(56, contentItem.implicitWidth + 18)
+                    fontSize: 11
+                    variant: choiceRow.currentValue === optionValue ? "primary" : "normal"
+                    text: optionText
+                    onClicked: choiceRow.picked(optionValue)
                 }
             }
         }
@@ -2443,8 +2452,8 @@ Window {
                 anchors.rightMargin: 12
                 spacing: 6
                 Label {
-                    Layout.fillWidth: true
                     Layout.alignment: Qt.AlignVCenter
+                    Layout.maximumWidth: Math.max(80, actionRow.width - 200)
                     text: actionRow.text
                     color: theme.windowText
                     font.pixelSize: 13
@@ -2452,7 +2461,7 @@ Window {
                 }
                 Label {
                     Layout.alignment: Qt.AlignVCenter
-                    Layout.maximumWidth: Math.max(80, actionRow.width * 0.5)
+                    Layout.maximumWidth: Math.max(80, actionRow.width * 0.4)
                     visible: actionRow.value.length > 0
                     text: actionRow.value
                     color: theme.placeholderText
@@ -2461,10 +2470,12 @@ Window {
                 }
                 Label {
                     Layout.alignment: Qt.AlignVCenter
+                    visible: actionRow.trailing.length > 0
                     text: actionRow.trailing
                     color: theme.placeholderText
                     font.pixelSize: 15
                 }
+                Item { Layout.fillWidth: true }
             }
         }
         Accessible.name: actionRow.text
@@ -2483,7 +2494,10 @@ Window {
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             ScrollBar.vertical.policy: ScrollBar.AlwaysOn
             ColumnLayout {
-                width: settingsScroll.availableWidth
+                id: settingsColumn
+                objectName: "settingsColumn"
+                width: Math.min(settingsScroll.availableWidth, 680)
+                x: Math.max(0, (settingsScroll.availableWidth - width) / 2)
                 spacing: 12
 
                 Label { text: qsTr("General"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold }
@@ -2614,6 +2628,7 @@ Window {
                     SettingsActionRow {
                         objectName: "settingsQuit"
                         text: qsTr("Quit Tessera")
+                        trailing: ""
                         onClicked: main.api.quitApp()
                     }
                 }
@@ -2799,7 +2814,7 @@ Window {
         color: Qt.rgba(0, 0, 0, 0.55)
         Rectangle {
             anchors.centerIn: parent
-            width: Math.min(620, parent.width - 40)
+            width: Math.min(560, parent.width - 40)
             height: Math.min(600, parent.height - 40)
             radius: 12
             color: theme.window

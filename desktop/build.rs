@@ -25,7 +25,14 @@ const QML: [&str; 17] = [
 
 fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut resources_files: Vec<QResourceFile> = ["qml/Search.js", "qml/Groups.js", "qml/qr-code.png"]
+    let mut resources_files: Vec<QResourceFile> = [
+        "qml/Search.js",
+        "qml/Groups.js",
+        "qml/qr-code.png",
+        "qml/icons/keepassxc.svg",
+        "qml/icons/1password.svg",
+        "qml/icons/bitwarden.svg",
+    ]
         .into_iter()
         .map(|file| QResourceFile::new(root.join(file)).alias(file))
         .collect();

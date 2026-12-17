@@ -27,6 +27,76 @@ ColumnLayout {
 
     TesseraPalette { id: palette }
 
+    component BrandTile: Rectangle {
+        property string brand: ""
+        property int size: 30
+        width: size
+        height: size
+        radius: Math.round(size * 0.28)
+        color: brand === "keepassxc" ? "#3C8D2F" : brand === "onepassword" ? "#0364D3" : brand === "bitwarden" ? "#175DDC" : palette.highlight
+        border.width: 0
+        border.color: palette.mid
+
+        Image {
+            anchors.centerIn: parent
+            width: Math.round(parent.width * 0.68)
+            height: width
+            source: brand === "keepassxc" ? Qt.resolvedUrl("icons/keepassxc.svg") : brand === "onepassword" ? Qt.resolvedUrl("icons/1password.svg") : brand === "bitwarden" ? Qt.resolvedUrl("icons/bitwarden.svg") : ""
+            visible: brand !== "tessera"
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            mipmap: true
+        }
+        Grid {
+            visible: brand === "tessera"
+            anchors.centerIn: parent
+            columns: 2
+            spacing: Math.max(1, Math.round(parent.width * 0.08))
+            readonly property int cell: Math.round(parent.width * 0.28)
+            Repeater {
+                model: [0.95, 0.7, 0.45, 0.95]
+                Rectangle {
+                    required property real modelData
+                    width: parent.cell
+                    height: parent.cell
+                    radius: Math.round(parent.cell * 0.22)
+                    color: "#ffffff"
+                    opacity: modelData
+                }
+            }
+        }
+    }
+
+    component ImportSourceRow: Button {
+        id: sourceRow
+        property string brand: ""
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+        implicitWidth: 420
+        implicitHeight: 44
+        leftPadding: 10
+        rightPadding: 10
+        topPadding: 0
+        bottomPadding: 0
+        background: Rectangle {
+            radius: 6
+            border.width: 1
+            border.color: sourceRow.activeFocus ? palette.highlight : palette.mid
+            color: sourceRow.hovered ? palette.midlight : palette.button
+        }
+        contentItem: Item {
+            RowLayout {
+                anchors.fill: parent
+                spacing: 10
+                BrandTile { brand: sourceRow.brand; size: 28 }
+                Label { Layout.fillWidth: true; text: sourceRow.text; color: palette.buttonText; font.pixelSize: 13; elide: Text.ElideRight }
+                Label { text: "›"; color: palette.placeholderText; font.pixelSize: 15 }
+            }
+        }
+        Accessible.role: Accessible.Button
+        Accessible.name: text
+    }
+
     function back() {
         if (stage === "home") {
             closeRequested()
@@ -190,14 +260,14 @@ ColumnLayout {
         spacing: 8
         OverlayButton {
             objectName: "importButton"
-            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignLeft
             text: qsTr("Import from a file…")
             enabled: !importExport.busy
             onClicked: importExport.stage = "source"
         }
         OverlayButton {
             objectName: "exportTesseraButton"
-            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignLeft
             text: qsTr("Export…")
             enabled: !importExport.busy
             onClicked: importExport.startExport()
@@ -220,16 +290,18 @@ ColumnLayout {
             color: palette.windowText
             font.pixelSize: 13
         }
-        OverlayButton {
+        ImportSourceRow {
             objectName: "importSourceTessera"
-            Layout.fillWidth: true
+            brand: "tessera"
+            Layout.alignment: Qt.AlignLeft
             text: qsTr("Tessera backup")
             enabled: !importExport.busy
             onClicked: importExport.startImport("tessera")
         }
-        OverlayButton {
+        ImportSourceRow {
             objectName: "importSourceKeepass"
-            Layout.fillWidth: true
+            brand: "keepassxc"
+            Layout.alignment: Qt.AlignLeft
             text: qsTr("KeePassXC")
             enabled: !importExport.busy
             onClicked: importExport.startImport("keepass")
@@ -238,7 +310,10 @@ ColumnLayout {
             objectName: "importSourceBack"
             text: "←"
             Layout.preferredWidth: 40
+            Layout.alignment: Qt.AlignLeft
             onClicked: importExport.reset()
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Back")
         }
     }
 
@@ -270,6 +345,8 @@ ColumnLayout {
                 text: "←"
                 Layout.preferredWidth: 40
                 onClicked: importExport.reset()
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Back")
             }
         }
     }
@@ -318,6 +395,8 @@ ColumnLayout {
                 Layout.preferredWidth: 40
                 enabled: !importExport.busy
                 onClicked: importExport.stage = "pick"
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Back")
             }
             OverlayButton {
                 objectName: "importPreviewButton"
@@ -375,6 +454,8 @@ ColumnLayout {
                 Layout.preferredWidth: 40
                 enabled: !importExport.busy
                 onClicked: importExport.stage = "credentials"
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Back")
             }
             OverlayButton {
                 objectName: "importNextButton"
@@ -430,6 +511,8 @@ ColumnLayout {
                 Layout.preferredWidth: 40
                 enabled: !importExport.busy
                 onClicked: importExport.stage = "preview"
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Back")
             }
             OverlayButton {
                 objectName: "importConfirmButton"
@@ -478,7 +561,7 @@ ColumnLayout {
         }
         OverlayButton {
             objectName: "importDoneButton"
-            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignLeft
             text: qsTr("Done")
             onClicked: importExport.reset()
         }
@@ -514,6 +597,8 @@ ColumnLayout {
                 Layout.preferredWidth: 40
                 enabled: !importExport.busy
                 onClicked: importExport.reset()
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Back")
             }
             OverlayButton {
                 objectName: "exportChooseButton"

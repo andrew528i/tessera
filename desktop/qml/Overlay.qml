@@ -1689,7 +1689,7 @@ ApplicationWindow {
                     Label {
                         objectName: "smsCodeSource"
                         Layout.fillWidth: true
-                        text: window.smsCode ? qsTr("%1  ·  %2").arg(window.smsCode.sender).arg(smsBanner.age < 1 ? qsTr("just now") : qsTr("%1 min ago").arg(smsBanner.age)) : ""
+                        text: window.smsCode ? qsTr("%1  ·  %2").arg(window.smsCode.sender).arg(smsBanner.age < 1 ? qsTr("just now") : qsTr("%1 min ago").arg(smsBanner.age).replace(/ /g, "\u00a0")) : ""
                         elide: Text.ElideRight
                         color: palette.placeholderText
                         font.pixelSize: 11

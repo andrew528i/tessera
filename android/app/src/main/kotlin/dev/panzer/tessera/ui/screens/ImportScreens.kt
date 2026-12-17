@@ -177,6 +177,20 @@ fun browserTitle(id: String): String = when (browserKeyOf(id)) {
 }
 
 @Composable
+private fun SourceTile(tag: String, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .size(32.dp)
+            .clip(RoundedCornerShape(32.dp * 0.28f))
+            .background(Palette.raised)
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
+
+@Composable
 private fun ImportSourceLogo(info: uniffi.tessera.ImportSourceInfo) {
     val context = LocalContext.current
     val title = stringResource(sourceTitleKey(info.titleKey))
@@ -190,14 +204,7 @@ private fun ImportSourceLogo(info: uniffi.tessera.ImportSourceInfo) {
         }
     }
     val tag = sourceTag(info.id)
-    Box(
-        Modifier
-            .size(32.dp)
-            .clip(RoundedCornerShape(32.dp * 0.28f))
-            .background(Palette.raised)
-            .testTag("sourceTile_$tag"),
-        contentAlignment = Alignment.Center,
-    ) {
+    SourceTile("sourceTile_$tag") {
         val found = appIcon
         if (found != null) {
             Image(
@@ -297,7 +304,15 @@ private fun ImportSourcePanel(
                         null,
                         onClick = { browsersExpanded = !browsersExpanded },
                         tag = "${tagPrefix}OtherBrowsers",
-                        leading = { Spacer(Modifier.size(32.dp)) },
+                        leading = {
+                            SourceTile("sourceTile_OtherBrowsers") {
+                                Image(
+                                    painterResource(R.drawable.ic_source_browser),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        },
                         trailing = {
                             Text(
                                 "›",

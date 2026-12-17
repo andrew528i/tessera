@@ -365,6 +365,42 @@ ColumnLayout {
 
     focus: true
 
+    component SourceTile: Rectangle {
+        id: tile
+        property string title: ""
+        property string source: ""
+        width: 32
+        height: 32
+        radius: Math.round(width * 0.28)
+        clip: true
+        color: palette.midlight
+        readonly property bool hasImage: tileImage.status === Image.Ready
+
+        Image {
+            id: tileImage
+            anchors.centerIn: parent
+            width: 20
+            height: 20
+            source: tile.source
+            sourceSize.width: 64
+            sourceSize.height: 64
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            mipmap: true
+            asynchronous: true
+            visible: tile.hasImage
+        }
+
+        Label {
+            anchors.centerIn: parent
+            visible: !tile.hasImage
+            text: (tile.title.trim().charAt(0) || "?").toUpperCase()
+            color: palette.windowText
+            font.pixelSize: 12
+            font.weight: Font.DemiBold
+        }
+    }
+
     component SourceRow: Button {
         id: sourceRow
         property var source: null
@@ -389,11 +425,10 @@ ColumnLayout {
                 anchors.leftMargin: 12
                 anchors.rightMargin: 12
                 spacing: 10
-                EntryIcon {
+                SourceTile {
                     Layout.alignment: Qt.AlignVCenter
                     title: sourceRow.text
                     source: importExport.sourceIcon(sourceRow.sourceId, sourceRow.sourceLogo, sourceRow.sourceIconPath)
-                    size: 30
                 }
                 Label {
                     Layout.fillWidth: true
@@ -588,7 +623,11 @@ ColumnLayout {
                                         anchors.leftMargin: 12
                                         anchors.rightMargin: 12
                                         spacing: 10
-                                        Item { Layout.preferredWidth: 30; Layout.preferredHeight: 30 }
+                                        SourceTile {
+                                            Layout.alignment: Qt.AlignVCenter
+                                            title: otherBrowsersButton.text
+                                            source: Qt.resolvedUrl("icons/source-browser.svg")
+                                        }
                                         Label {
                                             Layout.fillWidth: true
                                             Layout.alignment: Qt.AlignVCenter

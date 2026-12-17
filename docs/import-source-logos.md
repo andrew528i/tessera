@@ -20,6 +20,7 @@ Small local logo assets used by the import source lists. No logo is hotlinked at
 | Samsung Internet | `samsung-internet` | Custom globe mark created for Tessera (no Simple Icons entry) | GPL-3.0-or-later, same as Tessera; Samsung Internet is a Samsung trademark |
 | DuckDuckGo | `duckduckgo` | Simple Icons `duckduckgo` | Simple Icons CC0 1.0; DuckDuckGo is a DuckDuckGo trademark |
 | Vanadium | `vanadium` | Google Material Icons `public` glyph | Apache License 2.0; Vanadium is a GrapheneOS project name |
+| Other browsers row | `browser` | Custom neutral globe glyph created for Tessera | GPL-3.0-or-later, same as Tessera |
 
 Source of the Simple Icons marks: <https://simpleicons.org> / <https://github.com/simple-icons/simple-icons> (CC0 1.0 Universal).
 Material Icons: <https://fonts.google.com/icons> (Apache License 2.0).
@@ -29,3 +30,5 @@ Platform-specific copies live in `desktop/qml/icons/source-*.svg` and
 `android/app/src/main/res/drawable/ic_source_*.xml`. When a browser is installed,
 Android uses its `PackageManager` app icon and the desktop uses the icon named by
 its `.desktop` file and icon theme; the bundled assets are the fallback.
+Both platforms draw every source icon, including installed app icons, inside the same
+dark rounded-square tile with the same size and inner padding.

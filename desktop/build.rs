@@ -45,6 +45,7 @@ fn main() {
         "qml/icons/source-samsung-internet.svg",
         "qml/icons/source-duckduckgo.svg",
         "qml/icons/source-vanadium.svg",
+        "qml/icons/source-browser.svg",
     ]
         .into_iter()
         .map(|file| QResourceFile::new(root.join(file)).alias(file))

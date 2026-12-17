@@ -206,6 +206,10 @@ impl Shared {
         self.reachable_at().map(|(host, port)| address(&host, port))
     }
 
+    pub fn listens(&self) -> bool {
+        self.active_listen().is_some()
+    }
+
     pub fn listen_view(&self) -> ListenView {
         let managed = lock(&self.listen).configured.is_some();
         ListenView { enabled: self.active_listen().is_some(), managed, address: self.listening(), port: self.listen_port() }

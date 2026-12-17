@@ -27,6 +27,9 @@ fn main() {
     let files = ["qml/Search.js", "qml/Groups.js", "qml/qr-code.png"].map(|file| QResourceFile::new(root.join(file)).alias(file));
     let resources = QResources::new().resource(QResource::new().files(files));
     println!("cargo::rerun-if-changed=data/kwin-target.js");
+    println!("cargo::rustc-link-arg=-Wl,--push-state,--no-as-needed");
+    println!("cargo::rustc-link-arg=-lQt6Widgets");
+    println!("cargo::rustc-link-arg=-Wl,--pop-state");
     CxxQtBuilder::new_qml_module(QmlModule::new("dev.panzer.tessera.desktop").qml_files(QML))
         .qt_module("Quick")
         .qt_module("Widgets")

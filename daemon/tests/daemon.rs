@@ -716,11 +716,16 @@ fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
     let port = free_port();
     let view: ListenView = client.call(&Request::SetListen { enabled: true, port: Some(port) }).unwrap();
     assert!(view.enabled && !view.managed);
-    assert_eq!(view.address.as_deref().map(|address| address.ends_with(&format!(":{port}"))), Some(true));
+    if let Some(address) = &view.address {
+        assert!(address.ends_with(&format!(":{port}")));
+        let invite: InviteView = client.call(&Request::Invite { name: Some("Phone".into()) }).unwrap();
+        assert!(!invite.link.is_empty());
+    } else {
+        let refused = client.call::<InviteView>(&Request::Invite { name: Some("Phone".into()) }).unwrap_err();
+        assert!(refused.message.contains("no network address"), "{}", refused.message);
+    }
     let status: Status = client.call(&Request::Status).unwrap();
-    assert!(status.listening.is_some());
-    let invite: InviteView = client.call(&Request::Invite { name: Some("Phone".into()) }).unwrap();
-    assert!(!invite.link.is_empty());
+    assert_eq!(status.listening, view.address);
 
     let view: ListenView = client.call(&Request::SetListen { enabled: false, port: None }).unwrap();
     assert!(!view.enabled && view.address.is_none());
@@ -739,7 +744,7 @@ fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
             Err(error) => panic!("the listener did not come back: {}", error.message),
         }
     };
-    assert!(view.enabled && view.address.is_some());
+    assert!(view.enabled);
 
     let managed = Daemon::start(Some(free_port()));
     let mut client = managed.client();

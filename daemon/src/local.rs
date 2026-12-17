@@ -608,7 +608,7 @@ fn devices(shared: &Shared) -> Reply {
 }
 
 fn invite(shared: &Shared, vault: &Vault, name: Option<&str>) -> Reply {
-    if shared.listening().is_none() {
+    if !shared.listens() {
         return Err(ApiError::new(ErrorCode::Invalid, "this device does not listen for other devices, turn on letting devices connect in Settings or the services.tessera.listen option"));
     }
     let (host, port) = shared

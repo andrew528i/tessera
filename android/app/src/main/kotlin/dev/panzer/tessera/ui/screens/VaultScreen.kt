@@ -42,11 +42,13 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -151,6 +153,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
     var creatingGroup by remember { mutableStateOf(false) }
     var editingGroup by remember { mutableStateOf<GroupInfo?>(null) }
     var deletingGroup by remember { mutableStateOf<GroupInfo?>(null) }
+    var newerFormatHelp by remember { mutableStateOf(false) }
     var pulling by remember { mutableStateOf(false) }
     val header = remember(scope) { Collapsing(scope) }
     val actions = remember {
@@ -181,15 +184,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Tessera", style = MaterialTheme.typography.displaySmall, color = Palette.text)
-                        SyncLine(sync)
-                        if (newerFormat) {
-                            Text(
-                                stringResource(R.string.vault_newer_format),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Palette.warning,
-                                modifier = Modifier.padding(top = 2.dp).testTag("newerFormat"),
-                            )
-                        }
+                        SyncLine(sync, newerFormat = newerFormat, onNewerFormat = { newerFormatHelp = true })
                     }
                     IconAction(Icons.Rounded.Lock, stringResource(R.string.vault_lock), onClick = { vault.lock() }, tint = Palette.muted, tag = "lock")
                     IconAction(Icons.Rounded.Settings, stringResource(R.string.vault_settings), onClick = onSettings, tint = Palette.muted, tag = "settings")
@@ -309,6 +304,22 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
     if (creatingGroup) NewGroupDialog(onDismiss = { creatingGroup = false }, onMessage = onMessage, onCreated = { filterKey = it })
     editingGroup?.let { GroupEditor(it, onDismiss = { editingGroup = null }, onMessage = onMessage) }
     deletingGroup?.let { GroupDeletion(it, onDone = { deletingGroup = null }, onMessage = onMessage) }
+    if (newerFormatHelp) {
+        Ungated {
+            AlertDialog(
+                onDismissRequest = { newerFormatHelp = false },
+                modifier = Modifier.veiled(),
+                containerColor = Palette.surface,
+                title = { Text(stringResource(R.string.newer_format_title), color = Palette.text) },
+                text = { Text(stringResource(R.string.newer_format_text), color = Palette.muted, modifier = Modifier.testTag("newerFormatHelp")) },
+                confirmButton = {
+                    TextButton(onClick = { newerFormatHelp = false }, modifier = Modifier.testTag("newerFormatClose")) {
+                        Text(stringResource(R.string.settings_close), color = Palette.accent)
+                    }
+                },
+            )
+        }
+    }
 }
 
 private class Collapsing(private val scope: CoroutineScope) {
@@ -334,7 +345,7 @@ private class Collapsing(private val scope: CoroutineScope) {
 }
 
 @Composable
-private fun SyncLine(sync: SyncState) {
+private fun SyncLine(sync: SyncState, newerFormat: Boolean, onNewerFormat: () -> Unit) {
     val context = LocalContext.current
     val now = rememberNow()
     var fresh by remember { mutableStateOf(false) }
@@ -348,6 +359,7 @@ private fun SyncLine(sync: SyncState) {
     val stale = sync.last > 0 && now - sync.last > STALE_MILLIS
     val color by animateColorAsState(
         when {
+            newerFormat -> Palette.warning
             (sync.error != null || stale) && !sync.running -> Palette.warning
             fresh && !sync.running -> Palette.synced
             else -> Palette.muted
@@ -356,6 +368,7 @@ private fun SyncLine(sync: SyncState) {
         label = "sync",
     )
     val text = when {
+        newerFormat -> stringResource(R.string.sync_newer_format)
         sync.running -> stringResource(R.string.sync_running)
         sync.error != null -> stringResource(R.string.sync_failed)
         stale -> stringResource(R.string.sync_stale, ago(context, sync.last, now))
@@ -366,9 +379,12 @@ private fun SyncLine(sync: SyncState) {
         text = text,
         style = MaterialTheme.typography.bodyMedium,
         color = color,
-        maxLines = 1,
+        maxLines = if (newerFormat) 2 else 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 2.dp, bottom = 14.dp).testTag("syncStatus"),
+        modifier = Modifier
+            .padding(top = 2.dp, bottom = 14.dp)
+            .then(if (newerFormat) Modifier.clickable(role = Role.Button, onClick = onNewerFormat) else Modifier)
+            .testTag("syncStatus"),
     )
 }
 

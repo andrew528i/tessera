@@ -119,5 +119,7 @@
         <item quantity="one">Added %1$d login saved while Tessera was locked</item>
         <item quantity="other">Added %1$d logins saved while Tessera was locked</item>
     </plurals>
-    <string name="vault_newer_format">Update Tessera on this device to see everything</string>
+    <string name="sync_newer_format">Synced · Update Tessera to see everything ›</string>
+    <string name="newer_format_title">Update Tessera</string>
+    <string name="newer_format_text">Another device has a newer Tessera, so some things are hidden here. Update Tessera from Google Play on a phone or the Tessera website on a computer.</string>
 </resources>

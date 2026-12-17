@@ -120,5 +120,7 @@
         <item quantity="one">Se añadió %1$d inicio de sesión guardado con Tessera bloqueada</item>
         <item quantity="other">Se añadieron %1$d inicios de sesión guardados con Tessera bloqueada</item>
     </plurals>
-    <string name="vault_newer_format">Actualiza Tessera en este dispositivo para verlo todo</string>
+    <string name="sync_newer_format">Sincronizado · Actualiza Tessera para verlo todo ›</string>
+    <string name="newer_format_title">Actualizar Tessera</string>
+    <string name="newer_format_text">Otro dispositivo tiene una versión más reciente de Tessera, así que aquí hay cosas ocultas. Actualiza Tessera desde Google Play en un teléfono o desde el sitio web de Tessera en un ordenador.</string>
 </resources>

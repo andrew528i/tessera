@@ -471,15 +471,27 @@ TestCase {
         compare(fake.last("recover"), ["recover", "other-secret"])
     }
 
-    function test_newer_format_banner_asks_to_update_and_hides_when_gone() {
+    function test_newer_format_status_asks_to_update_and_hides_when_gone() {
         fake.info.newerFormat = true
         main.reloadStatus()
         settle()
-        verify(named("newerFormatBanner").visible)
+        const status = named("statusLine")
+        compare(status.text, "Synced · Update Tessera to see everything ›")
+        verify(named("newerFormatBanner") === null)
+        mouseClick(status, status.width / 2, status.height / 2)
+        settle()
+        verify(main.newerFormatOpen)
+        verify(named("newerFormatHelp").text.indexOf("Another device has a newer Tessera") === 0)
+        press("newerFormatClose")
+        settle()
+        verify(!main.newerFormatOpen)
         fake.info.newerFormat = false
         main.reloadStatus()
         settle()
-        verify(!named("newerFormatBanner").visible)
+        verify(status.text.indexOf("Update Tessera") < 0)
+        mouseClick(status, status.width / 2, status.height / 2)
+        settle()
+        verify(!main.newerFormatOpen, "the status line only opens the help when an update is needed")
     }
 
     function test_duplicate_dialog_opens_the_saved_entry_or_keeps_editing() {

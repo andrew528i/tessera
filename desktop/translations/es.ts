@@ -2286,9 +2286,24 @@
         <translation>No se pudo leer el archivo</translation>
     </message>
     <message>
-        <location filename="../../qml/MainWindow.qml"/>
-        <source>Update Tessera on this device to see everything</source>
-        <translation>Actualiza Tessera en este dispositivo para verlo todo</translation>
+        <location filename="../qml/MainWindow.qml" line="2790"/>
+        <source>Synced · Update Tessera to see everything ›</source>
+        <translation>Sincronizado · Actualiza Tessera para verlo todo ›</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2980"/>
+        <source>Update Tessera</source>
+        <translation>Actualizar Tessera</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2991"/>
+        <source>Another device has a newer Tessera, so some things are hidden here. Update Tessera from Google Play on a phone or the Tessera website on a computer.</source>
+        <translation>Otro dispositivo tiene una versión más reciente de Tessera, así que aquí hay cosas ocultas. Actualiza Tessera desde Google Play en un teléfono o desde el sitio web de Tessera en un ordenador.</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2998"/>
+        <source>Close</source>
+        <translation>Cerrar</translation>
     </message>
 </context>
 <context>

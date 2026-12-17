@@ -120,5 +120,7 @@
         <item quantity="one">%1$d login salvo enquanto o Tessera estava bloqueado foi adicionado</item>
         <item quantity="other">%1$d logins salvos enquanto o Tessera estava bloqueado foram adicionados</item>
     </plurals>
-    <string name="vault_newer_format">Atualize o Tessera neste dispositivo para ver tudo</string>
+    <string name="sync_newer_format">Sincronizado · Atualize o Tessera para ver tudo ›</string>
+    <string name="newer_format_title">Atualizar o Tessera</string>
+    <string name="newer_format_text">Outro dispositivo tem uma versão mais recente do Tessera, então algumas coisas estão ocultas aqui. Atualize o Tessera pelo Google Play no celular ou pelo site do Tessera no computador.</string>
 </resources>

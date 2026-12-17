@@ -2286,9 +2286,24 @@
         <translation>ファイルを読み込めませんでした</translation>
     </message>
     <message>
-        <location filename="../../qml/MainWindow.qml"/>
-        <source>Update Tessera on this device to see everything</source>
-        <translation>すべてを表示するには、このデバイスの Tessera を更新してください</translation>
+        <location filename="../qml/MainWindow.qml" line="2790"/>
+        <source>Synced · Update Tessera to see everything ›</source>
+        <translation>同期済み · すべてを表示するには Tessera を更新してください ›</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2980"/>
+        <source>Update Tessera</source>
+        <translation>Tessera を更新</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2991"/>
+        <source>Another device has a newer Tessera, so some things are hidden here. Update Tessera from Google Play on a phone or the Tessera website on a computer.</source>
+        <translation>別のデバイスには新しい Tessera があるため、ここでは一部の項目が表示されません。スマートフォンでは Google Play から、パソコンでは Tessera のウェブサイトから Tessera を更新してください。</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2998"/>
+        <source>Close</source>
+        <translation>閉じる</translation>
     </message>
 </context>
 <context>

@@ -125,5 +125,7 @@
         <item quantity="one">Добавлен %1$d логин, сохранённый при блокировке</item>
         <item quantity="other">Добавлено %1$d логинов, сохранённых при блокировке</item>
     </plurals>
-    <string name="vault_newer_format">Обновите Tessera на этом устройстве, чтобы видеть всё</string>
+    <string name="sync_newer_format">Синхронизировано · Обновите Tessera, чтобы видеть всё ›</string>
+    <string name="newer_format_title">Обновить Tessera</string>
+    <string name="newer_format_text">На другом устройстве более новая версия Tessera, поэтому некоторые вещи здесь скрыты. Обновите Tessera из Google Play на телефоне или с сайта Tessera на компьютере.</string>
 </resources>

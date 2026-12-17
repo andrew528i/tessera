@@ -657,14 +657,24 @@ class VaultListTest {
         try {
             db.execSQL("INSERT OR REPLACE INTO statements (digest, body) VALUES (?, ?)", arrayOf<Any>(digest, statement))
             runBlocking { app.vault.reload() }
-            waitFor("newerFormat")
-            compose.onNodeWithTag("newerFormat", useUnmergedTree = true).assert(hasText(app.getString(R.string.vault_newer_format)))
+            compose.waitUntil(15_000) {
+                compose.onAllNodes(hasTestTag("syncStatus") and hasText(app.getString(R.string.sync_newer_format)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("syncStatus", useUnmergedTree = true).assert(hasText(app.getString(R.string.sync_newer_format)))
             UiDevice.getInstance(instrumentation).executeShellCommand("screencap -p /data/local/tmp/sync-format-newer.png")
+            compose.onNodeWithTag("syncStatus", useUnmergedTree = true).performClick()
+            waitFor("newerFormatHelp")
+            compose.onNodeWithTag("newerFormatHelp", useUnmergedTree = true).assert(hasText(app.getString(R.string.newer_format_text)))
+            UiDevice.getInstance(instrumentation).executeShellCommand("screencap -p /data/local/tmp/sync-format-newer-dialog.png")
+            compose.onNodeWithTag("newerFormatClose").performClick()
+            waitGone("newerFormatHelp")
         } finally {
             db.execSQL("DELETE FROM statements WHERE digest = ?", arrayOf<Any>(digest))
             db.close()
             runBlocking { app.vault.reload() }
         }
-        waitGone("newerFormat")
+        compose.waitUntil(15_000) {
+            compose.onAllNodes(hasTestTag("syncStatus") and hasText(app.getString(R.string.sync_newer_format)), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+        }
     }
 }

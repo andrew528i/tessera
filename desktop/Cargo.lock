@@ -2093,6 +2093,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "tessera-icons",
  "thiserror 2.0.21",
  "zeroize",
  "zxcvbn",
@@ -2104,6 +2105,7 @@ version = "0.4.0"
 dependencies = [
  "ashpd",
  "async-io",
+ "base64 0.23.1",
  "cxx",
  "cxx-qt",
  "cxx-qt-build",

@@ -1,4 +1,5 @@
 pub mod activity;
+pub mod apps;
 pub mod backup;
 pub mod clock;
 pub mod crypto;

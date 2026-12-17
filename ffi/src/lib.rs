@@ -91,7 +91,13 @@ impl Kind {
             CoreKind::Note => Some(Self::Note),
             CoreKind::Card => Some(Self::Card),
             CoreKind::Ssh => Some(Self::Ssh),
-            CoreKind::Group | CoreKind::Usage | CoreKind::Generated | CoreKind::Activity | CoreKind::Inbox | CoreKind::InboxKey => None,
+            CoreKind::Group
+            | CoreKind::Usage
+            | CoreKind::Generated
+            | CoreKind::Activity
+            | CoreKind::Inbox
+            | CoreKind::InboxKey
+            | CoreKind::AppIcon => None,
         }
     }
 }
@@ -293,6 +299,13 @@ pub struct ItemDetails {
     pub fields: Vec<Field>,
     pub attachments: Vec<AttachmentInfo>,
     pub history: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AppInfo {
+    pub package: String,
+    pub name: String,
+    pub icon: Option<Vec<u8>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -829,6 +842,10 @@ fn fields(content: &std::collections::BTreeMap<String, Value>) -> Vec<Field> {
         .collect()
 }
 
+fn app_info(app: tessera_core::apps::AppInfo) -> AppInfo {
+    AppInfo { package: app.package, name: app.name, icon: app.icon }
+}
+
 fn changes(values: &[FieldValue]) -> Vec<Change> {
     values
         .iter()
@@ -1263,6 +1280,18 @@ impl Tessera {
             let used = vault.used()?;
             Ok(vault.entries()?.into_iter().filter_map(|item| entry(item, &groups, &used)).collect())
         })
+    }
+
+    pub fn remember_app(&self, package: String, name: String, icon: Option<Vec<u8>>) -> Outcome<bool> {
+        self.with(|vault| Ok(vault.remember_app(&package, &name, icon.as_deref())?))
+    }
+
+    pub fn app(&self, package: String) -> Outcome<Option<AppInfo>> {
+        self.with(|vault| Ok(vault.app(&package)?.map(app_info)))
+    }
+
+    pub fn apps(&self) -> Outcome<Vec<AppInfo>> {
+        self.with(|vault| Ok(vault.apps()?.into_iter().map(app_info).collect()))
     }
 
     pub fn generated(&self) -> Outcome<Vec<GeneratedInfo>> {

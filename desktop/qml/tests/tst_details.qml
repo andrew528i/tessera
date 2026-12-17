@@ -198,15 +198,41 @@ OverlayTestCase {
         root.showDetails()
         root.setDetails("/Work/GitHub", githubFields().concat([
             field("website:2", "Website", "https://gist.github.com"),
-            field("website:3", "Website", "androidapp://com.github.android")
+            withChanges(field("website:3", "App", "Slack"), {
+                "secondary": "com.github.android", "app": "com.github.android", "copy": "androidapp://com.github.android"
+            })
         ]), [], "123456", now() + 30)
         settle()
         click(item("detailsWebsiteOpenButton:website:2"))
         compare(openedUrls, ["https://gist.github.com"])
         verify(item("detailsWebsiteOpenButton:website:1").visible)
         verify(!item("detailsWebsiteOpenButton:website:3").visible, "an app link cannot be opened in a browser")
+        compare(detailsText("website:3"), "Slack")
+        compare(item("detailsSecondary:website:3").text, "com.github.android")
         click(item("detailsCopyButton:website:3"))
-        compare(copiedValues, [["androidapp://com.github.android", "Website copied for 15 seconds."]])
+        compare(copiedValues, [["androidapp://com.github.android", "App copied for 15 seconds."]])
+    }
+
+    function test_an_app_row_shows_the_synced_icon_name_and_package() {
+        root.showDetails()
+        root.setDetails("/Work/GitHub", githubFields().concat([
+            withChanges(field("website:2", "App", "Slack"), {
+                "secondary": "com.slack",
+                "app": "com.slack",
+                "copy": "androidapp://com.slack",
+                "icon": Qt.resolvedUrl("../qr-code.png")
+            })
+        ]), [], "123456", now() + 30)
+        settle()
+        const icon = item("detailsAppIcon:website:2")
+        verify(icon.visible, "the app row has an icon tile")
+        tryVerify(() => icon.hasImage, 5000, "the synced app icon is drawn")
+        compare(detailsText("website:2"), "Slack")
+        compare(item("detailsSecondary:website:2").text, "com.slack")
+        verify(!item("detailsAppIcon:website:1").visible, "a website row has no app icon")
+        verify(!item("detailsSecondary:website:1").visible, "a website row has no secondary line")
+        click(item("detailsCopyButton:website:2"))
+        compare(copiedValues[copiedValues.length - 1], ["androidapp://com.slack", "App copied for 15 seconds."])
     }
 
     function test_details_buttons() {

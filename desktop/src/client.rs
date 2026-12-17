@@ -13,7 +13,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tessera_api::{
-    ActivityView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
+    ActivityView, AppView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
     GeneratedView, GroupView, HealthView, ImportChoices, ImportPreviewView, ImportReport, InviteView, ItemView, ListenView, Moved, MoveRef,
     Placement, Request, Response, Revealed, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView,
 };
@@ -186,11 +186,22 @@ impl Client {
     pub fn entries(&self) -> Outcome<(Vec<Value>, Vec<String>)> {
         let mut session = guard(&self.session);
         let listed: Vec<Entry> = self.call(&mut session, &Request::List, REQUEST_TIMEOUT)?;
+        let apps: Vec<AppView> = self.call(&mut session, &Request::Apps, REQUEST_TIMEOUT)?;
         self.refresh_groups(&mut session)?;
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64();
         let mut entries: Vec<(String, Value)> = Vec::new();
         for entry in listed.iter().filter(|entry| editable_kind(entry.kind)) {
             let mut summary = summary(entry, now);
+            if let Some(package) = entry.urls.iter().find_map(|url| tessera_core::site::app(url)) {
+                let stored = apps.iter().find(|app| app.package == package);
+                let name = stored
+                    .map(|app| app.name.trim().to_owned())
+                    .filter(|name| !name.is_empty())
+                    .unwrap_or_else(|| tessera_core::apps::fallback_name(&package));
+                summary["app"] = json!(package);
+                summary["appName"] = json!(name);
+                summary["appIcon"] = json!(stored.and_then(|app| app.icon.clone()).unwrap_or_default());
+            }
             if entry.kind == Kind::Card {
                 let number = self.reveal(&mut session, &entry.id.to_string(), "card.number")?;
                 if number.chars().filter(char::is_ascii_digit).count() > 4 {
@@ -226,9 +237,15 @@ impl Client {
     }
 
     pub fn details(&self, path: &str) -> Outcome<(Vec<Value>, Vec<Value>)> {
-        let (item, values) = {
+        let (item, values, apps) = {
             let mut session = guard(&self.session);
-            self.values(&mut session, path)?
+            let (item, values) = self.values(&mut session, path)?;
+            let apps: Vec<AppView> = if values.get("urls").is_some_and(|urls| urls.lines().any(|line| tessera_core::site::app(line).is_some())) {
+                self.call(&mut session, &Request::Apps, REQUEST_TIMEOUT)?
+            } else {
+                Vec::new()
+            };
+            (item, values, apps)
         };
         let protected: Vec<&str> = item.fields.iter().filter(|field| field.protected).map(|field| field.name.as_str()).collect();
         let wifi = item.entry.tags.contains(&Tag::Wifi);
@@ -240,6 +257,24 @@ impl Client {
             let value = &values[name];
             if name == "urls" {
                 fields.extend(value.lines().enumerate().map(|(index, website)| {
+                    if let Some(package) = tessera_core::site::app(website) {
+                        let stored = apps.iter().find(|app| app.package == package);
+                        let title = stored
+                            .map(|app| app.name.trim().to_owned())
+                            .filter(|title| !title.is_empty())
+                            .unwrap_or_else(|| tessera_core::apps::fallback_name(&package));
+                        return json!({
+                            "name": format!("website:{}", index + 1),
+                            "label": crate::native::tr("App"),
+                            "value": title,
+                            "copy": website,
+                            "secondary": package,
+                            "app": package,
+                            "appIcon": stored.and_then(|app| app.icon.clone()).unwrap_or_default(),
+                            "secret": false,
+                            "multiline": false,
+                        });
+                    }
                     json!({ "name": format!("website:{}", index + 1), "label": crate::native::tr("Website"), "value": website, "secret": false, "multiline": false })
                 }));
                 continue;
@@ -1100,12 +1135,9 @@ mod tests {
         assert_eq!((&entry["group"], &entry["username"], &entry["url"]), (&json!(""), &json!("me"), &json!("https://new.example.com/login")));
         assert_eq!(entry["urls"], "https://new.example.com/login\nhttp://plain.example.com\nandroidapp://com.example");
         assert_eq!(vault.stored(&path)["urls"], entry["urls"]);
-        let websites: Vec<(Value, Value)> = vault
-            .client
-            .details(&path)
-            .unwrap()
-            .0
-            .into_iter()
+        let fields = vault.client.details(&path).unwrap().0;
+        let websites: Vec<(Value, Value)> = fields
+            .iter()
             .filter(|field| field["label"] == "Website")
             .map(|field| (field["name"].clone(), field["value"].clone()))
             .collect();
@@ -1114,9 +1146,44 @@ mod tests {
             [
                 (json!("website:1"), json!("https://new.example.com/login")),
                 (json!("website:2"), json!("http://plain.example.com")),
-                (json!("website:3"), json!("androidapp://com.example")),
             ]
         );
+        let app = fields.into_iter().find(|field| field["name"] == "website:3").unwrap();
+        assert_eq!(
+            (&app["label"], &app["value"], &app["secondary"], &app["app"]),
+            (&json!("App"), &json!("Example"), &json!("com.example"), &json!("com.example"))
+        );
+    }
+
+    #[test]
+    fn app_links_show_the_synced_name_and_icon_and_keep_the_package_secondary() {
+        let vault = Vault::new();
+        let path = vault.add("Slack", "", "me@slack.test", "androidapp://com.slack", "");
+        let app_field = |vault: &Vault| {
+            vault.client.details(&path).unwrap().0.into_iter().find(|field| field["name"] == "website:1").unwrap()
+        };
+        let before = app_field(&vault);
+        assert_eq!(
+            (&before["label"], &before["value"], &before["secondary"], &before["app"], &before["copy"]),
+            (&json!("App"), &json!("Slack"), &json!("com.slack"), &json!("com.slack"), &json!("androidapp://com.slack"))
+        );
+        assert_eq!(before["appIcon"], json!(""));
+
+        let mut core = tessera_core::Vault::unlock(&vault.daemon.state().join("replica.db"), MASTER.as_bytes()).unwrap();
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(64, 64, image::Rgba([200, 30, 30, 255]))
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        assert!(core.remember_app("com.slack", "Slack Workspace", Some(&png.into_inner())).unwrap());
+        drop(core);
+
+        let after = app_field(&vault);
+        assert_eq!((&after["value"], &after["secondary"]), (&json!("Slack Workspace"), &json!("com.slack")));
+        let icon = after["appIcon"].as_str().unwrap().to_owned();
+        assert!(icon.starts_with("iVBORw0KGgo"), "the synced app tile comes through as base64 PNG");
+        let entries = vault.entries();
+        let slack = entries.iter().find(|entry| entry["title"] == "Slack").unwrap();
+        assert_eq!((&slack["appName"], &slack["appIcon"]), (&json!("Slack Workspace"), &json!(icon)));
     }
 
     #[test]

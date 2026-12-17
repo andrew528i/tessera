@@ -38,6 +38,9 @@ pub mod field {
     pub const GENERATED_PACKAGE: &str = "generated.package";
     pub const INBOX_KEY: &str = "inbox.key";
     pub const INBOX_PUBLIC: &str = "inbox.public";
+    pub const APP_PACKAGE: &str = "app.package";
+    pub const APP_NAME: &str = "app.name";
+    pub const APP_ICON: &str = "app.icon";
 }
 
 const META_FIELDS: [&str; 2] = [field::GROUP, field::TRASHED];
@@ -81,11 +84,12 @@ pub enum Kind {
     Activity,
     Inbox,
     InboxKey,
+    AppIcon,
 }
 
 impl Kind {
     pub fn is_record(self) -> bool {
-        matches!(self, Kind::Usage | Kind::Generated | Kind::Activity | Kind::Inbox | Kind::InboxKey)
+        matches!(self, Kind::Usage | Kind::Generated | Kind::Activity | Kind::Inbox | Kind::InboxKey | Kind::AppIcon)
     }
 }
 

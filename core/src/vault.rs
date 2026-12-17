@@ -676,7 +676,12 @@ impl Vault {
     pub fn backup(&mut self, password: &[u8], kdf: KdfParams, now: u64) -> Result<Vec<u8>> {
         self.header()?.unlock(password)?;
         self.refresh()?;
-        let items: Vec<Item> = self.cache.values().filter(|item| !item.is_purged() && !matches!(item.kind, Kind::Usage | Kind::Activity | Kind::Inbox | Kind::InboxKey)).cloned().collect();
+        let items: Vec<Item> = self
+            .cache
+            .values()
+            .filter(|item| !item.is_purged() && !matches!(item.kind, Kind::Usage | Kind::Activity | Kind::Inbox | Kind::InboxKey | Kind::AppIcon))
+            .cloned()
+            .collect();
         let mut files = Vec::new();
         for item in &items {
             for (id, _) in item.live_attachments() {
@@ -2096,7 +2101,11 @@ fn apply_backup(batch: &mut Batch<'_>, backup: &backup::Backup, state: &BackupSt
     let usable = backup
         .items
         .iter()
-        .filter(|item| !item.is_purged() && !matches!(item.kind, Kind::Usage | Kind::Activity | Kind::Inbox | Kind::InboxKey) && !state.gone.contains(&item.id));
+        .filter(|item| {
+            !item.is_purged()
+                && !matches!(item.kind, Kind::Usage | Kind::Activity | Kind::Inbox | Kind::InboxKey | Kind::AppIcon)
+                && !state.gone.contains(&item.id)
+        });
     let (folders, items): (Vec<&Item>, Vec<&Item>) = usable.partition(|item| item.kind == Kind::Group);
     for folder in folders {
         let name = folder.value(field::TITLE).unwrap_or_default();

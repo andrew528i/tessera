@@ -638,3 +638,34 @@ fn an_import_and_its_undo_reach_another_device() {
     assert!(seen[0].undone.is_some());
     assert_eq!(seen[0].edited, Some(0));
 }
+
+#[test]
+fn app_names_and_icons_sync_to_the_other_devices_without_becoming_entries() {
+    let mut desk = Device::founder("desk");
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock(PASSWORD).unwrap();
+    let mut encoded = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::from_pixel(64, 64, image::Rgba([88, 204, 2, 255]))
+        .write_to(&mut encoded, image::ImageFormat::Png)
+        .unwrap();
+    let icon = encoded.into_inner();
+    assert!(phone.vault().remember_app("com.slack", "Slack", Some(&icon)).unwrap());
+    sync(&mut phone, &mut desk);
+    let stored = desk.vault().app("com.slack").unwrap().unwrap();
+    assert_eq!(stored.name, "Slack");
+    let tile = stored.icon.unwrap();
+    assert_eq!((u32::from_be_bytes(tile[16..20].try_into().unwrap()), u32::from_be_bytes(tile[20..24].try_into().unwrap())), (192, 192));
+    assert!(desk.vault().entries().unwrap().is_empty() && phone.vault().entries().unwrap().is_empty());
+    assert_eq!(sync(&mut phone, &mut desk), Report::default(), "app data settles");
+
+    desk.vault().remember_app("com.slack", "Slack Workspace", None).unwrap();
+    desk.vault().remember_app("org.mozilla.firefox", "Firefox", None).unwrap();
+    phone.vault().remember_app("org.mozilla.firefox", "Firefox Browser", None).unwrap();
+    sync(&mut desk, &mut phone);
+    sync(&mut desk, &mut phone);
+    let name = |device: &mut Device, package: &str| device.vault().app(package).unwrap().unwrap().name;
+    assert_eq!(name(&mut phone, "com.slack"), "Slack Workspace");
+    assert_eq!(name(&mut phone, "org.mozilla.firefox"), name(&mut desk, "org.mozilla.firefox"));
+    assert_eq!(desk.vault().apps().unwrap().len(), 2, "one record per package");
+    assert_eq!(sync(&mut desk, &mut phone), Report::default());
+}

@@ -80,7 +80,7 @@ ColumnLayout {
 
     function copyField(item) {
         if (item) {
-            copyValue(item.value, qsTr("%1 copied for 15 seconds.").arg(item.label), 0, item.secret)
+            copyValue(item.copy || item.value, qsTr("%1 copied for 15 seconds.").arg(item.label), 0, item.secret)
         }
     }
 
@@ -298,19 +298,46 @@ ColumnLayout {
                                 color: palette.placeholderText
                                 font.pixelSize: 11
                             }
-                            Label {
-                                objectName: "detailsValue:" + row.modelData.name
+                            RowLayout {
                                 Layout.fillWidth: true
                                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
-                                Layout.maximumHeight: implicitHeight
-                                clip: true
-                                text: row.modelData.secret && !row.shown ? row.modelData.masked || "••••••••••" : row.modelData.shown || row.modelData.value
-                                textFormat: Text.PlainText
-                                wrapMode: row.modelData.multiline ? Text.WrapAnywhere : Text.NoWrap
-                                elide: row.modelData.multiline ? Text.ElideNone : Text.ElideRight
-                                color: palette.windowText
-                                font.family: row.modelData.secret || row.modelData.name.startsWith("ssh.") ? "monospace" : Qt.application.font.family
-                                font.pixelSize: 12
+                                spacing: 8
+
+                                EntryIcon {
+                                    objectName: "detailsAppIcon:" + row.modelData.name
+                                    visible: !!row.modelData.app
+                                    title: row.modelData.value
+                                    source: row.modelData.icon || ""
+                                    size: 26
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 1
+
+                                    Label {
+                                        objectName: "detailsValue:" + row.modelData.name
+                                        Layout.fillWidth: true
+                                        Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
+                                        Layout.maximumHeight: implicitHeight
+                                        clip: true
+                                        text: row.modelData.secret && !row.shown ? row.modelData.masked || "••••••••••" : row.modelData.shown || row.modelData.value
+                                        textFormat: Text.PlainText
+                                        wrapMode: row.modelData.multiline ? Text.WrapAnywhere : Text.NoWrap
+                                        elide: row.modelData.multiline ? Text.ElideNone : Text.ElideRight
+                                        color: palette.windowText
+                                        font.family: row.modelData.secret || row.modelData.name.startsWith("ssh.") ? "monospace" : Qt.application.font.family
+                                        font.pixelSize: 12
+                                    }
+                                    Label {
+                                        objectName: "detailsSecondary:" + row.modelData.name
+                                        Layout.fillWidth: true
+                                        visible: !!row.modelData.secondary
+                                        text: row.modelData.secondary || ""
+                                        elide: Text.ElideRight
+                                        color: palette.placeholderText
+                                        font.pixelSize: 10
+                                    }
+                                }
                             }
                             OverlayButton {
                                 objectName: "detailsShowButton:" + row.modelData.name

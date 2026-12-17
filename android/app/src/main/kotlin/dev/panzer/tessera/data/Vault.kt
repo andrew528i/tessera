@@ -446,6 +446,16 @@ class Vault(
         return item.copy(entry = entry)
     }
 
+    suspend fun app(packageName: String): uniffi.tessera.AppInfo? =
+        if (_stage.value != Stage.Unlocked) null else runCatching { call { it.app(packageName) } }.getOrNull()
+
+    suspend fun rememberApp(packageName: String, name: String, icon: ByteArray?): Boolean {
+        if (_stage.value != Stage.Unlocked) return false
+        val saved = runCatching { call { it.rememberApp(packageName, name, icon) } }.getOrDefault(false)
+        if (saved) syncSoon(SYNC_DELAY_MILLIS)
+        return saved
+    }
+
     fun markUsed(id: String) {
         if (stage.value != Stage.Unlocked) return
         scope.launch {

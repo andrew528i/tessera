@@ -3,10 +3,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use image::RgbaImage;
 use tessera_icons::{Http, Icons};
 
 const SAMPLE: u32 = 24;
+const MAX_APP_TILE: usize = 256 * 1024;
 
 const CORNER: f32 = 0.28;
 const AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
@@ -60,6 +63,39 @@ impl WebsiteIcons {
         Some(image::imageops::resize(&picture, SAMPLE, SAMPLE, image::imageops::FilterType::Triangle).into_raw())
     }
 
+    pub fn remember_app(&self, package: &str, encoded: &str) -> String {
+        let Some(package) = safe_package(package) else {
+            return String::new();
+        };
+        let Ok(bytes) = STANDARD.decode(encoded) else {
+            return String::new();
+        };
+        if bytes.len() > MAX_APP_TILE || !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+            return String::new();
+        }
+        let path = self.app_tile(&package);
+        if fs::read(&path).is_ok_and(|known| known == bytes) {
+            return url(&path, 0);
+        }
+        if fs::create_dir_all(&self.tiles).is_err() {
+            return String::new();
+        }
+        let partial = self.tiles.join(format!("app-{package}.partial.png"));
+        if fs::write(&partial, bytes).is_ok() && fs::rename(&partial, &path).is_ok() { url(&path, 0) } else { String::new() }
+    }
+
+    pub fn app_shown(&self, package: &str) -> String {
+        let Some(package) = safe_package(package) else {
+            return String::new();
+        };
+        let tile = self.app_tile(&package);
+        if tile.exists() { url(&tile, 0) } else { String::new() }
+    }
+
+    fn app_tile(&self, package: &str) -> PathBuf {
+        self.tiles.join(format!("app-{package}.png"))
+    }
+
     fn tile(&self, site: &str) -> PathBuf {
         self.tiles.join(format!("{site}.png"))
     }
@@ -91,6 +127,12 @@ pub fn site(address: &str) -> String {
 
 fn url(path: &Path, quality: u32) -> String {
     format!("file://{}?q={quality}", path.display())
+}
+
+fn safe_package(package: &str) -> Option<String> {
+    let package = package.trim().to_ascii_lowercase();
+    (!package.is_empty() && package.len() <= 128 && package.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-')))
+        .then_some(package)
 }
 
 fn rounded(picture: &RgbaImage) -> RgbaImage {

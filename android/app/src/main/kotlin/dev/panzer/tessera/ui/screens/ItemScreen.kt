@@ -79,6 +79,7 @@ import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.data.Clipboard
+import dev.panzer.tessera.data.Apps
 import dev.panzer.tessera.data.Networks
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.describe
@@ -107,6 +108,7 @@ import dev.panzer.tessera.ui.components.QrCode
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.TagLabel
+import dev.panzer.tessera.ui.components.Tile
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.rememberNow
@@ -415,22 +417,10 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                         Column {
                             apps.forEachIndexed { index, app ->
                                 if (index > 0) Divider()
-                                val name = Matcher.title(context, Target(null, app))
-                                FieldRow(
-                                    label = app,
-                                    value = name,
-                                    protected = false,
+                                AppRow(
+                                    packageName = app,
                                     onCopy = { copy(resources.getString(R.string.item_app), app, false) },
-                                    onClick = {
-                                        val launch = context.packageManager.getLaunchIntentForPackage(app)
-                                        if (launch == null) {
-                                            onMessage(resources.getString(R.string.item_app_not_installed, name))
-                                        } else {
-                                            TesseraApplication.of(context).expectingReturn = true
-                                            context.startActivity(launch)
-                                        }
-                                    },
-                                    trailing = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = Palette.faint, modifier = Modifier.padding(end = 12.dp).size(18.dp)) },
+                                    onNotInstalled = { name -> onMessage(resources.getString(R.string.item_app_not_installed, name)) },
                                 )
                             }
                         }
@@ -578,6 +568,67 @@ private fun ShareNetwork(network: String, password: String?, onDismiss: () -> Un
                 Text(stringResource(R.string.item_share_network_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, textAlign = TextAlign.Center)
             }
         }
+    }
+}
+
+@Composable
+private fun AppRow(packageName: String, onCopy: () -> Unit, onNotInstalled: (String) -> Unit) {
+    val context = LocalContext.current
+    val vault = TesseraApplication.of(context).vault
+    var resolved by remember(packageName) { mutableStateOf<Apps.Resolved?>(null) }
+    LaunchedEffect(packageName) {
+        resolved = runCatching { Apps.resolve(context, packageName, vault) }.getOrNull()
+    }
+    val name = resolved?.name ?: Matcher.title(context, Target(null, packageName))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                val launch = context.packageManager.getLaunchIntentForPackage(packageName)
+                if (launch == null) {
+                    onNotInstalled(name)
+                } else {
+                    TesseraApplication.of(context).expectingReturn = true
+                    context.startActivity(launch)
+                }
+            }
+            .padding(start = 18.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)
+            .testTag("app:$packageName"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Tile(name, resolved?.icon, 34.dp, Modifier.testTag("appIcon:$packageName"))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                name,
+                style = MaterialTheme.typography.bodyLarge,
+                color = Palette.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("appName:$packageName"),
+            )
+            Text(
+                packageName,
+                style = MaterialTheme.typography.labelSmall,
+                color = Palette.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("appPackage:$packageName"),
+            )
+        }
+        IconButton(onClick = onCopy) {
+            Icon(
+                Icons.Rounded.ContentCopy,
+                contentDescription = stringResource(R.string.field_copy_named, stringResource(R.string.item_app)),
+                tint = Palette.accent,
+            )
+        }
+        Icon(
+            Icons.AutoMirrored.Rounded.OpenInNew,
+            contentDescription = null,
+            tint = Palette.faint,
+            modifier = Modifier.padding(end = 12.dp).size(18.dp),
+        )
     }
 }
 

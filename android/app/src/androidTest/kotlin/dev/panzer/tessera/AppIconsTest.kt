@@ -1,0 +1,170 @@
+package dev.panzer.tessera
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.printToString
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.panzer.tessera.data.SETUP_VERSION
+import dev.panzer.tessera.data.Stage
+import dev.panzer.tessera.ui.MainActivity
+import dev.panzer.tessera.ui.components.ALL_GROUPS
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import uniffi.tessera.FieldValue
+import uniffi.tessera.Kind
+
+@RunWith(AndroidJUnit4::class)
+class AppIconsTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val app = instrumentation.targetContext.applicationContext as TesseraApplication
+    private val link = InstrumentationRegistry.getArguments().getString("link")
+    private val password = InstrumentationRegistry.getArguments().getString("password")
+    private val compose = createAndroidComposeRule<MainActivity>()
+
+    private var setupSeen = 0
+
+    private val unlocked = object : ExternalResource() {
+        override fun before() {
+            assumeTrue("needs a test hub, run make check", link != null && password != null)
+            runBlocking {
+                setupSeen = app.settings.values.first().setupSeen
+                app.settings.setSetupSeen(SETUP_VERSION)
+                if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Emulator")
+                if (app.vault.stage.value != Stage.Unlocked) {
+                    app.vault.unlock(password!!)
+                    app.vault.enter()
+                }
+            }
+            app.vault.ungate()
+            instrumentation.runOnMainSync {
+                app.filters.query.value = ""
+                app.filters.group.value = ALL_GROUPS
+                app.filters.tag.value = null
+            }
+        }
+
+        override fun after() {
+            runBlocking { app.settings.setSetupSeen(setupSeen) }
+        }
+    }
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(ServiceOff()).around(unlocked).around(LeavesNoEntries()).around(compose)
+
+    private fun SemanticsNodeInteractionsProvider.exists(tag: String) =
+        onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(tag: String, millis: Long = 15_000) {
+        try {
+            compose.waitUntil(millis) { compose.exists(tag) }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("\"$tag\" did not appear, the screen shows:\n" + compose.onRoot().printToString(), timeout)
+        }
+    }
+
+    private fun text(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().let { node ->
+        node.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") { it.text }
+    }
+
+    private fun createLogin(title: String, packageName: String): String = runBlocking {
+        app.vault.create(
+            Kind.LOGIN,
+            listOf(
+                FieldValue("title", title, false),
+                FieldValue("username", "me@example.com", false),
+                FieldValue("password", "secret-1", true),
+                FieldValue("urls", "androidapp://$packageName", false),
+            ),
+            null,
+        )
+    }
+
+    private fun open(title: String) {
+        waitFor("entry:$title")
+        compose.onNodeWithTag("entry:$title").performClick()
+        waitFor("title")
+    }
+
+    @Test
+    fun detailsShowTheInstalledAppNameAndIconAndRememberThem() {
+        val packageName = app.packageName
+        val label = app.packageManager.getApplicationLabel(app.packageManager.getApplicationInfo(packageName, 0)).toString().trim()
+        createLogin("Installed app login", packageName)
+        open("Installed app login")
+        compose.onNodeWithTag("appName:$packageName", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        compose.waitUntil(15_000) { text("appName:$packageName") == label }
+        compose.waitUntil(15_000) {
+            compose.onAllNodes(hasTestTag("tileIcon") and hasAnyAncestor(hasTestTag("appIcon:$packageName")), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("appPackage:$packageName", useUnmergedTree = true).assertIsDisplayed()
+        compose.waitUntil(15_000) { runBlocking { app.vault.app(packageName)?.name == label && app.vault.app(packageName)?.icon != null } }
+        val stored = runBlocking { app.vault.app(packageName) }!!
+        assertNotNull("the app icon is stored as a tile", stored.icon)
+        assertTrue("the icon is a PNG tile", stored.icon!!.size > 8 && stored.icon!![0] == 0x89.toByte())
+    }
+
+    @Test
+    fun aMissingAppShowsTheStoredNameAndIcon() {
+        val packageName = "com.slack"
+        val icon = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).also { bitmap ->
+            Canvas(bitmap).apply {
+                drawColor(Color.rgb(74, 21, 75))
+                drawRect(12f, 12f, 52f, 52f, Paint().apply { color = Color.WHITE })
+            }
+        }
+        val bytes = ByteArrayOutputStream().use { out ->
+            icon.compress(Bitmap.CompressFormat.PNG, 100, out)
+            out.toByteArray()
+        }
+        runBlocking { app.vault.rememberApp(packageName, "Slack", bytes) }
+        createLogin("Slack login", packageName)
+        open("Slack login")
+        compose.onNodeWithTag("appName:$packageName", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        compose.waitUntil(15_000) { text("appName:$packageName") == "Slack" }
+        assertTrue("the package stays a secondary line", text("appPackage:$packageName") == packageName)
+        compose.waitUntil(15_000) {
+            compose.onAllNodes(hasTestTag("tileIcon") and hasAnyAncestor(hasTestTag("appIcon:$packageName")), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun aMissingAppWithoutStoredDataGetsAFriendlyNameAndALetterTile() {
+        val packageName = "com.example.notes"
+        createLogin("Notes app login", packageName)
+        open("Notes app login")
+        compose.onNodeWithTag("appName:$packageName", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        compose.waitUntil(15_000) { text("appName:$packageName") == "Example" }
+        assertTrue("the bare package is not the main text", text("appName:$packageName") != packageName)
+        assertTrue(
+            "no icon falls back to the letter tile",
+            compose.onAllNodes(hasTestTag("tileIcon") and hasAnyAncestor(hasTestTag("appIcon:$packageName")), useUnmergedTree = true)
+                .fetchSemanticsNodes().isEmpty(),
+        )
+        compose.onNode(hasText("E") and hasAnyAncestor(hasTestTag("appIcon:$packageName")), useUnmergedTree = true).assertExists()
+    }
+}

@@ -40,6 +40,7 @@ pub fn kind(kind: Kind) -> &'static str {
         Kind::Activity => "activity",
         Kind::Inbox => "inbox",
         Kind::InboxKey => "inbox key",
+        Kind::AppIcon => "app icon",
     }
 }
 

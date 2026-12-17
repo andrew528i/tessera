@@ -66,6 +66,7 @@ ApplicationWindow {
     property bool helpPinned: false
     property string pendingTotpImport: ""
     property string pendingImportPath: ""
+    property var importSources: []
     property var smsCode: null
     property alias generatorStyle: generatedView.style
     property alias generatorLength: generatedView.length
@@ -1314,6 +1315,8 @@ ApplicationWindow {
                 objectName: "importExport"
                 visible: window.view === "importExport" && !window.unlockVisible
                 busy: window.loading
+                sources: window.importSources
+                maxHeight: window.fixedHeight - 28
                 Layout.fillWidth: true
                 onCloseRequested: window.detailsAction()
                 onNotify: message => window.notify(message)

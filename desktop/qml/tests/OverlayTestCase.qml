@@ -114,6 +114,17 @@ TestCase {
             "letters": { "from": 8, "to": 64, "initial": 20 },
             "symbols": { "from": 8, "to": 64, "initial": 20 }
         }
+        root.importSources = [
+            { "id": "tessera", "origin": "file", "path": "" },
+            { "id": "keepassxc", "origin": "file", "path": "" },
+            { "id": "1password", "origin": "file", "path": "" },
+            { "id": "bitwarden", "origin": "file", "path": "" },
+            { "id": "chrome", "origin": "file", "path": "" },
+            { "id": "firefox", "origin": "file", "path": "" },
+            { "id": "apple", "origin": "file", "path": "" },
+            { "id": "firefox-device", "origin": "device", "path": "/home/person/.mozilla/firefox/abc.default-release" },
+            { "id": "chrome-device", "origin": "device", "path": "/home/person/.config/google-chrome/Default" }
+        ]
         record(root.valueSelected, "selectedValues", (path, field, action) => [path, field, action])
         record(root.copyValueRequested, "copiedValues", (value, message) => [value, message])
         record(root.copyValueRequested, "copyMetadata", (value, message, validUntil, sensitive) => [validUntil, sensitive])

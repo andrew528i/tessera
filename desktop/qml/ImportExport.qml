@@ -17,6 +17,8 @@ ColumnLayout {
     property string placement: "group"
     property var preview: ({})
     property var report: ({})
+    property var sources: []
+    property real maxHeight: 100000
     spacing: 8
 
     signal closeRequested()
@@ -66,17 +68,92 @@ ColumnLayout {
         return parts[parts.length - 1]
     }
 
+    function sourceTitle(id) {
+        switch (id) {
+        case "keepassxc": return qsTr("KeePassXC")
+        case "1password": case "onepassword": return qsTr("1Password")
+        case "bitwarden": return qsTr("Bitwarden")
+        case "chrome": return qsTr("Chrome")
+        case "firefox": return qsTr("Firefox")
+        case "apple": return qsTr("Apple Passwords")
+        case "firefox-device": return qsTr("Firefox on this computer")
+        case "chrome-device": return qsTr("Chrome on this computer")
+        default: return qsTr("Tessera backup")
+        }
+    }
+
+    function sourceObjectName(id) {
+        switch (id) {
+        case "keepassxc": return "importSourceKeepass"
+        case "1password": case "onepassword": return "importSourceOnepassword"
+        case "bitwarden": return "importSourceBitwarden"
+        case "chrome": return "importSourceChrome"
+        case "firefox": return "importSourceFirefox"
+        case "apple": return "importSourceApple"
+        case "firefox-device": return "importSourceFirefoxDevice"
+        case "chrome-device": return "importSourceChromeDevice"
+        default: return "importSourceTessera"
+        }
+    }
+
+    function pickLabel(kind) {
+        switch (kind) {
+        case "keepass": return qsTr("Pick a KeePassXC export or database")
+        case "1password": case "onepassword": return qsTr("Pick a 1Password export")
+        case "bitwarden": return qsTr("Pick a Bitwarden export")
+        case "chrome": case "chrome-device": return qsTr("Pick a Chrome export")
+        case "firefox": return qsTr("Pick a Firefox export")
+        case "firefox-device": return qsTr("Firefox on this computer")
+        case "apple": return qsTr("Pick an Apple Passwords export")
+        default: return qsTr("Pick a Tessera backup file")
+        }
+    }
+
+    function groupFor(id) {
+        switch (id) {
+        case "keepassxc": return "KeePassXC"
+        case "1password": case "onepassword": return "1Password"
+        case "bitwarden": return "Bitwarden"
+        case "chrome": case "chrome-device": return "Chrome"
+        case "firefox": case "firefox-device": return "Firefox"
+        case "apple": return "Apple Passwords"
+        default: return ""
+        }
+    }
+
+    function passwordlessSource() {
+        return source === "chrome" || source === "firefox" || source === "apple" || source === "chrome-device" || source === "firefox-device"
+    }
+
     function startImport(kind) {
-        source = kind
+        source = kind === "keepassxc" ? "keepass" : kind
         filePath = ""
         fileName = ""
         keyFilePath = ""
         password = ""
         preview = ({})
         report = ({})
-        placement = kind === "keepass" ? "group" : "folders"
-        groupName = kind === "keepass" ? "KeePassXC" : ""
+        placement = kind === "tessera" ? "folders" : "group"
+        groupName = groupFor(kind)
         stage = "pick"
+    }
+
+    function pickSource(item) {
+        if (item.id === "firefox-device") {
+            source = "firefox-device"
+            filePath = item.path
+            fileName = ""
+            keyFilePath = ""
+            password = ""
+            preview = ({})
+            report = ({})
+            placement = "group"
+            groupName = groupFor("firefox-device")
+            stage = "pick"
+            requestPreview()
+            return
+        }
+        startImport(item.id)
     }
 
     function pickFile(path) {
@@ -84,7 +161,11 @@ ColumnLayout {
         fileName = baseName(path)
         keyFilePath = ""
         password = ""
-        stage = "credentials"
+        if (passwordlessSource()) {
+            requestPreview()
+        } else {
+            stage = "credentials"
+        }
     }
 
     function pickKeyFile(path) {
@@ -218,19 +299,29 @@ ColumnLayout {
             color: palette.windowText
             font.pixelSize: 13
         }
-        OverlayButton {
-            objectName: "importSourceTessera"
+        ScrollView {
+            id: sourceScroll
             Layout.fillWidth: true
-            text: qsTr("Tessera backup")
-            enabled: !importExport.busy
-            onClicked: importExport.startImport("tessera")
-        }
-        OverlayButton {
-            objectName: "importSourceKeepass"
-            Layout.fillWidth: true
-            text: qsTr("KeePassXC")
-            enabled: !importExport.busy
-            onClicked: importExport.startImport("keepass")
+            Layout.preferredHeight: Math.min(sourceButtons.implicitHeight, Math.max(64, importExport.maxHeight - 104))
+            clip: true
+            contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ColumnLayout {
+                id: sourceButtons
+                width: sourceScroll.availableWidth
+                spacing: 8
+                Repeater {
+                    model: importExport.sources
+                    OverlayButton {
+                        objectName: importExport.sourceObjectName(modelData.id)
+                        Layout.fillWidth: true
+                        text: importExport.sourceTitle(modelData.id)
+                        enabled: !importExport.busy
+                        onClicked: importExport.pickSource(modelData)
+                    }
+                }
+            }
         }
         OverlayButton {
             objectName: "importSourceBack"
@@ -245,9 +336,17 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
         Label {
-            text: importExport.source === "keepass" ? qsTr("Pick a KeePassXC export or database") : qsTr("Pick a Tessera backup file")
+            text: importExport.pickLabel(importExport.source)
             color: palette.windowText
             font.pixelSize: 13
+        }
+        Label {
+            visible: importExport.source === "chrome-device"
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTr("Chrome keeps your passwords locked on this computer. Export them to a file in Chrome, then choose it here.")
+            color: palette.placeholderText
+            font.pixelSize: 11
         }
         OverlayButton {
             objectName: "chooseImportFile"
@@ -523,7 +622,7 @@ ColumnLayout {
 
     FileDialog {
         id: importFileDialog
-        title: importExport.source === "keepass" ? qsTr("KeePassXC file") : qsTr("Tessera backup")
+        title: importExport.source === "keepass" ? qsTr("KeePassXC file") : qsTr("Import file")
         fileMode: FileDialog.OpenFile
         onAccepted: importExport.pickFile(importExport.localPath(selectedFile))
     }

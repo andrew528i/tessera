@@ -41,6 +41,15 @@ QtObject {
     })
     property var calls: []
     property bool tray: true
+    property var sources: [
+        { "id": "tessera", "origin": "file", "path": "" },
+        { "id": "keepassxc", "origin": "file", "path": "" },
+        { "id": "1password", "origin": "file", "path": "" },
+        { "id": "bitwarden", "origin": "file", "path": "" },
+        { "id": "chrome", "origin": "file", "path": "" },
+        { "id": "firefox", "origin": "file", "path": "" },
+        { "id": "apple", "origin": "file", "path": "" }
+    ]
 
     function record(name, args) {
         fake.calls.push([name].concat(args || []))
@@ -58,6 +67,7 @@ QtObject {
     }
     function settingsJson() { return JSON.stringify(fake.prefs) }
     function statusJson() { return JSON.stringify(fake.info) }
+    function importSources() { return JSON.stringify(fake.sources) }
     function trayAvailable() { return fake.tray }
     function searchEntries(candidates, query) {
         return JSON.stringify(JSON.parse(candidates).map((entry, index) => index).filter(index => JSON.parse(candidates)[index].title.toLowerCase().indexOf(query.toLowerCase()) >= 0))
@@ -127,8 +137,8 @@ QtObject {
     function markBackgroundNotified() { record("markBackgroundNotified") }
     function exportPasskey(path, password, file) { record("exportPasskey", [path]) }
     function captureEditorTotp() { record("captureEditorTotp") }
-    function previewImport(path, password, keyFile) {}
-    function importFile(path, password, keyFile, placement, group) {}
+    function previewImport(path, password, keyFile) { record("previewImport", [path, password, keyFile]) }
+    function importFile(path, password, keyFile, placement, group) { record("importFile", [path, password, keyFile, placement, group]) }
     function exportFile(password, path) {}
     function undoPreview(id) {}
     function undoImport(id) {}

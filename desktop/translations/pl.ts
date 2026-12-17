@@ -1239,6 +1239,76 @@
         <source>Export</source>
         <translation>Eksportuj</translation>
     </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="0"/>
+        <source>Chrome</source>
+        <translation>Chrome</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="0"/>
+        <source>Firefox</source>
+        <translation>Firefox</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="0"/>
+        <source>1Password</source>
+        <translation>1Password</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="0"/>
+        <source>Bitwarden</source>
+        <translation>Bitwarden</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="0"/>
+        <source>Apple Passwords</source>
+        <translation>Apple Hasła</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="0"/>
+        <source>Firefox on this computer</source>
+        <translation>Firefox na tym komputerze</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="0"/>
+        <source>Chrome on this computer</source>
+        <translation>Chrome na tym komputerze</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="0"/>
+        <source>Pick a 1Password export</source>
+        <translation>Wybierz eksport 1Password</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="0"/>
+        <source>Pick a Bitwarden export</source>
+        <translation>Wybierz eksport Bitwarden</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="0"/>
+        <source>Pick a Chrome export</source>
+        <translation>Wybierz eksport Chrome</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="0"/>
+        <source>Pick a Firefox export</source>
+        <translation>Wybierz eksport Firefox</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="0"/>
+        <source>Pick an Apple Passwords export</source>
+        <translation>Wybierz eksport Apple Hasła</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="0"/>
+        <source>Chrome keeps your passwords locked on this computer. Export them to a file in Chrome, then choose it here.</source>
+        <translation>Chrome trzyma twoje hasła zablokowane na tym komputerze. Wyeksportuj je do pliku w Chrome, a potem wybierz go tutaj.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="0"/>
+        <source>Import file</source>
+        <translation>Importuj plik</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -3776,6 +3846,11 @@
         <location filename="daemon.cpp" line="48"/>
         <source>{}: {error}</source>
         <translation>{}: {error}</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="0"/>
+        <source>this Firefox profile has a primary password; export the logins from Firefox to a file</source>
+        <translation>Ten profil Firefox ma hasło główne. Zamiast tego wyeksportuj dane logowania z Firefoksa do pliku</translation>
     </message>
 </context>
 </TS>

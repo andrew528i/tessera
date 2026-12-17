@@ -255,6 +255,9 @@ pub mod qobject {
         #[cxx_name = "statusJson"]
         fn status_json(self: &Backend) -> QString;
         #[qinvokable]
+        #[cxx_name = "importSources"]
+        fn import_sources(self: &Backend) -> QString;
+        #[qinvokable]
         #[cxx_name = "loadPhrases"]
         fn load_phrases(self: Pin<&mut Backend>, phrases: &QString);
         #[qinvokable]
@@ -955,6 +958,29 @@ impl qobject::Backend {
             "now": (controller::epoch() * 1000.0) as u64,
         });
         QString::from(&value.to_string())
+    }
+
+    pub fn import_sources(&self) -> QString {
+        let mut sources = Vec::new();
+        for profile in tessera_core::import::local_profiles() {
+            if let Some(info) = tessera_core::import::source_info(profile.source) {
+                sources.push(serde_json::json!({
+                    "id": info.source.key(),
+                    "origin": "device",
+                    "path": profile.path,
+                }));
+            }
+        }
+        for info in tessera_core::import::known_sources() {
+            if matches!(info.origin, tessera_core::import::SourceOrigin::File) {
+                sources.push(serde_json::json!({
+                    "id": info.source.key(),
+                    "origin": "file",
+                    "path": "",
+                }));
+            }
+        }
+        QString::from(&Value::Array(sources).to_string())
     }
 
     pub fn load_phrases(mut self: Pin<&mut Self>, phrases: &QString) {

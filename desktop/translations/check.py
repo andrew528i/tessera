@@ -10,7 +10,7 @@ IGNORE_LITERALS = {'Tessera', 'PIN', 'CVV', 'SMS', 'MM/YY', 'X', '', ' '}
 IDENTICAL_ALLOWED = {
     '-----BEGIN OPENSSH PRIVATE KEY-----', '1 minute', '15 minutes', '2 minutes', 'Backup',
     'CVV', 'Computer', 'Ctrl+L', 'Details', 'General', 'Hotkeys', 'Journal',
-    'Journal (Ctrl+Shift+A)', 'KeePassXC', 'Login', 'MM/YY', 'Name', 'Note', 'Notes', 'PIN',
+    'Journal (Ctrl+Shift+A)', 'KeePassXC', 'Chrome', 'Firefox', '1Password', 'Bitwarden', 'Login', 'MM/YY', 'Name', 'Note', 'Notes', 'PIN',
     'Passkey', 'Passphrase', 'Password', 'SMS', 'Secret', '%1 s', 'Super+P', 'TOTP', 'Tessera', 'Visible',
     'Website', 'Websites', 'ssh-ed25519 AAAA…', 'tesserad: {error}', '{}: {error}',
 }

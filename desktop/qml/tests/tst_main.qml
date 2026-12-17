@@ -617,6 +617,30 @@ TestCase {
         compare(main.messageText, "Exported to /tmp/out.tessera")
     }
 
+    function test_import_sources_come_from_the_backend_and_found_profiles_are_offered() {
+        fake.sources = fake.sources.concat([
+            { "id": "firefox-device", "origin": "device", "path": "/home/person/.mozilla/firefox/abc.default-release" },
+            { "id": "chrome-device", "origin": "device", "path": "/home/person/.config/google-chrome/Default" }
+        ])
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        verify(view.visible)
+        compare(view.sources.length, 9)
+        verify(named("importSourceChrome") !== null)
+        verify(named("importSourceFirefox") !== null)
+        verify(named("importSourceApple") !== null)
+        press("importSourceFirefoxDevice")
+        compare(view.source, "firefox-device")
+        compare(fake.last("previewImport"), ["previewImport", "/home/person/.mozilla/firefox/abc.default-release", "", ""])
+        view.reset()
+        press("importSourceChromeDevice")
+        compare(view.source, "chrome-device")
+        compare(view.stage, "pick")
+    }
+
     function test_journal_lists_locked_saves_imports_and_exports() {
         main.selectSection("activity")
         settle()

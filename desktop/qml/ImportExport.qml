@@ -33,7 +33,7 @@ ColumnLayout {
         width: size
         height: size
         radius: Math.round(size * 0.28)
-        color: brand === "keepassxc" ? "#3C8D2F" : brand === "onepassword" ? "#0364D3" : brand === "bitwarden" ? "#175DDC" : palette.highlight
+        color: brand === "keepassxc" ? "#3C8D2F" : palette.highlight
         border.width: 0
         border.color: palette.mid
 
@@ -41,7 +41,7 @@ ColumnLayout {
             anchors.centerIn: parent
             width: Math.round(parent.width * 0.68)
             height: width
-            source: brand === "keepassxc" ? Qt.resolvedUrl("icons/keepassxc.svg") : brand === "onepassword" ? Qt.resolvedUrl("icons/1password.svg") : brand === "bitwarden" ? Qt.resolvedUrl("icons/bitwarden.svg") : ""
+            source: brand === "keepassxc" ? Qt.resolvedUrl("icons/keepassxc.svg") : ""
             visible: brand !== "tessera"
             fillMode: Image.PreserveAspectFit
             smooth: true

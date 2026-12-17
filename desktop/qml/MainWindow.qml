@@ -1856,61 +1856,99 @@ Window {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                ListView {
-                    id: devicesList
-                    objectName: "devicesList"
+                Rectangle {
                     visible: main.devices.length > 0
                     anchors.fill: parent
+                    radius: 8
+                    color: theme.base
+                    border.width: 1
+                    border.color: theme.mid
                     clip: true
-                    spacing: 4
-                    model: main.devices
-                    delegate: Rectangle {
-                        required property var modelData
-                        objectName: "deviceRow:" + modelData.name
-                        width: devicesList.width
-                        height: 62
-                        radius: 7
-                        color: theme.window
-                        border.width: 1
-                        border.color: theme.mid
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 8
-                            spacing: 8
+                    ListView {
+                        id: devicesList
+                        objectName: "devicesList"
+                        anchors.fill: parent
+                        clip: true
+                        spacing: 0
+                        model: main.devices
+                        delegate: Rectangle {
+                            required property var modelData
+                            required property int index
+                            objectName: "deviceRow:" + modelData.name
+                            width: devicesList.width
+                            height: 64
+                            color: "transparent"
 
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 2
-                                RowLayout {
-                                    spacing: 8
-                                    Label {
-                                        text: modelData.name
-                                        color: theme.windowText
-                                        font.pixelSize: 13
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                        Layout.maximumWidth: 240
-                                    }
-                                    Label { visible: modelData.this; text: qsTr("This computer"); color: theme.highlight; font.pixelSize: 11 }
-                                    Item { Layout.fillWidth: true }
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 8
+                                spacing: 10
+
+                                DeviceIcon {
+                                    kind: modelData.kind === "mobile" ? "mobile" : "computer"
+                                    title: modelData.name
+                                    size: 32
+                                    Layout.alignment: Qt.AlignVCenter
                                 }
-                                Label {
+                                ColumnLayout {
                                     Layout.fillWidth: true
-                                    elide: Text.ElideRight
-                                    visible: text.length > 0
-                                    text: modelData.this ? "" : (modelData.kind === "mobile" ? qsTr("Phone") : qsTr("Computer"))
-                                        + (modelData.addresses && modelData.addresses.length > 0
-                                            ? " · " + qsTr("online now")
-                                            : (modelData.seen ? " · " + qsTr("last seen %1").arg(main.timeAgo(modelData.seen)) : ""))
-                                    color: theme.placeholderText
-                                    font.pixelSize: 11
+                                    spacing: 2
+                                    RowLayout {
+                                        spacing: 8
+                                        Label {
+                                            text: modelData.name
+                                            color: theme.windowText
+                                            font.pixelSize: 13
+                                            font.weight: Font.DemiBold
+                                            elide: Text.ElideRight
+                                            Layout.maximumWidth: 240
+                                        }
+                                        Rectangle {
+                                            visible: modelData.this
+                                            Layout.alignment: Qt.AlignVCenter
+                                            width: thisDeviceLabel.implicitWidth + 12
+                                            height: 18
+                                            radius: 9
+                                            color: Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.16)
+                                            Label {
+                                                id: thisDeviceLabel
+                                                anchors.centerIn: parent
+                                                text: qsTr("This computer")
+                                                color: theme.highlight
+                                                font.pixelSize: 10
+                                                font.weight: Font.DemiBold
+                                            }
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                    }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                        visible: text.length > 0
+                                        text: modelData.this ? "" : (modelData.kind === "mobile" ? qsTr("Phone") : qsTr("Computer"))
+                                            + (modelData.addresses && modelData.addresses.length > 0
+                                                ? " · " + qsTr("online now")
+                                                : (modelData.seen ? " · " + qsTr("last seen %1").arg(main.timeAgo(modelData.seen)) : ""))
+                                        color: theme.placeholderText
+                                        font.pixelSize: 11
+                                    }
                                 }
+                                OverlayButton { objectName: "renameDevice:" + modelData.name; fontSize: 11; text: qsTr("Rename"); onClicked: main.startRenameDevice(modelData) }
+                                OverlayButton { id: removeDeviceAction; objectName: "removeDevice:" + modelData.name; visible: !modelData.this; fontSize: 11; variant: "danger"; text: qsTr("Remove"); onClicked: main.startRemoveDevice(modelData) }
+                                Item { visible: modelData.this; Layout.preferredWidth: removeDeviceAction.implicitWidth; Layout.preferredHeight: 1 }
                             }
-                            OverlayButton { objectName: "renameDevice:" + modelData.name; fontSize: 11; text: qsTr("Rename"); onClicked: main.startRenameDevice(modelData) }
-                            OverlayButton { id: removeDeviceAction; objectName: "removeDevice:" + modelData.name; visible: !modelData.this; fontSize: 11; variant: "danger"; text: qsTr("Remove"); onClicked: main.startRemoveDevice(modelData) }
-                            Item { visible: modelData.this; Layout.preferredWidth: removeDeviceAction.implicitWidth; Layout.preferredHeight: 1 }
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.leftMargin: 54
+                                anchors.rightMargin: 12
+                                height: 1
+                                color: theme.mid
+                                visible: index < main.devices.length - 1
+                            }
                         }
                     }
                 }
@@ -2146,26 +2184,29 @@ Window {
                 OverlayButton { objectName: "emptyTrashButton"; visible: main.trash.length > 0; variant: "danger"; text: qsTr("Empty trash"); onClicked: { main.emptyTrashOpen = true; emptyTrashDialog.open() } }
             }
             Label { visible: main.trash.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Items stay in the trash for 30 days"); color: theme.placeholderText; font.pixelSize: 11 }
-            Item {
+            Rectangle {
                 visible: main.trash.length > 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                radius: 8
+                color: theme.base
+                border.width: 1
+                border.color: theme.mid
+                clip: true
                 ListView {
                     id: trashList
                     objectName: "trashList"
                     anchors.fill: parent
                     clip: true
-                    spacing: 4
+                    spacing: 0
                     model: main.trash
                     delegate: Rectangle {
                         required property var modelData
+                        required property int index
                         objectName: "trashRow:" + modelData.title
                         width: trashList.width
-                        height: 54
-                        radius: 7
-                        color: theme.window
-                        border.width: 1
-                        border.color: theme.mid
+                        height: 56
+                        color: "transparent"
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 12
@@ -2179,6 +2220,16 @@ Window {
                             }
                             OverlayButton { objectName: "restoreTrash:" + modelData.title; fontSize: 11; text: qsTr("Restore"); onClicked: main.restoreTrash(modelData.path) }
                             OverlayButton { objectName: "purgeTrash:" + modelData.title; fontSize: 11; variant: "danger"; text: qsTr("Delete forever"); onClicked: { main.purgePath = modelData.path; purgeDialog.open() } }
+                        }
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            height: 1
+                            color: theme.mid
+                            visible: index < main.trash.length - 1
                         }
                     }
                 }
@@ -2250,48 +2301,101 @@ Window {
                     width: parent.width
                     spacing: 8
                     Label { visible: main.health.reused.length > 0; text: qsTr("Reused passwords"); color: theme.windowText; font.pixelSize: 13; font.weight: Font.DemiBold }
-                    Repeater {
-                        model: main.health.reused
-                        delegate: Rectangle {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 40
-                            radius: 7
-                            color: theme.base
-                            Row {
-                                anchors.left: parent.left
-                                anchors.leftMargin: 10
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 8
-                                Repeater {
-                                    model: modelData
-                                    delegate: OverlayButton {
-                                        required property var modelData
-                                        objectName: "healthReused:" + modelData.id
-                                        fontSize: 11
-                                        variant: "quiet"
-                                        text: modelData.title
-                                        onClicked: main.openEntryById(modelData.id)
+                    Rectangle {
+                        visible: main.health.reused.length > 0
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: reusedColumn.implicitHeight
+                        radius: 8
+                        color: theme.base
+                        border.width: 1
+                        border.color: theme.mid
+                        clip: true
+                        ColumnLayout {
+                            id: reusedColumn
+                            width: parent.width
+                            spacing: 0
+                            Repeater {
+                                model: main.health.reused
+                                delegate: ColumnLayout {
+                                    id: reusedRow
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Item {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 44
+                                        Row {
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: 12
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: 8
+                                            Repeater {
+                                                model: reusedRow.modelData
+                                                delegate: OverlayButton {
+                                                    required property var modelData
+                                                    objectName: "healthReused:" + modelData.id
+                                                    fontSize: 11
+                                                    variant: "quiet"
+                                                    text: modelData.title
+                                                    onClicked: main.openEntryById(modelData.id)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.leftMargin: 12
+                                        Layout.rightMargin: 12
+                                        Layout.preferredHeight: 1
+                                        color: theme.mid
+                                        visible: reusedRow.index < main.health.reused.length - 1
                                     }
                                 }
                             }
                         }
                     }
                     Label { visible: main.health.weak.length > 0; text: qsTr("Weak passwords"); color: theme.windowText; font.pixelSize: 13; font.weight: Font.DemiBold }
-                    Repeater {
-                        model: main.health.weak
-                        delegate: Rectangle {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 40
-                            radius: 7
-                            color: theme.base
-                            Row {
-                                anchors.left: parent.left
-                                anchors.leftMargin: 10
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 8
-                                OverlayButton { objectName: "healthEntry:" + modelData.id; fontSize: 11; variant: "quiet"; text: modelData.title; onClicked: main.openEntryById(modelData.id) }
+                    Rectangle {
+                        visible: main.health.weak.length > 0
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: weakColumn.implicitHeight
+                        radius: 8
+                        color: theme.base
+                        border.width: 1
+                        border.color: theme.mid
+                        clip: true
+                        ColumnLayout {
+                            id: weakColumn
+                            width: parent.width
+                            spacing: 0
+                            Repeater {
+                                model: main.health.weak
+                                delegate: ColumnLayout {
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Item {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 44
+                                        Row {
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: 12
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: 8
+                                            OverlayButton { objectName: "healthEntry:" + modelData.id; fontSize: 11; variant: "quiet"; text: modelData.title; onClicked: main.openEntryById(modelData.id) }
+                                        }
+                                    }
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.leftMargin: 12
+                                        Layout.rightMargin: 12
+                                        Layout.preferredHeight: 1
+                                        color: theme.mid
+                                        visible: index < main.health.weak.length - 1
+                                    }
+                                }
                             }
                         }
                     }
@@ -2419,7 +2523,7 @@ Window {
                     objectName: choiceRow.prefix.length > 0 ? choiceRow.prefix + ":" + optionValue : ""
                     implicitWidth: Math.max(56, contentItem.implicitWidth + 18)
                     fontSize: 11
-                    variant: choiceRow.currentValue === optionValue ? "primary" : "normal"
+                    variant: choiceRow.currentValue === optionValue ? "selected" : "normal"
                     text: optionText
                     onClicked: choiceRow.picked(optionValue)
                 }

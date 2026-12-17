@@ -3,7 +3,7 @@ use std::path::Path;
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 use qt_build_utils::{QResource, QResourceFile, QResources};
 
-const QML: [&str; 17] = [
+const QML: [&str; 18] = [
     "qml/Main.qml",
     "qml/Overlay.qml",
     "qml/BankCard.qml",
@@ -11,6 +11,7 @@ const QML: [&str; 17] = [
     "qml/EntryDetails.qml",
     "qml/EntryForm.qml",
     "qml/EntryIcon.qml",
+    "qml/DeviceIcon.qml",
     "qml/GeneratedPasswords.qml",
     "qml/GroupManager.qml",
     "qml/Mark.qml",
@@ -30,8 +31,9 @@ fn main() {
         "qml/Groups.js",
         "qml/qr-code.png",
         "qml/icons/keepassxc.svg",
-        "qml/icons/1password.svg",
-        "qml/icons/bitwarden.svg",
+        "qml/icons/plus.svg",
+        "qml/icons/lock.svg",
+        "qml/icons/more.svg",
     ]
         .into_iter()
         .map(|file| QResourceFile::new(root.join(file)).alias(file))

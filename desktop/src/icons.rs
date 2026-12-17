@@ -96,8 +96,30 @@ fn url(path: &Path, quality: u32) -> String {
 fn rounded(picture: &RgbaImage) -> RgbaImage {
     let side = picture.width() as f32;
     let radius = side * CORNER;
+    let corner = picture.get_pixel(0, 0);
+    let corner_red = corner[0] as f32 / 255.0;
+    let corner_green = corner[1] as f32 / 255.0;
+    let corner_blue = corner[2] as f32 / 255.0;
+    let corner_saturation = corner_red.max(corner_green).max(corner_blue) - corner_red.min(corner_green).min(corner_blue);
+    let corner_luminance = 0.299 * corner_red + 0.587 * corner_green + 0.114 * corner_blue;
+    let light = corner[3] >= 200 && corner_luminance >= 0.80 && corner_saturation < 0.20;
     let mut rounded = picture.clone();
     for (x, y, pixel) in rounded.enumerate_pixels_mut() {
+        if light && pixel[3] > 0 {
+            let red = pixel[0] as f32 / 255.0;
+            let green = pixel[1] as f32 / 255.0;
+            let blue = pixel[2] as f32 / 255.0;
+            let saturation = red.max(green).max(blue) - red.min(green).min(blue);
+            let luminance = 0.299 * red + 0.587 * green + 0.114 * blue;
+            if luminance > 0.80 && saturation < 0.20 {
+                pixel[3] = (pixel[3] as f32 * ((0.95 - luminance) / 0.13).clamp(0.0, 1.0)).round() as u8;
+            }
+            if saturation < 0.22 && luminance < 0.60 {
+                pixel[0] = 255;
+                pixel[1] = 255;
+                pixel[2] = 255;
+            }
+        }
         let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
         let dx = (radius - px).max(px - (side - radius)).max(0.0);
         let dy = (radius - py).max(py - (side - radius)).max(0.0);

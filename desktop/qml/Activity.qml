@@ -182,56 +182,81 @@ ColumnLayout {
         font.pixelSize: 12
     }
 
-    Repeater {
-        model: activity.items
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: entryColumn.implicitHeight + 16
-            radius: 8
-            color: palette.base
-            border.width: 1
-            border.color: palette.mid
+    Rectangle {
+        visible: activity.items.length > 0
+        Layout.fillWidth: true
+        implicitHeight: entriesColumn.implicitHeight
+        radius: 8
+        color: palette.base
+        border.width: 1
+        border.color: palette.mid
+        clip: true
 
-            ColumnLayout {
-                id: entryColumn
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 8
-                spacing: 3
-                RowLayout {
+        ColumnLayout {
+            id: entriesColumn
+            width: parent.width
+            spacing: 0
+
+            Repeater {
+                model: activity.items
+                delegate: ColumnLayout {
+                    id: activityRow
+                    required property var modelData
+                    required property int index
                     Layout.fillWidth: true
-                    Label {
-                        text: activity.whenText(modelData.time)
-                        color: palette.windowText
-                        font.pixelSize: 12
-                        font.weight: Font.DemiBold
+                    spacing: 0
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 12
+                        Layout.rightMargin: 12
+                        Layout.topMargin: 10
+                        Layout.bottomMargin: 8
+                        spacing: 3
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label {
+                                text: activity.whenText(activityRow.modelData.time)
+                                color: palette.windowText
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                            }
+                            Item { Layout.fillWidth: true }
+                            Label {
+                                text: activityRow.modelData.undone !== null && activityRow.modelData.undone !== undefined ? qsTr("Undone") : ""
+                                color: palette.placeholderText
+                                font.pixelSize: 11
+                            }
+                        }
+                        Label {
+                            text: activity.actionText(activityRow.modelData) + " · " + (activityRow.modelData.device || qsTr("unknown device"))
+                            color: palette.windowText
+                            font.pixelSize: 12
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: activity.outcomeText(activityRow.modelData)
+                            color: palette.placeholderText
+                            font.pixelSize: 11
+                        }
+                        OverlayButton {
+                            objectName: "undoActivity:" + activityRow.modelData.id
+                            visible: (activityRow.modelData.action === "import" || activityRow.modelData.action === "inbox") && (activityRow.modelData.undone === null || activityRow.modelData.undone === undefined)
+                            text: qsTr("Undo")
+                            enabled: !activity.busy
+                            onClicked: activity.requestUndo(activityRow.modelData.id)
+                        }
                     }
-                    Item { Layout.fillWidth: true }
-                    Label {
-                        text: modelData.undone !== null && modelData.undone !== undefined ? qsTr("Undone") : ""
-                        color: palette.placeholderText
-                        font.pixelSize: 11
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 12
+                        Layout.rightMargin: 12
+                        Layout.preferredHeight: 1
+                        color: palette.mid
+                        visible: activityRow.index < activity.items.length - 1
                     }
-                }
-                Label {
-                    text: activity.actionText(modelData) + " · " + (modelData.device || qsTr("unknown device"))
-                    color: palette.windowText
-                    font.pixelSize: 12
-                }
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: activity.outcomeText(modelData)
-                    color: palette.placeholderText
-                    font.pixelSize: 11
-                }
-                OverlayButton {
-                    objectName: "undoActivity:" + modelData.id
-                    visible: (modelData.action === "import" || modelData.action === "inbox") && (modelData.undone === null || modelData.undone === undefined)
-                    text: qsTr("Undo")
-                    enabled: !activity.busy
-                    onClicked: activity.requestUndo(modelData.id)
                 }
             }
         }

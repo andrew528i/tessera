@@ -178,15 +178,23 @@ ColumnLayout {
         font.pixelSize: 10
     }
 
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(320, groupModel.count * 52 + (manager.editingPath || manager.deletePath ? 40 : 0))
+        radius: 8
+        color: palette.base
+        border.width: 1
+        border.color: palette.mid
+        clip: true
+
     ListView {
         id: groupList
         objectName: "groupManagerList"
-        Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(320, groupModel.count * 56 - 6 + (manager.editingPath || manager.deletePath ? 40 : 0))
+        anchors.fill: parent
         model: ListModel { id: groupModel }
         currentIndex: manager.currentIndex
         clip: true
-        spacing: 6
+        spacing: 0
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
 
@@ -205,11 +213,8 @@ ColumnLayout {
                 }
             }
             width: groupList.width
-            height: editing || deleting ? 90 : 50
-            radius: 8
-            color: palette.base
-            border.width: 1
-            border.color: manager.currentIndex === index ? palette.highlight : palette.mid
+            height: editing || deleting ? 90 : 52
+            color: manager.currentIndex === index ? Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.14) : "transparent"
 
             ColumnLayout {
                 anchors.fill: parent
@@ -319,7 +324,19 @@ ColumnLayout {
                 height: 50
                 onClicked: manager.currentIndex = index
             }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
+                height: 1
+                color: palette.mid
+                visible: index < groupModel.count - 1
+            }
         }
+    }
     }
 
     Label {

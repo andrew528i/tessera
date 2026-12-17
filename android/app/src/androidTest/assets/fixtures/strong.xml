@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<KeePassFile>
+  <Meta><DatabaseName>Strong</DatabaseName></Meta>
+  <Root><Group><UUID>F69os494TDK6douojK65vQ==</UUID><Name>Passwords</Name>
+    <Entry>
+      <UUID>AAECAwQFBgcICQoLDA0ODw==</UUID>
+      <String><Key>Title</Key><Value>Strong login</Value></String>
+      <String><Key>UserName</Key><Value>strong@example.com</Value></String>
+      <String><Key>Password</Key><Protected>True</Protected><Value>G7!vQ2#mZ9@kL4$pX8-rT1d</Value></String>
+    </Entry>
+  </Group></Root>
+</KeePassFile>

@@ -158,22 +158,57 @@ TestCase {
         press("importSourceKeepass")
         view.pickFile(fixture("keepassxc.xml"))
         wait(40)
-        verify(Math.abs(named("chooseImportKeyFile").width - view.width) <= 1, "chooseImportKeyFile has the column width")
-        verify(Math.abs(named("importPreviewButton").width - view.width) <= 1, "importPreviewButton has the column width")
+        verify(named("importFileName").visible)
+        verify(named("importFileNameIcon").source.toString().indexOf("keepassxc.png") >= 0, "the header shows the source logo")
+        verify(!named("chooseImportKeyFile").visible, "the key file stays off the main path")
+        verify(!named("importKeyFileName").visible, "no key file status line")
+        verify(!named("importIssueTitle").visible && !named("importError").visible)
+        compare(named("importPasswordLabel").mapToItem(main.contentItem, 0, 0).x, named("importPassword").parent.mapToItem(main.contentItem, 0, 0).x)
+        verify(named("importPreviewButton").width < view.width - 20, "the primary action is sized to its content")
+        verify(named("importPreviewButton").height === 32)
+        compare(named("importPreviewButton").text, "Continue")
         compare(named("importPreviewButton").variant, "primary")
         view.setPreview({ "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] })
         wait(40)
-        verify(Math.abs(named("importNextButton").width - view.width) <= 1, "importNextButton has the column width")
+        verify(named("importNextButton").width < view.width - 20, "the primary action is sized to its content")
         compare(named("importNextButton").variant, "primary")
         press("importNextButton")
-        main.setImportReport({ "activity": "a", "added": 1, "duplicates": 0, "renamed": 0, "skipped": [] })
+        main.setImportReport({ "activity": "a", "added": 19, "groups": 4, "weak": 0, "reused": 0, "replaced": 0, "copied": 0, "updated": 0, "duplicates": 0, "renamed": 0, "skipped": [] })
         wait(40)
-        verify(Math.abs(named("importDoneButton").width - view.width) <= 1, "importDoneButton has the column width")
+        compare(named("importSummaryText").text, "19 entries imported · 4 groups")
+        compare(named("importDoneButton").text, "Done")
+        verify(named("importDoneButton").width < view.width - 20, "Done is not a giant full-width bar")
         compare(named("importDoneButton").variant, "primary")
+        verify(!named("openHealth").visible)
         press("importDoneButton")
         settle()
         verify(named("sidebar").visible)
         compare(main.section, "passwords")
+    }
+
+    function test_done_screen_shows_health_link_only_with_findings() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.welcomeMode = "choices"
+        main.welcomeImport = true
+        main.section = "importExport"
+        named("mainImportExport").startOnboarding()
+        settle()
+        const view = named("mainImportExport")
+        main.setImportReport({ "activity": "a", "added": 3, "groups": 1, "weak": 3, "reused": 0, "replaced": 0, "copied": 0, "updated": 0, "skipped": [] })
+        settle()
+        verify(named("openHealth").visible)
+        compare(named("openHealth").text, "3 weak passwords · Review")
+        press("openHealth")
+        settle()
+        compare(main.section, "health")
+        verify(fake.last("loadHealth") !== null)
+        main.section = "importExport"
+        view.startOnboarding()
+        main.setImportReport({ "activity": "b", "added": 2, "groups": 1, "weak": 0, "reused": 2, "replaced": 0, "copied": 0, "updated": 0, "skipped": [] })
+        settle()
+        verify(named("openHealth").visible)
+        compare(named("openHealth").text, "2 reused passwords · Review")
     }
 
     function fixture(name) {
@@ -184,11 +219,11 @@ TestCase {
         const cases = [
             { "button": "importSourceTessera", "source": "tessera", "file": fixture("backup.tessera"), "password": "correct horse", "placement": "folders", "group": "KeePassXC",
                 "preview": { "format": "tessera-backup", "source": "tessera", "needsPassword": true, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },
-            { "button": "importSourceKeepass", "source": "keepass", "file": fixture("keepassxc.xml"), "password": "", "placement": "group", "group": "KeePassXC",
+            { "button": "importSourceKeepass", "source": "keepass", "file": fixture("keepassxc.xml"), "password": "", "placement": "folders", "group": "KeePassXC",
                 "preview": { "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },
-            { "button": "importSourceOnepassword", "source": "onepassword", "file": fixture("onepassword.1pux"), "password": "", "placement": "group", "group": "1Password",
+            { "button": "importSourceOnepassword", "source": "onepassword", "file": fixture("onepassword.1pux"), "password": "", "placement": "folders", "group": "1Password",
                 "preview": { "format": "1password 1pux", "source": "1password", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },
-            { "button": "importSourceBitwarden", "source": "bitwarden", "file": fixture("bitwarden.json"), "password": "", "placement": "group", "group": "Bitwarden",
+            { "button": "importSourceBitwarden", "source": "bitwarden", "file": fixture("bitwarden.json"), "password": "", "placement": "folders", "group": "Bitwarden",
                 "preview": { "format": "bitwarden json", "source": "bitwarden", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } }
         ]
         for (const item of cases) {
@@ -218,6 +253,7 @@ TestCase {
             compare(view.stage, "pick")
             view.pickFile(item.file)
             compare(view.stage, "credentials")
+            compare(view.placement, "folders")
             view.password = item.password
             press("importPreviewButton")
             compare(fake.last("previewImport"), ["previewImport", item.file, item.password, ""])
@@ -226,10 +262,10 @@ TestCase {
             compare(view.stage, "preview")
             press("importNextButton")
             compare(fake.last("importFile"), ["importFile", item.file, item.password, "", item.placement, item.group])
-            main.setImportReport({ "activity": "a", "added": 1, "duplicates": 0, "renamed": 0, "skipped": [] })
+            main.setImportReport({ "activity": "a", "added": 1, "groups": 2, "weak": 0, "reused": 0, "replaced": 0, "copied": 0, "updated": 0, "skipped": [] })
             settle()
             compare(view.stage, "summary")
-            verify(named("importSummaryText").text.length > 0)
+            compare(named("importSummaryText").text, "1 entry imported · 2 groups")
             press("importDoneButton")
             settle()
             compare(view.stage, "home")

@@ -286,7 +286,6 @@
     <string name="import_wrong_source_onepassword">Выберите экспорт 1Password (.1pux, .csv или .1pif)</string>
     <string name="import_password_label">Пароль от файла</string>
     <string name="import_key_file">Выбрать файл ключа</string>
-    <string name="import_key_file_none">Без файла ключа</string>
     <string name="import_key_file_chosen">Файл ключа: %1$s</string>
     <string name="import_continue">Продолжить</string>
     <string name="import_loading">Чтение файла...</string>
@@ -311,11 +310,10 @@
     <string name="import_place_none">Без группы</string>
     <string name="import_confirm">Импортировать</string>
     <string name="import_importing">Импорт...</string>
-    <string name="import_summary_title">Импортировано</string>
+    <string name="import_summary_title">Итог</string>
     <string name="import_renamed">%1$d переименовано</string>
     <string name="import_skipped">%1$d пропущено</string>
     <string name="import_nothing">В файле нет ничего нового</string>
-    <string name="import_open_group">Открыть группу</string>
     <string name="import_open_health">Открыть проверку паролей</string>
     <string name="import_done">Готово</string>
     <string name="import_delete_title">Этот файл не зашифрован</string>
@@ -427,4 +425,40 @@
     <string name="activity_undo_inbox_trashed">Логин переместится в корзину. Его можно восстановить в течение 30 дней</string>
     <string name="activity_undo_inbox_restored">Логин вернётся к предыдущей версии</string>
     <string name="activity_undo_inbox_none">Ничего не изменится: у логина уже есть этот пароль</string>
+    <string name="import_error_unsupported_title">Этот файл не поддерживается</string>
+    <string name="import_error_unsupported_line">Выберите файл .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif или .json</string>
+    <string name="import_error_restricted_title">Этот файл открывается только в Bitwarden</string>
+    <string name="import_error_restricted_line">Экспортируйте его снова и выберите JSON «Защищённый паролем»</string>
+    <string name="import_error_restricted_step1">Откройте Bitwarden → Инструменты → Экспорт хранилища</string>
+    <string name="import_error_restricted_step2">Выберите формат файла JSON и «Защищённый паролем»</string>
+    <string name="import_error_restricted_step3">Введите пароль файла и экспортируйте</string>
+    <string name="import_how">Как?</string>
+    <string name="import_error_damaged_title">Этот файл повреждён</string>
+    <string name="import_error_damaged_line">Не удалось его прочитать. Экспортируйте его снова из приложения, в котором он создан.</string>
+    <string name="import_error_empty_title">Нечего импортировать</string>
+    <string name="import_error_empty_line">В этом файле нет записей. Экспортируйте его снова из приложения, в котором он создан.</string>
+    <string name="import_error_choose_another">Выберите другой файл</string>
+    <string name="import_error_generic_title">Не удалось открыть этот файл</string>
+    <string name="import_wrong_password_title">Неверный пароль</string>
+    <string name="import_wrong_password_line">Введите пароль, которым был создан этот файл.</string>
+    <string name="import_wrong_password_or_key">Неверный пароль или этому файлу нужен файл ключа</string>
+    <string name="import_review">Проверить</string>
+    <plurals name="import_result_entries">
+        <item quantity="one">Импортирована %1$d запись</item>
+        <item quantity="few">Импортировано %1$d записи</item>
+        <item quantity="many">Импортировано %1$d записей</item>
+        <item quantity="other">Импортировано %1$d записи</item>
+    </plurals>
+    <plurals name="import_health_weak">
+        <item quantity="one">%1$d слабый пароль</item>
+        <item quantity="few">%1$d слабых пароля</item>
+        <item quantity="many">%1$d слабых паролей</item>
+        <item quantity="other">%1$d слабого пароля</item>
+    </plurals>
+    <plurals name="import_health_reused">
+        <item quantity="one">%1$d повторяющийся пароль</item>
+        <item quantity="few">%1$d повторяющихся пароля</item>
+        <item quantity="many">%1$d повторяющихся паролей</item>
+        <item quantity="other">%1$d повторяющегося пароля</item>
+    </plurals>
 </resources>

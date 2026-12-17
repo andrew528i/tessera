@@ -274,7 +274,6 @@
     <string name="import_wrong_source_onepassword">Escolha uma exportação do 1Password (.1pux, .csv ou .1pif)</string>
     <string name="import_password_label">Senha do arquivo</string>
     <string name="import_key_file">Escolher arquivo de chave</string>
-    <string name="import_key_file_none">Nenhum arquivo de chave</string>
     <string name="import_key_file_chosen">Arquivo de chave: %1$s</string>
     <string name="import_continue">Continuar</string>
     <string name="import_loading">Lendo o arquivo...</string>
@@ -303,7 +302,6 @@
     <string name="import_renamed">%1$d renomeados</string>
     <string name="import_skipped">%1$d ignorados</string>
     <string name="import_nothing">O arquivo não contém nada novo</string>
-    <string name="import_open_group">Abrir grupo</string>
     <string name="import_open_health">Abrir verificação de senhas</string>
     <string name="import_done">Concluído</string>
     <string name="import_delete_title">Este arquivo não está criptografado</string>
@@ -407,4 +405,34 @@
     <string name="activity_undo_inbox_trashed">O login irá para a lixeira. Pode ser restaurado por 30 dias</string>
     <string name="activity_undo_inbox_restored">O login voltará à versão anterior</string>
     <string name="activity_undo_inbox_none">Nada mudará: o login já tem esta senha</string>
+    <string name="import_error_unsupported_title">Este arquivo não é compatível</string>
+    <string name="import_error_unsupported_line">Escolha um arquivo .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif ou .json</string>
+    <string name="import_error_restricted_title">Este arquivo só abre no Bitwarden</string>
+    <string name="import_error_restricted_line">Exporte de novo e escolha JSON “Protegido por senha”</string>
+    <string name="import_error_restricted_step1">Abra o Bitwarden → Ferramentas → Exportar cofre</string>
+    <string name="import_error_restricted_step2">Escolha Formato do arquivo: JSON e “Protegido por senha”</string>
+    <string name="import_error_restricted_step3">Digite uma senha de arquivo e exporte</string>
+    <string name="import_how">Como?</string>
+    <string name="import_error_damaged_title">Este arquivo está danificado</string>
+    <string name="import_error_damaged_line">Não foi possível lê-lo. Exporte de novo pelo aplicativo que o criou.</string>
+    <string name="import_error_empty_title">Nada para importar</string>
+    <string name="import_error_empty_line">Este arquivo não tem itens. Exporte de novo pelo aplicativo que o criou.</string>
+    <string name="import_error_choose_another">Escolher outro arquivo</string>
+    <string name="import_error_generic_title">Não foi possível abrir este arquivo</string>
+    <string name="import_wrong_password_title">Senha incorreta</string>
+    <string name="import_wrong_password_line">Digite a senha com que este arquivo foi criado.</string>
+    <string name="import_wrong_password_or_key">Senha incorreta, ou este arquivo também precisa de um arquivo de chave</string>
+    <string name="import_review">Revisar</string>
+    <plurals name="import_result_entries">
+        <item quantity="one">%1$d item importado</item>
+        <item quantity="other">%1$d itens importados</item>
+    </plurals>
+    <plurals name="import_health_weak">
+        <item quantity="one">%1$d senha fraca</item>
+        <item quantity="other">%1$d senhas fracas</item>
+    </plurals>
+    <plurals name="import_health_reused">
+        <item quantity="one">%1$d senha repetida</item>
+        <item quantity="other">%1$d senhas repetidas</item>
+    </plurals>
 </resources>

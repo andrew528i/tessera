@@ -46,6 +46,7 @@ class TesseraApplication : Application() {
         private set
     val filters = ListFilters()
     var expectingReturn = false
+    var pendingRoute: String? = null
     private var leftAt = 0L
     internal var clock: () -> Long = SystemClock::elapsedRealtime
 

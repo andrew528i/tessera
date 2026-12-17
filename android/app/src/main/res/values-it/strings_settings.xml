@@ -274,7 +274,6 @@
     <string name="import_wrong_source_onepassword">Scegli un export 1Password (.1pux, .csv o .1pif)</string>
     <string name="import_password_label">Password del file</string>
     <string name="import_key_file">Scegli file di chiave</string>
-    <string name="import_key_file_none">Nessun file di chiave</string>
     <string name="import_key_file_chosen">File di chiave: %1$s</string>
     <string name="import_continue">Continua</string>
     <string name="import_loading">Lettura del file...</string>
@@ -303,7 +302,6 @@
     <string name="import_renamed">%1$d rinominati</string>
     <string name="import_skipped">%1$d saltati</string>
     <string name="import_nothing">Il file non contiene nulla di nuovo</string>
-    <string name="import_open_group">Apri gruppo</string>
     <string name="import_open_health">Apri il controllo password</string>
     <string name="import_done">Fatto</string>
     <string name="import_delete_title">Questo file non è crittografato</string>
@@ -407,4 +405,34 @@
     <string name="activity_undo_inbox_trashed">Il login andrà nel cestino. Può essere ripristinato per 30 giorni</string>
     <string name="activity_undo_inbox_restored">Il login tornerà alla versione precedente</string>
     <string name="activity_undo_inbox_none">Non cambierà nulla: il login ha già questa password</string>
+    <string name="import_error_unsupported_title">Questo file non è supportato</string>
+    <string name="import_error_unsupported_line">Scegli un file .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif o .json</string>
+    <string name="import_error_restricted_title">Questo file si apre solo in Bitwarden</string>
+    <string name="import_error_restricted_line">Esportalo di nuovo e scegli JSON «Protetto da password»</string>
+    <string name="import_error_restricted_step1">Apri Bitwarden → Strumenti → Esporta cassaforte</string>
+    <string name="import_error_restricted_step2">Scegli Formato file: JSON e «Protetto da password»</string>
+    <string name="import_error_restricted_step3">Inserisci una password del file ed esporta</string>
+    <string name="import_how">Come?</string>
+    <string name="import_error_damaged_title">Questo file è danneggiato</string>
+    <string name="import_error_damaged_line">Non è stato possibile leggerlo. Esportalo di nuovo dall’app che lo ha creato.</string>
+    <string name="import_error_empty_title">Niente da importare</string>
+    <string name="import_error_empty_line">Questo file non contiene elementi. Esportalo di nuovo dall’app che lo ha creato.</string>
+    <string name="import_error_choose_another">Scegli un altro file</string>
+    <string name="import_error_generic_title">Impossibile aprire questo file</string>
+    <string name="import_wrong_password_title">Password errata</string>
+    <string name="import_wrong_password_line">Inserisci la password con cui è stato creato questo file.</string>
+    <string name="import_wrong_password_or_key">Password errata o questo file richiede anche un file di chiave</string>
+    <string name="import_review">Controlla</string>
+    <plurals name="import_result_entries">
+        <item quantity="one">%1$d elemento importato</item>
+        <item quantity="other">%1$d elementi importati</item>
+    </plurals>
+    <plurals name="import_health_weak">
+        <item quantity="one">%1$d password debole</item>
+        <item quantity="other">%1$d password deboli</item>
+    </plurals>
+    <plurals name="import_health_reused">
+        <item quantity="one">%1$d password riutilizzata</item>
+        <item quantity="other">%1$d password riutilizzate</item>
+    </plurals>
 </resources>

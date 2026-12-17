@@ -60,6 +60,7 @@ pub enum Update {
     UnlockVisible(bool),
     ImportPreview(ImportPreviewView),
     ImportDone(FileImportReport),
+    ImportFailed { message: String, kind: String },
     ImportOnboarding,
     Activity(Vec<ActivityView>),
     UndoPreview(UndoPreviewView),
@@ -558,7 +559,7 @@ impl Controller {
         if failure.locked() {
             self.unlock_required();
         } else {
-            self.ui(Update::Error(failure.message().to_owned()));
+            self.ui(Update::ImportFailed { message: failure.message().to_owned(), kind: failure.import_kind().to_owned() });
         }
     }
 
@@ -2060,6 +2061,7 @@ mod tests {
                     Update::UnlockVisible(visible) => format!("unlock visible {visible}"),
                     Update::ImportPreview(preview) => format!("import preview {}", preview.total),
                     Update::ImportDone(report) => format!("import done {}", report.added),
+                    Update::ImportFailed { message, kind } => format!("import failed {kind} {message}"),
                     Update::ImportOnboarding => "import onboarding".to_owned(),
                     Update::Activity(items) => format!("activity {}", items.len()),
                     Update::UndoPreview(preview) => format!("undo preview {}", preview.entries),

@@ -2,9 +2,11 @@ package dev.panzer.tessera
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import dev.panzer.tessera.ui.screens.importResultSummary
+import dev.panzer.tessera.ui.screens.importHealthLink
+import dev.panzer.tessera.ui.screens.importResultLine
 import dev.panzer.tessera.ui.screens.importSummary
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import uniffi.tessera.FileImportResult
@@ -23,12 +25,14 @@ class ImportSummaryTest {
     }
 
     @Test
-    fun theImportSummaryNamesEveryOutcome() {
-        val result = FileImportResult("id", 3u, 1u, 2u, 1u, 4u, 5u, 6u, 5u, 2u, emptyList())
-        assertEquals(
-            "3 entries added, replaced 1, copied 2, updated 1, 4 skipped by you, 5 duplicates skipped, 6 left in the recycle bin",
-            importResultSummary(context, result),
-        )
-        assertEquals("The file holds nothing new", importResultSummary(context, FileImportResult("id", 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, emptyList())))
+    fun theDoneScreenShowsOneShortLineAndOnlyRelevantHealthFindings() {
+        val result = FileImportResult("id", 19u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 4u, 0u, 0u, emptyList())
+        assertEquals("19 entries imported · 4 groups", importResultLine(context, result))
+        assertNull(importHealthLink(context, result))
+        val findings = FileImportResult("id", 3u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u, 3u, 1u, emptyList())
+        assertEquals("3 entries imported · 1 group", importResultLine(context, findings))
+        assertEquals("3 weak passwords, 1 reused password · Review", importHealthLink(context, findings))
+        val empty = FileImportResult("id", 0u, 0u, 0u, 0u, 0u, 0u, 2u, 0u, 0u, 0u, 0u, 0u, emptyList())
+        assertEquals("The file holds nothing new", importResultLine(context, empty))
     }
 }

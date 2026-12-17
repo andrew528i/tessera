@@ -25,10 +25,18 @@ const QML: [&str; 17] = [
 
 fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut resources_files: Vec<QResourceFile> = ["qml/Search.js", "qml/Groups.js", "qml/qr-code.png"]
-        .into_iter()
-        .map(|file| QResourceFile::new(root.join(file)).alias(file))
-        .collect();
+    let mut resources_files: Vec<QResourceFile> = [
+        "qml/Search.js",
+        "qml/Groups.js",
+        "qml/qr-code.png",
+        "qml/icons/tessera.png",
+        "qml/icons/keepassxc.png",
+        "qml/icons/onepassword.png",
+        "qml/icons/bitwarden.png",
+    ]
+    .into_iter()
+    .map(|file| QResourceFile::new(root.join(file)).alias(file))
+    .collect();
     for language in ["de", "en", "es", "fr", "it", "ja", "pl", "pt_BR", "ru"] {
         let name = format!("translations/{language}.qm");
         println!("cargo::rerun-if-changed={name}");

@@ -274,7 +274,6 @@
     <string name="import_wrong_source_onepassword">Elige una exportación de 1Password (.1pux, .csv o .1pif)</string>
     <string name="import_password_label">Contraseña del archivo</string>
     <string name="import_key_file">Elegir archivo de clave</string>
-    <string name="import_key_file_none">Sin archivo de clave</string>
     <string name="import_key_file_chosen">Archivo de clave: %1$s</string>
     <string name="import_continue">Continuar</string>
     <string name="import_loading">Leyendo el archivo...</string>
@@ -303,7 +302,6 @@
     <string name="import_renamed">%1$d renombrados</string>
     <string name="import_skipped">%1$d omitidos</string>
     <string name="import_nothing">El archivo no contiene nada nuevo</string>
-    <string name="import_open_group">Abrir grupo</string>
     <string name="import_open_health">Abrir comprobación de contraseñas</string>
     <string name="import_done">Listo</string>
     <string name="import_delete_title">Este archivo no está cifrado</string>
@@ -407,4 +405,34 @@
     <string name="activity_undo_inbox_trashed">El inicio de sesión irá a la papelera. Se puede restaurar durante 30 días</string>
     <string name="activity_undo_inbox_restored">El inicio de sesión volverá a su versión anterior</string>
     <string name="activity_undo_inbox_none">No cambiará nada: el inicio de sesión ya tiene esta contraseña</string>
+    <string name="import_error_unsupported_title">Este archivo no es compatible</string>
+    <string name="import_error_unsupported_line">Elige un archivo .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif o .json</string>
+    <string name="import_error_restricted_title">Este archivo solo se abre en Bitwarden</string>
+    <string name="import_error_restricted_line">Vuelve a exportarlo y elige JSON «Protegido con contraseña»</string>
+    <string name="import_error_restricted_step1">Abre Bitwarden → Herramientas → Exportar bóveda</string>
+    <string name="import_error_restricted_step2">Elige Formato de archivo: JSON y «Protegido con contraseña»</string>
+    <string name="import_error_restricted_step3">Introduce una contraseña de archivo y exporta</string>
+    <string name="import_how">¿Cómo?</string>
+    <string name="import_error_damaged_title">Este archivo está dañado</string>
+    <string name="import_error_damaged_line">No se pudo leer. Vuelve a exportarlo desde la aplicación que lo creó.</string>
+    <string name="import_error_empty_title">Nada que importar</string>
+    <string name="import_error_empty_line">Este archivo no tiene entradas. Vuelve a exportarlo desde la aplicación que lo creó.</string>
+    <string name="import_error_choose_another">Elegir otro archivo</string>
+    <string name="import_error_generic_title">No se pudo abrir este archivo</string>
+    <string name="import_wrong_password_title">Contraseña incorrecta</string>
+    <string name="import_wrong_password_line">Introduce la contraseña con la que se creó este archivo.</string>
+    <string name="import_wrong_password_or_key">Contraseña incorrecta, o este archivo también necesita un archivo de clave</string>
+    <string name="import_review">Revisar</string>
+    <plurals name="import_result_entries">
+        <item quantity="one">%1$d entrada importada</item>
+        <item quantity="other">%1$d entradas importadas</item>
+    </plurals>
+    <plurals name="import_health_weak">
+        <item quantity="one">%1$d contraseña débil</item>
+        <item quantity="other">%1$d contraseñas débiles</item>
+    </plurals>
+    <plurals name="import_health_reused">
+        <item quantity="one">%1$d contraseña repetida</item>
+        <item quantity="other">%1$d contraseñas repetidas</item>
+    </plurals>
 </resources>

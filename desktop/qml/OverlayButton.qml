@@ -5,14 +5,16 @@ Button {
     id: control
     property string variant: "normal"
     property int fontSize: 11
+    property bool flush: false
+    property int iconSize: 16
     readonly property color dangerColor: palette.danger
     readonly property bool primary: variant === "primary"
     readonly property bool danger: variant === "danger"
     readonly property bool quiet: variant === "quiet"
 
-    implicitWidth: Math.max(64, contentItem.implicitWidth + 20)
+    implicitWidth: flush ? contentItem.implicitWidth : Math.max(64, contentItem.implicitWidth + 20)
     implicitHeight: 32
-    padding: 8
+    padding: flush ? 0 : 8
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
     Accessible.role: Accessible.Button
@@ -34,10 +36,10 @@ Button {
                 objectName: "buttonIcon"
                 visible: control.icon.source.toString().length > 0
                 source: control.icon.source
-                width: visible ? 16 : 0
-                height: visible ? 16 : 0
-                sourceSize.width: 16
-                sourceSize.height: 16
+                width: visible ? control.iconSize : 0
+                height: visible ? control.iconSize : 0
+                sourceSize.width: control.iconSize
+                sourceSize.height: control.iconSize
                 fillMode: Image.PreserveAspectFit
                 smooth: true
             }

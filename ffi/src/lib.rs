@@ -598,6 +598,9 @@ pub struct FileImportResult {
     pub skipped_recycle: u32,
     pub duplicates: u32,
     pub renamed: u32,
+    pub groups: u32,
+    pub weak: u32,
+    pub reused: u32,
     pub skipped: Vec<SkippedInfo>,
 }
 
@@ -965,6 +968,9 @@ impl Tessera {
                 skipped_recycle: report.skipped_recycle as u32,
                 duplicates: report.duplicates as u32,
                 renamed: report.renamed as u32,
+                groups: report.groups as u32,
+                weak: report.weak as u32,
+                reused: report.reused as u32,
                 skipped: report.skipped.iter().map(skipped_info).collect(),
             })
         })

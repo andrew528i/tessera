@@ -7,6 +7,7 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -50,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -86,6 +89,7 @@ import uniffi.tessera.ImportPreview
 import uniffi.tessera.ImportRow
 import uniffi.tessera.ImportRowStatus
 import uniffi.tessera.Placement
+import uniffi.tessera.TesseraException
 
 class PickedFile(val uri: Uri, val name: String, val data: ByteArray)
 
@@ -125,7 +129,55 @@ fun sourceGroupName(id: String): String = when (id) {
     else -> "KeePassXC"
 }
 
-class UnsupportedImport(text: String) : Exception(text)
+fun sourceIcon(id: String): Int = when (id) {
+    "keepassxc", "keepass" -> R.drawable.import_source_keepassxc
+    "1password", "onepassword" -> R.drawable.import_source_onepassword
+    "bitwarden" -> R.drawable.import_source_bitwarden
+    else -> R.drawable.import_source_tessera
+}
+
+data class ImportIssue(val title: String?, val line: String, val steps: List<String> = emptyList())
+
+class ImportStop(val issue: ImportIssue) : Exception()
+
+private fun unsupportedIssue(context: Context, line: String = context.getString(R.string.import_error_unsupported_line)) =
+    ImportIssue(context.getString(R.string.import_error_unsupported_title), line)
+
+private fun restrictedIssue(context: Context) = ImportIssue(
+    context.getString(R.string.import_error_restricted_title),
+    context.getString(R.string.import_error_restricted_line),
+    listOf(
+        context.getString(R.string.import_error_restricted_step1),
+        context.getString(R.string.import_error_restricted_step2),
+        context.getString(R.string.import_error_restricted_step3),
+    ),
+)
+
+private fun damagedIssue(context: Context) = ImportIssue(
+    context.getString(R.string.import_error_damaged_title),
+    context.getString(R.string.import_error_damaged_line),
+)
+
+private fun emptyIssue(context: Context) = ImportIssue(
+    context.getString(R.string.import_error_empty_title),
+    context.getString(R.string.import_error_empty_line),
+)
+
+private fun wrongPasswordIssue(context: Context) = ImportIssue(
+    context.getString(R.string.import_wrong_password_title),
+    context.getString(R.string.import_wrong_password_line),
+)
+
+private fun classifyFailure(context: Context, failure: Throwable): ImportIssue {
+    val detail = (failure as? TesseraException.Invalid)?.detail.orEmpty()
+    return when {
+        detail.contains("account-restricted", ignoreCase = true) -> restrictedIssue(context)
+        failure is TesseraException.Corrupt || detail.contains("not a readable", ignoreCase = true) || detail.contains("damaged", ignoreCase = true) -> damagedIssue(context)
+        failure is TesseraException.WrongPassword -> wrongPasswordIssue(context)
+        failure is TesseraException.Invalid -> ImportIssue(null, dev.panzer.tessera.data.CoreMessages.describe(context, detail))
+        else -> ImportIssue(context.getString(R.string.import_error_generic_title), describe(context, failure))
+    }
+}
 
 suspend fun readPickedFile(context: Context, uri: Uri): PickedFile = withContext(Dispatchers.IO) {
     val resolver = context.contentResolver
@@ -167,18 +219,22 @@ fun warningText(context: Context, kind: String): String = when (kind) {
     else -> kind
 }
 
-fun importResultSummary(context: Context, result: uniffi.tessera.FileImportResult): String {
+fun importResultLine(context: Context, result: uniffi.tessera.FileImportResult): String {
+    val total = result.added + result.replaced + result.copied + result.updated
     val parts = listOfNotNull(
-        result.added.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_added, it.toInt(), it.toInt()) },
-        result.replaced.takeIf { it > 0u }?.let { context.getString(R.string.import_replaced, it.toInt()) },
-        result.copied.takeIf { it > 0u }?.let { context.getString(R.string.import_copied, it.toInt()) },
-        result.updated.takeIf { it > 0u }?.let { context.getString(R.string.import_updated, it.toInt()) },
-        result.skippedUser.takeIf { it > 0u }?.let { context.getString(R.string.import_skipped_user, it.toInt()) },
-        result.skippedCopies.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_duplicates, it.toInt(), it.toInt()) },
-        result.skippedRecycle.takeIf { it > 0u }?.let { context.getString(R.string.import_recycle_left, it.toInt()) },
-        result.skipped.size.takeIf { it > 0 }?.let { context.getString(R.string.import_skipped, it) },
+        total.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_result_entries, it.toInt(), it.toInt()) },
+        result.groups.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.settings_groups_count, it.toInt(), it.toInt()) },
     )
-    return if (parts.isEmpty()) context.getString(R.string.import_nothing) else parts.joinToString(", ").replaceFirstChar { it.uppercase() }
+    return if (parts.isEmpty()) context.getString(R.string.import_nothing) else parts.joinToString(" · ")
+}
+
+fun importHealthLink(context: Context, result: uniffi.tessera.FileImportResult): String? {
+    val parts = listOfNotNull(
+        result.weak.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_health_weak, it.toInt(), it.toInt()) },
+        result.reused.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_health_reused, it.toInt(), it.toInt()) },
+    )
+    if (parts.isEmpty()) return null
+    return parts.joinToString(", ") + " · " + context.getString(R.string.import_review)
 }
 
 @Composable
@@ -213,11 +269,10 @@ fun ImportFlowScreen(
     var placeFolders by remember { mutableStateOf(false) }
     var placeNone by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<uniffi.tessera.FileImportResult?>(null) }
-    var openGroupId by remember { mutableStateOf<String?>(null) }
-    var offerHealth by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<PickedFile?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var issue by remember { mutableStateOf<ImportIssue?>(null) }
+    var keyHint by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -227,6 +282,13 @@ fun ImportFlowScreen(
     }
 
     fun applyPreview(data: ImportPreview) {
+        if (data.rows.isEmpty()) {
+            issue = emptyIssue(context)
+            preview = null
+            step = ImportStep.Pick
+            return
+        }
+        issue = null
         preview = data
         selectedKeys = data.rows.filter { it.checkedByDefault }.map { it.key }.toSet()
         conflictChoices = emptyMap()
@@ -235,13 +297,18 @@ fun ImportFlowScreen(
         step = ImportStep.Preview
     }
 
+    fun stopOn(failure: Throwable) {
+        issue = (failure as? ImportStop)?.issue ?: classifyFailure(context, failure)
+        step = ImportStep.Pick
+    }
+
     suspend fun prepareFile(picked: PickedFile, chosenSource: String?) {
         val detected = app.vault.detectFormat(picked.name, picked.data)
-            ?: throw UnsupportedImport(context.getString(R.string.import_unsupported, picked.name))
+            ?: throw ImportStop(unsupportedIssue(context))
         val sourceId = chosenSource ?: sources.firstOrNull { it.formats.contains(detected) }?.id
-            ?: throw UnsupportedImport(context.getString(R.string.import_unsupported, picked.name))
+            ?: throw ImportStop(unsupportedIssue(context))
         if (!sourceMatches(sources, sourceId, detected)) {
-            throw UnsupportedImport(context.getString(sourceWrongKey(sourceId)))
+            throw ImportStop(unsupportedIssue(context, context.getString(sourceWrongKey(sourceId))))
         }
         file?.data?.fill(0)
         file = picked
@@ -252,6 +319,8 @@ fun ImportFlowScreen(
         keyFile = null
         keyFileName = null
         preview = null
+        issue = null
+        keyHint = false
         if (app.vault.needsPassword(detected)) {
             step = ImportStep.Credentials
         } else {
@@ -259,6 +328,8 @@ fun ImportFlowScreen(
             try {
                 val data = app.vault.previewImport(detected, picked.data, null, null)
                 applyPreview(data)
+            } catch (failure: Throwable) {
+                stopOn(failure)
             } finally {
                 busy = false
             }
@@ -267,12 +338,12 @@ fun ImportFlowScreen(
 
     LaunchedEffect(initialFile) {
         if (initialFile != null && file == null) {
-            error = null
+            issue = null
             runCatching {
                 val picked = readPickedFile(context, initialFile)
                 prepareFile(picked, initialSource)
             }.onFailure {
-                error = describe(context, it)
+                issue = (it as? ImportStop)?.issue ?: classifyFailure(context, it)
                 if (source == null) step = ImportStep.Source
             }
         }
@@ -280,12 +351,12 @@ fun ImportFlowScreen(
 
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        error = null
+        issue = null
         scope.launch(Dispatchers.Main.immediate) {
             runCatching {
                 val picked = readPickedFile(context, uri)
                 prepareFile(picked, source)
-            }.onFailure { error = describe(context, it) }
+            }.onFailure { stopOn(it) }
         }
     }
     val pickKeyFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -296,12 +367,15 @@ fun ImportFlowScreen(
                 keyFile?.fill(0)
                 keyFile = key.data
                 keyFileName = key.name
-            }.onFailure { error = describe(context, it) }
+                keyHint = false
+                issue = null
+            }.onFailure { issue = classifyFailure(context, it) }
         }
     }
 
     fun back() {
-        error = null
+        issue = null
+        keyHint = false
         when (step) {
             ImportStep.Source -> onBack()
             ImportStep.Pick -> if (initialSource == null) step = ImportStep.Source else onBack()
@@ -317,39 +391,34 @@ fun ImportFlowScreen(
     fun continueCredentials() {
         val chosen = format ?: return
         val picked = file ?: return
-        val needed = app.vault.needsPassword(chosen)
-        if (needed && chosen != ImportFormat.KDBX && password.isEmpty()) {
-            error = resources.getString(if (chosen == ImportFormat.TESSERA_BACKUP) R.string.import_password_needed else R.string.import_file_password_needed)
-            return
-        }
-        if (needed && chosen == ImportFormat.KDBX && password.isEmpty() && keyFile == null) {
-            error = resources.getString(R.string.import_password_or_key_file)
+        if (chosen == ImportFormat.TESSERA_BACKUP && password.isEmpty()) {
+            issue = ImportIssue(null, resources.getString(R.string.import_password_needed))
             return
         }
         busy = true
-        error = null
+        issue = null
         scope.launch(Dispatchers.Main.immediate) {
             runCatching {
                 val data = app.vault.previewImport(chosen, picked.data, password.ifEmpty { null }, keyFile)
                 applyPreview(data)
-            }.onFailure { error = describe(context, it) }
+            }.onFailure { failure ->
+                val detail = (failure as? TesseraException.Invalid)?.detail.orEmpty()
+                val damaged = failure is TesseraException.Corrupt || detail.contains("not a readable", ignoreCase = true) || detail.contains("damaged", ignoreCase = true)
+                if (chosen == ImportFormat.KDBX && !damaged && keyFile == null && (failure is TesseraException.WrongPassword || failure is TesseraException.Invalid)) {
+                    keyHint = true
+                    issue = ImportIssue(null, resources.getString(R.string.import_wrong_password_or_key))
+                } else {
+                    issue = classifyFailure(context, failure)
+                }
+            }
             busy = false
         }
     }
 
     fun defaultPlacement() {
-        val chosenSource = source.orEmpty()
-        val grouped = chosenSource == "keepassxc" || chosenSource == "1password" || chosenSource == "onepassword" || chosenSource == "bitwarden"
-        if (grouped) {
-            placeGroup = true
-            placeFolders = false
-            placeNone = false
-            placementGroup = sourceGroupName(chosenSource)
-        } else {
-            placeGroup = false
-            placeFolders = true
-            placeNone = false
-        }
+        placeGroup = false
+        placeFolders = true
+        placeNone = false
     }
 
     fun preparePlacement() {
@@ -366,8 +435,7 @@ fun ImportFlowScreen(
         val groupName = placementGroup.trim().ifEmpty { sourceGroupName(source.orEmpty()) }
         val placement = if (placeGroup) Placement.GROUP else if (placeNone) Placement.GENERAL else Placement.KEEP_FOLDERS
         busy = true
-        error = null
-        val before = app.vault.groups.value.map { it.name }.toSet()
+        issue = null
         scope.launch(Dispatchers.Main.immediate) {
             runCatching {
                 val report = app.vault.importFile(chosen, picked.data, password.ifEmpty { null }, keyFile, placement, groupName, choices)
@@ -378,18 +446,7 @@ fun ImportFlowScreen(
                 preview = null
                 step = ImportStep.Summary
                 if (!app.vault.needsPassword(chosen)) deleteCandidate = picked
-                val groups = app.vault.groups.value
-                openGroupId = when {
-                    placeGroup -> groups.firstOrNull { it.name == groupName }?.id
-                    placeNone -> "none"
-                    placeFolders -> groups.firstOrNull { it.name !in before }?.id
-                    else -> null
-                }
-                if (report.added > 0u || report.copied > 0u || report.replaced > 0u) {
-                    val health = runCatching { app.vault.health() }.getOrNull()
-                    offerHealth = health != null && (health.weak.isNotEmpty() || health.reused.isNotEmpty())
-                }
-            }.onFailure { error = describe(context, it) }
+            }.onFailure { issue = classifyFailure(context, it) }
             busy = false
         }
     }
@@ -455,65 +512,99 @@ fun ImportFlowScreen(
                                             step = ImportStep.Pick
                                         },
                                         tag = "source${sourceTag(info.id)}",
+                                        leading = { Image(painterResource(sourceIcon(info.id)), contentDescription = null, modifier = Modifier.size(28.dp)) },
                                     )
                                 }
                             }
                         }
                     }
                     ImportStep.Pick -> {
-                        val chosenSource = source
-                        Text(
-                            if (chosenSource == null) stringResource(R.string.import_pick_tessera) else stringResource(sourcePickKey(chosenSource)),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Palette.muted,
-                        )
                         val chosen = file
-                        if (chosen != null && format != null) {
-                            Text(chosen.name, style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.testTag("pickedFile"))
-                        }
-                        if (chosen == null || error != null) {
+                        val current = issue
+                        if (current != null) {
+                            IssueBlock(current)
                             PrimaryButton(
-                                text = stringResource(if (chosen == null) R.string.import_choose_button else R.string.import_choose_another),
+                                text = stringResource(R.string.import_error_choose_another),
                                 onClick = {
+                                    issue = null
                                     app.expectingReturn = true
                                     pickFile.launch(arrayOf("*/*"))
                                 },
                                 busy = busy,
                                 tag = "importChooseFile",
+                                fill = false,
                             )
                         } else {
-                            OutlinedButton(
-                                text = stringResource(R.string.import_choose_another),
-                                onClick = {
-                                    app.expectingReturn = true
-                                    pickFile.launch(arrayOf("*/*"))
-                                },
-                                tag = "importChooseFile",
-                            )
-                        }
-                        if (chosen != null && format != null && error == null && !app.vault.needsPassword(format!!)) {
-                            PrimaryButton(stringResource(R.string.import_continue), onClick = { continueCredentials() }, modifier = Modifier.testTag("importUnencryptedContinue"), tag = "")
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Image(painterResource(sourceIcon(source.orEmpty())), contentDescription = null, modifier = Modifier.size(24.dp))
+                                Text(
+                                    if (source == null) stringResource(R.string.import_pick_tessera) else stringResource(sourcePickKey(source.orEmpty())),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Palette.muted,
+                                )
+                            }
+                            if (chosen != null && format != null) {
+                                SourceFileHeader(source, chosen.name, "pickedFile")
+                            }
+                            if (chosen == null) {
+                                PrimaryButton(
+                                    text = stringResource(R.string.import_choose_button),
+                                    onClick = {
+                                        app.expectingReturn = true
+                                        pickFile.launch(arrayOf("*/*"))
+                                    },
+                                    busy = busy,
+                                    tag = "importChooseFile",
+                                    fill = false,
+                                )
+                            } else {
+                                OutlinedButton(
+                                    text = stringResource(R.string.import_choose_another),
+                                    onClick = {
+                                        app.expectingReturn = true
+                                        pickFile.launch(arrayOf("*/*"))
+                                    },
+                                    tag = "importChooseFile",
+                                    fill = false,
+                                )
+                            }
+                            if (chosen != null && format != null && !app.vault.needsPassword(format!!)) {
+                                PrimaryButton(stringResource(R.string.import_continue), onClick = { continueCredentials() }, modifier = Modifier.testTag("importUnencryptedContinue"), tag = "", fill = false)
+                            }
                         }
                     }
                     ImportStep.Credentials -> {
                         val chosen = format
                         val picked = file
-                        Text(picked?.name.orEmpty(), style = MaterialTheme.typography.titleMedium, color = Palette.text)
+                        SourceFileHeader(source, picked?.name.orEmpty(), "importFileName")
                         TesseraTextField(password, { password = it }, stringResource(R.string.import_password_label), secret = true, tag = "importPassword")
+                        issue?.let { IssueBlock(it) }
                         if (chosen == ImportFormat.KDBX) {
                             val keyName = keyFileName
-                            Text(
-                                if (keyName == null) stringResource(R.string.import_key_file_none) else stringResource(R.string.import_key_file_chosen, keyName),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Palette.muted,
-                                modifier = Modifier.testTag("keyFileChosen"),
-                            )
-                            QuietButton(stringResource(R.string.import_key_file), onClick = {
-                                app.expectingReturn = true
-                                pickKeyFile.launch(arrayOf("*/*"))
-                            }, tag = "importChooseKeyFile")
+                            if (keyFile != null && keyName != null) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        stringResource(R.string.import_key_file_chosen, keyName),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Palette.muted,
+                                        modifier = Modifier.weight(1f).testTag("keyFileChosen"),
+                                    )
+                                    QuietButton(stringResource(R.string.entry_remove), onClick = {
+                                        keyFile?.fill(0)
+                                        keyFile = null
+                                        keyFileName = null
+                                        keyHint = false
+                                        issue = null
+                                    }, flush = true, color = Palette.muted, tag = "removeKeyFile")
+                                }
+                            } else if (keyHint) {
+                                QuietButton(stringResource(R.string.import_key_file), onClick = {
+                                    app.expectingReturn = true
+                                    pickKeyFile.launch(arrayOf("*/*"))
+                                }, flush = true, tag = "importChooseKeyFile")
+                            }
                         }
-                        PrimaryButton(stringResource(if (busy) R.string.import_loading else R.string.import_continue), onClick = { continueCredentials() }, busy = busy, tag = "importContinue")
+                        PrimaryButton(stringResource(if (busy) R.string.import_loading else R.string.import_continue), onClick = { continueCredentials() }, busy = busy, tag = "importContinue", fill = false)
                     }
                     ImportStep.Placement -> {
                         Text(stringResource(R.string.import_placement_title), style = MaterialTheme.typography.titleMedium, color = Palette.text)
@@ -529,40 +620,28 @@ fun ImportFlowScreen(
                                 PlacementRow(stringResource(R.string.import_place_none), placeNone, "placeNoGroup") { placeNone = true; placeGroup = false; placeFolders = false }
                             }
                         }
-                        PrimaryButton(stringResource(if (busy) R.string.import_importing else R.string.import_confirm), onClick = { runImport() }, busy = busy, tag = "importConfirm")
+                        PrimaryButton(stringResource(if (busy) R.string.import_importing else R.string.import_confirm), onClick = { runImport() }, busy = busy, tag = "importConfirm", fill = false)
                     }
                     ImportStep.Summary -> {
                         val report = result
                         if (report != null) {
                             Text(stringResource(R.string.import_summary_title), style = MaterialTheme.typography.titleMedium, color = Palette.text)
-                            Panel {
-                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(importResultSummary(context, report), style = MaterialTheme.typography.bodyLarge, color = Palette.text, modifier = Modifier.testTag("importSummary"))
-                                    if (report.skipped.isNotEmpty()) {
-                                        report.skipped.forEach { skipped ->
-                                            Text("${skipped.title}: ${skipReason(context, skipped.reason)}", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-                                        }
-                                    }
-                                }
+                            Text(importResultLine(context, report), style = MaterialTheme.typography.bodyLarge, color = Palette.text, modifier = Modifier.testTag("importSummary"))
+                            importHealthLink(context, report)?.let { link ->
+                                QuietButton(link, onClick = onHealth, flush = true, tag = "openHealth")
                             }
-                            if ((report.added > 0u || report.copied > 0u) && openGroupId != null) {
-                                OutlinedButton(stringResource(R.string.import_open_group), onClick = { onDone(openGroupId) }, tag = "openGroup")
-                            }
-                            if (offerHealth) {
-                                QuietButton(stringResource(R.string.import_open_health), onClick = onHealth, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "openHealth")
-                            }
-                            PrimaryButton(stringResource(R.string.import_done), onClick = { onDone(null) }, tag = "importDone")
+                            PrimaryButton(stringResource(R.string.import_done), onClick = { onDone(null) }, tag = "importDone", fill = false)
                         }
                     }
                     ImportStep.Preview -> {}
                 }
-                if (step != ImportStep.Preview) error?.let { message ->
-                    Text(message, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("importError"))
+                if (step != ImportStep.Preview && step != ImportStep.Pick && step != ImportStep.Credentials && step != ImportStep.Summary) {
+                    issue?.let { IssueBlock(it) }
                 }
             }
         }
-        if (step == ImportStep.Preview) error?.let {
-            Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 20.dp).testTag("importError"))
+        if (step == ImportStep.Preview) issue?.let {
+            IssueBlock(it, modifier = Modifier.padding(horizontal = 20.dp))
         }
     }
 
@@ -585,6 +664,33 @@ fun ImportFlowScreen(
                     TextButton(onClick = { deleteCandidate = null }, modifier = Modifier.testTag("importDeleteNo")) { Text(stringResource(R.string.import_delete_no)) }
                 },
             )
+        }
+    }
+}
+
+@Composable
+private fun SourceFileHeader(source: String?, name: String, tag: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Image(painterResource(sourceIcon(source.orEmpty())), contentDescription = null, modifier = Modifier.size(28.dp))
+        Text(name, style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.testTag(tag))
+    }
+}
+
+@Composable
+private fun IssueBlock(issue: ImportIssue, modifier: Modifier = Modifier) {
+    var expanded by remember(issue) { mutableStateOf(false) }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        issue.title?.let {
+            Text(it, style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.testTag("importErrorTitle"))
+        }
+        Text(issue.line, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag("importError"))
+        if (issue.steps.isNotEmpty()) {
+            QuietButton(stringResource(R.string.import_how), onClick = { expanded = !expanded }, flush = true, color = Palette.muted, tag = "importHow")
+            if (expanded) {
+                issue.steps.forEachIndexed { index, step ->
+                    Text("${index + 1}. $step", style = MaterialTheme.typography.bodySmall, color = Palette.muted, modifier = Modifier.testTag("importHowStep${index + 1}"))
+                }
+            }
         }
     }
 }
@@ -735,6 +841,7 @@ private fun ReviewList(
                 onClick = onNext,
                 enabled = importable > 0,
                 tag = "importNext",
+                fill = false,
             )
         }
     }
@@ -846,6 +953,10 @@ fun OnboardingImportScreen(activity: androidx.fragment.app.FragmentActivity) {
         skipPlacement = true,
         onBack = { finish() },
         onDone = { groupId -> finish(groupId) },
+        onHealth = {
+            app.pendingRoute = "health"
+            finish()
+        },
     )
 }
 
@@ -890,6 +1001,7 @@ fun BringPasswordsScreen(activity: androidx.fragment.app.FragmentActivity, onFin
                             null,
                             onClick = { source = info.id },
                             tag = "bring${sourceTag(info.id)}",
+                            leading = { Image(painterResource(sourceIcon(info.id)), contentDescription = null, modifier = Modifier.size(28.dp)) },
                         )
                     }
                 }
@@ -901,7 +1013,10 @@ fun BringPasswordsScreen(activity: androidx.fragment.app.FragmentActivity, onFin
             initialSource = chosen,
             onBack = { source = null },
             onDone = { groupId -> finish(groupId) },
-            onHealth = {},
+            onHealth = {
+                app.pendingRoute = "health"
+                finish()
+            },
             onMessage = {},
         )
     }

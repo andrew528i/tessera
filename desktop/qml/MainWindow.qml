@@ -211,6 +211,12 @@ Window {
         importExportView.setReport(report)
     }
 
+    function importFailed(message, kind) {
+        wizardBusy = false
+        lastError = ""
+        importExportView.openFailed(message, kind)
+    }
+
     function exportFinished(message) {
         importExportView.finishExport(message)
     }
@@ -1047,6 +1053,12 @@ Window {
                             onPreviewRequested: (path, password, keyFile) => main.api.previewImport(path, password, keyFile)
                             onImportRequested: (path, password, keyFile, placement, group) => main.api.importFile(path, password, keyFile, placement, group)
                             onExportRequested: (password, path) => main.api.exportFile(password, path)
+                            onHealthRequested: {
+                                if (importExportView.onboarding) {
+                                    importExportView.finishOnboarding()
+                                }
+                                main.selectSection("health")
+                            }
                         }
                     }
 

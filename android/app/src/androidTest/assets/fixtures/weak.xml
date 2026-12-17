@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<KeePassFile>
+  <Meta><DatabaseName>Weak</DatabaseName></Meta>
+  <Root><Group><UUID>F69os494TDK6douojK65vQ==</UUID><Name>Passwords</Name>
+    <Entry>
+      <UUID>AAECAwQFBgcICQoLDA0ODw==</UUID>
+      <String><Key>Title</Key><Value>Weak one</Value></String>
+      <String><Key>UserName</Key><Value>one@example.com</Value></String>
+      <String><Key>Password</Key><Protected>True</Protected><Value>123456</Value></String>
+    </Entry>
+    <Entry>
+      <UUID>AQEBAQEBAQEBAQEBAQEBAQ==</UUID>
+      <String><Key>Title</Key><Value>Weak two</Value></String>
+      <String><Key>UserName</Key><Value>two@example.com</Value></String>
+      <String><Key>Password</Key><Protected>True</Protected><Value>123456</Value></String>
+    </Entry>
+  </Group></Root>
+</KeePassFile>

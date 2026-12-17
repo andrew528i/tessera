@@ -290,7 +290,7 @@ class BackupFlowTest {
         waitFor("importDeleteYes")
         compose.onNodeWithTag("importDeleteYes").performClick()
         waitFor("importDone")
-        waitForText("1 entry added")
+        waitForText("1 entry imported")
         compose.onNodeWithTag("importDone").performScrollTo().performClick()
         waitFor("entry:Imported login")
         val importedActivity = runBlocking { app.vault.activity().first() }

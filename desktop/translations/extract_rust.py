@@ -14,6 +14,7 @@ EXCLUDE = {
     'Rust','RustQt','X-GNOME-Autostart-enabled=true','Cannot bind the global shortcut: {error}','Cannot change autostart: {error}',
     'Cannot keep the icon of {site}: {error}','Cannot open the shortcut settings: {error}','Cannot remember that the entry was used: {failure}',
     'A newer Tessera is installed, handing over to {command}','Cannot ask D-Bus to reload its services: {error}','Cannot register the {SERVICE} service: {error}',
+    'cannot read','holds nothing','needs the key file','needs the password','no entries','not a readable','the file path','is not a','is not a file',
 }
 SKIP = {'PageUp','PageDown','Backspace','Delete','Insert','Home','End','Space','Escape','Tab','Return','Print','Up','Down','Left','Right','Meta','Ctrl','Alt','Shift','Tessera','Username','Password','Notes','Expiry','CVV','PIN','Passphrase','Public key','Private key','Card holder','Card number','Website','Network','Passkey','Key ID','Imported TOTP','General','All'}
 

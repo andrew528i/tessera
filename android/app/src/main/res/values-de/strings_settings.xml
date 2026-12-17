@@ -262,7 +262,6 @@
     <string name="import_wrong_source_onepassword">Wähle einen 1Password-Export (.1pux, .csv oder .1pif)</string>
     <string name="import_password_label">Passwort für die Datei</string>
     <string name="import_key_file">Schlüsseldatei wählen</string>
-    <string name="import_key_file_none">Keine Schlüsseldatei</string>
     <string name="import_key_file_chosen">Schlüsseldatei: %1$s</string>
     <string name="import_continue">Weiter</string>
     <string name="import_loading">Datei wird gelesen...</string>
@@ -291,7 +290,6 @@
     <string name="import_renamed">%1$d umbenannt</string>
     <string name="import_skipped">%1$d übersprungen</string>
     <string name="import_nothing">Die Datei enthält nichts Neues</string>
-    <string name="import_open_group">Gruppe öffnen</string>
     <string name="import_open_health">Passwortprüfung öffnen</string>
     <string name="import_done">Fertig</string>
     <string name="import_delete_title">Diese Datei ist nicht verschlüsselt</string>
@@ -395,4 +393,34 @@
     <string name="activity_undo_inbox_trashed">Der Login wandert in den Papierkorb. Er kann 30 Tage lang wiederhergestellt werden</string>
     <string name="activity_undo_inbox_restored">Der Login kehrt zu seiner vorherigen Version zurück</string>
     <string name="activity_undo_inbox_none">Nichts ändert sich: Der Login hat dieses Passwort bereits</string>
+    <string name="import_error_unsupported_title">Diese Datei wird nicht unterstützt</string>
+    <string name="import_error_unsupported_line">Wähle eine .tessera-, .kdbx-, .xml-, .csv-, .html-, .passkey-, .1pux-, .pif- oder .json-Datei</string>
+    <string name="import_error_restricted_title">Diese Datei öffnet sich nur in Bitwarden</string>
+    <string name="import_error_restricted_line">Exportiere sie erneut und wähle „Passwortgeschütztes“ JSON</string>
+    <string name="import_error_restricted_step1">Bitwarden öffnen → Werkzeuge → Tresor exportieren</string>
+    <string name="import_error_restricted_step2">Dateiformat JSON und „Passwortgeschützt“ wählen</string>
+    <string name="import_error_restricted_step3">Dateipasswort eingeben und exportieren</string>
+    <string name="import_how">Wie?</string>
+    <string name="import_error_damaged_title">Diese Datei ist beschädigt</string>
+    <string name="import_error_damaged_line">Sie konnte nicht gelesen werden. Exportiere sie erneut aus der App, mit der sie erstellt wurde.</string>
+    <string name="import_error_empty_title">Nichts zu importieren</string>
+    <string name="import_error_empty_line">Diese Datei enthält keine Einträge. Exportiere sie erneut aus der App, mit der sie erstellt wurde.</string>
+    <string name="import_error_choose_another">Andere Datei wählen</string>
+    <string name="import_error_generic_title">Diese Datei konnte nicht geöffnet werden</string>
+    <string name="import_wrong_password_title">Falsches Passwort</string>
+    <string name="import_wrong_password_line">Gib das Passwort ein, mit dem diese Datei erstellt wurde.</string>
+    <string name="import_wrong_password_or_key">Falsches Passwort oder diese Datei braucht auch eine Schlüsseldatei</string>
+    <string name="import_review">Prüfen</string>
+    <plurals name="import_result_entries">
+        <item quantity="one">%1$d Eintrag importiert</item>
+        <item quantity="other">%1$d Einträge importiert</item>
+    </plurals>
+    <plurals name="import_health_weak">
+        <item quantity="one">%1$d schwaches Passwort</item>
+        <item quantity="other">%1$d schwache Passwörter</item>
+    </plurals>
+    <plurals name="import_health_reused">
+        <item quantity="one">%1$d wiederverwendetes Passwort</item>
+        <item quantity="other">%1$d wiederverwendete Passwörter</item>
+    </plurals>
 </resources>

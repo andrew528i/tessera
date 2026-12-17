@@ -377,6 +377,12 @@ pub struct FileImportReport {
     pub duplicates: usize,
     /// Alias of `copied` kept for older clients.
     pub renamed: usize,
+    /// Distinct groups that received imported entries.
+    pub groups: usize,
+    /// Imported logins with weak passwords.
+    pub weak: usize,
+    /// Imported logins whose password is also used by another live login.
+    pub reused: usize,
     pub skipped: Vec<SkippedView>,
 }
 
@@ -393,6 +399,9 @@ impl FileImportReport {
             skipped_recycle: report.skipped_recycle,
             duplicates: report.duplicates,
             renamed: report.renamed,
+            groups: report.groups,
+            weak: report.weak,
+            reused: report.reused,
             skipped: report.skipped.iter().map(|skipped| SkippedView { title: skipped.title.clone(), reason: skipped_reason(skipped.reason) }).collect(),
         }
     }

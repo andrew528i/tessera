@@ -22,7 +22,7 @@ LATIN_WORD = re.compile(r'[A-Za-z\u00C0-\u024F]+')
 def product_problems(lang, src, text):
     problems = []
     # The configuration option and binary name are technical identifiers, not the product name.
-    scan = re.sub(r'(?i)services\.tessera\.listen|tessera-desktop', '', text)
+    scan = re.sub(r'(?i)services\.tessera\.listen|tessera-desktop|\.tessera\b', '', text)
     if 'Т' in scan or 'т' in scan:
         if CYRILLIC_TESSERA.search(scan):
             problems.append(f'{lang}.ts: transliterated product name in translation of {src!r}: {text!r}')

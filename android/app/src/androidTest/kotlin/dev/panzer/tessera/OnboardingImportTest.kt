@@ -4,8 +4,11 @@ import android.content.ContentValues
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -28,6 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -47,7 +51,11 @@ class OnboardingImportTest {
     private companion object {
         const val FILES = "com.google.android.documentsui"
         const val PASSWORD = "correct horse battery"
-        val DOWNLOADS = listOf("onboarding-backup.tessera", "onboarding-keepass.xml", "onboarding-1password.1pux", "onboarding-bitwarden.json")
+        val DOWNLOADS = listOf(
+            "onboarding-backup.tessera", "onboarding-keepass.xml", "onboarding-1password.1pux", "onboarding-bitwarden.json",
+            "onboarding-strong.xml", "onboarding-weak.xml", "onboarding-restricted.json", "onboarding-empty.json",
+            "onboarding-damaged.xml", "onboarding-note.txt", "onboarding.kdbx", "onboarding-keyfile.kdbx", "onboarding.key",
+        )
     }
 
     private fun SemanticsNodeInteractionsProvider.exists(tag: String) =
@@ -64,6 +72,11 @@ class OnboardingImportTest {
     private fun type(tag: String, value: String) {
         compose.onNodeWithTag(tag).performTextClearance()
         compose.onNodeWithTag(tag).performTextInput(value)
+    }
+
+    private fun text(tag: String): String {
+        val node = compose.onNodeWithTag(tag).fetchSemanticsNode()
+        return node.config[SemanticsProperties.Text].joinToString("") { it.text }
     }
 
     private fun clickWhenStable(by: BySelector, timeout: Long = 15_000) {
@@ -128,7 +141,7 @@ class OnboardingImportTest {
 
     @After
     fun leaveNoVault() {
-        if (app.vault.stage.value != Stage.Unpaired) runBlocking { app.reset(PASSWORD) }
+        runCatching { runBlocking { app.reset(PASSWORD) } }
         runBlocking { app.settings.setSetupSeen(setupSeen) }
     }
 
@@ -181,6 +194,28 @@ class OnboardingImportTest {
         leaveSetupIfShown()
     }
 
+    private fun startPicked(sourceTag: String, assetName: String, downloadName: String, mime: String) {
+        startOnboarding()
+        fixture(assetName, downloadName, mime)
+        compose.onNodeWithTag(sourceTag).performScrollTo().performClick()
+        waitFor("importChooseFile")
+        compose.onNodeWithTag("importChooseFile").performScrollTo().performClick()
+        pickFile(downloadName)
+    }
+
+    private fun finishToDone() {
+        waitFor("importNext")
+        compose.onNodeWithTag("importNext").performClick()
+        compose.waitUntil(60_000) { compose.exists("importDeleteYes") || compose.exists("importDone") }
+        if (compose.exists("importDeleteYes")) compose.onNodeWithTag("importDeleteYes").performClick()
+        waitFor("importDone")
+    }
+
+    private fun leaveSummary() {
+        compose.onNodeWithTag("importDone").performScrollTo().performClick()
+        leaveSetupIfShown()
+    }
+
     private fun entries() = app.vault.entries.value
 
     @Test
@@ -198,17 +233,18 @@ class OnboardingImportTest {
     @Test
     fun movingFromAnotherManagerImportsAKeePassXCFile() {
         importFrom("sourceKeepassxc", "keepassxc.xml", "onboarding-keepass.xml", "application/xml", needsPassword = false)
-        waitFor("entry:Mail")
-        val login = entries().single { it.title == "Mail" }
-        assertEquals("KeePassXC", login.groupName)
+        waitFor("entry:Git")
+        assertEquals("Work / Servers", entries().single { it.title == "Server" }.groupName)
+        assertEquals("Work", entries().single { it.title == "Git" }.groupName)
+        assertTrue("unfiled entries stay in General", entries().single { it.title == "Mail" }.groupName == null)
     }
 
     @Test
     fun movingFromAnotherManagerImportsA1PasswordExport() {
         importFrom("sourceOnepassword", "onepassword.1pux", "onboarding-1password.1pux", "application/octet-stream", needsPassword = false)
         waitFor("entry:Mail")
-        val login = entries().single { it.title == "Mail" }
-        assertEquals("1Password", login.groupName)
+        assertEquals("Personal", entries().single { it.title == "Mail" }.groupName)
+        assertEquals("Work", entries().single { it.title == "Wifi codes" }.groupName)
         assertTrue("the note from the archive comes along", entries().any { it.title == "Wifi codes" })
     }
 
@@ -216,8 +252,156 @@ class OnboardingImportTest {
     fun movingFromAnotherManagerImportsABitwardenExport() {
         importFrom("sourceBitwarden", "bitwarden.json", "onboarding-bitwarden.json", "application/json", needsPassword = false)
         waitFor("entry:Mail — Josué 📧")
-        val login = entries().single { it.title == "Mail — Josué 📧" }
-        assertEquals("Bitwarden", login.groupName)
-        assertTrue("the secure note comes along", entries().any { it.title == "Secure note — 秘密" })
+        assertEquals("Work", entries().single { it.title == "Mail — Josué 📧" }.groupName)
+        assertEquals("Личное", entries().single { it.title == "Secure note — 秘密" }.groupName)
+    }
+
+    @Test
+    fun doneScreenShowsNoHealthLinkWhenImportedPasswordsAreStrong() {
+        startPicked("sourceKeepassxc", "strong.xml", "onboarding-strong.xml", "application/xml")
+        finishToDone()
+        waitFor("importSummary")
+        assertTrue(text("importSummary").startsWith("1 entry imported"))
+        assertFalse("strong passwords show no health link", compose.exists("openHealth"))
+        leaveSummary()
+        waitFor("entry:Strong login")
+    }
+
+    @Test
+    fun doneScreenShowsWhyWhenImportedPasswordsNeedReview() {
+        startPicked("sourceKeepassxc", "weak.xml", "onboarding-weak.xml", "application/xml")
+        finishToDone()
+        waitFor("openHealth")
+        val link = text("openHealth")
+        assertTrue("the link says why: $link", link.contains("weak passwords") && link.contains("Review"))
+        leaveSummary()
+        waitFor("entry:Weak one")
+    }
+
+    @Test
+    fun wrongPasswordShowsOneLineAndTheKeyFileStaysOffTheMainPath() {
+        startPicked("sourceKeepassxc", "keepassxc.kdbx", "onboarding.kdbx", "application/octet-stream")
+        waitFor("importPassword")
+        assertFalse("key file is hidden until needed", compose.exists("importChooseKeyFile"))
+        assertFalse("no status line", compose.exists("keyFileChosen"))
+        type("importPassword", "wrong-password")
+        compose.onNodeWithTag("importContinue").performClick()
+        waitFor("importError")
+        assertEquals("Wrong password, or this file also needs a key file", text("importError"))
+        waitFor("importChooseKeyFile")
+        type("importPassword", "probe-pass")
+        compose.onNodeWithTag("importContinue").performClick()
+        waitFor("importNext")
+    }
+
+    @Test
+    fun keyFileAppearsOnlyAfterOpeningFailsAndCanBeRemoved() {
+        startOnboarding()
+        fixture("keepassxc-keyfile.kdbx", "onboarding-keyfile.kdbx", "application/octet-stream")
+        fixture("keepassxc.key", "onboarding.key", "application/octet-stream")
+        compose.onNodeWithTag("sourceKeepassxc").performScrollTo().performClick()
+        waitFor("importChooseFile")
+        compose.onNodeWithTag("importChooseFile").performScrollTo().performClick()
+        pickFile("onboarding-keyfile.kdbx")
+        waitFor("importPassword")
+        type("importPassword", "probe-pass")
+        compose.onNodeWithTag("importContinue").performClick()
+        waitFor("importError")
+        assertEquals("Wrong password, or this file also needs a key file", text("importError"))
+        waitFor("importChooseKeyFile")
+        compose.onNodeWithTag("importChooseKeyFile").performClick()
+        pickFile("onboarding.key")
+        waitFor("keyFileChosen")
+        assertEquals("Key file: onboarding.key", text("keyFileChosen"))
+        waitFor("removeKeyFile")
+        compose.onNodeWithTag("removeKeyFile").performClick()
+        compose.waitUntil(10_000) { !compose.exists("keyFileChosen") }
+        compose.onNodeWithTag("importContinue").performClick()
+        waitFor("importError")
+        waitFor("importChooseKeyFile")
+        compose.onNodeWithTag("importChooseKeyFile").performClick()
+        pickFile("onboarding.key")
+        waitFor("keyFileChosen")
+        compose.onNodeWithTag("importContinue").performClick()
+        waitFor("importNext")
+    }
+
+    @Test
+    fun unsupportedFilesShowACalmTitleOneLineAndOneAction() {
+        startPicked("sourceBitwarden", "bitwarden-restricted.json", "onboarding-restricted.json", "application/json")
+        waitFor("importErrorTitle")
+        assertEquals("This file opens only in Bitwarden", text("importErrorTitle"))
+        assertEquals("Export again and choose “Password protected” JSON", text("importError"))
+        waitFor("importHow")
+        compose.onNodeWithTag("importHow").performClick()
+        waitFor("importHowStep1")
+        assertTrue(text("importHowStep1").contains("Bitwarden"))
+        waitFor("importHowStep3")
+        compose.onNodeWithTag("importChooseFile").assertIsDisplayed()
+    }
+
+    @Test
+    fun damagedEmptyAndWrongFileStatesAreCalmToo() {
+        startPicked("sourceKeepassxc", "damaged.xml", "onboarding-damaged.xml", "application/xml")
+        waitFor("importErrorTitle")
+        assertEquals("This file is damaged", text("importErrorTitle"))
+        assertEquals("It could not be read. Export it again from the app that made it.", text("importError"))
+
+        compose.onNodeWithTag("importBack").performClick()
+        waitFor("sourceBitwarden")
+        fixture("empty.json", "onboarding-empty.json", "application/json")
+        compose.onNodeWithTag("sourceBitwarden").performScrollTo().performClick()
+        waitFor("importChooseFile")
+        compose.onNodeWithTag("importChooseFile").performScrollTo().performClick()
+        pickFile("onboarding-empty.json")
+        waitFor("importErrorTitle")
+        assertEquals("Nothing to import", text("importErrorTitle"))
+        assertEquals("This file has no entries. Export it again from the app that made it.", text("importError"))
+
+        compose.onNodeWithTag("importBack").performClick()
+        waitFor("sourceTessera")
+        fixture("note.txt", "onboarding-note.txt", "text/plain")
+        compose.onNodeWithTag("sourceTessera").performScrollTo().performClick()
+        waitFor("importChooseFile")
+        compose.onNodeWithTag("importChooseFile").performScrollTo().performClick()
+        pickFile("onboarding-note.txt")
+        waitFor("importErrorTitle")
+        assertEquals("This file is not supported", text("importErrorTitle"))
+        assertTrue(text("importError").contains(".tessera"))
+    }
+
+    @Test
+    fun importingIntoAnExistingVaultDefaultsToKeepingFolders() {
+        if (app.vault.stage.value != Stage.Unpaired) runBlocking { app.reset(PASSWORD) }
+        waitFor("createVault")
+        compose.onNodeWithTag("createVault").performClick()
+        waitFor("newPassword")
+        type("newPassword", PASSWORD)
+        type("repeatPassword", PASSWORD)
+        type("deviceName", "Existing phone")
+        compose.onNodeWithTag("create").performClick()
+        waitFor("bring")
+        compose.onNodeWithTag("bringSkip").performClick()
+        leaveSetupIfShown()
+        compose.onNodeWithTag("settings").performClick()
+        waitFor("importBackup")
+        fixture("keepassxc.xml", "onboarding-keepass.xml", "application/xml")
+        compose.onNodeWithTag("importBackup").performScrollTo().performClick()
+        waitFor("sourceKeepassxc")
+        compose.onNodeWithTag("sourceKeepassxc").performScrollTo().performClick()
+        waitFor("importChooseFile")
+        compose.onNodeWithTag("importChooseFile").performScrollTo().performClick()
+        pickFile("onboarding-keepass.xml")
+        waitFor("importNext")
+        compose.onNodeWithTag("importNext").performClick()
+        waitFor("importConfirm")
+        compose.onNodeWithTag("placeFolders").assertIsSelected()
+        compose.onNodeWithTag("importConfirm").performClick()
+        waitFor("importDeleteYes")
+        compose.onNodeWithTag("importDeleteYes").performClick()
+        waitFor("importDone")
+        compose.onNodeWithTag("importDone").performScrollTo().performClick()
+        waitFor("entry:Git")
+        assertEquals("Work / Servers", entries().single { it.title == "Server" }.groupName)
     }
 }

@@ -274,7 +274,6 @@
     <string name="import_wrong_source_onepassword">Choisissez un export 1Password (.1pux, .csv ou .1pif)</string>
     <string name="import_password_label">Mot de passe du fichier</string>
     <string name="import_key_file">Choisir le fichier de clé</string>
-    <string name="import_key_file_none">Aucun fichier de clé</string>
     <string name="import_key_file_chosen">Fichier de clé : %1$s</string>
     <string name="import_continue">Continuer</string>
     <string name="import_loading">Lecture du fichier...</string>
@@ -303,7 +302,6 @@
     <string name="import_renamed">%1$d renommés</string>
     <string name="import_skipped">%1$d ignorés</string>
     <string name="import_nothing">Le fichier ne contient rien de nouveau</string>
-    <string name="import_open_group">Ouvrir le groupe</string>
     <string name="import_open_health">Ouvrir la vérification des mots de passe</string>
     <string name="import_done">Terminé</string>
     <string name="import_delete_title">Ce fichier n’est pas chiffré</string>
@@ -407,4 +405,34 @@
     <string name="activity_undo_inbox_trashed">L’identifiant sera déplacé dans la corbeille. Il peut être restauré pendant 30 jours</string>
     <string name="activity_undo_inbox_restored">L’identifiant reviendra à sa version précédente</string>
     <string name="activity_undo_inbox_none">Rien ne changera : l’identifiant a déjà ce mot de passe</string>
+    <string name="import_error_unsupported_title">Ce fichier n’est pas pris en charge</string>
+    <string name="import_error_unsupported_line">Choisissez un fichier .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif ou .json</string>
+    <string name="import_error_restricted_title">Ce fichier ne s’ouvre que dans Bitwarden</string>
+    <string name="import_error_restricted_line">Exportez-le à nouveau et choisissez le JSON « Protégé par mot de passe »</string>
+    <string name="import_error_restricted_step1">Ouvrez Bitwarden → Outils → Exporter le coffre</string>
+    <string name="import_error_restricted_step2">Choisissez Format de fichier : JSON et « Protégé par mot de passe »</string>
+    <string name="import_error_restricted_step3">Saisissez un mot de passe de fichier et exportez</string>
+    <string name="import_how">Comment ?</string>
+    <string name="import_error_damaged_title">Ce fichier est endommagé</string>
+    <string name="import_error_damaged_line">Il n’a pas pu être lu. Exportez-le à nouveau depuis l’application qui l’a créé.</string>
+    <string name="import_error_empty_title">Rien à importer</string>
+    <string name="import_error_empty_line">Ce fichier ne contient aucune entrée. Exportez-le à nouveau depuis l’application qui l’a créé.</string>
+    <string name="import_error_choose_another">Choisir un autre fichier</string>
+    <string name="import_error_generic_title">Impossible d’ouvrir ce fichier</string>
+    <string name="import_wrong_password_title">Mot de passe incorrect</string>
+    <string name="import_wrong_password_line">Saisissez le mot de passe utilisé pour créer ce fichier.</string>
+    <string name="import_wrong_password_or_key">Mot de passe incorrect, ou ce fichier a aussi besoin d’un fichier de clé</string>
+    <string name="import_review">Vérifier</string>
+    <plurals name="import_result_entries">
+        <item quantity="one">%1$d entrée importée</item>
+        <item quantity="other">%1$d entrées importées</item>
+    </plurals>
+    <plurals name="import_health_weak">
+        <item quantity="one">%1$d mot de passe faible</item>
+        <item quantity="other">%1$d mots de passe faibles</item>
+    </plurals>
+    <plurals name="import_health_reused">
+        <item quantity="one">%1$d mot de passe réutilisé</item>
+        <item quantity="other">%1$d mots de passe réutilisés</item>
+    </plurals>
 </resources>

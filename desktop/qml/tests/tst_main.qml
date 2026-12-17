@@ -471,6 +471,17 @@ TestCase {
         compare(fake.last("recover"), ["recover", "other-secret"])
     }
 
+    function test_newer_format_banner_asks_to_update_and_hides_when_gone() {
+        fake.info.newerFormat = true
+        main.reloadStatus()
+        settle()
+        verify(named("newerFormatBanner").visible)
+        fake.info.newerFormat = false
+        main.reloadStatus()
+        settle()
+        verify(!named("newerFormatBanner").visible)
+    }
+
     function test_duplicate_dialog_opens_the_saved_entry_or_keeps_editing() {
         settle()
         main.showDuplicate("/Work/GitHub", "This entry already exists. Open it from the list to change it.")

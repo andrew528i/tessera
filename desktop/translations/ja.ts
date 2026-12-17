@@ -1239,6 +1239,16 @@
         <source>Export</source>
         <translation>エクスポート</translation>
     </message>
+    <message>
+        <location filename="../../qml/ImportExport.qml"/>
+        <source>the entry is too large</source>
+        <translation>エントリが大きすぎます</translation>
+    </message>
+    <message>
+        <location filename="../../qml/ImportExport.qml"/>
+        <source>Entry is too large to import</source>
+        <translation>エントリが大きすぎてインポートできません</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -2274,6 +2284,11 @@
         <location filename="../qml/MainWindow.qml" line="2968"/>
         <source>The file could not be read.</source>
         <translation>ファイルを読み込めませんでした</translation>
+    </message>
+    <message>
+        <location filename="../../qml/MainWindow.qml"/>
+        <source>Update Tessera on this device to see everything</source>
+        <translation>すべてを表示するには、このデバイスの Tessera を更新してください</translation>
     </message>
 </context>
 <context>
@@ -3776,6 +3791,16 @@
         <location filename="daemon.cpp" line="48"/>
         <source>{}: {error}</source>
         <translation>{}: {error}</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp"/>
+        <source>fields are limited to 64 KB</source>
+        <translation>フィールドは 64 KB までです</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp"/>
+        <source>entries are limited to 1 MiB</source>
+        <translation>エントリは 1 MiB までです</translation>
     </message>
 </context>
 </TS>

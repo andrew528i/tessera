@@ -91,4 +91,6 @@
     <string name="core_import_not_conflict">項目%1$sは競合ではありません</string>
     <string name="core_import_bitwarden_restricted">このBitwardenエクスポートはアカウント制限されており、作成したBitwardenアカウントでしか開けません。Bitwardenから暗号化されていないJSONまたはパスワード保護されたJSONとして再エクスポートしてください</string>
     <string name="core_import_bitwarden_kdf">このファイルのBitwarden KDF設定はサポートされていません</string>
+    <string name="core_entry_limit">エントリは 1 MiB までです</string>
+    <string name="core_field_limit">フィールドは 64 KB までです</string>
 </resources>

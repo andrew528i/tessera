@@ -1,6 +1,8 @@
 package dev.panzer.tessera
 
 import android.content.ClipboardManager
+import android.database.sqlite.SQLiteDatabase
+import android.util.Base64
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -35,6 +37,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import dev.panzer.tessera.data.Diagnostics
 import java.io.File
+import java.security.MessageDigest
 import dev.panzer.tessera.data.Prompts
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
@@ -641,5 +644,27 @@ class VaultListTest {
         assertEquals(ALL_GROUPS, app.filters.group.value)
         assertNull(app.filters.tag.value)
         compose.onNodeWithTag("group:all").assertIsSelected()
+    }
+
+    @Test
+    fun theHeaderNotesThatAnotherDeviceUsesANewerTessera() {
+        waitFor("entries")
+        val body = """{"format":2}""".toByteArray()
+        val statement = """{"body":"${Base64.encodeToString(body, Base64.NO_WRAP)}","signature":"AA=="}""".toByteArray()
+        val digest = MessageDigest.getInstance("SHA-256").digest(statement)
+        val path = File(File(app.filesDir, "vault"), "replica.db").path
+        val db = SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
+        try {
+            db.execSQL("INSERT OR REPLACE INTO statements (digest, body) VALUES (?, ?)", arrayOf<Any>(digest, statement))
+            runBlocking { app.vault.reload() }
+            waitFor("newerFormat")
+            compose.onNodeWithTag("newerFormat", useUnmergedTree = true).assert(hasText(app.getString(R.string.vault_newer_format)))
+            UiDevice.getInstance(instrumentation).executeShellCommand("screencap -p /data/local/tmp/sync-format-newer.png")
+        } finally {
+            db.execSQL("DELETE FROM statements WHERE digest = ?", arrayOf<Any>(digest))
+            db.close()
+            runBlocking { app.vault.reload() }
+        }
+        waitGone("newerFormat")
     }
 }

@@ -125,4 +125,5 @@
         <item quantity="one">%1$d login zapisany podczas blokady został dodany</item>
         <item quantity="other">%1$d loginów zapisanych podczas blokady zostało dodanych</item>
     </plurals>
+    <string name="vault_newer_format">Zaktualizuj Tessera na tym urządzeniu, aby zobaczyć wszystko</string>
 </resources>

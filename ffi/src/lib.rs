@@ -58,6 +58,7 @@ impl From<Error> for TesseraError {
             Error::NotFound => Self::NotFound,
             Error::Duplicate { id } => Self::Duplicate { id: id.to_string() },
             Error::Invalid(detail) => Self::Invalid { detail },
+            Error::Newer => Self::Invalid { detail: error.to_string() },
             Error::Network(detail) => Self::Network { detail },
             Error::Corrupt => Self::Corrupt,
             Error::Crypto | Error::Storage(_) => Self::Internal { detail: error.to_string() },
@@ -635,6 +636,7 @@ fn skipped_info(skipped: &core_import::Skipped) -> SkippedInfo {
     let reason = match skipped.reason {
         core_import::SkipReason::RecycleBin => "recycle-bin",
         core_import::SkipReason::Passkey => "passkey",
+        core_import::SkipReason::TooLarge => "too-large",
     };
     SkippedInfo { title: skipped.title.clone(), reason: reason.to_owned() }
 }
@@ -643,6 +645,7 @@ fn warning_info(warning: &core_import::Warning) -> ImportWarning {
     let kind = match warning {
         core_import::Warning::Expired(_) => "expired",
         core_import::Warning::Totp(_) => "totp",
+        core_import::Warning::TooLarge(_) => "too-large",
         core_import::Warning::Lost { what, .. } => match what {
             core_import::Lost::Tags => "lost-tags",
             core_import::Lost::History => "lost-history",
@@ -653,7 +656,7 @@ fn warning_info(warning: &core_import::Warning) -> ImportWarning {
         },
     };
     let title = match warning {
-        core_import::Warning::Expired(title) | core_import::Warning::Totp(title) | core_import::Warning::Lost { title, .. } => title.clone(),
+        core_import::Warning::Expired(title) | core_import::Warning::Totp(title) | core_import::Warning::Lost { title, .. } | core_import::Warning::TooLarge(title) => title.clone(),
     };
     ImportWarning { kind: kind.to_owned(), title }
 }
@@ -812,6 +815,7 @@ pub struct Tessera {
     invites: Arc<Invites>,
     serving: Mutex<Option<Serving>>,
     push: Mutex<Option<Option<String>>>,
+    journal: Mutex<Option<PathBuf>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -867,11 +871,16 @@ impl Tessera {
             invites: Arc::new(Invites::default()),
             serving: Mutex::new(None),
             push: Mutex::new(None),
+            journal: Mutex::new(None),
         }))
     }
 
     pub fn is_set_up(&self) -> Outcome<bool> {
         Ok(Vault::is_set_up(&self.replica)?)
+    }
+
+    pub fn set_journal(&self, folder: String) {
+        *lock(&self.journal) = Some(PathBuf::from(folder));
     }
 
     pub fn fingerprint(&self) -> String {
@@ -1062,15 +1071,15 @@ impl Tessera {
         let report = self.runtime.block_on(async {
             let mut client = PeerClient::connect(&target, &invite.peer, &self.identity).await?;
             let (header, statements) = client.enroll(&invite.token, &name, DeviceKind::Mobile).await?;
-            Replica::open(&self.replica)?.join(&header, &statements)?;
-            let mut replica = Replica::open(&self.replica)?;
+            self.open_replica()?.join(&header, &statements)?;
+            let mut replica = self.open_replica()?;
             sync::sync(&mut replica, &invite.peer, &mut client).await
         })?;
         Ok(SyncResult { received: report.received as u32, sent: report.sent as u32, files: report.files as u32, peers: 1, reached: vec![invite.peer], failures: Vec::new(), inbox: Vec::new() })
     }
 
     pub fn peers(&self) -> Outcome<Vec<PeerInfo>> {
-        let replica = Replica::open(&self.replica)?;
+        let replica = self.open_replica()?;
         let members = replica.members()?;
         let seen: std::collections::BTreeMap<String, u64> = replica.seen()?.into_iter().collect();
         let me = self.identity.fingerprint();
@@ -1098,7 +1107,7 @@ impl Tessera {
                 let mut client = tokio::time::timeout(CONNECT_TIMEOUT, PeerClient::connect(&target.address, &target.fingerprint, &self.identity))
                     .await
                     .map_err(|_| Error::Network(format!("{} did not answer", target.name)))??;
-                let mut replica = Replica::open(&self.replica)?;
+                let mut replica = self.open_replica()?;
                 sync::sync(&mut replica, &target.fingerprint, &mut client).await
             });
             match outcome {
@@ -1174,7 +1183,7 @@ impl Tessera {
             .map_err(|error| TesseraError::Network { detail: error.to_string() })?;
         let port = listener.local_addr().map_err(|error| TesseraError::Network { detail: error.to_string() })?.port();
         let address = if host.contains(':') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
-        let replica = Arc::new(Mutex::new(Replica::open(&self.replica)?));
+        let replica = Arc::new(Mutex::new(self.open_replica()?));
         let events = broadcast::channel(16).0;
         let service = PeerService::new(replica, Arc::new(Trust::new(Default::default())), self.invites.clone(), Arc::new(Codes::default()), events);
         let (stop, stopped) = oneshot::channel();
@@ -1198,7 +1207,7 @@ impl Tessera {
     }
 
     pub fn rename_device(&self, fingerprint: String, name: String) -> Outcome<()> {
-        let members = Replica::open(&self.replica)?.members()?;
+        let members = self.open_replica()?.members()?;
         if !members.contains(&fingerprint) {
             return Err(TesseraError::NotFound);
         }
@@ -1212,7 +1221,7 @@ impl Tessera {
         if fingerprint == self.identity.fingerprint() {
             return Err(TesseraError::Invalid { detail: "Remove this phone from another device".into() });
         }
-        if !Replica::open(&self.replica)?.members()?.contains(&fingerprint) {
+        if !self.open_replica()?.members()?.contains(&fingerprint) {
             return Err(TesseraError::NotFound);
         }
         self.sign(Claim::Remove { fingerprint })
@@ -1220,6 +1229,10 @@ impl Tessera {
 
     pub fn needs_recovery(&self) -> Outcome<bool> {
         self.with(|vault| Ok(vault.needs_recovery()?))
+    }
+
+    pub fn newer_format(&self) -> Outcome<bool> {
+        self.with(|vault| Ok(vault.newer_format()?))
     }
 
     pub fn recover(&self, password: String) -> Outcome<u32> {
@@ -1510,7 +1523,7 @@ impl Tessera {
     }
 
     pub fn can_save_locked(&self) -> Outcome<bool> {
-        Ok(Replica::open(&self.replica)?.members()?.inbox.is_some())
+        Ok(self.open_replica()?.members()?.inbox.is_some())
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1624,6 +1637,11 @@ impl Tessera {
 }
 
 impl Tessera {
+    fn open_replica(&self) -> tessera_core::Result<Replica> {
+        let journal = lock(&self.journal).clone();
+        Replica::open_with_logs(&self.replica, journal.as_deref())
+    }
+
     fn with<T>(&self, work: impl FnOnce(&mut Vault) -> Outcome<T>) -> Outcome<T> {
         let mut guard = lock(&self.vault);
         let vault = guard.as_mut().ok_or(TesseraError::Locked)?;
@@ -1700,7 +1718,7 @@ impl Tessera {
     }
 
     fn publish_profile(&self) -> Outcome<()> {
-        let mut replica = Replica::open(&self.replica)?;
+        let mut replica = self.open_replica()?;
         let me = self.identity.fingerprint();
         let members = replica.members()?;
         let Some(member) = members.get(&me) else {

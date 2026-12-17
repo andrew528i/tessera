@@ -93,7 +93,9 @@ class Vault(
     private val locked: LockedSaves,
 ) {
     private val directory = File(context.filesDir, "vault").path
-    private var core = Tessera(directory)
+    private val logs = File(context.getExternalFilesDir(null) ?: context.filesDir, "logs").path
+    private var core = openCore()
+    private fun openCore(): Tessera = Tessera(directory).also { it.setJournal(logs) }
     val nearby = Nearby(context)
     private val io = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -118,6 +120,9 @@ class Vault(
     private val _lockedNotice = MutableStateFlow<Int?>(null)
     val lockedNotice: StateFlow<Int?> = _lockedNotice.asStateFlow()
 
+    private val _newerFormat = MutableStateFlow(false)
+    val newerFormat: StateFlow<Boolean> = _newerFormat.asStateFlow()
+
     init {
         scope.launch { _sync.value = _sync.value.copy(last = settings.values.first().lastSync) }
     }
@@ -141,6 +146,7 @@ class Vault(
     private fun forget() {
         _entries.value = emptyList()
         _groups.value = emptyList()
+        _newerFormat.value = false
         if (_stage.value == Stage.Unlocked) _stage.value = Stage.Locked
     }
 
@@ -226,7 +232,7 @@ class Vault(
         val _ = runCatching { stopServing() }
         withContext(io) {
             core.wipe()
-            core = Tessera(directory)
+            core = openCore()
         }
         withContext(Dispatchers.IO) {
             index.clear()
@@ -240,6 +246,7 @@ class Vault(
         _gated.value = false
         _stage.value = Stage.Unpaired
         _lockedNotice.value = null
+        _newerFormat.value = false
     }
 
     suspend fun unlock(password: String) {
@@ -391,6 +398,7 @@ class Vault(
 
     suspend fun reload() {
         val (entries, groups) = call { it.entries() to it.groups() }
+        _newerFormat.value = runCatching { call { it.newerFormat() } }.getOrDefault(false)
         val shown = visible(entries)
         _entries.value = shown
         _groups.value = visible(groups, entries)

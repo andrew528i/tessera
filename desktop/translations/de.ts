@@ -1239,6 +1239,16 @@
         <source>Export</source>
         <translation>Exportieren</translation>
     </message>
+    <message>
+        <location filename="../../qml/ImportExport.qml"/>
+        <source>the entry is too large</source>
+        <translation>der Eintrag ist zu groß</translation>
+    </message>
+    <message>
+        <location filename="../../qml/ImportExport.qml"/>
+        <source>Entry is too large to import</source>
+        <translation>Der Eintrag ist zu groß für den Import</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -2274,6 +2284,11 @@
         <location filename="../qml/MainWindow.qml" line="2968"/>
         <source>The file could not be read.</source>
         <translation>Die Datei konnte nicht gelesen werden</translation>
+    </message>
+    <message>
+        <location filename="../../qml/MainWindow.qml"/>
+        <source>Update Tessera on this device to see everything</source>
+        <translation>Aktualisiere Tessera auf diesem Gerät, um alles zu sehen</translation>
     </message>
 </context>
 <context>
@@ -3776,6 +3791,16 @@
         <location filename="daemon.cpp" line="48"/>
         <source>{}: {error}</source>
         <translation>{}: {error}</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp"/>
+        <source>fields are limited to 64 KB</source>
+        <translation>Felder sind auf 64 KB begrenzt</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp"/>
+        <source>entries are limited to 1 MiB</source>
+        <translation>Einträge sind auf 1 MiB begrenzt</translation>
     </message>
 </context>
 </TS>

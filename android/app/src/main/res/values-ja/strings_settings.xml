@@ -379,4 +379,6 @@
     <string name="activity_undo_inbox_trashed">ログインはごみ箱に移動します。30日間は復元できます</string>
     <string name="activity_undo_inbox_restored">ログインは元のバージョンに戻ります</string>
     <string name="activity_undo_inbox_none">変更はありません。ログインにはすでにこのパスワードがあります</string>
+    <string name="import_warning_too_large">エントリが大きすぎてインポートできません</string>
+    <string name="import_skipped_too_large">エントリが大きすぎます</string>
 </resources>

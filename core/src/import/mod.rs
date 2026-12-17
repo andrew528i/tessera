@@ -4,8 +4,11 @@ mod onepassword;
 mod tessera;
 
 use crate::backup;
+use crate::clock::Stamp;
 use crate::error::{Error, Result, invalid};
-use crate::item::Kind;
+use crate::id::Id;
+use crate::item::{Field, Item, Kind, field};
+use crate::protocol::MAX_ATTACHMENT;
 use crate::vault::Change;
 
 pub const MAX_FILE: usize = 24 * 1024 * 1024;
@@ -181,6 +184,7 @@ pub struct Skipped {
 pub enum SkipReason {
     RecycleBin,
     Passkey,
+    TooLarge,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -188,6 +192,7 @@ pub enum Warning {
     Expired(String),
     Totp(String),
     Lost { title: String, what: Lost },
+    TooLarge(String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -262,21 +267,74 @@ pub fn read(format: Format, bytes: &[u8], secret: Option<&Unlock>) -> Result<Par
     if bytes.len() > MAX_FILE {
         return Err(invalid(format!("the file is larger than {MAX_FILE} bytes")));
     }
-    match format {
-        Format::TesseraBackup => tessera::read(bytes, secret),
-        Format::Kdbx => keepassxc::kdbx(bytes, secret),
-        Format::KeePassXml => keepassxc::xml(bytes),
-        Format::KeePassCsv => keepassxc::csv(bytes),
-        Format::KeePassHtml => keepassxc::html(bytes),
-        Format::Passkey => keepassxc::passkey(bytes),
-        Format::OnePassword1pux => onepassword::pux(bytes),
-        Format::OnePasswordCsv => onepassword::csv(bytes),
-        Format::OnePassword1pif => onepassword::pif(bytes),
-        Format::BitwardenJson => bitwarden::json(bytes),
-        Format::BitwardenCsv => bitwarden::csv(bytes),
-        Format::BitwardenEncryptedJson => bitwarden::encrypted_json(bytes, secret),
-        Format::BitwardenRestrictedJson => bitwarden::restricted_json(),
+    let mut parsed = match format {
+        Format::TesseraBackup => tessera::read(bytes, secret)?,
+        Format::Kdbx => keepassxc::kdbx(bytes, secret)?,
+        Format::KeePassXml => keepassxc::xml(bytes)?,
+        Format::KeePassCsv => keepassxc::csv(bytes)?,
+        Format::KeePassHtml => keepassxc::html(bytes)?,
+        Format::Passkey => keepassxc::passkey(bytes)?,
+        Format::OnePassword1pux => onepassword::pux(bytes)?,
+        Format::OnePasswordCsv => onepassword::csv(bytes)?,
+        Format::OnePassword1pif => onepassword::pif(bytes)?,
+        Format::BitwardenJson => bitwarden::json(bytes)?,
+        Format::BitwardenCsv => bitwarden::csv(bytes)?,
+        Format::BitwardenEncryptedJson => bitwarden::encrypted_json(bytes, secret)?,
+        Format::BitwardenRestrictedJson => bitwarden::restricted_json()?,
+    };
+    mark_oversize(&mut parsed);
+    Ok(parsed)
+}
+
+fn backup_attachments_fit(item: &Item, backup: &backup::Backup) -> bool {
+    item.live_attachments().all(|(id, attachment)| {
+        attachment.size <= MAX_ATTACHMENT as u64 && backup.file(*id).is_none_or(|data| data.len() <= MAX_ATTACHMENT)
+    })
+}
+
+fn draft_fits(draft: &Draft) -> bool {
+    let Ok(changes) = crate::vault::normalize(&draft.changes) else {
+        return true;
+    };
+    let stamp = Stamp { millis: 0, counter: 0, device: Id::default() };
+    let mut item = Item::new(Id::default(), draft.kind, stamp);
+    for change in &changes {
+        if let Some(value) = &change.value {
+            item.fields.insert(change.name.clone(), Field { value: Some(value.clone()), protected: change.protected, stamp });
+        }
     }
+    crate::format::check_item(&item).is_ok()
+        && serde_json::to_vec(&item).is_ok_and(|plain| plain.len() + 1024 <= crate::protocol::MAX_ENTRY)
+}
+
+fn mark_oversize(parsed: &mut Parsed) {
+    let Parsed { drafts, warnings, backup, .. } = parsed;
+    let mut added = Vec::new();
+    for draft in drafts {
+        let original = backup.as_ref().and_then(|backup| {
+            draft.key.parse::<Id>().ok().and_then(|id| backup.items.iter().find(|item| item.id == id))
+        });
+        let fits = match (original, backup.as_ref()) {
+            (Some(item), Some(backup)) => {
+                crate::format::check_item(item).is_ok()
+                    && backup_attachments_fit(item, backup)
+                    && serde_json::to_vec(item).is_ok_and(|plain| plain.len() + 1024 <= crate::protocol::MAX_ENTRY)
+            }
+            _ => draft_fits(draft),
+        };
+        if !fits {
+            let title = draft
+                .changes
+                .iter()
+                .find(|change| change.name == field::TITLE)
+                .and_then(|change| change.value.clone())
+                .unwrap_or_default();
+            let warning = Warning::TooLarge(title);
+            draft.warnings.push(warning.clone());
+            added.push(warning);
+        }
+    }
+    warnings.extend(added);
 }
 
 pub(crate) fn head_text(bytes: &[u8]) -> Option<&str> {

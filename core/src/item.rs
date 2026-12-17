@@ -141,6 +141,8 @@ pub struct Attachment {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Item {
+    #[serde(default = "crate::format::default_version")]
+    pub format: u32,
     pub id: Id,
     pub kind: Kind,
     pub created: Stamp,
@@ -157,6 +159,7 @@ pub struct Item {
 impl Item {
     pub fn new(id: Id, kind: Kind, created: Stamp) -> Self {
         Self {
+            format: crate::format::CURRENT,
             id,
             kind,
             created,

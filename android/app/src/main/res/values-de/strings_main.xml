@@ -119,4 +119,5 @@
         <item quantity="one">%1$d beim Sperren gespeicherten Login hinzugefügt</item>
         <item quantity="other">%1$d beim Sperren gespeicherte Logins hinzugefügt</item>
     </plurals>
+    <string name="vault_newer_format">Aktualisiere Tessera auf diesem Gerät, um alles zu sehen</string>
 </resources>

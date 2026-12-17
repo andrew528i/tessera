@@ -145,6 +145,7 @@ pub struct Vault {
     cache: BTreeMap<Id, Item>,
     split: BTreeSet<Id>,
     foreign: BTreeSet<Id>,
+    newer: bool,
     newest: Option<Stamp>,
     seen: Option<i64>,
 }
@@ -153,14 +154,28 @@ struct Merged {
     item: Option<Item>,
     readable: Vec<Row>,
     unreadable: Vec<Row>,
+    newer: Vec<Row>,
+}
+
+impl Merged {
+    fn blocks(&self, vector: &Vector) -> bool {
+        self.unreadable.iter().chain(self.newer.iter()).any(|row| vector.covers(&row.vector))
+    }
 }
 
 fn merge_rows(keys: &Keys, rows: Vec<Row>) -> Merged {
-    let mut merged = Merged { item: None, readable: Vec::new(), unreadable: Vec::new() };
+    let mut merged = Merged { item: None, readable: Vec::new(), unreadable: Vec::new(), newer: Vec::new() };
     for row in rows {
-        let Ok(opened) = keys.open_item(row.id, row.epoch, &row.blob) else {
-            merged.unreadable.push(row);
-            continue;
+        let opened = match keys.open_item(row.id, row.epoch, &row.blob) {
+            Ok(opened) => opened,
+            Err(Error::Newer) => {
+                merged.newer.push(row);
+                continue;
+            }
+            Err(_) => {
+                merged.unreadable.push(row);
+                continue;
+            }
         };
         let joined = match merged.item.take() {
             None => Ok(opened),
@@ -257,6 +272,7 @@ impl Vault {
             cache: BTreeMap::new(),
             split: BTreeSet::new(),
             foreign: BTreeSet::new(),
+            newer: false,
             newest: None,
             seen: None,
         };
@@ -287,20 +303,28 @@ impl Vault {
             return Err(Error::Rekeyed);
         }
         let mut groups: BTreeMap<Id, Vec<Row>> = BTreeMap::new();
+        let mut newer = replica::statements(&self.db)?
+            .iter()
+            .any(|statement| crate::members::version(statement).is_some_and(|version| version > crate::format::CURRENT));
         for row in replica::all_rows(&self.db)? {
+            if inbox::looks_like(&row.blob) {
+                if inbox::newer(&row.blob) {
+                    newer = true;
+                }
+                continue;
+            }
             groups.entry(row.id).or_default().push(row);
         }
         let mut cache = BTreeMap::new();
         let mut split = BTreeSet::new();
         let mut foreign = BTreeSet::new();
         for (id, rows) in groups {
-            let rows: Vec<Row> = rows.into_iter().filter(|row| !inbox::looks_like(&row.blob)).collect();
-            if rows.is_empty() {
-                continue;
-            }
             let merged = merge_rows(&self.keys, rows);
             if merged.readable.len() > 1 {
                 split.insert(id);
+            }
+            if !merged.newer.is_empty() {
+                newer = true;
             }
             if !merged.unreadable.is_empty() {
                 foreign.insert(id);
@@ -313,8 +337,14 @@ impl Vault {
         self.cache = cache;
         self.split = split;
         self.foreign = foreign;
+        self.newer = newer;
         self.seen = Some(version);
         Ok(())
+    }
+
+    pub fn newer_format(&mut self) -> Result<bool> {
+        self.refresh()?;
+        Ok(self.newer)
     }
 
     pub(crate) fn invalidate(&mut self) {
@@ -746,7 +776,7 @@ impl Vault {
             } else {
                 RowStatus::New
             };
-            let checked_by_default = !(draft.recycle || matches!(status, RowStatus::Copy));
+            let checked_by_default = !(draft.recycle || matches!(status, RowStatus::Copy) || oversized(draft));
             let title = fields.get(field::TITLE).map(|(value, _)| value.clone()).unwrap_or_default();
             let username = if draft.kind == Kind::Login {
                 fields.get(field::USERNAME).map(|(value, _)| value.clone()).unwrap_or_default()
@@ -848,6 +878,10 @@ impl Vault {
             let mut target: Option<Option<Id>> = None;
             for (index, draft) in parsed.drafts.iter().enumerate() {
                 let row = &preview.rows[index];
+                if selected.contains(&row.key) && oversized(draft) {
+                    skipped.push(import::Skipped { title: row.title.clone(), reason: import::SkipReason::TooLarge });
+                    continue;
+                }
                 let fields = normalized_fields(&draft.changes)?;
                 let digest = fields_content(draft.kind, &fields);
                 let is_backup = format == Format::TesseraBackup;
@@ -870,6 +904,7 @@ impl Vault {
                         }
                         if let Some(original) = backup_item.filter(|_| is_backup) {
                             let mut item = original.clone();
+                            item.format = crate::format::CURRENT;
                             if let Some(group) = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)? {
                                 item.set(field::GROUP, Some(group.to_string()), false, batch.stamp);
                             } else if !matches!(placement, Placement::KeepFolders) || draft.group.is_none() {
@@ -1114,14 +1149,19 @@ impl Vault {
         let mut settled = 0;
         for id in split {
             let merged = merge_rows(&self.keys, replica::siblings(&tx, id)?);
-            let Some(item) = merged.item.filter(|_| merged.readable.len() > 1) else {
-                continue;
-            };
-            let vector = Vector::joined(merged.readable.iter().map(|row| &row.vector));
-            if merged.unreadable.iter().any(|row| vector.covers(&row.vector)) {
+            if merged.item.is_none() || merged.readable.len() <= 1 {
                 continue;
             }
-            let blob = self.keys.seal_item(&item)?;
+            let vector = Vector::joined(merged.readable.iter().map(|row| &row.vector));
+            if !merged.newer.is_empty() || merged.blocks(&vector) {
+                continue;
+            }
+            let Some(item) = merged.item else {
+                continue;
+            };
+            let Ok(blob) = self.keys.seal_item(&item) else {
+                continue;
+            };
             if replica::store_version(&tx, &Version { id, vector, epoch: self.keys.epoch(), blob }, None)? {
                 settled += 1;
             }
@@ -1273,17 +1313,23 @@ impl Vault {
         for id in ids {
             let rows = replica::siblings(&tx, id)?;
             let merged = merge_rows(&self.keys, rows.clone());
+            if merged.item.is_none() {
+                continue;
+            }
+            let vector = replica::stamp_vector(&tx, Vector::joined(merged.readable.iter().map(|row| &row.vector)), &rows)?;
+            if !merged.newer.is_empty() || merged.blocks(&vector) {
+                continue;
+            }
             let Some(item) = merged.item else {
                 continue;
             };
             if item.kind == Kind::InboxKey {
                 continue;
             }
-            let vector = replica::stamp_vector(&tx, Vector::joined(merged.readable.iter().map(|row| &row.vector)), &rows)?;
-            if merged.unreadable.iter().any(|row| vector.covers(&row.vector)) {
+            let Ok(blob) = keys.seal_item(&item) else {
                 continue;
-            }
-            replica::store_version(&tx, &Version { id, vector, epoch: keys.epoch(), blob: keys.seal_item(&item)? }, None)?;
+            };
+            replica::store_version(&tx, &Version { id, vector, epoch: keys.epoch(), blob }, None)?;
         }
         for blob in replica::blobs(&tx, LIVE_BLOBS)? {
             let plain = self.keys.open_attachment(blob.id, blob.epoch, blob.data.as_deref().ok_or(Error::Corrupt)?)?;
@@ -1317,6 +1363,9 @@ impl Vault {
         for id in foreign {
             let rows = replica::siblings(&tx, id)?;
             let mut merged = merge_rows(&self.keys, rows.clone());
+            if !merged.newer.is_empty() {
+                continue;
+            }
             let mut vectors: Vec<Vector> = merged.readable.iter().map(|row| row.vector.clone()).collect();
             let mut still = Vec::new();
             for row in merged.unreadable.drain(..) {
@@ -1343,7 +1392,10 @@ impl Vault {
             if still.iter().any(|row| vector.covers(&row.vector)) {
                 continue;
             }
-            replica::store_version(&tx, &Version { id, vector, epoch: self.keys.epoch(), blob: self.keys.seal_item(&item)? }, None)?;
+            let Ok(blob) = self.keys.seal_item(&item) else {
+                continue;
+            };
+            replica::store_version(&tx, &Version { id, vector, epoch: self.keys.epoch(), blob }, None)?;
             recovered += 1;
         }
         for (orphan, _) in &orphans {
@@ -1443,6 +1495,9 @@ impl Vault {
         }
         let mut records: Vec<(Id, Vec<Vec<u8>>, bool)> = Vec::new();
         for (id, rows) in groups {
+            if rows.iter().any(|row| inbox::newer(&row.blob)) {
+                continue;
+            }
             let mut blobs: Vec<Vec<u8>> = rows.iter().filter(|row| inbox::looks_like(&row.blob)).map(|row| row.blob.clone()).collect();
             if blobs.is_empty() {
                 continue;
@@ -1824,7 +1879,7 @@ impl Batch<'_> {
         let rows = replica::siblings(&self.tx, item.id)?;
         let merged = merge_rows(self.keys, rows.clone());
         let vector = replica::stamp_vector(&self.tx, Vector::joined(merged.readable.iter().map(|row| &row.vector)), &rows)?;
-        if merged.unreadable.iter().any(|row| vector.covers(&row.vector)) {
+        if merged.blocks(&vector) {
             return Err(invalid(LOCKED_ENTRY));
         }
         let blob = self.keys.seal_item(&item)?;
@@ -1855,6 +1910,9 @@ impl Batch<'_> {
     }
 
     fn put_blob(&mut self, id: Id, data: &[u8]) -> Result<()> {
+        if data.len() > MAX_ATTACHMENT {
+            return Err(invalid(format!("files are limited to {} MiB", MAX_ATTACHMENT / 1024 / 1024)));
+        }
         let sealed = self.keys.seal_attachment(id, data)?;
         replica::put_blob(&self.tx, id, self.keys.epoch(), sealed)
     }
@@ -2003,6 +2061,10 @@ fn match_keys(kind: Kind, fields: &BTreeMap<String, (String, bool)>) -> Vec<Matc
     }
 }
 
+fn oversized(draft: &import::Draft) -> bool {
+    draft.warnings.iter().any(|warning| matches!(warning, import::Warning::TooLarge(_)))
+}
+
 fn changed_names(imported: &BTreeMap<String, (String, bool)>, existing: &BTreeMap<String, (String, bool)>) -> Vec<String> {
     let names: BTreeSet<&String> = imported.keys().chain(existing.keys()).collect();
     names
@@ -2089,6 +2151,12 @@ struct BackupState {
     gone: BTreeSet<Id>,
 }
 
+fn attachments_fit(item: &Item, backup: &backup::Backup) -> bool {
+    item.live_attachments().all(|(id, attachment)| {
+        attachment.size <= MAX_ATTACHMENT as u64 && backup.file(*id).is_none_or(|data| data.len() <= MAX_ATTACHMENT)
+    })
+}
+
 fn apply_backup(batch: &mut Batch<'_>, backup: &backup::Backup, state: &BackupState, group_override: Option<Option<Id>>) -> Result<(backup::Imported, Vec<Id>)> {
     let mut renamed: BTreeMap<String, Id> = BTreeMap::new();
     let mut added_ids = Vec::new();
@@ -2099,6 +2167,10 @@ fn apply_backup(batch: &mut Batch<'_>, backup: &backup::Backup, state: &BackupSt
         .filter(|item| !item.is_purged() && !matches!(item.kind, Kind::Usage | Kind::Activity | Kind::Inbox | Kind::InboxKey) && !state.gone.contains(&item.id));
     let (folders, items): (Vec<&Item>, Vec<&Item>) = usable.partition(|item| item.kind == Kind::Group);
     for folder in folders {
+        if crate::format::check_item(folder).is_err() {
+            imported.skipped += 1;
+            continue;
+        }
         let name = folder.value(field::TITLE).unwrap_or_default();
         match state.groups.get(name) {
             Some(existing) if *existing != folder.id && !state.known.contains(&folder.id) => {
@@ -2111,6 +2183,11 @@ fn apply_backup(batch: &mut Batch<'_>, backup: &backup::Backup, state: &BackupSt
     }
     for original in items {
         let mut item = original.clone();
+        item.format = crate::format::CURRENT;
+        if crate::format::check_item(&item).is_err() || !attachments_fit(&item, backup) {
+            imported.skipped += 1;
+            continue;
+        }
         if let Some(group) = item.value(field::GROUP).and_then(|group| renamed.get(group)).copied()
             && let Some(current) = item.fields.get_mut(field::GROUP)
         {
@@ -2308,7 +2385,7 @@ fn sort_key(item: &Item) -> (String, Id) {
     (item.value(field::TITLE).unwrap_or_default().to_lowercase(), item.id)
 }
 
-fn normalize(changes: &[Change]) -> Result<Vec<Change>> {
+pub(crate) fn normalize(changes: &[Change]) -> Result<Vec<Change>> {
     changes
         .iter()
         .map(|change| {
@@ -2509,6 +2586,63 @@ mod tests {
         .unwrap();
         vault.invalidate();
         foreign
+    }
+
+    #[test]
+    fn entries_over_the_limits_are_refused_and_a_newer_row_is_kept_untouched() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let mut vault = Vault::create(&path, b"password", test_kdf()).unwrap();
+        let stamp = crate::clock::Stamp { millis: 1, counter: 0, device: Id([1; 16]) };
+        let mut long = Item::new(Id::random().unwrap(), Kind::Note, stamp);
+        let result = vault.create_item(Kind::Note, &[Change::set(field::TITLE, "Long"), Change::set(field::NOTES, "x".repeat(crate::protocol::MAX_FIELD + 1))]);
+        assert!(matches!(result, Err(Error::Invalid(message)) if message == "fields are limited to 64 KB"));
+        assert!(vault.entries().unwrap().is_empty(), "a refused edit leaves nothing behind");
+        let mut crowded = vec![Change::set(field::TITLE, "Crowded")];
+        for index in 0..20 {
+            crowded.push(Change::set(&format!("custom.f{index}"), "x".repeat(crate::protocol::MAX_FIELD - 512)));
+        }
+        assert!(matches!(vault.create_item(Kind::Note, &crowded), Err(Error::Invalid(message)) if message == "entries are limited to 1 MiB"));
+        assert!(matches!(vault.attach(Id([1; 16]), "file", &vec![0; crate::protocol::MAX_ATTACHMENT + 1]), Err(Error::Invalid(message)) if message.contains("MiB")));
+        assert!(vault.create_item(Kind::Note, &[Change::set(field::TITLE, "Fine")]).is_ok());
+        long.set(field::TITLE, Some("Future".into()), false, stamp);
+        long.format = crate::format::CURRENT + 1;
+        let device = vault.device().unwrap();
+        let blob = vault.keys().seal_item(&long).unwrap();
+        replica::store_version(
+            &vault.db,
+            &Version { id: long.id, vector: [(device, 999)].into_iter().collect(), epoch: vault.keys().epoch(), blob: blob.clone() },
+            None,
+        )
+        .unwrap();
+        vault.invalidate();
+        assert!(vault.newer_format().unwrap());
+        assert_eq!(vault.entries().unwrap().len(), 1, "the entry with a newer row is not misread");
+        assert!(matches!(vault.item(long.id), Err(Error::NotFound)));
+        assert!(!vault.needs_recovery().unwrap(), "a newer row is not foreign data");
+        let rows = replica::siblings(&vault.db, long.id).unwrap();
+        assert!(rows.iter().any(|row| row.blob == blob), "the newer row stays byte for byte");
+    }
+
+    #[test]
+    fn a_newer_inbox_row_is_not_misread_or_tombstoned() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let device = vault.device().unwrap();
+        let record = Id::random().unwrap();
+        let blob = serde_json::to_vec(&serde_json::json!({ "tessera": "inbox", "format": 2, "id": record.to_string() })).unwrap();
+        replica::store_version(
+            &vault.db,
+            &Version { id: record, vector: [(device, 1)].into_iter().collect(), epoch: vault.keys().epoch(), blob: blob.clone() },
+            None,
+        )
+        .unwrap();
+        vault.invalidate();
+        assert!(vault.newer_format().unwrap());
+        assert!(vault.apply_inbox(1, "phone").unwrap().is_empty());
+        let rows = replica::siblings(&vault.db, record).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].blob, blob, "the newer inbox row stays untouched");
     }
 
     #[test]

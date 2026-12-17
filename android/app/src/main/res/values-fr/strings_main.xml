@@ -120,4 +120,5 @@
         <item quantity="one">Ajout de %1$d identifiant enregistré pendant que Tessera était verrouillée</item>
         <item quantity="other">Ajout de %1$d identifiants enregistrés pendant que Tessera était verrouillée</item>
     </plurals>
+    <string name="vault_newer_format">Mettez Tessera à jour sur cet appareil pour tout voir</string>
 </resources>

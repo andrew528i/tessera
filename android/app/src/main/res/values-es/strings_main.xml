@@ -120,4 +120,5 @@
         <item quantity="one">Se añadió %1$d inicio de sesión guardado con Tessera bloqueada</item>
         <item quantity="other">Se añadieron %1$d inicios de sesión guardados con Tessera bloqueada</item>
     </plurals>
+    <string name="vault_newer_format">Actualiza Tessera en este dispositivo para verlo todo</string>
 </resources>

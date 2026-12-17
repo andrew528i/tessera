@@ -374,6 +374,7 @@ impl Keys {
     }
 
     pub fn seal_item(&self, item: &Item) -> Result<Vec<u8>> {
+        crate::format::check_item(item)?;
         let plain = Zeroizing::new(serde_json::to_vec(item).map_err(|_| Error::Corrupt)?);
         self.at(self.epoch)?.item.seal(&aad(ITEM_PURPOSE, self.epoch, &item.id), &plain)
     }
@@ -385,10 +386,18 @@ impl Keys {
 
     pub fn open_item(&self, id: Id, epoch: u32, blob: &[u8]) -> Result<Item> {
         let plain = self.at(epoch)?.item.open(&aad(ITEM_PURPOSE, epoch, &id), blob)?;
-        let item: Item = serde_json::from_slice(&plain).map_err(|_| Error::Corrupt)?;
+        let version = crate::format::version_of(&plain).ok_or(Error::Corrupt)?;
+        if version == 0 {
+            return Err(Error::Corrupt);
+        }
+        if version > crate::format::CURRENT {
+            return Err(Error::Newer);
+        }
+        let mut item: Item = serde_json::from_slice(&plain).map_err(|_| Error::Corrupt)?;
         if item.id != id {
             return Err(Error::Corrupt);
         }
+        item.format = crate::format::CURRENT;
         Ok(item)
     }
 
@@ -454,6 +463,41 @@ mod tests {
         let unlocked = header.unlock(b"correct horse").unwrap();
         assert_eq!(unlocked.open_item(item().id, 1, &sealed).unwrap(), item());
         assert!(matches!(header.unlock(b"wrong"), Err(Error::WrongPassword)));
+    }
+
+    #[test]
+    fn rows_carry_their_format_and_unknown_newer_ones_are_left_alone() {
+        let (_, keys) = Header::create(b"pw", test_kdf()).unwrap();
+        let current = item();
+        let sealed = keys.seal_item(&current).unwrap();
+        let plain = keys.at(1).unwrap().item.open(&aad(ITEM_PURPOSE, 1, &current.id), &sealed).unwrap();
+        assert_eq!(crate::format::version_of(&plain), Some(crate::format::CURRENT));
+
+        let legacy = format!(r#"{{"id":"{}","kind":"login","created":{{"m":1,"c":0,"d":"{}"}},"fields":{{}}}}"#, current.id, current.created.device);
+        let old_sealed = keys.seal_plain(&current.id, legacy.as_bytes()).unwrap();
+        let opened = keys.open_item(current.id, 1, &old_sealed).unwrap();
+        assert_eq!(opened, Item::new(current.id, Kind::Login, current.created), "an older row reads as the current model");
+        assert_eq!(opened.format, crate::format::CURRENT);
+
+        let mut future = current.clone();
+        future.format = crate::format::CURRENT + 1;
+        let future_sealed = keys.seal_item(&future).unwrap();
+        assert!(matches!(keys.open_item(future.id, 1, &future_sealed), Err(Error::Newer)));
+        assert_eq!(keys.at(1).unwrap().item.open(&aad(ITEM_PURPOSE, 1, &future.id), &future_sealed).unwrap().as_slice(), serde_json::to_vec(&future).unwrap().as_slice(), "the newer row stays intact");
+    }
+
+    #[test]
+    fn entries_over_the_limits_are_refused_before_sealing() {
+        let (_, keys) = Header::create(b"pw", test_kdf()).unwrap();
+        let stamp = Stamp { millis: 1, counter: 0, device: Id([1; 16]) };
+        let mut long = Item::new(Id([2; 16]), Kind::Note, stamp);
+        long.set(field::NOTES, Some("x".repeat(crate::protocol::MAX_FIELD + 1)), false, stamp);
+        assert!(matches!(keys.seal_item(&long), Err(Error::Invalid(message)) if message.contains("64 KB")));
+        let mut big = Item::new(Id([3; 16]), Kind::Note, stamp);
+        for index in 0..20 {
+            big.set(&format!("custom.f{index}"), Some("x".repeat(crate::protocol::MAX_FIELD - 512)), false, stamp);
+        }
+        assert!(matches!(keys.seal_item(&big), Err(Error::Invalid(message)) if message.contains("1 MiB")));
     }
 
     #[test]

@@ -140,6 +140,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
     val entries by vault.entries.collectAsStateWithLifecycle()
     val groups by vault.groups.collectAsStateWithLifecycle()
     val sync by vault.sync.collectAsStateWithLifecycle()
+    val newerFormat by vault.newerFormat.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var query by app.filters.query
     var filterKey by app.filters.group
@@ -181,6 +182,14 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                     Column(Modifier.weight(1f)) {
                         Text("Tessera", style = MaterialTheme.typography.displaySmall, color = Palette.text)
                         SyncLine(sync)
+                        if (newerFormat) {
+                            Text(
+                                stringResource(R.string.vault_newer_format),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Palette.warning,
+                                modifier = Modifier.padding(top = 2.dp).testTag("newerFormat"),
+                            )
+                        }
                     }
                     IconAction(Icons.Rounded.Lock, stringResource(R.string.vault_lock), onClick = { vault.lock() }, tint = Palette.muted, tag = "lock")
                     IconAction(Icons.Rounded.Settings, stringResource(R.string.vault_settings), onClick = onSettings, tint = Palette.muted, tag = "settings")

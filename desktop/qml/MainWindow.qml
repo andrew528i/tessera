@@ -1384,6 +1384,29 @@ Window {
                     }
                 }
 
+                Rectangle {
+                    objectName: "newerFormatBanner"
+                    visible: main.status.newerFormat === true
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: visible ? newerFormatLabel.implicitHeight + 20 : 0
+                    radius: 8
+                    color: theme.base
+                    border.width: 1
+                    border.color: theme.warning
+                    Label {
+                        id: newerFormatLabel
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.margins: 10
+                        wrapMode: Text.WordWrap
+                        text: qsTr("Update Tessera on this device to see everything")
+                        color: theme.warning
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                    }
+                }
+
                 SearchBox {
                     id: searchField
                     objectName: "mainSearch"

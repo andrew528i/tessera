@@ -152,6 +152,7 @@ fun previewSummary(context: Context, preview: ImportPreview): List<String> = lis
 fun skipReason(context: Context, reason: String): String = when (reason) {
     "recycle-bin" -> context.getString(R.string.import_skipped_recycle)
     "passkey" -> context.getString(R.string.import_skipped_passkey)
+    "too-large" -> context.getString(R.string.import_skipped_too_large)
     else -> reason
 }
 
@@ -164,6 +165,7 @@ fun warningText(context: Context, kind: String): String = when (kind) {
     "lost-icons" -> context.getString(R.string.import_warning_icons)
     "lost-favorites" -> context.getString(R.string.import_warning_favorites)
     "lost-passkeys" -> context.getString(R.string.import_warning_passkeys)
+    "too-large" -> context.getString(R.string.import_warning_too_large)
     else -> kind
 }
 

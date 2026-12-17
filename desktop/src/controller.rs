@@ -2236,6 +2236,7 @@ mod tests {
             last_sync: Some(999_000),
             sync_error: Some("Phone did not answer".into()),
             recovery: false,
+            newer_format: false,
         });
         let state = controller.tray_state(1_000_000);
         assert_eq!(state.icon, crate::tray::ICON_LOCKED, "a locked client stays locked even when the daemon reports a sync problem");

@@ -418,9 +418,13 @@ impl Session {
 
     fn status(&mut self) -> Reply {
         let sync = self.shared.status();
-        let recovery = match self.vault.as_mut() {
-            Some(vault) => vault.needs_recovery().unwrap_or(false),
-            None => false,
+        let (recovery, newer_format) = match self.vault.as_mut() {
+            Some(vault) => {
+                let recovery = vault.needs_recovery().unwrap_or(false);
+                let newer_format = vault.newer_format().unwrap_or(false);
+                (recovery, newer_format)
+            }
+            None => (false, false),
         };
         ok(Status {
             vault: Vault::is_set_up(&self.shared.replica)?,
@@ -430,6 +434,7 @@ impl Session {
             last_sync: sync.last,
             sync_error: sync.error,
             recovery,
+            newer_format,
         })
     }
 

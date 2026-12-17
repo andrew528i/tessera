@@ -120,4 +120,5 @@
         <item quantity="one">%1$d login salvo enquanto o Tessera estava bloqueado foi adicionado</item>
         <item quantity="other">%1$d logins salvos enquanto o Tessera estava bloqueado foram adicionados</item>
     </plurals>
+    <string name="vault_newer_format">Atualize o Tessera neste dispositivo para ver tudo</string>
 </resources>

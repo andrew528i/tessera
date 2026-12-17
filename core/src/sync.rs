@@ -6,9 +6,10 @@ use rusqlite::{Connection, TransactionBehavior};
 use crate::clock::now_millis;
 use crate::error::{Error, Result, invalid};
 use crate::id::Id;
+use crate::journal;
 use crate::keys::Header;
 use crate::members::{Members, digest_of};
-use crate::protocol::{Blob, Hello, Page, Welcome};
+use crate::protocol::{Blob, Hello, Page, Welcome, MAX_BATCH, MAX_STATEMENT};
 pub use crate::replica::Applied;
 use crate::replica;
 
@@ -31,11 +32,28 @@ pub struct Report {
 
 pub struct Replica {
     db: Connection,
+    journal: journal::Journal,
 }
 
 impl Replica {
     pub fn open(path: &Path) -> Result<Self> {
-        Ok(Self { db: replica::open(path)? })
+        Self::open_with_logs(path, None)
+    }
+
+    pub fn open_with_logs(path: &Path, logs: Option<&Path>) -> Result<Self> {
+        let folder = match logs {
+            Some(folder) => folder.to_owned(),
+            None => path
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new("."))
+                .join("logs"),
+        };
+        Ok(Self { db: replica::open(path)?, journal: journal::Journal::new(folder, journal::LIMIT) })
+    }
+
+    pub fn note(&self, area: &str, message: &str) {
+        let _ = self.journal.write(area, message);
     }
 
     pub fn header(&self) -> Result<Option<Header>> {
@@ -91,14 +109,29 @@ impl Replica {
     }
 
     fn accept(&mut self, offered: Option<&Header>, statements: &[Vec<u8>], caller: Option<&str>) -> Result<usize> {
+        let total = statements
+            .iter()
+            .try_fold(0usize, |sum, statement| sum.checked_add(statement.len()))
+            .unwrap_or(usize::MAX);
+        if total > MAX_BATCH {
+            self.note("sync", "an oversized device list was offered");
+            return Err(invalid("an oversized device list was offered"));
+        }
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let adopted = offered.map(|header| replica::adopt_header(&tx, header)).transpose()?.unwrap_or(false);
         let Some(header) = replica::header(&tx)? else {
             return Ok(0);
         };
         let mut added = usize::from(adopted);
+        let mut rejected = Vec::new();
         for statement in statements {
-            if crate::members::read(statement, &header).is_some() && replica::add_statement(&tx, statement)? {
+            if statement.len() > MAX_STATEMENT {
+                rejected.push("a statement was too large".to_owned());
+                continue;
+            }
+            let keep = crate::members::read(statement, &header).is_some()
+                || crate::members::version(statement).is_some_and(|version| version > crate::format::CURRENT);
+            if keep && replica::add_statement(&tx, statement)? {
                 added += 1;
             }
         }
@@ -112,6 +145,9 @@ impl Replica {
             return Err(invalid("the other device is not part of the vault under its new master password"));
         }
         tx.commit()?;
+        for message in rejected {
+            self.note("sync", &format!("rejected an oversized statement from a peer: {message}"));
+        }
         Ok(added)
     }
 
@@ -139,6 +175,10 @@ impl Replica {
     }
 
     pub fn accept_push(&mut self, peer: &str, log: Id, page: &Page) -> Result<Applied> {
+        if let Err(error) = replica::check_page(page) {
+            self.note("sync", &format!("rejected oversized input from {peer}: {error}"));
+            return Err(error);
+        }
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let at = match replica::cursor(&tx, peer)? {
             Some((known, at)) if known == log => at,
@@ -148,6 +188,9 @@ impl Replica {
         let applied = replica::apply_page(&tx, page, peer)?;
         replica::set_cursor(&tx, peer, log, page.next.max(at), now_millis())?;
         tx.commit()?;
+        for message in &applied.rejected {
+            self.note("sync", &format!("rejected a change from {peer}: {message}"));
+        }
         Ok(applied)
     }
 
@@ -156,7 +199,14 @@ impl Replica {
     }
 
     pub fn accept_blob(&mut self, blob: &Blob) -> Result<bool> {
-        replica::store_blob_data(&self.db, blob)
+        match replica::store_blob_data(&self.db, blob) {
+            Ok(changed) => Ok(changed),
+            Err(Error::Invalid(message)) => {
+                self.note("sync", &format!("rejected a file from a peer: {message}"));
+                Err(Error::Invalid(message))
+            }
+            Err(error) => Err(error),
+        }
     }
 
     pub fn missing(&self) -> Result<Vec<Id>> {
@@ -164,11 +214,18 @@ impl Replica {
     }
 
     fn take_page(&mut self, peer: &str, log: Id, page: &Page) -> Result<Applied> {
+        if let Err(error) = replica::check_page(page) {
+            self.note("sync", &format!("rejected oversized input from {peer}: {error}"));
+            return Err(error);
+        }
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let at = replica::cursor(&tx, peer)?.filter(|(known, _)| *known == log).map_or(0, |(_, at)| at);
         let applied = replica::apply_page(&tx, page, peer)?;
         replica::set_cursor(&tx, peer, log, page.next.max(at), now_millis())?;
         tx.commit()?;
+        for message in &applied.rejected {
+            self.note("sync", &format!("rejected a change from {peer}: {message}"));
+        }
         Ok(applied)
     }
 
@@ -224,10 +281,16 @@ pub async fn sync<R: Remote>(replica: &mut Replica, peer: &str, remote: &mut R) 
     }
 
     for id in replica.missing()? {
-        if let Some(blob) = remote.blob(id).await?
-            && replica.accept_blob(&blob)?
-        {
-            report.files += 1;
+        match remote.blob(id).await {
+            Ok(Some(blob)) => match replica.accept_blob(&blob) {
+                Ok(true) => report.files += 1,
+                Ok(false) => {}
+                Err(Error::Invalid(message)) => replica.note("sync", &format!("rejected a file from {peer}: {message}")),
+                Err(error) => return Err(error),
+            },
+            Ok(None) => {}
+            Err(Error::Invalid(message)) => replica.note("sync", &format!("rejected a file from {peer}: {message}")),
+            Err(error) => return Err(error),
         }
     }
     for id in remote.missing().await? {

@@ -395,4 +395,6 @@
     <string name="activity_undo_inbox_trashed">Der Login wandert in den Papierkorb. Er kann 30 Tage lang wiederhergestellt werden</string>
     <string name="activity_undo_inbox_restored">Der Login kehrt zu seiner vorherigen Version zurück</string>
     <string name="activity_undo_inbox_none">Nichts ändert sich: Der Login hat dieses Passwort bereits</string>
+    <string name="import_warning_too_large">Der Eintrag ist zu groß für den Import</string>
+    <string name="import_skipped_too_large">der Eintrag ist zu groß</string>
 </resources>

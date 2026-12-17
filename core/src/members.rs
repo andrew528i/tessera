@@ -86,6 +86,8 @@ enum Signer {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Body {
+    #[serde(default = "crate::format::default_version")]
+    format: u32,
     #[serde(flatten)]
     claim: Claim,
     at: u64,
@@ -145,18 +147,27 @@ pub fn sign_vault(claim: Claim, at: u64, header: &Header, keys: &Keys) -> Result
     if matches!(claim, Claim::Profile { .. }) {
         return Err(invalid("a device signs its own profile"));
     }
-    seal(&Body { claim, at, signer: Signer::Vault { vault: header.vault, epoch: header.epoch } }, |message| keys.sign(message))
+    seal(&Body { format: crate::format::CURRENT, claim, at, signer: Signer::Vault { vault: header.vault, epoch: header.epoch } }, |message| keys.sign(message))
 }
 
 pub fn sign_device(claim: Claim, at: u64, key: &[u8], sign: impl FnOnce(&[u8]) -> Result<Vec<u8>>) -> Result<Vec<u8>> {
     if !matches!(claim, Claim::Profile { .. }) || claim.fingerprint() != fingerprint(key) {
         return Err(invalid("a device signs only its own profile"));
     }
-    seal(&Body { claim, at, signer: Signer::Device { key: key.to_vec() } }, sign)
+    seal(&Body { format: crate::format::CURRENT, claim, at, signer: Signer::Device { key: key.to_vec() } }, sign)
+}
+
+pub fn version(statement: &[u8]) -> Option<u32> {
+    let envelope: Envelope = serde_json::from_slice(statement).ok()?;
+    crate::format::version_of(&envelope.body)
 }
 
 pub fn read(statement: &[u8], header: &Header) -> Option<Statement> {
     let envelope: Envelope = serde_json::from_slice(statement).ok()?;
+    let version = crate::format::version_of(&envelope.body)?;
+    if version == 0 || version > crate::format::CURRENT {
+        return None;
+    }
     let body: Body = serde_json::from_slice(&envelope.body).ok()?;
     body.claim.check().ok()?;
     let message = message(&envelope.body);
@@ -418,5 +429,40 @@ mod tests {
         let reversed: Vec<Vec<u8>> = statements.iter().rev().cloned().collect();
         assert_eq!(digest_of(&statements), digest_of(&reversed));
         assert_ne!(digest_of(&statements), digest_of(&statements[..1]));
+    }
+
+    #[test]
+    fn old_statements_without_a_format_still_verify_and_future_ones_are_not_read() {
+        use serde::Serialize;
+
+        #[derive(Serialize)]
+        struct OldBody<'a> {
+            #[serde(flatten)]
+            claim: &'a Claim,
+            at: u64,
+            #[serde(flatten)]
+            signer: &'a Signer,
+        }
+
+        let (header, keys) = Header::create(b"pw", test_kdf()).unwrap();
+        let desk = Device::new();
+        let claim = Claim::Add { fingerprint: desk.fingerprint(), name: "desk".into(), kind: DeviceKind::Desktop };
+        let signer = Signer::Vault { vault: header.vault, epoch: header.epoch };
+        let body = serde_json::to_vec(&OldBody { claim: &claim, at: 10, signer: &signer }).unwrap();
+        let signature = keys.sign(&message(&body)).unwrap();
+        let old = serde_json::to_vec(&Envelope { body, signature }).unwrap();
+        assert_eq!(version(&old), Some(1));
+        assert_eq!(read(&old, &header).unwrap().claim, claim, "older statements keep working");
+
+        let fresh = add(&desk, "desk", 10, &header, &keys);
+        assert_eq!(version(&fresh), Some(crate::format::CURRENT));
+        let envelope: Envelope = serde_json::from_slice(&fresh).unwrap();
+        let mut value: serde_json::Value = serde_json::from_slice(&envelope.body).unwrap();
+        assert_eq!(value["format"], crate::format::CURRENT);
+        value["format"] = serde_json::json!(crate::format::CURRENT + 1);
+        let newer = serde_json::to_vec(&Envelope { body: serde_json::to_vec(&value).unwrap(), signature: envelope.signature }).unwrap();
+        assert_eq!(version(&newer), Some(crate::format::CURRENT + 1));
+        assert!(read(&newer, &header).is_none());
+        assert!(Members::compute(Some(&header), &[newer]).devices.is_empty());
     }
 }

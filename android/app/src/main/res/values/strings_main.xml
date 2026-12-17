@@ -119,4 +119,5 @@
         <item quantity="one">Added %1$d login saved while Tessera was locked</item>
         <item quantity="other">Added %1$d logins saved while Tessera was locked</item>
     </plurals>
+    <string name="vault_newer_format">Update Tessera on this device to see everything</string>
 </resources>

@@ -83,6 +83,7 @@ class QuickFlowTest {
                 app.vault.unlock(password!!)
                 app.vault.enter()
             }
+            app.vault.ungate()
             app.vault.create(
                 Kind.LOGIN,
                 listOf(

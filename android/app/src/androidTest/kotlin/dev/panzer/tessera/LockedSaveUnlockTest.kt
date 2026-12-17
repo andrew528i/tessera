@@ -20,6 +20,7 @@ import androidx.test.uiautomator.Until
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.ui.MainActivity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -39,10 +40,13 @@ class LockedSaveUnlockTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val compose = createAndroidComposeRule<MainActivity>()
 
+    private var setupSeen = 0
+
     private val unlocked = object : ExternalResource() {
         override fun before() {
             assumeTrue("needs a test hub, run make check", link != null && password != null)
             runBlocking {
+                setupSeen = app.settings.values.first().setupSeen
                 app.settings.setSetupSeen(SETUP_VERSION)
                 if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Emulator")
                 if (app.vault.stage.value != Stage.Unlocked) {
@@ -51,6 +55,10 @@ class LockedSaveUnlockTest {
                 }
             }
             app.vault.ungate()
+        }
+
+        override fun after() {
+            runBlocking { app.settings.setSetupSeen(setupSeen) }
         }
     }
 

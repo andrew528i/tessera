@@ -64,10 +64,13 @@ class VaultListTest {
     private val password = InstrumentationRegistry.getArguments().getString("password")
     private val compose = createAndroidComposeRule<MainActivity>()
 
+    private var setupSeen = 0
+
     private val unlocked = object : ExternalResource() {
         override fun before() {
             assumeTrue("needs a test hub, run make check", link != null && password != null)
             runBlocking {
+                setupSeen = app.settings.values.first().setupSeen
                 app.settings.setSetupSeen(SETUP_VERSION)
                 if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Emulator")
                 if (app.vault.stage.value != Stage.Unlocked) {
@@ -81,6 +84,10 @@ class VaultListTest {
                 app.filters.group.value = ALL_GROUPS
                 app.filters.tag.value = null
             }
+        }
+
+        override fun after() {
+            runBlocking { app.settings.setSetupSeen(setupSeen) }
         }
     }
 
@@ -398,8 +405,15 @@ class VaultListTest {
         compose.onNodeWithTag("exportPasskeyPassword").performTextInput(password!!)
         compose.onNodeWithTag("exportPasskeyConfirm").performClick()
         val device = UiDevice.getInstance(instrumentation)
-        assertTrue("the system asks where to save the file", device.wait(Until.hasObject(By.pkg(java.util.regex.Pattern.compile(".*documentsui"))), 15_000))
-        device.pressBack()
+        val picker = java.util.regex.Pattern.compile(".*documentsui")
+        assertTrue("the system asks where to save the file", device.wait(Until.hasObject(By.pkg(picker)), 15_000))
+        device.wait(Until.findObject(By.res("android", "title").pkg(picker)), 15_000) ?: error("the save dialog did not finish loading")
+        val closed = System.currentTimeMillis() + 15_000
+        while (device.hasObject(By.pkg(picker)) && System.currentTimeMillis() < closed) {
+            device.pressBack()
+            device.wait(Until.gone(By.pkg(picker)), 2_000)
+        }
+        assertTrue("the save dialog closes", !device.hasObject(By.pkg(picker)))
         waitFor("field:passkey")
     }
 
@@ -416,6 +430,7 @@ class VaultListTest {
         compose.waitUntil(5_000) { compose.onNodeWithTag("edit:card.expiry").fetchSemanticsNode().config[SemanticsProperties.EditableText].text == "04/29" }
         compose.onNodeWithTag("save").performClick()
         waitGone("save")
+        compose.waitUntil(5_000) { app.vault.entries.value.any { it.title == "Masked card" } }
         val card = app.vault.entries.value.single { it.title == "Masked card" }
         val fields = runBlocking { app.vault.item(card.id) }.fields.associate { it.name to it.value }
         assertEquals("4111111111111111", fields["card.number"])

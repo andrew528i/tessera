@@ -1972,16 +1972,16 @@ fn installed_browser_sources_come_first_on_android_and_firefox_falls_back_to_fil
             "firefox",
             "brave",
             "vanadium",
+            "tessera",
+            "bitwarden",
+            "1password",
+            "keepassxc",
+            "apple",
             "samsung-internet",
             "edge",
             "opera",
             "vivaldi",
-            "duckduckgo",
-            "tessera",
-            "keepassxc",
-            "1password",
-            "bitwarden",
-            "apple"
+            "duckduckgo"
         ]
     );
     assert!(android[..4].iter().all(|entry| entry.installed));

@@ -432,6 +432,23 @@ pub fn available_sources(platform: Platform, detected: &[DetectedBrowser]) -> Ve
             });
         }
     }
+    for source in [Source::Tessera, Source::Bitwarden, Source::OnePassword, Source::KeePassXc, Source::Apple] {
+        let Some(info) = SOURCES.iter().find(|info| info.source == source) else {
+            continue;
+        };
+        entries.push(SourceEntry {
+            id: info.source.key(),
+            logo: base_logo(info.source),
+            title_key: info.title_key,
+            help_key: info.help_key,
+            formats: info.formats,
+            origin: info.origin,
+            installed: false,
+            path: String::new(),
+            profiles: Vec::new(),
+            icon: None,
+        });
+    }
     for browser in order {
         if detected.iter().any(|found| found.browser == *browser) {
             continue;
@@ -443,26 +460,6 @@ pub fn available_sources(platform: Platform, detected: &[DetectedBrowser]) -> Ve
             help_key: browser.help_key(),
             formats: browser.formats(),
             origin: SourceOrigin::File,
-            installed: false,
-            path: String::new(),
-            profiles: Vec::new(),
-            icon: None,
-        });
-    }
-    for info in SOURCES.iter().filter(|info| matches!(info.origin, SourceOrigin::File)) {
-        if matches!(info.source, Source::Chrome | Source::Firefox) {
-            continue;
-        }
-        if entries.iter().any(|entry| entry.id == info.source.key()) {
-            continue;
-        }
-        entries.push(SourceEntry {
-            id: info.source.key(),
-            logo: base_logo(info.source),
-            title_key: info.title_key,
-            help_key: info.help_key,
-            formats: info.formats,
-            origin: info.origin,
             installed: false,
             path: String::new(),
             profiles: Vec::new(),

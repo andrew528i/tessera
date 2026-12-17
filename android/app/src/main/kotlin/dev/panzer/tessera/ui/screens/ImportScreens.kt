@@ -254,7 +254,7 @@ private fun ImportSourcePanel(
                         if (index > 0) Divider()
                         SettingRow(
                             stringResource(sourceTitleKey(info.titleKey)),
-                            stringResource(sourceHelpKey(info.helpKey)),
+                            null,
                             onClick = { onPick(info) },
                             tag = "$tagPrefix${sourceTag(info.id)}",
                             leading = { ImportSourceLogo(info) },
@@ -270,7 +270,7 @@ private fun ImportSourcePanel(
                     if (index > 0) Divider()
                     SettingRow(
                         stringResource(sourceTitleKey(info.titleKey)),
-                        stringResource(sourceHelpKey(info.helpKey)),
+                        null,
                         onClick = { onPick(info) },
                         tag = "$tagPrefix${sourceTag(info.id)}",
                         leading = { ImportSourceLogo(info) },
@@ -598,6 +598,14 @@ fun ImportFlowScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = Palette.muted,
                         )
+                        sources.firstOrNull { it.id == chosenSource }?.let { info ->
+                            Text(
+                                stringResource(sourceHelpKey(info.helpKey)),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Palette.muted,
+                                modifier = Modifier.testTag("importSourceHint"),
+                            )
+                        }
                         val chosen = file
                         if (chosen != null && format != null) {
                             Text(chosen.name, style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.testTag("pickedFile"))

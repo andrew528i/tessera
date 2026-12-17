@@ -17,7 +17,7 @@ Small local logo assets used by the import source lists. No logo is hotlinked at
 | Vivaldi | `vivaldi` | Simple Icons `vivaldi` | Simple Icons CC0 1.0; Vivaldi is a Vivaldi Technologies trademark |
 | Microsoft Edge | `edge` | Simple Icons `microsoftedge` | Simple Icons CC0 1.0; Microsoft Edge is a Microsoft trademark |
 | Opera | `opera` | Simple Icons `opera` | Simple Icons CC0 1.0; Opera is an Opera trademark |
-| Samsung Internet | `samsung-internet` | Simple Icons `samsung` | Simple Icons CC0 1.0; Samsung is a Samsung trademark |
+| Samsung Internet | `samsung-internet` | Custom globe mark created for Tessera (no Simple Icons entry) | GPL-3.0-or-later, same as Tessera; Samsung Internet is a Samsung trademark |
 | DuckDuckGo | `duckduckgo` | Simple Icons `duckduckgo` | Simple Icons CC0 1.0; DuckDuckGo is a DuckDuckGo trademark |
 | Vanadium | `vanadium` | Google Material Icons `public` glyph | Apache License 2.0; Vanadium is a GrapheneOS project name |
 

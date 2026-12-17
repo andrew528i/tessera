@@ -180,11 +180,13 @@ class ImportShotsTest {
             waitFor("sourceChrome")
             waitFor("sourceFirefox")
             waitFor("sourceApple")
-            waitForText("Chrome → Password Manager → Export")
-            waitForText("On iPhone: Settings → Apps → Safari → Export")
             assertTrue("no installed browser header without installed browsers", compose.onAllNodes(hasText("Installed on this phone")).fetchSemanticsNodes().isEmpty())
+            assertTrue("export hints are not in the source list", compose.onAllNodes(hasText("Chrome → Password Manager → Export")).fetchSemanticsNodes().isEmpty())
             compose.onNodeWithTag("sourceApple").performScrollTo()
             shot("01-import-sources.png")
+            compose.onNodeWithTag("sourceChrome").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitFor("importSourceHint")
+            waitForText("Chrome → Password Manager → Export")
         } finally {
             BrowserDetection.overrideForTests = null
         }
@@ -199,8 +201,6 @@ class ImportShotsTest {
             waitFor("sourceChrome")
             waitFor("sourceBrave")
             waitForText("Installed on this phone")
-            waitForText("Chrome → Password Manager → Export")
-            waitForText("Brave → Settings → Passwords → Export")
             assertTrue("Brave is offered as an installed browser", compose.exists("sourceBrave"))
             assertTrue("Tessera backup stays under Other", compose.exists("sourceTessera"))
             shot("04-import-sources-installed.png")

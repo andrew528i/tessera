@@ -2171,6 +2171,11 @@ mod tests {
         assert_eq!(
             sources.iter().map(|source| source.id.as_str()).collect::<Vec<_>>(),
             [
+                "tessera",
+                "bitwarden",
+                "1password",
+                "keepassxc",
+                "apple",
                 "chrome",
                 "firefox",
                 "brave",
@@ -2179,12 +2184,7 @@ mod tests {
                 "opera",
                 "vivaldi",
                 "duckduckgo",
-                "vanadium",
-                "tessera",
-                "keepassxc",
-                "1password",
-                "bitwarden",
-                "apple"
+                "vanadium"
             ]
         );
         assert!(sources.iter().all(|source| !source.installed && !source.logo.is_empty()));
@@ -2194,18 +2194,18 @@ mod tests {
             [
                 "chrome",
                 "brave",
+                "tessera",
+                "bitwarden",
+                "1password",
+                "keepassxc",
+                "apple",
                 "firefox",
                 "samsung-internet",
                 "edge",
                 "opera",
                 "vivaldi",
                 "duckduckgo",
-                "vanadium",
-                "tessera",
-                "keepassxc",
-                "1password",
-                "bitwarden",
-                "apple"
+                "vanadium"
             ]
         );
         let brave = installed.iter().find(|source| source.id == "brave").unwrap();

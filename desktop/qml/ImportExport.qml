@@ -361,6 +361,50 @@ ColumnLayout {
 
     focus: true
 
+    component SourceRow: Button {
+        id: sourceRow
+        property var source: null
+        property string sourceId: source ? source.id : ""
+        property string sourceLogo: source && source.logo ? source.logo : ""
+        property string sourceIconPath: source && source.icon ? source.icon : ""
+        objectName: importExport.sourceObjectName(sourceId)
+        Layout.fillWidth: true
+        implicitHeight: 44
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+        Accessible.role: Accessible.Button
+        Accessible.name: text
+        background: Rectangle {
+            color: sourceRow.activeFocus ? palette.selection : sourceRow.hovered ? palette.midlight : "transparent"
+        }
+        contentItem: Item {
+            implicitHeight: 44
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
+                spacing: 10
+                EntryIcon {
+                    Layout.alignment: Qt.AlignVCenter
+                    title: sourceRow.text
+                    source: importExport.sourceIcon(sourceRow.sourceId, sourceRow.sourceLogo, sourceRow.sourceIconPath)
+                    size: 30
+                }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    text: sourceRow.text
+                    color: palette.windowText
+                    font.pixelSize: 13
+                    elide: Text.ElideRight
+                }
+            }
+        }
+        ToolTip.text: text
+        ToolTip.delay: 500
+    }
+
     RowLayout {
         Layout.fillWidth: true
         Label {
@@ -375,7 +419,7 @@ ColumnLayout {
             text: "←"
             Layout.preferredWidth: 40
             enabled: !importExport.busy
-            onClicked: importExport.closeRequested()
+            onClicked: importExport.back()
             ToolTip.visible: hovered
             ToolTip.text: qsTr("Back")
         }
@@ -420,60 +464,94 @@ ColumnLayout {
         ScrollView {
             id: sourceScroll
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(sourceButtons.implicitHeight, Math.max(64, importExport.maxHeight - 104))
+            Layout.preferredHeight: Math.min(sourcePanel.implicitHeight, Math.max(64, importExport.maxHeight - 56))
             clip: true
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             ScrollBar.vertical.policy: ScrollBar.AsNeeded
             ColumnLayout {
-                id: sourceButtons
                 width: sourceScroll.availableWidth
-                spacing: 8
-                Label {
-                    visible: importExport.installedSources.length > 0
-                    text: qsTr("Installed")
-                    color: palette.placeholderText
-                    font.pixelSize: 11
-                }
-                Repeater {
-                    model: importExport.installedSources
-                    OverlayButton {
-                        objectName: importExport.sourceObjectName(modelData.id)
-                        Layout.fillWidth: true
-                        text: importExport.sourceTitle(modelData.id)
-                        icon.source: importExport.sourceIcon(modelData.id, modelData.logo, modelData.icon)
-                        iconTile: true
-                        alignLeft: true
-                        enabled: !importExport.busy
-                        onClicked: importExport.pickSource(modelData)
-                    }
-                }
-                Label {
-                    visible: importExport.installedSources.length > 0
-                    text: qsTr("Other")
-                    color: palette.placeholderText
-                    font.pixelSize: 11
-                }
-                Repeater {
-                    model: importExport.otherSources
-                    OverlayButton {
-                        objectName: importExport.sourceObjectName(modelData.id)
-                        Layout.fillWidth: true
-                        text: importExport.sourceTitle(modelData.id)
-                        icon.source: importExport.sourceIcon(modelData.id, modelData.logo, modelData.icon)
-                        iconTile: true
-                        alignLeft: true
-                        enabled: !importExport.busy
-                        onClicked: importExport.pickSource(modelData)
+                spacing: 0
+                Rectangle {
+                    id: sourcePanel
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 600
+                    Layout.alignment: Qt.AlignLeft
+                    implicitHeight: panelColumn.implicitHeight
+                    radius: 8
+                    color: palette.base
+                    border.width: 1
+                    border.color: palette.mid
+                    clip: true
+                    ColumnLayout {
+                        id: panelColumn
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        spacing: 0
+                        Label {
+                            visible: importExport.installedSources.length > 0
+                            Layout.leftMargin: 12
+                            Layout.topMargin: 8
+                            Layout.bottomMargin: 4
+                            text: qsTr("Installed")
+                            color: palette.placeholderText
+                            font.pixelSize: 11
+                        }
+                        Repeater {
+                            model: importExport.installedSources
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Rectangle {
+                                    visible: index > 0
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 12
+                                    Layout.rightMargin: 12
+                                    height: 1
+                                    color: palette.mid
+                                }
+                                SourceRow {
+                                    source: modelData
+                                    text: importExport.sourceTitle(modelData.id)
+                                    enabled: !importExport.busy
+                                    onClicked: importExport.pickSource(modelData)
+                                }
+                            }
+                        }
+                        Label {
+                            visible: importExport.installedSources.length > 0
+                            Layout.leftMargin: 12
+                            Layout.topMargin: 8
+                            Layout.bottomMargin: 4
+                            text: qsTr("Other")
+                            color: palette.placeholderText
+                            font.pixelSize: 11
+                        }
+                        Repeater {
+                            model: importExport.otherSources
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Rectangle {
+                                    visible: index > 0
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 12
+                                    Layout.rightMargin: 12
+                                    height: 1
+                                    color: palette.mid
+                                }
+                                SourceRow {
+                                    source: modelData
+                                    text: importExport.sourceTitle(modelData.id)
+                                    enabled: !importExport.busy
+                                    onClicked: importExport.pickSource(modelData)
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
-        OverlayButton {
-            objectName: "importSourceBack"
-            text: "←"
-            Layout.preferredWidth: 40
-            onClicked: importExport.reset()
         }
     }
 
@@ -517,13 +595,6 @@ ColumnLayout {
                 }
             }
         }
-        OverlayButton {
-            objectName: "importProfileBack"
-            text: "←"
-            Layout.preferredWidth: 40
-            enabled: !importExport.busy
-            onClicked: importExport.back()
-        }
     }
 
     ColumnLayout {
@@ -563,14 +634,6 @@ ColumnLayout {
             text: importExport.fileName
             color: palette.windowText
             font.pixelSize: 12
-        }
-        RowLayout {
-            OverlayButton {
-                objectName: "importSourceChangeBack"
-                text: "←"
-                Layout.preferredWidth: 40
-                onClicked: importExport.reset()
-            }
         }
     }
 
@@ -612,13 +675,6 @@ ColumnLayout {
             onClicked: importKeyDialog.open()
         }
         RowLayout {
-            OverlayButton {
-                objectName: "importCredentialsBack"
-                text: "←"
-                Layout.preferredWidth: 40
-                enabled: !importExport.busy
-                onClicked: importExport.stage = "pick"
-            }
             OverlayButton {
                 objectName: "importPreviewButton"
                 text: qsTr("Preview")
@@ -670,13 +726,6 @@ ColumnLayout {
         }
         RowLayout {
             OverlayButton {
-                objectName: "importPreviewBack"
-                text: "←"
-                Layout.preferredWidth: 40
-                enabled: !importExport.busy
-                onClicked: importExport.stage = "credentials"
-            }
-            OverlayButton {
                 objectName: "importNextButton"
                 text: qsTr("Continue")
                 enabled: !importExport.busy && (importExport.preview.total > 0 || (importExport.preview.skipped || []).length > 0)
@@ -724,13 +773,6 @@ ColumnLayout {
             onClicked: importExport.placement = "none"
         }
         RowLayout {
-            OverlayButton {
-                objectName: "importPlacementBack"
-                text: "←"
-                Layout.preferredWidth: 40
-                enabled: !importExport.busy
-                onClicked: importExport.stage = "preview"
-            }
             OverlayButton {
                 objectName: "importConfirmButton"
                 text: qsTr("Import")
@@ -807,13 +849,6 @@ ColumnLayout {
             onAccepted: exportSaveDialog.open()
         }
         RowLayout {
-            OverlayButton {
-                objectName: "exportBackButton"
-                text: "←"
-                Layout.preferredWidth: 40
-                enabled: !importExport.busy
-                onClicked: importExport.reset()
-            }
             OverlayButton {
                 objectName: "exportChooseButton"
                 text: qsTr("Choose file and export…")

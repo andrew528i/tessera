@@ -392,4 +392,5 @@
     <string name="import_skipped_user">%1$d件をスキップ</string>
     <string name="import_recycle_left">%1$d件をゴミ箱に残す</string>
     <string name="activity_undo_restored">置き換えた%1$d件は元のバージョンに戻ります</string>
+    <string name="log_share">ログを共有</string>
 </resources>

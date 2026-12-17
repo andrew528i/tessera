@@ -34,6 +34,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import dev.panzer.tessera.data.Diagnostics
+import java.io.File
 import dev.panzer.tessera.data.Prompts
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
@@ -114,6 +115,30 @@ class VaultListTest {
     private fun hold(tag: String) {
         compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnLongClick)
         waitFor("holdMenu", millis = 5_000)
+    }
+
+    @Test
+    fun anEntryWithOnlyAnAppLinkShowsTheAppIcon() {
+        runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Settings app", false),
+                    FieldValue("username", "me", false),
+                    FieldValue("password", "app-pass-1", true),
+                    FieldValue("urls", "androidapp://com.android.settings", false),
+                ),
+                null,
+            )
+        }
+        waitFor("entry:Settings app")
+        try {
+            compose.waitUntil(15_000) {
+                compose.onAllNodes(hasTestTag("tileIcon") and hasAnyAncestor(hasTestTag("entry:Settings app")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("the entry with only an app link shows no icon\n" + compose.onRoot().printToString(), timeout)
+        }
     }
 
     @Test
@@ -224,6 +249,36 @@ class VaultListTest {
             throw AssertionError("only passkey records stay after picking the area, shown: ${areas()}", timeout)
         }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("$mark asked for a passkey, offered 1"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun theLogShareButtonSendsTheWholeLogOldestFirst() {
+        val mark = "share check ${System.nanoTime()}"
+        Diagnostics.log("passkey", "$mark asked for a passkey, offered 1")
+        compose.waitUntil(5_000) { Diagnostics.records().any { mark in it.message } }
+
+        compose.onNodeWithTag("settings").performClick()
+        waitFor("log")
+        compose.onNodeWithTag("log").performScrollTo().performClick()
+        waitFor("logShare")
+        compose.onNodeWithTag("logShare").performClick()
+
+        val file = File(app.cacheDir, "shared/tessera-log.txt")
+        compose.waitUntil(10_000) { file.exists() && runCatching { mark in file.readText() }.getOrDefault(false) }
+        val uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+        assertEquals("content", uri.scheme)
+        assertEquals("${app.packageName}.files", uri.authority)
+        val shared = app.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
+        val lines = shared.trimEnd().lines()
+        assertTrue("the shared file holds a known record", lines.any { it.endsWith(" [passkey] $mark asked for a passkey, offered 1") })
+        val headings = lines.filter { Regex("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z \[[a-z]+\] """).containsMatchIn(it) }
+        assertTrue("every record starts with an instant and an area", headings.size >= 2)
+        val times = headings.map { java.time.Instant.parse(it.substringBefore(' ')) }
+        assertEquals("the records go oldest first", times, times.sorted())
+        val device = UiDevice.getInstance(instrumentation)
+        val chooser = device.wait(Until.hasObject(By.pkg("com.android.intentresolver")), 10_000) || device.hasObject(By.text("Share log"))
+        assertTrue("the system share sheet opens", chooser)
+        device.pressBack()
     }
 
     @Test

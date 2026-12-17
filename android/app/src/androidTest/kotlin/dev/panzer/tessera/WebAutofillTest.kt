@@ -27,7 +27,7 @@ import uniffi.tessera.Kind
 @RunWith(AndroidJUnit4::class)
 class WebAutofillTest {
     private companion object {
-        val SAVE_ANSWERS = listOf("[autofill] saved:", "[autofill] could not save", "[autofill] nothing to save")
+        val SAVE_ANSWERS = listOf("[autofill] saved:", "[autofill] could not save", "[autofill] nothing to save", "[autofill] already saved", "[autofill] added the login")
     }
 
     @get:Rule
@@ -67,16 +67,43 @@ class WebAutofillTest {
 
     private fun saveIfOffered() {
         val offer = device.wait(Until.findObject(By.res("android:id/autofill_save_yes")), 10_000) ?: return
+        acceptSave(offer)
+    }
+
+    private fun acceptSave(offer: UiObject2) {
         val before = journal().size
         offer.click()
         val deadline = System.currentTimeMillis() + 15_000
         while (true) {
+            device.findObject(By.text("Save").pkg(app.packageName))?.let { button ->
+                button.click()
+                return
+            }
             val lines = journal()
             val fresh = if (lines.size >= before) lines.drop(before) else lines
             if (fresh.any { line -> SAVE_ANSWERS.any { it in line } }) return
             assertTrue("Tessera answers the save request", System.currentTimeMillis() < deadline)
             Thread.sleep(150)
         }
+    }
+
+    private fun finishSignUp(button: String) {
+        val early = device.wait(Until.findObject(By.res("android:id/autofill_save_yes")), 5_000)
+        if (early == null) {
+            pick(button).click()
+            saveIfOffered()
+            return
+        }
+        acceptSave(early)
+    }
+
+    private fun confirmSave(login: String? = null, edit: String? = null) {
+        val button = device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 15_000)
+            ?: error("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+        val field = device.findObject(By.clazz("android.widget.EditText").pkg(app.packageName))
+        if (login != null) assertEquals("the login is filled in the confirmation", login, field?.text.orEmpty())
+        if (edit != null && field != null) field.text = edit
+        button.click()
     }
 
     private fun dismiss() {
@@ -188,17 +215,16 @@ class WebAutofillTest {
             )
         }
         RecentLogins.remember(Target("shop.example.com", null), "signed-in@shop.example.com")
+        val email = "new${System.nanoTime()}@shop.example.com"
         page("signup")
         input("Create a password").click()
         pick("Strong password").click()
-        pick("Use this password")
-        assertEquals("a new account does not start from the login used a minute ago", "", device.findObject(By.clazz("android.widget.EditText").pkg(app.packageName))?.text.orEmpty())
-        pick("Use this password").click()
+        confirmSave(login = "signed-in@shop.example.com", edit = email)
         val made = device.wait(Until.findObject(By.textStartsWith("web: email= password=")), 15_000)?.text
-            ?.substringAfter("password=")?.substringBefore(' ') ?: error("the page did not get the password")
+            ?.substringAfter("password=")?.substringBefore(' ')?.takeIf { it.isNotEmpty() } ?: error("the page did not get the password")
         shows("password=$made confirm=$made")
         val deadline = System.currentTimeMillis() + 15_000
-        while (app.vault.entries.value.none { entry -> entry.urls.any { "shop.example.com" in it } && runBlocking { app.vault.item(entry.id) }.fields.any { it.name == "password" && it.value == made } }) {
+        while (app.vault.entries.value.none { entry -> entry.username == email && runBlocking { app.vault.item(entry.id) }.fields.any { it.name == "password" && it.value == made } }) {
             assertTrue("the new password is saved for the site at once", System.currentTimeMillis() < deadline)
             Thread.sleep(200)
         }
@@ -215,16 +241,14 @@ class WebAutofillTest {
         type("email", email)
         input("Create a password").click()
         pick("Strong password").click()
-        pick("Already typed it on the page?", substring = true)
-        pick("Use this password").click()
+        confirmSave()
         val filled = System.currentTimeMillis() + 15_000
         while (echo().substringAfter("password=", "").substringBefore(' ').isEmpty()) {
             assertTrue("the page gets the password, it shows ${echo()}", System.currentTimeMillis() < filled)
             Thread.sleep(150)
         }
         val made = echo().substringAfter("password=").substringBefore(' ')
-        pick("Create account").click()
-        saveIfOffered()
+        finishSignUp("Create account")
         val deadline = System.currentTimeMillis() + 15_000
         while (true) {
             val holding = app.vault.entries.value.filter { entry -> runBlocking { app.vault.item(entry.id) }.fields.any { it.name == "password" && it.value == made } }
@@ -239,6 +263,7 @@ class WebAutofillTest {
     fun aSignUpThatAsksForTheEmailFirstEndsWithOneLoginHoldingBoth() {
         listOf("steps", "replaced").forEach { variant ->
             val email = "$variant${System.nanoTime()}@shop.example.com"
+            RecentLogins.forget(Target("shop.example.com", null))
             page(variant)
             input("Your email").click()
             dismiss()
@@ -246,11 +271,10 @@ class WebAutofillTest {
             pick("Continue").click()
             input("Choose a password").click()
             pick("Strong password").click()
-            pick("Use this password").click()
+            confirmSave()
             val made = device.wait(Until.findObject(By.textContains("password=")), 15_000)?.text
                 ?.substringAfter("password=")?.substringBefore(' ')?.takeIf { it.isNotEmpty() } ?: error("the $variant page did not get the password")
-            pick("Create account").click()
-            saveIfOffered()
+            finishSignUp("Create account")
             val deadline = System.currentTimeMillis() + 15_000
             while (true) {
                 val holding = app.vault.entries.value.filter { entry -> runBlocking { app.vault.item(entry.id) }.fields.any { it.name == "password" && it.value == made } }

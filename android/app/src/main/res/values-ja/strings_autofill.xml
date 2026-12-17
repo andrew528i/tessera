@@ -5,6 +5,14 @@
     <string name="autofill_save_wifi">Wi-Fi のパスワードを保存</string>
     <string name="autofill_save_wifi_named">%1$s の Wi-Fi パスワードを保存</string>
     <string name="autofill_update_password_of">%1$s のパスワードを更新</string>
+    <string name="autofill_save_heading">Tessera に保存</string>
+    <string name="autofill_login_field">メールアドレスまたはログイン</string>
+    <string name="autofill_save_confirm">保存</string>
+    <string name="autofill_save_not_now">後で</string>
+    <string name="autofill_save_password_hint">Tessera はこのスマートフォンにパスワードを保持します。</string>
+    <string name="autofill_sheet_new">新しいログインを保存します</string>
+    <string name="autofill_sheet_update">「%1$s」のパスワードを更新します</string>
+    <string name="autofill_sheet_as_new">新しいログインとして保存</string>
 
     <string name="autofill_search">検索</string>
     <string name="autofill_no_logins_yet">ログインはまだありません。Tessera で追加するか、サインイン後に保存してください。</string>
@@ -19,20 +27,10 @@
     <string name="autofill_nothing_to_fill">このログインには、これらの欄に入力できる情報がありません</string>
 
     <string name="autofill_strong_password">強力なパスワード</string>
-    <string name="autofill_strong_password_for">%1$s 用の強力なパスワード</string>
     <string name="autofill_creates_and_saves">Tessera が作成して保存します</string>
     <string name="autofill_generated_password">生成したパスワード</string>
     <string name="autofill_generated_by">Tessera で生成</string>
     <string name="autofill_password_made">パスワード作成：%1$s</string>
-    <string name="autofill_which_login">新しいパスワードをどのログインに設定しますか？</string>
-    <string name="autofill_no_login">ログインなし</string>
-    <string name="autofill_new_login">新しいログイン</string>
-    <string name="autofill_keep_old">元のログインはそのままにする</string>
-    <string name="autofill_login_label">そのサイトのメールアドレスまたはログイン名（省略可）</string>
-    <string name="autofill_already_typed">ページで入力済みの場合は空欄のままにしてください。フォームを送信するときに追加されます。</string>
-    <string name="autofill_saved_right_away">Tessera はすぐにログインを保存するため、途中でやめてもパスワードが失われることはありません。</string>
-    <string name="autofill_another_password">再生成</string>
-    <string name="autofill_use_password">このパスワードを使用</string>
 
     <string name="autofill_saved">「%1$s」を Tessera に保存しました</string>
     <string name="autofill_updated_password">「%1$s」のパスワードを更新しました</string>

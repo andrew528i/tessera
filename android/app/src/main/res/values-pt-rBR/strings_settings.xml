@@ -420,4 +420,5 @@
     <string name="import_skipped_user">%1$d ignoradas por você</string>
     <string name="import_recycle_left">%1$d deixadas na lixeira</string>
     <string name="activity_undo_restored">%1$d entradas substituídas voltarão à versão anterior</string>
+    <string name="log_share">Compartilhar registro</string>
 </resources>

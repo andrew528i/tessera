@@ -112,6 +112,16 @@ fun rememberWebsiteIcon(websites: List<String>): ImageBitmap? {
             }
         }
         shown?.let { site -> WebsiteIcons.sharper(context, site)?.let { value = it } }
+        if (value == null) {
+            val packages = websites.mapNotNull { url ->
+                url.trim().lowercase().takeIf { it.startsWith("androidapp://") }?.removePrefix("androidapp://")
+            }.distinct()
+            for (packageName in packages) {
+                val found = WebsiteIcons.appIcon(context, packageName) ?: continue
+                value = found
+                break
+            }
+        }
     }
     return icon
 }
@@ -125,7 +135,7 @@ fun Tile(title: String, icon: ImageBitmap?, size: Dp, modifier: Modifier = Modif
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null) {
-            Image(icon, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Image(icon, contentDescription = null, modifier = Modifier.fillMaxSize().testTag("tileIcon"), contentScale = ContentScale.Crop)
         } else {
             Text(
                 text = title.trim().firstOrNull()?.uppercase() ?: "?",

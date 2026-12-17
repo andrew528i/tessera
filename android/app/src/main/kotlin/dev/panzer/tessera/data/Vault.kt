@@ -298,7 +298,12 @@ class Vault(private val context: Context, private val settings: Settings, privat
     suspend fun noteGeneratedUsername(domain: String?, packageName: String?, username: String) {
         val name = username.trim().takeIf { it.isNotEmpty() } ?: return
         if (stage.value != Stage.Unlocked) return
-        val recent = withContext(Dispatchers.IO) { history.recent(domain, packageName) } ?: return
+        val recent = withContext(Dispatchers.IO) {
+            history.recent(domain, packageName) ?: history.load().firstOrNull { kept ->
+                kept.username.isNullOrEmpty() && System.currentTimeMillis() - kept.created < GeneratedPasswords.SIGNUP_MILLIS &&
+                    ((domain != null && kept.domain == domain) || (packageName != null && kept.packageName == packageName))
+            }
+        } ?: return
         if (recent.username == name) return
         call { it.nameGenerated(recent.id, name) }
         refreshGenerated()

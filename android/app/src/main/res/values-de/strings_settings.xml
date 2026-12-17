@@ -408,4 +408,5 @@
     <string name="import_skipped_user">%1$d von Ihnen übersprungen</string>
     <string name="import_recycle_left">%1$d im Papierkorb belassen</string>
     <string name="activity_undo_restored">%1$d ersetzte Einträge kehren zu ihrer vorherigen Version zurück</string>
+    <string name="log_share">Protokoll teilen</string>
 </resources>

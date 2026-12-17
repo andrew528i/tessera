@@ -9,6 +9,7 @@ import android.webkit.WebSettings
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toBitmap
 import java.io.File
 import java.nio.ByteBuffer
 import kotlinx.coroutines.Dispatchers
@@ -19,11 +20,22 @@ import uniffi.tessera.websiteIconSize
 
 object WebsiteIcons {
     private const val CHROME = "143"
+    private const val APP_ICON = 128
     private val memory = LruCache<String, Bitmap>(128)
     private val size = websiteIconSize().toInt()
 
     @Volatile
     private var store: WebsiteIconStore? = null
+
+    suspend fun appIcon(context: Context, packageName: String): ImageBitmap? {
+        val key = "androidapp://$packageName"
+        memory.get(key)?.let { return it.asImageBitmap() }
+        val bitmap = withContext(Dispatchers.IO) {
+            runCatching { context.packageManager.getApplicationIcon(packageName).toBitmap(APP_ICON, APP_ICON) }.getOrNull()
+        } ?: return null
+        memory.put(key, bitmap)
+        return bitmap.asImageBitmap()
+    }
 
     suspend fun load(context: Context, url: String, fetch: Boolean = true): ImageBitmap? {
         val host = Search.site(url) ?: return null

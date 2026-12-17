@@ -3,6 +3,7 @@ package dev.panzer.tessera.data
 import android.content.Context
 import android.util.Log
 import java.io.File
+import java.time.Instant
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import uniffi.tessera.Journal
@@ -34,6 +35,11 @@ object Diagnostics {
     }
 
     fun records(): List<JournalRecord> = journal?.records().orEmpty()
+
+    fun export(folder: File): File =
+        File(folder.apply { mkdirs() }, "tessera-log.txt").apply {
+            writeText(records().asReversed().joinToString("") { "${Instant.ofEpochMilli(it.millis.toLong())} [${it.area}] ${it.message}\n" })
+        }
 
     private fun write(area: String, message: String) {
         val _ = runCatching { journal?.write(area, message) }

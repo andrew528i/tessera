@@ -408,4 +408,5 @@
     <string name="import_skipped_user">%1$d skipped by you</string>
     <string name="import_recycle_left">%1$d left in the recycle bin</string>
     <string name="activity_undo_restored">%1$d replaced entries will go back to their previous version</string>
+    <string name="log_share">Share log</string>
 </resources>

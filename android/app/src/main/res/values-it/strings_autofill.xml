@@ -5,6 +5,14 @@
     <string name="autofill_save_wifi">Salva la password Wi-Fi</string>
     <string name="autofill_save_wifi_named">Salva la password Wi-Fi di %1$s</string>
     <string name="autofill_update_password_of">Aggiorna la password di %1$s</string>
+    <string name="autofill_save_heading">Salva in Tessera</string>
+    <string name="autofill_login_field">Email o nome utente</string>
+    <string name="autofill_save_confirm">Salva</string>
+    <string name="autofill_save_not_now">Non ora</string>
+    <string name="autofill_save_password_hint">Tessera tiene la password su questo telefono.</string>
+    <string name="autofill_sheet_new">Salva un nuovo login</string>
+    <string name="autofill_sheet_update">Aggiorna la password di “%1$s”</string>
+    <string name="autofill_sheet_as_new">Salva come nuovo login</string>
 
     <string name="autofill_search">Cerca</string>
     <string name="autofill_no_logins_yet">Ancora nessun login. Aggiungine uno in Tessera, oppure salva questo dopo aver effettuato l\'accesso.</string>
@@ -19,20 +27,10 @@
     <string name="autofill_nothing_to_fill">Questo login non ha niente per questi campi</string>
 
     <string name="autofill_strong_password">Password forte</string>
-    <string name="autofill_strong_password_for">Password forte per %1$s</string>
     <string name="autofill_creates_and_saves">Tessera la crea e la salva</string>
     <string name="autofill_generated_password">Password generata</string>
     <string name="autofill_generated_by">Generata da Tessera</string>
     <string name="autofill_password_made">Password creata %1$s</string>
-    <string name="autofill_which_login">Quale login riceve la nuova password?</string>
-    <string name="autofill_no_login">Nessun login</string>
-    <string name="autofill_new_login">Un nuovo login</string>
-    <string name="autofill_keep_old">Lascia com\'è quello vecchio</string>
-    <string name="autofill_login_label">La tua email o il tuo login lì, facoltativo</string>
-    <string name="autofill_already_typed">L\'hai già digitato nella pagina? Lascia vuoto, verrà aggiunto quando invii il modulo.</string>
-    <string name="autofill_saved_right_away">Tessera salva subito il login, così la password non va mai persa, anche se ti fermi a metà.</string>
-    <string name="autofill_another_password">Un\'altra</string>
-    <string name="autofill_use_password">Usa questa password</string>
 
     <string name="autofill_saved">“%1$s” salvato in Tessera</string>
     <string name="autofill_updated_password">Password di “%1$s” aggiornata</string>

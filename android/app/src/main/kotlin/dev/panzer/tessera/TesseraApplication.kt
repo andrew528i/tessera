@@ -48,7 +48,7 @@ class TesseraApplication : Application() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val lockLater = Runnable { vault.lock() }
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     @Volatile
     private var autoLockMillis = DEFAULT_AUTO_LOCK * 60_000L
     private var foreground = false
@@ -95,7 +95,6 @@ class TesseraApplication : Application() {
     fun touched() {
         if (foreground) lockWhenIdle()
     }
-
     private fun lockWhenIdle() {
         handler.removeCallbacks(lockLater)
         handler.postDelayed(lockLater, autoLockMillis)

@@ -11,6 +11,8 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import dev.panzer.tessera.autofill.RecentLogins
+import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.data.CodeNotifications
 import dev.panzer.tessera.data.SmsCode
 import dev.panzer.tessera.data.SmsReceiver
@@ -21,6 +23,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,9 +97,22 @@ class AutofillFlowTest {
         if (device.wait(Until.hasObject(By.text("Pick another login")), 2_000)) device.pressBack()
     }
 
+    private fun confirmSave(login: String? = null, edit: String? = null) {
+        val button = device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 15_000)
+            ?: error("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+        if (login != null) assertEquals("the login is filled in the confirmation", login, sheetField().text)
+        if (edit != null) sheetField().text = edit
+        button.click()
+    }
+
     private fun leave() {
         device.pressBack()
         device.pressBack()
+    }
+
+    @Before
+    fun forgetRecentLogins() {
+        RecentLogins.forget(Target(null, InstrumentationRegistry.getInstrumentation().context.packageName))
     }
 
     @Test
@@ -177,8 +193,9 @@ class AutofillFlowTest {
             field("Password").text = "fresh-pass-1"
             filled("newbie@example.com/fresh-pass-1//")
             pick("Sign in").click()
-            device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("Save", java.util.regex.Pattern.CASE_INSENSITIVE))), 15_000)?.click()
+            device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)?.click()
                 ?: error("the save prompt did not appear")
+            confirmSave("newbie@example.com")
             val deadline = System.currentTimeMillis() + 15_000
             while (app.vault.entries.value.none { it.username == "newbie@example.com" }) {
                 assertTrue("the new login was not saved", System.currentTimeMillis() < deadline)
@@ -187,10 +204,10 @@ class AutofillFlowTest {
             device.pressBack()
 
             form("username,password,confirm")
+            field("Username").text = "signup@example.com"
             field("Password").click()
             pick("Strong password").click()
-            sheetField().text = "signup@example.com"
-            pick("Use this password").click()
+            confirmSave(edit = "signup@example.com")
             val made = password("signup@example.com/")
             filled("signup@example.com/$made///$made")
             waitFor("the generated password is saved as a login at once") {
@@ -205,9 +222,7 @@ class AutofillFlowTest {
             filled("robot/// current=s3cret-pass")
             field("New password").click()
             pick("Strong password").click()
-            pick("Which login gets the new password?")
-            pick("Form login").click()
-            pick("Use this password").click()
+            confirmSave()
             val changed = password("robot/")
             filled("robot/$changed///$changed current=s3cret-pass")
             waitFor("the login got the new password instead of a duplicate") {
@@ -351,8 +366,8 @@ class AutofillFlowTest {
             field("Repeat password").text = "Multi-screen-pass-7"
             dismiss()
             pick("Sign in").click()
-            device.wait(Until.findObject(By.textContains("Save")), 15_000) ?: error("the save prompt did not appear")
-            device.findObjects(By.clazz("android.widget.Button")).first { it.text.equals("Save", ignoreCase = true) }.click()
+            device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)?.click() ?: error("the save prompt did not appear")
+            confirmSave("multi@example.com")
             waitFor("the login is saved with the email typed a screen earlier") {
                 app.vault.entries.value.firstOrNull { it.username == "multi@example.com" }?.let { secret(it.id) == "Multi-screen-pass-7" } == true
             }

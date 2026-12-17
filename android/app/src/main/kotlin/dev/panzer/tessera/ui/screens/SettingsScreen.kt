@@ -103,10 +103,11 @@ import uniffi.tessera.Style
 import uniffi.tessera.generatorLengths
 
 @Composable
-internal fun Header(title: String, onBack: () -> Unit) {
+internal fun Header(title: String, onBack: () -> Unit, action: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back), onBack, tag = "back")
-        Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text)
+        Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.weight(1f))
+        action()
     }
 }
 

@@ -5,6 +5,14 @@
     <string name="autofill_save_wifi">Сохранить пароль Wi-Fi</string>
     <string name="autofill_save_wifi_named">Сохранить пароль Wi-Fi для %1$s</string>
     <string name="autofill_update_password_of">Обновить пароль для %1$s</string>
+    <string name="autofill_save_heading">Сохранить в Tessera</string>
+    <string name="autofill_login_field">Email или логин</string>
+    <string name="autofill_save_confirm">Сохранить</string>
+    <string name="autofill_save_not_now">Не сейчас</string>
+    <string name="autofill_save_password_hint">Tessera хранит пароль на этом телефоне.</string>
+    <string name="autofill_sheet_new">Сохраняет новый логин</string>
+    <string name="autofill_sheet_update">Обновляет пароль для «%1$s»</string>
+    <string name="autofill_sheet_as_new">Сохранить как новый логин</string>
 
     <string name="autofill_search">Поиск</string>
     <string name="autofill_no_logins_yet">Логинов пока нет. Добавьте логин в Tessera или сохраните этот после входа.</string>
@@ -19,20 +27,10 @@
     <string name="autofill_nothing_to_fill">В этом логине нет данных для этих полей</string>
 
     <string name="autofill_strong_password">Надёжный пароль</string>
-    <string name="autofill_strong_password_for">Надёжный пароль для %1$s</string>
     <string name="autofill_creates_and_saves">Tessera создаст и сохранит его</string>
     <string name="autofill_generated_password">Созданный пароль</string>
     <string name="autofill_generated_by">Создан в Tessera</string>
     <string name="autofill_password_made">Пароль создан %1$s</string>
-    <string name="autofill_which_login">Какому логину назначить новый пароль?</string>
-    <string name="autofill_no_login">Без имени пользователя</string>
-    <string name="autofill_new_login">Новый логин</string>
-    <string name="autofill_keep_old">Старый останется без изменений</string>
-    <string name="autofill_login_label">Ваш email или логин на сайте (необязательно)</string>
-    <string name="autofill_already_typed">Уже ввели его на странице? Оставьте поле пустым, он добавится при отправке формы.</string>
-    <string name="autofill_saved_right_away">Tessera сразу сохраняет логин, поэтому пароль не потеряется, даже если вы не закончите регистрацию.</string>
-    <string name="autofill_another_password">Ещё вариант</string>
-    <string name="autofill_use_password">Использовать этот пароль</string>
 
     <string name="autofill_saved">Сохранено в Tessera: «%1$s»</string>
     <string name="autofill_updated_password">Пароль для «%1$s» обновлён</string>

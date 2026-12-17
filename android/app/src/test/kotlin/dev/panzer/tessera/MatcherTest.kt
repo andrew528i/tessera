@@ -97,4 +97,89 @@ class MatcherTest {
         assertEquals(null, RecentLogins.recall(slack, now + 20 * 60_000L))
         RecentLogins.forget(slack)
     }
+
+    @Test
+    fun aLoginIsUpdatedOnlyWhenItBelongsToTheAppOrSite() {
+        val gmail = login("Gmail", "https://mail.google.com").copy(username = "me@gmail.com")
+        val bitwarden = login("Bitwarden", "https://vault.bitwarden.com")
+        val keeper = Target(null, "com.callpod.android_apps.keeper")
+        assertEquals(false, Matcher.belongs(gmail, keeper))
+        val bitwardenApp = Target(null, "com.x8bit.bitwarden")
+        assertEquals(true, Matcher.belongs(bitwarden, bitwardenApp))
+        assertEquals(listOf("Bitwarden"), Matcher.rank(listOf(gmail, bitwarden), bitwardenApp).map { it.title })
+        assertEquals(false, Matcher.linkable(gmail, keeper))
+        assertEquals(true, Matcher.linkable(bitwarden, bitwardenApp))
+        assertEquals(true, Matcher.belongs(login("Keeper", "androidapp://com.callpod.android_apps.keeper"), keeper))
+    }
+
+    @Test
+    fun aLoginWithNoWebsiteIsLinkedToTheAppItIsPickedIn() {
+        assertEquals(true, Matcher.linkable(login("Home", "androidapp://com.other.app"), Target(null, "com.example.app")))
+        assertEquals(false, Matcher.linkable(login("Gmail", "https://mail.google.com"), Target(null, "com.example.app")))
+    }
+
+    @Test
+    fun aSubdomainOfTheSameSiteBelongsToIt() {
+        val google = login("Google", "https://google.com")
+        val live = login("Live", "https://live.com")
+        val atlassian = login("Atlassian", "https://atlassian.com")
+        assertEquals(true, Matcher.belongs(google, Target("accounts.google.com", null)))
+        assertEquals(true, Matcher.belongs(live, Target("login.live.com", null)))
+        assertEquals(true, Matcher.belongs(atlassian, Target("id.atlassian.com", null)))
+        assertEquals(true, Matcher.belongs(login("Gmail", "https://mail.google.com"), Target("google.com", null)))
+        assertEquals(true, Matcher.belongs(login("One", "https://a.b.example.com"), Target("c.d.example.com", null)))
+    }
+
+    @Test
+    fun wwwIsTheSameSiteOnBothSides() {
+        val saved = login("Example", "https://www.example.com")
+        val bare = login("Bare", "https://example.com")
+        assertEquals(true, Matcher.belongs(saved, Target("example.com", null)))
+        assertEquals(true, Matcher.belongs(bare, Target("www.example.com", null)))
+        assertEquals(true, Matcher.belongs(saved, Target("www.example.com", null)))
+        assertEquals(true, Matcher.belongs(login("Deep", "https://app.example.com"), Target("www.example.com", null)))
+    }
+
+    @Test
+    fun anotherSiteDoesNotBelong() {
+        val example = login("Example", "https://example.com")
+        assertEquals(false, Matcher.belongs(example, Target("evil-example.com", null)))
+        assertEquals(false, Matcher.belongs(example, Target("example.org", null)))
+        assertEquals(false, Matcher.belongs(example, Target("example.co.uk", null)))
+        assertEquals(false, Matcher.belongs(login("Mail", "https://mail.ru"), Target("mail.com", null)))
+    }
+
+    @Test
+    fun twoSitesOnTheSameSharedHostDoNotBelongToEachOther() {
+        val alice = login("Alice", "https://alice.github.io")
+        assertEquals(true, Matcher.belongs(alice, Target("alice.github.io", null)))
+        assertEquals(true, Matcher.belongs(alice, Target("blog.alice.github.io", null)))
+        assertEquals(false, Matcher.belongs(alice, Target("bob.github.io", null)))
+        assertEquals("alice.github.io", Matcher.base("blog.alice.github.io"))
+        assertEquals("bob.gitlab.io", Matcher.base("bob.gitlab.io"))
+        assertEquals(false, Matcher.belongs(login("Vercel", "https://one.vercel.app"), Target("two.vercel.app", null)))
+        assertEquals(true, Matcher.belongs(login("Netlify", "https://shop.netlify.app"), Target("www.shop.netlify.app", null)))
+        assertEquals(false, Matcher.belongs(login("Github", "https://github.com"), Target("alice.github.io", null)))
+    }
+
+    @Test
+    fun anAppTargetBelongsToTheSameAppOnly() {
+        val keeper = Target(null, "com.callpod.android_apps.keeper")
+        val gmail = login("Gmail", "https://mail.google.com")
+        assertEquals(false, Matcher.belongs(gmail, keeper))
+        assertEquals(true, Matcher.belongs(login("Keeper", "androidapp://com.callpod.android_apps.keeper"), keeper))
+        assertEquals(true, Matcher.belongs(login("Bitwarden", "https://vault.bitwarden.com"), Target(null, "com.x8bit.bitwarden")))
+    }
+
+    @Test
+    fun aTypedLoginOfTheAppThatOpensACustomTabIsFoundForTheSite() {
+        val now = 1_800_000_000_000L
+        val app = Target(null, "com.x8bit.bitwarden")
+        RecentLogins.forget(app)
+        RecentLogins.remember(app, "owner@bitwarden.test", now = now)
+        assertEquals("owner@bitwarden.test", RecentLogins.fromApp("vault.bitwarden.com", now + 1_000))
+        assertEquals(null, RecentLogins.fromApp("shop.example.com", now + 1_000))
+        assertEquals(listOf("com.x8bit.bitwarden"), Matcher.packagesFor("vault.bitwarden.com", listOf("com.x8bit.bitwarden", "org.mozilla.firefox")))
+        RecentLogins.forget(app)
+    }
 }

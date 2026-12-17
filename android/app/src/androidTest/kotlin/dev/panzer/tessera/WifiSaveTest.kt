@@ -111,6 +111,7 @@ class WifiSaveTest {
         find(By.clazz("android.widget.EditText").pkg(app.packageName), "the master password field").click()
         shell("input text ${arguments.getString("password")!!.replace(" ", "%s")}")
         find(By.text("Unlock"), "Unlock").click()
+        find(By.text("Save"), "the save confirmation").click()
         waitFor("the password is saved as Wi-Fi $network") {
             app.vault.entries.value.firstOrNull { it.title == "Wi-Fi $network" }?.let { secret(it.id) == secretValue } == true
         }
@@ -144,6 +145,7 @@ class WifiSaveTest {
         find(By.clazz("android.widget.EditText").pkg(app.packageName), "the master password field").click()
         shell("input text ${arguments.getString("password")!!.replace(" ", "%s")}")
         find(By.text("Unlock"), "Unlock").click()
+        find(By.text("Save"), "the save confirmation").click()
         waitFor("the password is saved under the network name") {
             app.vault.entries.value.firstOrNull { it.username == network }?.let { secret(it.id) == secretValue } == true
         }

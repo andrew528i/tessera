@@ -5,6 +5,14 @@
     <string name="autofill_save_wifi">Enregistrer le mot de passe Wi-Fi</string>
     <string name="autofill_save_wifi_named">Enregistrer le mot de passe Wi-Fi de %1$s</string>
     <string name="autofill_update_password_of">Mettre à jour le mot de passe de %1$s</string>
+    <string name="autofill_save_heading">Enregistrer dans Tessera</string>
+    <string name="autofill_login_field">E-mail ou identifiant</string>
+    <string name="autofill_save_confirm">Enregistrer</string>
+    <string name="autofill_save_not_now">Pas maintenant</string>
+    <string name="autofill_save_password_hint">Tessera garde le mot de passe sur ce téléphone.</string>
+    <string name="autofill_sheet_new">Enregistre un nouvel identifiant</string>
+    <string name="autofill_sheet_update">Met à jour le mot de passe de « %1$s »</string>
+    <string name="autofill_sheet_as_new">Enregistrer comme nouvel identifiant</string>
 
     <string name="autofill_search">Rechercher</string>
     <string name="autofill_no_logins_yet">Aucun identifiant pour l\'instant. Ajoutez-en un dans Tessera, ou enregistrez celui-ci après vous être connecté.</string>
@@ -19,20 +27,10 @@
     <string name="autofill_nothing_to_fill">Cet identifiant n\'a rien pour ces champs</string>
 
     <string name="autofill_strong_password">Mot de passe fort</string>
-    <string name="autofill_strong_password_for">Mot de passe fort pour %1$s</string>
     <string name="autofill_creates_and_saves">Tessera le crée et l\'enregistre</string>
     <string name="autofill_generated_password">Mot de passe généré</string>
     <string name="autofill_generated_by">Généré par Tessera</string>
     <string name="autofill_password_made">Mot de passe créé %1$s</string>
-    <string name="autofill_which_login">Quel identifiant reçoit le nouveau mot de passe ?</string>
-    <string name="autofill_no_login">Sans nom d\'utilisateur</string>
-    <string name="autofill_new_login">Un nouvel identifiant</string>
-    <string name="autofill_keep_old">Garder l\'ancien tel quel</string>
-    <string name="autofill_login_label">Votre e-mail ou nom d\'utilisateur sur ce site (facultatif)</string>
-    <string name="autofill_already_typed">Vous l\'avez déjà saisi sur la page ? Laissez ce champ vide, il sera ajouté à l\'envoi du formulaire.</string>
-    <string name="autofill_saved_right_away">Tessera enregistre l\'identifiant immédiatement : le mot de passe n\'est jamais perdu, même si vous vous arrêtez en cours de route.</string>
-    <string name="autofill_another_password">Un autre</string>
-    <string name="autofill_use_password">Utiliser ce mot de passe</string>
 
     <string name="autofill_saved">« %1$s » enregistré dans Tessera</string>
     <string name="autofill_updated_password">Mot de passe de « %1$s » mis à jour</string>

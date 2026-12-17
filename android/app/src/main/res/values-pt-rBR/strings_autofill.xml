@@ -5,6 +5,14 @@
     <string name="autofill_save_wifi">Salvar a senha do Wi-Fi</string>
     <string name="autofill_save_wifi_named">Salvar a senha do Wi-Fi %1$s</string>
     <string name="autofill_update_password_of">Atualizar a senha de %1$s</string>
+    <string name="autofill_save_heading">Salvar no Tessera</string>
+    <string name="autofill_login_field">E-mail ou login</string>
+    <string name="autofill_save_confirm">Salvar</string>
+    <string name="autofill_save_not_now">Agora não</string>
+    <string name="autofill_save_password_hint">O Tessera guarda a senha neste celular.</string>
+    <string name="autofill_sheet_new">Salva um novo login</string>
+    <string name="autofill_sheet_update">Atualiza a senha de “%1$s”</string>
+    <string name="autofill_sheet_as_new">Salvar como novo login</string>
 
     <string name="autofill_search">Pesquisar</string>
     <string name="autofill_no_logins_yet">Nenhum login ainda. Adicione um no Tessera ou salve este depois de entrar.</string>
@@ -19,20 +27,10 @@
     <string name="autofill_nothing_to_fill">Este login não tem nada para estes campos</string>
 
     <string name="autofill_strong_password">Senha forte</string>
-    <string name="autofill_strong_password_for">Senha forte para %1$s</string>
     <string name="autofill_creates_and_saves">O Tessera cria e salva a senha</string>
     <string name="autofill_generated_password">Senha gerada</string>
     <string name="autofill_generated_by">Gerada pelo Tessera</string>
     <string name="autofill_password_made">Senha criada %1$s</string>
-    <string name="autofill_which_login">Qual login recebe a nova senha?</string>
-    <string name="autofill_no_login">Sem login</string>
-    <string name="autofill_new_login">Um novo login</string>
-    <string name="autofill_keep_old">Manter o antigo como está</string>
-    <string name="autofill_login_label">Seu e-mail ou login nesse site, opcional</string>
-    <string name="autofill_already_typed">Já digitou na página? Deixe em branco, ele é adicionado quando você enviar o formulário.</string>
-    <string name="autofill_saved_right_away">O Tessera salva o login na hora, então a senha nunca se perde, mesmo que você pare no meio.</string>
-    <string name="autofill_another_password">Outra</string>
-    <string name="autofill_use_password">Usar esta senha</string>
 
     <string name="autofill_saved">“%1$s” salvo no Tessera</string>
     <string name="autofill_updated_password">Senha de “%1$s” atualizada</string>

@@ -1,5 +1,6 @@
 package dev.panzer.tessera.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,21 +24,27 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import dev.panzer.tessera.R
 import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.ui.components.Divider
+import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Pill
 import dev.panzer.tessera.ui.theme.Palette
+import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.tessera.JournalRecord
 
@@ -49,9 +58,27 @@ fun LogScreen(onBack: () -> Unit) {
     val areas = remember(records) { records.orEmpty().map { it.area }.distinct().sorted() }
     val shown = remember(records, area) { records.orEmpty().filter { area == null || it.area == area } }
     val time = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val share = stringResource(R.string.log_share)
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().testTag("log"), contentPadding = PaddingValues(bottom = 32.dp)) {
-        item { Header(stringResource(R.string.log_title), onBack) }
+        item {
+            Header(stringResource(R.string.log_title), onBack) {
+                if (!records.isNullOrEmpty()) {
+                    IconAction(Icons.Rounded.Share, share, {
+                        scope.launch {
+                            val file = withContext(Dispatchers.IO) { Diagnostics.export(File(context.cacheDir, "shared")) }
+                            val send = Intent(Intent.ACTION_SEND)
+                                .setType("text/plain")
+                                .putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, "${context.packageName}.files", file))
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            context.startActivity(Intent.createChooser(send, share))
+                        }
+                    }, tag = "logShare")
+                }
+            }
+        }
         item {
             Text(
                 stringResource(R.string.log_intro),

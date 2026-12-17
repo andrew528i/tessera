@@ -78,5 +78,5 @@
     <string name="quick_open">Открыть в Tessera</string>
     <string name="quick_one_time_code">Одноразовый код</string>
     <string name="quick_copy">Копировать: %1$s</string>
-    <string name="autofill_sheet_locked">Tessera заблокирована. Логин сохраняется сейчас и добавится после разблокировки.</string>
+    <string name="autofill_sheet_locked">Добавится после разблокировки Tessera</string>
 </resources>

@@ -76,5 +76,5 @@
     <string name="quick_open">Apri in Tessera</string>
     <string name="quick_one_time_code">Codice monouso</string>
     <string name="quick_copy">Copia %1$s</string>
-    <string name="autofill_sheet_locked">Tessera è bloccata. Il login viene salvato ora e aggiunto allo sblocco.</string>
+    <string name="autofill_sheet_locked">Aggiunto allo sblocco di Tessera</string>
 </resources>

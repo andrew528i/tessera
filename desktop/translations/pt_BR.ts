@@ -71,8 +71,8 @@
     </message>
     <message>
         <location filename="../qml/Activity.qml" line="96"/>
-        <source>Exported: %1</source>
-        <translation>Exportado: %1</translation>
+        <source>Exported entries: %1</source>
+        <translation>Entradas exportadas: %1</translation>
     </message>
     <message>
         <location filename="../qml/Activity.qml" line="107"/>
@@ -108,6 +108,11 @@
         <location filename="../qml/Activity.qml" line="122"/>
         <source>%1 duplicates skipped</source>
         <translation>%1 duplicatas ignoradas</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="122"/>
+        <source>1 duplicate skipped</source>
+        <translation>1 duplicata ignorada</translation>
     </message>
     <message>
         <location filename="../qml/Activity.qml" line="125"/>
@@ -1187,6 +1192,11 @@
         <location filename="../qml/ImportExport.qml" line="460"/>
         <source>%1 duplicates skipped</source>
         <translation>Duplicatas %1 ignoradas</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="460"/>
+        <source>1 duplicate skipped</source>
+        <translation>1 duplicata ignorada</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="461"/>

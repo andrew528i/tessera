@@ -6,6 +6,7 @@ import QtQuick.Layouts
 ColumnLayout {
     id: importExport
     property bool busy: false
+    property bool embedded: false
     property string stage: "home"
     property string source: ""
     property string filePath: ""
@@ -173,6 +174,7 @@ ColumnLayout {
         Item { Layout.fillWidth: true }
         OverlayButton {
             objectName: "importExportBack"
+            visible: !importExport.embedded
             text: "←"
             Layout.preferredWidth: 40
             enabled: !importExport.busy
@@ -457,7 +459,8 @@ ColumnLayout {
             text: {
                 const parts = []
                 if (importExport.report.added > 0) parts.push(importExport.report.added === 1 ? qsTr("1 entry added") : qsTr("%1 entries added").arg(importExport.report.added))
-                if (importExport.report.duplicates > 0) parts.push(qsTr("%1 duplicates skipped").arg(importExport.report.duplicates))
+                if (importExport.report.duplicates === 1) parts.push(qsTr("1 duplicate skipped"))
+                else if (importExport.report.duplicates > 1) parts.push(qsTr("%1 duplicates skipped").arg(importExport.report.duplicates))
                 if (importExport.report.renamed > 0) parts.push(qsTr("%1 renamed").arg(importExport.report.renamed))
                 if ((importExport.report.skipped || []).length > 0) parts.push(qsTr("%1 skipped").arg(importExport.report.skipped.length))
                 return parts.length > 0 ? parts.join(", ") : qsTr("The file holds nothing new")

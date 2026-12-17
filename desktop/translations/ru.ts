@@ -71,8 +71,8 @@
     </message>
     <message>
         <location filename="../qml/Activity.qml" line="96"/>
-        <source>Exported: %1</source>
-        <translation>Экспортировано: %1</translation>
+        <source>Exported entries: %1</source>
+        <translation>Экспортировано записей: %1</translation>
     </message>
     <message>
         <location filename="../qml/Activity.qml" line="107"/>
@@ -82,7 +82,7 @@
     <message>
         <location filename="../qml/Activity.qml" line="107"/>
         <source>%1 entries added</source>
-        <translation>%1 записей добавлено</translation>
+        <translation>Добавлено записей: %1</translation>
     </message>
     <message>
         <location filename="../qml/Activity.qml" line="110"/>
@@ -107,7 +107,12 @@
     <message>
         <location filename="../qml/Activity.qml" line="122"/>
         <source>%1 duplicates skipped</source>
-        <translation>%1 дубликатов пропущено</translation>
+        <translation>Пропущено дубликатов: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="122"/>
+        <source>1 duplicate skipped</source>
+        <translation>1 дубликат пропущен</translation>
     </message>
     <message>
         <location filename="../qml/Activity.qml" line="125"/>
@@ -747,7 +752,7 @@
     <message>
         <location filename="../qml/GeneratedPasswords.qml" line="111"/>
         <source>%1 min ago</source>
-        <translation>%1 мин назад</translation>
+        <translation>%1 мин назад</translation>
     </message>
     <message>
         <location filename="../qml/GeneratedPasswords.qml" line="115"/>
@@ -966,7 +971,7 @@
     <message>
         <location filename="../qml/Groups.js" line="59"/>
         <source>%1 min ago</source>
-        <translation>%1 мин назад</translation>
+        <translation>%1 мин назад</translation>
     </message>
     <message>
         <location filename="../qml/Groups.js" line="62"/>
@@ -1181,12 +1186,17 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="459"/>
         <source>%1 entries added</source>
-        <translation>Добавлены записи %1</translation>
+        <translation>Добавлено записей: %1</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="460"/>
         <source>%1 duplicates skipped</source>
-        <translation>Дубликаты %1 пропущены.</translation>
+        <translation>Пропущено дубликатов: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="460"/>
+        <source>1 duplicate skipped</source>
+        <translation>1 дубликат пропущен</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="461"/>
@@ -2719,7 +2729,7 @@
     <message>
         <location filename="../qml/Overlay.qml" line="1692"/>
         <source>%1 min ago</source>
-        <translation>%1 мин назад</translation>
+        <translation>%1 мин назад</translation>
     </message>
     <message>
         <location filename="../qml/Overlay.qml" line="1704"/>

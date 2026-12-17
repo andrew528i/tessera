@@ -5,6 +5,8 @@ import QtQuick.Layouts
 ColumnLayout {
     id: activity
     property bool busy: false
+    property bool embedded: false
+    property var dateLocale: Qt.locale()
     property var items: []
     property string pendingId: ""
     property string pendingAction: ""
@@ -63,7 +65,7 @@ ColumnLayout {
     }
 
     function whenText(time) {
-        return new Date(time).toLocaleString(Qt.locale(), Locale.ShortFormat)
+        return new Date(time).toLocaleString(activity.dateLocale, Locale.ShortFormat)
     }
 
     function actionText(item) {
@@ -93,7 +95,7 @@ ColumnLayout {
         }
         if (item.action === "export") {
             const first = outcome.trim().split(/\s+/)[0]
-            return /^\d+$/.test(first) ? qsTr("Exported: %1").arg(parseInt(first, 10)) : outcome
+            return /^\d+$/.test(first) ? qsTr("Exported entries: %1").arg(parseInt(first, 10)) : outcome
         }
         const counts = ({})
         for (const part of outcome.split(",")) {
@@ -118,7 +120,9 @@ ColumnLayout {
         if ((counts["skipped"] || 0) > 0) {
             parts.push(qsTr("%1 skipped by you").arg(counts["skipped"]))
         }
-        if ((counts["copies skipped"] || 0) > 0) {
+        if (counts["copies skipped"] === 1) {
+            parts.push(qsTr("1 duplicate skipped"))
+        } else if ((counts["copies skipped"] || 0) > 1) {
             parts.push(qsTr("%1 duplicates skipped").arg(counts["copies skipped"]))
         }
         if ((counts["left in recycle bin"] || 0) > 0) {
@@ -161,6 +165,7 @@ ColumnLayout {
         Item { Layout.fillWidth: true }
         OverlayButton {
             objectName: "activityBack"
+            visible: !activity.embedded
             text: "←"
             Layout.preferredWidth: 40
             enabled: !activity.busy

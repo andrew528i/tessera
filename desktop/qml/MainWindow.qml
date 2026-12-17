@@ -1026,6 +1026,8 @@ Window {
                             height: implicitHeight
                             objectName: "mainActivity"
                             busy: false
+                            embedded: true
+                            dateLocale: Qt.locale(main.settings.language && main.settings.language !== "system" ? main.settings.language : Qt.locale().name)
                             onCloseRequested: main.selectSection("passwords")
                             onUndoPreviewRequested: id => main.api.undoPreview(id)
                             onUndoImportRequested: id => main.api.undoImport(id)
@@ -1043,6 +1045,7 @@ Window {
                             height: implicitHeight
                             objectName: "mainImportExport"
                             busy: false
+                            embedded: true
                             onCloseRequested: main.selectSection("passwords")
                             onNotify: message => main.showMessage(message, false)
                             onPreviewRequested: (path, password, keyFile) => main.api.previewImport(path, password, keyFile)

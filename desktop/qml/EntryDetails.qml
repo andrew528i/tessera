@@ -427,6 +427,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        objectName: "detailsTotp"
         visible: !!details.entry.hasTotp
         Layout.fillWidth: true
         Layout.preferredHeight: visible ? totpColumn.implicitHeight + 24 : 0

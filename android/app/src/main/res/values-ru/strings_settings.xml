@@ -416,12 +416,12 @@
     <string name="import_warning_favorites">Избранное не импортируется</string>
     <string name="import_warning_passkeys">Импортируется только один ключ доступа этой записи</string>
     <string name="journal_filter_imports">Импорт</string>
-    <string name="journal_filter_technical">Техническое</string>
+    <string name="journal_filter_technical">Детали</string>
     <string name="journal_event_sync_failed">Не удалось синхронизироваться с другими устройствами</string>
     <string name="journal_event_saved">Пароль сохранён</string>
     <string name="journal_event_signed_in">Вход с ключом доступа</string>
     <string name="journal_event_passkey_saved">Ключ доступа сохранён</string>
-    <string name="activity_exported_count">Экспортировано: %1$d</string>
+    <string name="activity_exported_count">Экспортировано записей: %1$d</string>
     <string name="activity_action_inbox">Сохранено при блокировке</string>
     <string name="activity_undo_inbox_title">Отменить сохранённый логин?</string>
     <string name="activity_undo_inbox_trashed">Логин переместится в корзину. Его можно восстановить в течение 30 дней</string>

@@ -207,7 +207,7 @@
     <string name="devices_show_new_code">Show a new code</string>
     <string name="devices_pairing_code">Pairing code</string>
     <string name="devices_invite_scan">Scan it in Tessera on the other phone. On a computer run this while Tessera stays open here:</string>
-    <string name="devices_invite_left" tools:ignore="PluralsCandidate">Works once, %1$d:%2$02d left</string>
+    <string name="devices_invite_left" tools:ignore="PluralsCandidate">Single use, %1$d:%2$02d left</string>
     <string name="devices_copy_command">Copy command</string>
     <string name="devices_command">Command</string>
 
@@ -389,7 +389,7 @@
     <string name="journal_event_saved">Password saved</string>
     <string name="journal_event_signed_in">Signed in with a passkey</string>
     <string name="journal_event_passkey_saved">Passkey saved</string>
-    <string name="activity_exported_count">Exported: %1$d</string>
+    <string name="activity_exported_count">Exported entries: %1$d</string>
     <string name="activity_action_inbox">Saved while locked</string>
     <string name="activity_undo_inbox_title">Undo the saved login?</string>
     <string name="activity_undo_inbox_trashed">The login will move to the trash. It can be restored for 30 days</string>

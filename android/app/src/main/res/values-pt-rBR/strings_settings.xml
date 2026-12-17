@@ -401,7 +401,7 @@
     <string name="journal_event_saved">Senha salva</string>
     <string name="journal_event_signed_in">Sessão iniciada com uma chave de acesso</string>
     <string name="journal_event_passkey_saved">Chave de acesso salva</string>
-    <string name="activity_exported_count">Exportado: %1$d</string>
+    <string name="activity_exported_count">Entradas exportadas: %1$d</string>
     <string name="activity_action_inbox">Salvo bloqueado</string>
     <string name="activity_undo_inbox_title">Desfazer o login salvo?</string>
     <string name="activity_undo_inbox_trashed">O login irá para a lixeira. Pode ser restaurado por 30 dias</string>

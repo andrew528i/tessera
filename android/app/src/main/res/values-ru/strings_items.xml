@@ -86,7 +86,7 @@
     <string name="item_moved_to_trash">Перемещено в корзину: %1$s</string>
 
     <string name="item_share_network">Поделиться сетью</string>
-    <string name="item_share_network_hint">Отсканируйте код камерой другого телефона, чтобы подключить его к сети</string>
+    <string name="item_share_network_hint">Отсканируйте этот код камерой другого телефона, чтобы подключиться к сети</string>
 
     <string name="item_history">История (%1$d)</string>
     <string name="item_loading_history">Загрузка истории…</string>

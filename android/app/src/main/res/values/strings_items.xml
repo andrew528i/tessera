@@ -86,7 +86,7 @@
     <string name="item_moved_to_trash">%1$s moved to trash</string>
 
     <string name="item_share_network">Share network</string>
-    <string name="item_share_network_hint">Scan it with the camera of another phone to join the network</string>
+    <string name="item_share_network_hint">Scan this code with the camera of another phone to join the network</string>
 
     <string name="item_history">History (%1$d)</string>
     <string name="item_loading_history">Loading history…</string>

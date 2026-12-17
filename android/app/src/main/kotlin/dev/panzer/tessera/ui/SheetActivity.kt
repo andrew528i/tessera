@@ -58,6 +58,7 @@ import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.FingerprintsChanged
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
@@ -230,7 +231,11 @@ abstract class SheetActivity : FragmentActivity() {
         }
 
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(heading, style = MaterialTheme.typography.titleLarge, color = Palette.text)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Mark(22.dp)
+                Spacer(Modifier.size(10.dp))
+                Text(heading, style = MaterialTheme.typography.titleLarge, color = Palette.text)
+            }
             TesseraTextField(
                 value = password,
                 onValueChange = { password = it },

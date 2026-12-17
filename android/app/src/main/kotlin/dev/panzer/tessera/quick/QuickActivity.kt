@@ -123,7 +123,7 @@ class QuickActivity : SheetActivity() {
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp).testTag("quickEmpty"),
             )
         }
-        LazyColumn(Modifier.padding(top = 8.dp)) {
+        LazyColumn(Modifier.padding(top = 8.dp).padding(bottom = 16.dp)) {
             items(found, key = { it.id }) { entry ->
                 EntryChoice(entry, tag = "quick:${entry.title}") {
                     copied = null
@@ -140,17 +140,25 @@ class QuickActivity : SheetActivity() {
         var item by remember(id) { mutableStateOf<ItemDetails?>(null) }
         var code by remember(id) { mutableStateOf<Code?>(null) }
         LaunchedEffect(id) {
-            runCatching { vault.item(id) }.onSuccess { item = it }.onFailure {
+            runCatching {
+                val loaded = vault.item(id)
+                val fresh = if (loaded.entry.hasTotp) runCatching { vault.totp(id) } else null
+                loaded to fresh
+            }.onSuccess { (loaded, fresh) ->
+                code = fresh?.getOrNull()
+                item = loaded
+            }.onFailure {
                 copied = describe(this@QuickActivity, it)
                 chosen = null
             }
         }
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         LaunchedEffect(item?.entry?.hasTotp) {
+            if (item?.entry?.hasTotp != true) return@LaunchedEffect
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                while (item?.entry?.hasTotp == true) {
-                    code = runCatching { vault.totp(id) }.getOrNull()
+                while (true) {
                     delay(1000)
+                    code = runCatching { vault.totp(id) }.getOrNull()
                 }
             }
         }

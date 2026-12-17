@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -38,8 +39,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -113,6 +112,7 @@ import dev.panzer.tessera.ui.components.Pill
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SectionLabel
+import dev.panzer.tessera.ui.components.SelectionMark
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Tile
 import dev.panzer.tessera.ui.components.Ungated
@@ -409,7 +409,15 @@ fun EditScreen(
                     }
                 }
             }
-            QuietButton(stringResource(R.string.edit_add_field), onClick = { newField = true }, tag = "addField")
+            Text(
+                stringResource(R.string.edit_add_field),
+                style = MaterialTheme.typography.labelLarge,
+                color = Palette.accent,
+                modifier = Modifier
+                    .clickable(role = Role.Button, onClick = { newField = true })
+                    .padding(vertical = 8.dp)
+                    .testTag("addField"),
+            )
             Column {
                 SectionLabel(stringResource(R.string.edit_group))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -629,8 +637,14 @@ fun EditScreen(
                         if (custom.any { it.name == name.trim() }) {
                             Text(stringResource(R.string.edit_field_exists), color = Palette.danger, style = MaterialTheme.typography.bodySmall)
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = hidden, onCheckedChange = { hidden = it }, colors = CheckboxDefaults.colors(checkedColor = Palette.accent))
+                        Row(
+                            Modifier
+                                .toggleable(value = hidden, role = Role.Checkbox, onValueChange = { hidden = it })
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SelectionMark(hidden)
+                            Spacer(Modifier.width(12.dp))
                             Text(stringResource(R.string.edit_hidden_value), color = Palette.text)
                         }
                     }
@@ -832,13 +846,17 @@ private fun WebsitesField(text: String?, onChange: (String) -> Unit) {
                 }
             }
         }
-        QuietButton(
+        Text(
             stringResource(R.string.edit_add_website),
-            onClick = {
-                onChange(rows.joinToString("\n") + "\n")
-                added = true
-            },
-            tag = "addWebsite",
+            style = MaterialTheme.typography.labelLarge,
+            color = Palette.accent,
+            modifier = Modifier
+                .clickable(role = Role.Button) {
+                    onChange(rows.joinToString("\n") + "\n")
+                    added = true
+                }
+                .padding(vertical = 8.dp)
+                .testTag("addWebsite"),
         )
     }
     LaunchedEffect(rows.size) {

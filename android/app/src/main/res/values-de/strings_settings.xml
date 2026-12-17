@@ -129,8 +129,8 @@
     <string name="settings_empty_trash">Papierkorb leeren</string>
     <string name="settings_trash_gone_today">Gelöscht %1$s · verschwindet heute</string>
     <plurals name="settings_trash_gone_in">
-        <item quantity="one">Gelöscht %1$s · verschwindet in %2$d Tag</item>
-        <item quantity="other">Gelöscht %1$s · verschwindet in %2$d Tagen</item>
+        <item quantity="one">Gelöscht %1$s · verschwindet in %2$d Tag</item>
+        <item quantity="other">Gelöscht %1$s · verschwindet in %2$d Tagen</item>
     </plurals>
     <string name="settings_restore">Wiederherstellen</string>
     <string name="settings_restored">%1$s wiederhergestellt</string>
@@ -389,7 +389,7 @@
     <string name="journal_event_saved">Passwort gespeichert</string>
     <string name="journal_event_signed_in">Mit Passkey angemeldet</string>
     <string name="journal_event_passkey_saved">Passkey gespeichert</string>
-    <string name="activity_exported_count">Exportiert: %1$d</string>
+    <string name="activity_exported_count">Exportierte Einträge: %1$d</string>
     <string name="activity_action_inbox">Gesperrt gespeichert</string>
     <string name="activity_undo_inbox_title">Gespeicherten Login rückgängig machen?</string>
     <string name="activity_undo_inbox_trashed">Der Login wandert in den Papierkorb. Er kann 30 Tage lang wiederhergestellt werden</string>

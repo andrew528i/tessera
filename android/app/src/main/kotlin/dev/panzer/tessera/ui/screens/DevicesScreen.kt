@@ -303,7 +303,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 if (current != null) Text(stringResource(R.string.devices_invite_expired), color = Palette.warning, style = MaterialTheme.typography.bodyMedium)
                 PrimaryButton(text = if (current == null) stringResource(R.string.devices_show_code) else stringResource(R.string.devices_show_new_code), onClick = { create() }, busy = busy, tag = "showInvite")
             } else {
-                QrCode(current.link, stringResource(R.string.devices_pairing_code), tag = "inviteCode")
+                QrCode(current.link, stringResource(R.string.devices_pairing_code), modifier = Modifier.size(260.dp).align(Alignment.CenterHorizontally), tag = "inviteCode")
                 Text(
                     stringResource(R.string.devices_invite_scan),
                     style = MaterialTheme.typography.bodyMedium,

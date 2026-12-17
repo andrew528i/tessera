@@ -421,7 +421,7 @@
     <string name="journal_event_saved">Zapisano hasło</string>
     <string name="journal_event_signed_in">Zalogowano kluczem dostępu</string>
     <string name="journal_event_passkey_saved">Zapisano klucz dostępu</string>
-    <string name="activity_exported_count">Wyeksportowano: %1$d</string>
+    <string name="activity_exported_count">Wyeksportowane wpisy: %1$d</string>
     <string name="activity_action_inbox">Zapisane przy blokadzie</string>
     <string name="activity_undo_inbox_title">Cofnąć zapisany login?</string>
     <string name="activity_undo_inbox_trashed">Login trafi do kosza. Można go przywrócić przez 30 dni</string>

@@ -86,7 +86,7 @@
     <string name="item_moved_to_trash">%1$s se movió a la papelera</string>
 
     <string name="item_share_network">Compartir red</string>
-    <string name="item_share_network_hint">Escanéalo con la cámara de otro teléfono para conectarlo a la red</string>
+    <string name="item_share_network_hint">Escanea este código con la cámara de otro teléfono para unirte a la red</string>
 
     <string name="item_history">Historial (%1$d)</string>
     <string name="item_loading_history">Cargando historial…</string>

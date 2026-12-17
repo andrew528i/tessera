@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -157,16 +158,25 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     val now = rememberNow()
 
     LaunchedEffect(id, entries) {
-        runCatching { vault.item(id) }.onSuccess { item = it }.onFailure { onBack() }
+        runCatching {
+            val loaded = vault.item(id)
+            val fresh = if (loaded.entry.hasTotp) runCatching { vault.totp(id) } else null
+            loaded to fresh
+        }.onSuccess { (loaded, fresh) ->
+            code = fresh?.getOrNull()
+            totpBroken = fresh?.exceptionOrNull() is TesseraException.Invalid
+            item = loaded
+        }.onFailure { onBack() }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(item?.entry?.hasTotp) {
+        if (item?.entry?.hasTotp != true) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (item?.entry?.hasTotp == true) {
+            while (true) {
+                delay(1000)
                 val fresh = runCatching { vault.totp(id) }
                 code = fresh.getOrNull()
                 totpBroken = fresh.exceptionOrNull() is TesseraException.Invalid
-                delay(1000)
             }
         }
     }
@@ -378,7 +388,15 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                 }
             }
             if (network != null) {
-                QuietButton(stringResource(R.string.item_share_network), onClick = { sharing = true }, tag = "shareNetwork")
+                Text(
+                    stringResource(R.string.item_share_network),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Palette.accent,
+                    modifier = Modifier
+                        .clickable(role = Role.Button, onClick = { sharing = true })
+                        .padding(vertical = 8.dp)
+                        .testTag("shareNetwork"),
+                )
             }
             if (urls.isNotEmpty()) {
                 Column {
@@ -504,7 +522,15 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                 color = Palette.faint,
             )
             if (current.history > 0u) {
-                QuietButton(stringResource(R.string.item_history, current.history.toInt()), onClick = onHistory, tag = "history")
+                Text(
+                    stringResource(R.string.item_history, current.history.toInt()),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Palette.accent,
+                    modifier = Modifier
+                        .clickable(role = Role.Button, onClick = onHistory)
+                        .padding(vertical = 8.dp)
+                        .testTag("history"),
+                )
             }
         }
     }
@@ -573,9 +599,9 @@ private fun ShareNetwork(network: String, password: String?, onDismiss: () -> Un
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(stringResource(R.string.item_share_network), style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.fillMaxWidth())
-                QrCode(wifiQrPayload(network, password.orEmpty()), stringResource(R.string.item_share_network), tag = "networkCode")
-                Text(network, style = MaterialTheme.typography.headlineSmall, color = Palette.text, textAlign = TextAlign.Center, modifier = Modifier.testTag("networkName"))
-                Text(stringResource(R.string.item_share_network_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, textAlign = TextAlign.Center)
+                QrCode(wifiQrPayload(network, password.orEmpty()), stringResource(R.string.item_share_network), modifier = Modifier.size(260.dp), tag = "networkCode")
+                Text(network, style = MaterialTheme.typography.titleLarge, color = Palette.text, textAlign = TextAlign.Center, modifier = Modifier.testTag("networkName"))
+                Text(stringResource(R.string.item_share_network_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
             }
         }
     }

@@ -192,9 +192,6 @@
     <string name="backup_unwritable">Не удалось записать файл</string>
     <string name="backup_saved">Резервная копия сохранена. Она открывается текущим мастер-паролем.</string>
     <string name="backup_section">Резервная копия</string>
-    <string name="backup_export_row">Экспортировать зашифрованную копию</string>
-    <string name="backup_export_row_subtitle">Один файл со всеми записями, группами, файлами и предыдущими версиями, защищённый мастер-паролем</string>
-    <string name="backup_export_row_subtitle_without_files">Один файл со всеми записями, группами и предыдущими версиями, защищённый мастер-паролем</string>
     <string name="backup_import_row">Импортировать резервную копию</string>
     <string name="backup_import_row_subtitle">Добавить записи из файла резервной копии в это хранилище</string>
     <string name="backup_phone_section">Этот телефон</string>
@@ -283,8 +280,8 @@
     <string name="import_export_section">Импорт и экспорт</string>
     <string name="import_row">Импорт</string>
     <string name="import_row_subtitle">Из резервной копии Tessera, KeePassXC, 1Password или Bitwarden</string>
-    <string name="export_row_tessera">Экспорт в резервную копию Tessera</string>
-    <string name="export_row_tessera_subtitle">Закрытая копия, открывается мастер-паролем</string>
+    <string name="export_row_tessera">Экспорт</string>
+    <string name="export_row_tessera_subtitle">Зашифровано вашим мастер-паролем</string>
     <string name="export_saved">Экспортировано</string>
     <string name="import_title">Импорт</string>
     <string name="import_back">Назад</string>
@@ -352,7 +349,7 @@
     <string name="activity_undo_text">%1$d записей переместятся в корзину, %2$d из них изменены после импорта. Их можно восстановить в течение 30 дней</string>
     <string name="activity_undo_wait">Проверяем, что перейдёт в корзину...</string>
     <string name="bring_title">Перенесите свои пароли</string>
-    <string name="bring_text">Tessera может перенести пароли из резервной копии Tessera или из KeePassXC</string>
+    <string name="bring_text">Tessera может перенести пароли из резервной копии Tessera или из другого менеджера паролей</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d логин</item>
         <item quantity="other">%1$d логинов</item>

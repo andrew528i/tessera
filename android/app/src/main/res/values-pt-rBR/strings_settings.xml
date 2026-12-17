@@ -181,9 +181,6 @@
     <string name="backup_unwritable">Não foi possível gravar o arquivo</string>
     <string name="backup_saved">Backup salvo. Ele abre com sua senha mestra atual.</string>
     <string name="backup_section">Backup</string>
-    <string name="backup_export_row">Exportar um backup criptografado</string>
-    <string name="backup_export_row_subtitle">Um arquivo com todos os itens, grupos, arquivos e versões anteriores, protegido com sua senha mestra</string>
-    <string name="backup_export_row_subtitle_without_files">Um arquivo com todos os itens, grupos e versões anteriores, protegido com sua senha mestra</string>
     <string name="backup_import_row">Importar um backup</string>
     <string name="backup_import_row_subtitle">Adicione os itens de um arquivo de backup a este cofre</string>
     <string name="backup_phone_section">Este celular</string>
@@ -271,8 +268,8 @@
     <string name="import_export_section">Importar e exportar</string>
     <string name="import_row">Importar</string>
     <string name="import_row_subtitle">De um backup do Tessera, KeePassXC, 1Password ou Bitwarden</string>
-    <string name="export_row_tessera">Exportar para um backup do Tessera</string>
-    <string name="export_row_tessera_subtitle">A cópia fechada, abre com a senha mestra</string>
+    <string name="export_row_tessera">Exportar</string>
+    <string name="export_row_tessera_subtitle">Criptografado com sua senha mestra</string>
     <string name="export_saved">Exportado</string>
     <string name="import_title">Importar</string>
     <string name="import_back">Voltar</string>
@@ -340,7 +337,7 @@
     <string name="activity_undo_text">%1$d entradas irão para a lixeira, %2$d delas foram editadas após a importação. Elas podem ser restauradas por 30 dias</string>
     <string name="activity_undo_wait">Verificando o que irá para a lixeira...</string>
     <string name="bring_title">Traga suas senhas</string>
-    <string name="bring_text">O Tessera pode trazer suas senhas de um backup do Tessera ou do KeePassXC</string>
+    <string name="bring_text">O Tessera pode trazer suas senhas de um backup do Tessera ou de outro gerenciador de senhas</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d login</item>
         <item quantity="other">%1$d logins</item>

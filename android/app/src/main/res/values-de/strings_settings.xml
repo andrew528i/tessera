@@ -170,9 +170,6 @@
     <string name="backup_unwritable">Die Datei konnte nicht geschrieben werden</string>
     <string name="backup_saved">Backup gespeichert. Es lässt sich mit deinem aktuellen Master-Passwort öffnen.</string>
     <string name="backup_section">Backup</string>
-    <string name="backup_export_row">Verschlüsseltes Backup exportieren</string>
-    <string name="backup_export_row_subtitle">Eine Datei mit allen Einträgen, Gruppen, Dateien und früheren Versionen, gesichert mit deinem Master-Passwort</string>
-    <string name="backup_export_row_subtitle_without_files">Eine Datei mit allen Einträgen, Gruppen und früheren Versionen, gesichert mit deinem Master-Passwort</string>
     <string name="backup_import_row">Backup importieren</string>
     <string name="backup_import_row_subtitle">Die Einträge einer Backup-Datei zu diesem Tresor hinzufügen</string>
     <string name="backup_phone_section">Dieses Smartphone</string>
@@ -259,8 +256,8 @@
     <string name="import_export_section">Import und Export</string>
     <string name="import_row">Importieren</string>
     <string name="import_row_subtitle">Aus einer Tessera-Sicherung, KeePassXC, 1Password oder Bitwarden</string>
-    <string name="export_row_tessera">Als Tessera-Sicherung exportieren</string>
-    <string name="export_row_tessera_subtitle">Die verschlossene Kopie, sie öffnet mit dem Master-Passwort</string>
+    <string name="export_row_tessera">Exportieren</string>
+    <string name="export_row_tessera_subtitle">Mit deinem Master-Passwort verschlüsselt</string>
     <string name="export_saved">Exportiert</string>
     <string name="import_title">Importieren</string>
     <string name="import_back">Zurück</string>
@@ -328,7 +325,7 @@
     <string name="activity_undo_text">%1$d Einträge wandern in den Papierkorb, %2$d davon wurden nach dem Import geändert. Sie können 30 Tage lang wiederhergestellt werden</string>
     <string name="activity_undo_wait">Es wird geprüft, was in den Papierkorb wandert...</string>
     <string name="bring_title">Bring deine Passwörter mit</string>
-    <string name="bring_text">Tessera kann deine Passwörter aus einer Tessera-Sicherung oder aus KeePassXC übernehmen</string>
+    <string name="bring_text">Tessera kann deine Passwörter aus einer Tessera-Sicherung oder einem anderen Passwortmanager übernehmen</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d Login</item>
         <item quantity="other">%1$d Login</item>

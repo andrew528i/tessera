@@ -125,10 +125,29 @@ ColumnLayout {
         stage = "exportCredentials"
     }
 
+    function openFile(path) {
+        reset()
+        source = "tessera"
+        filePath = path
+        fileName = baseName(path)
+        stage = "credentials"
+    }
+
+    function exportDefaultName() {
+        const now = new Date()
+        const pad = value => String(value).padStart(2, "0")
+        return "tessera-" + now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + ".tessera"
+    }
+
+    function tesseraPath(path) {
+        return /\.tessera$/i.test(path) ? path : path + ".tessera"
+    }
+
     function chooseExportFile(path) {
         if (!busy && exportPath === "" && password.length > 0) {
-            exportPath = path
-            exportRequested(password, path)
+            const target = tesseraPath(path)
+            exportPath = target
+            exportRequested(password, target)
         }
     }
 
@@ -177,14 +196,14 @@ ColumnLayout {
         OverlayButton {
             objectName: "exportTesseraButton"
             Layout.fillWidth: true
-            text: "Export to a Tessera backup…"
+            text: "Export…"
             enabled: !importExport.busy
             onClicked: importExport.startExport()
         }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: "Tessera backups open with the master password. Everything in the vault is kept, including attachments and earlier versions."
+            text: "Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions."
             color: palette.placeholderText
             font.pixelSize: 11
         }
@@ -468,7 +487,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
         Label {
-            text: "Export to a Tessera backup"
+            text: "Export"
             color: palette.windowText
             font.pixelSize: 13
             font.weight: Font.DemiBold
@@ -522,7 +541,8 @@ ColumnLayout {
         title: "Export"
         fileMode: FileDialog.SaveFile
         defaultSuffix: "tessera"
-        nameFilters: ["Tessera backup (*.tessera)"]
+        nameFilters: ["Tessera (*.tessera)"]
+        selectedFile: currentFolder + "/" + importExport.exportDefaultName()
         onAccepted: importExport.chooseExportFile(importExport.localPath(selectedFile))
     }
 }

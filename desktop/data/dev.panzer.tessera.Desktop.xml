@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.tessera.vault">
+    <comment>Encrypted Tessera export</comment>
+    <comment xml:lang="de">Verschlüsselter Tessera-Export</comment>
+    <comment xml:lang="es">Exportación cifrada de Tessera</comment>
+    <comment xml:lang="fr">Export chiffré de Tessera</comment>
+    <comment xml:lang="it">Esportazione cifrata di Tessera</comment>
+    <comment xml:lang="ja">暗号化された Tessera のエクスポート</comment>
+    <comment xml:lang="pl">Zaszyfrowany eksport Tessera</comment>
+    <comment xml:lang="pt-BR">Exportação criptografada do Tessera</comment>
+    <comment xml:lang="ru">Зашифрованный экспорт Tessera</comment>
+    <sub-class-of type="application/octet-stream"/>
+    <glob pattern="*.tessera"/>
+  </mime-type>
+</mime-info>

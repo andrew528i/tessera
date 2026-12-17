@@ -159,9 +159,6 @@
     <string name="backup_unwritable">ファイルに書き込めませんでした</string>
     <string name="backup_saved">バックアップを保存しました。現在のマスターパスワードで開けます。</string>
     <string name="backup_section">バックアップ</string>
-    <string name="backup_export_row">暗号化バックアップをエクスポート</string>
-    <string name="backup_export_row_subtitle">すべての項目、グループ、ファイル、以前のバージョンを 1 つのファイルにまとめ、マスターパスワードで保護します</string>
-    <string name="backup_export_row_subtitle_without_files">すべての項目、グループ、以前のバージョンを 1 つのファイルにまとめ、マスターパスワードで保護します</string>
     <string name="backup_import_row">バックアップをインポート</string>
     <string name="backup_import_row_subtitle">バックアップファイルの項目をこの保管庫に追加します</string>
     <string name="backup_phone_section">このスマートフォン</string>
@@ -247,8 +244,8 @@
     <string name="import_export_section">インポートとエクスポート</string>
     <string name="import_row">インポート</string>
     <string name="import_row_subtitle">Tesseraのバックアップ、KeePassXC、1Password、Bitwardenから</string>
-    <string name="export_row_tessera">Tesseraのバックアップにエクスポート</string>
-    <string name="export_row_tessera_subtitle">暗号化されたコピー。マスターパスワードで開きます</string>
+    <string name="export_row_tessera">エクスポート</string>
+    <string name="export_row_tessera_subtitle">マスターパスワードで暗号化</string>
     <string name="export_saved">エクスポートしました</string>
     <string name="import_title">インポート</string>
     <string name="import_back">戻る</string>
@@ -316,7 +313,7 @@
     <string name="activity_undo_text">%1$d件のエントリがごみ箱に移動します。うち%2$d件はインポート後に編集されています。30日間は復元できます</string>
     <string name="activity_undo_wait">ごみ箱に移動する内容を確認しています...</string>
     <string name="bring_title">パスワードを取り込む</string>
-    <string name="bring_text">TesseraはTesseraのバックアップまたはKeePassXCからパスワードを取り込めます</string>
+    <string name="bring_text">TesseraはTesseraのバックアップまたは別のパスワード管理アプリからパスワードを取り込めます</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d件のログイン</item>
         <item quantity="other">%1$d件のログイン</item>

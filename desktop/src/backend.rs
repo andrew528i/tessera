@@ -121,6 +121,9 @@ pub mod qobject {
         #[qsignal]
         #[cxx_name = "exportDone"]
         fn export_done(self: Pin<&mut Backend>, message: QString);
+        #[qsignal]
+        #[cxx_name = "openImport"]
+        fn open_import_action(self: Pin<&mut Backend>, path: QString);
 
         #[qinvokable]
         fn unlock(self: Pin<&mut Backend>, password: &QString);
@@ -239,6 +242,7 @@ pub mod qobject {
 use qobject::Backend;
 
 pub static OPEN_AT_START: AtomicBool = AtomicBool::new(false);
+pub static OPEN_FILE: Mutex<Option<String>> = Mutex::new(None);
 
 pub struct BackendRust {
     window_visible: bool,
@@ -313,7 +317,12 @@ impl cxx_qt::Initialize for Backend {
                 state.controller.follows_windows = desktop.follows_windows();
                 state.desktop = Some(desktop);
                 if OPEN_AT_START.load(Ordering::SeqCst) {
-                    deliver(&self.qt_thread(), Box::new(Controller::show));
+                    let file = OPEN_FILE.lock().unwrap_or_else(PoisonError::into_inner).take();
+                    if let Some(path) = file {
+                        deliver(&self.qt_thread(), Box::new(move |controller: &mut Controller| controller.open_import(path)));
+                    } else {
+                        deliver(&self.qt_thread(), Box::new(Controller::show));
+                    }
                 }
             }
             Err(error) => {
@@ -334,6 +343,7 @@ impl Backend {
             Event::Close => controller.close(),
             Event::Target { window, caption, class, desktop } => controller.target_changed(window, caption, class, desktop),
             Event::ImportTotp(uri) => controller.import_totp(&uri),
+            Event::OpenFile(path) => controller.open_import(path),
             Event::Locked => controller.screen_locked(),
         });
     }
@@ -453,6 +463,7 @@ impl Backend {
                 self.undo_preview_ready(json(&value));
             }
             Update::ExportDone(message) => self.export_done(text(&message)),
+            Update::OpenImport(path) => self.open_import_action(text(&path)),
         }
     }
 }

@@ -28,13 +28,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import dev.panzer.tessera.Features
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Biometric
 import dev.panzer.tessera.data.ResetAuth
 import dev.panzer.tessera.data.Stage
+import dev.panzer.tessera.data.TesseraFile
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.data.resetAuth
 import dev.panzer.tessera.ui.components.Divider
@@ -46,7 +46,6 @@ import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.theme.Palette
-import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,7 +71,7 @@ fun ImportExportSettings(onMessage: (String) -> Unit, onImport: () -> Unit, expo
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf<ExportedFile?>(null) }
 
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(TesseraFile.MIME)) { uri ->
         val exported = pending ?: return@rememberLauncherForActivityResult
         pending = null
         if (uri == null) {
@@ -106,7 +105,7 @@ fun ImportExportSettings(onMessage: (String) -> Unit, onImport: () -> Unit, expo
                 Divider()
                 SettingRow(
                     stringResource(R.string.export_row_tessera),
-                    stringResource(if (Features.FILES) R.string.export_row_tessera_subtitle else R.string.backup_export_row_subtitle_without_files),
+                    stringResource(R.string.export_row_tessera_subtitle),
                     onClick = { onExportOpenChange(true) },
                     tag = "exportBackup",
                 )
@@ -121,7 +120,7 @@ fun ImportExportSettings(onMessage: (String) -> Unit, onImport: () -> Unit, expo
                 onExportOpenChange(false)
                 pending = exported
                 app.expectingReturn = true
-                save.launch("tessera-${LocalDate.now()}.tessera")
+                save.launch(TesseraFile.exportName())
             },
         )
     }

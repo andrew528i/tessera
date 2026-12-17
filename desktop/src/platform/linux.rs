@@ -48,6 +48,21 @@ pub fn show_running() -> bool {
     .unwrap_or(false)
 }
 
+pub fn open_running(path: &str) -> bool {
+    future::block_on(async {
+        let connection = Connection::session().await?;
+        if !owned(&connection).await? {
+            return Ok(false);
+        }
+        if let Err(error) = connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "openFile", &(path,)).await {
+            eprintln!("The running Tessera did not accept the file ({error}); showing its window");
+            connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "show", &()).await?;
+        }
+        zbus::Result::Ok(true)
+    })
+    .unwrap_or(false)
+}
+
 async fn owned(connection: &Connection) -> zbus::Result<bool> {
     let reply = connection
         .call_method(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", Some("org.freedesktop.DBus"), "NameHasOwner", &(SERVICE,))
@@ -186,6 +201,11 @@ impl Service {
     #[zbus(name = "importTotp")]
     fn import_totp(&self, uri: String) {
         (self.sink)(Event::ImportTotp(uri));
+    }
+
+    #[zbus(name = "openFile")]
+    fn open_file(&self, path: String) {
+        (self.sink)(Event::OpenFile(path));
     }
 }
 

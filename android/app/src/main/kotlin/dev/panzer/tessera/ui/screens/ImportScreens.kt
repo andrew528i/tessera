@@ -190,6 +190,7 @@ fun importResultSummary(context: Context, result: uniffi.tessera.FileImportResul
 @Composable
 fun ImportFlowScreen(
     initialSource: String? = null,
+    initialFile: Uri? = null,
     onBack: () -> Unit,
     onDone: (groupId: String?) -> Unit,
     onHealth: () -> Unit = {},
@@ -201,7 +202,7 @@ fun ImportFlowScreen(
     val scope = rememberCoroutineScope()
     val sources = remember { app.vault.importSources() }
     var source by remember { mutableStateOf(initialSource) }
-    var step by remember { mutableStateOf(if (initialSource == null) ImportStep.Source else ImportStep.Pick) }
+    var step by remember { mutableStateOf(if (initialSource == null && initialFile == null) ImportStep.Source else ImportStep.Pick) }
     var file by remember { mutableStateOf<PickedFile?>(null) }
     var format by remember { mutableStateOf<ImportFormat?>(null) }
     var password by remember { mutableStateOf("") }
@@ -239,38 +240,56 @@ fun ImportFlowScreen(
         step = ImportStep.Preview
     }
 
+    suspend fun prepareFile(picked: PickedFile, chosenSource: String?) {
+        val detected = app.vault.detectFormat(picked.name, picked.data)
+            ?: throw UnsupportedImport(context.getString(R.string.import_unsupported, picked.name))
+        val sourceId = chosenSource ?: sources.firstOrNull { it.formats.contains(detected) }?.id
+            ?: throw UnsupportedImport(context.getString(R.string.import_unsupported, picked.name))
+        if (!sourceMatches(sources, sourceId, detected)) {
+            throw UnsupportedImport(context.getString(sourceWrongKey(sourceId)))
+        }
+        file?.data?.fill(0)
+        file = picked
+        source = sourceId
+        format = detected
+        password = ""
+        keyFile?.fill(0)
+        keyFile = null
+        keyFileName = null
+        preview = null
+        if (app.vault.needsPassword(detected)) {
+            step = ImportStep.Credentials
+        } else {
+            busy = true
+            try {
+                val data = app.vault.previewImport(detected, picked.data, null, null)
+                applyPreview(data)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    LaunchedEffect(initialFile) {
+        if (initialFile != null && file == null) {
+            error = null
+            runCatching {
+                val picked = readPickedFile(context, initialFile)
+                prepareFile(picked, initialSource)
+            }.onFailure {
+                error = describe(context, it)
+                if (source == null) step = ImportStep.Source
+            }
+        }
+    }
+
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         error = null
         scope.launch(Dispatchers.Main.immediate) {
             runCatching {
                 val picked = readPickedFile(context, uri)
-                val chosenSource = source
-                if (chosenSource == null) throw UnsupportedImport(context.getString(R.string.import_unsupported, picked.name))
-                val detected = app.vault.detectFormat(picked.name, picked.data)
-                    ?: throw UnsupportedImport(context.getString(R.string.import_unsupported, picked.name))
-                if (!sourceMatches(sources, chosenSource, detected)) {
-                    throw UnsupportedImport(context.getString(sourceWrongKey(chosenSource)))
-                }
-                file?.data?.fill(0)
-                file = picked
-                format = detected
-                password = ""
-                keyFile?.fill(0)
-                keyFile = null
-                keyFileName = null
-                preview = null
-                if (app.vault.needsPassword(detected)) {
-                    step = ImportStep.Credentials
-                } else {
-                    busy = true
-                    try {
-                        val data = app.vault.previewImport(detected, picked.data, null, null)
-                        applyPreview(data)
-                    } finally {
-                        busy = false
-                    }
-                }
+                prepareFile(picked, source)
             }.onFailure { error = describe(context, it) }
         }
     }

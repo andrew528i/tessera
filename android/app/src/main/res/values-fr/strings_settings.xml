@@ -181,9 +181,6 @@
     <string name="backup_unwritable">Impossible d\'écrire le fichier</string>
     <string name="backup_saved">Sauvegarde enregistrée. Elle s\'ouvre avec votre mot de passe principal actuel.</string>
     <string name="backup_section">Sauvegarde</string>
-    <string name="backup_export_row">Exporter une sauvegarde chiffrée</string>
-    <string name="backup_export_row_subtitle">Un seul fichier avec tous les éléments, groupes, fichiers et versions précédentes, protégé par votre mot de passe principal</string>
-    <string name="backup_export_row_subtitle_without_files">Un seul fichier avec tous les éléments, groupes et versions précédentes, protégé par votre mot de passe principal</string>
     <string name="backup_import_row">Importer une sauvegarde</string>
     <string name="backup_import_row_subtitle">Ajouter les éléments d\'un fichier de sauvegarde à ce coffre-fort</string>
     <string name="backup_phone_section">Ce téléphone</string>
@@ -271,8 +268,8 @@
     <string name="import_export_section">Importer et exporter</string>
     <string name="import_row">Importer</string>
     <string name="import_row_subtitle">D’une sauvegarde Tessera, KeePassXC, 1Password ou Bitwarden</string>
-    <string name="export_row_tessera">Exporter vers une sauvegarde Tessera</string>
-    <string name="export_row_tessera_subtitle">La copie chiffrée, elle s’ouvre avec le mot de passe maître</string>
+    <string name="export_row_tessera">Exporter</string>
+    <string name="export_row_tessera_subtitle">Chiffré avec votre mot de passe principal</string>
     <string name="export_saved">Exporté</string>
     <string name="import_title">Importer</string>
     <string name="import_back">Retour</string>
@@ -340,7 +337,7 @@
     <string name="activity_undo_text">%1$d entrées seront déplacées dans la corbeille, dont %2$d modifiées après l’importation. Elles peuvent être restaurées pendant 30 jours</string>
     <string name="activity_undo_wait">Vérification de ce qui ira dans la corbeille...</string>
     <string name="bring_title">Apportez vos mots de passe</string>
-    <string name="bring_text">Tessera peut récupérer vos mots de passe depuis une sauvegarde Tessera ou KeePassXC</string>
+    <string name="bring_text">Tessera peut récupérer vos mots de passe depuis une sauvegarde Tessera ou un autre gestionnaire de mots de passe</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d identifiant</item>
         <item quantity="other">%1$d identifiants</item>

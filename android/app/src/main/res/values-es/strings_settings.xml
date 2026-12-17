@@ -181,9 +181,6 @@
     <string name="backup_unwritable">No se pudo escribir el archivo</string>
     <string name="backup_saved">Copia de seguridad guardada. Se abre con tu contraseña maestra actual.</string>
     <string name="backup_section">Copia de seguridad</string>
-    <string name="backup_export_row">Exportar una copia de seguridad cifrada</string>
-    <string name="backup_export_row_subtitle">Un solo archivo con todos los elementos, grupos, archivos y versiones anteriores, protegido con tu contraseña maestra</string>
-    <string name="backup_export_row_subtitle_without_files">Un solo archivo con todos los elementos, grupos y versiones anteriores, protegido con tu contraseña maestra</string>
     <string name="backup_import_row">Importar una copia de seguridad</string>
     <string name="backup_import_row_subtitle">Añade los elementos de un archivo de copia de seguridad a esta bóveda</string>
     <string name="backup_phone_section">Este teléfono</string>
@@ -271,8 +268,8 @@
     <string name="import_export_section">Importar y exportar</string>
     <string name="import_row">Importar</string>
     <string name="import_row_subtitle">De una copia de Tessera, KeePassXC, 1Password o Bitwarden</string>
-    <string name="export_row_tessera">Exportar a una copia de Tessera</string>
-    <string name="export_row_tessera_subtitle">La copia cerrada, se abre con la contraseña maestra</string>
+    <string name="export_row_tessera">Exportar</string>
+    <string name="export_row_tessera_subtitle">Cifrado con tu contraseña maestra</string>
     <string name="export_saved">Exportado</string>
     <string name="import_title">Importar</string>
     <string name="import_back">Atrás</string>
@@ -340,7 +337,7 @@
     <string name="activity_undo_text">%1$d entradas irán a la papelera, %2$d de ellas se editaron tras la importación. Se pueden restaurar durante 30 días</string>
     <string name="activity_undo_wait">Comprobando qué irá a la papelera...</string>
     <string name="bring_title">Trae tus contraseñas</string>
-    <string name="bring_text">Tessera puede traer tus contraseñas desde una copia de Tessera o desde KeePassXC</string>
+    <string name="bring_text">Tessera puede traer tus contraseñas desde una copia de Tessera o desde otro gestor de contraseñas</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d inicio de sesión</item>
         <item quantity="other">%1$d inicios de sesión</item>

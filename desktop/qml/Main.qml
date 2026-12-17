@@ -40,6 +40,7 @@ Overlay {
     onUndoPreviewRequested: id => backend.undoPreview(id)
     onUndoImportRequested: id => backend.undoImport(id)
     onExportRequested: (password, path) => backend.exportFile(password, path)
+    onOpenImport: path => overlay.openImport(path)
     onGenerateRequested: (style, length) => backend.generatePassword(style, length)
     onPanelHeightChanged: backend.fitPanel(panelHeight)
     onWidthChanged: backend.fitPanel(panelHeight)

@@ -192,9 +192,6 @@
     <string name="backup_unwritable">Nie udało się zapisać pliku</string>
     <string name="backup_saved">Kopia zapasowa zapisana. Otwiera się Twoim obecnym hasłem głównym.</string>
     <string name="backup_section">Kopia zapasowa</string>
-    <string name="backup_export_row">Eksportuj zaszyfrowaną kopię zapasową</string>
-    <string name="backup_export_row_subtitle">Jeden plik ze wszystkimi wpisami, grupami, plikami i wcześniejszymi wersjami, zabezpieczony Twoim hasłem głównym</string>
-    <string name="backup_export_row_subtitle_without_files">Jeden plik ze wszystkimi wpisami, grupami i wcześniejszymi wersjami, zabezpieczony Twoim hasłem głównym</string>
     <string name="backup_import_row">Importuj kopię zapasową</string>
     <string name="backup_import_row_subtitle">Dodaj wpisy z pliku kopii zapasowej do tego sejfu</string>
     <string name="backup_phone_section">Ten telefon</string>
@@ -283,8 +280,8 @@
     <string name="import_export_section">Import i eksport</string>
     <string name="import_row">Importuj</string>
     <string name="import_row_subtitle">Z kopii Tessera, KeePassXC, 1Password lub Bitwarden</string>
-    <string name="export_row_tessera">Eksportuj do kopii Tessera</string>
-    <string name="export_row_tessera_subtitle">Zamknięta kopia, otwiera się hasłem głównym</string>
+    <string name="export_row_tessera">Eksportuj</string>
+    <string name="export_row_tessera_subtitle">Zaszyfrowane Twoim hasłem głównym</string>
     <string name="export_saved">Wyeksportowano</string>
     <string name="import_title">Importuj</string>
     <string name="import_back">Wstecz</string>
@@ -352,7 +349,7 @@
     <string name="activity_undo_text">%1$d wpisów trafi do kosza, z czego %2$d zmieniono po imporcie. Można je przywrócić przez 30 dni</string>
     <string name="activity_undo_wait">Sprawdzanie, co trafi do kosza...</string>
     <string name="bring_title">Przenieś swoje hasła</string>
-    <string name="bring_text">Tessera może przenieść hasła z kopii Tessera lub z KeePassXC</string>
+    <string name="bring_text">Tessera może przenieść hasła z kopii Tessera lub z innego menedżera haseł</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d login</item>
         <item quantity="other">%1$d loginów</item>

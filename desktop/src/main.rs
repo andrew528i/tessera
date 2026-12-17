@@ -16,20 +16,27 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QUrl};
 
 const MAIN: &str = "qrc:/qt/qml/dev/panzer/tessera/desktop/qml/Main.qml";
-const USAGE: &str = "Usage: tessera-desktop [--scan-qr | --service]\n\nWithout options it opens Tessera, or shows the copy that already runs.\n--scan-qr  reads a TOTP QR code from a part of the screen you select and adds it to an entry.\n--service  starts Tessera without opening its window, as D-Bus does on demand.";
+const USAGE: &str = "Usage: tessera-desktop [--scan-qr | --service] [FILE]\n\nWithout options it opens Tessera, or shows the copy that already runs.\nFILE  opens Tessera Desktop's import with that file.\n--scan-qr  reads a TOTP QR code from a part of the screen you select and adds it to an entry.\n--service  starts Tessera without opening its window, as D-Bus does on demand.";
 
 static BROKEN: AtomicBool = AtomicBool::new(false);
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        [] => run(true),
-        ["--service"] => run(false),
+        [] => run(true, None),
+        ["--service"] => run(false, None),
         ["--scan-qr"] => scan(),
         ["--help" | "-h"] => {
             println!("{USAGE}");
             ExitCode::SUCCESS
         }
+        [file] if !file.starts_with('-') => match file_path(file) {
+            Some(path) => run(true, Some(path)),
+            None => {
+                eprintln!("{USAGE}");
+                ExitCode::from(2)
+            }
+        },
         _ => {
             eprintln!("{USAGE}");
             ExitCode::from(2)
@@ -37,9 +44,23 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(open: bool) -> ExitCode {
-    if (open && platform::show_running()) || (!open && platform::running()) {
+fn file_path(argument: &str) -> Option<String> {
+    if argument.contains("://") {
+        url::Url::parse(argument).ok()?.to_file_path().ok().map(|path| path.to_string_lossy().into_owned())
+    } else {
+        Some(argument.to_owned())
+    }
+}
+
+fn run(open: bool, file: Option<String>) -> ExitCode {
+    if open && file.as_deref().is_some_and(platform::open_running) {
         return ExitCode::SUCCESS;
+    }
+    if (open && file.is_none() && platform::show_running()) || (!open && platform::running()) {
+        return ExitCode::SUCCESS;
+    }
+    if let Some(path) = file {
+        *backend::OPEN_FILE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(path);
     }
     backend::OPEN_AT_START.store(open, Ordering::SeqCst);
     let mut application = QGuiApplication::new();

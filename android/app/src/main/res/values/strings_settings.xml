@@ -170,9 +170,6 @@
     <string name="backup_unwritable">The file could not be written</string>
     <string name="backup_saved">Backup saved. It opens with your current master password.</string>
     <string name="backup_section">Backup</string>
-    <string name="backup_export_row">Export an encrypted backup</string>
-    <string name="backup_export_row_subtitle">One file with every entry, group, file and earlier version, locked with your master password</string>
-    <string name="backup_export_row_subtitle_without_files">One file with every entry, group and earlier version, locked with your master password</string>
     <string name="backup_import_row">Import a backup</string>
     <string name="backup_import_row_subtitle">Add the entries of a backup file to this vault</string>
     <string name="backup_phone_section">This phone</string>
@@ -259,8 +256,8 @@
     <string name="import_export_section">Import and export</string>
     <string name="import_row">Import</string>
     <string name="import_row_subtitle">From a Tessera backup, KeePassXC, 1Password or Bitwarden</string>
-    <string name="export_row_tessera">Export to a Tessera backup</string>
-    <string name="export_row_tessera_subtitle">The closed copy, it opens with the master password</string>
+    <string name="export_row_tessera">Export</string>
+    <string name="export_row_tessera_subtitle">Encrypted with your master password</string>
     <string name="export_saved">Exported</string>
     <string name="import_title">Import</string>
     <string name="import_back">Back</string>
@@ -328,7 +325,7 @@
     <string name="activity_undo_text">%1$d entries will move to the trash, %2$d of them were edited after the import. They can be restored for 30 days</string>
     <string name="activity_undo_wait">Checking what will move to the trash...</string>
     <string name="bring_title">Bring your passwords</string>
-    <string name="bring_text">Tessera can bring in your passwords from a Tessera backup or from KeePassXC</string>
+    <string name="bring_text">Tessera can bring in your passwords from a Tessera backup or another password manager</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d login</item>
         <item quantity="other">%1$d logins</item>

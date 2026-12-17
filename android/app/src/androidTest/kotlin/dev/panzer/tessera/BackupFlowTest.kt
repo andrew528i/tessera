@@ -1,6 +1,9 @@
 package dev.panzer.tessera
 
 import android.content.ContentValues
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -21,12 +24,14 @@ import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
+import dev.panzer.tessera.data.TesseraFile
 import dev.panzer.tessera.ui.MainActivity
-import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -48,7 +53,7 @@ class BackupFlowTest {
     private val arguments = InstrumentationRegistry.getArguments()
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TesseraApplication
-    private val file = "tessera-${LocalDate.now()}.tessera"
+    private val file = TesseraFile.exportName()
 
     private companion object {
         const val FILES = "com.google.android.documentsui"
@@ -87,26 +92,48 @@ class BackupFlowTest {
         closed()
     }
 
-    private fun writeDownload(name: String, content: String) {
+    private fun writeDownloadBytes(name: String, content: ByteArray, mime: String = "application/xml"): Uri {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, name)
-            put(MediaStore.Downloads.MIME_TYPE, "application/xml")
+            put(MediaStore.Downloads.MIME_TYPE, mime)
             put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
         }
         val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("cannot create $name")
-        context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) } ?: error("cannot write $name")
+        context.contentResolver.openOutputStream(uri)?.use { it.write(content) } ?: error("cannot write $name")
+        return uri
+    }
+
+    private fun writeDownload(name: String, content: String) {
+        writeDownloadBytes(name, content.toByteArray())
     }
 
     private fun closed() {
         assertTrue("the file picker did not hand the app back", device.wait(Until.gone(By.pkg(FILES)), 20_000))
     }
 
+    private fun clickWhenStable(by: BySelector, timeout: Long = 15_000) {
+        val deadline = System.currentTimeMillis() + timeout
+        while (true) {
+            val object0 = device.wait(Until.findObject(by), timeout) ?: error("$by is missing")
+            try {
+                object0.click()
+                return
+            } catch (_: StaleObjectException) {
+                check(System.currentTimeMillis() < deadline) { "$by kept going stale" }
+                device.waitForIdle()
+            }
+        }
+    }
+
     @Before
     @After
     fun forgetBackups() {
         device.executeShellCommand("content delete --uri content://media/external/downloads --where glob('tessera-*.tessera',_display_name)")
+        device.executeShellCommand("content delete --uri content://media/external/downloads --where _display_name='opened.tessera'")
         device.executeShellCommand("find /sdcard/Download -name tessera-*.tessera -delete")
+        device.executeShellCommand("find /sdcard/Download -name opened.tessera -delete")
+        device.executeShellCommand("find /sdcard/Documents -name tessera-*.tessera -delete")
         device.executeShellCommand("find /sdcard/Download -name keepass-import.xml -delete")
     }
 
@@ -339,7 +366,7 @@ class BackupFlowTest {
     }
 
     @Test
-    fun aConflictReplacedCanBeUndoneInActivity() {
+    fun aConflictReplacedCanBeUndoneFromTheJournal() {
         val password = arguments.getString("password")
         assumeTrue("needs a freshly installed app, run make check", arguments.getString("fresh") != null && password != null)
         startReviewVault(password!!) {
@@ -418,5 +445,63 @@ class BackupFlowTest {
         compose.waitUntil(10_000) { !compose.exists("importRow:uuid:AQEBAQEBAQEBAQEBAQEBAQ==") }
         assertTrue(compose.exists("importRow:uuid:AAECAwQFBgcICQoLDA0ODw=="))
         waitForText("Import 2 entries")
+    }
+
+    @Test
+    fun aBackupSavedToDocumentsKeepsItsExtension() {
+        val password = arguments.getString("password") ?: "correct horse battery"
+        device.executeShellCommand("mkdir -p /sdcard/Documents")
+        startReviewVault(password)
+        openSettingsRow("exportBackup")
+        waitFor("exportPassword")
+        type("exportPassword", password)
+        compose.onNodeWithTag("exportConfirm").performClick()
+        val name = device.wait(Until.findObject(By.clazz("android.widget.EditText").res("android", "title").pkg(FILES)), 60_000) ?: error("the save dialog did not open")
+        assertEquals("the backup is named after today", file, name.text)
+        clickWhenStable(By.desc("Show roots").pkg(FILES))
+        val internal = device.wait(Until.findObject(By.textStartsWith("sdk_").pkg(FILES)), 15_000)
+            ?: device.findObjects(By.res("android", "title")).firstOrNull { it.text != null && it.text != "Downloads" && it.text != "Recent" }
+            ?: error("the internal storage root is not offered")
+        try {
+            internal.click()
+        } catch (_: StaleObjectException) {
+            device.waitForIdle()
+            clickWhenStable(By.textStartsWith("sdk_").pkg(FILES))
+        }
+        clickWhenStable(By.text("Documents").pkg(FILES))
+        clickWhenStable(By.res("android", "button1").pkg(FILES))
+        closed()
+        waitForText("Exported")
+        val listed = device.executeShellCommand("ls /sdcard/Documents")
+        assertTrue("the backup keeps .tessera in Documents, which holds: $listed", listed.lines().any { it.trim() == file })
+    }
+
+    @Test
+    fun aTesseraFileOpenedFromAnotherAppLandsInTheImportReview() {
+        val password = arguments.getString("password") ?: "correct horse battery"
+        startReviewVault(password) {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(FieldValue("title", "Opened login", false), FieldValue("username", "opened@example.com", false), FieldValue("password", "opened-secret", true)),
+                null,
+            )
+        }
+        waitFor("entry:Opened login")
+        val data = runBlocking { app.vault.exportBackup(password) }
+        val uri = writeDownloadBytes("opened.tessera", data, TesseraFile.MIME)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, TesseraFile.MIME)
+        assertEquals("VIEW of a .tessera file resolves to Tessera", MainActivity::class.java.name, context.packageManager.resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.name)
+        val send = Intent(Intent.ACTION_SEND).setType(TesseraFile.MIME).putExtra(Intent.EXTRA_STREAM, uri)
+        val sendHandlers = context.packageManager.queryIntentActivities(send, PackageManager.MATCH_DEFAULT_ONLY)
+        assertTrue("SEND of a .tessera file offers Tessera, offered: ${sendHandlers.map { it.activityInfo.name }}", sendHandlers.any { it.activityInfo.name == MainActivity::class.java.name })
+        compose.runOnUiThread { context.startActivity(Intent(view).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+        waitFor("importPassword")
+        waitForText("opened.tessera")
+        type("importPassword", password)
+        compose.onNodeWithTag("importContinue").performClick()
+        waitFor("importNext")
+        waitFor("sectionToggle:copies")
+        waitFor("importReviewSummary")
     }
 }

@@ -134,9 +134,9 @@ enum Command {
     Sync,
     #[command(about = "Bring back changes made on this device while the password was also changed elsewhere")]
     Recover,
-    #[command(about = "Export the vault to an encrypted Tessera backup")]
+    #[command(about = "Export the vault to an encrypted .tessera file")]
     Export { file: PathBuf },
-    #[command(about = "Import a Tessera backup, a KeePassXC export (.kdbx, .xml, .csv, .html, .passkey) or a 1Password export (.1pux, .csv, .1pif)")]
+    #[command(about = "Import a Tessera backup, a KeePassXC export (.kdbx, .xml, .csv, .html, .passkey), a 1Password export (.1pux, .csv, .1pif) or a Bitwarden export (.json, .csv)")]
     Import {
         file: PathBuf,
         #[arg(long, conflicts_with_all = ["group", "no_group"], help = "Keep the source's folders as groups (the default)")]
@@ -386,6 +386,11 @@ fn unlocked(socket: &Path, command: &Command) -> Result<Client, String> {
     Ok(client)
 }
 
+fn export_extension_warning(file: &std::path::Path) -> Option<String> {
+    let tessera = file.extension().and_then(|extension| extension.to_str()).is_some_and(|extension| extension.eq_ignore_ascii_case("tessera"));
+    (!tessera).then(|| format!("Warning: {} does not end in .tessera; saving it as you named it", file.display()))
+}
+
 fn run(cli: Cli) -> Outcome {
     let socket = cli.socket.as_path();
     match cli.command {
@@ -403,8 +408,8 @@ fn run(cli: Cli) -> Outcome {
             if tui::unlock(&mut client)? { tui::run(&mut client) } else { Ok(()) }
         }
         Command::Export { file } => {
-            if file.extension().and_then(|extension| extension.to_str()).is_none_or(|extension| !extension.eq_ignore_ascii_case("tessera")) {
-                return Err(format!("pick a .tessera file: {}", file.display()));
+            if let Some(warning) = export_extension_warning(&file) {
+                eprintln!("{warning}");
             }
             let target = if file.is_absolute() {
                 file.clone()
@@ -418,7 +423,7 @@ fn run(cli: Cli) -> Outcome {
                 &mut client,
                 &Request::ExportFile { password, path: target.to_string_lossy().into_owned(), overwrite: false },
             )?;
-            println!("Saved an encrypted backup to {}; it opens with the current master password", file.display());
+            println!("Saved an encrypted file to {}; it opens with the current master password", file.display());
             Ok(())
         }
         Command::Passwd => {
@@ -1567,6 +1572,17 @@ mod tests {
         assert!(ambiguous.contains("fingerprint") && ambiguous.contains("aaaaaaaa") && ambiguous.contains("bbbbbbbb"), "{ambiguous}");
         assert!(find_device(&devices, "Pixel").unwrap_err().contains("no device"));
     }
+    #[test]
+    fn export_warns_but_keeps_the_name_without_tessera() {
+        let directory = tempfile::TempDir::new().unwrap();
+        assert!(export_extension_warning(&directory.path().join("tessera-2026-12-17.tessera")).is_none());
+        assert!(export_extension_warning(&directory.path().join("BACKUP.TESSERA")).is_none());
+        let named = directory.path().join("backup.bin");
+        let warning = export_extension_warning(&named).expect("a missing .tessera is warned about");
+        assert!(warning.contains("Warning:") && warning.contains("backup.bin") && warning.contains(".tessera"), "{warning}");
+        assert!(!warning.contains("will not save"), "the user's name is respected: {warning}");
+    }
+
     #[test]
     fn import_and_activity_commands_are_checked_before_connecting() {
         assert_eq!(plural(1, "entry", "entries"), "1 entry");

@@ -73,6 +73,7 @@ rustPlatform.buildRustPackage {
 
   postInstall = ''
     install -Dm644 docs/logo.svg $out/share/icons/hicolor/scalable/apps/dev.panzer.tessera.Desktop.svg
+    install -Dm644 desktop/data/dev.panzer.tessera.Desktop.xml $out/share/mime/packages/dev.panzer.tessera.Desktop.xml
     mkdir -p $out/share/applications $out/share/dbus-1/services
     substitute desktop/data/dev.panzer.tessera.Desktop.desktop $out/share/applications/dev.panzer.tessera.Desktop.desktop \
       --replace-fail '@out@' "$out"

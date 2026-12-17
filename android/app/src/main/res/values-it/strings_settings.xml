@@ -181,9 +181,6 @@
     <string name="backup_unwritable">Impossibile scrivere il file</string>
     <string name="backup_saved">Backup salvato. Si apre con la tua password principale attuale.</string>
     <string name="backup_section">Backup</string>
-    <string name="backup_export_row">Esporta un backup cifrato</string>
-    <string name="backup_export_row_subtitle">Un unico file con ogni elemento, gruppo, file e versione precedente, protetto dalla tua password principale</string>
-    <string name="backup_export_row_subtitle_without_files">Un unico file con ogni elemento, gruppo e versione precedente, protetto dalla tua password principale</string>
     <string name="backup_import_row">Importa un backup</string>
     <string name="backup_import_row_subtitle">Aggiungi a questa cassaforte gli elementi di un file di backup</string>
     <string name="backup_phone_section">Questo telefono</string>
@@ -271,8 +268,8 @@
     <string name="import_export_section">Importa ed esporta</string>
     <string name="import_row">Importa</string>
     <string name="import_row_subtitle">Da un backup Tessera, KeePassXC, 1Password o Bitwarden</string>
-    <string name="export_row_tessera">Esporta come backup Tessera</string>
-    <string name="export_row_tessera_subtitle">La copia chiusa, si apre con la password principale</string>
+    <string name="export_row_tessera">Esporta</string>
+    <string name="export_row_tessera_subtitle">Cifrato con la tua password principale</string>
     <string name="export_saved">Esportato</string>
     <string name="import_title">Importa</string>
     <string name="import_back">Indietro</string>
@@ -340,7 +337,7 @@
     <string name="activity_undo_text">%1$d voci andranno nel cestino, %2$d modificate dopo l’importazione. Possono essere ripristinate per 30 giorni</string>
     <string name="activity_undo_wait">Controllo di cosa andrà nel cestino...</string>
     <string name="bring_title">Porta le tue password</string>
-    <string name="bring_text">Tessera può importare le tue password da un backup Tessera o da KeePassXC</string>
+    <string name="bring_text">Tessera può importare le tue password da un backup Tessera o da un altro gestore di password</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d accesso</item>
         <item quantity="other">%1$d accessi</item>

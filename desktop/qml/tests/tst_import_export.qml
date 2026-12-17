@@ -95,4 +95,33 @@ OverlayTestCase {
         compare(view.password, "")
         compare(root.status, "Exported to /tmp/backup.tessera")
     }
+
+    function test_export_appends_tessera_when_the_name_has_none() {
+        click(child("importExportButton"))
+        const view = child("importExport")
+        click(child("exportTesseraButton"))
+        view.password = "master"
+        view.chooseExportFile("/tmp/backup.bin")
+        compare(exportRequests, [["master", "/tmp/backup.bin.tessera"]])
+    }
+
+    function test_opening_a_tessera_file_goes_to_its_password_step() {
+        root.openImport("/tmp/opened.tessera")
+        compare(root.view, "importExport")
+        const view = child("importExport")
+        compare(view.stage, "credentials")
+        compare(view.source, "tessera")
+        compare(view.filePath, "/tmp/opened.tessera")
+        compare(view.fileName, "opened.tessera")
+    }
+
+    function test_opening_while_locked_opens_import_after_unlock() {
+        root.showUnlock()
+        root.openImport("/tmp/later.tessera")
+        compare(root.view, "list")
+        compare(root.pendingImportPath, "/tmp/later.tessera")
+        root.setEntries(entries, ["Personal", "Work"])
+        tryVerify(() => root.view === "importExport", 5000, "the import opens after unlock")
+        compare(child("importExport").filePath, "/tmp/later.tessera")
+    }
 }

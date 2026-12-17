@@ -60,6 +60,7 @@ pub enum Update {
     Activity(Vec<ActivityView>),
     UndoPreview(UndoPreviewView),
     ExportDone(String),
+    OpenImport(String),
 }
 
 pub enum Effect {
@@ -379,6 +380,19 @@ impl Controller {
             self.ui(Update::Hide);
             self.effects.push(Effect::OpenUrl(url));
         }
+    }
+
+    pub fn open_import(&mut self, path: String) {
+        if path.is_empty() {
+            return;
+        }
+        if !self.window.visible {
+            self.show();
+        } else {
+            self.last_activity = self.clock.uptime();
+            self.cancel_pending_value();
+        }
+        self.ui(Update::OpenImport(path));
     }
 
     pub fn import_totp(&mut self, value: &str) {
@@ -1382,6 +1396,7 @@ mod tests {
                     Update::Activity(items) => format!("activity {}", items.len()),
                     Update::UndoPreview(preview) => format!("undo preview {}", preview.entries),
                     Update::ExportDone(message) => format!("export {message}"),
+                    Update::OpenImport(path) => format!("open import {path}"),
                 }),
                 _ => None,
             })

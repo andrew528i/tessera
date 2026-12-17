@@ -57,6 +57,7 @@ ApplicationWindow {
     property bool helpVisible: false
     property bool helpPinned: false
     property string pendingTotpImport: ""
+    property string pendingImportPath: ""
     property var smsCode: null
     property alias generatorStyle: generatedView.style
     property alias generatorLength: generatedView.length
@@ -631,6 +632,11 @@ ApplicationWindow {
             resubmitAfterUnlock = false
             Qt.callLater(entryForm.submit)
         }
+        if (pendingImportPath) {
+            const path = pendingImportPath
+            pendingImportPath = ""
+            Qt.callLater(function() { openImport(path) })
+        }
     }
 
     function setSmsCodes(codes) {
@@ -666,6 +672,7 @@ ApplicationWindow {
         savingEntry = false
         resubmitAfterUnlock = false
         pendingTotpImport = ""
+        pendingImportPath = ""
         if (view !== "list") {
             view = "list"
         }
@@ -874,6 +881,22 @@ ApplicationWindow {
         importExportView.reset()
         view = "importExport"
         Qt.callLater(focusCurrentField)
+    }
+
+    function openImport(path) {
+        if (!path) {
+            return
+        }
+        if (loading || unlockVisible || view !== "list") {
+            pendingImportPath = path
+            return
+        }
+        pendingImportPath = ""
+        showImportExport()
+        if (view === "importExport") {
+            importExportView.openFile(path)
+            Qt.callLater(focusCurrentField)
+        }
     }
 
     function showActivity() {

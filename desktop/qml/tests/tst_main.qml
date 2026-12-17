@@ -108,6 +108,74 @@ TestCase {
         compare(fake.last("joinVault"), ["joinVault", "tessera://PAIR", "correct horse", "Desk"])
     }
 
+    function centerOf(name) {
+        const node = named(name)
+        const point = node.mapToItem(main.contentItem, 0, 0)
+        return { "x": point.x + node.width / 2, "y": point.y + node.height / 2, "width": node.width, "height": node.height }
+    }
+
+    function test_welcome_and_onboarding_are_centered_with_consistent_widths() {
+        main.width = 980
+        main.height = 660
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        main.welcomeMode = "choices"
+        settle()
+        verify(named("welcomeMark").visible)
+        compare(named("welcomeTitle").text, "Tessera")
+        verify(named("welcomeSubtitle").height + 0.5 >= named("welcomeSubtitle").contentHeight)
+        const choices = centerOf("welcomeChoices")
+        verify(Math.abs(choices.x - main.width / 2) <= 1.5, "welcome is centered horizontally")
+        verify(Math.abs(choices.y - main.height / 2) <= 1.5, "welcome is centered vertically")
+        verify(choices.width <= 600.5)
+        const create = named("welcomeCreateButton")
+        verify(create.width >= 220 && create.width <= 300, "the primary welcome button has a sensible desktop width")
+        verify(create.width < choices.width - 100, "the primary button is not full width")
+        compare(named("welcomeImportButton").variant, "quiet")
+        compare(named("welcomeJoinButton").variant, "quiet")
+        compare(named("welcomeJoinButton").text, "I already use Tessera on another device")
+        press("welcomeImportButton")
+        settle()
+        const form = centerOf("welcomeCreate")
+        verify(Math.abs(form.x - main.width / 2) <= 1.5, "the create form is centered horizontally")
+        verify(Math.abs(form.y - main.height / 2) <= 1.5, "the create form is centered vertically")
+        verify(form.width <= 420.5)
+
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        fake.finishOnboarding()
+        wait(60)
+        verify(!named("sidebar").visible, "the onboarding import hides the sidebar")
+        const view = named("mainImportExport")
+        verify(view.onboarding)
+        verify(view.width <= 420.5, "the onboarding column uses the shared width")
+        const column = centerOf("mainImportExport")
+        verify(Math.abs(column.x - main.width / 2) <= 1.5, "the onboarding column is centered horizontally")
+        verify(Math.abs(column.y - main.height / 2) <= 1.5, "the onboarding column is centered vertically")
+        for (const button of ["importSourceTessera", "importSourceKeepass", "importSourceOnepassword", "importSourceBitwarden"]) {
+            compare(named(button).width, view.width, "every source row has the column width")
+        }
+        press("importSourceKeepass")
+        view.pickFile(fixture("keepassxc.xml"))
+        wait(40)
+        verify(Math.abs(named("chooseImportKeyFile").width - view.width) <= 1, "chooseImportKeyFile has the column width")
+        verify(Math.abs(named("importPreviewButton").width - view.width) <= 1, "importPreviewButton has the column width")
+        compare(named("importPreviewButton").variant, "primary")
+        view.setPreview({ "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] })
+        wait(40)
+        verify(Math.abs(named("importNextButton").width - view.width) <= 1, "importNextButton has the column width")
+        compare(named("importNextButton").variant, "primary")
+        press("importNextButton")
+        main.setImportReport({ "activity": "a", "added": 1, "duplicates": 0, "renamed": 0, "skipped": [] })
+        wait(40)
+        verify(Math.abs(named("importDoneButton").width - view.width) <= 1, "importDoneButton has the column width")
+        compare(named("importDoneButton").variant, "primary")
+        press("importDoneButton")
+        settle()
+        verify(named("sidebar").visible)
+        compare(main.section, "passwords")
+    }
+
     function fixture(name) {
         return decodeURIComponent(Qt.resolvedUrl("../../../core/tests/fixtures/" + name).toString().replace(/^file:\/\//, ""))
     }

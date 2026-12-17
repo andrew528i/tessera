@@ -821,7 +821,7 @@ Window {
         Rectangle {
             id: sidebar
             objectName: "sidebar"
-            visible: main.status.known && !!main.status.vault
+            visible: main.status.known && !!main.status.vault && !(main.section === "importExport" && importExportView.onboarding)
             Layout.preferredWidth: main.width < 980 ? 144 : 228
             Layout.minimumWidth: main.width < 980 ? 144 : 228
             Layout.maximumWidth: 228
@@ -1036,11 +1036,11 @@ Window {
                         visible: main.section === "importExport"
                         ImportExport {
                             id: importExportView
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            height: implicitHeight
                             objectName: "mainImportExport"
+                            width: importExportView.onboarding ? Math.min(importExportView.columnWidth, parent.width - 32) : parent.width
+                            height: implicitHeight
+                            x: importExportView.onboarding ? Math.round((parent.width - width) / 2) : 0
+                            y: importExportView.onboarding ? Math.max(0, Math.round((parent.height - height) / 2)) : 0
                             busy: false
                             onCloseRequested: main.selectSection("passwords")
                             onNotify: message => main.showMessage(message, false)
@@ -1129,48 +1129,62 @@ Window {
         function submitCreate() { main.api.initVault(createPassword.field.text, createRepeat.field.text, createName.field.text, main.welcomeImport) }
         function submitJoin() { main.api.joinVault(joinLink.field.text, joinPassword.field.text, joinName.field.text) }
         ColumnLayout {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.topMargin: 8
-            width: Math.min(460, parent.width)
+            objectName: "welcomeChoices"
+            anchors.centerIn: parent
+            width: Math.min(600, parent.width)
             spacing: 10
             visible: main.welcomeMode === "choices"
+            Mark {
+                objectName: "welcomeMark"
+                Layout.alignment: Qt.AlignHCenter
+                size: 56
+            }
             Label {
-                text: qsTr("Welcome to Tessera")
+                objectName: "welcomeTitle"
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("Tessera")
                 color: theme.windowText
-                font.pixelSize: 22
+                font.pixelSize: 28
                 font.weight: Font.DemiBold
             }
             Label {
-                text: qsTr("This computer has no vault yet. Choose how to start.")
+                objectName: "welcomeSubtitle"
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: qsTr("Your passwords live encrypted on your own devices and sync between them directly")
                 color: theme.placeholderText
                 font.pixelSize: 13
             }
+            Item { Layout.preferredHeight: 10 }
             OverlayButton {
                 objectName: "welcomeCreateButton"
                 variant: "primary"
-                Layout.alignment: Qt.AlignLeft
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: 260
+                Layout.preferredHeight: 36
                 text: qsTr("Create a new vault")
                 onClicked: { main.welcomeImport = false; parent.parent.goto("create") }
             }
             OverlayButton {
                 objectName: "welcomeImportButton"
-                Layout.alignment: Qt.AlignLeft
+                variant: "quiet"
+                Layout.alignment: Qt.AlignHCenter
                 text: qsTr("Moving from another password manager?")
                 onClicked: { main.welcomeImport = true; parent.parent.goto("create") }
             }
             OverlayButton {
                 objectName: "welcomeJoinButton"
-                Layout.alignment: Qt.AlignLeft
-                text: qsTr("Join your vault from another device")
+                variant: "quiet"
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("I already use Tessera on another device")
                 onClicked: { main.welcomeImport = false; parent.parent.goto("join") }
             }
         }
         ColumnLayout {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.topMargin: 8
-            width: Math.min(440, parent.width)
+            objectName: "welcomeCreate"
+            anchors.centerIn: parent
+            width: Math.min(420, parent.width)
             spacing: 10
             visible: main.welcomeMode === "create"
             Label { text: qsTr("Create a new vault"); color: theme.windowText; font.pixelSize: 18; font.weight: Font.DemiBold }
@@ -1185,10 +1199,9 @@ Window {
             }
         }
         ColumnLayout {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.topMargin: 8
-            width: Math.min(460, parent.width)
+            objectName: "welcomeJoin"
+            anchors.centerIn: parent
+            width: Math.min(420, parent.width)
             spacing: 10
             visible: main.welcomeMode === "join"
             Label { text: qsTr("Join your vault from another device"); color: theme.windowText; font.pixelSize: 18; font.weight: Font.DemiBold }

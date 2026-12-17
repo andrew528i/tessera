@@ -7,6 +7,7 @@ ColumnLayout {
     id: importExport
     property bool busy: false
     property bool onboarding: false
+    property int columnWidth: 420
     property string stage: "home"
     property string source: ""
     property string filePath: ""
@@ -292,6 +293,7 @@ ColumnLayout {
         OverlayButton {
             objectName: "chooseImportFile"
             Layout.fillWidth: true
+            variant: importExport.onboarding ? "primary" : "normal"
             text: importExport.fileName ? qsTr("Choose another file…") : qsTr("Choose file…")
             enabled: !importExport.busy
             onClicked: importFileDialog.open()
@@ -337,12 +339,15 @@ ColumnLayout {
         OverlayButton {
             visible: importExport.source === "keepass"
             objectName: "chooseImportKeyFile"
+            Layout.fillWidth: importExport.onboarding
             text: qsTr("Choose key file…")
             enabled: !importExport.busy
             onClicked: importKeyDialog.open()
         }
         OverlayButton {
             objectName: "importPreviewButton"
+            Layout.fillWidth: importExport.onboarding
+            variant: importExport.onboarding ? "primary" : "normal"
             text: qsTr("Preview")
             enabled: !importExport.busy && importExport.filePath !== ""
             onClicked: importExport.requestPreview()
@@ -391,6 +396,8 @@ ColumnLayout {
         }
         OverlayButton {
             objectName: "importNextButton"
+            Layout.fillWidth: importExport.onboarding
+            variant: importExport.onboarding ? "primary" : "normal"
             text: qsTr("Continue")
             enabled: !importExport.busy && (importExport.preview.total > 0 || (importExport.preview.skipped || []).length > 0)
             onClicked: importExport.continueToPlacement()
@@ -481,6 +488,7 @@ ColumnLayout {
         OverlayButton {
             objectName: "importDoneButton"
             Layout.fillWidth: true
+            variant: importExport.onboarding ? "primary" : "normal"
             text: qsTr("Done")
             onClicked: importExport.onboarding ? importExport.finishOnboarding() : importExport.reset()
         }

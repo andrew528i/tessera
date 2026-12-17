@@ -9,7 +9,14 @@
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QRegion>
+#include <QtGui/QIcon>
 #include <QtGui/QWindow>
+#include <QtGui/QPainter>
+#include <QtGui/QPixmap>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QSystemTrayIcon>
+#include "tessera-desktop/src/native.cxxqt.h"
 
 namespace tessera {
 
@@ -37,12 +44,57 @@ protected:
 
 }
 
-void prepareApplication()
+namespace {
+
+QSystemTrayIcon* tray = nullptr;
+QMenu* trayMenu = nullptr;
+
+QIcon trayIcon(int state)
 {
-    QGuiApplication::setApplicationName(QStringLiteral("tessera-desktop"));
-    QGuiApplication::setApplicationDisplayName(QStringLiteral("Tessera"));
-    QGuiApplication::setDesktopFileName(QStringLiteral("dev.panzer.tessera.Desktop"));
-    QGuiApplication::setQuitOnLastWindowClosed(false);
+    QIcon theme(QIcon::fromTheme(QStringLiteral("dev.panzer.tessera.Desktop")));
+    QPixmap source = theme.pixmap(64, 64);
+    if (source.isNull()) {
+        source = QPixmap(64, 64);
+        source.fill(Qt::transparent);
+        QPainter painter(&source);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setBrush(QColor(QStringLiteral("#1c1f23")));
+        painter.setPen(QColor(QStringLiteral("#3d8bfd")));
+        painter.drawRoundedRect(QRectF(4, 4, 56, 56), 15, 15);
+        painter.setPen(QColor(QStringLiteral("#edeff2")));
+        QFont font = painter.font();
+        font.setPixelSize(34);
+        font.setWeight(QFont::DemiBold);
+        painter.setFont(font);
+        painter.drawText(QRectF(4, 4, 56, 56), Qt::AlignCenter, QStringLiteral("T"));
+    }
+    QPixmap picture(source.size());
+    picture.fill(Qt::transparent);
+    QPainter painter(&picture);
+    painter.setRenderHint(QPainter::Antialiasing);
+    if (state == 0) {
+        painter.setOpacity(0.45);
+        painter.drawPixmap(0, 0, source);
+    } else {
+        painter.drawPixmap(0, 0, source);
+    }
+    if (state == 2) {
+        painter.setOpacity(1.0);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(QStringLiteral("#f5b544")));
+        const int side = picture.width() / 3;
+        painter.drawEllipse(QRectF(picture.width() - side - 2, picture.height() - side - 2, side, side));
+    }
+    return QIcon(picture);
+}
+
+void trayClicked(QSystemTrayIcon::ActivationReason reason)
+{
+    if (reason == QSystemTrayIcon::Trigger) {
+        tessera::tray_action(QStringLiteral("toggle"));
+    }
+}
+
 }
 
 void watchControlKey()
@@ -63,6 +115,67 @@ void copyText(const QString& text, bool secret)
         data->setData(QStringLiteral("x-kde-passwordManagerHint"), QByteArrayLiteral("secret"));
     }
     QGuiApplication::clipboard()->setMimeData(data);
+}
+
+void prepareApplication()
+{
+    static int argc = 1;
+    static char name[] = "tessera-desktop";
+    static char* argv[] = { name, nullptr };
+    if (!QCoreApplication::instance()) {
+        new QApplication(argc, argv);
+    }
+    QCoreApplication::setApplicationName(QStringLiteral("tessera-desktop"));
+    QApplication::setApplicationDisplayName(QStringLiteral("Tessera"));
+    QGuiApplication::setDesktopFileName(QStringLiteral("dev.panzer.tessera.Desktop"));
+    QApplication::setQuitOnLastWindowClosed(false);
+}
+
+int execApplication()
+{
+    return QCoreApplication::exec();
+}
+
+bool trayAvailable()
+{
+    return QSystemTrayIcon::isSystemTrayAvailable();
+}
+
+void trayShow(const QString& labels, const QString& tooltip, int iconState)
+{
+    if (!tray) {
+        tray = new QSystemTrayIcon;
+        tray->connect(tray, &QSystemTrayIcon::activated, trayClicked);
+    }
+    delete trayMenu;
+    trayMenu = new QMenu;
+    trayMenu->setToolTipsVisible(false);
+    static const char* ids[] = {"status", "open", "generate", "sync", "lock", "devices", "settings", "quit"};
+    const QStringList lines = labels.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (int index = 0; index < lines.size() && index < 8; ++index) {
+        const QString line = lines.at(index);
+        const int tab = line.indexOf(QLatin1Char('\t'));
+        const bool enabled = line.left(tab) == QStringLiteral("1");
+        const QString text = tab >= 0 ? line.mid(tab + 1) : line;
+        QAction* action = trayMenu->addAction(text);
+        action->setEnabled(enabled);
+        const QString id = QString::fromLatin1(ids[index]);
+        if (index == 3 || index == 7) {
+            trayMenu->addSeparator();
+        }
+        tray->connect(action, &QAction::triggered, tray, [id] { tessera::tray_action(id); });
+    }
+    tray->setContextMenu(trayMenu);
+    tray->setIcon(trayIcon(iconState));
+    tray->setToolTip(tooltip);
+    tray->show();
+}
+
+void trayHide()
+{
+    if (tray) {
+        tray->hide();
+    }
 }
 
 QString clipboardText()

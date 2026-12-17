@@ -30,6 +30,9 @@ pub mod qobject {
         #[qproperty(bool, window_visible, cxx_name = "windowVisible")]
         #[qproperty(QString, window_view, cxx_name = "windowView")]
         #[qproperty(QString, window_status, cxx_name = "windowStatus")]
+        #[qproperty(bool, main_visible, cxx_name = "mainVisible")]
+        #[qproperty(QString, main_section, cxx_name = "mainSection")]
+        #[qproperty(bool, undo_available, cxx_name = "undoAvailable")]
         #[qproperty(bool, ssh_keys, cxx_name = "sshKeys", READ, CONSTANT)]
         #[qproperty(QString, generator_lengths, cxx_name = "generatorLengths", READ, CONSTANT)]
         type Backend = super::BackendRust;
@@ -124,6 +127,15 @@ pub mod qobject {
         #[qsignal]
         #[cxx_name = "exportDone"]
         fn export_done(self: Pin<&mut Backend>, message: QString);
+        #[qsignal]
+        #[cxx_name = "settingsChanged"]
+        fn settings_changed(self: Pin<&mut Backend>);
+        #[qsignal]
+        #[cxx_name = "statusChanged"]
+        fn status_changed(self: Pin<&mut Backend>);
+        #[qsignal]
+        #[cxx_name = "screenReady"]
+        fn screen_ready(self: Pin<&mut Backend>, screen: QString, data: QString);
 
         #[qinvokable]
         fn unlock(self: Pin<&mut Backend>, password: &QString);
@@ -236,6 +248,141 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "handOverToNewerInstall"]
         fn hand_over_to_newer_install(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "settingsJson"]
+        fn settings_json(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "statusJson"]
+        fn status_json(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "loadPhrases"]
+        fn load_phrases(self: Pin<&mut Backend>, phrases: &QString);
+        #[qinvokable]
+        #[cxx_name = "trayAvailable"]
+        fn tray_available(self: &Backend) -> bool;
+        #[qinvokable]
+        #[cxx_name = "openMain"]
+        fn open_main(self: Pin<&mut Backend>, section: &QString);
+        #[qinvokable]
+        #[cxx_name = "closeMain"]
+        fn close_main(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "requestStatus"]
+        fn request_status(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "syncNow"]
+        fn sync_now(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "quitApp"]
+        fn quit_app(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "generateAndCopy"]
+        fn generate_and_copy(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "notify"]
+        fn notify(self: &Backend, message: &QString);
+        #[qinvokable]
+        #[cxx_name = "markBackgroundNotified"]
+        fn mark_background_notified(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "setShortcut"]
+        fn set_shortcut(self: Pin<&mut Backend>, shortcut: &QString);
+        #[qinvokable]
+        #[cxx_name = "configureShortcut"]
+        fn configure_shortcut(self: &Backend);
+        #[qinvokable]
+        #[cxx_name = "setAutostart"]
+        fn set_autostart(self: Pin<&mut Backend>, enabled: bool);
+        #[qinvokable]
+        #[cxx_name = "setTrayIcon"]
+        fn set_tray_icon(self: Pin<&mut Backend>, enabled: bool);
+        #[qinvokable]
+        #[cxx_name = "setLanguage"]
+        fn set_language(self: Pin<&mut Backend>, language: &QString);
+        #[qinvokable]
+        #[cxx_name = "setLockAfter"]
+        fn set_lock_after(self: Pin<&mut Backend>, minutes: i32);
+        #[qinvokable]
+        #[cxx_name = "setLockOnScreenLock"]
+        fn set_lock_on_screen_lock(self: Pin<&mut Backend>, enabled: bool);
+        #[qinvokable]
+        #[cxx_name = "setClipboardSeconds"]
+        fn set_clipboard_seconds(self: Pin<&mut Backend>, seconds: i32);
+        #[qinvokable]
+        #[cxx_name = "setGenerator"]
+        fn set_generator(self: Pin<&mut Backend>, style: &QString, length: i32);
+        #[qinvokable]
+        #[cxx_name = "setWebsiteIcons"]
+        fn set_website_icons(self: Pin<&mut Backend>, enabled: bool);
+        #[qinvokable]
+        #[cxx_name = "dismissSetup"]
+        fn dismiss_setup(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "applySettings"]
+        fn apply_settings(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "initVault"]
+        fn init_vault(self: Pin<&mut Backend>, password: &QString, confirm: &QString, name: &QString);
+        #[qinvokable]
+        #[cxx_name = "joinVault"]
+        fn join_vault(self: Pin<&mut Backend>, link: &QString, password: &QString, name: &QString);
+        #[qinvokable]
+        #[cxx_name = "restoreVault"]
+        fn restore_vault(self: Pin<&mut Backend>, data: &QString, password: &QString, confirm: &QString, name: &QString);
+        #[qinvokable]
+        #[cxx_name = "loadDevices"]
+        fn load_devices(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "renameDevice"]
+        fn rename_device(self: Pin<&mut Backend>, fingerprint: &QString, name: &QString);
+        #[qinvokable]
+        #[cxx_name = "removeDevice"]
+        fn remove_device(self: Pin<&mut Backend>, fingerprint: &QString);
+        #[qinvokable]
+        #[cxx_name = "addDevice"]
+        fn add_device(self: Pin<&mut Backend>, name: &QString);
+        #[qinvokable]
+        #[cxx_name = "loadListen"]
+        fn load_listen(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "setListen"]
+        fn set_listen(self: Pin<&mut Backend>, enabled: bool);
+        #[qinvokable]
+        #[cxx_name = "loadTrash"]
+        fn load_trash(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "loadHealth"]
+        fn load_health(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "loadHistory"]
+        fn load_history(self: Pin<&mut Backend>, path: &QString);
+        #[qinvokable]
+        #[cxx_name = "revertVersion"]
+        fn revert_version(self: Pin<&mut Backend>, path: &QString, version: &QString);
+        #[qinvokable]
+        #[cxx_name = "deleteEntries"]
+        fn delete_entries(self: Pin<&mut Backend>, paths: &QString);
+        #[qinvokable]
+        #[cxx_name = "restoreEntries"]
+        fn restore_entries(self: Pin<&mut Backend>, paths: &QString);
+        #[qinvokable]
+        #[cxx_name = "purgeEntry"]
+        fn purge_entry(self: Pin<&mut Backend>, path: &QString);
+        #[qinvokable]
+        #[cxx_name = "emptyTrash"]
+        fn empty_trash(self: Pin<&mut Backend>, paths: &QString);
+        #[qinvokable]
+        #[cxx_name = "moveEntries"]
+        fn move_entries(self: Pin<&mut Backend>, moves: &QString, previous: &QString);
+        #[qinvokable]
+        #[cxx_name = "undo"]
+        fn undo(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "moveGroup"]
+        fn move_group(self: Pin<&mut Backend>, name: &QString, index: i32);
+        #[qinvokable]
+        #[cxx_name = "changePassword"]
+        fn change_password(self: Pin<&mut Backend>, current: &QString, fresh: &QString, confirm: &QString);
     }
 
     impl cxx_qt::Threading for Backend {}
@@ -250,11 +397,17 @@ pub struct BackendRust {
     window_visible: bool,
     window_view: QString,
     window_status: QString,
+    main_visible: bool,
+    main_section: QString,
+    undo_available: bool,
     ssh_keys: bool,
     generator_lengths: QString,
     controller: Controller,
     typer: Typer,
     desktop: Option<Desktop>,
+    events: Arc<dyn Fn(Event) + Send + Sync>,
+    phrases: crate::tray::Table,
+    shortcut: Option<crate::platform::shortcut::Portal>,
 }
 
 struct SystemClock {
@@ -280,15 +433,24 @@ impl Default for BackendRust {
             .unwrap_or_else(std::env::temp_dir)
             .join("tessera-desktop");
         let clock = Box::new(SystemClock { started: Instant::now() });
+        let directory = crate::settings::config_dir();
+        let preferences = crate::settings::load(&directory);
+        let events: Arc<dyn Fn(Event) + Send + Sync> = Arc::new(|_| {});
         Self {
             window_visible: false,
             window_view: QString::default(),
             window_status: QString::default(),
+            main_visible: false,
+            main_section: QString::default(),
+            undo_available: false,
             ssh_keys: features::SSH_KEYS,
             generator_lengths: QString::from(controller::generator_lengths().as_str()),
-            controller: Controller::new(Arc::new(Client::new(socket)), Arc::new(WebsiteIcons::new(&cache)), clock),
+            controller: Controller::with_settings(Arc::new(Client::new(socket)), Arc::new(WebsiteIcons::new(&cache)), clock, preferences, directory),
             typer: Typer::default(),
             desktop: None,
+            events,
+            phrases: crate::tray::Table::default(),
+            shortcut: None,
         }
     }
 }
@@ -307,20 +469,32 @@ impl cxx_qt::Initialize for Backend {
     fn initialize(mut self: Pin<&mut Self>) {
         native::watch_control_key();
         let thread = Mutex::new(self.qt_thread());
-        let started = Desktop::start(move |event| {
+        let events: Arc<dyn Fn(Event) + Send + Sync> = Arc::new(move |event| {
             let queued = thread.lock().unwrap_or_else(PoisonError::into_inner).queue(move |backend| backend.event(event));
             if queued.is_err() {
                 eprintln!("Tessera is closing; a desktop event was dropped");
             }
         });
+        let sink = events.clone();
+        let started = Desktop::start(move |event| sink(event));
         match started {
             Ok(desktop) => {
                 let mut state = self.as_mut().rust_mut();
                 state.controller.follows_windows = desktop.follows_windows();
                 state.desktop = Some(desktop);
-                if OPEN_AT_START.load(Ordering::SeqCst) {
-                    deliver(&self.qt_thread(), Box::new(Controller::show));
-                }
+                state.events = events;
+                let open = OPEN_AT_START.load(Ordering::SeqCst);
+                deliver(
+                    &self.qt_thread(),
+                    Box::new(move |controller| {
+                        controller.apply_shortcut();
+                        controller.apply_autostart(controller.settings.autostart);
+                        controller.refresh_status();
+                        if open {
+                            controller.open_main(String::new());
+                        }
+                    }),
+                );
             }
             Err(error) => {
                 eprintln!("{error}");
@@ -341,6 +515,18 @@ impl Backend {
             Event::Target { window, caption, class, desktop } => controller.target_changed(window, caption, class, desktop),
             Event::ImportTotp(uri) => controller.import_totp(&uri),
             Event::Locked => controller.screen_locked(),
+            Event::Tray(id) => match id.as_str() {
+                "toggle" => controller.show(),
+                "open" => controller.open_main(String::new()),
+                "generate" => controller.generate_and_copy(),
+                "sync" => controller.sync_now(),
+                "lock" if controller.client().unlocked() => controller.lock(),
+                "lock" => controller.show(),
+                "devices" => controller.open_main("devices".into()),
+                "settings" => controller.open_main("settings".into()),
+                "quit" => controller.quit(),
+                _ => {}
+            },
         });
     }
 
@@ -353,6 +539,7 @@ impl Backend {
         for effect in effects {
             self.as_mut().perform(effect);
         }
+        self.refresh_tray();
     }
 
     fn perform(self: Pin<&mut Self>, effect: Effect) {
@@ -392,6 +579,15 @@ impl Backend {
                 eprintln!("A newer Tessera is installed, handing over to {command}");
                 native::quit();
             }
+            Effect::BindShortcut(shortcut) => self.bind_shortcut(shortcut),
+            Effect::ApplyAutostart(enabled) => {
+                let program = crate::platform::autostart::program();
+                if let Err(error) = crate::platform::autostart::set(enabled, &program, crate::platform::autostart::ICON) {
+                    eprintln!("Cannot change autostart: {error}");
+                }
+            }
+            Effect::Notify(message) => platform::notify(&message),
+            Effect::Quit => native::quit(),
         }
     }
 
@@ -409,7 +605,7 @@ impl Backend {
         });
     }
 
-    fn show_update(self: Pin<&mut Self>, update: Update) {
+    fn show_update(mut self: Pin<&mut Self>, update: Update) {
         let text = |value: &str| QString::from(value);
         let json = |value: &Value| QString::from(&value.to_string());
         match update {
@@ -463,7 +659,59 @@ impl Backend {
                 self.export_lost(json(&value));
             }
             Update::ExportDone(message) => self.export_done(text(&message)),
+            Update::MainShow(section) => {
+                self.as_mut().set_main_section(text(&section));
+                self.as_mut().set_main_visible(true);
+            }
+            Update::MainHide => self.as_mut().set_main_visible(false),
+            Update::SettingsChanged => {
+                self.as_mut().settings_changed();
+                self.as_mut().refresh_tray();
+            }
+            Update::StatusChanged => self.as_mut().status_changed(),
+            Update::Screen { screen, data } => self.screen_ready(text(screen), text(&data)),
+            Update::UndoAvailable(available) => self.as_mut().set_undo_available(available),
         }
+    }
+
+    fn bind_shortcut(mut self: Pin<&mut Self>, shortcut: Option<String>) {
+        if let Some(portal) = self.as_mut().rust_mut().shortcut.take() {
+            portal.stop();
+        }
+        let Some(shortcut) = shortcut else {
+            return;
+        };
+        if crate::platform::shortcut::selected() != crate::platform::shortcut::Backend::Portal {
+            return;
+        }
+        let events = self.as_ref().rust().events.clone();
+        match crate::platform::shortcut::Portal::bind(&shortcut, move || events(Event::Show)) {
+            Ok(portal) => self.as_mut().rust_mut().shortcut = Some(portal),
+            Err(error) => eprintln!("Cannot bind the global shortcut: {error}"),
+        }
+    }
+
+    fn refresh_tray(self: Pin<&mut Self>) {
+        let available = platform::tray_available();
+        let state = self.rust().controller.tray_state(controller::epoch() as u64);
+        if !available || !self.rust().controller.settings.tray_icon {
+            platform::tray_hide();
+            return;
+        }
+        let phrases = &self.rust().phrases;
+        let labels = state
+            .entries
+            .iter()
+            .map(|entry| format!("{}\t{}", i32::from(entry.enabled), entry.label.render(phrases)))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let tooltip = state.tooltip.render(phrases);
+        let icon = match state.icon {
+            crate::tray::ICON_LOCKED => 0,
+            crate::tray::ICON_ATTENTION => 2,
+            _ => 1,
+        };
+        platform::tray_show(&labels, &tooltip, icon);
     }
 }
 
@@ -656,5 +904,266 @@ impl qobject::Backend {
 
     pub fn hand_over_to_newer_install(self: Pin<&mut Self>) {
         self.drive(|controller| controller.hand_over_if_idle(platform::newer_install()));
+    }
+
+    pub fn settings_json(&self) -> QString {
+        let settings = &self.rust().controller.settings;
+        let status = self.rust().controller.status.as_ref();
+        let value = serde_json::json!({
+            "shortcut": settings.shortcut,
+            "shortcutManaged": settings.shortcut_managed,
+            "shortcutBackend": match crate::platform::shortcut::selected() {
+                crate::platform::shortcut::Backend::Portal => "portal",
+                crate::platform::shortcut::Backend::Manual => "manual",
+            },
+            "autostart": settings.autostart,
+            "autostartManaged": settings.autostart_managed,
+            "trayIcon": settings.tray_icon,
+            "language": settings.language,
+            "setupDone": settings.setup_done,
+            "backgroundNotified": settings.background_notified,
+            "lockAfter": settings.lock_after,
+            "lockOnScreenLock": settings.lock_on_screen_lock,
+            "clipboardSeconds": settings.clipboard_seconds,
+            "generatorStyle": settings.generator_style,
+            "generatorLength": settings.generator_length,
+            "websiteIcons": settings.website_icons,
+            "vault": status.is_some_and(|status| status.vault),
+            "listening": status.and_then(|status| status.listening.clone()),
+            "recovery": status.is_some_and(|status| status.recovery),
+        });
+        QString::from(&value.to_string())
+    }
+
+    pub fn status_json(&self) -> QString {
+        let controller = &self.rust().controller;
+        let status = controller.status.as_ref();
+        let value = serde_json::json!({
+            "known": status.is_some(),
+            "vault": status.is_some_and(|status| status.vault),
+            "unlocked": controller.client().unlocked(),
+            "devices": status.map_or(0, |status| status.devices),
+            "listening": status.and_then(|status| status.listening.clone()),
+            "lastSync": status.and_then(|status| status.last_sync).unwrap_or(0),
+            "syncError": status.and_then(|status| status.sync_error.clone()).unwrap_or_default(),
+            "recovery": status.is_some_and(|status| status.recovery),
+            "syncing": controller.syncing,
+            "now": (controller::epoch() * 1000.0) as u64,
+        });
+        QString::from(&value.to_string())
+    }
+
+    pub fn load_phrases(mut self: Pin<&mut Self>, phrases: &QString) {
+        let parsed: std::collections::BTreeMap<String, String> = serde_json::from_str(&phrases.to_string()).unwrap_or_default();
+        let mut table = crate::tray::Table::default();
+        for (code, text) in parsed {
+            table.insert(&code, &text);
+        }
+        self.as_mut().rust_mut().phrases = table;
+        self.as_mut().refresh_tray();
+    }
+
+    pub fn tray_available(&self) -> bool {
+        platform::tray_available()
+    }
+
+    pub fn open_main(self: Pin<&mut Self>, section: &QString) {
+        let section = section.to_string();
+        self.drive(move |controller| controller.open_main(section));
+    }
+
+    pub fn close_main(self: Pin<&mut Self>) {
+        self.drive(Controller::close_main);
+    }
+
+    pub fn request_status(self: Pin<&mut Self>) {
+        self.drive(Controller::refresh_status);
+    }
+
+    pub fn sync_now(self: Pin<&mut Self>) {
+        self.drive(Controller::sync_now);
+    }
+
+    pub fn quit_app(self: Pin<&mut Self>) {
+        self.drive(Controller::quit);
+    }
+
+    pub fn generate_and_copy(self: Pin<&mut Self>) {
+        self.drive(Controller::generate_and_copy);
+    }
+
+    pub fn notify(&self, message: &QString) {
+        platform::notify(&message.to_string());
+    }
+
+    pub fn mark_background_notified(self: Pin<&mut Self>) {
+        self.drive(Controller::mark_background_notified);
+    }
+
+    pub fn set_shortcut(self: Pin<&mut Self>, shortcut: &QString) {
+        let shortcut = shortcut.to_string();
+        self.drive(move |controller| controller.set_shortcut(shortcut));
+    }
+
+    pub fn configure_shortcut(&self) {
+        if let Some(portal) = &self.rust().shortcut
+            && let Err(error) = portal.configure()
+        {
+            eprintln!("Cannot open the shortcut settings: {error}");
+        }
+    }
+
+    pub fn set_autostart(self: Pin<&mut Self>, enabled: bool) {
+        self.drive(move |controller| controller.set_autostart(enabled));
+    }
+
+    pub fn set_tray_icon(self: Pin<&mut Self>, enabled: bool) {
+        self.drive(move |controller| controller.set_tray_icon(enabled));
+    }
+
+    pub fn set_language(self: Pin<&mut Self>, language: &QString) {
+        let language = language.to_string();
+        self.drive(move |controller| controller.set_language(language));
+    }
+
+    pub fn set_lock_after(self: Pin<&mut Self>, minutes: i32) {
+        let minutes = u32::try_from(minutes).unwrap_or_default();
+        self.drive(move |controller| controller.set_lock_after(minutes));
+    }
+
+    pub fn set_lock_on_screen_lock(self: Pin<&mut Self>, enabled: bool) {
+        self.drive(move |controller| controller.set_lock_on_screen_lock(enabled));
+    }
+
+    pub fn set_clipboard_seconds(self: Pin<&mut Self>, seconds: i32) {
+        let seconds = u32::try_from(seconds).unwrap_or_default();
+        self.drive(move |controller| controller.set_clipboard_seconds(seconds));
+    }
+
+    pub fn set_generator(self: Pin<&mut Self>, style: &QString, length: i32) {
+        let style = style.to_string();
+        self.drive(move |controller| controller.set_generator(style, length));
+    }
+
+    pub fn set_website_icons(self: Pin<&mut Self>, enabled: bool) {
+        self.drive(move |controller| controller.set_website_icons(enabled));
+    }
+
+    pub fn dismiss_setup(self: Pin<&mut Self>) {
+        self.drive(Controller::dismiss_setup);
+    }
+
+    pub fn apply_settings(self: Pin<&mut Self>) {
+        self.drive(|controller| {
+            controller.apply_shortcut();
+            controller.apply_autostart(controller.settings.autostart);
+            if controller.main.visible {
+                controller.refresh_status();
+            }
+        });
+    }
+
+    pub fn init_vault(self: Pin<&mut Self>, password: &QString, confirm: &QString, name: &QString) {
+        let (password, confirm, name) = (Zeroizing::new(password.to_string()), Zeroizing::new(confirm.to_string()), name.to_string());
+        self.drive(move |controller| controller.init_vault(password, confirm, name));
+    }
+
+    pub fn join_vault(self: Pin<&mut Self>, link: &QString, password: &QString, name: &QString) {
+        let (link, password, name) = (Zeroizing::new(link.to_string()), Zeroizing::new(password.to_string()), name.to_string());
+        self.drive(move |controller| controller.join_vault(link, password, name));
+    }
+
+    pub fn restore_vault(self: Pin<&mut Self>, data: &QString, password: &QString, confirm: &QString, name: &QString) {
+        let (data, password, confirm, name) = (
+            Zeroizing::new(data.to_string()),
+            Zeroizing::new(password.to_string()),
+            Zeroizing::new(confirm.to_string()),
+            name.to_string(),
+        );
+        self.drive(move |controller| controller.restore_vault(data, password, confirm, name));
+    }
+
+    pub fn load_devices(self: Pin<&mut Self>) {
+        self.drive(Controller::load_devices);
+    }
+
+    pub fn rename_device(self: Pin<&mut Self>, fingerprint: &QString, name: &QString) {
+        let (fingerprint, name) = (fingerprint.to_string(), name.to_string());
+        self.drive(move |controller| controller.rename_device(fingerprint, name));
+    }
+
+    pub fn remove_device(self: Pin<&mut Self>, fingerprint: &QString) {
+        let fingerprint = fingerprint.to_string();
+        self.drive(move |controller| controller.remove_device(fingerprint));
+    }
+
+    pub fn add_device(self: Pin<&mut Self>, name: &QString) {
+        let name = name.to_string();
+        self.drive(move |controller| controller.invite(name));
+    }
+
+    pub fn load_listen(self: Pin<&mut Self>) {
+        self.drive(Controller::load_listen);
+    }
+
+    pub fn set_listen(self: Pin<&mut Self>, enabled: bool) {
+        self.drive(move |controller| controller.set_listen(enabled));
+    }
+
+    pub fn load_trash(self: Pin<&mut Self>) {
+        self.drive(Controller::load_trash);
+    }
+
+    pub fn load_health(self: Pin<&mut Self>) {
+        self.drive(Controller::load_health);
+    }
+
+    pub fn load_history(self: Pin<&mut Self>, path: &QString) {
+        let path = path.to_string();
+        self.drive(move |controller| controller.load_history(path));
+    }
+
+    pub fn revert_version(self: Pin<&mut Self>, path: &QString, version: &QString) {
+        let (path, version) = (path.to_string(), version.to_string());
+        self.drive(move |controller| controller.revert_version(path, version));
+    }
+
+    pub fn delete_entries(self: Pin<&mut Self>, paths: &QString) {
+        let paths: Vec<String> = serde_json::from_str(&paths.to_string()).unwrap_or_default();
+        self.drive(move |controller| controller.delete_entries(paths));
+    }
+
+    pub fn restore_entries(self: Pin<&mut Self>, paths: &QString) {
+        let paths: Vec<String> = serde_json::from_str(&paths.to_string()).unwrap_or_default();
+        self.drive(move |controller| controller.restore_entries(paths));
+    }
+
+    pub fn purge_entry(self: Pin<&mut Self>, path: &QString) {
+        let path = path.to_string();
+        self.drive(move |controller| controller.purge_entry(path));
+    }
+
+    pub fn empty_trash(self: Pin<&mut Self>, paths: &QString) {
+        let paths: Vec<String> = serde_json::from_str(&paths.to_string()).unwrap_or_default();
+        self.drive(move |controller| controller.empty_trash(paths));
+    }
+
+    pub fn move_entries(self: Pin<&mut Self>, moves: &QString, previous: &QString) {
+        let (moves, previous) = (serde_json::from_str(&moves.to_string()).unwrap_or(Value::Array(Vec::new())), serde_json::from_str(&previous.to_string()).unwrap_or(Value::Array(Vec::new())));
+        self.drive(move |controller| controller.move_entries(moves, previous));
+    }
+
+    pub fn undo(self: Pin<&mut Self>) {
+        self.drive(Controller::undo);
+    }
+
+    pub fn move_group(self: Pin<&mut Self>, name: &QString, index: i32) {
+        let name = name.to_string();
+        self.drive(move |controller| controller.move_group(name, index));
+    }
+
+    pub fn change_password(self: Pin<&mut Self>, current: &QString, fresh: &QString, confirm: &QString) {
+        let (current, fresh, confirm) = (Zeroizing::new(current.to_string()), Zeroizing::new(fresh.to_string()), Zeroizing::new(confirm.to_string()));
+        self.drive(move |controller| controller.change_password(current, fresh, confirm));
     }
 }

@@ -28,6 +28,7 @@ fn main() {
     println!("cargo::rerun-if-changed=data/kwin-target.js");
     CxxQtBuilder::new_qml_module(QmlModule::new("dev.panzer.tessera.desktop").qml_files(QML))
         .qt_module("Quick")
+        .qt_module("Widgets")
         .files(["src/backend.rs", "src/native.rs"])
         .cpp_file("cpp/native.cpp")
         .qrc_resources(resources)

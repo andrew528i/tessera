@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -6,7 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::Deserialize;
 use serde_json::Value;
 use tessera_api::{
-    ActivityView, ExportFormat, FileImportReport, ImportPreviewView, LossView, Placement, Style, UndoPreviewView,
+    ActivityView, ExportFormat, FileImportReport, ImportPreviewView, LossView, Placement, Status, Style, UndoPreviewView,
 };
 use tessera_core::Tag;
 use tessera_core::format::{self, CardNetwork};
@@ -16,14 +17,15 @@ use zeroize::Zeroizing;
 
 use crate::client::{Client, Editable, Failure, Outcome, SECRET_FIELDS};
 use crate::icons::{self, WebsiteIcons};
+use crate::platform::shortcut as shortcuts;
+use crate::settings::{self, Settings};
+use crate::tray::{TrayModel, TrayState};
 use crate::{qr, totp};
 
-pub const IDLE_TIMEOUT: Duration = Duration::from_secs(24 * 60 * 60);
 const SEARCH_MEMORY: Duration = Duration::from_secs(300);
 const TOTP_MARGIN: f64 = 4.0;
 const TYPING_DELAY: Duration = Duration::from_millis(200);
 const CAPTURE_DELAY: Duration = Duration::from_millis(200);
-const CLIPBOARD_LIFETIME: Duration = Duration::from_secs(15);
 const TYPING_STATUS: &str = "Typing in progress…";
 
 pub type Reply = Box<dyn FnOnce(&mut Controller) + Send>;
@@ -61,6 +63,12 @@ pub enum Update {
     UndoPreview(UndoPreviewView),
     ExportLost(Vec<LossView>),
     ExportDone(String),
+    MainShow(String),
+    MainHide,
+    SettingsChanged,
+    StatusChanged,
+    Screen { screen: &'static str, data: String },
+    UndoAvailable(bool),
 }
 
 pub enum Effect {
@@ -75,6 +83,10 @@ pub enum Effect {
     CancelTyping,
     OpenUrl(String),
     HandOver(String),
+    BindShortcut(Option<String>),
+    ApplyAutostart(bool),
+    Notify(String),
+    Quit,
 }
 
 pub trait Clock: Send {
@@ -89,8 +101,23 @@ pub struct Window {
     pub status: String,
 }
 
+#[derive(Default)]
+pub struct Main {
+    pub visible: bool,
+    pub section: String,
+}
+
+enum Undo {
+    Restore(Vec<String>),
+    Move(Vec<(String, Option<String>)>),
+}
+
 pub struct Controller {
     pub window: Window,
+    pub main: Main,
+    pub settings: Settings,
+    pub status: Option<Status>,
+    pub syncing: bool,
     pub follows_windows: bool,
     pub current_target: Arc<Mutex<String>>,
     client: Arc<Client>,
@@ -122,13 +149,34 @@ pub struct Controller {
     reload_error: String,
     clipboard_value: Option<Zeroizing<String>>,
     clipboard_generation: u64,
+    settings_dir: PathBuf,
+    pending_undo: Option<Undo>,
+    status_generation: u64,
 }
 
 impl Controller {
+    #[cfg(test)]
     pub fn new(client: Arc<Client>, icons: Arc<WebsiteIcons>, clock: Box<dyn Clock>) -> Self {
+        Self::with_settings(client, icons, clock, Settings::default(), settings::config_dir())
+    }
+
+    pub fn with_settings(
+        client: Arc<Client>,
+        icons: Arc<WebsiteIcons>,
+        clock: Box<dyn Clock>,
+        settings: Settings,
+        settings_dir: PathBuf,
+    ) -> Self {
         let last_activity = clock.uptime();
         Self {
             window: Window::default(),
+            main: Main::default(),
+            settings,
+            status: None,
+            syncing: false,
+            settings_dir,
+            pending_undo: None,
+            status_generation: 0,
             follows_windows: false,
             current_target: Arc::default(),
             client,
@@ -209,7 +257,9 @@ impl Controller {
     }
 
     pub fn screen_locked(&mut self) {
-        self.lock_session(false);
+        if self.settings.lock_on_screen_lock {
+            self.lock_session(false);
+        }
     }
 
     pub fn target_changed(&mut self, window: String, caption: String, class: String, desktop: String) {
@@ -752,7 +802,7 @@ impl Controller {
     }
 
     pub fn delete_entry(&mut self, path: String) {
-        self.mutate(move |client| client.delete_entry(&path), "Entry deleted");
+        self.delete_entries(vec![path]);
     }
 
     pub fn create_group(&mut self, name: String) {
@@ -849,7 +899,7 @@ impl Controller {
         if self.locking || (!self.client.unlocked() && !self.loading_entries) {
             return;
         }
-        if self.clock.uptime().saturating_sub(self.last_activity) >= IDLE_TIMEOUT {
+        if self.settings.lock_after > 0 && self.clock.uptime().saturating_sub(self.last_activity) >= Duration::from_secs(u64::from(self.settings.lock_after) * 60) {
             self.lock_session(false);
         }
     }
@@ -871,6 +921,565 @@ impl Controller {
 
     pub fn icon_ready(&mut self, site: String, url: String, quality: u32) {
         self.ui(Update::WebsiteIcon { site, url, quality });
+    }
+
+    pub fn tray_model(&self, now: u64) -> TrayModel {
+        let status = self.status.as_ref();
+        TrayModel {
+            unlocked: self.client.unlocked(),
+            syncing: self.syncing,
+            last_sync: status.and_then(|status| status.last_sync).unwrap_or(0),
+            sync_error: status.and_then(|status| status.sync_error.clone()),
+            recovery: status.is_some_and(|status| status.recovery),
+            now,
+        }
+    }
+
+    pub fn tray_state(&self, now: u64) -> TrayState {
+        self.tray_model(now).state()
+    }
+
+    pub fn open_main(&mut self, section: String) {
+        let section = if section.is_empty() { "passwords".to_owned() } else { section };
+        self.main.visible = true;
+        self.main.section.clone_from(&section);
+        self.ui(Update::MainShow(section));
+        self.ui(Update::SettingsChanged);
+        self.refresh_status();
+        if self.client.unlocked() && !self.loading_entries && !self.reading_value {
+            self.load_entries(self.entries_shown);
+        }
+    }
+
+    pub fn close_main(&mut self) {
+        self.main.visible = false;
+        self.ui(Update::MainHide);
+    }
+
+    pub fn quit(&mut self) {
+        self.lock_session(false);
+        self.main.visible = false;
+        self.effects.push(Effect::Quit);
+    }
+
+    pub fn mark_background_notified(&mut self) {
+        if !self.settings.background_notified {
+            self.settings.background_notified = true;
+            self.save_settings();
+        }
+    }
+
+    pub fn refresh_status(&mut self) {
+        self.status_generation += 1;
+        let (token, asked) = (self.session_generation, self.status_generation);
+        let client = self.client.clone();
+        self.work(
+            move || client.status(),
+            move |controller, status| {
+                if token != controller.session_generation || asked != controller.status_generation {
+                    return;
+                }
+                match status {
+                    Ok(status) => controller.status_loaded(status),
+                    Err(_) => {
+                        controller.status = None;
+                        controller.ui(Update::StatusChanged);
+                                }
+                }
+            },
+        );
+    }
+
+    fn status_loaded(&mut self, status: Status) {
+        let changed = self.status.as_ref() != Some(&status);
+        self.status = Some(status);
+        if changed {
+            self.ui(Update::StatusChanged);
+        }
+    }
+
+    pub fn sync_now(&mut self) {
+        if self.syncing || self.locking || self.reading_value || !self.client.unlocked() {
+            return;
+        }
+        self.syncing = true;
+        let token = self.session_generation;
+        let client = self.client.clone();
+        self.work(
+            move || client.sync_now(),
+            move |controller, synced| {
+                controller.syncing = false;
+                    if token != controller.session_generation {
+                    return;
+                }
+                match synced {
+                    Ok(report) => {
+                        if let Some(status) = controller.status.as_mut() {
+                            status.last_sync = Some((epoch() * 1000.0) as u64);
+                            status.sync_error = None;
+                        }
+                        controller.ui(Update::StatusChanged);
+                        let message = format!("Synced: {} received, {} sent", report.received, report.sent);
+                        controller.ui(Update::Status(message.clone()));
+                        controller.effects.push(Effect::Notify(message));
+                        controller.refresh_status();
+                        if controller.window.visible || controller.main.visible {
+                            controller.load_entries(true);
+                        }
+                    }
+                    Err(failure) if failure.locked() => controller.unlock_required(),
+                    Err(failure) => {
+                        controller.failed(failure.message());
+                        controller.refresh_status();
+                    }
+                }
+            },
+        );
+    }
+
+    pub fn generate_and_copy(&mut self) {
+        if self.locking || self.reading_value || !self.client.unlocked() {
+            return;
+        }
+        let style = generator_style(&self.settings.generator_style, self.settings.generator_length as i32);
+        let token = self.session_generation;
+        let client = self.client.clone();
+        self.work(
+            move || {
+                let password = client.generate(style)?;
+                client.keep_generated(&password, "")?;
+                Ok(password)
+            },
+            move |controller, generated: Outcome<Zeroizing<String>>| {
+                if token != controller.session_generation {
+                    return;
+                }
+                match generated {
+                    Ok(password) => {
+                        controller.copy_value(password, true);
+                        let message = "Password copied";
+                        controller.ui(Update::Status(message.into()));
+                        controller.effects.push(Effect::Notify(message.into()));
+                    }
+                    Err(failure) if failure.locked() => controller.unlock_required(),
+                    Err(failure) => controller.failed(failure.message()),
+                }
+            },
+        );
+    }
+
+    fn save_settings(&mut self) {
+        if let Err(error) = settings::save(&self.settings_dir, &self.settings) {
+            eprintln!("Cannot save the settings: {error}");
+        }
+        self.ui(Update::SettingsChanged);
+    }
+
+    pub fn apply_shortcut(&mut self) {
+        self.effects.push(Effect::BindShortcut((!self.settings.shortcut.is_empty()).then(|| self.settings.shortcut.clone())));
+    }
+
+    pub fn set_shortcut(&mut self, text: String) {
+        if self.settings.shortcut_managed {
+            return;
+        }
+        let shortcut = if text.trim().is_empty() {
+            String::new()
+        } else {
+            match shortcuts::normalize(&text) {
+                Some(normalized) => normalized,
+                None => {
+                    self.ui(Update::Error("The shortcut needs Ctrl, Alt or Meta and a key".into()));
+                    return;
+                }
+            }
+        };
+        if shortcut == self.settings.shortcut {
+            self.ui(Update::SettingsChanged);
+            return;
+        }
+        self.settings.shortcut = shortcut;
+        self.apply_shortcut();
+        self.save_settings();
+    }
+
+    pub fn set_autostart(&mut self, enabled: bool) {
+        if self.settings.autostart_managed || self.settings.autostart == enabled {
+            self.ui(Update::SettingsChanged);
+            return;
+        }
+        self.settings.autostart = enabled;
+        self.effects.push(Effect::ApplyAutostart(enabled));
+        self.save_settings();
+    }
+
+    pub fn apply_autostart(&mut self, enabled: bool) {
+        if !self.settings.autostart_managed {
+            self.effects.push(Effect::ApplyAutostart(enabled));
+        }
+    }
+
+    pub fn set_tray_icon(&mut self, enabled: bool) {
+        if self.settings.tray_icon != enabled {
+            self.settings.tray_icon = enabled;
+            self.save_settings();
+        }
+    }
+
+    pub fn set_language(&mut self, language: String) {
+        if settings::LANGUAGES.contains(&language.as_str()) && self.settings.language != language {
+            self.settings.language = language;
+            self.save_settings();
+        }
+    }
+
+    pub fn set_lock_after(&mut self, minutes: u32) {
+        if settings::LOCK_CHOICES.contains(&minutes) && self.settings.lock_after != minutes {
+            self.settings.lock_after = minutes;
+            self.save_settings();
+        }
+    }
+
+    pub fn set_lock_on_screen_lock(&mut self, enabled: bool) {
+        if self.settings.lock_on_screen_lock != enabled {
+            self.settings.lock_on_screen_lock = enabled;
+            self.save_settings();
+        }
+    }
+
+    pub fn set_clipboard_seconds(&mut self, seconds: u32) {
+        if settings::CLIPBOARD_CHOICES.contains(&seconds) && self.settings.clipboard_seconds != seconds {
+            self.settings.clipboard_seconds = seconds;
+            self.save_settings();
+        }
+    }
+
+    pub fn set_generator(&mut self, style: String, length: i32) {
+        let length = length.max(0) as u32;
+        if self.settings.generator_style != style || self.settings.generator_length != length {
+            self.settings.generator_style = style;
+            self.settings.generator_length = length;
+            self.save_settings();
+        }
+    }
+
+    pub fn set_website_icons(&mut self, enabled: bool) {
+        if self.settings.website_icons != enabled {
+            self.settings.website_icons = enabled;
+            self.save_settings();
+            if self.client.unlocked() && !self.loading_entries && !self.reading_value {
+                self.load_entries(true);
+            }
+        }
+    }
+
+    pub fn dismiss_setup(&mut self) {
+        if !self.settings.setup_done {
+            self.settings.setup_done = true;
+            self.save_settings();
+        }
+    }
+
+    pub fn init_vault(&mut self, password: Zeroizing<String>, confirm: Zeroizing<String>, _name: String) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        if password.chars().count() < 8 {
+            self.failed("The master password needs at least 8 characters");
+            return;
+        }
+        if password.as_str() != confirm.as_str() {
+            self.failed("The passwords do not match");
+            return;
+        }
+        self.onboarding(move |client| {
+            client.init(&password)?;
+            client.unlock(&password)
+        });
+    }
+
+    pub fn join_vault(&mut self, link: Zeroizing<String>, password: Zeroizing<String>, name: String) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        if link.trim().is_empty() {
+            self.failed("Paste the pairing link from the other device");
+            return;
+        }
+        if password.chars().count() < 8 {
+            self.failed("The master password needs at least 8 characters");
+            return;
+        }
+        self.onboarding(move |client| {
+            client.pair(link.trim(), &name)?;
+            client.unlock(&password)
+        });
+    }
+
+    pub fn restore_vault(&mut self, data: Zeroizing<String>, password: Zeroizing<String>, confirm: Zeroizing<String>, name: String) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        if password.chars().count() < 8 {
+            self.failed("The master password needs at least 8 characters");
+            return;
+        }
+        if password.as_str() != confirm.as_str() {
+            self.failed("The passwords do not match");
+            return;
+        }
+        self.onboarding(move |client| {
+            client.restore_backup(&data, &password, &name)?;
+            client.unlock(&password)
+        });
+    }
+
+    fn onboarding(&mut self, operation: impl FnOnce(&Client) -> Outcome<()> + Send + 'static) {
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText("Setting up the vault…".into()));
+        let client = self.client.clone();
+        self.work(
+            move || operation(&client),
+            move |controller, done| {
+                if token != controller.session_generation {
+                    return;
+                }
+                controller.reading_value = false;
+                controller.ui(Update::Loading(false));
+                match done {
+                    Ok(()) if controller.client.unlocked() => {
+                        controller.ui(Update::StatusText(String::new()));
+                        controller.status = None;
+                        controller.refresh_status();
+                        controller.main.visible = true;
+                        controller.main.section = "passwords".into();
+                        controller.load_entries(true);
+                    }
+                    Ok(()) => {
+                        controller.client.lock_session();
+                        controller.failed("The vault is not open yet");
+                    }
+                    Err(failure) => controller.failed(failure.message()),
+                }
+            },
+        );
+    }
+
+    fn screen<T: serde::Serialize + Send + 'static>(
+        &mut self,
+        screen: &'static str,
+        job: impl FnOnce(&Client) -> Outcome<T> + Send + 'static,
+    ) {
+        if self.locking || self.reading_value || self.loading_entries {
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        let client = self.client.clone();
+        self.work(
+            move || job(&client),
+            move |controller, loaded| {
+                if token != controller.session_generation {
+                    return;
+                }
+                controller.reading_value = false;
+                controller.ui(Update::Loading(false));
+                match loaded {
+                    Ok(value) => {
+                        let data = serde_json::to_string(&value).unwrap_or_default();
+                        controller.ui(Update::Screen { screen, data });
+                    }
+                    Err(failure) if failure.locked() => controller.unlock_required(),
+                    Err(failure) => controller.failed(failure.message()),
+                }
+            },
+        );
+    }
+
+    fn show_screen<T: serde::Serialize>(&mut self, screen: &'static str, value: &T) {
+        let data = serde_json::to_string(value).unwrap_or_default();
+        self.ui(Update::Screen { screen, data });
+    }
+
+    pub fn load_devices(&mut self) {
+        self.screen("devices", |client| serialize_all(client.devices()?));
+    }
+
+    pub fn rename_device(&mut self, fingerprint: String, name: String) {
+        self.mutate(move |client| client.rename_device(&fingerprint, &name), "Device renamed");
+    }
+
+    pub fn remove_device(&mut self, fingerprint: String) {
+        self.mutate(move |client| client.remove_device(&fingerprint), "Device removed");
+    }
+
+    pub fn invite(&mut self, name: String) {
+        self.screen("invite", move |client| client.invite((!name.trim().is_empty()).then_some(name.trim())));
+    }
+
+    pub fn load_listen(&mut self) {
+        self.screen("listen", |client| client.listen());
+    }
+
+    pub fn set_listen(&mut self, enabled: bool) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        let client = self.client.clone();
+        self.work(
+            move || client.set_listen(enabled, None),
+            move |controller, updated| {
+                if token != controller.session_generation {
+                    return;
+                }
+                controller.reading_value = false;
+                controller.ui(Update::Loading(false));
+                match updated {
+                    Ok(view) => {
+                        controller.show_screen("listen", &view);
+                        controller.refresh_status();
+                    }
+                    Err(failure) if failure.locked() => controller.unlock_required(),
+                    Err(failure) => controller.failed(failure.message()),
+                }
+            },
+        );
+    }
+
+    pub fn load_trash(&mut self) {
+        self.screen("trash", |client| client.trashed());
+    }
+
+    pub fn load_health(&mut self) {
+        self.screen("health", |client| client.health());
+    }
+
+    pub fn load_history(&mut self, path: String) {
+        self.screen("history", move |client| client.history(&path));
+    }
+
+    pub fn revert_version(&mut self, path: String, version: String) {
+        self.mutate(move |client| client.revert(&path, &version), "Version restored");
+    }
+
+    pub fn restore_entries(&mut self, paths: Vec<String>) {
+        self.ui(Update::UndoAvailable(false));
+        self.pending_undo = None;
+        self.mutate_then(
+            move |client| {
+                for path in &paths {
+                    client.restore_entry(path)?;
+                }
+                Ok(())
+            },
+            "Restored",
+            |controller| controller.ui(Update::Status("Restored".into())),
+        );
+    }
+
+    pub fn purge_entry(&mut self, path: String) {
+        self.mutate(move |client| client.purge_entry(&path), "Deleted forever");
+    }
+
+    pub fn empty_trash(&mut self, paths: Vec<String>) {
+        self.mutate_then(
+            move |client| {
+                for path in &paths {
+                    client.purge_entry(path)?;
+                }
+                Ok(())
+            },
+            "Trash emptied",
+            |controller| controller.load_trash(),
+        );
+    }
+
+    pub fn delete_entries(&mut self, paths: Vec<String>) {
+        if paths.is_empty() {
+            return;
+        }
+        let restorable = paths.clone();
+        self.mutate_then(
+            move |client| {
+                for path in &paths {
+                    client.delete_entry(path)?;
+                }
+                Ok(())
+            },
+            "Move to Trash",
+            move |controller| {
+                controller.pending_undo = Some(Undo::Restore(restorable.clone()));
+                controller.ui(Update::Status("Moved to Trash".into()));
+                controller.ui(Update::UndoAvailable(true));
+                },
+        );
+    }
+
+    pub fn move_entries(&mut self, moves: Value, previous: Value) {
+        let undo: Vec<(String, Option<String>)> = serde_json::from_value(previous).unwrap_or_default();
+        self.mutate_then(
+            move |client| client.move_entries(&moves).map(drop),
+            "Moved",
+            move |controller| {
+                if !undo.is_empty() {
+                    controller.pending_undo = Some(Undo::Move(undo.clone()));
+                    controller.ui(Update::UndoAvailable(true));
+                }
+                controller.ui(Update::Status("Moved".into()));
+            },
+        );
+    }
+
+    pub fn undo(&mut self) {
+        let Some(undo) = self.pending_undo.take() else {
+            return;
+        };
+        self.ui(Update::UndoAvailable(false));
+        match undo {
+            Undo::Restore(paths) => self.mutate_then(
+                move |client| {
+                    for path in &paths {
+                        client.restore_entry(path)?;
+                    }
+                    Ok(())
+                },
+                "Restored from Trash",
+                |controller| controller.ui(Update::Status("Restored from Trash".into())),
+            ),
+            Undo::Move(previous) => {
+                let moves: Vec<Value> = previous
+                    .iter()
+                    .map(|(id, group)| serde_json::json!({ "id": id, "group": group }))
+                    .collect();
+                self.mutate(move |client| client.move_entries(&Value::Array(moves)).map(drop), "Moved back");
+            }
+        }
+    }
+
+    pub fn change_password(&mut self, current: Zeroizing<String>, new: Zeroizing<String>, confirm: Zeroizing<String>) {
+        if new.chars().count() < 8 {
+            self.failed("The master password needs at least 8 characters");
+            return;
+        }
+        if new.as_str() != confirm.as_str() {
+            self.failed("The passwords do not match");
+            return;
+        }
+        self.mutate(move |client| client.change_password(&current, &new), "Master password changed");
+    }
+
+    pub fn move_group(&mut self, name: String, index: i32) {
+        let index = usize::try_from(index).unwrap_or_default();
+        self.mutate(move |client| client.move_group(&name, index), "Group moved");
     }
 
     fn busy(&self) -> bool {
@@ -980,13 +1589,14 @@ impl Controller {
         self.ui(Update::UnlockVisible(false));
         eprintln!("Tessera returned {} entries", entries.len());
         let mut wanted = BTreeSet::new();
+        let icons_shown = self.settings.website_icons;
         for entry in &mut entries {
             let site = entry["urls"].as_str().unwrap_or_default().lines().map(icons::site).find(|site| !site.is_empty()).unwrap_or_default();
-            entry["icon"] = Value::from(self.icons.shown(&site));
+            entry["icon"] = Value::from(if icons_shown { self.icons.shown(&site) } else { String::new() });
             entry["iconQuality"] = Value::from(0);
             entry["sites"] = Value::from(site.clone());
             entry["site"] = Value::from(site.clone());
-            if !site.is_empty() {
+            if !site.is_empty() && icons_shown {
                 wanted.insert(site);
             }
         }
@@ -1125,7 +1735,8 @@ impl Controller {
         self.clipboard_value = Some(value);
         self.clipboard_generation += 1;
         let generation = self.clipboard_generation;
-        self.later(CLIPBOARD_LIFETIME, move |controller| {
+        let lifetime = Duration::from_secs(u64::from(self.settings.clipboard_seconds.max(1)));
+        self.later(lifetime, move |controller| {
             if generation == controller.clipboard_generation {
                 controller.clear_clipboard();
             }
@@ -1196,6 +1807,15 @@ impl Controller {
     }
 
     fn mutate(&mut self, operation: impl FnOnce(&Client) -> Outcome<()> + Send + 'static, message: &'static str) {
+        self.mutate_then(operation, message, |_| {});
+    }
+
+    fn mutate_then(
+        &mut self,
+        operation: impl FnOnce(&Client) -> Outcome<()> + Send + 'static,
+        message: &'static str,
+        after: impl FnOnce(&mut Controller) + Send + 'static,
+    ) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
             return;
         }
@@ -1212,7 +1832,10 @@ impl Controller {
                     return;
                 }
                 match done {
-                    Ok(()) => controller.mutation_finished(token, message),
+                    Ok(()) => {
+                        controller.mutation_finished(token, message);
+                        after(controller);
+                    }
                     Err(failure) if failure.locked() => {
                         controller.reading_value = false;
                         controller.unlock_required();
@@ -1260,6 +1883,10 @@ impl Controller {
         eprintln!("Desktop error: {message}");
         self.ui(Update::Error(message.to_owned()));
     }
+}
+
+fn serialize_all<T: serde::Serialize>(items: Vec<T>) -> Outcome<Vec<Value>> {
+    Ok(items.into_iter().filter_map(|item| serde_json::to_value(item).ok()).collect())
 }
 
 pub const GENERATOR_KINDS: [(&str, Kind); 5] =
@@ -1421,6 +2048,12 @@ mod tests {
                     Update::UndoPreview(preview) => format!("undo preview {}", preview.entries),
                     Update::ExportLost(lost) => format!("export lost {}", lost.len()),
                     Update::ExportDone(message) => format!("export {message}"),
+                    Update::MainShow(section) => format!("main {section}"),
+                    Update::MainHide => "main hide".to_owned(),
+                    Update::SettingsChanged => "settings".to_owned(),
+                    Update::StatusChanged => "status changed".to_owned(),
+                    Update::Screen { screen, .. } => format!("screen {screen}"),
+                    Update::UndoAvailable(available) => format!("undo {available}"),
                 }),
                 _ => None,
             })
@@ -1466,8 +2099,126 @@ mod tests {
     }
 
     #[test]
-    fn the_idle_timeout_is_a_day() {
-        assert_eq!(IDLE_TIMEOUT, Duration::from_secs(86_400));
+    fn the_idle_timeout_is_a_day_by_default() {
+        assert_eq!(settings::DEFAULT_LOCK_AFTER, 24 * 60);
+        assert_eq!(Settings::default().lock_after, 24 * 60);
+    }
+
+    #[test]
+    fn the_idle_timeout_follows_the_setting_and_never_means_never() {
+        let mut fixture = Fixture::unlocked();
+        {
+            let controller = &mut fixture.controller;
+            controller.unlock(secret(crate::testing::MASTER));
+        }
+        fixture.settle();
+        let controller = &mut fixture.controller;
+        assert!(controller.client.unlocked());
+        controller.take_effects();
+        for (minutes, expected) in [(15u32, 15 * 60u64), (60, 3600), (240, 14_400), (1440, 86_400)] {
+            controller.settings.lock_after = minutes;
+            controller.last_activity = fixture.clock.uptime();
+            fixture.clock.pass(Duration::from_secs(expected - 1));
+            controller.check_inactivity();
+            assert!(!controller.locking, "{minutes} min");
+            fixture.clock.pass(Duration::from_secs(1));
+            controller.check_inactivity();
+            assert!(controller.locking, "{minutes} min");
+            controller.locking = false;
+            controller.take_effects();
+        }
+        controller.settings.lock_after = 0;
+        controller.last_activity = fixture.clock.uptime();
+        fixture.clock.pass(Duration::from_secs(10 * 24 * 60 * 60));
+        controller.check_inactivity();
+        assert!(!controller.locking, "never locks on idle");
+    }
+
+    #[test]
+    fn locking_on_screen_lock_can_be_turned_off() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.settings.lock_on_screen_lock = false;
+        fixture.controller.screen_locked();
+        assert!(!fixture.controller.locking);
+        fixture.controller.settings.lock_on_screen_lock = true;
+        fixture.controller.screen_locked();
+        assert!(fixture.controller.locking);
+    }
+
+    #[test]
+    fn the_clipboard_lifetime_follows_the_setting() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.settings.clipboard_seconds = 60;
+        fixture.controller.copy_with_message(secret("value"), String::new(), 0.0, true);
+        let effects = fixture.controller.take_effects();
+        let delay = effects.iter().find_map(|effect| if let Effect::Later(delay, _) = effect { Some(*delay) } else { None }).unwrap();
+        assert_eq!(delay, Duration::from_secs(60));
+    }
+
+    #[test]
+    fn quitting_locks_clears_our_clipboard_and_exits() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.copy_with_message(secret("secret"), String::new(), 0.0, true);
+        controller.take_effects();
+        controller.quit();
+        let effects = controller.take_effects();
+        assert_eq!(cleared(&effects), ["secret"]);
+        assert!(effects.iter().any(|effect| matches!(effect, Effect::Quit)));
+        assert!(!controller.main.visible);
+    }
+
+    #[test]
+    fn settings_changes_are_saved_and_side_effects_requested() {
+        let directory = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        let clock = FakeClock::at(NOW);
+        let client = Client::new(cache.path().join("missing.sock"));
+        let mut controller = Controller::with_settings(Arc::new(client), Arc::new(WebsiteIcons::new(cache.path())), Box::new(clock), Settings::default(), directory.path().to_path_buf());
+        controller.set_shortcut("Super+Shift+P".into());
+        let effects = controller.take_effects();
+        assert!(effects.iter().any(|effect| matches!(effect, Effect::BindShortcut(Some(shortcut)) if shortcut == "Meta+Shift+P")));
+        controller.set_shortcut("P".into());
+        let effects = controller.take_effects();
+        assert!(updates(&effects).iter().any(|update| update.starts_with("error ")));
+        assert_eq!(controller.settings.shortcut, "Meta+Shift+P", "a refused shortcut is not kept");
+        controller.set_autostart(true);
+        assert!(controller.take_effects().iter().any(|effect| matches!(effect, Effect::ApplyAutostart(true))));
+        controller.set_lock_after(30);
+        assert_eq!(controller.settings.lock_after, 1440, "only the offered choices are accepted");
+        controller.set_lock_after(240);
+        controller.set_clipboard_seconds(60);
+        controller.set_language("ru".into());
+        controller.set_tray_icon(false);
+        controller.set_website_icons(false);
+        controller.set_generator("pin".into(), 8);
+        let saved = settings::load(directory.path());
+        assert_eq!((saved.shortcut.as_str(), saved.autostart, saved.lock_after, saved.clipboard_seconds), ("Meta+Shift+P", true, 240, 60));
+        assert_eq!((saved.language.as_str(), saved.tray_icon, saved.website_icons), ("ru", false, false));
+        assert_eq!((saved.generator_style.as_str(), saved.generator_length), ("pin", 8));
+        controller.set_shortcut(String::new());
+        assert_eq!(controller.settings.shortcut, "");
+        assert!(controller.take_effects().iter().any(|effect| matches!(effect, Effect::BindShortcut(None))));
+    }
+
+    #[test]
+    fn the_tray_model_follows_the_session_and_the_sync_status() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        let locked = controller.tray_state(1_000);
+        assert_eq!(locked.icon, crate::tray::ICON_LOCKED);
+        controller.status = Some(tessera_api::Status {
+            vault: true,
+            unlocked: false,
+            devices: 1,
+            listening: None,
+            last_sync: Some(999_000),
+            sync_error: Some("Phone did not answer".into()),
+            recovery: false,
+        });
+        let state = controller.tray_state(1_000_000);
+        assert_eq!(state.icon, crate::tray::ICON_LOCKED, "a locked client stays locked even when the daemon reports a sync problem");
+        assert_eq!(controller.tray_model(1_000_000).status().code, "tray.locked");
     }
 
     #[test]
@@ -1614,7 +2365,7 @@ mod tests {
         assert_eq!(fixture.controller.last_activity, Duration::from_secs(100));
         fixture.controller.unlock(secret("password"));
         fixture.controller.take_effects();
-        fixture.clock.pass(IDLE_TIMEOUT - Duration::from_secs(1));
+        fixture.clock.pass(Duration::from_secs(24 * 60 * 60 - 1));
         fixture.controller.check_inactivity();
         assert!(!fixture.controller.locking);
         fixture.clock.pass(Duration::from_secs(1));

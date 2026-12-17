@@ -12,5 +12,9 @@ void clearClipboard();
 void fitWindows(int height);
 void openUrl(const QString& url);
 void quit();
+int execApplication();
+bool trayAvailable();
+void trayShow(const QString& labels, const QString& tooltip, int iconState);
+void trayHide();
 
 }

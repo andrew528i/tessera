@@ -13,9 +13,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tessera_api::{
-    ActivityView, Code, Created, Entry, ErrorCode, ExportFormat, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated, GeneratedView,
-    GroupView, ImportChoices, ImportPreviewView, ItemView, LossView, Placement, Request, Response, Revealed, Secret, SmsCode, Style,
-    UndoPreviewView, Undone,
+    ActivityView, Code, Created, DeviceView, Entry, ErrorCode, ExportFormat, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
+    GeneratedView, GroupView, HealthView, ImportChoices, ImportPreviewView, ImportReport, InviteView, ItemView, ListenView, LossView, Moved, MoveRef,
+    Placement,
+    Request, Response, Revealed, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView,
 };
 use tessera_core::format::{masked_value, shown_value};
 use tessera_core::{Id, Kind, Tag};
@@ -542,6 +543,151 @@ impl Client {
         };
         self.call::<Value>(&mut session, &Request::RenameGroup { id, name: new.to_owned() }, REQUEST_TIMEOUT)?;
         self.refresh_groups(&mut session)
+    }
+
+
+    fn alone<T: DeserializeOwned>(&self, request: &Request, timeout: Duration) -> Outcome<T> {
+        let unavailable = || Failure::from("The Tessera daemon is not running");
+        let stream = UnixStream::connect(&self.socket).map_err(|_| unavailable())?;
+        let mut writer = stream.try_clone().map_err(|_| unavailable())?;
+        let mut reader = BufReader::new(stream);
+        let _ = writer.set_read_timeout(Some(timeout));
+        let _ = writer.set_write_timeout(Some(timeout));
+        let mut line = Zeroizing::new(serde_json::to_vec(request).expect("requests always serialize"));
+        line.push(b'\n');
+        writer.write_all(&line).map_err(|_| Failure::from("The Tessera daemon did not answer"))?;
+        let reply = tessera_api::read_line(&mut reader).map_err(|_| Failure::from("The Tessera daemon did not answer"))?;
+        match serde_json::from_slice::<Response>(&reply) {
+            Ok(Response::Ok(value)) => serde_json::from_value(value).map_err(|_| Failure::from("The Tessera daemon sent an unreadable reply")),
+            Ok(Response::Error(error)) => Err(Failure::Message(if error.message.is_empty() { "Tessera request failed".into() } else { error.message })),
+            Err(_) => Err(Failure::from("The Tessera daemon sent an unreadable reply")),
+        }
+    }
+
+    pub fn status(&self) -> Outcome<Status> {
+        self.alone(&Request::Status, UNLOCK_TIMEOUT)
+    }
+
+    pub fn listen(&self) -> Outcome<ListenView> {
+        self.alone(&Request::Listen, UNLOCK_TIMEOUT)
+    }
+
+    pub fn set_listen(&self, enabled: bool, port: Option<u16>) -> Outcome<ListenView> {
+        self.alone(&Request::SetListen { enabled, port }, REQUEST_TIMEOUT)
+    }
+
+    pub fn init(&self, password: &str) -> Outcome<()> {
+        self.alone::<Value>(&Request::Init { password: Zeroizing::new(password.to_owned()) }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn pair(&self, link: &str, name: &str) -> Outcome<()> {
+        self.alone::<Value>(&Request::Pair { link: Zeroizing::new(link.to_owned()), name: name.to_owned() }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn restore_backup(&self, data: &str, password: &str, name: &str) -> Outcome<ImportReport> {
+        self.alone(
+            &Request::RestoreBackup { data: Zeroizing::new(data.to_owned()), password: Zeroizing::new(password.to_owned()), name: name.to_owned() },
+            REQUEST_TIMEOUT,
+        )
+    }
+
+    pub fn sync_now(&self) -> Outcome<SyncReport> {
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::Sync, REQUEST_TIMEOUT)
+    }
+
+    pub fn devices(&self) -> Outcome<Vec<DeviceView>> {
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::Devices, REQUEST_TIMEOUT)
+    }
+
+    pub fn invite(&self, name: Option<&str>) -> Outcome<InviteView> {
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::Invite { name: name.map(str::to_owned) }, REQUEST_TIMEOUT)
+    }
+
+    pub fn rename_device(&self, fingerprint: &str, name: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::RenameDevice { fingerprint: fingerprint.to_owned(), name: name.to_owned() }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn remove_device(&self, fingerprint: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::RemoveDevice { fingerprint: fingerprint.to_owned() }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn history(&self, path: &str) -> Outcome<Vec<VersionView>> {
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::History { id: id(path)? }, REQUEST_TIMEOUT)
+    }
+
+    pub fn revert(&self, path: &str, version: &str) -> Outcome<()> {
+        let version: tessera_core::clock::Stamp = serde_json::from_str(version).map_err(|_| Failure::from("That version is no longer there"))?;
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::Revert { id: id(path)?, version }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn trashed(&self) -> Outcome<Vec<Value>> {
+        let mut session = guard(&self.session);
+        let listed: Vec<Entry> = self.call(&mut session, &Request::Trashed, REQUEST_TIMEOUT)?;
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64();
+        Ok(listed
+            .iter()
+            .filter(|entry| editable_kind(entry.kind))
+            .map(|entry| {
+                let mut summary = summary(entry, now);
+                summary["trashed"] = json!(entry.trashed.unwrap_or(0));
+                summary
+            })
+            .collect())
+    }
+
+    pub fn restore_entry(&self, path: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::Restore { id: id(path)? }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn purge_entry(&self, path: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::Purge { id: id(path)? }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn health(&self) -> Outcome<HealthView> {
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::Health, REQUEST_TIMEOUT)
+    }
+
+    pub fn change_password(&self, current: &str, new: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(
+            &mut session,
+            &Request::ChangePassword { current: Zeroizing::new(current.to_owned()), new: Zeroizing::new(new.to_owned()) },
+            REQUEST_TIMEOUT,
+        )
+        .map(drop)
+    }
+
+    pub fn move_group(&self, name: &str, index: usize) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.refresh_groups(&mut session)?;
+        let group = session.group(name).ok_or_else(|| Failure::from("The group no longer exists"))?;
+        self.call::<Value>(&mut session, &Request::MoveGroup { id: group, index }, REQUEST_TIMEOUT)?;
+        self.refresh_groups(&mut session)
+    }
+
+    pub fn move_entries(&self, moves: &Value) -> Outcome<usize> {
+        let moves: Vec<MoveRef> = serde_json::from_value(moves.clone()).map_err(|_| Failure::from("Unknown entry"))?;
+        let mut session = guard(&self.session);
+        self.refresh_groups(&mut session)?;
+        for movement in &moves {
+            if let Some(group) = movement.group
+                && !session.groups.iter().any(|known| known.id == group)
+            {
+                return Err(Failure::from("The group no longer exists"));
+            }
+        }
+        let moved: Moved = self.call(&mut session, &Request::MoveMany { moves }, REQUEST_TIMEOUT)?;
+        Ok(moved.moved)
     }
 
     fn close(&self, session: &mut Session) {

@@ -3,7 +3,7 @@ use std::fs;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -141,6 +141,14 @@ pub fn screenshot(interactive: bool) -> Result<Option<PathBuf>, String> {
     }
 }
 
+static TRAY_SINK: OnceLock<Sink> = OnceLock::new();
+
+pub fn tray_action(id: &str) {
+    if let Some(sink) = TRAY_SINK.get() {
+        sink(Event::Tray(id.to_owned()));
+    }
+}
+
 pub struct Desktop {
     _connection: Connection,
     windows: bool,
@@ -152,7 +160,8 @@ impl Desktop {
         let service = Service { sink: sink.clone() };
         let connection = future::block_on(zbus::connection::Builder::session().name(SERVICE).serve_at(PATH, service).build())
             .map_err(|error| format!("Cannot register the {SERVICE} service: {error}"))?;
-        watch_locks(sink);
+        watch_locks(sink.clone());
+        let _ = TRAY_SINK.set(sink);
         let windows = follow_windows(&connection);
         Ok(Self { _connection: connection, windows })
     }

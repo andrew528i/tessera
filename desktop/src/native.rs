@@ -1,3 +1,5 @@
+pub use cxx_qt_lib::QString;
+
 #[cxx_qt::bridge(namespace = "tessera")]
 pub mod ffi {
     unsafe extern "C++" {
@@ -22,5 +24,21 @@ pub mod ffi {
         #[rust_name = "open_url"]
         fn openUrl(url: &QString);
         fn quit();
+        #[rust_name = "exec_application"]
+        fn execApplication() -> i32;
+        #[rust_name = "tray_available"]
+        fn trayAvailable() -> bool;
+        #[rust_name = "tray_show"]
+        fn trayShow(labels: &QString, tooltip: &QString, icon_state: i32);
+        #[rust_name = "tray_hide"]
+        fn trayHide();
     }
+
+    extern "Rust" {
+        fn tray_action(id: &QString);
+    }
+}
+
+fn tray_action(id: &QString) {
+    crate::platform::tray_action(&id.to_string());
 }

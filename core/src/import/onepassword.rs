@@ -899,14 +899,14 @@ fn to_draft(found: &Found, group: Option<&str>) -> (Draft, Vec<Warning>) {
     (draft, warnings)
 }
 
-struct ZipEntry {
-    name: String,
+pub(super) struct ZipEntry {
+    pub name: String,
     method: u16,
     compressed: usize,
     offset: usize,
 }
 
-fn zip_entries(bytes: &[u8]) -> Option<Vec<ZipEntry>> {
+pub(super) fn zip_entries(bytes: &[u8]) -> Option<Vec<ZipEntry>> {
     if bytes.len() < 22 || bytes.get(..4) != Some([0x50u8, 0x4b, 0x03, 0x04].as_slice()) {
         return None;
     }
@@ -947,7 +947,7 @@ fn zip_read(bytes: &[u8], wanted: &str) -> Result<Option<Zeroizing<Vec<u8>>>> {
     zip_read_matching(bytes, |name| name.trim_start_matches("./") == wanted)
 }
 
-fn zip_read_matching(bytes: &[u8], wanted: impl Fn(&str) -> bool) -> Result<Option<Zeroizing<Vec<u8>>>> {
+pub(super) fn zip_read_matching(bytes: &[u8], wanted: impl Fn(&str) -> bool) -> Result<Option<Zeroizing<Vec<u8>>>> {
     let entries = zip_entries(bytes).ok_or_else(|| corrupt("1Password ZIP export"))?;
     let Some(entry) = entries.into_iter().find(|entry| wanted(&entry.name)) else {
         return Ok(None);

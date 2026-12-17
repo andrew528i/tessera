@@ -1,0 +1,75 @@
+{
+  "nextId": 6,
+  "logins": [
+    {
+      "hostname": "https://github.com",
+      "formSubmitURL": "https://github.com",
+      "httpRealm": "",
+      "usernameField": "user",
+      "passwordField": "pass",
+      "encryptedUsername": "MEMEEPgAAAAAAAAAAAAAAAAAAAEwHQYJYIZIAWUDBAEqBBAQAAAAAAAAAAAAAAAAAAAABBAk0uN9ipJ8mZntkPRNlaz4",
+      "encryptedPassword": "MFMEEPgAAAAAAAAAAAAAAAAAAAEwHQYJYIZIAWUDBAEqBBAgAAAAAAAAAAAAAAAAAAAABCDz2yPzFqnyUcdnIeNJqnacLQERCLmOq6xNy5Wa+kKL+w==",
+      "guid": "{8c3f2a71-5d4e-4b9a-a0c6-2e7f19b4d8a3}",
+      "timeCreated": 1757721600000,
+      "timeLastUsed": 1789257600000,
+      "timePasswordChanged": 1757721600000,
+      "encType": 1
+    },
+    {
+      "hostname": "http://router.local",
+      "formSubmitURL": "",
+      "httpRealm": "Router admin",
+      "usernameField": "user",
+      "passwordField": "pass",
+      "encryptedUsername": "MEMEEPgAAAAAAAAAAAAAAAAAAAEwHQYJYIZIAWUDBAEqBBAQAQAAAAAAAAAAAAAAAAAABBBf7bJm4oq6Jk6QcG6vxyz9",
+      "encryptedPassword": "MEMEEPgAAAAAAAAAAAAAAAAAAAEwHQYJYIZIAWUDBAEqBBAgAQAAAAAAAAAAAAAAAAAABBBcUwX+ulrljo2D0OxYZm8G",
+      "guid": "{f1a94c02-7b3d-4e58-9d21-6ac0b8e5f374}",
+      "timeCreated": 1757721600001,
+      "timeLastUsed": 1789257600001,
+      "timePasswordChanged": 1757721600001,
+      "encType": 1
+    },
+    {
+      "hostname": "https://bank.example.ru",
+      "formSubmitURL": "https://bank.example.ru/signin",
+      "httpRealm": "",
+      "usernameField": "user",
+      "passwordField": "pass",
+      "encryptedUsername": "MEIEEPgAAAAAAAAAAAAAAAAAAAEwFAYIKoZIhvcNAwcECDACAAAAAAAABBjY5wfX/e5ZgLS6SgDbsF1lB7ylY9B7W5A=",
+      "encryptedPassword": "MFIEEPgAAAAAAAAAAAAAAAAAAAEwFAYIKoZIhvcNAwcECEACAAAAAAAABCi9B4JH/JQ50TQEOSo/8UeuVpDcc09cqNTxVrvvpUIp+Q+Etisqqjgo",
+      "guid": "{11111111-2222-4333-8444-555555555555}",
+      "timeCreated": 1757721600002,
+      "timeLastUsed": 1789257600002,
+      "timePasswordChanged": 1757721600002,
+      "encType": 1
+    },
+    {
+      "hostname": "https://empty-user.example",
+      "formSubmitURL": "https://empty-user.example",
+      "httpRealm": "",
+      "usernameField": "user",
+      "passwordField": "pass",
+      "encryptedUsername": "MEMEEPgAAAAAAAAAAAAAAAAAAAEwHQYJYIZIAWUDBAEqBBAQAwAAAAAAAAAAAAAAAAAABBBuCxG8Qs8d83gjw1V/qeiL",
+      "encryptedPassword": "MFMEEPgAAAAAAAAAAAAAAAAAAAEwHQYJYIZIAWUDBAEqBBAgAwAAAAAAAAAAAAAAAAAABCAKkVOEPo7iMpGcFuGNDXu8p+mtDwdkGtah1SOh2RMLxA==",
+      "guid": "{aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee}",
+      "timeCreated": 1757721600003,
+      "timeLastUsed": 1789257600003,
+      "timePasswordChanged": 1757721600003,
+      "encType": 1
+    },
+    {
+      "hostname": "https://no-password.example",
+      "formSubmitURL": "https://no-password.example",
+      "httpRealm": "",
+      "usernameField": "user",
+      "passwordField": "pass",
+      "encryptedUsername": "MEIEEPgAAAAAAAAAAAAAAAAAAAEwFAYIKoZIhvcNAwcECDAEAAAAAAAABBh/buMuABEUdlrQWJHzoK4dFOqe/jUj3Io=",
+      "encryptedPassword": "MDIEEPgAAAAAAAAAAAAAAAAAAAEwFAYIKoZIhvcNAwcECEAEAAAAAAAABAgv+bLvM0oRIg==",
+      "guid": "{99999999-8888-4777-8666-555555555555}",
+      "timeCreated": 1757721600004,
+      "timeLastUsed": 1789257600004,
+      "timePasswordChanged": 1757721600004,
+      "encType": 1
+    }
+  ]
+}

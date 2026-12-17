@@ -961,25 +961,24 @@ impl qobject::Backend {
     }
 
     pub fn import_sources(&self) -> QString {
-        let mut sources = Vec::new();
-        for profile in tessera_core::import::local_profiles() {
-            if let Some(info) = tessera_core::import::source_info(profile.source) {
-                sources.push(serde_json::json!({
-                    "id": info.source.key(),
-                    "origin": "device",
-                    "path": profile.path,
-                }));
-            }
-        }
-        for info in tessera_core::import::known_sources() {
-            if matches!(info.origin, tessera_core::import::SourceOrigin::File) {
-                sources.push(serde_json::json!({
-                    "id": info.source.key(),
-                    "origin": "file",
-                    "path": "",
-                }));
-            }
-        }
+        let detected = tessera_core::import::local_browsers();
+        let entries = tessera_core::import::available_sources(tessera_core::import::Platform::Desktop, &detected);
+        let sources: Vec<Value> = entries
+            .into_iter()
+            .map(|entry| {
+                serde_json::json!({
+                    "id": entry.id,
+                    "origin": match entry.origin {
+                        tessera_core::import::SourceOrigin::File => "file",
+                        tessera_core::import::SourceOrigin::FoundOnDevice => "device",
+                    },
+                    "path": entry.path,
+                    "installed": entry.installed,
+                    "titleKey": entry.title_key,
+                    "helpKey": entry.help_key,
+                })
+            })
+            .collect();
         QString::from(&Value::Array(sources).to_string())
     }
 

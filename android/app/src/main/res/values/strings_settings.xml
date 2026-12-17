@@ -411,4 +411,26 @@
     <string name="import_wrong_source_chrome">Pick a Chrome export (.csv)</string>
     <string name="import_wrong_source_firefox">Pick a Firefox export (.csv)</string>
     <string name="import_wrong_source_apple">Pick an Apple Passwords export (.csv)</string>
+    <string name="import_source_installed">Installed on this phone</string>
+    <string name="import_source_other">Other</string>
+    <string name="import_source_chromium">Chromium</string>
+    <string name="import_source_librewolf">LibreWolf</string>
+    <string name="import_source_brave">Brave</string>
+    <string name="import_source_vivaldi">Vivaldi</string>
+    <string name="import_source_edge">Edge</string>
+    <string name="import_source_opera">Opera</string>
+    <string name="import_source_samsung_internet">Samsung Internet</string>
+    <string name="import_source_duckduckgo">DuckDuckGo</string>
+    <string name="import_source_vanadium">Vanadium</string>
+    <string name="import_source_chromium_subtitle">Chromium → Password Manager → Export</string>
+    <string name="import_source_librewolf_subtitle">LibreWolf → Passwords → Export</string>
+    <string name="import_source_brave_subtitle">Brave → Settings → Passwords → Export</string>
+    <string name="import_source_vivaldi_subtitle">Vivaldi → Settings → Privacy → Passwords → Export</string>
+    <string name="import_source_edge_subtitle">Edge → Settings → Passwords → Export</string>
+    <string name="import_source_opera_subtitle">Opera → Settings → Passwords → Export</string>
+    <string name="import_source_samsung_internet_subtitle">Samsung Internet → Settings → Privacy → Passwords → Export</string>
+    <string name="import_source_duckduckgo_subtitle">DuckDuckGo → Settings → Passwords → Export</string>
+    <string name="import_source_vanadium_subtitle">Vanadium → Settings → Password Manager → Export</string>
+    <string name="import_pick_browser">Pick the exported passwords file</string>
+    <string name="import_wrong_source_browser">Pick a passwords export (.csv)</string>
 </resources>

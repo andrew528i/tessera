@@ -1309,6 +1309,154 @@
         <source>Import file</source>
         <translation>Importer un fichier</translation>
     </message>
+    <message>
+        <source>%1 keeps your passwords locked on this computer. Export them to a file in %1, then choose it here.</source>
+        <translation>%1 garde vos mots de passe verrouillés sur cet ordinateur. Exportez-les dans un fichier depuis %1, puis choisissez-le ici.</translation>
+    </message>
+    <message>
+        <source>1Password → File → Export</source>
+        <translation>1Password → Fichier → Exporter</translation>
+    </message>
+    <message>
+        <source>Bitwarden → Settings → Export vault</source>
+        <translation>Bitwarden → Réglages → Exporter le coffre</translation>
+    </message>
+    <message>
+        <source>Brave</source>
+        <translation>Brave</translation>
+    </message>
+    <message>
+        <source>Brave on this computer</source>
+        <translation>Brave sur cet ordinateur</translation>
+    </message>
+    <message>
+        <source>Brave → Settings → Passwords → Export</source>
+        <translation>Brave → Réglages → Mots de passe → Exporter</translation>
+    </message>
+    <message>
+        <source>Chrome → Password Manager → Export</source>
+        <translation>Chrome → Gestionnaire de mots de passe → Exporter</translation>
+    </message>
+    <message>
+        <source>Chromium</source>
+        <translation>Chromium</translation>
+    </message>
+    <message>
+        <source>Chromium on this computer</source>
+        <translation>Chromium sur cet ordinateur</translation>
+    </message>
+    <message>
+        <source>Chromium → Password Manager → Export</source>
+        <translation>Chromium → Gestionnaire de mots de passe → Exporter</translation>
+    </message>
+    <message>
+        <source>DuckDuckGo</source>
+        <translation>DuckDuckGo</translation>
+    </message>
+    <message>
+        <source>DuckDuckGo → Settings → Passwords → Export</source>
+        <translation>DuckDuckGo → Réglages → Mots de passe → Exporter</translation>
+    </message>
+    <message>
+        <source>Edge</source>
+        <translation>Edge</translation>
+    </message>
+    <message>
+        <source>Edge on this computer</source>
+        <translation>Edge sur cet ordinateur</translation>
+    </message>
+    <message>
+        <source>Edge → Settings → Passwords → Export</source>
+        <translation>Edge → Réglages → Mots de passe → Exporter</translation>
+    </message>
+    <message>
+        <source>Firefox → Logins → Export</source>
+        <translation>Firefox → Identifiants → Exporter</translation>
+    </message>
+    <message>
+        <source>KeePassXC → Export, or pick a database</source>
+        <translation>KeePassXC → Exporter ou choisir la base</translation>
+    </message>
+    <message>
+        <source>LibreWolf</source>
+        <translation>LibreWolf</translation>
+    </message>
+    <message>
+        <source>LibreWolf on this computer</source>
+        <translation>LibreWolf sur cet ordinateur</translation>
+    </message>
+    <message>
+        <source>LibreWolf → Passwords → Export</source>
+        <translation>LibreWolf → Mots de passe → Exporter</translation>
+    </message>
+    <message>
+        <source>On iPhone: Settings → Apps → Safari → Export</source>
+        <translation>iPhone : Réglages → Apps → Safari → Exporter</translation>
+    </message>
+    <message>
+        <source>On this computer</source>
+        <translation>Sur cet ordinateur</translation>
+    </message>
+    <message>
+        <source>Opera</source>
+        <translation>Opera</translation>
+    </message>
+    <message>
+        <source>Opera on this computer</source>
+        <translation>Opera sur cet ordinateur</translation>
+    </message>
+    <message>
+        <source>Opera → Settings → Passwords → Export</source>
+        <translation>Opera → Réglages → Mots de passe → Exporter</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Autres</translation>
+    </message>
+    <message>
+        <source>Pick a %1 export</source>
+        <translation>Choisissez un export %1</translation>
+    </message>
+    <message>
+        <source>Reads saved logins from Firefox on this computer</source>
+        <translation>Lit les identifiants enregistrés dans Firefox sur cet ordinateur</translation>
+    </message>
+    <message>
+        <source>Reads saved logins from LibreWolf on this computer</source>
+        <translation>Lit les identifiants enregistrés dans LibreWolf sur cet ordinateur</translation>
+    </message>
+    <message>
+        <source>Samsung Internet</source>
+        <translation>Samsung Internet</translation>
+    </message>
+    <message>
+        <source>Samsung Internet → Settings → Privacy → Passwords → Export</source>
+        <translation>Samsung Internet → Réglages → Confidentialité → Mots de passe → Exporter</translation>
+    </message>
+    <message>
+        <source>Settings → Export</source>
+        <translation>Réglages → Exporter</translation>
+    </message>
+    <message>
+        <source>Vanadium</source>
+        <translation>Vanadium</translation>
+    </message>
+    <message>
+        <source>Vanadium → Settings → Password Manager → Export</source>
+        <translation>Vanadium → Réglages → Gestionnaire de mots de passe → Exporter</translation>
+    </message>
+    <message>
+        <source>Vivaldi</source>
+        <translation>Vivaldi</translation>
+    </message>
+    <message>
+        <source>Vivaldi on this computer</source>
+        <translation>Vivaldi sur cet ordinateur</translation>
+    </message>
+    <message>
+        <source>Vivaldi → Settings → Privacy → Passwords → Export</source>
+        <translation>Vivaldi → Réglages → Confidentialité → Mots de passe → Exporter</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>

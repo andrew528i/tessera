@@ -411,4 +411,26 @@
     <string name="import_wrong_source_chrome">Wähle einen Chrome-Export (.csv)</string>
     <string name="import_wrong_source_firefox">Wähle einen Firefox-Export (.csv)</string>
     <string name="import_wrong_source_apple">Wähle einen Apple-Passwörter-Export (.csv)</string>
+    <string name="import_source_installed">Auf diesem Telefon installiert</string>
+    <string name="import_source_other">Andere</string>
+    <string name="import_source_chromium">Chromium</string>
+    <string name="import_source_librewolf">LibreWolf</string>
+    <string name="import_source_brave">Brave</string>
+    <string name="import_source_vivaldi">Vivaldi</string>
+    <string name="import_source_edge">Edge</string>
+    <string name="import_source_opera">Opera</string>
+    <string name="import_source_samsung_internet">Samsung Internet</string>
+    <string name="import_source_duckduckgo">DuckDuckGo</string>
+    <string name="import_source_vanadium">Vanadium</string>
+    <string name="import_source_chromium_subtitle">Chromium → Passwort-Manager → Exportieren</string>
+    <string name="import_source_librewolf_subtitle">LibreWolf → Passwörter → Exportieren</string>
+    <string name="import_source_brave_subtitle">Brave → Einstellungen → Passwörter → Exportieren</string>
+    <string name="import_source_vivaldi_subtitle">Vivaldi → Einstellungen → Datenschutz → Passwörter → Exportieren</string>
+    <string name="import_source_edge_subtitle">Edge → Einstellungen → Passwörter → Exportieren</string>
+    <string name="import_source_opera_subtitle">Opera → Einstellungen → Passwörter → Exportieren</string>
+    <string name="import_source_samsung_internet_subtitle">Samsung Internet → Einstellungen → Datenschutz → Passwörter → Exportieren</string>
+    <string name="import_source_duckduckgo_subtitle">DuckDuckGo → Einstellungen → Passwörter → Exportieren</string>
+    <string name="import_source_vanadium_subtitle">Vanadium → Einstellungen → Passwort-Manager → Exportieren</string>
+    <string name="import_pick_browser">Wähle die exportierte Passwortdatei</string>
+    <string name="import_wrong_source_browser">Wähle einen Passwort-Export (.csv)</string>
 </resources>

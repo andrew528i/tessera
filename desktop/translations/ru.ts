@@ -1309,6 +1309,154 @@
         <source>Import file</source>
         <translation>Импорт файла</translation>
     </message>
+    <message>
+        <source>%1 keeps your passwords locked on this computer. Export them to a file in %1, then choose it here.</source>
+        <translation>%1 хранит пароли в защищённом виде на этом компьютере. Экспортируйте их в файл в %1 и выберите его здесь.</translation>
+    </message>
+    <message>
+        <source>1Password → File → Export</source>
+        <translation>1Password → Файл → Экспорт</translation>
+    </message>
+    <message>
+        <source>Bitwarden → Settings → Export vault</source>
+        <translation>Bitwarden → Настройки → Экспорт хранилища</translation>
+    </message>
+    <message>
+        <source>Brave</source>
+        <translation>Brave</translation>
+    </message>
+    <message>
+        <source>Brave on this computer</source>
+        <translation>Brave на этом компьютере</translation>
+    </message>
+    <message>
+        <source>Brave → Settings → Passwords → Export</source>
+        <translation>Brave → Настройки → Пароли → Экспорт</translation>
+    </message>
+    <message>
+        <source>Chrome → Password Manager → Export</source>
+        <translation>Chrome → Менеджер паролей → Экспорт</translation>
+    </message>
+    <message>
+        <source>Chromium</source>
+        <translation>Chromium</translation>
+    </message>
+    <message>
+        <source>Chromium on this computer</source>
+        <translation>Chromium на этом компьютере</translation>
+    </message>
+    <message>
+        <source>Chromium → Password Manager → Export</source>
+        <translation>Chromium → Менеджер паролей → Экспорт</translation>
+    </message>
+    <message>
+        <source>DuckDuckGo</source>
+        <translation>DuckDuckGo</translation>
+    </message>
+    <message>
+        <source>DuckDuckGo → Settings → Passwords → Export</source>
+        <translation>DuckDuckGo → Настройки → Пароли → Экспорт</translation>
+    </message>
+    <message>
+        <source>Edge</source>
+        <translation>Edge</translation>
+    </message>
+    <message>
+        <source>Edge on this computer</source>
+        <translation>Edge на этом компьютере</translation>
+    </message>
+    <message>
+        <source>Edge → Settings → Passwords → Export</source>
+        <translation>Edge → Настройки → Пароли → Экспорт</translation>
+    </message>
+    <message>
+        <source>Firefox → Logins → Export</source>
+        <translation>Firefox → Логины → Экспорт</translation>
+    </message>
+    <message>
+        <source>KeePassXC → Export, or pick a database</source>
+        <translation>KeePassXC → Экспорт или выбор базы</translation>
+    </message>
+    <message>
+        <source>LibreWolf</source>
+        <translation>LibreWolf</translation>
+    </message>
+    <message>
+        <source>LibreWolf on this computer</source>
+        <translation>LibreWolf на этом компьютере</translation>
+    </message>
+    <message>
+        <source>LibreWolf → Passwords → Export</source>
+        <translation>LibreWolf → Пароли → Экспорт</translation>
+    </message>
+    <message>
+        <source>On iPhone: Settings → Apps → Safari → Export</source>
+        <translation>iPhone: Настройки → Приложения → Safari → Экспорт</translation>
+    </message>
+    <message>
+        <source>On this computer</source>
+        <translation>На этом компьютере</translation>
+    </message>
+    <message>
+        <source>Opera</source>
+        <translation>Opera</translation>
+    </message>
+    <message>
+        <source>Opera on this computer</source>
+        <translation>Opera на этом компьютере</translation>
+    </message>
+    <message>
+        <source>Opera → Settings → Passwords → Export</source>
+        <translation>Opera → Настройки → Пароли → Экспорт</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Другие</translation>
+    </message>
+    <message>
+        <source>Pick a %1 export</source>
+        <translation>Выберите экспорт %1</translation>
+    </message>
+    <message>
+        <source>Reads saved logins from Firefox on this computer</source>
+        <translation>Читает сохранённые логины из Firefox на этом компьютере</translation>
+    </message>
+    <message>
+        <source>Reads saved logins from LibreWolf on this computer</source>
+        <translation>Читает сохранённые логины из LibreWolf на этом компьютере</translation>
+    </message>
+    <message>
+        <source>Samsung Internet</source>
+        <translation>Samsung Internet</translation>
+    </message>
+    <message>
+        <source>Samsung Internet → Settings → Privacy → Passwords → Export</source>
+        <translation>Samsung Internet → Настройки → Приватность → Пароли → Экспорт</translation>
+    </message>
+    <message>
+        <source>Settings → Export</source>
+        <translation>Настройки → Экспорт</translation>
+    </message>
+    <message>
+        <source>Vanadium</source>
+        <translation>Vanadium</translation>
+    </message>
+    <message>
+        <source>Vanadium → Settings → Password Manager → Export</source>
+        <translation>Vanadium → Настройки → Менеджер паролей → Экспорт</translation>
+    </message>
+    <message>
+        <source>Vivaldi</source>
+        <translation>Vivaldi</translation>
+    </message>
+    <message>
+        <source>Vivaldi on this computer</source>
+        <translation>Vivaldi на этом компьютере</translation>
+    </message>
+    <message>
+        <source>Vivaldi → Settings → Privacy → Passwords → Export</source>
+        <translation>Vivaldi → Настройки → Приватность → Пароли → Экспорт</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>

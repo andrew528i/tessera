@@ -69,6 +69,349 @@ pub enum SourceOrigin {
     FoundOnDevice,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Platform {
+    Desktop,
+    Android,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Browser {
+    Chrome,
+    Chromium,
+    Firefox,
+    LibreWolf,
+    Brave,
+    Vivaldi,
+    Edge,
+    Opera,
+    SamsungInternet,
+    DuckDuckGo,
+    Vanadium,
+}
+
+impl Browser {
+    pub const DESKTOP_ORDER: &'static [Self] = &[
+        Self::Firefox,
+        Self::LibreWolf,
+        Self::Chrome,
+        Self::Chromium,
+        Self::Brave,
+        Self::Vivaldi,
+        Self::Edge,
+        Self::Opera,
+    ];
+
+    pub const ANDROID_ORDER: &'static [Self] = &[
+        Self::Chrome,
+        Self::Firefox,
+        Self::Brave,
+        Self::SamsungInternet,
+        Self::Edge,
+        Self::Opera,
+        Self::Vivaldi,
+        Self::DuckDuckGo,
+        Self::Vanadium,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Chrome => "chrome",
+            Self::Chromium => "chromium",
+            Self::Firefox => "firefox",
+            Self::LibreWolf => "librewolf",
+            Self::Brave => "brave",
+            Self::Vivaldi => "vivaldi",
+            Self::Edge => "edge",
+            Self::Opera => "opera",
+            Self::SamsungInternet => "samsung-internet",
+            Self::DuckDuckGo => "duckduckgo",
+            Self::Vanadium => "vanadium",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        [
+            Self::Chrome,
+            Self::Chromium,
+            Self::Firefox,
+            Self::LibreWolf,
+            Self::Brave,
+            Self::Vivaldi,
+            Self::Edge,
+            Self::Opera,
+            Self::SamsungInternet,
+            Self::DuckDuckGo,
+            Self::Vanadium,
+        ]
+        .into_iter()
+        .find(|browser| browser.key() == key)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Chrome => "Chrome",
+            Self::Chromium => "Chromium",
+            Self::Firefox => "Firefox",
+            Self::LibreWolf => "LibreWolf",
+            Self::Brave => "Brave",
+            Self::Vivaldi => "Vivaldi",
+            Self::Edge => "Edge",
+            Self::Opera => "Opera",
+            Self::SamsungInternet => "Samsung Internet",
+            Self::DuckDuckGo => "DuckDuckGo",
+            Self::Vanadium => "Vanadium",
+        }
+    }
+
+    pub fn title_key(self) -> &'static str {
+        match self {
+            Self::Chrome => "import_source_chrome",
+            Self::Chromium => "import_source_chromium",
+            Self::Firefox => "import_source_firefox",
+            Self::LibreWolf => "import_source_librewolf",
+            Self::Brave => "import_source_brave",
+            Self::Vivaldi => "import_source_vivaldi",
+            Self::Edge => "import_source_edge",
+            Self::Opera => "import_source_opera",
+            Self::SamsungInternet => "import_source_samsung_internet",
+            Self::DuckDuckGo => "import_source_duckduckgo",
+            Self::Vanadium => "import_source_vanadium",
+        }
+    }
+
+    pub fn help_key(self) -> &'static str {
+        match self {
+            Self::Chrome => "import_source_chrome_subtitle",
+            Self::Chromium => "import_source_chromium_subtitle",
+            Self::Firefox => "import_source_firefox_subtitle",
+            Self::LibreWolf => "import_source_librewolf_subtitle",
+            Self::Brave => "import_source_brave_subtitle",
+            Self::Vivaldi => "import_source_vivaldi_subtitle",
+            Self::Edge => "import_source_edge_subtitle",
+            Self::Opera => "import_source_opera_subtitle",
+            Self::SamsungInternet => "import_source_samsung_internet_subtitle",
+            Self::DuckDuckGo => "import_source_duckduckgo_subtitle",
+            Self::Vanadium => "import_source_vanadium_subtitle",
+        }
+    }
+
+    pub fn device_key(self) -> &'static str {
+        match self {
+            Self::Chrome => "chrome-device",
+            Self::Chromium => "chromium-device",
+            Self::Firefox => "firefox-device",
+            Self::LibreWolf => "librewolf-device",
+            Self::Brave => "brave-device",
+            Self::Vivaldi => "vivaldi-device",
+            Self::Edge => "edge-device",
+            Self::Opera => "opera-device",
+            other => other.key(),
+        }
+    }
+
+    pub fn device_title_key(self) -> &'static str {
+        match self {
+            Self::Chrome => "import_source_chrome_device",
+            Self::Chromium => "import_source_chromium_device",
+            Self::Firefox => "import_source_firefox_device",
+            Self::LibreWolf => "import_source_librewolf_device",
+            Self::Brave => "import_source_brave_device",
+            Self::Vivaldi => "import_source_vivaldi_device",
+            Self::Edge => "import_source_edge_device",
+            Self::Opera => "import_source_opera_device",
+            other => other.title_key(),
+        }
+    }
+
+    pub fn device_help_key(self) -> &'static str {
+        match self {
+            Self::Firefox => "import_source_firefox_device_subtitle",
+            Self::LibreWolf => "import_source_librewolf_device_subtitle",
+            other => other.help_key(),
+        }
+    }
+
+    pub fn format(self) -> Format {
+        match self {
+            Self::Firefox | Self::LibreWolf => Format::FirefoxCsv,
+            _ => Format::ChromeCsv,
+        }
+    }
+
+    pub fn formats(self) -> &'static [Format] {
+        match self.format() {
+            Format::FirefoxCsv => &[Format::FirefoxCsv],
+            _ => &[Format::ChromeCsv],
+        }
+    }
+
+    pub fn direct_profile(self) -> bool {
+        matches!(self, Self::Firefox | Self::LibreWolf)
+    }
+
+    pub fn android_packages(self) -> &'static [&'static str] {
+        match self {
+            Self::Chrome => &[
+                "com.android.chrome",
+                "com.chrome.beta",
+                "com.chrome.dev",
+                "com.chrome.canary",
+                "org.chromium.chrome",
+                "com.google.android.apps.chrome",
+            ],
+            Self::Chromium => &[],
+            Self::Firefox => &["org.mozilla.firefox", "org.mozilla.firefox_beta", "org.mozilla.fenix"],
+            Self::LibreWolf => &[],
+            Self::Brave => &["com.brave.browser", "com.brave.browser_beta", "com.brave.browser_nightly"],
+            Self::Vivaldi => &["com.vivaldi.browser", "com.vivaldi.browser.snapshot", "com.vivaldi.browser.sopranos"],
+            Self::Edge => &["com.microsoft.emmx", "com.microsoft.emmx.beta", "com.microsoft.emmx.canary", "com.microsoft.emmx.dev"],
+            Self::Opera => &["com.opera.browser", "com.opera.browser.beta"],
+            Self::SamsungInternet => &["com.sec.android.app.sbrowser", "com.sec.android.app.sbrowser.beta"],
+            Self::DuckDuckGo => &["com.duckduckgo.mobile.android", "com.duckduckgo.mobile.android.debug"],
+            Self::Vanadium => &["app.vanadium.browser"],
+        }
+    }
+
+    fn desktop_binaries(self) -> &'static [&'static str] {
+        match self {
+            Self::Firefox => &["firefox"],
+            Self::LibreWolf => &["librewolf"],
+            Self::Chrome => &["google-chrome", "google-chrome-stable"],
+            Self::Chromium => &["chromium", "chromium-browser"],
+            Self::Brave => &["brave-browser", "brave"],
+            Self::Vivaldi => &["vivaldi", "vivaldi-stable"],
+            Self::Edge => &["microsoft-edge", "microsoft-edge-stable"],
+            Self::Opera => &["opera"],
+            _ => &[],
+        }
+    }
+
+    fn desktop_profile_bases(self) -> &'static [&'static str] {
+        match self {
+            Self::Firefox => &[
+                ".mozilla/firefox",
+                "snap/firefox/common/.mozilla/firefox",
+                ".var/app/org.mozilla.firefox/.mozilla/firefox",
+            ],
+            Self::LibreWolf => &[
+                ".librewolf",
+                "snap/librewolf/common/.librewolf",
+                ".var/app/io.gitlab.librewolf-community/.librewolf",
+            ],
+            Self::Chrome => &[".config/google-chrome", ".var/app/com.google.Chrome/config/google-chrome"],
+            Self::Chromium => &[
+                ".config/chromium",
+                ".config/chromium-browser",
+                ".var/app/org.chromium.Chromium/config/chromium",
+                "snap/chromium/common/chromium",
+                "snap/chromium/common/config/chromium",
+            ],
+            Self::Brave => &[
+                ".config/BraveSoftware/Brave-Browser",
+                ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser",
+                "snap/brave/current/.config/BraveSoftware/Brave-Browser",
+                "snap/brave/common/.config/BraveSoftware/Brave-Browser",
+            ],
+            Self::Vivaldi => &[".config/vivaldi", ".var/app/com.vivaldi.Vivaldi/config/vivaldi"],
+            Self::Edge => &[".config/microsoft-edge", ".var/app/com.microsoft.Edge/config/microsoft-edge"],
+            Self::Opera => &[".config/opera", ".var/app/com.opera.Opera/config/opera"],
+            _ => &[],
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DetectedBrowser {
+    pub browser: Browser,
+    pub profile: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SourceEntry {
+    pub id: &'static str,
+    pub title_key: &'static str,
+    pub help_key: &'static str,
+    pub formats: &'static [Format],
+    pub origin: SourceOrigin,
+    pub installed: bool,
+    pub path: String,
+}
+
+/// Builds the source list every client renders. Installed browsers come first
+/// in the platform's order, then the shared file sources stay available lower down.
+pub fn available_sources(platform: Platform, detected: &[DetectedBrowser]) -> Vec<SourceEntry> {
+    let mut entries = Vec::new();
+    let order = match platform {
+        Platform::Desktop => Browser::DESKTOP_ORDER,
+        Platform::Android => Browser::ANDROID_ORDER,
+    };
+    for browser in order {
+        let Some(found) = detected.iter().find(|found| found.browser == *browser) else {
+            continue;
+        };
+        let profile = found.profile.clone().unwrap_or_default();
+        if platform == Platform::Desktop {
+            if browser.direct_profile() && !profile.is_empty() && usable_firefox(Path::new(&profile)) {
+                entries.push(SourceEntry {
+                    id: browser.device_key(),
+                    title_key: browser.device_title_key(),
+                    help_key: browser.device_help_key(),
+                    formats: browser.formats(),
+                    origin: SourceOrigin::FoundOnDevice,
+                    installed: true,
+                    path: profile,
+                });
+            } else if browser.direct_profile() {
+                entries.push(SourceEntry {
+                    id: browser.key(),
+                    title_key: browser.title_key(),
+                    help_key: browser.help_key(),
+                    formats: browser.formats(),
+                    origin: SourceOrigin::File,
+                    installed: true,
+                    path: profile,
+                });
+            } else {
+                entries.push(SourceEntry {
+                    id: browser.device_key(),
+                    title_key: browser.device_title_key(),
+                    help_key: browser.help_key(),
+                    formats: browser.formats(),
+                    origin: SourceOrigin::File,
+                    installed: true,
+                    path: profile,
+                });
+            }
+        } else {
+            entries.push(SourceEntry {
+                id: browser.key(),
+                title_key: browser.title_key(),
+                help_key: browser.help_key(),
+                formats: browser.formats(),
+                origin: SourceOrigin::File,
+                installed: true,
+                path: String::new(),
+            });
+        }
+    }
+    for info in SOURCES.iter().filter(|info| matches!(info.origin, SourceOrigin::File)) {
+        if entries.iter().any(|entry| entry.id == info.source.key()) {
+            continue;
+        }
+        entries.push(SourceEntry {
+            id: info.source.key(),
+            title_key: info.title_key,
+            help_key: info.help_key,
+            formats: info.formats,
+            origin: info.origin,
+            installed: false,
+            path: String::new(),
+        });
+    }
+    entries
+}
+
 pub struct SourceInfo {
     pub source: Source,
     pub title_key: &'static str,
@@ -365,104 +708,134 @@ pub fn read_firefox_profile(directory: &Path, password: Option<&[u8]>) -> Result
     firefox::profile(directory, password)
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LocalProfile {
-    pub source: Source,
-    pub path: String,
-}
-
-pub fn local_profiles() -> Vec<LocalProfile> {
+pub fn local_browsers() -> Vec<DetectedBrowser> {
     let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
         return Vec::new();
     };
-    local_profiles_in(&home)
+    desktop_browsers_in(&home)
 }
 
-pub fn local_profiles_in(home: &Path) -> Vec<LocalProfile> {
-    let mut profiles = Vec::new();
-    if let Some(path) = firefox_profile(home) {
-        profiles.push(LocalProfile { source: Source::FirefoxDevice, path: path.to_string_lossy().into_owned() });
+pub fn desktop_browsers_in(home: &Path) -> Vec<DetectedBrowser> {
+    let mut found = Vec::new();
+    for browser in Browser::DESKTOP_ORDER {
+        let profile = desktop_profile(home, *browser);
+        let installed = browser
+            .desktop_binaries()
+            .iter()
+            .any(|name| nix_profile_binaries(home).iter().any(|root| root.join(name).is_file()));
+        if profile.is_some() || installed {
+            found.push(DetectedBrowser { browser: *browser, profile: profile.map(|path| path.to_string_lossy().into_owned()) });
+        }
     }
-    if let Some(path) = chrome_profile(home) {
-        profiles.push(LocalProfile { source: Source::ChromeDevice, path: path.to_string_lossy().into_owned() });
-    }
-    profiles
+    found
 }
 
-fn firefox_profile(home: &Path) -> Option<PathBuf> {
-    for base in [
-        home.join(".mozilla/firefox"),
-        home.join("snap/firefox/common/.mozilla/firefox"),
-    ] {
-        if !base.is_dir() {
-            continue;
-        }
-        let mut profiles: Vec<(PathBuf, bool)> = Vec::new();
-        if let Ok(ini) = std::fs::read_to_string(base.join("profiles.ini")) {
-            for block in ini.split('[').skip(1) {
-                let Some((name, body)) = block.split_once(']') else {
-                    continue;
-                };
-                if !name.trim().starts_with("Profile") {
-                    continue;
-                }
-                let mut values: HashMap<&str, &str> = HashMap::new();
-                for line in body.lines() {
-                    if let Some((key, value)) = line.split_once('=') {
-                        values.insert(key.trim(), value.trim());
-                    }
-                }
-                let Some(path) = values.get("Path").filter(|path| !path.is_empty()) else {
-                    continue;
-                };
-                let relative = values.get("IsRelative").is_none_or(|value| *value != "0");
-                let path = if relative { base.join(path) } else { PathBuf::from(path) };
-                let default = values.get("Default").is_some_and(|value| *value == "1");
-                profiles.push((path, default));
-            }
-        }
-        if let Some((path, _)) = profiles.iter().find(|(path, default)| *default && usable_firefox(path)) {
-            return Some(path.clone());
-        }
-        if let Some((path, _)) = profiles.iter().find(|(path, _)| usable_firefox(path)) {
-            return Some(path.clone());
-        }
-        let mut directories: Vec<PathBuf> = std::fs::read_dir(&base)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|entry| entry.path())
-            .filter(|path| usable_firefox(path))
-            .collect();
-        directories.sort();
-        if let Some(path) = directories.iter().find(|path| path.file_name().is_some_and(|name| name.to_string_lossy().ends_with("default-release"))) {
-            return Some(path.clone());
-        }
-        if let Some(path) = directories.into_iter().next() {
-            return Some(path);
+fn nix_profile_binaries(home: &Path) -> Vec<PathBuf> {
+    [
+        home.join(".nix-profile/bin"),
+        home.join(".local/state/nix/profiles/profile/bin"),
+        home.join(".local/state/nix/profiles/home-manager/home-path/bin"),
+        home.join(".local/bin"),
+    ]
+    .into_iter()
+    .collect()
+}
+
+fn desktop_profile(home: &Path, browser: Browser) -> Option<PathBuf> {
+    for base in browser.desktop_profile_bases() {
+        let base = home.join(base);
+        let found = if browser.direct_profile() { firefox_profile_at(&base) } else { chrome_profile_at(&base) };
+        if found.is_some() {
+            return found;
         }
     }
     None
+}
+
+fn firefox_profile_at(base: &Path) -> Option<PathBuf> {
+    if !base.is_dir() {
+        return None;
+    }
+    let mut profiles: Vec<(PathBuf, bool)> = Vec::new();
+    if let Ok(ini) = std::fs::read_to_string(base.join("profiles.ini")) {
+        for block in ini.split('[').skip(1) {
+            let Some((name, body)) = block.split_once(']') else {
+                continue;
+            };
+            if !name.trim().starts_with("Profile") {
+                continue;
+            }
+            let mut values: HashMap<&str, &str> = HashMap::new();
+            for line in body.lines() {
+                if let Some((key, value)) = line.split_once('=') {
+                    values.insert(key.trim(), value.trim());
+                }
+            }
+            let Some(path) = values.get("Path").filter(|path| !path.is_empty()) else {
+                continue;
+            };
+            let relative = values.get("IsRelative").is_none_or(|value| *value != "0");
+            let path = if relative { base.join(path) } else { PathBuf::from(path) };
+            let default = values.get("Default").is_some_and(|value| *value == "1");
+            profiles.push((path, default));
+        }
+    }
+    if let Some((path, _)) = profiles.iter().find(|(path, default)| *default && usable_firefox(path)) {
+        return Some(path.clone());
+    }
+    if let Some((path, _)) = profiles.iter().find(|(path, _)| usable_firefox(path)) {
+        return Some(path.clone());
+    }
+    if let Some((path, _)) = profiles.iter().find(|(path, default)| *default && path.is_dir()) {
+        return Some(path.clone());
+    }
+    let mut directories: Vec<PathBuf> = std::fs::read_dir(base)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .collect();
+    directories.sort();
+    if let Some(path) = directories.iter().find(|path| usable_firefox(path)) {
+        return Some(path.clone());
+    }
+    if let Some(path) = directories.iter().find(|path| path.file_name().is_some_and(|name| name.to_string_lossy().ends_with("default-release"))) {
+        return Some(path.clone());
+    }
+    if let Some(path) = profiles.into_iter().find(|(path, _)| path.is_dir()).map(|(path, _)| path) {
+        return Some(path);
+    }
+    directories.into_iter().next()
 }
 
 fn usable_firefox(path: &Path) -> bool {
     path.join("logins.json").is_file() && path.join("key4.db").is_file()
 }
 
-fn chrome_profile(home: &Path) -> Option<PathBuf> {
-    for profile in [
-        ".config/google-chrome/Default",
-        ".config/chromium/Default",
-        ".config/chromium-browser/Default",
-        ".var/app/com.google.Chrome/config/google-chrome/Default",
-        ".var/app/org.chromium.Chromium/config/chromium/Default",
-    ] {
-        let directory = home.join(profile);
-        if directory.join("Login Data").is_file() {
-            return Some(directory);
-        }
+fn chrome_profile_at(base: &Path) -> Option<PathBuf> {
+    if !base.is_dir() {
+        return None;
     }
-    None
+    let default = base.join("Default");
+    if default.join("Login Data").is_file() {
+        return Some(default);
+    }
+    let mut directories: Vec<PathBuf> = std::fs::read_dir(base)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir() && path.join("Login Data").is_file())
+        .collect();
+    directories.sort();
+    if let Some(path) = directories.into_iter().next() {
+        return Some(path);
+    }
+    if default.is_dir() {
+        return Some(default);
+    }
+    Some(base.to_path_buf())
 }
 
 pub(crate) fn head_text(bytes: &[u8]) -> Option<&str> {

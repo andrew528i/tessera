@@ -174,7 +174,7 @@ class Vault(
 
     fun importSource(format: ImportFormat): String = core.importSource(format)
 
-    fun importSources(): List<ImportSourceInfo> = core.importSources()
+    fun importSources(detectedBrowsers: List<String>): List<ImportSourceInfo> = core.importSources(detectedBrowsers)
 
     fun needsPassword(format: ImportFormat): Boolean = core.needsPassword(format)
 

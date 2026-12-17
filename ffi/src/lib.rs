@@ -382,18 +382,20 @@ pub struct ImportSourceInfo {
     pub help_key: String,
     pub formats: Vec<ImportFormat>,
     pub origin: ImportSourceOrigin,
+    pub installed: bool,
 }
 
-fn source_info(info: &core_import::SourceInfo) -> ImportSourceInfo {
+fn source_entry(entry: &core_import::SourceEntry) -> ImportSourceInfo {
     ImportSourceInfo {
-        id: info.source.key().to_owned(),
-        title_key: info.title_key.to_owned(),
-        help_key: info.help_key.to_owned(),
-        formats: info.formats.iter().copied().map(ImportFormat::of).collect(),
-        origin: match info.origin {
+        id: entry.id.to_owned(),
+        title_key: entry.title_key.to_owned(),
+        help_key: entry.help_key.to_owned(),
+        formats: entry.formats.iter().copied().map(ImportFormat::of).collect(),
+        origin: match entry.origin {
             core_import::SourceOrigin::File => ImportSourceOrigin::File,
             core_import::SourceOrigin::FoundOnDevice => ImportSourceOrigin::FoundOnDevice,
         },
+        installed: entry.installed,
     }
 }
 
@@ -919,8 +921,14 @@ impl Tessera {
         format.source().to_owned()
     }
 
-    pub fn import_sources(&self) -> Vec<ImportSourceInfo> {
-        core_import::known_sources().iter().map(source_info).collect()
+    pub fn import_sources(&self, detected_browsers: Vec<String>) -> Vec<ImportSourceInfo> {
+        let detected: Vec<core_import::DetectedBrowser> = detected_browsers
+            .iter()
+            .filter_map(|key| {
+                core_import::Browser::from_key(key).map(|browser| core_import::DetectedBrowser { browser, profile: None })
+            })
+            .collect();
+        core_import::available_sources(core_import::Platform::Android, &detected).iter().map(source_entry).collect()
     }
 
     pub fn needs_password(&self, format: ImportFormat) -> bool {
@@ -2152,19 +2160,27 @@ mod tests {
         let directory = tempfile::TempDir::new().unwrap();
         let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
         tessera.found("correct horse battery", "Pixel", kdf()).unwrap();
-        let sources = tessera.import_sources();
+        let sources = tessera.import_sources(vec![]);
         assert_eq!(
             sources.iter().map(|source| source.id.as_str()).collect::<Vec<_>>(),
-            ["tessera", "keepassxc", "1password", "bitwarden", "chrome", "firefox", "apple", "firefox-device", "chrome-device"]
+            ["tessera", "keepassxc", "1password", "bitwarden", "chrome", "firefox", "apple"]
         );
+        let installed = tessera.import_sources(vec!["brave".into(), "chrome".into()]);
+        assert_eq!(
+            installed.iter().map(|source| source.id.as_str()).collect::<Vec<_>>(),
+            ["chrome", "brave", "tessera", "keepassxc", "1password", "bitwarden", "firefox", "apple"]
+        );
+        let brave = installed.iter().find(|source| source.id == "brave").unwrap();
+        assert!(brave.installed);
+        assert_eq!(brave.title_key, "import_source_brave");
+        assert_eq!(brave.help_key, "import_source_brave_subtitle");
+        assert_eq!(brave.origin, ImportSourceOrigin::File);
         let chrome = sources.iter().find(|source| source.id == "chrome").unwrap();
         assert_eq!(chrome.origin, ImportSourceOrigin::File);
         assert!(chrome.formats.contains(&ImportFormat::ChromeCsv));
         let apple = sources.iter().find(|source| source.id == "apple").unwrap();
         assert_eq!(apple.title_key, "import_source_apple");
         assert!(apple.formats.contains(&ImportFormat::AppleCsv));
-        let firefox_device = sources.iter().find(|source| source.id == "firefox-device").unwrap();
-        assert_eq!(firefox_device.origin, ImportSourceOrigin::FoundOnDevice);
         let bitwarden = sources.iter().find(|source| source.id == "bitwarden").unwrap();
         assert_eq!(bitwarden.title_key, "import_source_bitwarden");
         assert_eq!(bitwarden.help_key, "import_source_bitwarden_subtitle");

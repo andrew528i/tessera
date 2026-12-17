@@ -11,6 +11,7 @@ ColumnLayout {
     property string filePath: ""
     property string fileName: ""
     property string keyFilePath: ""
+    property string sourceHelpKey: ""
     property string password: ""
     property string exportPath: ""
     property string groupName: "KeePassXC"
@@ -18,6 +19,8 @@ ColumnLayout {
     property var preview: ({})
     property var report: ({})
     property var sources: []
+    property var installedSources: sources.filter(function (entry) { return entry && entry.installed === true })
+    property var otherSources: sources.filter(function (entry) { return !entry || entry.installed !== true })
     property real maxHeight: 100000
     spacing: 8
 
@@ -50,6 +53,7 @@ ColumnLayout {
         filePath = ""
         fileName = ""
         keyFilePath = ""
+        sourceHelpKey = ""
         password = ""
         exportPath = ""
         groupName = "KeePassXC"
@@ -68,17 +72,90 @@ ColumnLayout {
         return parts[parts.length - 1]
     }
 
+    function browserOf(id) {
+        const base = String(id || "").replace(/-device$/, "")
+        const browsers = ["chrome", "chromium", "firefox", "librewolf", "brave", "vivaldi", "edge", "opera", "samsung-internet", "duckduckgo", "vanadium"]
+        return browsers.indexOf(base) >= 0 ? base : ""
+    }
+
+    function browserTitle(key) {
+        switch (key) {
+        case "chrome": return qsTr("Chrome")
+        case "chromium": return qsTr("Chromium")
+        case "firefox": return qsTr("Firefox")
+        case "librewolf": return qsTr("LibreWolf")
+        case "brave": return qsTr("Brave")
+        case "vivaldi": return qsTr("Vivaldi")
+        case "edge": return qsTr("Edge")
+        case "opera": return qsTr("Opera")
+        case "samsung-internet": return qsTr("Samsung Internet")
+        case "duckduckgo": return qsTr("DuckDuckGo")
+        case "vanadium": return qsTr("Vanadium")
+        default: return key
+        }
+    }
+
     function sourceTitle(id) {
         switch (id) {
         case "keepassxc": return qsTr("KeePassXC")
         case "1password": case "onepassword": return qsTr("1Password")
         case "bitwarden": return qsTr("Bitwarden")
-        case "chrome": return qsTr("Chrome")
-        case "firefox": return qsTr("Firefox")
         case "apple": return qsTr("Apple Passwords")
         case "firefox-device": return qsTr("Firefox on this computer")
+        case "librewolf-device": return qsTr("LibreWolf on this computer")
         case "chrome-device": return qsTr("Chrome on this computer")
-        default: return qsTr("Tessera backup")
+        case "chromium-device": return qsTr("Chromium on this computer")
+        case "brave-device": return qsTr("Brave on this computer")
+        case "vivaldi-device": return qsTr("Vivaldi on this computer")
+        case "edge-device": return qsTr("Edge on this computer")
+        case "opera-device": return qsTr("Opera on this computer")
+        default:
+            const base = browserOf(id)
+            return base ? browserTitle(base) : qsTr("Tessera backup")
+        }
+    }
+
+    function sourceIcon(id) {
+        const base = browserOf(id)
+        return base ? Qt.resolvedUrl("icons/browser-" + base + ".svg") : ""
+    }
+
+    function helpKeyForId(id) {
+        switch (id) {
+        case "keepassxc": return "import_source_keepassxc_subtitle"
+        case "1password": case "onepassword": return "import_source_onepassword_subtitle"
+        case "bitwarden": return "import_source_bitwarden_subtitle"
+        case "apple": return "import_source_apple_subtitle"
+        case "tessera": return "import_source_tessera_subtitle"
+        case "firefox-device": return "import_source_firefox_device_subtitle"
+        case "librewolf-device": return "import_source_librewolf_device_subtitle"
+        default:
+            const base = browserOf(id)
+            return base ? "import_source_" + base.replace("-", "_") + "_subtitle" : "import_source_tessera_subtitle"
+        }
+    }
+
+    function sourceHelpText(key) {
+        switch (key) {
+        case "import_source_tessera_subtitle": return qsTr("Settings → Export")
+        case "import_source_keepassxc_subtitle": return qsTr("KeePassXC → Export, or pick a database")
+        case "import_source_onepassword_subtitle": return qsTr("1Password → File → Export")
+        case "import_source_bitwarden_subtitle": return qsTr("Bitwarden → Settings → Export vault")
+        case "import_source_chrome_subtitle": return qsTr("Chrome → Password Manager → Export")
+        case "import_source_chromium_subtitle": return qsTr("Chromium → Password Manager → Export")
+        case "import_source_firefox_subtitle": return qsTr("Firefox → Logins → Export")
+        case "import_source_librewolf_subtitle": return qsTr("LibreWolf → Passwords → Export")
+        case "import_source_brave_subtitle": return qsTr("Brave → Settings → Passwords → Export")
+        case "import_source_vivaldi_subtitle": return qsTr("Vivaldi → Settings → Privacy → Passwords → Export")
+        case "import_source_edge_subtitle": return qsTr("Edge → Settings → Passwords → Export")
+        case "import_source_opera_subtitle": return qsTr("Opera → Settings → Passwords → Export")
+        case "import_source_samsung_internet_subtitle": return qsTr("Samsung Internet → Settings → Privacy → Passwords → Export")
+        case "import_source_duckduckgo_subtitle": return qsTr("DuckDuckGo → Settings → Passwords → Export")
+        case "import_source_vanadium_subtitle": return qsTr("Vanadium → Settings → Password Manager → Export")
+        case "import_source_apple_subtitle": return qsTr("On iPhone: Settings → Apps → Safari → Export")
+        case "import_source_firefox_device_subtitle": return qsTr("Reads saved logins from Firefox on this computer")
+        case "import_source_librewolf_device_subtitle": return qsTr("Reads saved logins from LibreWolf on this computer")
+        default: return ""
         }
     }
 
@@ -87,12 +164,13 @@ ColumnLayout {
         case "keepassxc": return "importSourceKeepass"
         case "1password": case "onepassword": return "importSourceOnepassword"
         case "bitwarden": return "importSourceBitwarden"
-        case "chrome": return "importSourceChrome"
-        case "firefox": return "importSourceFirefox"
         case "apple": return "importSourceApple"
-        case "firefox-device": return "importSourceFirefoxDevice"
-        case "chrome-device": return "importSourceChromeDevice"
-        default: return "importSourceTessera"
+        default: {
+            const camel = String(id || "tessera").split("-").map(function (word) {
+                return word.charAt(0).toUpperCase() + word.slice(1)
+            }).join("")
+            return "importSource" + camel
+        }
         }
     }
 
@@ -101,11 +179,12 @@ ColumnLayout {
         case "keepass": return qsTr("Pick a KeePassXC export or database")
         case "1password": case "onepassword": return qsTr("Pick a 1Password export")
         case "bitwarden": return qsTr("Pick a Bitwarden export")
-        case "chrome": case "chrome-device": return qsTr("Pick a Chrome export")
-        case "firefox": return qsTr("Pick a Firefox export")
-        case "firefox-device": return qsTr("Firefox on this computer")
         case "apple": return qsTr("Pick an Apple Passwords export")
-        default: return qsTr("Pick a Tessera backup file")
+        case "firefox-device": return qsTr("Firefox on this computer")
+        case "librewolf-device": return qsTr("LibreWolf on this computer")
+        default:
+            if (browserOf(kind)) return qsTr("Pick a %1 export").arg(browserTitle(browserOf(kind)))
+            return qsTr("Pick a Tessera backup file")
         }
     }
 
@@ -114,22 +193,25 @@ ColumnLayout {
         case "keepassxc": return "KeePassXC"
         case "1password": case "onepassword": return "1Password"
         case "bitwarden": return "Bitwarden"
+        case "apple": return "Apple Passwords"
         case "chrome": case "chrome-device": return "Chrome"
         case "firefox": case "firefox-device": return "Firefox"
-        case "apple": return "Apple Passwords"
-        default: return ""
+        default:
+            const base = browserOf(id)
+            return base ? browserTitle(base) : ""
         }
     }
 
     function passwordlessSource() {
-        return source === "chrome" || source === "firefox" || source === "apple" || source === "chrome-device" || source === "firefox-device"
+        return !["keepass", "keepassxc", "1password", "onepassword", "bitwarden", "tessera"].includes(source)
     }
 
-    function startImport(kind) {
+    function startImport(kind, helpKey) {
         source = kind === "keepassxc" ? "keepass" : kind
         filePath = ""
         fileName = ""
         keyFilePath = ""
+        sourceHelpKey = helpKey || helpKeyForId(source)
         password = ""
         preview = ({})
         report = ({})
@@ -139,21 +221,22 @@ ColumnLayout {
     }
 
     function pickSource(item) {
-        if (item.id === "firefox-device") {
-            source = "firefox-device"
+        if ((item.id === "firefox-device" || item.id === "librewolf-device") && item.path) {
+            source = item.id
             filePath = item.path
             fileName = ""
             keyFilePath = ""
+            sourceHelpKey = item.helpKey || helpKeyForId(item.id)
             password = ""
             preview = ({})
             report = ({})
             placement = "group"
-            groupName = groupFor("firefox-device")
+            groupName = groupFor(item.id)
             stage = "pick"
             requestPreview()
             return
         }
-        startImport(item.id)
+        startImport(item.id, item.helpKey)
     }
 
     function pickFile(path) {
@@ -311,12 +394,36 @@ ColumnLayout {
                 id: sourceButtons
                 width: sourceScroll.availableWidth
                 spacing: 8
+                Label {
+                    visible: importExport.installedSources.length > 0
+                    text: qsTr("On this computer")
+                    color: palette.placeholderText
+                    font.pixelSize: 11
+                }
                 Repeater {
-                    model: importExport.sources
+                    model: importExport.installedSources
                     OverlayButton {
                         objectName: importExport.sourceObjectName(modelData.id)
                         Layout.fillWidth: true
                         text: importExport.sourceTitle(modelData.id)
+                        icon.source: importExport.sourceIcon(modelData.id)
+                        enabled: !importExport.busy
+                        onClicked: importExport.pickSource(modelData)
+                    }
+                }
+                Label {
+                    visible: importExport.installedSources.length > 0
+                    text: qsTr("Other")
+                    color: palette.placeholderText
+                    font.pixelSize: 11
+                }
+                Repeater {
+                    model: importExport.otherSources
+                    OverlayButton {
+                        objectName: importExport.sourceObjectName(modelData.id)
+                        Layout.fillWidth: true
+                        text: importExport.sourceTitle(modelData.id)
+                        icon.source: importExport.sourceIcon(modelData.id)
                         enabled: !importExport.busy
                         onClicked: importExport.pickSource(modelData)
                     }
@@ -341,10 +448,18 @@ ColumnLayout {
             font.pixelSize: 13
         }
         Label {
-            visible: importExport.source === "chrome-device"
+            visible: importExport.sourceHelpText(importExport.sourceHelpKey).length > 0 && importExport.browserOf(importExport.source) !== ""
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("Chrome keeps your passwords locked on this computer. Export them to a file in Chrome, then choose it here.")
+            text: importExport.sourceHelpText(importExport.sourceHelpKey)
+            color: palette.placeholderText
+            font.pixelSize: 11
+        }
+        Label {
+            visible: importExport.source.endsWith("-device") && !["firefox-device", "librewolf-device"].includes(importExport.source)
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTr("%1 keeps your passwords locked on this computer. Export them to a file in %1, then choose it here.").arg(importExport.sourceTitle(importExport.source))
             color: palette.placeholderText
             font.pixelSize: 11
         }

@@ -443,4 +443,26 @@
     <string name="import_wrong_source_chrome">Выберите экспорт Chrome (.csv)</string>
     <string name="import_wrong_source_firefox">Выберите экспорт Firefox (.csv)</string>
     <string name="import_wrong_source_apple">Выберите экспорт Apple Пароли (.csv)</string>
+    <string name="import_source_installed">Установлены на этом телефоне</string>
+    <string name="import_source_other">Другие</string>
+    <string name="import_source_chromium">Chromium</string>
+    <string name="import_source_librewolf">LibreWolf</string>
+    <string name="import_source_brave">Brave</string>
+    <string name="import_source_vivaldi">Vivaldi</string>
+    <string name="import_source_edge">Edge</string>
+    <string name="import_source_opera">Opera</string>
+    <string name="import_source_samsung_internet">Samsung Internet</string>
+    <string name="import_source_duckduckgo">DuckDuckGo</string>
+    <string name="import_source_vanadium">Vanadium</string>
+    <string name="import_source_chromium_subtitle">Chromium → Менеджер паролей → Экспорт</string>
+    <string name="import_source_librewolf_subtitle">LibreWolf → Пароли → Экспорт</string>
+    <string name="import_source_brave_subtitle">Brave → Настройки → Пароли → Экспорт</string>
+    <string name="import_source_vivaldi_subtitle">Vivaldi → Настройки → Приватность → Пароли → Экспорт</string>
+    <string name="import_source_edge_subtitle">Edge → Настройки → Пароли → Экспорт</string>
+    <string name="import_source_opera_subtitle">Opera → Настройки → Пароли → Экспорт</string>
+    <string name="import_source_samsung_internet_subtitle">Samsung Internet → Настройки → Приватность → Пароли → Экспорт</string>
+    <string name="import_source_duckduckgo_subtitle">DuckDuckGo → Настройки → Пароли → Экспорт</string>
+    <string name="import_source_vanadium_subtitle">Vanadium → Настройки → Менеджер паролей → Экспорт</string>
+    <string name="import_pick_browser">Выберите экспортированный файл паролей</string>
+    <string name="import_wrong_source_browser">Выберите экспорт паролей (.csv)</string>
 </resources>

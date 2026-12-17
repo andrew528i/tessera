@@ -423,4 +423,26 @@
     <string name="import_wrong_source_chrome">Escolha uma exportação do Chrome (.csv)</string>
     <string name="import_wrong_source_firefox">Escolha uma exportação do Firefox (.csv)</string>
     <string name="import_wrong_source_apple">Escolha uma exportação do Apple Senhas (.csv)</string>
+    <string name="import_source_installed">Instalados neste telefone</string>
+    <string name="import_source_other">Outros</string>
+    <string name="import_source_chromium">Chromium</string>
+    <string name="import_source_librewolf">LibreWolf</string>
+    <string name="import_source_brave">Brave</string>
+    <string name="import_source_vivaldi">Vivaldi</string>
+    <string name="import_source_edge">Edge</string>
+    <string name="import_source_opera">Opera</string>
+    <string name="import_source_samsung_internet">Samsung Internet</string>
+    <string name="import_source_duckduckgo">DuckDuckGo</string>
+    <string name="import_source_vanadium">Vanadium</string>
+    <string name="import_source_chromium_subtitle">Chromium → Gerenciador de senhas → Exportar</string>
+    <string name="import_source_librewolf_subtitle">LibreWolf → Senhas → Exportar</string>
+    <string name="import_source_brave_subtitle">Brave → Ajustes → Senhas → Exportar</string>
+    <string name="import_source_vivaldi_subtitle">Vivaldi → Ajustes → Privacidade → Senhas → Exportar</string>
+    <string name="import_source_edge_subtitle">Edge → Ajustes → Senhas → Exportar</string>
+    <string name="import_source_opera_subtitle">Opera → Ajustes → Senhas → Exportar</string>
+    <string name="import_source_samsung_internet_subtitle">Samsung Internet → Ajustes → Privacidade → Senhas → Exportar</string>
+    <string name="import_source_duckduckgo_subtitle">DuckDuckGo → Ajustes → Senhas → Exportar</string>
+    <string name="import_source_vanadium_subtitle">Vanadium → Ajustes → Gerenciador de senhas → Exportar</string>
+    <string name="import_pick_browser">Escolha o arquivo de senhas exportado</string>
+    <string name="import_wrong_source_browser">Escolha uma exportação de senhas (.csv)</string>
 </resources>

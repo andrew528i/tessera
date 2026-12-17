@@ -423,4 +423,26 @@
     <string name="import_wrong_source_chrome">Elige una exportación de Chrome (.csv)</string>
     <string name="import_wrong_source_firefox">Elige una exportación de Firefox (.csv)</string>
     <string name="import_wrong_source_apple">Elige una exportación de Apple Contraseñas (.csv)</string>
+    <string name="import_source_installed">Instalados en este teléfono</string>
+    <string name="import_source_other">Otros</string>
+    <string name="import_source_chromium">Chromium</string>
+    <string name="import_source_librewolf">LibreWolf</string>
+    <string name="import_source_brave">Brave</string>
+    <string name="import_source_vivaldi">Vivaldi</string>
+    <string name="import_source_edge">Edge</string>
+    <string name="import_source_opera">Opera</string>
+    <string name="import_source_samsung_internet">Samsung Internet</string>
+    <string name="import_source_duckduckgo">DuckDuckGo</string>
+    <string name="import_source_vanadium">Vanadium</string>
+    <string name="import_source_chromium_subtitle">Chromium → Gestor de contraseñas → Exportar</string>
+    <string name="import_source_librewolf_subtitle">LibreWolf → Contraseñas → Exportar</string>
+    <string name="import_source_brave_subtitle">Brave → Ajustes → Contraseñas → Exportar</string>
+    <string name="import_source_vivaldi_subtitle">Vivaldi → Ajustes → Privacidad → Contraseñas → Exportar</string>
+    <string name="import_source_edge_subtitle">Edge → Ajustes → Contraseñas → Exportar</string>
+    <string name="import_source_opera_subtitle">Opera → Ajustes → Contraseñas → Exportar</string>
+    <string name="import_source_samsung_internet_subtitle">Samsung Internet → Ajustes → Privacidad → Contraseñas → Exportar</string>
+    <string name="import_source_duckduckgo_subtitle">DuckDuckGo → Ajustes → Contraseñas → Exportar</string>
+    <string name="import_source_vanadium_subtitle">Vanadium → Ajustes → Gestor de contraseñas → Exportar</string>
+    <string name="import_pick_browser">Elige el archivo de contraseñas exportado</string>
+    <string name="import_wrong_source_browser">Elige una exportación de contraseñas (.csv)</string>
 </resources>

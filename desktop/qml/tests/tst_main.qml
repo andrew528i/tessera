@@ -641,6 +641,37 @@ TestCase {
         compare(view.stage, "pick")
     }
 
+    function test_installed_browsers_are_grouped_first_with_icons_and_hints() {
+        fake.sources = [
+            { "id": "tessera", "origin": "file", "path": "", "installed": false },
+            { "id": "brave-device", "origin": "file", "path": "", "installed": true, "helpKey": "import_source_brave_subtitle" },
+            { "id": "firefox-device", "origin": "device", "path": "/home/person/.mozilla/firefox/abc.default-release", "installed": true, "helpKey": "import_source_firefox_device_subtitle" },
+            { "id": "chrome", "origin": "file", "path": "", "installed": false }
+        ]
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        verify(view.visible)
+        compare(view.installedSources.length, 2)
+        compare(view.otherSources.length, 2)
+        verify(named("importSourceBraveDevice") !== null)
+        verify(named("importSourceFirefoxDevice") !== null)
+        verify(view.sourceIcon("brave-device").toString().endsWith("browser-brave.svg"))
+        press("importSourceBraveDevice")
+        compare(view.source, "brave-device")
+        compare(view.stage, "pick")
+        compare(view.sourceHelpKey, "import_source_brave_subtitle")
+        compare(view.sourceHelpText(view.sourceHelpKey), "Brave → Settings → Passwords → Export")
+        compare(view.sourceHelpText("import_source_firefox_device_subtitle"), "Reads saved logins from Firefox on this computer")
+        view.reset()
+        press("importSourceChrome")
+        compare(view.source, "chrome")
+        compare(view.stage, "pick")
+        compare(view.sourceIcon("chrome").toString().endsWith("browser-chrome.svg"), true)
+    }
+
     function test_journal_lists_locked_saves_imports_and_exports() {
         main.selectSection("activity")
         settle()

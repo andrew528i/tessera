@@ -1846,34 +1846,126 @@ fn firefox_profile_decrypts_aes_and_3des_logins_and_reports_a_primary_password()
     assert_eq!(value(titled(&opened, "github.com"), field::PASSWORD).as_deref(), Some("correct-horse-battery"));
 }
 
-#[test]
-fn local_profiles_find_the_default_firefox_profile_and_a_chrome_profile() {
-    let home = TempDir::new().unwrap();
-    let base = home.path().join(".mozilla/firefox");
-    let first = base.join("aaa.default-release");
-    let second = base.join("zzz.default");
-    std::fs::create_dir_all(&first).unwrap();
-    std::fs::create_dir_all(&second).unwrap();
+fn firefox_profile_fixture(directory: &std::path::Path) {
+    std::fs::create_dir_all(directory).unwrap();
     let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/firefox-profile");
-    for profile in [&first, &second] {
-        std::fs::copy(fixture.join("key4.db"), profile.join("key4.db")).unwrap();
-        std::fs::copy(fixture.join("logins.json"), profile.join("logins.json")).unwrap();
+    for name in ["key4.db", "logins.json"] {
+        std::fs::copy(fixture.join(name), directory.join(name)).unwrap();
     }
+}
+
+fn chrome_profile_fixture(directory: &std::path::Path) {
+    std::fs::create_dir_all(directory).unwrap();
+    std::fs::write(directory.join("Login Data"), b"").unwrap();
+}
+
+#[test]
+fn desktop_detection_finds_profiles_in_standard_flatpak_snap_and_nix_locations() {
+    let home = TempDir::new().unwrap();
+    let root = home.path();
+    let firefox = root.join(".mozilla/firefox");
+    let first = firefox.join("aaa.default-release");
+    let second = firefox.join("zzz.default");
+    firefox_profile_fixture(&first);
+    firefox_profile_fixture(&second);
     std::fs::write(
-        base.join("profiles.ini"),
+        firefox.join("profiles.ini"),
         format!("[Profile0]\nName=Other\nIsRelative=1\nPath={}\n\n[Profile1]\nName=Default\nIsRelative=1\nPath={}\nDefault=1\n", second.file_name().unwrap().to_string_lossy(), first.file_name().unwrap().to_string_lossy()),
     )
     .unwrap();
-    let chrome = home.path().join(".config/google-chrome/Default");
-    std::fs::create_dir_all(&chrome).unwrap();
-    std::fs::write(chrome.join("Login Data"), b"").unwrap();
-    let profiles = import::local_profiles_in(home.path());
-    assert_eq!(profiles.len(), 2);
-    assert_eq!(profiles[0].source, import::Source::FirefoxDevice);
-    assert_eq!(std::path::Path::new(&profiles[0].path), first.as_path());
-    assert_eq!(profiles[1].source, import::Source::ChromeDevice);
-    assert_eq!(std::path::Path::new(&profiles[1].path), chrome.as_path());
-    assert!(import::local_profiles_in(&TempDir::new().unwrap().path().join("empty")).is_empty());
+    let librewolf = root.join(".var/app/io.gitlab.librewolf-community/.librewolf/abc.default-release");
+    firefox_profile_fixture(&librewolf);
+    let chromium = root.join("snap/chromium/common/chromium/Default");
+    chrome_profile_fixture(&chromium);
+    let brave = root.join(".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser/Default");
+    chrome_profile_fixture(&brave);
+    let edge = root.join(".config/microsoft-edge/Default");
+    chrome_profile_fixture(&edge);
+    let vivaldi = root.join(".config/vivaldi/Default");
+    chrome_profile_fixture(&vivaldi);
+    let opera = root.join(".var/app/com.opera.Opera/config/opera/Default");
+    chrome_profile_fixture(&opera);
+    std::fs::create_dir_all(root.join(".nix-profile/bin")).unwrap();
+    std::fs::write(root.join(".nix-profile/bin/google-chrome"), b"").unwrap();
+
+    let found = import::desktop_browsers_in(root);
+    let order: Vec<import::Browser> = found.iter().map(|entry| entry.browser).collect();
+    assert_eq!(
+        order,
+        [
+            import::Browser::Firefox,
+            import::Browser::LibreWolf,
+            import::Browser::Chrome,
+            import::Browser::Chromium,
+            import::Browser::Brave,
+            import::Browser::Vivaldi,
+            import::Browser::Edge,
+            import::Browser::Opera,
+        ]
+    );
+    assert_eq!(found[0].profile.as_deref().map(std::path::Path::new), Some(first.as_path()));
+    assert_eq!(found[1].profile.as_deref().map(std::path::Path::new), Some(librewolf.as_path()));
+    assert_eq!(found[2].profile, None);
+    assert_eq!(found[3].profile.as_deref().map(std::path::Path::new), Some(chromium.as_path()));
+    assert_eq!(found[4].profile.as_deref().map(std::path::Path::new), Some(brave.as_path()));
+    assert_eq!(found[5].profile.as_deref().map(std::path::Path::new), Some(vivaldi.as_path()));
+    assert_eq!(found[6].profile.as_deref().map(std::path::Path::new), Some(edge.as_path()));
+    assert_eq!(found[7].profile.as_deref().map(std::path::Path::new), Some(opera.as_path()));
+
+    let entries = import::available_sources(import::Platform::Desktop, &found);
+    let ids: Vec<&str> = entries.iter().map(|entry| entry.id).collect();
+    assert_eq!(
+        &ids[..8],
+        ["firefox-device", "librewolf-device", "chrome-device", "chromium-device", "brave-device", "vivaldi-device", "edge-device", "opera-device"]
+    );
+    assert_eq!(entries[0].origin, import::SourceOrigin::FoundOnDevice);
+    assert_eq!(entries[0].path, first.to_string_lossy());
+    assert_eq!(entries[1].origin, import::SourceOrigin::FoundOnDevice);
+    assert_eq!(entries[2].origin, import::SourceOrigin::File);
+    assert!(entries[..8].iter().all(|entry| entry.installed));
+    assert!(entries[8..].iter().all(|entry| !entry.installed));
+    assert_eq!(ids[8], "tessera");
+    assert!(ids.contains(&"firefox"));
+    assert!(ids.contains(&"apple"));
+    assert!(import::desktop_browsers_in(&TempDir::new().unwrap().path().join("empty")).is_empty());
+}
+
+#[test]
+fn installed_browser_sources_come_first_on_android_and_firefox_falls_back_to_file_without_a_profile() {
+    let home = TempDir::new().unwrap();
+    firefox_profile_fixture(&home.path().join(".mozilla/firefox/abc.default"));
+    std::fs::create_dir_all(home.path().join(".mozilla/firefox")).unwrap();
+    // A profile directory without key4.db/logins.json still marks Firefox installed, but it is guided to a file export.
+    let profile = home.path().join(".mozilla/firefox/abc.default");
+    std::fs::remove_file(profile.join("key4.db")).unwrap();
+    let found = import::desktop_browsers_in(home.path());
+    assert_eq!(found.len(), 1);
+    let entries = import::available_sources(import::Platform::Desktop, &found);
+    assert_eq!(entries[0].id, "firefox");
+    assert!(entries[0].installed);
+    assert_eq!(entries[0].origin, import::SourceOrigin::File);
+    assert_eq!(entries[0].help_key, "import_source_firefox_subtitle");
+
+    let detected = [
+        import::DetectedBrowser { browser: import::Browser::Vanadium, profile: None },
+        import::DetectedBrowser { browser: import::Browser::Firefox, profile: None },
+        import::DetectedBrowser { browser: import::Browser::Chrome, profile: None },
+        import::DetectedBrowser { browser: import::Browser::Brave, profile: None },
+    ];
+    let android = import::available_sources(import::Platform::Android, &detected);
+    let ids: Vec<&str> = android.iter().map(|entry| entry.id).collect();
+    assert_eq!(
+        &ids[..4],
+        ["chrome", "firefox", "brave", "vanadium"]
+    );
+    assert!(android[..4].iter().all(|entry| entry.installed));
+    assert_eq!(android[0].title_key, "import_source_chrome");
+    assert_eq!(android[0].help_key, "import_source_chrome_subtitle");
+    assert_eq!(android[2].title_key, "import_source_brave");
+    assert_eq!(android[2].help_key, "import_source_brave_subtitle");
+    assert_eq!(ids[4], "tessera");
+    assert!(!ids.contains(&"apple") || android.iter().find(|entry| entry.id == "apple").is_some_and(|entry| !entry.installed));
+    assert!(!android.iter().skip(4).any(|entry| entry.id == "chrome" || entry.id == "firefox"));
 }
 
 #[test]

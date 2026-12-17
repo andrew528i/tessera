@@ -423,4 +423,26 @@
     <string name="import_wrong_source_chrome">Scegli un file di esportazione Chrome (.csv)</string>
     <string name="import_wrong_source_firefox">Scegli un file di esportazione Firefox (.csv)</string>
     <string name="import_wrong_source_apple">Scegli un file di esportazione Apple Password (.csv)</string>
+    <string name="import_source_installed">Installati su questo telefono</string>
+    <string name="import_source_other">Altri</string>
+    <string name="import_source_chromium">Chromium</string>
+    <string name="import_source_librewolf">LibreWolf</string>
+    <string name="import_source_brave">Brave</string>
+    <string name="import_source_vivaldi">Vivaldi</string>
+    <string name="import_source_edge">Edge</string>
+    <string name="import_source_opera">Opera</string>
+    <string name="import_source_samsung_internet">Samsung Internet</string>
+    <string name="import_source_duckduckgo">DuckDuckGo</string>
+    <string name="import_source_vanadium">Vanadium</string>
+    <string name="import_source_chromium_subtitle">Chromium → Gestione password → Esporta</string>
+    <string name="import_source_librewolf_subtitle">LibreWolf → Password → Esporta</string>
+    <string name="import_source_brave_subtitle">Brave → Impostazioni → Password → Esporta</string>
+    <string name="import_source_vivaldi_subtitle">Vivaldi → Impostazioni → Privacy → Password → Esporta</string>
+    <string name="import_source_edge_subtitle">Edge → Impostazioni → Password → Esporta</string>
+    <string name="import_source_opera_subtitle">Opera → Impostazioni → Password → Esporta</string>
+    <string name="import_source_samsung_internet_subtitle">Samsung Internet → Impostazioni → Privacy → Password → Esporta</string>
+    <string name="import_source_duckduckgo_subtitle">DuckDuckGo → Impostazioni → Password → Esporta</string>
+    <string name="import_source_vanadium_subtitle">Vanadium → Impostazioni → Gestione password → Esporta</string>
+    <string name="import_pick_browser">Scegli il file delle password esportato</string>
+    <string name="import_wrong_source_browser">Scegli un\'esportazione di password (.csv)</string>
 </resources>

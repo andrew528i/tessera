@@ -395,4 +395,26 @@
     <string name="import_wrong_source_chrome">Chromeのエクスポート（.csv）を選択してください</string>
     <string name="import_wrong_source_firefox">Firefoxのエクスポート（.csv）を選択してください</string>
     <string name="import_wrong_source_apple">Appleのパスワードのエクスポート（.csv）を選択してください</string>
+    <string name="import_source_installed">この端末にインストール済み</string>
+    <string name="import_source_other">その他</string>
+    <string name="import_source_chromium">Chromium</string>
+    <string name="import_source_librewolf">LibreWolf</string>
+    <string name="import_source_brave">Brave</string>
+    <string name="import_source_vivaldi">Vivaldi</string>
+    <string name="import_source_edge">Edge</string>
+    <string name="import_source_opera">Opera</string>
+    <string name="import_source_samsung_internet">Samsung Internet</string>
+    <string name="import_source_duckduckgo">DuckDuckGo</string>
+    <string name="import_source_vanadium">Vanadium</string>
+    <string name="import_source_chromium_subtitle">Chromium → パスワードマネージャー → エクスポート</string>
+    <string name="import_source_librewolf_subtitle">LibreWolf → パスワード → エクスポート</string>
+    <string name="import_source_brave_subtitle">Brave → 設定 → パスワード → エクスポート</string>
+    <string name="import_source_vivaldi_subtitle">Vivaldi → 設定 → プライバシー → パスワード → エクスポート</string>
+    <string name="import_source_edge_subtitle">Edge → 設定 → パスワード → エクスポート</string>
+    <string name="import_source_opera_subtitle">Opera → 設定 → パスワード → エクスポート</string>
+    <string name="import_source_samsung_internet_subtitle">Samsung Internet → 設定 → プライバシー → パスワード → エクスポート</string>
+    <string name="import_source_duckduckgo_subtitle">DuckDuckGo → 設定 → パスワード → エクスポート</string>
+    <string name="import_source_vanadium_subtitle">Vanadium → 設定 → パスワードマネージャー → エクスポート</string>
+    <string name="import_pick_browser">エクスポートしたパスワードファイルを選択</string>
+    <string name="import_wrong_source_browser">パスワードのエクスポート（.csv）を選択してください</string>
 </resources>

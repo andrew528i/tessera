@@ -22,6 +22,7 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import dev.panzer.tessera.data.BrowserDetection
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.ui.MainActivity
@@ -172,15 +173,40 @@ class ImportShotsTest {
 
     @Test
     fun sourceListShowsTheBrowserSourcesAndHints() {
-        openMain()
-        openSettingsRow("importBackup")
-        waitFor("sourceChrome")
-        waitFor("sourceFirefox")
-        waitFor("sourceApple")
-        waitForText("Chrome → Password Manager → Export")
-        waitForText("On iPhone: Settings → Apps → Safari → Export")
-        compose.onNodeWithTag("sourceApple").performScrollTo()
-        shot("01-import-sources.png")
+        BrowserDetection.overrideForTests = emptySet()
+        try {
+            openMain()
+            openSettingsRow("importBackup")
+            waitFor("sourceChrome")
+            waitFor("sourceFirefox")
+            waitFor("sourceApple")
+            waitForText("Chrome → Password Manager → Export")
+            waitForText("On iPhone: Settings → Apps → Safari → Export")
+            assertTrue("no installed browser header without installed browsers", compose.onAllNodes(hasText("Installed on this phone")).fetchSemanticsNodes().isEmpty())
+            compose.onNodeWithTag("sourceApple").performScrollTo()
+            shot("01-import-sources.png")
+        } finally {
+            BrowserDetection.overrideForTests = null
+        }
+    }
+
+    @Test
+    fun installedBrowsersComeFirstWithTheirHintsAndOtherSourcesStayBelow() {
+        BrowserDetection.overrideForTests = setOf("com.android.chrome", "com.brave.browser")
+        try {
+            openMain()
+            openSettingsRow("importBackup")
+            waitFor("sourceChrome")
+            waitFor("sourceBrave")
+            waitForText("Installed on this phone")
+            waitForText("Chrome → Password Manager → Export")
+            waitForText("Brave → Settings → Passwords → Export")
+            assertTrue("Brave is offered as an installed browser", compose.exists("sourceBrave"))
+            assertTrue("Tessera backup stays under Other", compose.exists("sourceTessera"))
+            shot("04-import-sources-installed.png")
+        } finally {
+            BrowserDetection.overrideForTests = null
+        }
     }
 
     @Test

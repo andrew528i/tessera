@@ -193,6 +193,26 @@ Window {
         }
     }
 
+    function setActivity(list) {
+        activityView.setItems(list)
+    }
+
+    function setUndoPreview(preview) {
+        activityView.setUndoPreview(preview)
+    }
+
+    function setImportPreview(preview) {
+        importExportView.setPreview(preview)
+    }
+
+    function setImportReport(report) {
+        importExportView.setReport(report)
+    }
+
+    function exportFinished(message) {
+        importExportView.finishExport(message)
+    }
+
     function showMessage(text, error) {
         messageText = text || ""
         messageError = !!error
@@ -999,7 +1019,11 @@ Window {
                         anchors.fill: parent
                         visible: main.section === "activity"
                         Activity {
-                            anchors.fill: parent
+                            id: activityView
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            height: implicitHeight
                             objectName: "mainActivity"
                             busy: false
                             onCloseRequested: main.selectSection("passwords")
@@ -1013,7 +1037,10 @@ Window {
                         visible: main.section === "importExport"
                         ImportExport {
                             id: importExportView
-                            anchors.fill: parent
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            height: implicitHeight
                             objectName: "mainImportExport"
                             busy: false
                             onCloseRequested: main.selectSection("passwords")
@@ -2396,6 +2423,10 @@ Window {
         Layout.preferredHeight: 44
         implicitHeight: 44
         padding: 0
+        leftPadding: 0
+        rightPadding: 0
+        topPadding: 0
+        bottomPadding: 0
         variant: "quiet"
         background: Rectangle {
             radius: 0

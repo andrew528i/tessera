@@ -568,4 +568,67 @@ TestCase {
         compare(trash.mapToItem(main.contentItem, 0, 0).y, editY)
     }
 
+    function test_every_settings_label_starts_on_the_same_x() {
+        main.selectSection("settings")
+        settle()
+        const labels = ["Open Tessera with", "Start at login", "Show icon in the tray", "Language", "Quit Tessera", "Lock after", "Lock when the screen locks or the computer sleeps", "Clear copied passwords after", "Change master password"]
+        let expected = -1
+        for (const text of labels) {
+            let found = null
+            const stack = [main.contentItem]
+            while (stack.length > 0) {
+                const current = stack.pop()
+                if (current.text === text && current.visible && current.color !== undefined) {
+                    found = current
+                    break
+                }
+                stack.push(...current.children)
+            }
+            verify(found !== null, "missing settings label " + text)
+            const x = found.mapToItem(main.contentItem, 0, 0).x
+            if (expected < 0) {
+                expected = x
+            }
+            compare(x, expected, "label starts on the content edge: " + text)
+        }
+    }
+
+    function test_opening_a_tessera_file_opens_the_import_at_its_password_step() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
+        main.reloadStatus()
+        main.openImport("/tmp/opened.tessera")
+        settle()
+        compare(main.section, "importExport")
+        compare(main.pendingImportPath, "/tmp/opened.tessera")
+        fake.info = Object.assign({}, fake.info, { "unlocked": true })
+        main.reloadStatus()
+        settle()
+        compare(main.pendingImportPath, "")
+        const view = named("mainImportExport")
+        compare(view.stage, "credentials")
+        compare(view.source, "tessera")
+        compare(view.filePath, "/tmp/opened.tessera")
+        main.setImportPreview({ "format": "tessera-backup", "source": "tessera", "needsPassword": true, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] })
+        compare(view.stage, "preview")
+        main.setImportReport({ "activity": "a1", "added": 1, "duplicates": 0, "renamed": 0, "skipped": [] })
+        compare(view.stage, "summary")
+        main.exportFinished("Exported to /tmp/out.tessera")
+        compare(view.stage, "home")
+        compare(main.messageText, "Exported to /tmp/out.tessera")
+    }
+
+    function test_journal_lists_locked_saves_imports_and_exports() {
+        main.selectSection("activity")
+        settle()
+        main.setActivity([
+            { "id": "act-inbox", "action": "inbox", "time": 1797456700000, "device": "Phone", "format": "", "outcome": "Saved \"Mail\"", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null },
+            { "id": "act-import", "action": "import", "time": 1797456600000, "device": "Laptop", "format": "keepass-xml", "outcome": "1 added, 0 replaced, 0 copied, 0 updated, 0 skipped, 0 copies skipped, 0 left in recycle bin", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }
+        ])
+        settle()
+        compare(main.section, "activity")
+        verify(item("Saved while locked · Phone") !== null)
+        verify(item("Saved “Mail” to Tessera") !== null)
+        verify(item("Import · Laptop") !== null)
+        verify(item("1 entry added") !== null)
+    }
 }

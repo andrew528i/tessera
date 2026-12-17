@@ -206,11 +206,30 @@ Item {
         onStatusAssigned: status => overlay.status = status
         onStatusErrorAssigned: error => overlay.statusError = error
         onUnlockVisibleAssigned: visible => overlay.unlockVisible = visible
-        onImportPreviewReady: preview => overlay.setImportPreview(JSON.parse(preview))
-        onImportFinished: report => overlay.importFinished(JSON.parse(report))
-        onActivityReady: activity => overlay.setActivity(JSON.parse(activity))
-        onUndoPreviewReady: preview => overlay.setUndoPreview(JSON.parse(preview))
-        onExportDone: message => overlay.exportFinished(message)
+        onImportPreviewReady: preview => {
+            const parsed = JSON.parse(preview)
+            overlay.setImportPreview(parsed)
+            mainWindow.setImportPreview(parsed)
+        }
+        onImportFinished: report => {
+            const parsed = JSON.parse(report)
+            overlay.importFinished(parsed)
+            mainWindow.setImportReport(parsed)
+        }
+        onActivityReady: activity => {
+            const parsed = JSON.parse(activity)
+            overlay.setActivity(parsed)
+            mainWindow.setActivity(parsed)
+        }
+        onUndoPreviewReady: preview => {
+            const parsed = JSON.parse(preview)
+            overlay.setUndoPreview(parsed)
+            mainWindow.setUndoPreview(parsed)
+        }
+        onExportDone: message => {
+            overlay.exportFinished(message)
+            mainWindow.exportFinished(message)
+        }
 
         Timer {
             interval: 3000

@@ -98,6 +98,7 @@ class Vault(
     private val io = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var pendingSync: Job? = null
+    private var backfill: Job? = null
     private val serving = Mutex()
 
     private val _stage = MutableStateFlow(if (core.isSetUp()) Stage.Locked else Stage.Unpaired)
@@ -223,6 +224,8 @@ class Vault(
             withTimeoutOrNull(RESET_SYNC_MILLIS) { runCatching { exchange() } }
         }
         pendingSync?.cancel()
+        backfill?.cancel()
+        backfill = null
         val _ = runCatching { stopServing() }
         withContext(io) {
             core.wipe()
@@ -369,6 +372,19 @@ class Vault(
         _gated.value = false
         _stage.value = Stage.Unlocked
         syncSoon(0)
+        backfill?.cancel()
+        backfill = scope.launch { backfillApps(null) }
+    }
+
+    fun refreshApp(packageName: String) {
+        if (_stage.value != Stage.Unlocked) return
+        Apps.invalidate(packageName)
+        scope.launch { backfillApps(packageName.trim().lowercase()) }
+    }
+
+    private suspend fun backfillApps(only: String?) {
+        runCatching { Apps.backfill(context, this, _entries.value, only) }
+            .onFailure { Diagnostics.log("vault", "could not remember app names and icons", it) }
     }
 
     fun gate() {
@@ -385,6 +401,8 @@ class Vault(
 
     fun lock() {
         pendingSync?.cancel()
+        backfill?.cancel()
+        backfill = null
         core.lock()
         forget()
     }

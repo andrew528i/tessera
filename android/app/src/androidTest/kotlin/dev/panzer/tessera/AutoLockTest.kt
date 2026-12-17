@@ -45,7 +45,7 @@ class AutoLockTest {
             }
             compose.waitUntil(15_000) { app.vault.stage.value == Stage.Unlocked && (compose.exists("syncStatus") || compose.exists("setup")) }
             Thread.sleep(40_000)
-            val screen = compose.onNodeWithTag(if (compose.exists("syncStatus")) "syncStatus" else "setup").fetchSemanticsNode().boundsInWindow
+            val screen = compose.onNodeWithTag(if (compose.exists("syncStatus")) "syncStatus" else "setup", useUnmergedTree = true).fetchSemanticsNode().boundsInWindow
             device.click(screen.left.toInt() + 8, screen.top.toInt() + 8)
             Thread.sleep(40_000)
             assertEquals("a touch starts the idle time again", Stage.Unlocked, app.vault.stage.value)

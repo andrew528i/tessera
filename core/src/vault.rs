@@ -2527,10 +2527,12 @@ mod tests {
         let mut vault = Vault::create(&path, b"password", test_kdf()).unwrap();
         vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail")]).unwrap();
         let foreign = foreign_record(&mut vault);
+        vault.remember_app("com.slack", "Slack", None).unwrap();
 
         vault.refresh().unwrap();
         assert_eq!(vault.entries().unwrap().len(), 1, "the unknown record stays out of the entry list");
         assert!(matches!(vault.item(foreign), Err(Error::NotFound)));
+        assert_eq!(vault.app("com.slack").unwrap().unwrap().name, "Slack", "an app row is a separate record, not an entry");
         assert!(!vault.needs_recovery().unwrap(), "an unknown Kind alone does not open the recovery path");
         let envelope = inbox::seal(
             &vault.members().unwrap().inbox.unwrap(),
@@ -2561,8 +2563,8 @@ mod tests {
         assert_eq!(vault.entries().unwrap().len(), 1, "an old client keeps the inbox row out of the entry list");
         assert!(!vault.needs_recovery().unwrap());
         let replica = crate::sync::Replica::open(&path).unwrap();
-        assert_eq!(replica.version_count().unwrap(), 4, "the rows are kept next to the inbox key");
-        assert_eq!(replica.serve_pull("peer", 0).unwrap().versions.len(), 4, "and they are offered to other devices like any version");
+        assert_eq!(replica.version_count().unwrap(), 5, "the rows are kept next to the inbox key and the app row");
+        assert_eq!(replica.serve_pull("peer", 0).unwrap().versions.len(), 5, "and they are offered to other devices like any version");
     }
 
     #[test]

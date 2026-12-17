@@ -26,6 +26,7 @@ import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -166,5 +167,29 @@ class AppIconsTest {
                 .fetchSemanticsNodes().isEmpty(),
         )
         compose.onNode(hasText("E") and hasAnyAncestor(hasTestTag("appIcon:$packageName")), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun anOldEntryGetsTheInstalledAppStoredOnUnlockWithoutEdits() {
+        val packageName = "com.android.systemui"
+        val label = app.packageManager.getApplicationLabel(app.packageManager.getApplicationInfo(packageName, 0)).toString().trim()
+        assertNull(runBlocking { app.vault.app(packageName) })
+        val id = createLogin("Old app login", packageName)
+        compose.runOnUiThread { app.vault.lock() }
+        runBlocking {
+            app.vault.unlock(password!!)
+            app.vault.enter()
+        }
+        compose.waitUntil(15_000) {
+            runBlocking { app.vault.app(packageName)?.let { it.name == label && it.icon != null } == true }
+        }
+        assertTrue(runBlocking { app.vault.entries.value.any { it.id == id && it.title == "Old app login" } })
+        open("Old app login")
+        compose.onNodeWithTag("appName:$packageName", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        compose.waitUntil(15_000) { text("appName:$packageName") == label }
+        compose.waitUntil(15_000) {
+            compose.onAllNodes(hasTestTag("tileIcon") and hasAnyAncestor(hasTestTag("appIcon:$packageName")), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }

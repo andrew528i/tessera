@@ -2124,7 +2124,7 @@
     <message>
         <location filename="../qml/MainWindow.qml" line="2595"/>
         <source>Recovery needed</source>
-        <translation>Erholung nötig</translation>
+        <translation>Wiederherstellung nötig</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="2598"/>

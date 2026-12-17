@@ -310,7 +310,6 @@
     <string name="import_place_none">Без группы</string>
     <string name="import_confirm">Импортировать</string>
     <string name="import_importing">Импорт...</string>
-    <string name="import_summary_title">Итог</string>
     <string name="import_renamed">%1$d переименовано</string>
     <string name="import_skipped">%1$d пропущено</string>
     <string name="import_nothing">В файле нет ничего нового</string>

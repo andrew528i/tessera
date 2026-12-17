@@ -298,7 +298,6 @@
     <string name="import_place_none">Nessun gruppo</string>
     <string name="import_confirm">Importa</string>
     <string name="import_importing">Importazione...</string>
-    <string name="import_summary_title">Importato</string>
     <string name="import_renamed">%1$d rinominati</string>
     <string name="import_skipped">%1$d saltati</string>
     <string name="import_nothing">Il file non contiene nulla di nuovo</string>

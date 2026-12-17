@@ -20,6 +20,7 @@ ColumnLayout {
     property string issueTitle: ""
     property string issueLine: ""
     property string summaryText: ""
+    property string groupsText: ""
     property string healthLabel: ""
     property var issueSteps: []
     property bool issueHow: false
@@ -141,6 +142,7 @@ ColumnLayout {
         preview = ({})
         report = ({})
         summaryText = ""
+        groupsText = ""
         healthLabel = ""
         keyHint = false
         clearIssue()
@@ -326,6 +328,7 @@ ColumnLayout {
         keyHint = false
         clearIssue()
         summaryText = reportLine()
+        groupsText = groupsLine()
         healthLabel = healthText()
         stage = "summary"
     }
@@ -333,10 +336,13 @@ ColumnLayout {
     function reportLine() {
         const total = (report.added || 0) + (report.replaced || 0) + (report.copied || 0) + (report.updated || 0)
         if (total === 0) return qsTr("The file holds nothing new")
-        const imported = total === 1 ? qsTr("1 entry imported") : qsTr("%1 entries imported").arg(total)
+        return total === 1 ? qsTr("1 entry imported") : qsTr("%1 entries imported").arg(total)
+    }
+
+    function groupsLine() {
         const groups = report.groups || 0
-        if (groups <= 0) return imported
-        return imported + " · " + (groups === 1 ? qsTr("1 group") : qsTr("%1 groups").arg(groups))
+        if (groups <= 0) return ""
+        return groups === 1 ? qsTr("1 group") : qsTr("%1 groups").arg(groups)
     }
 
     function healthText() {
@@ -780,18 +786,22 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
         Label {
-            text: qsTr("Imported")
-            color: palette.windowText
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
-        }
-        Label {
             objectName: "importSummaryText"
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: palette.windowText
-            font.pixelSize: 12
+            font.pixelSize: 14
+            font.weight: Font.DemiBold
             text: importExport.summaryText
+        }
+        Label {
+            objectName: "importGroupsText"
+            visible: importExport.groupsText.length > 0
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: palette.placeholderText
+            font.pixelSize: 12
+            text: importExport.groupsText
         }
         OverlayButton {
             objectName: "openHealth"

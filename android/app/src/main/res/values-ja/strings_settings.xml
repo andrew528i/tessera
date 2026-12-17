@@ -274,7 +274,6 @@
     <string name="import_place_none">グループなし</string>
     <string name="import_confirm">インポート</string>
     <string name="import_importing">インポート中...</string>
-    <string name="import_summary_title">インポートしました</string>
     <string name="import_renamed">%1$d件の名前を変更</string>
     <string name="import_skipped">%1$d件をスキップ</string>
     <string name="import_nothing">ファイルに新しい内容はありません</string>

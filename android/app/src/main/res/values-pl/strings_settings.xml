@@ -310,7 +310,6 @@
     <string name="import_place_none">Brak grupy</string>
     <string name="import_confirm">Importuj</string>
     <string name="import_importing">Importowanie...</string>
-    <string name="import_summary_title">Zaimportowano</string>
     <string name="import_renamed">%1$d zmienionych nazw</string>
     <string name="import_skipped">%1$d pominiętych</string>
     <string name="import_nothing">Plik nie zawiera nic nowego</string>

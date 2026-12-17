@@ -221,12 +221,14 @@ fun warningText(context: Context, kind: String): String = when (kind) {
 
 fun importResultLine(context: Context, result: uniffi.tessera.FileImportResult): String {
     val total = result.added + result.replaced + result.copied + result.updated
-    val parts = listOfNotNull(
-        total.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_result_entries, it.toInt(), it.toInt()) },
-        result.groups.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.settings_groups_count, it.toInt(), it.toInt()) },
-    )
-    return if (parts.isEmpty()) context.getString(R.string.import_nothing) else parts.joinToString(" · ")
+    return if (total == 0u) context.getString(R.string.import_nothing)
+    else context.resources.getQuantityString(R.plurals.import_result_entries, total.toInt(), total.toInt())
 }
+
+fun importGroupsLine(context: Context, result: uniffi.tessera.FileImportResult): String? =
+    result.groups.takeIf { it > 0u }?.let {
+        context.resources.getQuantityString(R.plurals.settings_groups_count, it.toInt(), it.toInt())
+    }
 
 fun importHealthLink(context: Context, result: uniffi.tessera.FileImportResult): String? {
     val parts = listOfNotNull(
@@ -625,8 +627,10 @@ fun ImportFlowScreen(
                     ImportStep.Summary -> {
                         val report = result
                         if (report != null) {
-                            Text(stringResource(R.string.import_summary_title), style = MaterialTheme.typography.titleMedium, color = Palette.text)
-                            Text(importResultLine(context, report), style = MaterialTheme.typography.bodyLarge, color = Palette.text, modifier = Modifier.testTag("importSummary"))
+                            Text(importResultLine(context, report), style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.testTag("importSummary"))
+                            importGroupsLine(context, report)?.let { groups ->
+                                Text(groups, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag("importGroups"))
+                            }
                             importHealthLink(context, report)?.let { link ->
                                 QuietButton(link, onClick = onHealth, flush = true, tag = "openHealth")
                             }
@@ -685,7 +689,7 @@ private fun IssueBlock(issue: ImportIssue, modifier: Modifier = Modifier) {
         }
         Text(issue.line, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag("importError"))
         if (issue.steps.isNotEmpty()) {
-            QuietButton(stringResource(R.string.import_how), onClick = { expanded = !expanded }, flush = true, color = Palette.muted, tag = "importHow")
+            QuietButton(stringResource(R.string.import_how), onClick = { expanded = !expanded }, flush = true, color = Palette.accent, tag = "importHow")
             if (expanded) {
                 issue.steps.forEachIndexed { index, step ->
                     Text("${index + 1}. $step", style = MaterialTheme.typography.bodySmall, color = Palette.muted, modifier = Modifier.testTag("importHowStep${index + 1}"))

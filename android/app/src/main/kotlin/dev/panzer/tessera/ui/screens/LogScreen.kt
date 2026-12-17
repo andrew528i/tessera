@@ -101,6 +101,14 @@ private fun humanRow(record: JournalRecord): HumanRow? = when {
 }
 
 private fun activityOutcome(context: Context, activity: ActivityInfo): String {
+    if (activity.action == "inbox") {
+        val text = activity.outcome
+        Regex("^Saved \"(.*)\"$").matchEntire(text)?.groupValues?.get(1)?.let { return context.getString(R.string.autofill_saved, it) }
+        Regex("^Updated the password of \"(.*)\"$").matchEntire(text)?.groupValues?.get(1)?.let { return context.getString(R.string.autofill_updated_password, it) }
+        Regex("^Added the login to \"(.*)\"$").matchEntire(text)?.groupValues?.get(1)?.let { return context.getString(R.string.autofill_added_login, it) }
+        Regex("^\"(.*)\" already has this password$").matchEntire(text)?.groupValues?.get(1)?.let { return context.getString(R.string.autofill_already_has_password, it) }
+        return text
+    }
     if (activity.action == "export") {
         val count = activity.outcome.trim().substringBefore(' ').toIntOrNull()
         return if (count != null) context.getString(R.string.activity_exported_count, count) else activity.outcome
@@ -239,10 +247,16 @@ fun JournalScreen(onBack: () -> Unit, onMessage: (String) -> Unit, initialArea: 
                 onDismissRequest = { if (!busy) undoing = null },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text(stringResource(R.string.activity_undo_title)) },
+                title = { Text(stringResource(if (target.action == "inbox") R.string.activity_undo_inbox_title else R.string.activity_undo_title)) },
                 text = {
                     val text = if (shownPreview == null || shownPreview.undone) {
                         stringResource(R.string.activity_undo_wait)
+                    } else if (target.action == "inbox") {
+                        when {
+                            shownPreview.entries > 0u -> stringResource(R.string.activity_undo_inbox_trashed)
+                            shownPreview.restored > 0u -> stringResource(R.string.activity_undo_inbox_restored)
+                            else -> stringResource(R.string.activity_undo_inbox_none)
+                        }
                     } else {
                         val base = stringResource(R.string.activity_undo_text, shownPreview.entries.toInt(), shownPreview.edited.toInt())
                         val restored = if (shownPreview.restored > 0u) "\n" + stringResource(R.string.activity_undo_restored, shownPreview.restored.toInt()) else ""
@@ -299,7 +313,13 @@ private fun ActionCard(activity: ActivityInfo, time: String, currentDevice: Stri
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    context.getString(if (activity.action == "export") R.string.activity_action_export else R.string.activity_action_import),
+                    context.getString(
+                        when (activity.action) {
+                            "export" -> R.string.activity_action_export
+                            "inbox" -> R.string.activity_action_inbox
+                            else -> R.string.activity_action_import
+                        },
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     color = Palette.text,
                 )
@@ -310,7 +330,7 @@ private fun ActionCard(activity: ActivityInfo, time: String, currentDevice: Stri
                 Text(activity.device, style = MaterialTheme.typography.labelMedium, color = Palette.muted)
             }
             Text(activityOutcome(context, activity), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-            if (activity.action == "import") {
+            if (activity.action == "import" || activity.action == "inbox") {
                 if (activity.undone != null) {
                     Text(
                         stringResource(R.string.activity_undone),

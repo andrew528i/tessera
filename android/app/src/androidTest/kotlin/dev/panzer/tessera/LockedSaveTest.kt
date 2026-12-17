@@ -116,7 +116,7 @@ class LockedSaveTest {
 
     @After
     fun restore() {
-        runBlocking { app.vault.groups.value.filter { it.name in setOf("Work", "Home", "Personal") }.forEach { runCatching { app.vault.deleteGroup(it.id) } } }
+        runBlocking { app.vault.groups.value.filter { it.name in setOf("Locked Work", "Locked Home", "Locked Personal") }.forEach { runCatching { app.vault.deleteGroup(it.id) } } }
         RecentLogins.forget(Target(null, target))
         shell("settings delete secure autofill_service")
         if (keyboard.isNotEmpty()) shell("ime set $keyboard")
@@ -192,7 +192,8 @@ class LockedSaveTest {
                 app.vault.unlock(arguments.getString("password")!!)
                 app.vault.enter()
             }
-            val work = app.vault.groups.value.firstOrNull { it.name == "Work" }?.id ?: app.vault.createGroup("Work")
+            app.vault.groups.value.filter { it.name == "Locked Work" }.forEach { runCatching { app.vault.deleteGroup(it.id) } }
+            val work = app.vault.createGroup("Locked Work")
             app.vault.create(
                 Kind.LOGIN,
                 listOf(
@@ -209,13 +210,13 @@ class LockedSaveTest {
         type("Username", "existing@example.com")
         type("Password", "locked-pass-2")
         submit()
-        val update = app.getString(R.string.autofill_destination_update, title, "Work")
+        val update = app.getString(R.string.autofill_destination_update, title, "Locked Work")
         sheet()
         pick(update).click()
         pick(app.getString(R.string.autofill_picker_update, title))
         pick(app.getString(R.string.autofill_destination_new))
-        lowest("Work").click()
-        val chosen = app.getString(R.string.autofill_destination_new_group, "Work")
+        lowest("Locked Work").click()
+        val chosen = app.getString(R.string.autofill_destination_new_group, "Locked Work")
         pick(chosen)
         assertEquals("a new group cannot be made while locked", null, device.findObject(By.text(app.getString(R.string.edit_new_group_pill))))
         device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 5_000).click()
@@ -227,10 +228,10 @@ class LockedSaveTest {
             app.vault.enter()
         }
         waitFor("the applied login lands in the chosen group") {
-            app.vault.entries.value.any { it.username == "existing@example.com" && it.groupName == "Work" && secret(it.id) == "locked-pass-2" }
+            app.vault.entries.value.any { it.username == "existing@example.com" && it.groupName == "Locked Work" && secret(it.id) == "locked-pass-2" }
         }
         assertEquals("the existing login keeps its password", "existing-pass-1", secret(existing))
-        assertEquals("the existing login keeps its group", "Work", app.vault.entries.value.first { it.id == existing }.groupName)
+        assertEquals("the existing login keeps its group", "Locked Work", app.vault.entries.value.first { it.id == existing }.groupName)
     }
 
     @Test
@@ -243,7 +244,8 @@ class LockedSaveTest {
                 app.vault.unlock(arguments.getString("password")!!)
                 app.vault.enter()
             }
-            val work = app.vault.groups.value.firstOrNull { it.name == "Work" }?.id ?: app.vault.createGroup("Work")
+            app.vault.groups.value.filter { it.name == "Locked Work" }.forEach { runCatching { app.vault.deleteGroup(it.id) } }
+            val work = app.vault.createGroup("Locked Work")
             app.vault.create(
                 Kind.LOGIN,
                 listOf(
@@ -260,7 +262,7 @@ class LockedSaveTest {
         type("Username", "existing@example.com")
         type("Password", "locked-pass-3")
         submit()
-        val update = app.getString(R.string.autofill_destination_update, title, "Work")
+        val update = app.getString(R.string.autofill_destination_update, title, "Locked Work")
         sheet()
         pick(update)
         assertEquals("the primary says update", app.getString(R.string.autofill_save_update), sheet().text)
@@ -274,7 +276,7 @@ class LockedSaveTest {
         }
         waitFor("the matched login is updated when unlocked") { secret(existing) == "locked-pass-3" }
         assertEquals("no duplicate login is created", 1, app.vault.entries.value.count { it.username == "existing@example.com" })
-        assertEquals("the login keeps its group", "Work", app.vault.entries.value.first { it.id == existing }.groupName)
+        assertEquals("the login keeps its group", "Locked Work", app.vault.entries.value.first { it.id == existing }.groupName)
     }
 
     private fun secret(id: String): String? = runBlocking { app.vault.item(id) }.fields.firstOrNull { it.name == "password" }?.value

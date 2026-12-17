@@ -422,4 +422,9 @@
     <string name="import_recycle_left">%1$d deixadas na lixeira</string>
     <string name="activity_undo_restored">%1$d entradas substituídas voltarão à versão anterior</string>
     <string name="log_share">Compartilhar registro</string>
+    <string name="activity_action_inbox">Salvo bloqueado</string>
+    <string name="activity_undo_inbox_title">Desfazer o login salvo?</string>
+    <string name="activity_undo_inbox_trashed">O login irá para a lixeira. Pode ser restaurado por 30 dias</string>
+    <string name="activity_undo_inbox_restored">O login voltará à versão anterior</string>
+    <string name="activity_undo_inbox_none">Nada mudará: o login já tem esta senha</string>
 </resources>

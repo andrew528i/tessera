@@ -1,0 +1,198 @@
+package dev.panzer.tessera
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import dev.panzer.tessera.autofill.Matcher
+import dev.panzer.tessera.autofill.RecentLogins
+import dev.panzer.tessera.autofill.Target
+import dev.panzer.tessera.data.Diagnostics
+import dev.panzer.tessera.data.Stage
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import uniffi.tessera.FieldValue
+import uniffi.tessera.Kind
+
+@RunWith(AndroidJUnit4::class)
+class LockedSaveTest {
+    @get:Rule
+    val clean = LeavesNoEntries()
+
+    private val arguments = InstrumentationRegistry.getArguments()
+    private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TesseraApplication
+    private val target = InstrumentationRegistry.getInstrumentation().context.packageName
+    private val plain = "$target/dev.panzer.tessera.PlainKeyboard"
+    private var keyboard = ""
+
+    private fun shell(command: String) = device.executeShellCommand(command)
+
+    private fun form(fields: String = "username,password", next: String? = null) {
+        device.wait(Until.findObject(By.text("No thanks")), 1_500)?.click()
+        shell("am start -W -f 0x10008000 -n ${InstrumentationRegistry.getInstrumentation().context.packageName}/dev.panzer.tessera.LoginFormActivity --es fields $fields" + (next?.let { " --es next $it" } ?: ""))
+        device.wait(Until.findObject(By.textStartsWith("filled:")), 10_000)
+            ?: error("the login form did not open, ${device.currentPackageName} shows: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+    }
+
+    private fun field(hint: String): UiObject2 =
+        device.wait(Until.findObject(By.hint(hint)), 15_000)
+            ?: error("no \"$hint\" field, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+
+    private fun pick(text: String): UiObject2 =
+        device.wait(Until.findObject(By.text(text)), 15_000)
+            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+
+    private fun type(hint: String, text: String) {
+        field(hint).click()
+        if (device.wait(Until.hasObject(By.text("Pick another login")), 1_500)) device.pressBack()
+        shell("input text $text")
+    }
+
+    private fun submit() {
+        pick("Sign in").click()
+        device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)?.click() ?: error("the save prompt did not appear")
+    }
+
+    private fun sheet(): UiObject2 =
+        device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 15_000)
+            ?: error("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+
+    private fun waitFor(what: String, check: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 15_000
+        while (!check()) {
+            assertTrue(what, System.currentTimeMillis() < deadline)
+            Thread.sleep(200)
+        }
+    }
+
+    private fun shot(name: String) {
+        shell("screencap -p /data/local/tmp/$name")
+    }
+
+    @Before
+    fun prepare() {
+        val password = arguments.getString("password")
+        val link = arguments.getString("link2")
+        assumeTrue("needs a test hub, run make check", password != null && link != null)
+        if (app.vault.stage.value == Stage.Unpaired) runBlocking { app.vault.pair(link!!, "locked save test") }
+        runBlocking {
+            if (app.vault.stage.value != Stage.Unlocked) {
+                app.vault.unlock(password!!)
+                app.vault.enter()
+            }
+        }
+        RecentLogins.forget(Target(null, target))
+        shell("settings put secure autofill_service ${app.packageName}/dev.panzer.tessera.autofill.TesseraAutofillService")
+        keyboard = shell("settings get secure default_input_method").trim()
+        shell("ime enable $plain")
+        shell("ime set $plain")
+    }
+
+    @After
+    fun restore() {
+        RecentLogins.forget(Target(null, target))
+        shell("settings delete secure autofill_service")
+        if (keyboard.isNotEmpty()) shell("ime set $keyboard")
+        shell("ime disable $plain")
+    }
+
+    @Test
+    fun aLockedSaveShowsNoUnlockPromptAndAutofillOffersItWhileLocked() {
+        runBlocking { if (app.vault.stage.value == Stage.Unlocked) app.vault.lock() }
+        assertEquals(Stage.Locked, app.vault.stage.value)
+        runBlocking {
+            app.locked.clear()
+            app.vault.lock()
+        }
+        form()
+        type("Username", "locked@example.com")
+        type("Password", "locked-pass-1")
+        submit()
+        sheet()
+        val unlock = device.findObject(By.text(app.getString(R.string.unlock_button)).pkg(app.packageName))
+        assertEquals("the locked save sheet asks for no unlock", null, unlock)
+        assertEquals("the login field of the save sheet is there", "locked@example.com", device.findObject(By.clazz("android.widget.EditText").pkg(app.packageName))?.text)
+        assertNotNull("the locked sheet explains the save", device.findObject(By.text(app.getString(R.string.autofill_sheet_locked)).pkg(app.packageName)))
+        shot("inbox-sheet-locked.png")
+        device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 5_000).click()
+        waitFor("the draft is kept on this phone") { app.locked.load().any { it.username == "locked@example.com" && it.password == "locked-pass-1" } }
+        waitFor("the save is logged as saved") { Diagnostics.records().any { it.area == "autofill" && it.message.startsWith("saved: ") } }
+        assertEquals("the vault stays locked after a locked save", Stage.Locked, app.vault.stage.value)
+        assertEquals("nothing was written to the vault while locked", 0, app.vault.entries.value.count { it.username == "locked@example.com" })
+
+        form()
+        field("Username").click()
+        val title = Matcher.title(app, Target(null, target))
+        pick(title)
+        assertEquals("the vault is still locked while the login is offered", Stage.Locked, app.vault.stage.value)
+        shot("inbox-autofill-locked.png")
+        device.pressBack()
+    }
+
+    @Test
+    fun anUnlockedSaveStaysTheSame() {
+        runBlocking {
+            app.locked.clear()
+            if (app.vault.stage.value != Stage.Unlocked) {
+                app.vault.unlock(arguments.getString("password")!!)
+                app.vault.enter()
+            }
+        }
+        form()
+        type("Username", "open@example.com")
+        type("Password", "open-pass-1")
+        submit()
+        sheet()
+        pick(app.getString(R.string.autofill_sheet_new))
+        device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 5_000).click()
+        waitFor("the login is saved right away") {
+            app.vault.entries.value.any { it.username == "open@example.com" } &&
+                runBlocking { app.vault.entries.value.find { it.username == "open@example.com" }?.let { app.vault.item(it.id).fields.any { field -> field.name == "password" && field.value == "open-pass-1" } } == true }
+        }
+        assertTrue("no locked draft is kept for an unlocked save", app.locked.load().isEmpty())
+        assertTrue("no locked notice is queued", app.vault.lockedNotice.value == null)
+        assertTrue("no inbox activity is recorded", runBlocking { app.vault.activity().none { it.action == "inbox" } })
+    }
+
+    @Test
+    fun theSaveAsNewLinkLinesUpWithTheSheetText() {
+        runBlocking {
+            app.locked.clear()
+            if (app.vault.stage.value != Stage.Unlocked) {
+                app.vault.unlock(arguments.getString("password")!!)
+                app.vault.enter()
+            }
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", Matcher.title(app, Target(null, target)), false),
+                    FieldValue("username", "existing@example.com", false),
+                    FieldValue("password", "existing-pass-1", true),
+                    FieldValue("urls", "androidapp://$target", false),
+                ),
+                null,
+            )
+        }
+        form()
+        type("Username", "existing@example.com")
+        type("Password", "existing-pass-2")
+        submit()
+        sheet()
+        pick(app.getString(R.string.autofill_sheet_update, Matcher.title(app, Target(null, target))))
+        pick(app.getString(R.string.autofill_sheet_as_new))
+        shot("inbox-sheet-alignment.png")
+        device.pressBack()
+        device.pressBack()
+    }
+}

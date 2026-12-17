@@ -394,4 +394,9 @@
     <string name="import_recycle_left">%1$d件をゴミ箱に残す</string>
     <string name="activity_undo_restored">置き換えた%1$d件は元のバージョンに戻ります</string>
     <string name="log_share">ログを共有</string>
+    <string name="activity_action_inbox">ロック中に保存</string>
+    <string name="activity_undo_inbox_title">保存したログインを元に戻しますか？</string>
+    <string name="activity_undo_inbox_trashed">ログインはごみ箱に移動します。30日間は復元できます</string>
+    <string name="activity_undo_inbox_restored">ログインは元のバージョンに戻ります</string>
+    <string name="activity_undo_inbox_none">変更はありません。ログインにはすでにこのパスワードがあります</string>
 </resources>

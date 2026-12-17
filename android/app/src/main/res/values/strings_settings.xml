@@ -410,4 +410,9 @@
     <string name="import_recycle_left">%1$d left in the recycle bin</string>
     <string name="activity_undo_restored">%1$d replaced entries will go back to their previous version</string>
     <string name="log_share">Share log</string>
+    <string name="activity_action_inbox">Saved while locked</string>
+    <string name="activity_undo_inbox_title">Undo the saved login?</string>
+    <string name="activity_undo_inbox_trashed">The login will move to the trash. It can be restored for 30 days</string>
+    <string name="activity_undo_inbox_restored">The login will go back to its previous version</string>
+    <string name="activity_undo_inbox_none">Nothing will change: the login already has this password</string>
 </resources>

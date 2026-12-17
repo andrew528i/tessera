@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,6 +58,7 @@ import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.data.PasswordService
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.SmsCodes
+import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.CARD_NUMBER
@@ -87,6 +89,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import uniffi.tessera.Entry
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
+import uniffi.tessera.TesseraException
 import uniffi.tessera.maskedValue
 
 class AutofillActivity : SheetActivity() {
@@ -108,7 +111,15 @@ class AutofillActivity : SheetActivity() {
         else -> getString(R.string.autofill_fill, Matcher.title(this, form.target))
     }
 
-    override val needsUnlock: Boolean get() = mode != Mode.SmsCode && mode != Mode.Passkeys && mode != Mode.Generate && mode != Mode.Recent
+    override suspend fun needsUnlock(): Boolean = when (mode) {
+        Mode.SmsCode, Mode.Passkeys, Mode.Generate, Mode.Recent -> false
+        Mode.Save -> {
+            val vault = TesseraApplication.of(this).vault
+            if (vault.stage.value == Stage.Unlocked) false
+            else form.network != null || !vault.canSaveLocked()
+        }
+        else -> true
+    }
 
     private var login by mutableStateOf("")
     private var loginSource = "none"
@@ -362,8 +373,9 @@ class AutofillActivity : SheetActivity() {
         val title = form.network?.let { if (it.isEmpty()) getString(R.string.autofill_save_wifi) else getString(R.string.autofill_save_wifi_named, it) }
             ?: Matcher.title(this@AutofillActivity, form.target)
         val secret = form.password.orEmpty()
+        val locked = TesseraApplication.of(this@AutofillActivity).vault.stage.value != Stage.Unlocked
         val plan by produceState<MatchResult?>(null, login) {
-            value = if (form.network == null && secret.isNotEmpty()) {
+            value = if (!locked && form.network == null && secret.isNotEmpty()) {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         TesseraAutofillService.match(this@AutofillActivity, form.target, login.trim().ifEmpty { null }, secret, form.current, signup && !changing, changing, RecentLogins.recall(form.target)?.entryId)
@@ -383,23 +395,32 @@ class AutofillActivity : SheetActivity() {
                 }
             }
             if (form.network == null) {
-                plan?.let { found ->
-                    val existing = found.entry
-                    if (existing != null) {
-                        Text(
-                            stringResource(R.string.autofill_sheet_update, existing.title),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Palette.text,
-                            modifier = Modifier.testTag("saveAction"),
-                        )
-                        QuietButton(stringResource(R.string.autofill_sheet_as_new), onClick = { save(asNew = true) }, tag = "saveAsNew")
-                    } else {
-                        Text(
-                            stringResource(R.string.autofill_sheet_new),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Palette.muted,
-                            modifier = Modifier.testTag("saveAction"),
-                        )
+                if (locked) {
+                    Text(
+                        stringResource(R.string.autofill_sheet_locked),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Palette.muted,
+                        modifier = Modifier.testTag("saveLocked"),
+                    )
+                } else {
+                    plan?.let { found ->
+                        val existing = found.title
+                        if (existing != null) {
+                            Text(
+                                stringResource(R.string.autofill_sheet_update, existing),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Palette.text,
+                                modifier = Modifier.testTag("saveAction"),
+                            )
+                            QuietButton(stringResource(R.string.autofill_sheet_as_new), onClick = { save(asNew = true) }, tag = "saveAsNew")
+                        } else {
+                            Text(
+                                stringResource(R.string.autofill_sheet_new),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Palette.muted,
+                                modifier = Modifier.testTag("saveAction"),
+                            )
+                        }
                     }
                 }
                 TesseraTextField(
@@ -431,21 +452,30 @@ class AutofillActivity : SheetActivity() {
         }
         step = Step.Working
         val name = login.trim().ifEmpty { null }
-        Diagnostics.log("autofill", "confirmed the save for ${form.target.domain ?: form.target.packageName} username=${name != null} source=$loginSource new=$asNew in the sheet")
+        val app = TesseraApplication.of(this@AutofillActivity)
+        val locked = app.vault.stage.value != Stage.Unlocked
+        Diagnostics.log("autofill", "confirmed the save for ${form.target.domain ?: form.target.packageName} username=${name != null} source=$loginSource new=$asNew in the sheet locked=$locked")
         lifecycleScope.launch(Dispatchers.Main.immediate) {
             runCatching {
-                TesseraAutofillService.save(
-                    this@AutofillActivity,
-                    form.target,
-                    name,
-                    password,
-                    form.current,
-                    form.network,
-                    signup && !changing,
-                    changing,
-                    RecentLogins.recall(form.target)?.entryId,
-                    asNew,
-                )
+                if (locked) {
+                    val title = Matcher.title(this@AutofillActivity, form.target)
+                    val origin = withContext(Dispatchers.IO) { app.generated.load().firstOrNull { it.password == password } }
+                    app.vault.saveLocked(form.target.domain, form.target.packageName, title, name, password, Matcher.url(form.target), origin)
+                    getString(R.string.autofill_saved, title)
+                } else {
+                    TesseraAutofillService.save(
+                        this@AutofillActivity,
+                        form.target,
+                        name,
+                        password,
+                        form.current,
+                        form.network,
+                        signup && !changing,
+                        changing,
+                        RecentLogins.recall(form.target)?.entryId,
+                        asNew,
+                    )
+                }
             }
                 .onSuccess {
                     Diagnostics.log("autofill", "saved: $it")
@@ -467,20 +497,31 @@ class AutofillActivity : SheetActivity() {
             ask(id)
             return
         }
-        val vault = TesseraApplication.of(this).vault
+        val app = TesseraApplication.of(this)
+        val vault = app.vault
         step = Step.Working
         lifecycleScope.launch(Dispatchers.Main.immediate) {
+            var used: String? = null
             runCatching {
-                val item = vault.item(id)
-                val fields = item.fields.associate { it.name to it.value }
-                val code = if (item.entry.hasTotp) vault.totp(id).code else null
-                if (code != null && form.codes.isEmpty()) copyCode(code)
-                val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(item.entry.title, item.entry.username ?: "Tessera")
-                RecentLogins.remember(form.target, item.entry.username, id)
-                TesseraAutofillService.filled(presentations, form, fields[USERNAME], fields[PASSWORD], code)
+                val item = runCatching { vault.item(id) }.getOrNull()
+                    ?: withContext(Dispatchers.IO) { app.locked.resolved(id) }?.let { resolved -> vault.item(resolved) }
+                if (item != null) {
+                    val fields = item.fields.associate { it.name to it.value }
+                    val code = if (item.entry.hasTotp) vault.totp(item.entry.id).code else null
+                    if (code != null && form.codes.isEmpty()) copyCode(code)
+                    val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(item.entry.title, item.entry.username ?: "Tessera")
+                    RecentLogins.remember(form.target, item.entry.username, item.entry.id)
+                    used = item.entry.id
+                    TesseraAutofillService.filled(presentations, form, fields[USERNAME], fields[PASSWORD], code)
+                } else {
+                    val draft = withContext(Dispatchers.IO) { app.locked.find(id) } ?: throw TesseraException.NotFound()
+                    val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(draft.title, draft.username ?: "Tessera")
+                    RecentLogins.remember(form.target, draft.username, id)
+                    TesseraAutofillService.filled(presentations, form, draft.username, draft.password, null)
+                }
             }.onSuccess { dataset ->
                 if (dataset != null) {
-                    vault.markUsed(id)
+                    used?.let { vault.markUsed(it) }
                     Filled.note(id, targets)
                     deliver(dataset)
                 } else {

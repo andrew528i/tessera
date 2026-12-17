@@ -844,12 +844,18 @@ fun ActivityScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                     Text(when_, style = MaterialTheme.typography.titleMedium, color = Palette.text)
                     Text(activity.device, style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
                     Text(
-                        context.getString(if (activity.action == "export") R.string.activity_action_export else R.string.activity_action_import),
+                        context.getString(
+                            when (activity.action) {
+                                "export" -> R.string.activity_action_export
+                                "inbox" -> R.string.activity_action_inbox
+                                else -> R.string.activity_action_import
+                            },
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Palette.text,
                     )
                     Text(activity.outcome, style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-                    if (activity.action == "import") {
+                    if (activity.action == "import" || activity.action == "inbox") {
                         if (activity.undone != null) {
                             Text(stringResource(R.string.activity_undone), style = MaterialTheme.typography.labelLarge, color = Palette.muted, modifier = Modifier.testTag("undone:${activity.id}"))
                         } else {
@@ -869,10 +875,16 @@ fun ActivityScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 onDismissRequest = { if (!busy) undoing = null },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
-                title = { Text(stringResource(R.string.activity_undo_title)) },
+                title = { Text(stringResource(if (target.action == "inbox") R.string.activity_undo_inbox_title else R.string.activity_undo_title)) },
                 text = {
                     val text = if (shown == null || shown.undone) {
                         stringResource(R.string.activity_undo_wait)
+                    } else if (target.action == "inbox") {
+                        when {
+                            shown.entries > 0u -> stringResource(R.string.activity_undo_inbox_trashed)
+                            shown.restored > 0u -> stringResource(R.string.activity_undo_inbox_restored)
+                            else -> stringResource(R.string.activity_undo_inbox_none)
+                        }
                     } else {
                         val base = stringResource(R.string.activity_undo_text, shown.entries.toInt(), shown.edited.toInt())
                         val restored = if (shown.restored > 0u) "\n" + stringResource(R.string.activity_undo_restored, shown.restored.toInt()) else ""

@@ -37,7 +37,11 @@ import uniffi.tessera.ConflictChoice
 import uniffi.tessera.ImportChoices
 import uniffi.tessera.ImportPreview
 import uniffi.tessera.ImportResult
+import uniffi.tessera.InboxResult
 import uniffi.tessera.Placement
+import uniffi.tessera.SaveMatch
+import uniffi.tessera.SaveResult
+import uniffi.tessera.SavedLogin
 import uniffi.tessera.UndoPreview
 import uniffi.tessera.ItemDetails
 import uniffi.tessera.InviteInfo
@@ -62,6 +66,7 @@ private operator fun SyncResult.plus(other: SyncResult) = SyncResult(
     peers = peers + other.peers,
     reached = reached + other.reached,
     failures = failures + other.failures,
+    inbox = inbox + other.inbox,
 )
 
 internal fun visible(entries: List<Entry>): List<Entry> =
@@ -80,7 +85,13 @@ private fun visible(tag: Tag): Boolean = when (tag) {
 
 data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null)
 
-class Vault(private val context: Context, private val settings: Settings, private val index: AutofillIndex, private val history: GeneratedPasswords) {
+class Vault(
+    private val context: Context,
+    private val settings: Settings,
+    private val index: AutofillIndex,
+    private val history: GeneratedPasswords,
+    private val locked: LockedSaves,
+) {
     private val directory = File(context.filesDir, "vault").path
     private var core = Tessera(directory)
     val nearby = Nearby(context)
@@ -103,6 +114,9 @@ class Vault(private val context: Context, private val settings: Settings, privat
 
     private val _sync = MutableStateFlow(SyncState())
     val sync: StateFlow<SyncState> = _sync.asStateFlow()
+
+    private val _lockedNotice = MutableStateFlow<Int?>(null)
+    val lockedNotice: StateFlow<Int?> = _lockedNotice.asStateFlow()
 
     init {
         scope.launch { _sync.value = _sync.value.copy(last = settings.values.first().lastSync) }
@@ -197,6 +211,7 @@ class Vault(private val context: Context, private val settings: Settings, privat
         withContext(Dispatchers.IO) {
             index.clear()
             history.clear()
+            locked.clear()
         }
         settings.forgetVault()
         Diagnostics.log("vault", "this phone left its vault and was reset")
@@ -204,6 +219,7 @@ class Vault(private val context: Context, private val settings: Settings, privat
         _sync.value = SyncState()
         _gated.value = false
         _stage.value = Stage.Unpaired
+        _lockedNotice.value = null
     }
 
     suspend fun unlock(password: String) {
@@ -222,8 +238,103 @@ class Vault(private val context: Context, private val settings: Settings, privat
 
     private suspend fun opened() {
         call { it.purgeExpired() }
+        applyPending(notify = true)
         nameNetworks()
         reload()
+    }
+
+    fun clearLockedNotice() {
+        _lockedNotice.value = null
+    }
+
+    suspend fun canSaveLocked(): Boolean = call { it.canSaveLocked() }
+
+    suspend fun saveLocked(
+        domain: String?,
+        packageName: String?,
+        title: String,
+        username: String?,
+        password: String,
+        url: String,
+        origin: GeneratedPassword?,
+    ): String {
+        val created = System.currentTimeMillis()
+        val record = withContext(Dispatchers.IO) {
+            core.saveLocked(
+                domain,
+                packageName,
+                title,
+                username,
+                password,
+                origin?.place,
+                origin?.domain,
+                origin?.packageName,
+                origin?.username,
+                created.toULong(),
+            )
+        }
+        withContext(Dispatchers.IO) {
+            locked.keep(LockedLogin(record, title, username, password, domain, packageName, url, created))
+        }
+        Diagnostics.log("inbox", "saved a login for ${domain ?: packageName} to the inbox as $record")
+        return record
+    }
+
+    suspend fun matchSave(
+        domain: String?,
+        packageName: String?,
+        viaApp: Boolean,
+        title: String,
+        username: String?,
+        password: String,
+        current: String?,
+        signup: Boolean,
+        changing: Boolean,
+        picked: String?,
+        asNew: Boolean,
+    ): SaveMatch = call {
+        it.matchSave(domain, packageName, viaApp, title, username, password, current, signup, changing, picked, asNew)
+    }
+
+    suspend fun saveLogin(
+        domain: String?,
+        packageName: String?,
+        viaApp: Boolean,
+        title: String,
+        username: String?,
+        password: String,
+        current: String?,
+        signup: Boolean,
+        changing: Boolean,
+        picked: String?,
+        asNew: Boolean,
+    ): SavedLogin = changed {
+        it.saveLogin(domain, packageName, viaApp, title, username, password, current, signup, changing, picked, asNew)
+    }
+
+    private suspend fun applyPending(notify: Boolean): Int = handleInbox(call { it.applyInbox() }, notify)
+
+    private suspend fun handleInbox(results: List<InboxResult>, notify: Boolean): Int {
+        if (results.isEmpty()) return 0
+        var applied = 0
+        val resolved = mutableMapOf<String, String>()
+        val drafts = mutableListOf<LockedLogin>()
+        results.forEach { result ->
+            if (result.applied) {
+                applied++
+                Diagnostics.log("inbox", "applied saved login ${result.record} to ${result.item ?: "an entry"}")
+                result.item?.let { resolved[result.record] = it }
+                withContext(Dispatchers.IO) { locked.find(result.record) }?.let { drafts.add(it) }
+            } else {
+                Diagnostics.log("inbox", "rejected saved login ${result.record}: ${result.reason}")
+            }
+        }
+        withContext(Dispatchers.IO) {
+            locked.remove(results.map { it.record }, resolved)
+            drafts.forEach { draft -> history.forgetPassword(draft.password) }
+        }
+        if (notify && applied > 0) _lockedNotice.value = applied
+        return applied
     }
 
     private suspend fun nameNetworks() {
@@ -398,6 +509,7 @@ class Vault(private val context: Context, private val settings: Settings, privat
         if (manual) _sync.value = _sync.value.copy(running = true)
         return try {
             val result = exchange()
+            handleInbox(result.inbox, notify = false)
             Diagnostics.log("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
             val now = System.currentTimeMillis()
             settings.setLastSync(now)

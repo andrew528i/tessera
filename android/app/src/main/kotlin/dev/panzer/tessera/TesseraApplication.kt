@@ -18,6 +18,7 @@ import dev.panzer.tessera.data.Biometric
 import dev.panzer.tessera.data.DEFAULT_AUTO_LOCK
 import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.GeneratedPasswords
+import dev.panzer.tessera.data.LockedSaves
 import dev.panzer.tessera.data.Settings
 import dev.panzer.tessera.data.Vault
 import dev.panzer.tessera.ui.ListFilters
@@ -41,6 +42,8 @@ class TesseraApplication : Application() {
         private set
     lateinit var generated: GeneratedPasswords
         private set
+    lateinit var locked: LockedSaves
+        private set
     val filters = ListFilters()
     var expectingReturn = false
     private var leftAt = 0L
@@ -59,7 +62,8 @@ class TesseraApplication : Application() {
         settings = Settings(this)
         index = AutofillIndex(this)
         generated = GeneratedPasswords(this)
-        vault = Vault(this, settings, index, generated)
+        locked = LockedSaves(this)
+        vault = Vault(this, settings, index, generated, locked)
         biometric = Biometric(this)
         background = Background(this, settings, vault)
         background.start(scope)

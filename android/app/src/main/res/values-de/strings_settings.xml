@@ -410,4 +410,9 @@
     <string name="import_recycle_left">%1$d im Papierkorb belassen</string>
     <string name="activity_undo_restored">%1$d ersetzte Einträge kehren zu ihrer vorherigen Version zurück</string>
     <string name="log_share">Protokoll teilen</string>
+    <string name="activity_action_inbox">Gesperrt gespeichert</string>
+    <string name="activity_undo_inbox_title">Gespeicherten Login rückgängig machen?</string>
+    <string name="activity_undo_inbox_trashed">Der Login wandert in den Papierkorb. Er kann 30 Tage lang wiederhergestellt werden</string>
+    <string name="activity_undo_inbox_restored">Der Login kehrt zu seiner vorherigen Version zurück</string>
+    <string name="activity_undo_inbox_none">Nichts ändert sich: Der Login hat dieses Passwort bereits</string>
 </resources>

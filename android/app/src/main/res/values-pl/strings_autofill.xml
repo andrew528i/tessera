@@ -76,4 +76,5 @@
     <string name="quick_open">Otwórz w Tesserze</string>
     <string name="quick_one_time_code">Kod jednorazowy</string>
     <string name="quick_copy">Kopiuj: %1$s</string>
+    <string name="autofill_sheet_locked">Tessera jest zablokowana. Login zostanie zapisany teraz i dodany po odblokowaniu.</string>
 </resources>

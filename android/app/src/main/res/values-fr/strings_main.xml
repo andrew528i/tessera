@@ -116,4 +116,8 @@
     <string name="setup_app_info">Infos sur l\'appli</string>
 
     <string name="sheet_pair_first">Associez d\'abord Tessera à l\'un de vos appareils</string>
+    <plurals name="locked_saved_message">
+        <item quantity="one">Ajout de %1$d identifiant enregistré pendant que Tessera était verrouillée</item>
+        <item quantity="other">Ajout de %1$d identifiants enregistrés pendant que Tessera était verrouillée</item>
+    </plurals>
 </resources>

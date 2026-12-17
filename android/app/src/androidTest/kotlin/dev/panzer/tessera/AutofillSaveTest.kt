@@ -292,7 +292,6 @@ class AutofillSaveTest {
         form("username,password,confirm")
         field("Password").click()
         pick("Strong password").click()
-        pick("Unlock")
         device.pressBack()
         val made = filledPassword("/")
         filled("/$made///$made")

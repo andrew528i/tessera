@@ -3,6 +3,7 @@
   rustPlatform,
   cmake,
   llvmPackages,
+  python3,
   qt6,
   libGL,
   tessera,
@@ -53,6 +54,7 @@ rustPlatform.buildRustPackage {
     qt6.qtwayland
   ];
   nativeCheckInputs = [
+    python3
     tessera
     qt6.qtdeclarative
   ];
@@ -66,6 +68,7 @@ rustPlatform.buildRustPackage {
     export TESSERAD=${lib.getExe' tessera "tesserad"}
   '';
   postCheck = ''
+    python3 desktop/translations/check.py
     QT_QPA_PLATFORM=offscreen QML_XHR_ALLOW_FILE_READ=1 \
       QML2_IMPORT_PATH=${qt6.qtdeclarative}/${qt6.qtbase.qtQmlPrefix} \
       qmltestrunner -input desktop/qml/tests
@@ -79,6 +82,8 @@ rustPlatform.buildRustPackage {
       --replace-fail '@out@' "$out"
     substitute desktop/data/dev.panzer.tessera.Desktop.service $out/share/dbus-1/services/dev.panzer.tessera.Desktop.service \
       --replace-fail '@out@' "$out"
+    install -d $out/share/tessera-desktop/translations
+    install -m644 desktop/translations/*.qm $out/share/tessera-desktop/translations/
   '';
 
   meta = {

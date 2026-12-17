@@ -12,20 +12,14 @@ const NAME_BYTES: usize = 16;
 const VIRTUAL: [&str; 10] = ["docker", "veth", "virbr", "br-", "tun", "tap", "wg", "tailscale", "zt", "ygg"];
 
 pub struct Nearby {
-    _mdns: ServiceDaemon,
+    mdns: ServiceDaemon,
+    advertised: Mutex<Option<String>>,
     found: Arc<Mutex<BTreeMap<String, Vec<String>>>>,
 }
 
 impl Nearby {
     pub fn start(fingerprint: &str, port: Option<u16>) -> Result<Self, String> {
         let mdns = ServiceDaemon::new().map_err(|error| error.to_string())?;
-        if let Some(port) = port {
-            let name = instance(fingerprint);
-            let info = ServiceInfo::new(TYPE, &name, &format!("{name}.local."), "", port, &[(FINGERPRINT, fingerprint)][..])
-                .map_err(|error| error.to_string())?
-                .enable_addr_auto();
-            mdns.register(info).map_err(|error| error.to_string())?;
-        }
         let events = mdns.browse(TYPE).map_err(|error| error.to_string())?;
         let found = Arc::new(Mutex::new(BTreeMap::new()));
         let seen = found.clone();
@@ -56,7 +50,29 @@ impl Nearby {
                 }
             })
             .map_err(|error| error.to_string())?;
-        Ok(Self { _mdns: mdns, found })
+        let nearby = Self { mdns, advertised: Mutex::default(), found };
+        if let Some(port) = port {
+            nearby.advertise(fingerprint, port)?;
+        }
+        Ok(nearby)
+    }
+
+    pub fn advertise(&self, fingerprint: &str, port: u16) -> Result<(), String> {
+        self.unadvertise();
+        let name = instance(fingerprint);
+        let info = ServiceInfo::new(TYPE, &name, &format!("{name}.local."), "", port, &[(FINGERPRINT, fingerprint)][..])
+            .map_err(|error| error.to_string())?
+            .enable_addr_auto();
+        let fullname = info.get_fullname().to_owned();
+        self.mdns.register(info).map_err(|error| error.to_string())?;
+        *lock(&self.advertised) = Some(fullname);
+        Ok(())
+    }
+
+    pub fn unadvertise(&self) {
+        if let Some(name) = lock(&self.advertised).take() {
+            let _ = self.mdns.unregister(&name);
+        }
     }
 
     pub fn addresses(&self, fingerprint: &str) -> Vec<String> {

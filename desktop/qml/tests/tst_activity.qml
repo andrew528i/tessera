@@ -9,7 +9,8 @@ OverlayTestCase {
     }
 
     function test_activity_shows_imports_and_exports_and_undoes_an_import() {
-        click(child("activityButton"))
+        root.showActivity()
+        settle()
         compare(root.view, "activity")
         compare(activityRequests, [true])
         const view = child("activity")

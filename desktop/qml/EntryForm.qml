@@ -22,16 +22,28 @@ ColumnLayout {
     property var typedShown: (name, value) => value
     property string passkey: ""
     property bool dropPasskey: false
+    property var websites: [""]
+    property var websiteInputs: ({})
+    property var customFields: []
+    property var protectedFields: []
+    property bool newCustomHidden: false
+    property bool duplicateOpen: false
+    property string duplicatePath: ""
+    property string duplicateMessage: ""
+    signal openSavedRequested(string path)
+    signal keepEditingRequested()
     property var groupOptions: []
     readonly property string rootGroupLabel: "General"
     readonly property var kinds: ["login", "note", "card"].concat(sshKeys ? ["ssh"] : [])
-    readonly property var kindLabels: ({ "login": "Login", "note": "Note", "card": "Card", "ssh": "SSH key" })
+    readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "ssh": qsTr("SSH key") })
+    readonly property var editLabels: ({ "login": qsTr("Edit login"), "note": qsTr("Edit note"), "card": qsTr("Edit card"), "ssh": qsTr("Edit SSH key") })
     readonly property bool totpVisible: kind === "login" || totpExpanded || totpField.text.length > 0
     property alias group: groupField.editText
     property alias title: titleField.text
     property alias totpUri: totpField.text
     property string validationError: ""
     readonly property color dangerColor: theme.danger
+    readonly property string titleRequiredMessage: qsTr("Title is required")
     spacing: 8
 
     signal saveRequested(var request)
@@ -63,9 +75,10 @@ ColumnLayout {
         property string label: ""
         property bool first: false
         property bool tall: false
+        property bool stacked: false
         default property alias content: slot.data
         Layout.fillWidth: true
-        implicitHeight: Math.max(40, slot.implicitHeight + (tall ? 16 : 8))
+        implicitHeight: stacked ? 62 : Math.max(40, slot.implicitHeight + (tall ? 16 : 8))
 
         Rectangle {
             visible: !row.first
@@ -78,8 +91,8 @@ ColumnLayout {
         Label {
             id: rowLabel
             x: 12
-            width: 96
-            y: row.tall ? 12 : (row.height - height) / 2
+            width: row.stacked ? row.width - 24 : 118
+            y: row.stacked ? 10 : (row.tall ? 12 : (row.height - height) / 2)
             text: row.label
             elide: Text.ElideRight
             color: theme.placeholderText
@@ -88,10 +101,10 @@ ColumnLayout {
         RowLayout {
             id: slot
             anchors.left: parent.left
-            anchors.leftMargin: 112
+            anchors.leftMargin: row.stacked ? 12 : 134
             anchors.right: parent.right
             anchors.rightMargin: 6
-            y: row.tall ? 6 : (row.height - height) / 2
+            y: row.stacked ? 28 : (row.tall ? 6 : (row.height - height) / 2)
             spacing: 2
         }
     }
@@ -140,7 +153,7 @@ ColumnLayout {
         PlainField {
             id: input
             objectName: secret.name
-            font.family: secret.shown ? "monospace" : Qt.application.font.family
+            font.family: "monospace"
             echoMode: secret.shown ? TextInput.Normal : TextInput.Password
         }
         OverlayButton {
@@ -149,7 +162,7 @@ ColumnLayout {
             implicitWidth: 52
             implicitHeight: 28
             fontSize: 11
-            text: secret.shown ? "Hide" : "Show"
+            text: secret.shown ? qsTr("Hide") : qsTr("Show")
             onClicked: secret.shown = !secret.shown
         }
     }
@@ -206,7 +219,8 @@ ColumnLayout {
         groupField.editText = entry.group ? entry.group.split(" / ").join("/") : rootGroupLabel
         titleField.text = entry.title || ""
         usernameField.text = entry.username || ""
-        urlField.text = entry.url || ""
+        websites = (entry.url || "").length > 0 ? entry.url.split("\n") : [""]
+        customFields = []
         periodField.value = entry.totpPeriod || 30
         digitsField.value = entry.totpDigits || 6
         algorithmField.currentIndex = Math.max(0, algorithmField.model.indexOf(entry.totpAlgorithm || "SHA1"))
@@ -222,10 +236,19 @@ ColumnLayout {
         }
     }
 
-    function setValues(values, snapshot) {
+    function setValues(values, snapshot, protectedList) {
         originalSnapshot = snapshot
+        protectedFields = protectedList || []
+        const lines = (values["urls"] || "").split("\n")
+        websites = lines.length > 0 && (lines.length > 1 || lines[0].trim().length > 0) ? lines : [""]
+        customFields = Object.keys(values).filter(key => key.startsWith("custom.")).map(key => ({
+            "name": key.slice(7),
+            "value": values[key] || "",
+            "hidden": protectedFields.indexOf(key) >= 0
+        }))
+        newCustomHidden = false
+        duplicateOpen = false
         usernameField.text = values["username"] || ""
-        urlField.text = values["urls"] || ""
         passwordField.text = values["password"] || ""
         holderField.text = values["card.holder"] || ""
         numberField.text = masked("card.number", values["card.number"])
@@ -244,6 +267,60 @@ ColumnLayout {
         edited()
     }
 
+    function setWebsite(index, text) {
+        if (index < 0 || index >= websites.length) {
+            return
+        }
+        websites[index] = text
+        edited()
+    }
+
+    function addWebsite() {
+        websites = websites.concat([""])
+        edited()
+    }
+
+    function removeWebsite(index) {
+        if (websites.length <= 1) {
+            websites = [""]
+        } else {
+            websites = websites.filter((_, at) => at !== index)
+        }
+        edited()
+    }
+
+    function addCustomField(name, value, hidden) {
+        const trimmed = name.trim()
+        if (trimmed.length === 0) {
+            return
+        }
+        customFields = customFields.concat([{ "name": trimmed, "value": value || "", "hidden": !!hidden }])
+        edited()
+    }
+
+    function setCustomText(index, key, text) {
+        if (index >= 0 && index < customFields.length) {
+            customFields[index][key] = text
+            edited()
+        }
+    }
+
+    function setCustomHidden(index, hidden) {
+        customFields = customFields.map((field, at) => at === index ? Object.assign({}, field, { "hidden": hidden }) : field)
+        edited()
+    }
+
+    function removeCustomField(index) {
+        customFields = customFields.filter((_, at) => at !== index)
+        edited()
+    }
+
+    function showDuplicate(path, message) {
+        duplicatePath = path
+        duplicateMessage = message
+        duplicateOpen = true
+    }
+
     function masked(name, value) {
         return typedShown(name, typedValue(name, value || ""))
     }
@@ -260,7 +337,7 @@ ColumnLayout {
     }
 
     function state() {
-        return JSON.stringify([kind, titleField.text, groupField.editText, values(), dropPasskey])
+        return JSON.stringify([kind, titleField.text, groupField.editText, values(), dropPasskey, websites, customFields])
     }
 
     function markClean() {
@@ -280,18 +357,24 @@ ColumnLayout {
         if (kind === "login") {
             result["username"] = usernameField.text
             result["password"] = passwordField.text
-            result["urls"] = urlField.text.trim()
+            result["urls"] = websites.map(line => line.trim()).filter(line => line.length > 0).join("\n")
         } else if (kind === "card") {
             result["card.holder"] = holderField.text
             result["card.number"] = typedValue("card.number", numberField.text)
             result["card.expiry"] = typedValue("card.expiry", expiryField.text)
             result["card.cvv"] = typedValue("card.cvv", cvvField.text)
             result["card.pin"] = typedValue("card.pin", pinField.text)
-            result["urls"] = urlField.text.trim()
+            result["urls"] = websites.map(line => line.trim()).filter(line => line.length > 0).join("\n")
         } else if (kind === "ssh") {
             result["ssh.public"] = publicKeyField.text.trim()
             result["ssh.private"] = privateKeyField.text.trim()
             result["ssh.passphrase"] = passphraseField.text
+        }
+        for (const field of customFields) {
+            const name = (field.name || "").trim()
+            if (name.length > 0) {
+                result["custom." + name] = field.value || ""
+            }
         }
         return result
     }
@@ -326,11 +409,16 @@ ColumnLayout {
         for (const field of [titleField, usernameField, passwordField, totpField]) {
             field.clear()
         }
-        for (const field of [urlField, holderField, numberField, expiryField, cvvField, pinField, publicKeyField, privateKeyField, passphraseField, notesField]) {
+        for (const field of [holderField, numberField, expiryField, cvvField, pinField, publicKeyField, privateKeyField, passphraseField, notesField]) {
             field.text = ""
         }
         passkey = ""
         dropPasskey = false
+        websites = [""]
+        customFields = []
+        protectedFields = []
+        newCustomHidden = false
+        duplicateOpen = false
         numberField.shown = false
         cvvField.shown = false
         pinField.shown = false
@@ -376,9 +464,15 @@ ColumnLayout {
     function focusable() {
         const fields = [titleField, groupField]
         if (kind === "login") {
-            fields.push(usernameField, passwordField, urlField.area)
+            fields.push(usernameField, passwordField)
         } else if (kind === "card") {
-            fields.push(holderField, numberField.input, expiryField, cvvField.input, pinField.input, urlField.area)
+            fields.push(holderField, numberField.input, expiryField, cvvField.input, pinField.input)
+        }
+        if (kind === "login" || kind === "card") {
+            const ordered = Object.keys(websiteInputs).map(key => Number(key)).sort((a, b) => a - b)
+            for (const key of ordered) {
+                fields.push(websiteInputs[key])
+            }
         } else if (kind === "ssh") {
             fields.push(publicKeyField.area)
             if (showPrivateKey) {
@@ -432,6 +526,10 @@ ColumnLayout {
         if (dropPasskey) {
             request["removePasskey"] = true
         }
+        const protectedNames = customFields.filter(field => field.hidden && (field.name || "").trim().length > 0).map(field => "custom." + field.name.trim())
+        if (protectedNames.length > 0) {
+            request["protected"] = protectedNames
+        }
         saveRequested(request)
     }
 
@@ -459,7 +557,7 @@ ColumnLayout {
 
         Label {
             Layout.fillWidth: true
-            text: form.creating ? "New entry" : "Edit " + form.kindLabels[form.kind].toLowerCase()
+            text: form.creating ? qsTr("New entry") : (form.editLabels[form.kind] || qsTr("Edit"))
             color: theme.windowText
             font.pixelSize: 15
             font.weight: Font.DemiBold
@@ -564,13 +662,14 @@ ColumnLayout {
                     PlainField {
                         id: titleField
                         objectName: "entryTitleField"
-                        placeholderText: "Title"
+                        placeholderText: qsTr("Title")
                         font.pixelSize: 16
                         font.weight: Font.DemiBold
                     }
                 }
                 FieldRow {
-                    label: "Group"
+                    label: qsTr("Group")
+                    stacked: true
 
                     FocusScope {
                         id: groupField
@@ -665,7 +764,7 @@ ColumnLayout {
                             prefix: "groupChoice"
                             model: groupField.chips
                             current: groupField.editText
-                            extra: "+ New group"
+                            extra: qsTr("+ New group")
                             background: theme.base
                             chipColor: theme.midlight
                             enabled: !form.busy
@@ -686,7 +785,7 @@ ColumnLayout {
                                 objectName: "newGroupField"
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 30
-                                placeholderText: "New group name"
+                                placeholderText: qsTr("New group name")
                                 font.pixelSize: 12
                                 color: theme.windowText
                                 placeholderTextColor: theme.faint
@@ -700,7 +799,7 @@ ColumnLayout {
                                     border.color: form.dangerColor
                                 }
                                 ToolTip.visible: newGroup.text.includes("/")
-                                ToolTip.text: "Group names cannot contain /"
+                                ToolTip.text: qsTr("Group names cannot contain /")
                                 Keys.onReturnPressed: groupField.finishNew(true)
                                 Keys.onEnterPressed: groupField.finishNew(true)
                                 Keys.onEscapePressed: groupField.finishNew(false)
@@ -708,7 +807,7 @@ ColumnLayout {
                             OverlayButton {
                                 objectName: "addNewGroupButton"
                                 variant: "quiet"
-                                text: "Add"
+                                text: qsTr("Add")
                                 Layout.preferredHeight: 30
                                 enabled: groupField.typedValid
                                 onClicked: groupField.finishNew(true)
@@ -716,7 +815,7 @@ ColumnLayout {
                             OverlayButton {
                                 objectName: "cancelNewGroupButton"
                                 variant: "quiet"
-                                text: "Cancel"
+                                text: qsTr("Cancel")
                                 Layout.preferredHeight: 30
                                 onClicked: groupField.finishNew(false)
                             }
@@ -729,17 +828,17 @@ ColumnLayout {
                 visible: form.kind === "login"
 
                 FieldRow {
-                    label: "Username"
+                    label: qsTr("Username")
                     first: true
-                    PlainField { id: usernameField; objectName: "entryUsernameField"; placeholderText: "name or email" }
+                    PlainField { id: usernameField; objectName: "entryUsernameField"; placeholderText: qsTr("name or email") }
                 }
                 FieldRow {
-                    label: "Password"
+                    label: qsTr("Password")
                     PlainField {
                         id: passwordField
                         objectName: "entryPasswordField"
-                        placeholderText: "optional"
-                        font.family: form.showPassword ? "monospace" : Qt.application.font.family
+                        placeholderText: qsTr("optional")
+                        font.family: "monospace"
                         echoMode: form.showPassword ? TextInput.Normal : TextInput.Password
                     }
                     OverlayButton {
@@ -748,7 +847,7 @@ ColumnLayout {
                         implicitWidth: 52
                         implicitHeight: 28
                         fontSize: 11
-                        text: form.showPassword ? "Hide" : "Show"
+                        text: form.showPassword ? qsTr("Hide") : qsTr("Show")
                         onClicked: form.showPassword = !form.showPassword
                     }
                     OverlayButton {
@@ -756,7 +855,7 @@ ColumnLayout {
                         variant: "quiet"
                         implicitHeight: 28
                         fontSize: 11
-                        text: "Generate"
+                        text: qsTr("Generate")
                         enabled: !form.busy
                         onClicked: form.generate()
                     }
@@ -767,24 +866,24 @@ ColumnLayout {
                 visible: form.kind === "card"
 
                 FieldRow {
-                    label: "Card holder"
+                    label: qsTr("Card holder")
                     first: true
-                    PlainField { id: holderField; objectName: "entryCardHolderField"; placeholderText: "as printed on the card" }
+                    PlainField { id: holderField; objectName: "entryCardHolderField"; placeholderText: qsTr("as printed on the card") }
                 }
                 FieldRow {
-                    label: "Number"
+                    label: qsTr("Number")
                     SecretField { id: numberField; name: "entryCardNumberField"; mask: "card.number" }
                 }
                 FieldRow {
-                    label: "Expiry"
-                    PlainField { id: expiryField; objectName: "entryCardExpiryField"; placeholderText: "MM/YY"; mask: "card.expiry" }
+                    label: qsTr("Expiry")
+                    PlainField { id: expiryField; objectName: "entryCardExpiryField"; placeholderText: qsTr("MM/YY"); mask: "card.expiry" }
                 }
                 FieldRow {
-                    label: "CVV"
+                    label: qsTr("CVV")
                     SecretField { id: cvvField; name: "entryCardCvvField"; mask: "card.cvv" }
                 }
                 FieldRow {
-                    label: "PIN"
+                    label: qsTr("PIN")
                     SecretField { id: pinField; name: "entryCardPinField"; mask: "card.pin" }
                 }
             }
@@ -794,7 +893,7 @@ ColumnLayout {
                 visible: form.passkey.length > 0
 
                 FieldRow {
-                    label: "Passkey"
+                    label: qsTr("Passkey")
                     first: true
 
                     RowLayout {
@@ -812,7 +911,7 @@ ColumnLayout {
                             variant: form.dropPasskey ? "quiet" : "danger"
                             implicitHeight: 26
                             fontSize: 11
-                            text: form.dropPasskey ? "Keep" : "Remove"
+                            text: form.dropPasskey ? qsTr("Keep") : qsTr("Remove")
                             enabled: !form.busy
                             onClicked: {
                                 form.dropPasskey = !form.dropPasskey
@@ -827,7 +926,7 @@ ColumnLayout {
                     Layout.leftMargin: 12
                     Layout.rightMargin: 12
                     Layout.bottomMargin: 8
-                    text: "Removed when you save. The site still lists this passkey until you remove it there too."
+                    text: qsTr("Removed when you save. The site still lists this passkey until you remove it there too.")
                     wrapMode: Text.WordWrap
                     color: theme.warning
                     font.pixelSize: 11
@@ -837,11 +936,68 @@ ColumnLayout {
             Card {
                 visible: form.kind === "login" || form.kind === "card"
 
-                FieldRow {
-                    label: "Websites"
-                    first: true
-                    tall: true
-                    LongField { id: urlField; name: "entryUrlField"; placeholder: "one website per line"; lines: 2 }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: 10
+                    spacing: 6
+
+                    Label { text: qsTr("Websites"); color: theme.placeholderText; font.pixelSize: 11 }
+
+                    Repeater {
+                        model: form.websites
+                        delegate: RowLayout {
+                            required property string modelData
+                            required property int index
+                            Layout.fillWidth: true
+                            spacing: 4
+
+                            TextField {
+                                id: websiteField
+                                objectName: index === 0 ? "entryUrlField" : "entryUrlField" + index
+                                Layout.fillWidth: true
+                                text: modelData
+                                property int websiteIndex: index
+                                Component.onCompleted: form.websiteInputs[index] = websiteField
+                                Component.onDestruction: delete form.websiteInputs[index]
+                                placeholderText: qsTr("website")
+                                background: Item {}
+                                color: theme.windowText
+                                placeholderTextColor: theme.faint
+                                selectionColor: theme.highlight
+                                selectedTextColor: theme.highlightedText
+                                font.pixelSize: 12
+                                activeFocusOnTab: true
+                                enabled: !form.busy
+                                selectByMouse: true
+                                onTextChanged: {
+                                    if (text !== modelData) {
+                                        form.setWebsite(index, text)
+                                    }
+                                }
+                                Keys.onReturnPressed: event => form.acceptField(event)
+                                Keys.onEnterPressed: event => form.acceptField(event)
+                            }
+                            OverlayButton {
+                                objectName: "entryRemoveWebsite:" + index
+                                variant: "quiet"
+                                implicitHeight: 26
+                                fontSize: 11
+                                enabled: !form.busy
+                                text: qsTr("Remove")
+                                onClicked: form.removeWebsite(index)
+                            }
+                        }
+                    }
+
+                    OverlayButton {
+                        objectName: "entryAddWebsite"
+                        variant: "quiet"
+                        implicitHeight: 26
+                        fontSize: 11
+                        enabled: !form.busy
+                        text: qsTr("Add website")
+                        onClicked: form.addWebsite()
+                    }
                 }
             }
 
@@ -849,26 +1005,26 @@ ColumnLayout {
                 visible: form.kind === "ssh"
 
                 FieldRow {
-                    label: "Public key"
+                    label: qsTr("Public key")
                     first: true
                     tall: true
-                    LongField { id: publicKeyField; name: "entrySshPublicField"; placeholder: "ssh-ed25519 AAAA…"; lines: 2 }
+                    LongField { id: publicKeyField; name: "entrySshPublicField"; placeholder: qsTr("ssh-ed25519 AAAA…"); lines: 2 }
                 }
                 FieldRow {
-                    label: "Private key"
+                    label: qsTr("Private key")
                     tall: form.showPrivateKey
 
                     LongField {
                         id: privateKeyField
                         name: "entrySshPrivateField"
                         visible: form.showPrivateKey
-                        placeholder: "-----BEGIN OPENSSH PRIVATE KEY-----"
+                        placeholder: qsTr("-----BEGIN OPENSSH PRIVATE KEY-----")
                         lines: 4
                     }
                     Label {
                         Layout.fillWidth: true
                         visible: !form.showPrivateKey
-                        text: privateKeyField.text ? "Hidden · " + privateKeyField.text.split("\n").length + " lines" : "Not set"
+                        text: privateKeyField.text ? qsTr("Hidden · ") + privateKeyField.text.split("\n").length + qsTr(" lines") : qsTr("Not set")
                         color: theme.faint
                         font.pixelSize: 12
                     }
@@ -878,7 +1034,7 @@ ColumnLayout {
                         implicitHeight: 28
                         fontSize: 11
                         Layout.alignment: Qt.AlignTop
-                        text: form.showPrivateKey ? "Hide" : privateKeyField.text ? "Show" : "Paste or type"
+                        text: form.showPrivateKey ? qsTr("Hide") : privateKeyField.text ? qsTr("Show") : qsTr("Paste or type")
                         onClicked: {
                             form.showPrivateKey = !form.showPrivateKey
                             if (form.showPrivateKey) {
@@ -888,17 +1044,17 @@ ColumnLayout {
                     }
                 }
                 FieldRow {
-                    label: "Passphrase"
+                    label: qsTr("Passphrase")
                     SecretField { id: passphraseField; name: "entrySshPassphraseField" }
                 }
             }
 
             Card {
                 FieldRow {
-                    label: "Notes"
+                    label: qsTr("Notes")
                     first: true
                     tall: true
-                    LongField { id: notesField; name: "entryNotesField"; placeholder: form.kind === "note" ? "Write anything" : "optional"; lines: form.kind === "note" ? 7 : 2 }
+                    LongField { id: notesField; name: "entryNotesField"; placeholder: form.kind === "note" ? qsTr("Write anything") : qsTr("optional"); lines: form.kind === "note" ? 7 : 2 }
                 }
             }
 
@@ -908,7 +1064,7 @@ ColumnLayout {
                 variant: "quiet"
                 Layout.alignment: Qt.AlignLeft
                 fontSize: 11
-                text: "+  Add a one-time code"
+                text: qsTr("+  Add a one-time code")
                 onClicked: {
                     form.totpExpanded = true
                     Qt.callLater(function() { totpField.forceActiveFocus() })
@@ -916,20 +1072,25 @@ ColumnLayout {
             }
 
             Card {
+                objectName: "totpCard"
                 visible: form.totpVisible
 
                 FieldRow {
-                    label: "One-time code"
+                    label: qsTr("One-time code")
                     first: true
 
                     PlainField {
                         id: totpField
                         objectName: "entryTotpField"
-                        placeholderText: "secret or otpauth:// link"
+                        placeholderText: qsTr("Secret")
+                        font.family: "monospace"
                         echoMode: form.showTotp ? TextInput.Normal : TextInput.Password
                         onTextChanged: {
                             if (activeFocus) {
                                 form.syncTotpOptions()
+                            }
+                            if (text.trim().length === 0) {
+                                form.totpOptions = false
                             }
                             form.edited()
                         }
@@ -940,7 +1101,7 @@ ColumnLayout {
                         implicitWidth: 52
                         implicitHeight: 28
                         fontSize: 11
-                        text: form.showTotp ? "Hide" : "Show"
+                        text: form.showTotp ? qsTr("Hide") : qsTr("Show")
                         onClicked: form.showTotp = !form.showTotp
                     }
                     OverlayButton {
@@ -950,25 +1111,32 @@ ColumnLayout {
                         implicitHeight: 28
                         implicitWidth: 34
                         enabled: !form.busy
-                        ToolTip.text: "Read a QR code from the screen"
+                        ToolTip.text: qsTr("Read a QR code from the screen")
                         ToolTip.visible: hovered
                         onClicked: form.totpCaptureRequested()
                     }
                 }
-                FieldRow {
-                    label: "Settings"
+            }
+            OverlayButton {
+                objectName: "totpOptionsButton"
+                visible: form.totpVisible && totpField.text.trim().length > 0
+                variant: "quiet"
+                Layout.alignment: Qt.AlignLeft
+                implicitHeight: 28
+                fontSize: 11
+                text: form.totpOptions ? qsTr("Done") : qsTr("Advanced")
+                onClicked: form.totpOptions = !form.totpOptions
+            }
+            Card {
+                objectName: "totpAdvancedPanel"
+                visible: form.totpVisible && form.totpOptions && totpField.text.trim().length > 0
 
-                    Label {
-                        Layout.fillWidth: true
-                        visible: !form.totpOptions
-                        text: periodField.value + " s · " + digitsField.value + " digits · " + algorithmField.currentText
-                        color: theme.windowText
-                        font.pixelSize: 12
-                    }
+                FieldRow {
+                    label: qsTr("Seconds")
+                    first: true
                     SpinBox {
                         id: periodField
                         objectName: "entryTotpPeriod"
-                        visible: form.totpOptions
                         from: 1
                         to: 300
                         value: 30
@@ -979,10 +1147,12 @@ ColumnLayout {
                         font.pixelSize: 11
                         Keys.onEscapePressed: form.closeRequested()
                     }
+                }
+                FieldRow {
+                    label: qsTr("Digits")
                     SpinBox {
                         id: digitsField
                         objectName: "entryTotpDigits"
-                        visible: form.totpOptions
                         from: 6
                         to: 8
                         value: 6
@@ -993,27 +1163,154 @@ ColumnLayout {
                         font.pixelSize: 11
                         Keys.onEscapePressed: form.closeRequested()
                     }
+                }
+                FieldRow {
+                    label: qsTr("Algorithm")
                     ComboBox {
                         id: algorithmField
                         objectName: "entryTotpAlgorithm"
-                        visible: form.totpOptions
                         model: ["SHA1", "SHA256", "SHA512"]
                         enabled: !form.busy
-                        Layout.preferredWidth: 96
+                        Layout.preferredWidth: 120
                         Layout.preferredHeight: 30
                         font.pixelSize: 11
                         Keys.onEscapePressed: form.closeRequested()
                     }
-                    OverlayButton {
-                        objectName: "totpOptionsButton"
-                        variant: "quiet"
-                        implicitHeight: 28
-                        fontSize: 11
-                        text: form.totpOptions ? "Done" : "Change"
-                        onClicked: form.totpOptions = !form.totpOptions
+                }
+            }
+            Card {
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: 10
+                    spacing: 6
+
+                    Label { text: qsTr("Custom fields"); color: theme.placeholderText; font.pixelSize: 11 }
+
+                    Repeater {
+                        model: form.customFields
+                        delegate: RowLayout {
+                            required property var modelData
+                            required property int index
+                            Layout.fillWidth: true
+                            spacing: 4
+
+                            TextField {
+                                objectName: "entryCustomName:" + index
+                                Layout.preferredWidth: 120
+                                text: modelData.name
+                                onTextChanged: if (text !== modelData.name) form.setCustomText(index, "name", text)
+                                placeholderText: qsTr("Name")
+                                background: Item {}
+                                color: theme.windowText
+                                placeholderTextColor: theme.faint
+                                selectionColor: theme.highlight
+                                selectedTextColor: theme.highlightedText
+                                font.pixelSize: 12
+                                activeFocusOnTab: true
+                                enabled: !form.busy
+                                selectByMouse: true
+                            }
+                            TextField {
+                                objectName: "entryCustomValue:" + index
+                                Layout.fillWidth: true
+                                text: modelData.value
+                                onTextChanged: if (text !== modelData.value) form.setCustomText(index, "value", text)
+                                echoMode: modelData.hidden ? TextInput.Password : TextInput.Normal
+                                font.family: modelData.hidden ? "monospace" : Qt.application.font.family
+                                placeholderText: qsTr("Value")
+                                background: Item {}
+                                color: theme.windowText
+                                placeholderTextColor: theme.faint
+                                selectionColor: theme.highlight
+                                selectedTextColor: theme.highlightedText
+                                font.pixelSize: 12
+                                activeFocusOnTab: true
+                                enabled: !form.busy
+                                selectByMouse: true
+                            }
+                            OverlayButton {
+                                objectName: "entryCustomHidden:" + index
+                                variant: modelData.hidden ? "primary" : "quiet"
+                                implicitHeight: 26
+                                fontSize: 11
+                                enabled: !form.busy
+                                text: modelData.hidden ? qsTr("Hidden") : qsTr("Visible")
+                                onClicked: form.setCustomHidden(index, !modelData.hidden)
+                            }
+                            OverlayButton {
+                                objectName: "entryCustomRemove:" + index
+                                variant: "quiet"
+                                implicitHeight: 26
+                                fontSize: 11
+                                enabled: !form.busy
+                                text: qsTr("Remove")
+                                onClicked: form.removeCustomField(index)
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        TextField {
+                            id: newCustomName
+                            objectName: "entryCustomNewName"
+                            Layout.preferredWidth: 120
+                            placeholderText: qsTr("Field name")
+                            background: Item {}
+                            color: theme.windowText
+                            placeholderTextColor: theme.faint
+                            selectionColor: theme.highlight
+                            selectedTextColor: theme.highlightedText
+                            font.pixelSize: 12
+                            activeFocusOnTab: true
+                            enabled: !form.busy
+                            selectByMouse: true
+                        }
+                        TextField {
+                            id: newCustomValue
+                            objectName: "entryCustomNewValue"
+                            Layout.fillWidth: true
+                            echoMode: form.newCustomHidden ? TextInput.Password : TextInput.Normal
+                            font.family: form.newCustomHidden ? "monospace" : Qt.application.font.family
+                            placeholderText: qsTr("Value")
+                            background: Item {}
+                            color: theme.windowText
+                            placeholderTextColor: theme.faint
+                            selectionColor: theme.highlight
+                            selectedTextColor: theme.highlightedText
+                            font.pixelSize: 12
+                            activeFocusOnTab: true
+                            enabled: !form.busy
+                            selectByMouse: true
+                        }
+                        OverlayButton {
+                            objectName: "entryCustomAddHidden"
+                            variant: form.newCustomHidden ? "primary" : "quiet"
+                            implicitHeight: 26
+                            fontSize: 11
+                            enabled: !form.busy
+                            text: form.newCustomHidden ? qsTr("Hidden") : qsTr("Visible")
+                            onClicked: form.newCustomHidden = !form.newCustomHidden
+                        }
+                        OverlayButton {
+                            objectName: "entryCustomAdd"
+                            implicitHeight: 26
+                            fontSize: 11
+                            enabled: !form.busy && newCustomName.text.trim().length > 0
+                            text: qsTr("Add")
+                            onClicked: {
+                                form.addCustomField(newCustomName.text, newCustomValue.text, form.newCustomHidden)
+                                newCustomName.text = ""
+                                newCustomValue.text = ""
+                                form.newCustomHidden = false
+                            }
+                        }
                     }
                 }
             }
+
         }
     }
 
@@ -1031,22 +1328,22 @@ ColumnLayout {
 
         Label {
             Layout.fillWidth: true
-            visible: form.validationError.length > 0 && form.validationError !== "Title is required"
+            visible: form.validationError.length > 0 && form.validationError !== form.titleRequiredMessage
             text: form.validationError
             wrapMode: Text.WordWrap
             color: form.dangerColor
             font.pixelSize: 11
         }
-        Item { Layout.fillWidth: true; visible: !(form.validationError.length > 0 && form.validationError !== "Title is required") }
+        Item { Layout.fillWidth: true; visible: !(form.validationError.length > 0 && form.validationError !== form.titleRequiredMessage) }
         OverlayButton {
             objectName: "laterButton"
-            text: "Discard"
+            text: qsTr("Discard")
             onClicked: form.cancelRequested()
         }
         OverlayButton {
             objectName: "saveEntryButton"
             variant: "primary"
-            text: form.creating ? "Add entry" : "Save"
+            text: form.creating ? qsTr("Add entry") : qsTr("Save")
             enabled: !form.busy && !form.validationError && titleField.text.trim().length > 0
             onClicked: form.submit()
         }

@@ -73,7 +73,8 @@ OverlayTestCase {
     }
 
     function test_new_group_creation_and_live_validation() {
-        click(child("manageGroupsButton"))
+        root.showGroupManager()
+        settle()
         click(child("newGroupButton"))
         const field = child("newGroupName")
         const save = child("saveNewGroupButton")
@@ -88,7 +89,8 @@ OverlayTestCase {
     }
 
     function test_group_manager_rename_delete_and_back() {
-        click(child("manageGroupsButton"))
+        root.showGroupManager()
+        settle()
         compare(root.view, "groups")
         const manager = child("groupManager")
         compare(manager.groupCount, 2)

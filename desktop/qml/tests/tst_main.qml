@@ -1,0 +1,571 @@
+import QtQuick
+import QtTest
+
+TestCase {
+    id: testCase
+    name: "MainWindowFlows"
+    when: windowShown
+
+    property var main: null
+    property var fake: null
+
+    function entries() {
+        return [
+            { "title": "GitHub", "url": "https://github.com", "username": "octocat", "group": "Work", "path": "/Work/GitHub", "kind": "login", "hasPassword": true, "hasTotp": true, "totpPeriod": 30, "recent": 0, "tags": "" },
+            { "title": "GitLab", "url": "https://gitlab.com", "username": "developer", "group": "Work", "path": "/Work/GitLab", "kind": "login", "hasPassword": true, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "" },
+            { "title": "Mail", "url": "https://mail.example.com", "username": "person@example.com", "group": "Personal", "path": "/Personal/Mail", "kind": "login", "hasPassword": true, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "" }
+        ]
+    }
+
+    function init() {
+        const fakeComponent = Qt.createComponent(Qt.resolvedUrl("FakeBackend.qml"))
+        verify(fakeComponent.status === Component.Ready, fakeComponent.errorString())
+        fake = fakeComponent.createObject(null)
+        const component = Qt.createComponent(Qt.resolvedUrl("../MainWindow.qml"))
+        verify(component.status === Component.Ready, component.errorString())
+        main = component.createObject(null, { "api": fake })
+        verify(main !== null, "cannot create MainWindow.qml")
+        main.setEntries(entries(), ["Work", "Personal"])
+        main.reloadSettings()
+        main.reloadStatus()
+        tryVerify(() => main.visible, 3000, "the window shows")
+        main.requestActivate()
+        settle()
+    }
+
+    function cleanup() {
+        if (main) {
+            main.close()
+            main.destroy()
+        }
+        main = null
+        fake = null
+    }
+
+    function named(name) {
+        const stack = [main.contentItem]
+        while (stack.length > 0) {
+            const current = stack.pop()
+            if (current.objectName === name) {
+                return current
+            }
+            stack.push(...current.children)
+        }
+        return null
+    }
+
+    function item(text) {
+        const stack = [main.contentItem]
+        while (stack.length > 0) {
+            const current = stack.pop()
+            if (current.text === text && current.visible) {
+                return current
+            }
+            stack.push(...current.children)
+        }
+        return null
+    }
+
+    function click(target) {
+        verify(target !== null, "nothing to click")
+        mouseClick(target, target.width / 2, target.height / 2)
+    }
+
+    function settle() {
+        wait(0)
+    }
+
+    function press(name) {
+        tryVerify(() => named(name) !== null, 3000, "no control named " + name)
+        named(name).clicked()
+        wait(0)
+    }
+
+    function size() {
+        wait(0)
+    }
+
+    function test_welcome_offers_three_ways_to_start() {
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        settle()
+        verify(named("welcome").visible)
+        press("welcomeCreateButton")
+        named("createPassword").field.text = "correct horse"
+        named("createRepeat").field.text = "correct horse"
+        named("createName").field.text = "Desk"
+        press("createSubmit")
+        const created = fake.last("initVault")
+        verify(created !== null)
+        compare(created, ["initVault", "correct horse", "correct horse", "Desk"])
+
+        main.welcomeMode = "choices"
+        press("welcomeJoinButton")
+        named("joinLink").field.text = "tessera://PAIR"
+        named("joinPassword").field.text = "correct horse"
+        named("joinName").field.text = "Desk"
+        press("joinSubmit")
+        compare(fake.last("joinVault"), ["joinVault", "tessera://PAIR", "correct horse", "Desk"])
+
+        main.welcomeMode = "choices"
+        press("welcomeRestoreButton")
+        main.restoreData = "QkFDS1VQ"
+        named("restorePassword").field.text = "correct horse"
+        named("restoreRepeat").field.text = "correct horse"
+        named("restoreName").field.text = "Desk"
+        press("restoreSubmit")
+        compare(fake.last("restoreVault"), ["restoreVault", "QkFDS1VQ", "correct horse", "correct horse", "Desk"])
+    }
+
+    function test_passwords_show_groups_in_vault_order_and_entries() {
+        main.setEntries(entries(), ["Zeta", "Work", "Personal"])
+        settle()
+        verify(named("passwordsView").visible)
+        const list = named("mainEntryList")
+        compare(list.count, 3)
+        const strip = named("mainGroupStrip")
+        compare(strip.model[1].label, "Zeta  0")
+        compare(strip.model[2].label, "Work  2")
+        compare(strip.model[3].label, "Personal  1")
+    }
+
+    function test_selecting_entries_multi_select_and_moving_to_trash_offers_undo() {
+        settle()
+        const github = named("entryRow:GitHub")
+        const gitlab = named("entryRow:GitLab")
+        verify(github !== null && gitlab !== null)
+        mouseClick(github, 20, 20)
+        compare(fake.last("loadDetails"), ["loadDetails", "/Work/GitHub"])
+        mouseClick(github, 20, 20, Qt.LeftButton, Qt.ControlModifier)
+        mouseClick(gitlab, 20, 20, Qt.LeftButton, Qt.ControlModifier)
+        main.deleteSelected()
+        compare(fake.last("deleteEntries"), ["deleteEntries", "[\"/Work/GitHub\",\"/Work/GitLab\"]"])
+    }
+
+    function test_choosing_entries_for_a_group_shows_the_delta_and_moves_in_one_request() {
+        settle()
+        main.chooseEntriesFor("Work")
+        settle()
+        const dialog = named("chooseEntriesDialog")
+        verify(dialog.visible)
+        compare(main.chooseDelta(), { "added": 0, "removed": 0 })
+        verify(!named("chooseSave").enabled)
+        main.chooseToggled("/Work/GitHub")
+        main.chooseToggled("/Personal/Mail")
+        compare(main.chooseDelta(), { "added": 1, "removed": 1 })
+        compare(named("chooseSave").text, "Save · +1 −1")
+        verify(named("chooseSave").enabled)
+        press("chooseSave")
+        const moved = fake.last("moveEntries")
+        verify(moved !== null)
+        const moves = JSON.parse(moved[1])
+        const previous = JSON.parse(moved[2])
+        compare(moves.length, 2)
+        compare(previous.length, 2)
+        compare(moves.find(move => move.id === "/Personal/Mail").group, null)
+        verify(!dialog.visible)
+    }
+
+    function test_settings_groups_persist_every_choice() {
+        settle()
+        main.selectSection("settings")
+        settle()
+        verify(named("settingsView").visible)
+        press("lockAfter:240")
+        compare(fake.last("setLockAfter"), ["setLockAfter", 240])
+        press("clipboard:60")
+        compare(fake.last("setClipboardSeconds"), ["setClipboardSeconds", 60])
+        press("autostartToggle")
+        compare(fake.last("setAutostart"), ["setAutostart", true])
+        const picker = named("languagePicker")
+        verify(picker !== null, "the language row opens a menu")
+        compare(picker.value, "System default")
+        press("languagePicker")
+        settle()
+        tryVerify(() => findChild(main, "language:ru") !== null, 1000, "the language menu lists Russian")
+        const ruItem = findChild(main, "language:ru")
+        ruItem.triggered()
+        wait(0)
+        compare(fake.last("setLanguage"), ["setLanguage", "ru"])
+        press("websiteIconsToggle")
+        compare(fake.last("setWebsiteIcons"), ["setWebsiteIcons", false])
+        press("lockOnScreenLockToggle")
+        compare(fake.last("setLockOnScreenLock"), ["setLockOnScreenLock", false])
+        press("generatorStyle:words")
+        compare(fake.last("setGenerator"), ["setGenerator", "words", 20])
+        press("settingsQuit")
+        verify(fake.last("quitApp") !== null)
+    }
+
+    function test_settings_rows_share_one_style_and_fallback_actions_live_in_the_change_flow() {
+        settle()
+        main.selectSection("settings")
+        settle()
+        const quit = named("settingsQuit")
+        const change = named("changePasswordButton")
+        const backup = named("backupOpen")
+        verify(quit && change && backup, "all action rows exist")
+        compare(quit.height, change.height, "action rows share one height")
+        compare(change.height, backup.height, "action rows share one height")
+        compare(quit.width, change.width, "action rows share one width")
+        compare(named("languagePicker").value, "System default")
+        verify(named("shortcutChange").visible)
+        verify(!named("shortcutRemove").visible)
+        verify(!named("shortcutConfigure").visible)
+        press("shortcutChange")
+        settle()
+        verify(named("shortcutRemove").visible)
+        verify(named("shortcutConfigure").visible)
+        press("shortcutConfigure")
+        compare(fake.last("configureShortcut"), ["configureShortcut"])
+        verify(!main.recordingShortcut)
+        verify(!named("shortcutRemove").visible)
+        verify(named("shortcutChange").visible)
+    }
+
+    function test_the_shortcut_recorder_records_keeps_and_cancels() {
+        settle()
+        main.selectSection("settings")
+        settle()
+        compare(named("shortcutValue").text, "Super+P")
+        verify(named("shortcutChange").visible)
+        verify(!named("shortcutRemove").visible)
+        verify(!named("shortcutConfigure").visible)
+        press("shortcutChange")
+        verify(main.recordingShortcut)
+        verify(!named("shortcutChange").visible)
+        verify(named("shortcutRemove").visible, "Remove lives inside the Change flow")
+        verify(named("shortcutConfigure").visible, "the desktop-settings fallback lives inside the Change flow")
+        verify(named("shortcutCancel").visible)
+        settle()
+        named("shortcutRecorder").forceActiveFocus()
+        keyClick(Qt.Key_P, Qt.ControlModifier)
+        keyClick(Qt.Key_Enter)
+        compare(fake.last("setShortcut"), ["setShortcut", "Ctrl+P"])
+        verify(!main.recordingShortcut)
+        verify(named("shortcutChange").visible)
+        verify(!named("shortcutRemove").visible)
+        press("shortcutChange")
+        settle()
+        named("shortcutRecorder").forceActiveFocus()
+        keyClick(Qt.Key_K, Qt.AltModifier)
+        keyClick(Qt.Key_Escape)
+        verify(!main.recordingShortcut)
+        compare(fake.last("setShortcut"), ["setShortcut", "Ctrl+P"], "escape keeps the old shortcut")
+        press("shortcutChange")
+        settle()
+        press("shortcutRemove")
+        compare(fake.last("setShortcut"), ["setShortcut", ""])
+        verify(!main.recordingShortcut)
+        fake.prefs = Object.assign({}, fake.prefs, { "shortcut": "Meta+P", "shortcutManaged": true })
+        fake.commit()
+        main.selectSection("settings")
+        settle()
+        compare(named("shortcutValue").text, "Set by your system configuration")
+        verify(!named("shortcutChange").visible)
+        verify(!named("shortcutRemove").visible)
+    }
+
+    function test_devices_add_a_device_with_a_qr_and_detect_it_joining() {
+        fake.prefs = Object.assign({}, fake.prefs, { "shortcut": "Super+P", "shortcutManaged": false })
+        fake.commit()
+        main.selectSection("devices")
+        settle()
+        main.handleScreen("devices", [
+            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": 2000000000000, "addresses": ["10.0.0.2:7700"] },
+            { "fingerprint": "phone1", "name": "Pixel 9", "kind": "mobile", "this": false, "added": 1, "seen": 1999990000000, "addresses": [] }
+        ])
+        settle()
+        verify(named("deviceRow:Desk") !== null)
+        verify(named("deviceRow:Pixel 9") !== null)
+        press("addDeviceButton")
+        verify(named("addDeviceDialog").visible)
+        verify(fake.last("loadListen") !== null)
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        settle()
+        press("addDeviceListenToggle")
+        compare(fake.last("setListen"), ["setListen", true])
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        settle()
+        named("addDeviceName").field.text = "New phone"
+        press("showCodeButton")
+        compare(fake.last("addDevice"), ["addDevice", "New phone"])
+        main.handleScreen("invite", { "link": "tessera://PAIR", "expires": 2000000060000 })
+        settle()
+        verify(named("addDeviceQr").visible)
+        compare(named("addDeviceQr").width, named("addDeviceQr").height)
+        verify(named("addDeviceQr").width > 100)
+        verify(named("inviteCountdown").text.indexOf("Works once,") === 0, named("inviteCountdown").text)
+        verify(/Works once, (1:00|0:59) left/.test(named("inviteCountdown").text), named("inviteCountdown").text)
+        press("copyPairingCommand")
+        compare(fake.last("copyValue")[1], "tessera pair 'tessera://PAIR'")
+        main.handleScreen("devices", [
+            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": 2000000000000, "addresses": ["10.0.0.2:7700"] },
+            { "fingerprint": "phone1", "name": "Pixel 9", "kind": "mobile", "this": false, "added": 1, "seen": 1999990000000, "addresses": [] },
+            { "fingerprint": "phone2", "name": "Pixel 9", "kind": "mobile", "this": false, "added": 2, "seen": 2000000000000, "addresses": [] }
+        ])
+        compare(main.joiningResult, "Pixel 9 joined the vault and is syncing now.")
+        press("cancelAddDevice")
+        verify(!named("addDeviceDialog").visible)
+    }
+
+    function test_trash_restores_and_deletes_forever_with_confirmation() {
+        main.selectSection("trash")
+        settle()
+        main.handleScreen("trash", [
+            { "path": "/old/One", "title": "One", "trashed": 2000000000000 - 2 * 86400000 },
+            { "path": "/old/Two", "title": "Two", "trashed": 2000000000000 - 86400000 }
+        ])
+        settle()
+        verify(named("trashRow:One") !== null)
+        verify(named("restoreTrash:One") !== null)
+        press("restoreTrash:One")
+        compare(fake.last("restoreEntries"), ["restoreEntries", "[\"/old/One\"]"])
+        press("purgeTrash:Two")
+        verify(main.purgePath === "/old/Two")
+        main.purgePath = ""
+        press("emptyTrashButton")
+        verify(main.emptyTrashOpen)
+        main.emptyTrashOpen = false
+        main.handleScreen("trash", [])
+        settle()
+        compare(main.trash.length, 0)
+    }
+
+    function test_history_lists_versions_and_restores_a_confirmed_one() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        press("historyTab")
+        compare(fake.last("loadHistory"), ["loadHistory", "/Work/GitHub"])
+        main.handleScreen("history", [
+            { "version": { "m": 1000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 3600000, "fields": [{ "name": "password", "value": null, "protected": true }] }
+        ])
+        settle()
+        compare(main.historyVersions.length, 1)
+        tryVerify(() => named("restoreVersion:1000") !== null, 3000, "the version is listed")
+        press("restoreVersion:1000")
+        verify(main.visible)
+        main.restoreVersion(main.historyVersions[0].version)
+        compare(fake.last("revertVersion"), ["revertVersion", "/Work/GitHub", JSON.stringify({ "m": 1000, "c": 1, "d": "00000000000000000000000000000000" })])
+    }
+
+    function test_password_health_groups_and_opens_entries() {
+        main.selectSection("health")
+        settle()
+        verify(fake.last("loadHealth") !== null)
+        main.handleScreen("health", {
+            "reused": [[{ "id": "/Work/GitHub", "title": "GitHub" }, { "id": "/Work/GitLab", "title": "GitLab" }]],
+            "weak": [{ "id": "/Personal/Mail", "title": "Mail", "score": 1 }]
+        })
+        settle()
+        press("healthReused:/Work/GitHub")
+        compare(main.section, "passwords")
+        compare(main.selectedPath, "/Work/GitHub")
+    }
+
+    function test_closing_the_window_keeps_tessera_running_and_explains_it_once_without_a_tray() {
+        fake.tray = false
+        fake.prefs = Object.assign({}, fake.prefs, { "backgroundNotified": false })
+        fake.commit()
+        main.close()
+        compare(fake.last("closeMain"), ["closeMain"])
+        verify(fake.last("notify") !== null, JSON.stringify(fake.calls))
+        console.log("NOTIFY", JSON.stringify(fake.last("notify")))
+        verify(fake.last("notify")[1].indexOf("keeps running in the background") >= 0, JSON.stringify(fake.last("notify")))
+        verify(fake.last("markBackgroundNotified") !== null)
+    }
+
+    function test_finish_setup_card_offers_the_shortcut_and_autostart_once() {
+        fake.prefs = Object.assign({}, fake.prefs, { "setupDone": false })
+        fake.commit()
+        settle()
+        verify(named("setupUseShortcut").visible, "the finish setup card is offered " + JSON.stringify(main.settings))
+        press("setupAutostart")
+        compare(fake.last("setAutostart"), ["setAutostart", true])
+        press("setupDismiss")
+        verify(fake.last("dismissSetup") !== null, JSON.stringify(fake.calls))
+        fake.prefs = Object.assign({}, fake.prefs, { "setupDone": true })
+        fake.commit()
+        settle()
+        verify(!named("setupUseShortcut").visible)
+    }
+
+    function test_countdown_uses_the_real_invite_expiry_in_minutes_and_seconds() {
+        main.openAddDevice()
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        main.handleScreen("invite", { "link": "tessera://PAIR?x=1", "expires": 2000000065000 })
+        settle()
+        compare(named("inviteCountdown").text, "Works once, 1:05 left")
+    }
+
+    function test_rows_show_the_website_icon_path_from_the_backend_and_update_it() {
+        const github = Object.assign({}, entries()[0], { "icon": "file:///tmp/github.png", "site": "github.com", "sites": "github.com" })
+        main.setEntries([github], ["Work"])
+        settle()
+        const row = named("entryRow:GitHub")
+        verify(row !== null)
+        const image = descendants(row).find(current => current.objectName === "entryIconImage")
+        verify(image !== null, "the row has an icon image")
+        compare(image.source, "file:///tmp/github.png")
+        fake.websiteIconReady("github.com", "file:///tmp/github-2.png", 3)
+        settle()
+        compare(descendants(named("entryRow:GitHub")).find(current => current.objectName === "entryIconImage").source, "file:///tmp/github-2.png")
+    }
+
+    function descendants(start) {
+        const found = []
+        const stack = [start]
+        while (stack.length > 0) {
+            const current = stack.pop()
+            found.push(current)
+            stack.push(...current.children)
+        }
+        return found
+    }
+
+    function test_ctrl_a_and_shift_arrows_select_the_passwords_list() {
+        settle()
+        mouseClick(named("entryRow:GitHub"), 20, 20)
+        settle()
+        keyClick(Qt.Key_Down, Qt.ShiftModifier)
+        settle()
+        compare(main.selectedPaths.length, 2)
+        verify(main.selectedPaths.indexOf("/Work/GitHub") >= 0 && main.selectedPaths.indexOf("/Work/GitLab") >= 0)
+        keyClick(Qt.Key_A, Qt.ControlModifier)
+        settle()
+        compare(main.selectedPaths.length, 3)
+    }
+
+    function test_groups_reorder_by_drag_signal_and_keep_the_menu_alternative() {
+        settle()
+        const strip = named("mainGroupStrip")
+        verify(strip.reorderable)
+        strip.moved(1, 2)
+        settle()
+        compare(fake.last("moveGroup"), ["moveGroup", "Work", 1])
+        main.currentGroup = "Personal"
+        settle()
+        main.moveCurrentGroup(-1)
+        settle()
+        compare(fake.last("moveGroup"), ["moveGroup", "Personal", 0])
+        main.currentGroup = "Work"
+        settle()
+        main.moveCurrentGroup(1)
+        settle()
+        compare(fake.last("moveGroup"), ["moveGroup", "Work", 1])
+        main.moveCurrentGroup(-1)
+        settle()
+        compare(fake.last("moveGroup"), ["moveGroup", "Work", 1], "the first group does not move above the top")
+    }
+
+    function test_recovery_banner_opens_the_dialog_and_recovers_with_the_other_password() {
+        fake.info.recovery = true
+        main.reloadStatus()
+        settle()
+        verify(named("recoveryBanner").visible)
+        press("recoveryBannerButton")
+        settle()
+        verify(main.recoverOpen)
+        named("recoverPassword").field.text = "other-secret"
+        press("recoverSubmit")
+        compare(fake.last("recover"), ["recover", "other-secret"])
+    }
+
+    function test_duplicate_dialog_opens_the_saved_entry_or_keeps_editing() {
+        settle()
+        main.showDuplicate("/Work/GitHub", "This entry already exists. Open it from the list to change it.")
+        settle()
+        verify(main.duplicateOpen)
+        press("duplicateKeepEditing")
+        verify(!main.duplicateOpen)
+        main.showDuplicate("/Work/GitLab", "This entry already exists.")
+        settle()
+        press("duplicateOpenSaved")
+        settle()
+        compare(main.selectedPath, "/Work/GitLab")
+        compare(main.detailsTab, "details")
+    }
+    function test_search_field_uses_the_shared_magnifier_icon() {
+        const icon = named("searchIcon")
+        verify(icon !== null)
+        verify(icon.width >= 15 && icon.height >= 15)
+        compare(icon.children.length, 2)
+        const lens = icon.children[0]
+        const handle = icon.children[1]
+        verify(lens.radius > 0 && lens.border.width > 0)
+        verify(handle.rotation === 45, "the handle points down and to the right")
+    }
+
+    function detailsFieldsForTest() {
+        return [
+            { "name": "username", "label": "Username", "value": "octocat", "shown": "octocat", "masked": "octocat", "secret": false, "multiline": false },
+            { "name": "password", "label": "Password", "value": null, "shown": "••••••••••", "masked": "••••••••••", "secret": true, "multiline": false },
+            { "name": "website:1", "label": "Website", "value": "https://github.com", "shown": "https://github.com", "masked": "https://github.com", "secret": false, "multiline": false }
+        ]
+    }
+
+    function test_details_actions_stay_on_one_row_at_the_minimum_window_width() {
+        main.width = 720
+        main.height = 480
+        settle()
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", 2000000030)
+        settle()
+        verify(named("detailsOpenButton") === null)
+        const edit = named("detailsEditButton")
+        const trash = named("detailsDeleteButton")
+        const separator = named("detailsActionSeparator")
+        const pane = named("detailsPane")
+        verify(edit && trash && separator && pane)
+        verify(edit.visible && trash.visible && separator.visible)
+        const editY = edit.mapToItem(main.contentItem, 0, 0).y
+        compare(trash.mapToItem(main.contentItem, 0, 0).y, editY)
+        const left = pane.mapToItem(main.contentItem, 0, 0).x
+        const right = left + pane.width
+        verify(edit.mapToItem(main.contentItem, 0, 0).x >= left)
+        verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= right + 0.5)
+        const column = named("detailsColumn")
+        verify(column !== null)
+        const contentRight = column.mapToItem(main.contentItem, column.width, 0).x
+        verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= contentRight + 0.5, "the actions stay inside the padded details content")
+        verify(separator.mapToItem(main.contentItem, 0, 0).x >= edit.mapToItem(main.contentItem, edit.width, 0).x)
+        verify(separator.mapToItem(main.contentItem, 0, 0).x <= trash.mapToItem(main.contentItem, 0, 0).x)
+    }
+
+    function test_narrow_window_keeps_the_long_label_wrapped_and_actions_fitting() {
+        const source = "Lock when the screen locks or the computer sleeps"
+        const translated = qsTranslate("MainWindow", source)
+        if (translated === source) {
+            return
+        }
+        main.width = 720
+        main.height = 480
+        main.selectSection("settings")
+        settle()
+        const label = item(translated)
+        verify(label !== null, "the long setting label is shown")
+        const sidebar = named("sidebar")
+        const labelPos = label.mapToItem(main.contentItem, 0, 0)
+        const sidebarRight = sidebar.mapToItem(main.contentItem, sidebar.width, 0).x
+        verify(labelPos.x >= sidebarRight - 0.5, "the label starts inside the settings pane")
+        verify(labelPos.x + label.width <= main.width + 0.5, "the label fits inside the window")
+        verify(label.height + 0.5 >= label.contentHeight, "the wrapped label is not clipped vertically")
+        verify(label.lineCount >= 1)
+        main.selectSection("passwords")
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", 2000000030)
+        settle()
+        verify(named("detailsOpenButton") === null)
+        const edit = named("detailsEditButton")
+        const trash = named("detailsDeleteButton")
+        const pane = named("detailsPane")
+        verify(edit && trash && pane)
+        verify(edit.visible && trash.visible)
+        const left = pane.mapToItem(main.contentItem, 0, 0).x
+        verify(edit.mapToItem(main.contentItem, 0, 0).x >= left - 0.5)
+        verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= left + pane.width + 0.5, "both actions fit in the details pane")
+        const editY = edit.mapToItem(main.contentItem, 0, 0).y
+        compare(trash.mapToItem(main.contentItem, 0, 0).y, editY)
+    }
+
+}

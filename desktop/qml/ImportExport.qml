@@ -165,7 +165,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Label {
-            text: "Import and export"
+            text: qsTr("Import and export")
             color: palette.windowText
             font.pixelSize: 15
             font.weight: Font.DemiBold
@@ -178,7 +178,7 @@ ColumnLayout {
             enabled: !importExport.busy
             onClicked: importExport.closeRequested()
             ToolTip.visible: hovered
-            ToolTip.text: "Back"
+            ToolTip.text: qsTr("Back")
         }
     }
 
@@ -189,21 +189,21 @@ ColumnLayout {
         OverlayButton {
             objectName: "importButton"
             Layout.fillWidth: true
-            text: "Import from a file…"
+            text: qsTr("Import from a file…")
             enabled: !importExport.busy
             onClicked: importExport.stage = "source"
         }
         OverlayButton {
             objectName: "exportTesseraButton"
             Layout.fillWidth: true
-            text: "Export…"
+            text: qsTr("Export…")
             enabled: !importExport.busy
             onClicked: importExport.startExport()
         }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: "Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions."
+            text: qsTr("Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.")
             color: palette.placeholderText
             font.pixelSize: 11
         }
@@ -214,21 +214,21 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
         Label {
-            text: "Where do your passwords come from?"
+            text: qsTr("Where do your passwords come from?")
             color: palette.windowText
             font.pixelSize: 13
         }
         OverlayButton {
             objectName: "importSourceTessera"
             Layout.fillWidth: true
-            text: "Tessera backup"
+            text: qsTr("Tessera backup")
             enabled: !importExport.busy
             onClicked: importExport.startImport("tessera")
         }
         OverlayButton {
             objectName: "importSourceKeepass"
             Layout.fillWidth: true
-            text: "KeePassXC"
+            text: qsTr("KeePassXC")
             enabled: !importExport.busy
             onClicked: importExport.startImport("keepass")
         }
@@ -245,14 +245,14 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
         Label {
-            text: importExport.source === "keepass" ? "Pick a KeePassXC export or database" : "Pick a Tessera backup file"
+            text: importExport.source === "keepass" ? qsTr("Pick a KeePassXC export or database") : qsTr("Pick a Tessera backup file")
             color: palette.windowText
             font.pixelSize: 13
         }
         OverlayButton {
             objectName: "chooseImportFile"
             Layout.fillWidth: true
-            text: importExport.fileName ? "Choose another file…" : "Choose file…"
+            text: importExport.fileName ? qsTr("Choose another file…") : qsTr("Choose file…")
             enabled: !importExport.busy
             onClicked: importFileDialog.open()
         }
@@ -283,7 +283,7 @@ ColumnLayout {
             font.weight: Font.DemiBold
         }
         Label {
-            text: "Password for the file"
+            text: qsTr("Password for the file")
             color: palette.placeholderText
             font.pixelSize: 11
         }
@@ -298,14 +298,14 @@ ColumnLayout {
         }
         Label {
             visible: importExport.source === "keepass"
-            text: importExport.keyFilePath ? "Key file: " + importExport.baseName(importExport.keyFilePath) : "No key file"
+            text: importExport.keyFilePath ? qsTr("Key file: ") + importExport.baseName(importExport.keyFilePath) : qsTr("No key file")
             color: palette.placeholderText
             font.pixelSize: 11
         }
         OverlayButton {
             visible: importExport.source === "keepass"
             objectName: "chooseImportKeyFile"
-            text: "Choose key file…"
+            text: qsTr("Choose key file…")
             enabled: !importExport.busy
             onClicked: importKeyDialog.open()
         }
@@ -319,7 +319,7 @@ ColumnLayout {
             }
             OverlayButton {
                 objectName: "importPreviewButton"
-                text: "Preview"
+                text: qsTr("Preview")
                 enabled: !importExport.busy && importExport.filePath !== ""
                 onClicked: importExport.requestPreview()
             }
@@ -331,7 +331,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
         Label {
-            text: "Check what will be imported"
+            text: qsTr("Check what will be imported")
             color: palette.windowText
             font.pixelSize: 13
             font.weight: Font.DemiBold
@@ -343,9 +343,8 @@ ColumnLayout {
             color: palette.windowText
             font.pixelSize: 12
             text: importExport.preview.total > 0
-                ? importExport.preview.total + " entries: " + importExport.preview.logins + " logins, " + importExport.preview.notes + " notes, "
-                    + importExport.preview.cards + " cards, " + importExport.preview.ssh + " SSH keys, " + importExport.preview.passkeys + " passkeys"
-                : "The file holds nothing to import"
+                ? qsTr("%1 entries: %2 logins, %3 notes, %4 cards, %5 SSH keys, %6 passkeys").arg(importExport.preview.total).arg(importExport.preview.logins).arg(importExport.preview.notes).arg(importExport.preview.cards).arg(importExport.preview.ssh).arg(importExport.preview.passkeys)
+                : qsTr("The file holds nothing to import")
         }
         Repeater {
             model: importExport.preview.skipped || []
@@ -354,7 +353,7 @@ ColumnLayout {
                 wrapMode: Text.WordWrap
                 color: palette.placeholderText
                 font.pixelSize: 11
-                text: "Skipped \"" + modelData.title + "\": " + (modelData.reason === "recycle-bin" ? "in the KeePassXC recycle bin" : modelData.reason === "passkey" ? "the passkey key could not be converted" : modelData.reason)
+                text: qsTr("Skipped \"%1\": %2").arg(modelData.title).arg(modelData.reason === "recycle-bin" ? qsTr("in the KeePassXC recycle bin") : modelData.reason === "passkey" ? qsTr("the passkey key could not be converted") : modelData.reason)
             }
         }
         Repeater {
@@ -364,7 +363,7 @@ ColumnLayout {
                 wrapMode: Text.WordWrap
                 color: palette.placeholderText
                 font.pixelSize: 11
-                text: (modelData.kind === "expired" ? "Expired" : modelData.kind === "totp" ? "One-time code kept as a custom field" : modelData.kind === "lost-tags" ? "Tags are not imported" : modelData.kind === "lost-history" ? "Earlier versions are not imported" : modelData.kind === "lost-attachments" ? "Attachments are not imported" : modelData.kind === "lost-icons" ? "The icon is not imported" : modelData.kind === "lost-favorites" ? "Favourites are not imported" : modelData.kind === "lost-passkeys" ? "Only one passkey of this entry is imported" : modelData.kind) + ": " + modelData.title
+                text: (modelData.kind === "expired" ? qsTr("Expired") : modelData.kind === "totp" ? qsTr("One-time code kept as a custom field") : modelData.kind === "lost-tags" ? qsTr("Tags are not imported") : modelData.kind === "lost-history" ? qsTr("Earlier versions are not imported") : modelData.kind === "lost-attachments" ? qsTr("Attachments are not imported") : modelData.kind === "lost-icons" ? qsTr("The icon is not imported") : modelData.kind === "lost-favorites" ? qsTr("Favourites are not imported") : modelData.kind === "lost-passkeys" ? qsTr("Only one passkey of this entry is imported") : modelData.kind) + ": " + modelData.title
             }
         }
         RowLayout {
@@ -377,7 +376,7 @@ ColumnLayout {
             }
             OverlayButton {
                 objectName: "importNextButton"
-                text: "Continue"
+                text: qsTr("Continue")
                 enabled: !importExport.busy && (importExport.preview.total > 0 || (importExport.preview.skipped || []).length > 0)
                 onClicked: importExport.continueToPlacement()
             }
@@ -389,21 +388,21 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
         Label {
-            text: "Where should the entries go?"
+            text: qsTr("Where should the entries go?")
             color: palette.windowText
             font.pixelSize: 13
             font.weight: Font.DemiBold
         }
         RadioButton {
             objectName: "importPlaceFolders"
-            text: "Keep folders as groups"
+            text: qsTr("Keep folders as groups")
             checked: importExport.placement === "folders"
             enabled: !importExport.busy
             onClicked: importExport.placement = "folders"
         }
         RadioButton {
             objectName: "importPlaceGroup"
-            text: "Put everything in one group"
+            text: qsTr("Put everything in one group")
             checked: importExport.placement === "group"
             enabled: !importExport.busy
             onClicked: importExport.placement = "group"
@@ -417,7 +416,7 @@ ColumnLayout {
         }
         RadioButton {
             objectName: "importPlaceNone"
-            text: "No group"
+            text: qsTr("No group")
             checked: importExport.placement === "none"
             enabled: !importExport.busy
             onClicked: importExport.placement = "none"
@@ -432,7 +431,7 @@ ColumnLayout {
             }
             OverlayButton {
                 objectName: "importConfirmButton"
-                text: "Import"
+                text: qsTr("Import")
                 enabled: !importExport.busy
                 onClicked: importExport.requestImport()
             }
@@ -444,7 +443,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
         Label {
-            text: "Imported"
+            text: qsTr("Imported")
             color: palette.windowText
             font.pixelSize: 13
             font.weight: Font.DemiBold
@@ -457,11 +456,11 @@ ColumnLayout {
             font.pixelSize: 12
             text: {
                 const parts = []
-                if (importExport.report.added > 0) parts.push(importExport.report.added + (importExport.report.added === 1 ? " entry added" : " entries added"))
-                if (importExport.report.duplicates > 0) parts.push(importExport.report.duplicates + " duplicates skipped")
-                if (importExport.report.renamed > 0) parts.push(importExport.report.renamed + " renamed")
-                if ((importExport.report.skipped || []).length > 0) parts.push(importExport.report.skipped.length + " skipped")
-                return parts.length > 0 ? parts.join(", ") : "The file holds nothing new"
+                if (importExport.report.added > 0) parts.push(importExport.report.added === 1 ? qsTr("1 entry added") : qsTr("%1 entries added").arg(importExport.report.added))
+                if (importExport.report.duplicates > 0) parts.push(qsTr("%1 duplicates skipped").arg(importExport.report.duplicates))
+                if (importExport.report.renamed > 0) parts.push(qsTr("%1 renamed").arg(importExport.report.renamed))
+                if ((importExport.report.skipped || []).length > 0) parts.push(qsTr("%1 skipped").arg(importExport.report.skipped.length))
+                return parts.length > 0 ? parts.join(", ") : qsTr("The file holds nothing new")
             }
         }
         Repeater {
@@ -471,13 +470,13 @@ ColumnLayout {
                 wrapMode: Text.WordWrap
                 color: palette.placeholderText
                 font.pixelSize: 11
-                text: modelData.title + ": " + (modelData.reason === "passkey" ? "the passkey key could not be converted" : modelData.reason)
+                text: qsTr("%1: %2").arg(modelData.title).arg(modelData.reason === "passkey" ? qsTr("the passkey key could not be converted") : modelData.reason)
             }
         }
         OverlayButton {
             objectName: "importDoneButton"
             Layout.fillWidth: true
-            text: "Done"
+            text: qsTr("Done")
             onClicked: importExport.reset()
         }
     }
@@ -487,13 +486,13 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
         Label {
-            text: "Export"
+            text: qsTr("Export")
             color: palette.windowText
             font.pixelSize: 13
             font.weight: Font.DemiBold
         }
         Label {
-            text: "Master password"
+            text: qsTr("Master password")
             color: palette.placeholderText
             font.pixelSize: 11
         }
@@ -515,7 +514,7 @@ ColumnLayout {
             }
             OverlayButton {
                 objectName: "exportChooseButton"
-                text: "Choose file and export…"
+                text: qsTr("Choose file and export…")
                 enabled: !importExport.busy && importExport.password.length > 0
                 onClicked: exportSaveDialog.open()
             }
@@ -524,21 +523,21 @@ ColumnLayout {
 
     FileDialog {
         id: importFileDialog
-        title: importExport.source === "keepass" ? "KeePassXC file" : "Tessera backup"
+        title: importExport.source === "keepass" ? qsTr("KeePassXC file") : qsTr("Tessera backup")
         fileMode: FileDialog.OpenFile
         onAccepted: importExport.pickFile(importExport.localPath(selectedFile))
     }
 
     FileDialog {
         id: importKeyDialog
-        title: "Key file"
+        title: qsTr("Key file")
         fileMode: FileDialog.OpenFile
         onAccepted: importExport.pickKeyFile(importExport.localPath(selectedFile))
     }
 
     FileDialog {
         id: exportSaveDialog
-        title: "Export"
+        title: qsTr("Export")
         fileMode: FileDialog.SaveFile
         defaultSuffix: "tessera"
         nameFilters: ["Tessera (*.tessera)"]

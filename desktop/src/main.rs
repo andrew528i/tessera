@@ -6,6 +6,8 @@ mod icons;
 mod native;
 mod platform;
 mod qr;
+mod settings;
+mod tray;
 #[cfg(test)]
 mod testing;
 mod totp;
@@ -13,7 +15,7 @@ mod totp;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QUrl};
+use cxx_qt_lib::{QQmlApplicationEngine, QUrl};
 
 const MAIN: &str = "qrc:/qt/qml/dev/panzer/tessera/desktop/qml/Main.qml";
 const USAGE: &str = "Usage: tessera-desktop [--scan-qr | --service] [FILE]\n\nWithout options it opens Tessera, or shows the copy that already runs.\nFILE  opens Tessera Desktop's import with that file.\n--scan-qr  reads a TOTP QR code from a part of the screen you select and adds it to an entry.\n--service  starts Tessera without opening its window, as D-Bus does on demand.";
@@ -63,8 +65,8 @@ fn run(open: bool, file: Option<String>) -> ExitCode {
         *backend::OPEN_FILE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(path);
     }
     backend::OPEN_AT_START.store(open, Ordering::SeqCst);
-    let mut application = QGuiApplication::new();
     native::ffi::prepare_application();
+    native::apply_language(&crate::settings::load(&crate::settings::config_dir()).language);
     let mut engine = QQmlApplicationEngine::new();
     if let Some(mut engine) = engine.as_mut() {
         engine
@@ -77,7 +79,7 @@ fn run(open: bool, file: Option<String>) -> ExitCode {
             .release();
         engine.load(&QUrl::from(MAIN));
     }
-    let code = application.as_mut().map_or(1, |application| application.exec());
+    let code = native::ffi::exec_application();
     drop(engine);
     if BROKEN.load(Ordering::SeqCst) || code != 0 { ExitCode::FAILURE } else { ExitCode::SUCCESS }
 }

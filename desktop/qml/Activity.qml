@@ -61,7 +61,7 @@ ColumnLayout {
     }
 
     function actionText(item) {
-        return item.action === "export" ? "Exported" : "Imported"
+        return item.action === "export" ? qsTr("Exported") : qsTr("Imported")
     }
 
     focus: true
@@ -69,7 +69,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Label {
-            text: "Activity"
+            text: qsTr("Journal")
             color: palette.windowText
             font.pixelSize: 15
             font.weight: Font.DemiBold
@@ -82,13 +82,13 @@ ColumnLayout {
             enabled: !activity.busy
             onClicked: activity.closeRequested()
             ToolTip.visible: hovered
-            ToolTip.text: "Back"
+            ToolTip.text: qsTr("Back")
         }
     }
 
     Label {
         visible: activity.items.length === 0
-        text: "No imports or exports yet"
+        text: qsTr("No imports or exports yet")
         color: palette.placeholderText
         font.pixelSize: 12
     }
@@ -120,13 +120,13 @@ ColumnLayout {
                     }
                     Item { Layout.fillWidth: true }
                     Label {
-                        text: modelData.undone !== null && modelData.undone !== undefined ? "Undone" : ""
+                        text: modelData.undone !== null && modelData.undone !== undefined ? qsTr("Undone") : ""
                         color: palette.placeholderText
                         font.pixelSize: 11
                     }
                 }
                 Label {
-                    text: activity.actionText(modelData) + " · " + (modelData.device || "unknown device")
+                    text: activity.actionText(modelData) + " · " + (modelData.device || qsTr("unknown device"))
                     color: palette.windowText
                     font.pixelSize: 12
                 }
@@ -140,7 +140,7 @@ ColumnLayout {
                 OverlayButton {
                     objectName: "undoActivity:" + modelData.id
                     visible: modelData.action === "import" && (modelData.undone === null || modelData.undone === undefined)
-                    text: "Undo"
+                    text: qsTr("Undo")
                     enabled: !activity.busy
                     onClicked: activity.requestUndo(modelData.id)
                 }
@@ -171,23 +171,23 @@ ColumnLayout {
                 color: palette.windowText
                 font.pixelSize: 12
                 text: activity.undoPreview.undone
-                    ? "This import is already undone"
+                    ? qsTr("This import is already undone")
                     : activity.undoPreview.entries > 0
-                        ? activity.undoPreview.entries + (activity.undoPreview.entries === 1 ? " entry" : " entries") + " will move to the trash"
-                            + (activity.undoPreview.edited > 0 ? ", " + activity.undoPreview.edited + " of them were edited after the import" : "")
-                            + ". They can be restored for 30 days."
-                        : "Nothing from this import is left to undo"
+                        ? (activity.undoPreview.entries === 1 ? qsTr("1 entry will move to the trash") : qsTr("%1 entries will move to the trash").arg(activity.undoPreview.entries))
+                            + (activity.undoPreview.edited > 0 ? ", " + qsTr("%1 of them were edited after the import").arg(activity.undoPreview.edited) : "")
+                            + qsTr(". They can be restored for 30 days.")
+                        : qsTr("Nothing from this import is left to undo")
             }
             RowLayout {
                 OverlayButton {
                     objectName: "undoCancel"
-                    text: "Cancel"
+                    text: qsTr("Cancel")
                     enabled: !activity.busy
                     onClicked: activity.cancelUndo()
                 }
                 OverlayButton {
                     objectName: "undoConfirm"
-                    text: "Move to trash"
+                    text: qsTr("Move to trash")
                     enabled: !activity.busy && activity.undoPreview.entries > 0 && !activity.undoPreview.undone
                     onClicked: activity.confirmUndo()
                 }

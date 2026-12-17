@@ -5,7 +5,8 @@ OverlayTestCase {
     name: "OverlayImportExport"
 
     function test_import_flows_from_source_to_preview_placement_and_summary() {
-        click(child("importExportButton"))
+        root.showImportExport()
+        settle()
         compare(root.view, "importExport")
         const view = child("importExport")
         compare(view.stage, "home")
@@ -83,7 +84,8 @@ OverlayTestCase {
     }
 
     function test_export_asks_for_the_password_then_saves_a_backup() {
-        click(child("importExportButton"))
+        root.showImportExport()
+        settle()
         const view = child("importExport")
         click(child("exportTesseraButton"))
         compare(view.stage, "exportCredentials")
@@ -97,7 +99,8 @@ OverlayTestCase {
     }
 
     function test_export_appends_tessera_when_the_name_has_none() {
-        click(child("importExportButton"))
+        root.showImportExport()
+        settle()
         const view = child("importExport")
         click(child("exportTesseraButton"))
         view.password = "master"

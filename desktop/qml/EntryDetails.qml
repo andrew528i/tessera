@@ -15,7 +15,6 @@ ColumnLayout {
     property int remaining: 30
     property double expiresAt: 0
     property bool rolloverRequested: false
-    property bool confirmDelete: false
     property bool loading: false
     property bool ready: false
     property bool fieldsLoaded: false
@@ -24,6 +23,7 @@ ColumnLayout {
     property bool cardView: true
     property bool passkeyOpen: false
     property bool passkeyExporting: false
+    property bool embedded: false
     readonly property bool isCard: entry.kind === "card" && fieldsLoaded && !!field("card.number")
     readonly property var cardFields: {
         const result = {}
@@ -37,7 +37,7 @@ ColumnLayout {
     readonly property var listedFields: fieldsLoaded
         ? fields.filter(item => !(isCard && cardView && item.name.startsWith("card.")) && (passkeyOpen || !item.passkeyDetail)) : []
     readonly property color dangerColor: palette.danger
-    readonly property var kindLabels: ({ "login": "Login", "note": "Note", "card": "Card", "ssh": "SSH key" })
+    readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "ssh": qsTr("SSH key") })
     spacing: 8
 
     signal editRequested()
@@ -56,11 +56,8 @@ ColumnLayout {
         passkeyPassword.text = ""
         bankCard.back = false
         bankCard.shown = false
-        confirmDelete = false
         expiresAt = 0
         rolloverRequested = false
-        ready = false
-        fieldsLoaded = false
     }
 
     function field(name) {
@@ -83,7 +80,7 @@ ColumnLayout {
 
     function copyField(item) {
         if (item) {
-            copyValue(item.value, item.label + " copied for 15 seconds.", 0, item.secret)
+            copyValue(item.value, qsTr("%1 copied for 15 seconds.").arg(item.label), 0, item.secret)
         }
     }
 
@@ -105,7 +102,7 @@ ColumnLayout {
         if (loading || !totpCode || (expiresAt > 0 && Date.now() / 1000 >= expiresAt)) {
             return
         }
-        copyValue(totpCode, "Code copied for 15 seconds.", expiresAt, true)
+        copyValue(totpCode, qsTr("Code copied for 15 seconds."), expiresAt, true)
     }
 
     function updateRemaining() {
@@ -144,7 +141,7 @@ ColumnLayout {
 
             Label {
                 Layout.fillWidth: true
-                text: details.entry.title || "Untitled"
+                text: details.entry.title || qsTr("Untitled")
                 elide: Text.ElideRight
                 color: palette.windowText
                 font.pixelSize: 17
@@ -153,24 +150,11 @@ ColumnLayout {
             Label {
                 objectName: "detailsKind"
                 Layout.fillWidth: true
-                text: [details.kindLabels[details.entry.kind] || "", details.entry.group || "General"].filter(part => part).join("  ·  ")
+                text: [details.kindLabels[details.entry.kind] || "", details.entry.group || qsTr("General")].filter(part => part).join("  ·  ")
                 elide: Text.ElideRight
                 color: palette.placeholderText
                 font.pixelSize: 11
             }
-        }
-        OverlayButton {
-            objectName: "detailsTitleCopyButton"
-            variant: "quiet"
-            Layout.rightMargin: 6
-            Layout.preferredWidth: 32
-            Layout.preferredHeight: 28
-            fontSize: 13
-            text: "⧉"
-            enabled: !!details.entry.title
-            onClicked: details.copyValue(details.entry.title, "Title copied for 15 seconds.")
-            ToolTip.visible: hovered
-            ToolTip.text: "Copy title"
         }
     }
 
@@ -183,7 +167,7 @@ ColumnLayout {
             variant: details.cardView ? "primary" : "quiet"
             Layout.preferredHeight: 26
             fontSize: 11
-            text: "Card"
+            text: qsTr("Card")
             onClicked: details.cardView = true
         }
         OverlayButton {
@@ -191,7 +175,7 @@ ColumnLayout {
             variant: details.cardView ? "quiet" : "primary"
             Layout.preferredHeight: 26
             fontSize: 11
-            text: "Fields"
+            text: qsTr("Fields")
             onClicked: details.cardView = false
         }
     }
@@ -218,7 +202,7 @@ ColumnLayout {
             variant: "quiet"
             Layout.preferredHeight: 26
             fontSize: 11
-            text: bankCard.back ? "Front side" : "Back side"
+            text: bankCard.back ? qsTr("Front side") : qsTr("Back side")
             onClicked: bankCard.back = !bankCard.back
         }
         OverlayButton {
@@ -227,7 +211,7 @@ ColumnLayout {
             variant: "quiet"
             Layout.preferredHeight: 26
             fontSize: 11
-            text: "Copy CVV"
+            text: qsTr("Copy CVV")
             onClicked: details.copyField(details.cardFields["card.cvv"])
         }
         OverlayButton {
@@ -236,7 +220,7 @@ ColumnLayout {
             variant: "quiet"
             Layout.preferredHeight: 26
             fontSize: 11
-            text: "Copy PIN"
+            text: qsTr("Copy PIN")
             onClicked: details.copyField(details.cardFields["card.pin"])
         }
     }
@@ -271,7 +255,7 @@ ColumnLayout {
                 Label {
                     visible: !details.fieldsLoaded
                     Layout.margins: 12
-                    text: "Loading…"
+                    text: qsTr("Loading…")
                     color: palette.placeholderText
                     font.pixelSize: 11
                 }
@@ -308,7 +292,7 @@ ColumnLayout {
 
                             Label {
                                 text: row.modelData.label
-                                Layout.preferredWidth: 96
+                                Layout.preferredWidth: 118
                                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
                                 elide: Text.ElideRight
                                 color: palette.placeholderText
@@ -336,7 +320,7 @@ ColumnLayout {
                                 Layout.preferredWidth: 52
                                 Layout.preferredHeight: 28
                                 fontSize: 11
-                                text: row.shown ? "Hide" : "Show"
+                                text: row.shown ? qsTr("Hide") : qsTr("Show")
                                 onClicked: row.shown = !row.shown
                             }
                             OverlayButton {
@@ -350,7 +334,7 @@ ColumnLayout {
                                 text: "↗"
                                 onClicked: details.websiteOpenRequested(row.modelData.value)
                                 ToolTip.visible: hovered
-                                ToolTip.text: "Open " + row.modelData.value
+                                ToolTip.text: qsTr("Open ") + row.modelData.value
                             }
                             OverlayButton {
                                 objectName: "detailsPasskeyMore"
@@ -360,7 +344,7 @@ ColumnLayout {
                                 Layout.preferredWidth: 52
                                 Layout.preferredHeight: 28
                                 fontSize: 11
-                                text: details.passkeyOpen ? "Less" : "More"
+                                text: details.passkeyOpen ? qsTr("Less") : qsTr("More")
                                 onClicked: details.passkeyOpen = !details.passkeyOpen
                             }
                             OverlayButton {
@@ -374,7 +358,7 @@ ColumnLayout {
                                 text: "⧉"
                                 onClicked: details.copyField(row.modelData)
                                 ToolTip.visible: hovered
-                                ToolTip.text: "Copy " + row.modelData.label.toLowerCase()
+                                ToolTip.text: qsTr("Copy %1").arg((row.modelData.label || row.modelData.name || "").toLowerCase())
                             }
                         }
                     }
@@ -387,7 +371,7 @@ ColumnLayout {
                     Layout.margins: 6
                     Layout.preferredHeight: 28
                     fontSize: 11
-                    text: "Export to a file…"
+                    text: qsTr("Export to a file…")
                     onClicked: {
                         details.passkeyExporting = true
                         passkeyPassword.forceActiveFocus()
@@ -422,8 +406,8 @@ ColumnLayout {
                             spacing: 4
 
                             Label {
-                                text: file.index === 0 ? "Files" : ""
-                                Layout.preferredWidth: 96
+                                text: file.index === 0 ? qsTr("Files") : ""
+                                Layout.preferredWidth: 118
                                 color: palette.placeholderText
                                 font.pixelSize: 11
                             }
@@ -463,7 +447,7 @@ ColumnLayout {
 
             RowLayout {
                 Layout.fillWidth: true
-                Label { text: "One-time code"; color: palette.placeholderText; font.pixelSize: 11 }
+                Label { text: qsTr("One-time code"); color: palette.placeholderText; font.pixelSize: 11 }
                 Item { Layout.fillWidth: true }
                 Label {
                     text: details.loading ? "······" : details.totpCode
@@ -474,7 +458,7 @@ ColumnLayout {
                 }
                 Item { Layout.fillWidth: true }
                 Label {
-                    text: details.remaining + "s"
+                    text: qsTr("%1 s").arg(details.remaining)
                     color: palette.placeholderText
                     font.pixelSize: 10
                 }
@@ -488,55 +472,10 @@ ColumnLayout {
                     enabled: !details.loading && details.totpCode.length > 0
                     onClicked: details.copyTotp()
                     ToolTip.visible: hovered
-                    ToolTip.text: "Copy code"
+                    ToolTip.text: qsTr("Copy code")
                 }
             }
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.rightMargin: 6
-                Layout.preferredHeight: 3
-                radius: 2
-                color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.16)
-
-                Rectangle {
-                    width: parent.width * details.remaining / details.totpPeriod
-                    height: parent.height
-                    radius: 2
-                    color: palette.highlight
-                }
-            }
-        }
-    }
-
-    ColumnLayout {
-        visible: details.confirmDelete
-        Layout.fillWidth: true
-        spacing: 8
-
-        Label {
-            Layout.fillWidth: true
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
-            text: "Move this entry to the trash? It stays there for 30 days. Enter deletes, Esc keeps it."
-            wrapMode: Text.WordWrap
-            color: palette.windowText
-            font.pixelSize: 11
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            Item { Layout.fillWidth: true }
-            OverlayButton {
-                objectName: "cancelDeleteEntryButton"
-                text: "Cancel"
-                onClicked: details.confirmDelete = false
-            }
-            OverlayButton {
-                objectName: "confirmDeleteEntryButton"
-                variant: "danger"
-                text: "Delete entry"
-                onClicked: details.deleteRequested(details.entry.path)
-            }
         }
     }
 
@@ -550,7 +489,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.leftMargin: 12
             Layout.rightMargin: 12
-            text: "The file holds the passkey itself. Anyone who gets it can sign in as you, so import it into the other password manager right away and then delete the file."
+            text: qsTr("The file holds the passkey itself. Anyone who gets it can sign in as you, so import it into the other password manager right away and then delete the file.")
             wrapMode: Text.WordWrap
             color: palette.windowText
             font.pixelSize: 11
@@ -562,7 +501,7 @@ ColumnLayout {
             Layout.leftMargin: 12
             Layout.rightMargin: 12
             echoMode: TextInput.Password
-            placeholderText: "Master password"
+            placeholderText: qsTr("Master password")
             onAccepted: if (text) passkeyFile.open()
         }
         RowLayout {
@@ -570,7 +509,7 @@ ColumnLayout {
             Item { Layout.fillWidth: true }
             OverlayButton {
                 objectName: "passkeyExportCancel"
-                text: "Cancel"
+                text: qsTr("Cancel")
                 onClicked: {
                     passkeyPassword.text = ""
                     details.passkeyExporting = false
@@ -580,7 +519,7 @@ ColumnLayout {
                 objectName: "passkeyExportConfirm"
                 variant: "primary"
                 enabled: passkeyPassword.text.length > 0
-                text: "Export…"
+                text: qsTr("Export…")
                 onClicked: passkeyFile.open()
             }
         }
@@ -603,26 +542,33 @@ ColumnLayout {
     }
 
     RowLayout {
-        visible: !details.confirmDelete
         Layout.fillWidth: true
         Layout.topMargin: 0
+        spacing: 6
 
         OverlayButton {
             objectName: "detailsBackButton"
+            visible: !details.embedded
             text: "←"
             Layout.preferredWidth: 40
             onClicked: details.closeRequested()
             ToolTip.visible: hovered
-            ToolTip.text: "Back"
+            ToolTip.text: qsTr("Back")
         }
-        Item { Layout.fillWidth: true }
-        OverlayButton { objectName: "detailsOpenButton"; text: "Open URL"; visible: !!details.entry.url; onClicked: details.openRequested() }
-        OverlayButton { objectName: "detailsEditButton"; text: "Edit"; enabled: details.fieldsLoaded; onClicked: details.editRequested() }
+        OverlayButton { objectName: "detailsEditButton"; text: qsTr("Edit"); enabled: details.fieldsLoaded; onClicked: details.editRequested() }
+        Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
+        Rectangle {
+            objectName: "detailsActionSeparator"
+            Layout.preferredWidth: 1
+            Layout.preferredHeight: 18
+            Layout.alignment: Qt.AlignVCenter
+            color: palette.mid
+        }
         OverlayButton {
             objectName: "detailsDeleteButton"
             variant: "danger"
-            text: "Delete"
-            onClicked: details.confirmDelete = true
+            text: qsTr("Move to trash")
+            onClicked: details.deleteRequested(details.entry.path)
         }
     }
 

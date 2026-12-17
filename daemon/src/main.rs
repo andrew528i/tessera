@@ -14,8 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use clap::Parser;
-use tessera_net::{Event, Identity, PeerService, legacy_devices, serve};
-use tokio::net::TcpListener;
+use tessera_net::{Event, Identity, legacy_devices};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::broadcast;
 
@@ -130,11 +129,10 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     let legacy = legacy_devices(&args.state.join("devices.json"))?;
     let legacy_peer = LegacyPeer::load(&args.state.join("peer.json"))?;
     let listen = args.listen.map(|listen| Listen { host: args.advertise.clone(), port: listen.port() });
-    let port = listen.as_ref().map(|listen| listen.port);
     let name = tessera_core::members::device_name(&args.name.unwrap_or_else(host_name))?;
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let mut shared = Shared::new(args.state.clone(), identity, name, listen, legacy, legacy_peer, runtime.handle().clone())?;
-    shared.nearby = Nearby::start(&shared.me, port).map_err(|error| eprintln!("tesserad: other devices cannot find this one by its key: {error}")).ok();
+    shared.nearby = Nearby::start(&shared.me, None).map_err(|error| eprintln!("tesserad: other devices cannot find this one by its key: {error}")).ok();
     let shared_for_push: Arc<std::sync::OnceLock<Arc<Shared>>> = Arc::new(std::sync::OnceLock::new());
     if let Some(credentials) = &args.push_credentials {
         let lookup = shared_for_push.clone();
@@ -143,26 +141,14 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     }
     let shared = Arc::new(shared);
     let _ = shared_for_push.set(shared.clone());
+    shared.start_configured_listen().map_err(|error| format!("the daemon cannot listen for other devices: {}", error.message))?;
     let owner = uid(&args.owner)?;
     local::listen(shared.clone(), &args.socket, owner)?;
     if let Some(path) = &args.agent {
         agent::listen(shared.clone(), path, owner)?;
     }
     runtime.block_on(async move {
-        let (events, mut changes) = broadcast::channel(64);
-        if let Some(listen) = args.listen {
-            let listener = TcpListener::bind(listen).await?;
-            let service = PeerService::new(shared.server.clone(), shared.trust.clone(), shared.invites.clone(), shared.codes.clone(), events);
-            let shared = shared.clone();
-            tokio::spawn(async move {
-                let stop = std::future::pending::<()>();
-                if let Err(error) = serve(listener, &shared.identity, service, stop).await {
-                    eprintln!("tesserad: {error}");
-                }
-            });
-        } else {
-            drop(events);
-        }
+        let mut changes = shared.changes.subscribe();
         let syncer = shared.clone();
         let interval = Duration::from_secs(args.interval.max(30));
         tokio::spawn(async move {

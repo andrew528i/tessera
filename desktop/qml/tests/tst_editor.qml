@@ -118,22 +118,64 @@ OverlayTestCase {
         compare(child("entryTitleField").text, "")
     }
 
-    function test_several_websites_are_typed_one_per_line() {
+    function test_several_websites_are_typed_as_separate_rows() {
         click(child("addEntryButton"))
         settle()
         child("entryTitleField").text = "Mail"
-        const websites = child("entryUrlField")
-        websites.forceActiveFocus()
+        const first = child("entryUrlField")
+        first.forceActiveFocus()
         for (const character of "a.example.com") {
             keyClick(character)
         }
-        keyClick(Qt.Key_Return)
+        click(child("entryAddWebsite"))
+        settle()
+        const second = child("entryUrlField1")
+        verify(second !== null, "a second website row appears")
+        second.forceActiveFocus()
         for (const character of "b.example.com") {
             keyClick(character)
         }
-        compare(websites.text, "a.example.com\nb.example.com")
         click(child("saveEntryButton"))
-        compare(savedEntries, [login("Mail", { "url": "a.example.com\nb.example.com" })])
+        settle()
+        compare(savedEntries.length, 1)
+        compare(savedEntries[0]["values"]["urls"], "a.example.com\nb.example.com")
+        click(child("addEntryButton"))
+        settle()
+        child("entryTitleField").text = "Shop"
+        child("entryUrlField").text = "shop.example.com"
+        click(child("entryAddWebsite"))
+        settle()
+        child("entryUrlField1").text = "buy.example.com"
+        click(child("entryRemoveWebsite:1"))
+        settle()
+        click(child("saveEntryButton"))
+        settle()
+        compare(savedEntries.length, 2)
+        compare(savedEntries[1]["values"]["urls"], "shop.example.com")
+    }
+
+    function test_totp_details_stay_behind_advanced_only_when_a_code_is_set() {
+        click(child("addEntryButton"))
+        settle()
+        verify(child("totpCard").visible)
+        verify(!child("totpOptionsButton").visible, "nothing technical is shown before a code is set")
+        const totp = child("entryTotpField")
+        compare(totp.placeholderText, "Secret")
+        totp.text = "JBSWY3DPEHPK3PXP"
+        settle()
+        const options = child("totpOptionsButton")
+        verify(options.visible)
+        verify(!child("totpAdvancedPanel").visible, "period, digits and algorithm stay hidden by default")
+        click(options)
+        settle()
+        verify(child("totpAdvancedPanel").visible, "one tap reveals the technical options")
+        compare(options.text, "Done")
+        click(options)
+        settle()
+        verify(!child("totpAdvancedPanel").visible)
+        totp.text = ""
+        settle()
+        verify(!options.visible, "the disclosure disappears when there is no code")
     }
 
     function test_totp_editor_accepts_uri_options_and_deletes_existing_totp() {
@@ -444,5 +486,64 @@ OverlayTestCase {
         keyClick(Qt.Key_W, Qt.ControlModifier)
         compare(root.view, "list")
         compare(root.status, "Draft discarded")
+    }
+
+    function test_custom_fields_add_hide_edit_and_remove_with_a_hidden_value() {
+        click(child("addEntryButton"))
+        settle()
+        child("entryTitleField").text = "Bank"
+        child("entryCustomNewName").text = "Recovery codes"
+        child("entryCustomNewValue").text = "1234 5678"
+        child("entryFormFlick").reveal(child("entryCustomAdd"))
+        settle()
+        click(child("entryCustomAdd"))
+        settle()
+        compare(child("entryForm").customFields.length, 1)
+        click(child("entryCustomHidden:0"))
+        settle()
+        verify(child("entryForm").customFields[0].hidden)
+        child("entryCustomValue:0").text = "9999 0000"
+        child("entryFormFlick").reveal(child("saveEntryButton"))
+        settle()
+        click(child("saveEntryButton"))
+        settle()
+        compare(savedEntries.length, 1)
+        compare(savedEntries[0]["values"]["custom.Recovery codes"], "9999 0000")
+        compare(savedEntries[0]["protected"], ["custom.Recovery codes"])
+
+        root.mutationFinished("Entry saved")
+        settle()
+        root.startEdit(entries[0])
+        loadEditor(entries[0])
+        root.setEditorValues(entries[0].path, { "username": "octocat", "password": "secret", "custom.Note": "one", "custom.Pin": "two" }, "snapshot", ["custom.Pin"])
+        settle()
+        const form = child("entryForm")
+        compare(form.customFields.length, 2)
+        compare(form.customFields[1].hidden, true)
+        child("entryFormFlick").reveal(child("entryCustomRemove:0"))
+        settle()
+        click(child("entryCustomRemove:0"))
+        settle()
+        child("entryFormFlick").reveal(child("saveEntryButton"))
+        settle()
+        click(child("saveEntryButton"))
+        settle()
+        compare(savedEntries[savedEntries.length - 1]["values"]["custom.Pin"], "two")
+        compare(savedEntries[savedEntries.length - 1]["values"]["custom.Note"], undefined)
+    }
+
+    function test_duplicate_dialog_offers_open_saved_and_keep_editing() {
+        root.startEdit(entries[0])
+        loadEditor(entries[0])
+        root.showDuplicate(entries[0].path, "This entry already exists. Open it from the list to change it.")
+        settle()
+        verify(root.duplicateOpen)
+        root.duplicateOpen = false
+        root.showDuplicate(entries[0].path, "This entry already exists.")
+        settle()
+        root.openDuplicateSaved()
+        settle()
+        compare(root.view, "details")
+        compare(root.currentEntry().path, entries[0].path)
     }
 }

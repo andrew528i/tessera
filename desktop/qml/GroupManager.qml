@@ -98,17 +98,17 @@ ColumnLayout {
 
     function pathError(oldPath, newPath) {
         if (!newPath) {
-            return "Group name is required"
+            return qsTr("Group name is required")
         }
         if (newPath.includes("/")) {
-            return "Group names cannot contain /"
+            return qsTr("Group names cannot contain /")
         }
         if (oldPath && oldPath === newPath) {
-            return "The group already has this name"
+            return qsTr("The group already has this name")
         }
         for (let index = 0; index < groupModel.count; ++index) {
             if (groupModel.get(index).path === newPath) {
-                return "This group already exists"
+                return qsTr("This group already exists")
             }
         }
         return ""
@@ -119,7 +119,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Label {
-            text: "Groups"
+            text: qsTr("Groups")
             color: palette.windowText
             font.pixelSize: 15
             font.weight: Font.DemiBold
@@ -127,7 +127,7 @@ ColumnLayout {
         Item { Layout.fillWidth: true }
         OverlayButton {
             objectName: "newGroupButton"
-            text: "New group"
+            text: qsTr("New group")
             enabled: !manager.busy
             onClicked: manager.startNew()
         }
@@ -137,7 +137,7 @@ ColumnLayout {
             Layout.preferredWidth: 40
             onClicked: manager.closeRequested()
             ToolTip.visible: hovered
-            ToolTip.text: "Back"
+            ToolTip.text: qsTr("Back")
         }
     }
 
@@ -148,7 +148,7 @@ ColumnLayout {
             id: newGroupName
             objectName: "newGroupName"
             Layout.fillWidth: true
-            placeholderText: "Group name"
+            placeholderText: qsTr("Group name")
             enabled: !manager.busy
             onTextChanged: manager.newGroupError = manager.pathError("", text.trim())
             onAccepted: {
@@ -160,12 +160,12 @@ ColumnLayout {
         }
         OverlayButton {
             objectName: "saveNewGroupButton"
-            text: "Add"
+            text: qsTr("Add")
             enabled: !manager.busy && !manager.newGroupError && newGroupName.text.trim()
             onClicked: manager.createRequested(newGroupName.text.trim())
         }
         OverlayButton {
-            text: "Cancel"
+            text: qsTr("Cancel")
             enabled: !manager.busy
             onClicked: manager.creatingNew = false
         }
@@ -232,7 +232,7 @@ ColumnLayout {
                     }
                     Label {
                         visible: !(editing && renameField.shownError)
-                        text: count + (count === 1 ? " entry" : " entries")
+                        text: count + (count === 1 ? qsTr(" entry") : qsTr(" entries"))
                         color: palette.placeholderText
                         font.pixelSize: 11
                         Layout.rightMargin: 6
@@ -241,7 +241,7 @@ ColumnLayout {
                         objectName: "groupRenameButton"
                         variant: "quiet"
                         visible: !editing && !deleting
-                        text: "Rename"
+                        text: qsTr("Rename")
                         enabled: !manager.busy
                         onClicked: manager.editingPath = path
                     }
@@ -249,7 +249,7 @@ ColumnLayout {
                         objectName: "groupDeleteButton"
                         variant: "danger"
                         visible: !editing && !deleting
-                        text: "Delete"
+                        text: qsTr("Delete")
                         enabled: !manager.busy
                         onClicked: manager.deletePath = path
                     }
@@ -276,12 +276,12 @@ ColumnLayout {
                     }
                     OverlayButton {
                         objectName: "saveGroupRenameButton"
-                        text: "Save"
+                        text: qsTr("Save")
                         enabled: !manager.busy && !renameField.renameError && renameField.text.trim()
                         onClicked: manager.renameRequested(path, renameField.text.trim())
                     }
                     OverlayButton {
-                        text: "Cancel"
+                        text: qsTr("Cancel")
                         enabled: !manager.busy
                         onClicked: manager.editingPath = ""
                     }
@@ -292,20 +292,20 @@ ColumnLayout {
                     Layout.fillWidth: true
                     Label {
                         Layout.fillWidth: true
-                        text: "Delete this group? Its entries move to General."
+                        text: qsTr("Delete this group? Its entries move to General.")
                         elide: Text.ElideRight
                         color: palette.windowText
                         font.pixelSize: 11
                     }
                     OverlayButton {
-                        text: "Cancel"
+                        text: qsTr("Cancel")
                         enabled: !manager.busy
                         onClicked: manager.deletePath = ""
                     }
                     OverlayButton {
                         objectName: "confirmDeleteGroupButton"
                         variant: "danger"
-                        text: "Delete group"
+                        text: qsTr("Delete group")
                         enabled: !manager.busy
                         onClicked: manager.deleteRequested(path)
                     }
@@ -324,7 +324,7 @@ ColumnLayout {
 
     Label {
         visible: manager.groupCount === 0
-        text: "No groups"
+        text: qsTr("No groups")
         color: palette.placeholderText
         font.pixelSize: 11
     }

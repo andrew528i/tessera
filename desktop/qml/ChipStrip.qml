@@ -9,12 +9,15 @@ Item {
     property string extra: ""
     property color background: theme.window
     property color chipColor: theme.base
+    property bool reorderable: false
     readonly property int fade: 22
     readonly property int count: list.count
     implicitHeight: 28
 
     signal picked(string name)
     signal extraPicked()
+    signal dropped(string name)
+    signal moved(int from, int to)
 
     function indexOf(name) {
         const items = strip.model || []
@@ -63,6 +66,35 @@ Item {
         interactive: contentWidth > width
         boundsBehavior: Flickable.StopAtBounds
         highlightMoveDuration: 0
+        activeFocusOnTab: true
+        Accessible.role: Accessible.PageTabList
+        Accessible.name: qsTr("Groups")
+        Keys.onLeftPressed: event => {
+            if (list.currentIndex > 0) {
+                list.currentIndex -= 1
+                strip.picked(list.currentItem.name)
+            }
+            event.accepted = true
+        }
+        Keys.onRightPressed: event => {
+            if (list.currentIndex < list.count - 1) {
+                list.currentIndex += 1
+                strip.picked(list.currentItem.name)
+            }
+            event.accepted = true
+        }
+        Keys.onReturnPressed: event => {
+            if (list.currentItem) {
+                strip.picked(list.currentItem.name)
+            }
+            event.accepted = true
+        }
+        Keys.onEnterPressed: event => {
+            if (list.currentItem) {
+                strip.picked(list.currentItem.name)
+            }
+            event.accepted = true
+        }
 
         footer: Item {
             visible: strip.extra.length > 0
@@ -106,16 +138,53 @@ Item {
             readonly property bool selected: strip.current === name
             readonly property color tint: modelData.tint !== undefined ? modelData.tint : theme.windowText
             objectName: strip.prefix + ":" + name
-            width: Math.min(180, chipText.implicitWidth + 24)
+            width: Math.min(180, chipText.implicitWidth + 18)
             height: 28
             radius: 14
-            color: selected ? tint : chipMouse.containsMouse ? theme.mid : strip.chipColor
+            color: selected ? tint : dropArea.containsDrag || (strip.reorderable && dropAreaG.groupDrag && dropAreaG.containsDrag) ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.3) : chipMouse.containsMouse ? theme.mid : strip.chipColor
+            border.width: list.activeFocus && list.currentIndex === chip.index ? 1 : 0
+            border.color: theme.highlight
+            opacity: chipMouse.dragging ? 0.5 : 1
+            Accessible.role: Accessible.Button
+            Accessible.name: chip.label
+            property bool canReorder: strip.reorderable && chip.name !== ""
+            Drag.active: chipMouse.dragging
+            Drag.dragType: Drag.Automatic
+            Drag.mimeData: chip.canReorder ? ({ "application/x-tessera-group": String(chip.index) }) : ({})
+            Drag.hotSpot.x: chip.width / 2
+            Drag.hotSpot.y: chip.height / 2
+            DropArea {
+                id: dropArea
+                anchors.fill: parent
+                keys: ["text/plain"]
+                onDropped: drop => {
+                    drop.accept()
+                    strip.dropped(chip.name)
+                }
+            }
+
+            DropArea {
+                id: dropAreaG
+                anchors.fill: parent
+                keys: ["application/x-tessera-group"]
+                property bool groupDrag: true
+                onDropped: drop => {
+                    if (!chip.canReorder) {
+                        return
+                    }
+                    const from = parseInt(drop.getData("application/x-tessera-group"), 10)
+                    drop.accept()
+                    if (!Number.isNaN(from) && from !== chip.index) {
+                        strip.moved(from, chip.index)
+                    }
+                }
+            }
 
             Label {
                 id: chipText
                 anchors.fill: parent
-                anchors.leftMargin: 11
-                anchors.rightMargin: 11
+                anchors.leftMargin: 9
+                anchors.rightMargin: 9
                 text: chip.label
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
@@ -129,7 +198,23 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 enabled: strip.enabled
-                onClicked: strip.picked(chip.name)
+                property bool dragging: false
+                property point pressPoint
+                onPressed: function(mouse) {
+                    pressPoint = Qt.point(mouse.x, mouse.y)
+                    dragging = false
+                }
+                onPositionChanged: function(mouse) {
+                    if (pressed && chip.canReorder && !dragging && (Math.abs(mouse.x - pressPoint.x) + Math.abs(mouse.y - pressPoint.y)) > 10) {
+                        dragging = true
+                    }
+                }
+                onReleased: dragging = false
+                onClicked: {
+                    if (!dragging) {
+                        strip.picked(chip.name)
+                    }
+                }
             }
         }
 

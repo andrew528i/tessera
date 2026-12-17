@@ -58,7 +58,7 @@ Item {
 
     component Reveal: Label {
         objectName: "cardReveal"
-        text: card.shown ? "Hide" : "Show"
+        text: card.shown ? qsTr("Hide") : qsTr("Show")
         color: card.faded
         font.pixelSize: 10
         font.weight: Font.DemiBold
@@ -167,8 +167,8 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 16
-                    Labeled { name: "card.holder"; label: "Card holder"; text: (card.fields["card.holder"] || {}).value ? card.fields["card.holder"].value.toUpperCase() : ""; Layout.fillWidth: true }
-                    Labeled { name: "card.expiry"; label: "Expires"; text: card.fields["card.expiry"] ? card.fields["card.expiry"].shown : "" }
+                    Labeled { name: "card.holder"; label: qsTr("Card holder"); text: (card.fields["card.holder"] || {}).value ? card.fields["card.holder"].value.toUpperCase() : ""; Layout.fillWidth: true }
+                    Labeled { name: "card.expiry"; label: qsTr("Expires"); text: card.fields["card.expiry"] ? card.fields["card.expiry"].shown : "" }
                 }
             }
         }
@@ -209,7 +209,7 @@ Item {
                             anchors.fill: parent
                             anchors.leftMargin: 10
                             anchors.rightMargin: 10
-                            Label { Layout.fillWidth: true; text: "CVV"; color: "#6b6b6b"; font.pixelSize: 9; font.letterSpacing: 1 }
+                            Label { Layout.fillWidth: true; text: qsTr("CVV"); color: "#6b6b6b"; font.pixelSize: 9; font.letterSpacing: 1 }
                             Label {
                                 objectName: "cardValue:card.cvv"
                                 text: card.shownValue("card.cvv")
@@ -226,7 +226,7 @@ Item {
                 Labeled {
                     Layout.leftMargin: 16
                     name: "card.pin"
-                    label: "PIN"
+                    label: qsTr("PIN")
                     text: card.shownValue("card.pin")
                 }
                 Item { Layout.fillHeight: true }

@@ -1,0 +1,141 @@
+import QtQuick
+
+QtObject {
+    id: fake
+    property bool mainVisible: true
+    property string mainSection: "passwords"
+    property bool undoAvailable: false
+    property bool sshKeys: false
+    property string generatorLengths: "{\"strong\":{\"from\":8,\"to\":64,\"initial\":20},\"words\":{\"from\":4,\"to\":8,\"initial\":4},\"pin\":{\"from\":4,\"to\":12,\"initial\":6},\"letters\":{\"from\":8,\"to\":64,\"initial\":20},\"symbols\":{\"from\":8,\"to\":64,\"initial\":20}}"
+    property var prefs: ({
+        "shortcut": "Super+P",
+        "shortcutManaged": false,
+        "shortcutBackend": "portal",
+        "autostart": false,
+        "autostartManaged": false,
+        "trayIcon": true,
+        "language": "system",
+        "setupDone": true,
+        "backgroundNotified": true,
+        "lockAfter": 1440,
+        "lockOnScreenLock": true,
+        "clipboardSeconds": 15,
+        "generatorStyle": "strong",
+        "generatorLength": 20,
+        "websiteIcons": true,
+        "vault": true,
+        "listening": "",
+        "recovery": false
+    })
+    property var info: ({
+        "known": true,
+        "vault": true,
+        "unlocked": true,
+        "devices": 1,
+        "listening": "",
+        "lastSync": 1999950000000,
+        "syncError": "",
+        "recovery": false,
+        "syncing": false,
+        "now": 2000000000000
+    })
+    property var calls: []
+    property bool tray: true
+
+    function record(name, args) {
+        fake.calls.push([name].concat(args || []))
+    }
+    function last(name) {
+        for (let index = fake.calls.length - 1; index >= 0; --index) {
+            if (fake.calls[index][0] === name) {
+                return fake.calls[index]
+            }
+        }
+        return null
+    }
+    function count(name) {
+        return fake.calls.filter(call => call[0] === name).length
+    }
+    function settingsJson() { return JSON.stringify(fake.prefs) }
+    function statusJson() { return JSON.stringify(fake.info) }
+    function trayAvailable() { return fake.tray }
+    function searchEntries(candidates, query) {
+        return JSON.stringify(JSON.parse(candidates).map((entry, index) => index).filter(index => JSON.parse(candidates)[index].title.toLowerCase().indexOf(query.toLowerCase()) >= 0))
+    }
+    function typedValue(name, text) { return text }
+    function typedShown(name, value) { return value }
+    function cardFace(number, url, tile) { return "{\"label\":\"VISA\",\"start\":\"#1a2a6c\",\"end\":\"#2f55c4\"}" }
+    function qrMatrix(text) {
+        if (text.length === 0) return ""
+        return "00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00001111111001111111110110011011111110000\n00001000001001110111111011001010000010000\n00001011101001000101111010011010111010000\n00001011101001111111101000110010111010000\n00001011101000101110001000010010111010000\n00001000001010010001100111101010000010000\n00001111111010101010101010101011111110000\n00000000000001100001111001100000000000000\n00001001011010101110001010100101000000000\n00001001110000100110011000111111000010000\n00001011111101101110000111100011011010000\n00001000100100110100101101011111010100000\n00001111001111000011101001101010110010000\n00000001110000001011010111001001100010000\n00001111011001101111111010010000011100000\n00001001100100110100110111001101010100000\n00000011101101011001011001011110110010000\n00000100100011101010010000100000000000000\n00000111011010001110110000000100010110000\n00000010010101100111100101011011100110000\n00000111001010010000010001011000100110000\n00000110000000100001000010001111001010000\n00001101001011100010110101101001111010000\n00000100010010011111000111101001000000000\n00001001111011101010011001001111111110000\n00000000000011001100111111101000110010000\n00001111111001010000111010001010100100000\n00001000001010111110111011101000100100000\n00001011101000001111001011111111100110000\n00001011101011001001101000111000100110000\n00001011101001001011101010111001101010000\n00001000001001100100010001101100110000000\n00001111111010111111101101001011101100000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000"
+    }
+    function commit() { fake.settingsChanged(); fake.statusChanged() }
+    function loadDetails(path) { record("loadDetails", [path]) }
+    function loadTrash() { record("loadTrash") }
+    function loadHealth() { record("loadHealth") }
+    function loadActivity() { record("loadActivity") }
+    function loadListen() { record("loadListen") }
+    function loadDevices() { record("loadDevices") }
+    function loadHistory(path) { record("loadHistory", [path]) }
+    function loadGenerated() {}
+    function loadCodes() {}
+    function loadPhrases(text) { record("loadPhrases", [text]) }
+    function applySettings() { record("applySettings") }
+    function requestStatus() { record("requestStatus") }
+    function openMain(section) { mainSection = section; record("openMain", [section]) }
+    function closeMain() { mainVisible = false; record("closeMain") }
+    function lock() { record("lock") }
+    function unlock(password) { record("unlock", [password]) }
+    function syncNow() { record("syncNow") }
+    function quitApp() { record("quitApp") }
+    function setShortcut(text) { prefs.shortcut = text; record("setShortcut", [text]); commit() }
+    function configureShortcut() { record("configureShortcut") }
+    function setAutostart(enabled) { prefs.autostart = enabled; record("setAutostart", [enabled]); commit() }
+    function setTrayIcon(enabled) { prefs.trayIcon = enabled; record("setTrayIcon", [enabled]); commit() }
+    function setLanguage(code) { prefs.language = code; record("setLanguage", [code]); commit() }
+    function setLockAfter(minutes) { prefs.lockAfter = minutes; record("setLockAfter", [minutes]); commit() }
+    function setLockOnScreenLock(enabled) { prefs.lockOnScreenLock = enabled; record("setLockOnScreenLock", [enabled]); commit() }
+    function setClipboardSeconds(seconds) { prefs.clipboardSeconds = seconds; record("setClipboardSeconds", [seconds]); commit() }
+    function setGenerator(style, length) { prefs.generatorStyle = style; prefs.generatorLength = length; record("setGenerator", [style, length]); commit() }
+    function setWebsiteIcons(enabled) { prefs.websiteIcons = enabled; record("setWebsiteIcons", [enabled]); commit() }
+    function dismissSetup() { prefs.setupDone = true; record("dismissSetup"); commit() }
+    function setListen(enabled) { record("setListen", [enabled]) }
+    function addDevice(name) { record("addDevice", [name]) }
+    function renameDevice(fingerprint, name) { record("renameDevice", [fingerprint, name]) }
+    function removeDevice(fingerprint) { record("removeDevice", [fingerprint]) }
+    function deleteEntries(paths) { record("deleteEntries", [paths]) }
+    function restoreEntries(paths) { record("restoreEntries", [paths]) }
+    function purgeEntry(path) { record("purgeEntry", [path]) }
+    function emptyTrash(paths) { record("emptyTrash", [paths]) }
+    function moveEntries(moves, previous) { record("moveEntries", [moves, previous]) }
+    function moveGroup(name, index) { record("moveGroup", [name, index]) }
+    function createGroup(name) { record("createGroup", [name]) }
+    function renameGroup(oldName, newName) { record("renameGroup", [oldName, newName]) }
+    function deleteGroup(name) { record("deleteGroup", [name]) }
+    function editEntry(path) { record("editEntry", [path]) }
+    function saveEntry(request) { record("saveEntry", [request]) }
+    function revertVersion(path, version) { record("revertVersion", [path, version]) }
+    function changePassword(current, fresh, confirm) { record("changePassword", [current, fresh, confirm]) }
+    function recover(password) { record("recover", [password]) }
+    function initVault(password, confirm, name) { record("initVault", [password, confirm, name]) }
+    function joinVault(link, password, name) { record("joinVault", [link, password, name]) }
+    function restoreVault(data, password, confirm, name) { record("restoreVault", [data, password, confirm, name]) }
+    function undo() { record("undo") }
+    function copyValue(value, message, validUntil, sensitive) { record("copyValue", [value, message]) }
+    function openUrl(url) { record("openUrl", [url]) }
+    function notify(message) { record("notify", [message]) }
+    function markBackgroundNotified() { record("markBackgroundNotified") }
+    function exportPasskey(path, password, file) { record("exportPasskey", [path]) }
+    function captureEditorTotp() { record("captureEditorTotp") }
+    function previewImport(path, password, keyFile) {}
+    function importFile(path, password, keyFile, placement, group) {}
+    function exportFile(password, path) {}
+    function undoPreview(id) {}
+    function undoImport(id) {}
+
+    signal settingsChanged()
+    signal statusChanged()
+    signal screenReady(string screen, string data)
+    signal websiteIconReady(string site, string icon, int quality)
+    signal duplicateEntry(string path, string message)
+}

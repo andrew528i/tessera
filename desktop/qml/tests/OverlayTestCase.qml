@@ -203,6 +203,7 @@ TestCase {
     function loadEditor(entry, password = "secret", totp = "") {
         const values = { "username": entry.username || "", "urls": entry.url || "", "password": password, "totp": totp, "notes": "" }
         root.setEditorValues(entry.path, values, "snapshot " + entry.path)
+        wait(10)
     }
 
     function descendants(item) {
@@ -227,7 +228,7 @@ TestCase {
     }
 
     function child(name) {
-        return findChild(root, name)
+        return descendants(root.contentItem).find(current => current && current.objectName === name) || null
     }
 
     function withChanges(base, changes) {

@@ -57,6 +57,7 @@ Window {
     property bool messageError: false
     property double messageUntil: 0
     property string welcomeMode: "choices"
+    property bool welcomeImport: false
     property var welcomeError: ""
     property string dialogName: ""
     property string renameDeviceFingerprint: ""
@@ -121,6 +122,7 @@ Window {
         function onSettingsChanged() { main.reloadSettings() }
         function onStatusChanged() { main.reloadStatus() }
         function onWebsiteIconReady(site, icon, quality) { main.setWebsiteIcon(site, icon, quality) }
+        function onImportOnboarding() { main.section = "importExport"; importExportView.startOnboarding() }
     }
 
     Component.onCompleted: {
@@ -721,9 +723,6 @@ Window {
 
 
 
-    property string restoreData: ""
-    property string restoreFileName: ""
-
     function copy(text, label) {
         api.copyValue(text, label || qsTr("Copied"), Date.now() / 1000 + 15, true)
         showMessage(label || qsTr("Copied"), false)
@@ -1127,9 +1126,8 @@ Window {
     component WelcomePanel: Item {
         id: welcomeRoot
         function goto(mode) { main.welcomeMode = mode; main.wizardError = "" }
-        function submitCreate() { main.api.initVault(createPassword.field.text, createRepeat.field.text, createName.field.text) }
+        function submitCreate() { main.api.initVault(createPassword.field.text, createRepeat.field.text, createName.field.text, main.welcomeImport) }
         function submitJoin() { main.api.joinVault(joinLink.field.text, joinPassword.field.text, joinName.field.text) }
-        function submitRestore() { main.api.restoreVault(main.restoreData, restorePassword.field.text, restoreRepeat.field.text, restoreName.field.text) }
         ColumnLayout {
             anchors.left: parent.left
             anchors.top: parent.top
@@ -1153,19 +1151,19 @@ Window {
                 variant: "primary"
                 Layout.alignment: Qt.AlignLeft
                 text: qsTr("Create a new vault")
-                onClicked: parent.parent.goto("create")
+                onClicked: { main.welcomeImport = false; parent.parent.goto("create") }
+            }
+            OverlayButton {
+                objectName: "welcomeImportButton"
+                Layout.alignment: Qt.AlignLeft
+                text: qsTr("Moving from another password manager?")
+                onClicked: { main.welcomeImport = true; parent.parent.goto("create") }
             }
             OverlayButton {
                 objectName: "welcomeJoinButton"
                 Layout.alignment: Qt.AlignLeft
                 text: qsTr("Join your vault from another device")
-                onClicked: parent.parent.goto("join")
-            }
-            OverlayButton {
-                objectName: "welcomeRestoreButton"
-                Layout.alignment: Qt.AlignLeft
-                text: qsTr("Restore from a backup file")
-                onClicked: parent.parent.goto("restore")
+                onClicked: { main.welcomeImport = false; parent.parent.goto("join") }
             }
         }
         ColumnLayout {
@@ -1208,40 +1206,6 @@ Window {
             RowLayout {
                 spacing: 8
                 OverlayButton { objectName: "joinSubmit"; variant: "primary"; text: main.wizardBusy ? qsTr("Joining…") : qsTr("Join the vault"); enabled: !main.wizardBusy; onClicked: welcomeRoot.submitJoin() }
-                OverlayButton { text: qsTr("Back"); onClicked: main.welcomeMode = "choices" }
-            }
-        }
-        ColumnLayout {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.topMargin: 8
-            width: Math.min(440, parent.width)
-            spacing: 10
-            visible: main.welcomeMode === "restore"
-            Label { text: qsTr("Restore from a backup file"); color: theme.windowText; font.pixelSize: 18; font.weight: Font.DemiBold }
-            RowLayout {
-                spacing: 8
-                Label { Layout.fillWidth: true; text: main.restoreFileName.length > 0 ? main.restoreFileName : qsTr("No file chosen"); color: theme.placeholderText; font.pixelSize: 12; elide: Text.ElideMiddle }
-                OverlayButton {
-                    objectName: "restoreChoose"
-                    text: qsTr("Choose file…")
-                    onClicked: restoreDialog.open()
-                }
-            }
-            FileDialog {
-                id: restoreDialog
-                title: qsTr("Choose a Tessera backup")
-                fileMode: FileDialog.OpenFile
-                nameFilters: ["Tessera backup (*.tessera)", "All files (*)"]
-                onAccepted: main.loadBackupFile(selectedFile)
-            }
-            LabeledField { id: restorePassword; objectName: "restorePassword"; label: qsTr("Backup password"); secret: true }
-            LabeledField { id: restoreRepeat; objectName: "restoreRepeat"; label: qsTr("Repeat the password"); secret: true }
-            LabeledField { id: restoreName; objectName: "restoreName"; label: qsTr("Device name") }
-            Label { visible: main.wizardError.length > 0; text: main.wizardError; color: theme.danger; font.pixelSize: 12 }
-            RowLayout {
-                spacing: 8
-                OverlayButton { objectName: "restoreSubmit"; variant: "primary"; text: main.wizardBusy ? qsTr("Restoring…") : qsTr("Restore the vault"); enabled: !main.wizardBusy && main.restoreData.length > 0; onClicked: welcomeRoot.submitRestore() }
                 OverlayButton { text: qsTr("Back"); onClicked: main.welcomeMode = "choices" }
             }
         }
@@ -2982,21 +2946,5 @@ Window {
             }
         }
         onClosed: main.duplicateOpen = false
-    }
-
-    function loadBackupFile(url) {
-        const path = String(url).replace(/^file:\/\//, "")
-        const request = new XMLHttpRequest()
-        request.open("GET", url, false)
-        try {
-            request.send()
-            if (request.status === 0 || request.status === 200) {
-                restoreData = Qt.btoa(request.responseText)
-                restoreFileName = path.split("/").pop()
-                wizardError = ""
-            }
-        } catch (error) {
-            wizardError = qsTr("The file could not be read.")
-        }
     }
 }

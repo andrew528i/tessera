@@ -4,6 +4,7 @@
 
     <string name="start_subtitle">Tus contraseñas se guardan cifradas en tus propios dispositivos y se sincronizan directamente entre ellos</string>
     <string name="start_create">Crear una bóveda nueva</string>
+    <string name="start_import">¿Vienes de otro gestor de contraseñas?</string>
     <string name="start_join">Ya uso Tessera en otro dispositivo</string>
     <string name="start_restore">Restaurar desde una copia de seguridad</string>
     <string name="start_device_name">Nombre de este teléfono</string>

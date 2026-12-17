@@ -117,9 +117,14 @@ QtObject {
     function revertVersion(path, version) { record("revertVersion", [path, version]) }
     function changePassword(current, fresh, confirm) { record("changePassword", [current, fresh, confirm]) }
     function recover(password) { record("recover", [password]) }
-    function initVault(password, confirm, name) { record("initVault", [password, confirm, name]) }
+    function initVault(password, confirm, name, importAfter) { record("initVault", [password, confirm, name, importAfter]) }
     function joinVault(link, password, name) { record("joinVault", [link, password, name]) }
-    function restoreVault(data, password, confirm, name) { record("restoreVault", [data, password, confirm, name]) }
+    function finishOnboarding() {
+        info = Object.assign({}, info, { "vault": true, "unlocked": true })
+        mainSection = "importExport"
+        statusChanged()
+        importOnboarding()
+    }
     function undo() { record("undo") }
     function copyValue(value, message, validUntil, sensitive) { record("copyValue", [value, message]) }
     function openUrl(url) { record("openUrl", [url]) }
@@ -127,8 +132,8 @@ QtObject {
     function markBackgroundNotified() { record("markBackgroundNotified") }
     function exportPasskey(path, password, file) { record("exportPasskey", [path]) }
     function captureEditorTotp() { record("captureEditorTotp") }
-    function previewImport(path, password, keyFile) {}
-    function importFile(path, password, keyFile, placement, group) {}
+    function previewImport(path, password, keyFile) { record("previewImport", [path, password, keyFile]) }
+    function importFile(path, password, keyFile, placement, group) { record("importFile", [path, password, keyFile, placement, group]) }
     function exportFile(password, path) {}
     function undoPreview(id) {}
     function undoImport(id) {}
@@ -138,4 +143,5 @@ QtObject {
     signal screenReady(string screen, string data)
     signal websiteIconReady(string site, string icon, int quality)
     signal duplicateEntry(string path, string message)
+    signal importOnboarding()
 }

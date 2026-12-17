@@ -4,6 +4,7 @@
 
     <string name="start_subtitle">Twoje hasła są zaszyfrowane na Twoich własnych urządzeniach i synchronizują się bezpośrednio między nimi</string>
     <string name="start_create">Utwórz nowy sejf</string>
+    <string name="start_import">Przechodzisz z innego menedżera haseł?</string>
     <string name="start_join">Używam już Tessery na innym urządzeniu</string>
     <string name="start_restore">Przywróć z kopii zapasowej</string>
     <string name="start_device_name">Nazwa tego telefonu</string>

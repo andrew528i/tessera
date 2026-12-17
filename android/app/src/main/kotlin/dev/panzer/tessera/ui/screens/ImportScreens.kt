@@ -98,14 +98,14 @@ fun sourceTitleKey(key: String): Int = when (key) {
 
 fun sourcePickKey(id: String): Int = when (id) {
     "keepassxc" -> R.string.import_pick_keepassxc
-    "onepassword" -> R.string.import_pick_onepassword
+    "1password", "onepassword" -> R.string.import_pick_onepassword
     "bitwarden" -> R.string.import_pick_bitwarden
     else -> R.string.import_pick_tessera
 }
 
 fun sourceWrongKey(id: String): Int = when (id) {
     "keepassxc" -> R.string.import_wrong_source_keepassxc
-    "onepassword" -> R.string.import_wrong_source_onepassword
+    "1password", "onepassword" -> R.string.import_wrong_source_onepassword
     "bitwarden" -> R.string.import_wrong_source_bitwarden
     else -> R.string.import_wrong_source_tessera
 }
@@ -113,7 +113,7 @@ fun sourceWrongKey(id: String): Int = when (id) {
 fun sourceTag(id: String): String = when (id) {
     "tessera" -> "Tessera"
     "keepassxc" -> "Keepassxc"
-    "onepassword" -> "Onepassword"
+    "1password", "onepassword" -> "Onepassword"
     "bitwarden" -> "Bitwarden"
     else -> id.replaceFirstChar { it.uppercase() }
 }
@@ -185,6 +185,7 @@ fun importResultSummary(context: Context, result: uniffi.tessera.FileImportResul
 fun ImportFlowScreen(
     initialSource: String? = null,
     initialFile: Uri? = null,
+    skipPlacement: Boolean = false,
     onBack: () -> Unit,
     onDone: (groupId: String?) -> Unit,
     onHealth: () -> Unit = {},
@@ -336,9 +337,9 @@ fun ImportFlowScreen(
         }
     }
 
-    fun preparePlacement() {
+    fun defaultPlacement() {
         val chosenSource = source.orEmpty()
-        val grouped = chosenSource == "keepassxc" || chosenSource == "onepassword" || chosenSource == "bitwarden"
+        val grouped = chosenSource == "keepassxc" || chosenSource == "1password" || chosenSource == "onepassword" || chosenSource == "bitwarden"
         if (grouped) {
             placeGroup = true
             placeFolders = false
@@ -349,6 +350,10 @@ fun ImportFlowScreen(
             placeFolders = true
             placeNone = false
         }
+    }
+
+    fun preparePlacement() {
+        defaultPlacement()
         step = ImportStep.Placement
     }
 
@@ -413,7 +418,14 @@ fun ImportFlowScreen(
                     onConflicts = { conflictChoices = it },
                     defaultConflict = defaultConflict,
                     onDefault = { defaultConflict = it },
-                    onNext = { preparePlacement() },
+                    onNext = {
+                        if (skipPlacement) {
+                            defaultPlacement()
+                            runImport()
+                        } else {
+                            preparePlacement()
+                        }
+                    },
                     modifier = Modifier.weight(1f),
                 )
             } else {
@@ -534,7 +546,7 @@ fun ImportFlowScreen(
                                 }
                             }
                             if ((report.added > 0u || report.copied > 0u) && openGroupId != null) {
-                                PrimaryButton(stringResource(R.string.import_open_group), onClick = { onDone(openGroupId) }, tag = "openGroup")
+                                OutlinedButton(stringResource(R.string.import_open_group), onClick = { onDone(openGroupId) }, tag = "openGroup")
                             }
                             if (offerHealth) {
                                 QuietButton(stringResource(R.string.import_open_health), onClick = onHealth, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "openHealth")
@@ -814,6 +826,27 @@ private fun PlacementRow(label: String, selected: Boolean, tag: String, onPick: 
         Spacer(Modifier.width(10.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = Palette.text)
     }
+}
+
+@Composable
+fun OnboardingImportScreen(activity: androidx.fragment.app.FragmentActivity) {
+    val app = TesseraApplication.of(activity)
+    val scope = rememberCoroutineScope()
+    val settings by app.settings.values.collectAsStateWithLifecycle<AppSettings?>(null)
+
+    fun finish(groupId: String? = null) {
+        scope.launch(Dispatchers.Main.immediate) {
+            if (groupId != null) app.filters.group.value = groupId
+            keepFingerprint(activity, settings)
+            app.vault.enter()
+        }
+    }
+
+    ImportFlowScreen(
+        skipPlacement = true,
+        onBack = { finish() },
+        onDone = { groupId -> finish(groupId) },
+    )
 }
 
 @Composable

@@ -81,16 +81,17 @@ internal fun Brand(subtitle: String) {
 @Composable
 fun StartScreen(activity: FragmentActivity, initialLink: String?) {
     var created by rememberSaveable { mutableStateOf(false) }
+    var importing by rememberSaveable { mutableStateOf(false) }
     if (created) {
         BackHandler {}
-        BringPasswordsScreen(activity, onFinish = {})
+        if (importing) OnboardingImportScreen(activity) else BringPasswordsScreen(activity, onFinish = {})
         return
     }
     var choice by rememberSaveable { mutableStateOf(if (initialLink.isNullOrBlank()) Start.Choose else Start.Join) }
     LaunchedEffect(initialLink) { if (!initialLink.isNullOrBlank()) choice = Start.Join }
     if (choice != Start.Choose) BackHandler { choice = Start.Choose }
     when (choice) {
-        Start.Choose -> Welcome(onCreate = { choice = Start.Create }, onJoin = { choice = Start.Join })
+        Start.Choose -> Welcome(onCreate = { importing = false; choice = Start.Create }, onImport = { importing = true; choice = Start.Create }, onJoin = { choice = Start.Join })
         Start.Create -> CreateScreen(activity, onCreated = { created = true })
         Start.Join -> PairScreen(initialLink)
     }
@@ -99,7 +100,7 @@ fun StartScreen(activity: FragmentActivity, initialLink: String?) {
 private enum class Start { Choose, Create, Join }
 
 @Composable
-private fun Welcome(onCreate: () -> Unit, onJoin: () -> Unit) {
+private fun Welcome(onCreate: () -> Unit, onImport: () -> Unit, onJoin: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -110,6 +111,7 @@ private fun Welcome(onCreate: () -> Unit, onJoin: () -> Unit) {
         Brand(stringResource(R.string.start_subtitle))
         Spacer(Modifier.height(8.dp))
         PrimaryButton(text = stringResource(R.string.start_create), onClick = onCreate, tag = "createVault")
+        QuietButton(stringResource(R.string.start_import), onClick = onImport, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "welcomeImport")
         QuietButton(stringResource(R.string.start_join), onClick = onJoin, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "joinVault")
     }
 }

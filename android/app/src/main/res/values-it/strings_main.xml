@@ -4,6 +4,7 @@
 
     <string name="start_subtitle">Le tue password restano cifrate sui tuoi dispositivi e si sincronizzano direttamente tra loro</string>
     <string name="start_create">Crea una nuova cassaforte</string>
+    <string name="start_import">Passi da un altro gestore di password?</string>
     <string name="start_join">Uso già Tessera su un altro dispositivo</string>
     <string name="start_restore">Ripristina da un backup</string>
     <string name="start_device_name">Nome di questo telefono</string>

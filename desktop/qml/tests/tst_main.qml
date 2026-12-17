@@ -85,7 +85,7 @@ TestCase {
         wait(0)
     }
 
-    function test_welcome_offers_three_ways_to_start() {
+    function test_welcome_offers_create_import_and_join() {
         fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
         main.reloadStatus()
         settle()
@@ -97,7 +97,7 @@ TestCase {
         press("createSubmit")
         const created = fake.last("initVault")
         verify(created !== null)
-        compare(created, ["initVault", "correct horse", "correct horse", "Desk"])
+        compare(created, ["initVault", "correct horse", "correct horse", "Desk", false])
 
         main.welcomeMode = "choices"
         press("welcomeJoinButton")
@@ -106,15 +106,67 @@ TestCase {
         named("joinName").field.text = "Desk"
         press("joinSubmit")
         compare(fake.last("joinVault"), ["joinVault", "tessera://PAIR", "correct horse", "Desk"])
+    }
 
-        main.welcomeMode = "choices"
-        press("welcomeRestoreButton")
-        main.restoreData = "QkFDS1VQ"
-        named("restorePassword").field.text = "correct horse"
-        named("restoreRepeat").field.text = "correct horse"
-        named("restoreName").field.text = "Desk"
-        press("restoreSubmit")
-        compare(fake.last("restoreVault"), ["restoreVault", "QkFDS1VQ", "correct horse", "correct horse", "Desk"])
+    function fixture(name) {
+        return decodeURIComponent(Qt.resolvedUrl("../../../core/tests/fixtures/" + name).toString().replace(/^file:\/\//, ""))
+    }
+
+    function test_welcome_import_flow_works_for_every_source_with_its_fixture() {
+        const cases = [
+            { "button": "importSourceTessera", "source": "tessera", "file": fixture("backup.tessera"), "password": "correct horse", "placement": "folders", "group": "KeePassXC",
+                "preview": { "format": "tessera-backup", "source": "tessera", "needsPassword": true, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },
+            { "button": "importSourceKeepass", "source": "keepass", "file": fixture("keepassxc.xml"), "password": "", "placement": "group", "group": "KeePassXC",
+                "preview": { "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },
+            { "button": "importSourceOnepassword", "source": "onepassword", "file": fixture("onepassword.1pux"), "password": "", "placement": "group", "group": "1Password",
+                "preview": { "format": "1password 1pux", "source": "1password", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },
+            { "button": "importSourceBitwarden", "source": "bitwarden", "file": fixture("bitwarden.json"), "password": "", "placement": "group", "group": "Bitwarden",
+                "preview": { "format": "bitwarden json", "source": "bitwarden", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } }
+        ]
+        for (const item of cases) {
+            fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+            main.reloadStatus()
+            main.welcomeMode = "choices"
+            main.welcomeImport = false
+            settle()
+            verify(named("welcome").visible)
+            press("welcomeImportButton")
+            named("createPassword").field.text = "correct horse"
+            named("createRepeat").field.text = "correct horse"
+            named("createName").field.text = "Desk"
+            press("createSubmit")
+            compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", true])
+            fake.finishOnboarding()
+            settle()
+            const view = named("mainImportExport")
+            verify(view.visible)
+            compare(view.stage, "source")
+            verify(named("importSourceTessera") !== null)
+            verify(named("importSourceKeepass") !== null)
+            verify(named("importSourceOnepassword") !== null)
+            verify(named("importSourceBitwarden") !== null)
+            press(item.button)
+            compare(view.source, item.source)
+            compare(view.stage, "pick")
+            view.pickFile(item.file)
+            compare(view.stage, "credentials")
+            view.password = item.password
+            press("importPreviewButton")
+            compare(fake.last("previewImport"), ["previewImport", item.file, item.password, ""])
+            main.setImportPreview(item.preview)
+            settle()
+            compare(view.stage, "preview")
+            press("importNextButton")
+            compare(fake.last("importFile"), ["importFile", item.file, item.password, "", item.placement, item.group])
+            main.setImportReport({ "activity": "a", "added": 1, "duplicates": 0, "renamed": 0, "skipped": [] })
+            settle()
+            compare(view.stage, "summary")
+            verify(named("importSummaryText").text.length > 0)
+            press("importDoneButton")
+            settle()
+            compare(view.stage, "home")
+            compare(main.section, "passwords")
+        }
     }
 
     function test_passwords_show_groups_in_vault_order_and_entries() {

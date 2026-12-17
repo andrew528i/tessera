@@ -14,7 +14,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tessera_api::{
     ActivityView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
-    GeneratedView, GroupView, HealthView, ImportChoices, ImportPreviewView, ImportReport, InviteView, ItemView, ListenView, Moved, MoveRef,
+    GeneratedView, GroupView, HealthView, ImportChoices, ImportPreviewView, InviteView, ItemView, ListenView, Moved, MoveRef,
     Placement, Request, Response, Revealed, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView,
 };
 use tessera_core::format::{masked_value, shown_value};
@@ -619,13 +619,6 @@ impl Client {
 
     pub fn pair(&self, link: &str, name: &str) -> Outcome<()> {
         self.alone::<Value>(&Request::Pair { link: Zeroizing::new(link.to_owned()), name: name.to_owned() }, REQUEST_TIMEOUT).map(drop)
-    }
-
-    pub fn restore_backup(&self, data: &str, password: &str, name: &str) -> Outcome<ImportReport> {
-        self.alone(
-            &Request::RestoreBackup { data: Zeroizing::new(data.to_owned()), password: Zeroizing::new(password.to_owned()), name: name.to_owned() },
-            REQUEST_TIMEOUT,
-        )
     }
 
     pub fn sync_now(&self) -> Outcome<SyncReport> {

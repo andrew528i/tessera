@@ -6,6 +6,7 @@ import QtQuick.Layouts
 ColumnLayout {
     id: importExport
     property bool busy: false
+    property bool onboarding: false
     property string stage: "home"
     property string source: ""
     property string filePath: ""
@@ -30,7 +31,11 @@ ColumnLayout {
         if (stage === "home") {
             closeRequested()
         } else if (stage === "source" || stage === "summary" || stage === "exportCredentials") {
-            reset()
+            if (importExport.onboarding) {
+                finishOnboarding()
+            } else {
+                reset()
+            }
         } else if (stage === "pick") {
             stage = "source"
         } else if (stage === "credentials") {
@@ -44,6 +49,7 @@ ColumnLayout {
 
     function reset() {
         stage = "home"
+        onboarding = false
         source = ""
         filePath = ""
         fileName = ""
@@ -54,6 +60,25 @@ ColumnLayout {
         placement = "group"
         preview = ({})
         report = ({})
+    }
+
+    function startOnboarding() {
+        reset()
+        onboarding = true
+        stage = "source"
+    }
+
+    function finishOnboarding() {
+        onboarding = false
+        reset()
+        closeRequested()
+    }
+
+    function sourceDefaultGroup(kind) {
+        if (kind === "keepass") return "KeePassXC"
+        if (kind === "onepassword") return "1Password"
+        if (kind === "bitwarden") return "Bitwarden"
+        return ""
     }
 
     function localPath(url) {
@@ -74,8 +99,8 @@ ColumnLayout {
         password = ""
         preview = ({})
         report = ({})
-        placement = kind === "keepass" ? "group" : "folders"
-        groupName = kind === "keepass" ? "KeePassXC" : ""
+        groupName = importExport.sourceDefaultGroup(kind)
+        placement = groupName.length > 0 ? "group" : "folders"
         stage = "pick"
     }
 
@@ -103,7 +128,11 @@ ColumnLayout {
     }
 
     function continueToPlacement() {
-        stage = "placement"
+        if (importExport.onboarding) {
+            importExport.requestImport()
+        } else {
+            stage = "placement"
+        }
     }
 
     function requestImport() {
@@ -176,7 +205,7 @@ ColumnLayout {
             text: "←"
             Layout.preferredWidth: 40
             enabled: !importExport.busy
-            onClicked: importExport.closeRequested()
+            onClicked: importExport.back()
             ToolTip.visible: hovered
             ToolTip.text: qsTr("Back")
         }
@@ -233,10 +262,18 @@ ColumnLayout {
             onClicked: importExport.startImport("keepass")
         }
         OverlayButton {
-            objectName: "importSourceBack"
-            text: "←"
-            Layout.preferredWidth: 40
-            onClicked: importExport.reset()
+            objectName: "importSourceOnepassword"
+            Layout.fillWidth: true
+            text: qsTr("1Password")
+            enabled: !importExport.busy
+            onClicked: importExport.startImport("onepassword")
+        }
+        OverlayButton {
+            objectName: "importSourceBitwarden"
+            Layout.fillWidth: true
+            text: qsTr("Bitwarden")
+            enabled: !importExport.busy
+            onClicked: importExport.startImport("bitwarden")
         }
     }
 
@@ -245,7 +282,10 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
         Label {
-            text: importExport.source === "keepass" ? qsTr("Pick a KeePassXC export or database") : qsTr("Pick a Tessera backup file")
+            text: importExport.source === "keepass" ? qsTr("Pick a KeePassXC export or database")
+                : importExport.source === "onepassword" ? qsTr("Pick a 1Password export")
+                : importExport.source === "bitwarden" ? qsTr("Pick a Bitwarden export")
+                : qsTr("Pick a Tessera backup file")
             color: palette.windowText
             font.pixelSize: 13
         }
@@ -261,14 +301,6 @@ ColumnLayout {
             text: importExport.fileName
             color: palette.windowText
             font.pixelSize: 12
-        }
-        RowLayout {
-            OverlayButton {
-                objectName: "importSourceChangeBack"
-                text: "←"
-                Layout.preferredWidth: 40
-                onClicked: importExport.reset()
-            }
         }
     }
 
@@ -309,20 +341,11 @@ ColumnLayout {
             enabled: !importExport.busy
             onClicked: importKeyDialog.open()
         }
-        RowLayout {
-            OverlayButton {
-                objectName: "importCredentialsBack"
-                text: "←"
-                Layout.preferredWidth: 40
-                enabled: !importExport.busy
-                onClicked: importExport.stage = "pick"
-            }
-            OverlayButton {
-                objectName: "importPreviewButton"
-                text: qsTr("Preview")
-                enabled: !importExport.busy && importExport.filePath !== ""
-                onClicked: importExport.requestPreview()
-            }
+        OverlayButton {
+            objectName: "importPreviewButton"
+            text: qsTr("Preview")
+            enabled: !importExport.busy && importExport.filePath !== ""
+            onClicked: importExport.requestPreview()
         }
     }
 
@@ -366,20 +389,11 @@ ColumnLayout {
                 text: (modelData.kind === "expired" ? qsTr("Expired") : modelData.kind === "totp" ? qsTr("One-time code kept as a custom field") : modelData.kind === "lost-tags" ? qsTr("Tags are not imported") : modelData.kind === "lost-history" ? qsTr("Earlier versions are not imported") : modelData.kind === "lost-attachments" ? qsTr("Attachments are not imported") : modelData.kind === "lost-icons" ? qsTr("The icon is not imported") : modelData.kind === "lost-favorites" ? qsTr("Favourites are not imported") : modelData.kind === "lost-passkeys" ? qsTr("Only one passkey of this entry is imported") : modelData.kind) + ": " + modelData.title
             }
         }
-        RowLayout {
-            OverlayButton {
-                objectName: "importPreviewBack"
-                text: "←"
-                Layout.preferredWidth: 40
-                enabled: !importExport.busy
-                onClicked: importExport.stage = "credentials"
-            }
-            OverlayButton {
-                objectName: "importNextButton"
-                text: qsTr("Continue")
-                enabled: !importExport.busy && (importExport.preview.total > 0 || (importExport.preview.skipped || []).length > 0)
-                onClicked: importExport.continueToPlacement()
-            }
+        OverlayButton {
+            objectName: "importNextButton"
+            text: qsTr("Continue")
+            enabled: !importExport.busy && (importExport.preview.total > 0 || (importExport.preview.skipped || []).length > 0)
+            onClicked: importExport.continueToPlacement()
         }
     }
 
@@ -421,20 +435,11 @@ ColumnLayout {
             enabled: !importExport.busy
             onClicked: importExport.placement = "none"
         }
-        RowLayout {
-            OverlayButton {
-                objectName: "importPlacementBack"
-                text: "←"
-                Layout.preferredWidth: 40
-                enabled: !importExport.busy
-                onClicked: importExport.stage = "preview"
-            }
-            OverlayButton {
-                objectName: "importConfirmButton"
-                text: qsTr("Import")
-                enabled: !importExport.busy
-                onClicked: importExport.requestImport()
-            }
+        OverlayButton {
+            objectName: "importConfirmButton"
+            text: qsTr("Import")
+            enabled: !importExport.busy
+            onClicked: importExport.requestImport()
         }
     }
 
@@ -477,7 +482,7 @@ ColumnLayout {
             objectName: "importDoneButton"
             Layout.fillWidth: true
             text: qsTr("Done")
-            onClicked: importExport.reset()
+            onClicked: importExport.onboarding ? importExport.finishOnboarding() : importExport.reset()
         }
     }
 
@@ -504,26 +509,20 @@ ColumnLayout {
             onTextChanged: importExport.password = text
             onAccepted: exportSaveDialog.open()
         }
-        RowLayout {
-            OverlayButton {
-                objectName: "exportBackButton"
-                text: "←"
-                Layout.preferredWidth: 40
-                enabled: !importExport.busy
-                onClicked: importExport.reset()
-            }
-            OverlayButton {
-                objectName: "exportChooseButton"
-                text: qsTr("Choose file and export…")
-                enabled: !importExport.busy && importExport.password.length > 0
-                onClicked: exportSaveDialog.open()
-            }
+        OverlayButton {
+            objectName: "exportChooseButton"
+            text: qsTr("Choose file and export…")
+            enabled: !importExport.busy && importExport.password.length > 0
+            onClicked: exportSaveDialog.open()
         }
     }
 
     FileDialog {
         id: importFileDialog
-        title: importExport.source === "keepass" ? qsTr("KeePassXC file") : qsTr("Tessera backup")
+        title: importExport.source === "keepass" ? qsTr("KeePassXC file")
+            : importExport.source === "onepassword" ? qsTr("1Password export")
+            : importExport.source === "bitwarden" ? qsTr("Bitwarden export")
+            : qsTr("Tessera backup")
         fileMode: FileDialog.OpenFile
         onAccepted: importExport.pickFile(importExport.localPath(selectedFile))
     }

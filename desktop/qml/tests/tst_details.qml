@@ -206,11 +206,10 @@ OverlayTestCase {
         click(item("detailsWebsiteOpenButton:website:2"))
         compare(openedUrls, ["https://gist.github.com"])
         verify(item("detailsWebsiteOpenButton:website:1").visible)
-        verify(!item("detailsWebsiteOpenButton:website:3").visible, "an app link cannot be opened in a browser")
+        verify(findItem("detailsWebsiteOpenButton:website:3") === null, "an app link cannot be opened in a browser")
         compare(detailsText("website:3"), "Slack")
         compare(item("detailsSecondary:website:3").text, "com.github.android")
-        click(item("detailsCopyButton:website:3"))
-        compare(copiedValues, [["androidapp://com.github.android", "App copied for 15 seconds."]])
+        verify(findItem("detailsCopyButton:website:3") === null, "app rows have no copy action")
     }
 
     function test_an_app_row_shows_the_synced_icon_name_and_package() {
@@ -224,6 +223,7 @@ OverlayTestCase {
             })
         ]), [], "123456", now() + 30)
         settle()
+        compare(item("detailsAppsLabel").text, "APPS")
         const icon = item("detailsAppIcon:website:2")
         verify(icon.visible, "the app row has an icon tile")
         tryVerify(() => icon.hasImage, 5000, "the synced app icon is drawn")
@@ -231,8 +231,34 @@ OverlayTestCase {
         compare(item("detailsSecondary:website:2").text, "com.slack")
         verify(!item("detailsAppIcon:website:1").visible, "a website row has no app icon")
         verify(!item("detailsSecondary:website:1").visible, "a website row has no secondary line")
-        click(item("detailsCopyButton:website:2"))
-        compare(copiedValues[copiedValues.length - 1], ["androidapp://com.slack", "App copied for 15 seconds."])
+        verify(findItem("detailsFieldLabel:website:2") === null, "the app row has no per-row label")
+        verify(findItem("detailsCopyButton:website:2") === null, "the app row has no copy action")
+        compare(copiedValues, [])
+    }
+
+    function test_app_rows_group_under_one_apps_section_without_actions() {
+        root.showDetails()
+        root.setDetails("/Work/GitHub", githubFields().concat([
+            withChanges(field("website:2", "App", "Slack"), {
+                "secondary": "com.slack", "app": "com.slack", "copy": "androidapp://com.slack"
+            }),
+            withChanges(field("website:3", "App", "Viber"), {
+                "secondary": "com.viber.voip", "app": "com.viber.voip", "copy": "androidapp://com.viber.voip"
+            })
+        ]), [], "123456", now() + 30)
+        settle()
+        compare(item("detailsAppsLabel").text, "APPS")
+        compare(detailsText("website:2"), "Slack")
+        compare(item("detailsSecondary:website:2").text, "com.slack")
+        compare(detailsText("website:3"), "Viber")
+        compare(item("detailsSecondary:website:3").text, "com.viber.voip")
+        for (const name of ["website:2", "website:3"]) {
+            verify(findItem("detailsFieldLabel:" + name) === null, "app rows have no per-row label")
+            verify(findItem("detailsCopyButton:" + name) === null, "app rows have no copy action")
+            verify(findItem("detailsShowButton:" + name) === null, "app rows have no reveal action")
+            verify(findItem("detailsWebsiteOpenButton:" + name) === null, "app rows have no browser action")
+        }
+        compare(copiedValues, [])
     }
 
     function test_details_buttons() {

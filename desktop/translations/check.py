@@ -8,7 +8,7 @@ LANGUAGES = ['de', 'en', 'es', 'fr', 'it', 'ja', 'pl', 'pt_BR', 'ru']
 IGNORE_LITERALS = {'Tessera', 'PIN', 'CVV', 'SMS', 'MM/YY', 'X', '', ' '}
 # Strings that read the same in a translation as in English without being untranslated.
 IDENTICAL_ALLOWED = {
-    '-----BEGIN OPENSSH PRIVATE KEY-----', '1 minute', '15 minutes', '2 minutes', 'App', 'Backup',
+    '-----BEGIN OPENSSH PRIVATE KEY-----', '1 minute', '15 minutes', '2 minutes', 'App', 'Apps', 'Backup',
     'CVV', 'Computer', 'Ctrl+L', 'Details', 'General', 'Hotkeys', 'Journal',
     'Journal (Ctrl+Shift+A)', 'KeePassXC', 'Login', 'MM/YY', 'Name', 'Note', 'Notes', 'PIN',
     'Passkey', 'Passphrase', 'Password', 'SMS', 'Secret', '%1 s', 'Super+P', 'TOTP', 'Tessera', 'Visible',

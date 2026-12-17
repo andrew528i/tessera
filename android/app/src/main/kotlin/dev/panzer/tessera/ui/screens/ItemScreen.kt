@@ -419,7 +419,6 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                                 if (index > 0) Divider()
                                 AppRow(
                                     packageName = app,
-                                    onCopy = { copy(resources.getString(R.string.item_app), app, false) },
                                     onNotInstalled = { name -> onMessage(resources.getString(R.string.item_app_not_installed, name)) },
                                 )
                             }
@@ -572,7 +571,7 @@ private fun ShareNetwork(network: String, password: String?, onDismiss: () -> Un
 }
 
 @Composable
-private fun AppRow(packageName: String, onCopy: () -> Unit, onNotInstalled: (String) -> Unit) {
+private fun AppRow(packageName: String, onNotInstalled: (String) -> Unit) {
     val context = LocalContext.current
     val vault = TesseraApplication.of(context).vault
     var resolved by remember(packageName) { mutableStateOf<Apps.Resolved?>(null) }
@@ -614,13 +613,6 @@ private fun AppRow(packageName: String, onCopy: () -> Unit, onNotInstalled: (Str
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("appPackage:$packageName"),
-            )
-        }
-        IconButton(onClick = onCopy) {
-            Icon(
-                Icons.Rounded.ContentCopy,
-                contentDescription = stringResource(R.string.field_copy_named, stringResource(R.string.item_app)),
-                tint = Palette.accent,
             )
         }
         Icon(

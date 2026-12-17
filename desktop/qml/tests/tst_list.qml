@@ -342,7 +342,7 @@ OverlayTestCase {
         ])
         tryVerify(() => banner.visible, 5000, "the banner shows a fresh code")
         compare(child("smsCodeText").text, "482 913")
-        compare(child("smsCodeSource").text, "Bank  ·  2 min ago")
+        compare(child("smsCodeSource").text, "Bank  ·  2\u00a0min\u00a0ago")
         click(child("smsTypeButton"))
         keyClick(Qt.Key_0, Qt.ControlModifier | Qt.AltModifier)
         click(child("smsCopyButton"))

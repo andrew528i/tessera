@@ -6,7 +6,7 @@ use crate::error::{Error, Result, invalid};
 use crate::id::Id;
 use crate::item::Item;
 
-const MAGIC: &[u8; 8] = b"TESSERA\x1a";
+pub(crate) const MAGIC: &[u8; 8] = b"TESSERA\x1a";
 const FORMAT: u8 = 1;
 const PURPOSE: &[u8] = b"tessera backup";
 const MAX_HEADER: usize = 4096;

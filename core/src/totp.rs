@@ -272,6 +272,10 @@ impl Totp {
     }
 }
 
+pub fn normalize(text: &str) -> Result<String> {
+    Ok(Totp::parse(text)?.uri())
+}
+
 const ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const STEAM: &[u8; 26] = b"23456789BCDFGHJKMNPQRTVWXY";
 const MIN_SECRET: usize = 8;

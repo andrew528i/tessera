@@ -74,4 +74,19 @@
     <string name="tag_totp">2FA</string>
     <string name="tag_passkey">Ключ доступа</string>
     <string name="tag_files">Файлы</string>
+    <string name="core_import_unimportable_entry">В этом файле есть запись, которую нельзя импортировать</string>
+    <string name="core_undo_only_import">Отменить можно только импорт</string>
+    <string name="core_import_too_many_same_name">Слишком много записей с одинаковым названием</string>
+    <string name="core_import_file_too_large">Файл больше %1$s байт</string>
+    <string name="core_import_needs_the">Для этого файла нужен %1$s</string>
+    <string name="core_import_too_many_entries">В файле больше %1$s записей</string>
+    <string name="core_import_not_readable">Это не читаемый %1$s</string>
+    <string name="core_import_needs">Для этого файла нужен %1$s</string>
+    <string name="core_import_xml_broken">Это не читаемый KeePassXC XML</string>
+    <string name="core_import_csv_broken">Это не читаемый KeePassXC CSV</string>
+    <string name="core_import_not_csv">Это не CSV-экспорт KeePassXC</string>
+    <string name="core_import_html_broken">Это не читаемый KeePassXC HTML</string>
+    <string name="core_import_passkey_broken">Это не читаемый файл passkey</string>
+    <string name="core_import_changed">Файл изменился после чтения; прочитайте его снова</string>
+    <string name="core_import_not_conflict">Запись %1$s не является конфликтом</string>
 </resources>

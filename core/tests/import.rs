@@ -1,0 +1,1025 @@
+use base64::Engine;
+use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+use proptest::prelude::*;
+use tempfile::TempDir;
+use tessera_core::backup;
+use tessera_core::crypto::KdfParams;
+use tessera_core::import::{self, Draft, Format, Lost, Parsed, Unlock, Warning};
+use tessera_core::item::field;
+use tessera_core::protocol::MAX_RECORD;
+use tessera_core::vault::{ConflictChoice, ImportChoices, Placement, RowStatus, UndoPreview};
+use tessera_core::{Change, Error, Id, Kind, Vault};
+
+const WORD: &[u8] = b"probe-pass";
+const VAULT_WORD: &[u8] = b"correct horse battery";
+const NOW: u64 = 1_800_000_000_000;
+
+const KDBX: &[u8] = include_bytes!("fixtures/keepassxc-argon2d-aes256.kdbx");
+const KDBX_ARGON2ID: &[u8] = include_bytes!("fixtures/keepassxc-argon2id-aes256.kdbx");
+const KDBX_CHACHA: &[u8] = include_bytes!("fixtures/keepassxc-argon2d-chacha20.kdbx");
+const KDBX_TWOFISH: &[u8] = include_bytes!("fixtures/keepassxc-argon2id-twofish.kdbx");
+const KDBX_AESKDF: &[u8] = include_bytes!("fixtures/keepassxc-aeskdf-aes256.kdbx");
+const KDBX31: &[u8] = include_bytes!("fixtures/keepassxc-3.1-aeskdf-aes256.kdbx");
+const KDBX_KEYFILE: &[u8] = include_bytes!("fixtures/keepassxc-keyfile-argon2id.kdbx");
+const KEYFILE: &[u8] = include_bytes!("fixtures/keepassxc-keyfile.key");
+const XML: &[u8] = include_bytes!("fixtures/keepassxc.xml");
+const CSV: &[u8] = include_bytes!("fixtures/keepassxc.csv");
+const HTML: &[u8] = include_bytes!("fixtures/keepassxc.html");
+const PASSKEY: &[u8] = include_bytes!("fixtures/keepassxc.passkey");
+
+fn unlock<'a>(password: Option<&'a [u8]>, key_file: Option<&'a [u8]>) -> Unlock<'a> {
+    Unlock { password, key_file }
+}
+
+fn probe() -> Unlock<'static> {
+    unlock(Some(WORD), None)
+}
+
+fn value(draft: &Draft, name: &str) -> Option<String> {
+    draft.changes.iter().find(|change| change.name == name).and_then(|change| change.value.clone())
+}
+
+fn protected(draft: &Draft, name: &str) -> Option<bool> {
+    draft.changes.iter().find(|change| change.name == name).map(|change| change.protected)
+}
+
+fn titled<'a>(parsed: &'a Parsed, title: &str) -> &'a Draft {
+    parsed
+        .drafts
+        .iter()
+        .find(|draft| value(draft, field::TITLE).as_deref() == Some(title))
+        .unwrap_or_else(|| panic!("no draft titled {title}; have {:?}", parsed.drafts.iter().map(|draft| value(draft, field::TITLE)).collect::<Vec<_>>()))
+}
+
+#[test]
+fn format_detection_reads_magic_headers_and_falls_back_to_the_extension() {
+    assert_eq!(import::detect("anything", KDBX), Some(Format::Kdbx));
+    assert_eq!(import::detect("anything", XML), Some(Format::KeePassXml));
+    assert_eq!(import::detect("anything", CSV), Some(Format::KeePassCsv));
+    assert_eq!(import::detect("anything", HTML), Some(Format::KeePassHtml));
+    assert_eq!(import::detect("anything", PASSKEY), Some(Format::Passkey));
+    assert_eq!(import::detect("anything", b"TESSERA\x1a\x01\0\0\0{}"), Some(Format::TesseraBackup));
+    assert_eq!(import::detect("backup.tessera", b"not a real backup"), Some(Format::TesseraBackup));
+    assert_eq!(import::detect("db.kdbx", b""), Some(Format::Kdbx));
+    assert_eq!(import::detect("dump.csv", b""), Some(Format::KeePassCsv));
+    assert_eq!(import::detect("passkey.passkey", b""), Some(Format::Passkey));
+    assert_eq!(import::detect("readme.txt", b"hello there"), None);
+    assert_eq!(import::detect("", b""), None);
+    assert!(import::needs_password(Format::Kdbx));
+    assert!(import::needs_password(Format::TesseraBackup));
+    assert!(!import::needs_password(Format::KeePassXml));
+    assert!(!import::needs_password(Format::KeePassCsv));
+    assert!(!import::needs_password(Format::KeePassHtml));
+    assert!(!import::needs_password(Format::Passkey));
+}
+
+#[test]
+fn every_kdbx_version_cipher_kdf_and_key_file_opens() {
+    for bytes in [KDBX, KDBX_ARGON2ID, KDBX_CHACHA, KDBX_TWOFISH, KDBX_AESKDF, KDBX31] {
+        let parsed = import::read(Format::Kdbx, bytes, Some(&probe())).unwrap();
+        assert_eq!(parsed.format, Format::Kdbx);
+        assert_eq!(parsed.drafts.len(), 20);
+        assert_eq!(parsed.skipped, []);
+        assert!(parsed.drafts.iter().any(|draft| draft.recycle && value(draft, field::TITLE).as_deref() == Some("Recycled")));
+    }
+    let keyed = import::read(Format::Kdbx, KDBX_KEYFILE, Some(&unlock(Some(WORD), Some(KEYFILE)))).unwrap();
+    assert_eq!(keyed.drafts.len(), 20);
+    assert!(matches!(import::read(Format::Kdbx, KDBX_KEYFILE, Some(&unlock(None, Some(KEYFILE)))), Err(Error::WrongPassword)));
+    assert!(matches!(import::read(Format::Kdbx, KDBX_KEYFILE, Some(&unlock(Some(WORD), None))), Err(Error::WrongPassword)));
+    assert!(matches!(import::read(Format::Kdbx, KDBX_KEYFILE, Some(&unlock(Some(WORD), Some(b"wrong key file")))), Err(Error::WrongPassword)));
+}
+
+#[test]
+fn kdbx_keeps_everything_the_mapping_promises() {
+    let parsed = import::read(Format::Kdbx, KDBX, Some(&probe())).unwrap();
+    let mail = titled(&parsed, "Mail");
+    assert_eq!(mail.kind, Kind::Login);
+    assert_eq!(value(mail, field::USERNAME).as_deref(), Some("me@example.com"));
+    assert_eq!(value(mail, field::PASSWORD).as_deref(), Some("correct-horse-1"));
+    assert_eq!(protected(mail, field::PASSWORD), Some(true));
+    assert_eq!(value(mail, field::URLS).as_deref(), Some("https://example.com"));
+    assert_eq!(value(mail, field::NOTES).as_deref(), Some("Mail notes\nsecond line"));
+    let totp = value(mail, field::TOTP).unwrap();
+    assert!(totp.starts_with("otpauth://totp/") && totp.contains("JBSWY3DPEHPK3PXP"), "{totp}");
+    assert_eq!(protected(mail, field::TOTP), Some(true));
+    assert_eq!(value(mail, "custom.Recovery codes").as_deref(), Some("abc 123"));
+    assert_eq!(protected(mail, "custom.Recovery codes"), Some(false));
+    assert_eq!(value(mail, "custom.Backup codes").as_deref(), Some("xyz 789"));
+    assert_eq!(protected(mail, "custom.Backup codes"), Some(true));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Tags } if title == "Mail")));
+
+    let shop = titled(&parsed, "Shop");
+    assert_eq!(value(shop, field::URLS).as_deref(), Some("https://shop.example.com\nhttps://shop.example.com/cart\nhttps://shop.example.com/sale"));
+
+    let note = titled(&parsed, "Note");
+    assert_eq!(note.kind, Kind::Note);
+    assert_eq!(value(note, field::NOTES).as_deref(), Some("Just a note, no login here"));
+
+    assert_eq!(titled(&parsed, "Git").group.as_deref(), Some("Work"));
+    assert_eq!(titled(&parsed, "Server").group.as_deref(), Some("Work / Servers"));
+
+    let passkey = titled(&parsed, "Passkey");
+    assert_eq!(value(passkey, field::PASSKEY_RP).as_deref(), Some("pass.example.com"));
+    assert_eq!(value(passkey, field::PASSKEY_ID).as_deref(), Some("yrzFJ5lw"));
+    assert_eq!(value(passkey, field::PASSKEY_USER).as_deref(), Some("dXNlcg"));
+    assert_eq!(value(passkey, field::PASSKEY_NAME).as_deref(), Some("pass@example.com"));
+    let key = value(passkey, field::PASSKEY_KEY).unwrap();
+    assert_eq!(protected(passkey, field::PASSKEY_KEY), Some(true));
+    let der = URL_SAFE_NO_PAD.decode(key.trim_end_matches('=')).unwrap();
+    let pem = include_str!("fixtures/keepassxc.passkey");
+    let pem_value: serde_json::Value = serde_json::from_str(pem).unwrap();
+    let body: String = pem_value["privateKey"].as_str().unwrap().lines().filter(|line| !line.starts_with('-')).collect();
+    assert_eq!(der, STANDARD.decode(body.as_bytes()).unwrap());
+
+    let steam = titled(&parsed, "Steam");
+    assert!(value(steam, field::TOTP).is_some(), "the engine understands steam codes");
+    let hotp = titled(&parsed, "HOTP");
+    assert_eq!(value(hotp, "custom.TOTP").as_deref(), Some("otpauth://hotp/HOTP:me?secret=JBSWY3DPEHPK3PXP&counter=0"));
+    assert_eq!(protected(hotp, "custom.TOTP"), Some(true));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Totp(title) if title == "HOTP")));
+
+    assert_eq!(titled(&parsed, "Parol 日本語").kind, Kind::Login);
+    let quotes = titled(&parsed, "Quotes");
+    assert_eq!(value(quotes, field::PASSWORD).as_deref(), Some("p\"q,r\ns"));
+    assert_eq!(value(quotes, field::NOTES).as_deref(), Some("has \"quotes\", commas, and\nnew lines"));
+
+    let card = titled(&parsed, "Card");
+    assert_eq!(card.kind, Kind::Card);
+    assert_eq!(value(card, field::CARD_HOLDER).as_deref(), Some("A Rybalko"));
+    assert_eq!(value(card, field::CARD_NUMBER).as_deref(), Some("4111111111111111"));
+    assert_eq!(protected(card, field::CARD_NUMBER), Some(true));
+
+    assert_eq!(value(titled(&parsed, "me"), field::PASSWORD).as_deref(), Some("correct-horse-15"));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Expired(title) if title == "Expired")));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Attachments } if title == "Attachment")));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::History } if title == "History")));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Icons } if title == "Icon")));
+}
+
+#[test]
+fn xml_keeps_fields_entities_and_groups() {
+    let parsed = import::read(Format::KeePassXml, XML, None).unwrap();
+    assert_eq!(parsed.format, Format::KeePassXml);
+    assert_eq!(parsed.drafts.len(), 20);
+    assert!(parsed.drafts.iter().any(|draft| draft.recycle && value(draft, field::TITLE).as_deref() == Some("Recycled")));
+    let mail = titled(&parsed, "Mail");
+    assert_eq!(value(mail, field::PASSWORD).as_deref(), Some("correct-horse-1"));
+    assert_eq!(protected(mail, field::PASSWORD), Some(true));
+    assert_eq!(value(mail, field::NOTES).as_deref(), Some("Mail notes\nsecond line"));
+    let totp = value(mail, field::TOTP).unwrap();
+    assert!(totp.contains("secret=JBSWY3DPEHPK3PXP") && totp.contains("issuer=Mail"), "entities are decoded: {totp}");
+    assert_eq!(value(mail, "custom.Backup codes").as_deref(), Some("xyz 789"));
+    assert_eq!(protected(mail, "custom.Backup codes"), Some(true));
+    assert_eq!(titled(&parsed, "Server").group.as_deref(), Some("Work / Servers"));
+    let passkey = titled(&parsed, "Passkey");
+    assert!(value(passkey, field::PASSKEY_KEY).is_some());
+    assert_eq!(titled(&parsed, "Card").kind, Kind::Card);
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Expired(title) if title == "Expired")));
+}
+
+#[test]
+fn csv_reads_ten_columns_with_quotes_and_line_breaks() {
+    let parsed = import::read(Format::KeePassCsv, CSV, None).unwrap();
+    assert_eq!(parsed.format, Format::KeePassCsv);
+    assert_eq!(parsed.drafts.len(), 20);
+    assert!(parsed.drafts.iter().any(|draft| draft.recycle && value(draft, field::TITLE).as_deref() == Some("Recycled")));
+    let quotes = titled(&parsed, "Quotes");
+    assert_eq!(value(quotes, field::PASSWORD).as_deref(), Some("p\"q,r\ns"));
+    assert_eq!(value(quotes, field::NOTES).as_deref(), Some("has \"quotes\", commas, and\nnew lines"));
+    assert_eq!(titled(&parsed, "Git").group.as_deref(), Some("Work"));
+    assert_eq!(titled(&parsed, "Server").group.as_deref(), Some("Work / Servers"));
+    assert_eq!(value(titled(&parsed, "Parol 日本語"), field::TITLE).as_deref(), Some("Parol 日本語"));
+    assert_eq!(value(titled(&parsed, "Mail"), field::TOTP).as_deref().map(|value| value.starts_with("otpauth://totp/")), Some(true));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Icons } if title == "Icon")));
+}
+
+#[test]
+fn html_reads_entries_groups_and_table_cells() {
+    let parsed = import::read(Format::KeePassHtml, HTML, None).unwrap();
+    assert_eq!(parsed.format, Format::KeePassHtml);
+    assert_eq!(parsed.drafts.len(), 19);
+    let mail = titled(&parsed, "Mail");
+    assert_eq!(value(mail, field::USERNAME).as_deref(), Some("me@example.com"));
+    assert_eq!(value(mail, field::PASSWORD).as_deref(), Some("correct-horse-1"));
+    assert_eq!(value(mail, field::URLS).as_deref(), Some("https://example.com"));
+    assert_eq!(value(mail, field::NOTES).as_deref(), Some("Mail notes\nsecond line"));
+    assert_eq!(value(mail, "custom.Backup codes").as_deref(), Some("xyz 789"));
+    let quotes = titled(&parsed, "Quotes");
+    assert_eq!(value(quotes, field::PASSWORD).as_deref(), Some("p\"q,r\ns"));
+    assert_eq!(titled(&parsed, "Server").group.as_deref(), Some("Work / Servers"));
+}
+
+#[test]
+fn a_passkey_file_becomes_a_login_with_a_passkey() {
+    let parsed = import::read(Format::Passkey, PASSKEY, None).unwrap();
+    assert_eq!(parsed.format, Format::Passkey);
+    assert_eq!(parsed.drafts.len(), 1);
+    let draft = &parsed.drafts[0];
+    assert_eq!(draft.kind, Kind::Login);
+    assert_eq!(value(draft, field::TITLE).as_deref(), Some("example.org"));
+    assert_eq!(value(draft, field::USERNAME).as_deref(), Some("passkey-user"));
+    assert_eq!(value(draft, field::URLS).as_deref(), Some("https://example.org/login"));
+    assert_eq!(value(draft, field::PASSKEY_RP).as_deref(), Some("example.org"));
+    assert_eq!(value(draft, field::PASSKEY_ID).as_deref(), Some("cHJvYmUtaWQ"));
+    assert_eq!(value(draft, field::PASSKEY_USER).as_deref(), Some("cHJvYmUtdXNlcg"));
+    assert_eq!(value(draft, field::PASSKEY_NAME).as_deref(), Some("passkey-user"));
+    let key = value(draft, field::PASSKEY_KEY).unwrap();
+    let der = URL_SAFE_NO_PAD.decode(key.trim_end_matches('=')).unwrap();
+    assert_eq!(der, STANDARD.decode(body_of_passkey_fixture().as_bytes()).unwrap());
+}
+
+#[test]
+fn a_tessera_backup_is_read_as_drafts_and_keeps_the_backup_for_merging() {
+    let directory = TempDir::new().unwrap();
+    let mut vault = Vault::create(&directory.path().join("replica.db"), VAULT_WORD, kdf()).unwrap();
+    let work = vault.create_group("Work").unwrap();
+    let mail = vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::USERNAME, "me@example.com"), Change::secret(field::PASSWORD, "secret")]).unwrap();
+    vault.move_to(mail, Some(work)).unwrap();
+    vault.create_item(Kind::Note, &[Change::set(field::TITLE, "Note"), Change::set(field::NOTES, "text")]).unwrap();
+    let bytes = vault.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    assert_eq!(import::detect("backup.tessera", &bytes), Some(Format::TesseraBackup));
+    let parsed = import::read(Format::TesseraBackup, &bytes, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+    assert_eq!(parsed.drafts.len(), 2);
+    assert!(parsed.backup.is_some());
+    let mail_draft = titled(&parsed, "Mail");
+    assert_eq!(mail_draft.group.as_deref(), Some("Work"));
+    assert_eq!(value(mail_draft, field::PASSWORD).as_deref(), Some("secret"));
+    assert!(matches!(import::read(Format::TesseraBackup, &bytes, Some(&unlock(Some(b"wrong"), None))), Err(Error::WrongPassword)));
+    assert!(matches!(import::read(Format::TesseraBackup, &bytes, None), Err(Error::Invalid(_))));
+}
+
+#[test]
+fn wrong_passwords_missing_secrets_and_broken_files_are_reported() {
+    assert!(matches!(import::read(Format::Kdbx, KDBX, Some(&unlock(Some(b"wrong-pass"), None))), Err(Error::WrongPassword)));
+    assert!(matches!(import::read(Format::Kdbx, KDBX, None), Err(Error::Invalid(_))));
+    assert!(matches!(import::read(Format::Kdbx, KDBX, Some(&unlock(None, None))), Err(Error::Invalid(_))));
+    assert!(matches!(import::read(Format::Kdbx, &KDBX[..KDBX.len() / 2], Some(&probe())), Err(Error::Corrupt | Error::Invalid(_))));
+    for format in [Format::KeePassXml, Format::KeePassCsv, Format::KeePassHtml, Format::Passkey] {
+        assert!(import::read(format, b"definitely not that kind of file", None).is_err(), "{format:?}");
+        assert!(import::read(format, &[0xff, 0xfe, 0x00, 0x01], None).is_err(), "{format:?}");
+    }
+    assert!(import::read(Format::KeePassXml, b"<?xml version=\"1.0\"?><KeePassFile>", None).is_err());
+    assert!(import::read(Format::KeePassCsv, b"\"Group\",\"Title\"\n", None).is_err());
+}
+
+#[test]
+fn sizes_and_entry_counts_have_limits() {
+    let huge = vec![b' '; import::MAX_FILE + 1];
+    assert!(matches!(import::read(Format::KeePassXml, &huge, None), Err(Error::Invalid(message)) if message.contains("larger")));
+    let mut csv = String::from("\"Group\",\"Title\",\"Username\",\"Password\",\"URL\",\"Notes\",\"TOTP\",\"Icon\",\"Last Modified\",\"Created\"\n");
+    for index in 0..=import::MAX_ENTRIES {
+        csv.push_str(&format!("\"P\",\"T{index}\",\"u\",\"p\",\"\",\"\",\"\",\"0\",\"\",\"\"\n"));
+    }
+    assert!(matches!(import::read(Format::KeePassCsv, csv.as_bytes(), None), Err(Error::Invalid(message)) if message.contains("more than")));
+}
+
+proptest! {
+    #[test]
+    fn arbitrary_bytes_never_panic(data in prop::collection::vec(any::<u8>(), 0..2048)) {
+        let formats = [Format::TesseraBackup, Format::Kdbx, Format::KeePassXml, Format::KeePassCsv, Format::KeePassHtml, Format::Passkey];
+        let _ = import::detect("file.bin", &data);
+        for format in formats {
+            let secret = Unlock { password: Some(b"x"), key_file: None };
+            let _ = import::read(format, &data, Some(&secret));
+        }
+    }
+}
+
+fn kdf() -> KdfParams {
+    KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap()
+}
+
+fn new_vault() -> (TempDir, Vault) {
+    let directory = TempDir::new().unwrap();
+    let vault = Vault::create(&directory.path().join("replica.db"), VAULT_WORD, kdf()).unwrap();
+    (directory, vault)
+}
+
+fn parsed(format: Format, drafts: Vec<Draft>) -> Parsed {
+    Parsed { format, drafts, skipped: Vec::new(), warnings: Vec::new(), backup: None }
+}
+
+fn draft(kind: Kind, group: Option<&str>, title: &str, username: &str, password: &str) -> Draft {
+    let mut changes = vec![Change::set(field::TITLE, title)];
+    if kind == Kind::Login {
+        changes.push(Change::set(field::USERNAME, username));
+    }
+    if !password.is_empty() {
+        changes.push(Change::secret(field::PASSWORD, password));
+    }
+    Draft { key: format!("test:{title}:{username}"), kind, group: group.map(str::to_owned), changes, recycle: false, expired: false, warnings: Vec::new() }
+}
+
+fn titles(vault: &mut Vault) -> Vec<String> {
+    let mut titles: Vec<String> = vault.entries().unwrap().iter().map(|item| item.value(field::TITLE).unwrap_or_default().to_owned()).collect();
+    titles.sort();
+    titles
+}
+
+#[test]
+fn every_placement_puts_entries_where_it_says() {
+    let (_dir, mut vault) = new_vault();
+    let existing = vault.create_group("Work").unwrap();
+    let input = parsed(
+        Format::KeePassXml,
+        vec![
+            draft(Kind::Login, Some("Work"), "Git", "git@example.com", "pass-1"),
+            draft(Kind::Login, Some("Work / Servers"), "Server", "root", "pass-2"),
+            draft(Kind::Note, None, "Scratch", "", "note"),
+        ],
+    );
+
+    let report = vault.import_drafts(&input, &Placement::KeepFolders, "phone", NOW).unwrap();
+    assert_eq!(report.added, 3);
+    let groups: Vec<String> = vault.groups().unwrap().into_iter().map(|group| group.name).collect();
+    assert_eq!(groups, ["Work", "Work / Servers"]);
+    let server_group = vault.groups().unwrap().into_iter().find(|group| group.name == "Work / Servers").unwrap();
+    let server = vault.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Server")).unwrap().clone();
+    assert_eq!(server.group(), Some(server_group.id));
+    assert_eq!(vault.groups().unwrap().iter().filter(|group| group.name == "Work").count(), 1);
+    let _ = existing;
+    let activity = vault.activity().unwrap();
+    assert_eq!(activity.len(), 1);
+    assert_eq!(activity[0].id, report.activity);
+    assert_eq!(activity[0].placement, "folders");
+    assert_eq!(activity[0].entries.len(), 3);
+    assert_eq!(activity[0].groups.len(), 1, "only the newly created group is listed");
+
+    let (_dir2, mut target) = new_vault();
+    let report = target.import_drafts(&input, &Placement::Group("KeePassXC".into()), "desktop", NOW).unwrap();
+    assert_eq!(report.added, 3);
+    let keepass = target.groups().unwrap().into_iter().find(|group| group.name == "KeePassXC").unwrap();
+    assert_eq!(keepass.count, 3);
+    for entry in target.entries().unwrap() {
+        assert_eq!(entry.group(), Some(keepass.id));
+    }
+    assert_eq!(target.activity().unwrap()[0].placement, "group KeePassXC");
+
+    let (_dir3, mut plain) = new_vault();
+    plain.import_drafts(&input, &Placement::General, "desktop", NOW).unwrap();
+    assert!(plain.groups().unwrap().is_empty());
+    assert!(plain.entries().unwrap().iter().all(|entry| entry.group().is_none()));
+    assert_eq!(plain.activity().unwrap()[0].placement, "no group");
+    let (_dir4, mut fresh) = new_vault();
+    assert!(matches!(fresh.import_drafts(&input, &Placement::Group("bad/name".into()), "desktop", NOW), Err(Error::Invalid(_))));
+}
+
+#[test]
+fn exact_copies_are_skipped_and_name_clashes_are_renamed_without_touching_existing_entries() {
+    let (_dir, mut vault) = new_vault();
+    let existing = vault
+        .create_item(
+            Kind::Login,
+            &[
+                Change::set(field::TITLE, "Mail"),
+                Change::set(field::USERNAME, "me@example.com"),
+                Change::secret(field::PASSWORD, "original"),
+            ],
+        )
+        .unwrap();
+
+    let same = parsed(Format::KeePassXml, vec![draft(Kind::Login, None, "Mail", "me@example.com", "different")]);
+    let report = vault.import_drafts(&same, &Placement::General, "phone", NOW).unwrap();
+    assert_eq!((report.added, report.copied, report.duplicates, report.renamed), (0, 1, 0, 1));
+    assert_eq!(vault.item(existing).unwrap().value(field::PASSWORD), Some("original"), "the existing entry is untouched");
+    assert_eq!(titles(&mut vault), ["Mail", "Mail (KeePassXC)"]);
+
+    let second = parsed(Format::KeePassXml, vec![draft(Kind::Login, None, "Mail", "me@example.com", "another")]);
+    let report = vault.import_drafts(&second, &Placement::General, "phone", NOW).unwrap();
+    assert_eq!((report.added, report.copied, report.duplicates, report.renamed), (0, 1, 0, 1));
+    assert_eq!(titles(&mut vault), ["Mail", "Mail (KeePassXC 2)", "Mail (KeePassXC)"]);
+
+    let copies = parsed(
+        Format::KeePassXml,
+        vec![
+            draft(Kind::Login, None, "Shop", "buyer", "one"),
+            draft(Kind::Login, None, "Shop", "buyer", "one"),
+        ],
+    );
+    let report = vault.import_drafts(&copies, &Placement::General, "phone", NOW).unwrap();
+    assert_eq!((report.added, report.duplicates, report.renamed), (1, 1, 0));
+    let report = vault.import_drafts(&copies, &Placement::General, "phone", NOW).unwrap();
+    assert_eq!((report.added, report.duplicates, report.renamed), (0, 2, 0));
+    let activity = vault.activity().unwrap();
+    assert_eq!(activity[0].outcome, "0 added, 0 replaced, 0 copied, 0 updated, 0 skipped, 2 copies skipped, 0 left in recycle bin");
+}
+
+#[test]
+fn a_bad_draft_rolls_the_whole_import_back() {
+    let (_dir, mut vault) = new_vault();
+    let mut bad = draft(Kind::Login, None, "Good", "user", "pass");
+    bad.changes.push(Change::set("not.a.field", "value"));
+    let input = parsed(Format::KeePassXml, vec![draft(Kind::Login, None, "Fine", "user", "pass"), bad]);
+    assert!(vault.import_drafts(&input, &Placement::General, "phone", NOW).is_err());
+    assert!(vault.entries().unwrap().is_empty());
+    assert!(vault.groups().unwrap().is_empty());
+    assert!(vault.activity().unwrap().is_empty());
+}
+
+#[test]
+fn undo_trashes_what_was_imported_removes_empty_groups_and_is_idempotent() {
+    let (_dir, mut vault) = new_vault();
+    let existing_group = vault.create_group("Work").unwrap();
+    let existing = vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Existing"), Change::set(field::USERNAME, "me")]).unwrap();
+    vault.move_to(existing, Some(existing_group)).unwrap();
+    let input = parsed(
+        Format::KeePassXml,
+        vec![
+            draft(Kind::Login, Some("Work"), "Git", "git@example.com", "pass-1"),
+            draft(Kind::Login, Some("Fresh"), "Fresh login", "user", "pass-2"),
+            draft(Kind::Note, None, "Note", "", "text"),
+        ],
+    );
+    let report = vault.import_drafts(&input, &Placement::KeepFolders, "phone", NOW).unwrap();
+    let git = vault.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Git")).unwrap().id;
+    let fresh = vault.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Fresh login")).unwrap().id;
+    vault.update(fresh, &[Change::set(field::TITLE, "Fresh login edited")]).unwrap();
+
+    let preview = vault.undo_preview(report.activity).unwrap();
+    assert_eq!(preview, UndoPreview { entries: 3, edited: 1, restored: 0, undone: false });
+
+    assert_eq!(vault.undo_import(report.activity).unwrap(), 3);
+    assert!(vault.trashed().unwrap().iter().any(|item| item.id == git));
+    assert!(vault.trashed().unwrap().iter().any(|item| item.id == fresh));
+    assert!(vault.item(existing).is_ok(), "entries outside the import stay");
+    let groups: Vec<String> = vault.groups().unwrap().into_iter().map(|group| group.name).collect();
+    assert_eq!(groups, ["Work"], "the created empty group is gone, the reused one stays");
+    let activity = vault.activity().unwrap();
+    assert!(activity[0].undone.is_some());
+    assert_eq!(activity[0].edited, Some(1));
+    assert!(vault.undo_preview(report.activity).unwrap().undone);
+    assert_eq!(vault.undo_import(report.activity).unwrap(), 0);
+    assert!(matches!(vault.undo_import(Id([9; 16])), Err(Error::NotFound)));
+}
+
+#[test]
+fn undo_keeps_a_group_that_still_has_other_entries() {
+    let (_dir, mut vault) = new_vault();
+    let work = vault.create_group("Work").unwrap();
+    let report = vault.import_drafts(&parsed(Format::KeePassXml, vec![draft(Kind::Login, Some("Work"), "Git", "git", "pass")]), &Placement::KeepFolders, "phone", NOW).unwrap();
+    assert_eq!(report.added, 1);
+    let after = vault
+        .import_drafts(&parsed(Format::KeePassXml, vec![draft(Kind::Login, Some("Work"), "Own", "own", "pass")]), &Placement::KeepFolders, "phone", NOW)
+        .unwrap();
+    let _ = after;
+    let groups: Vec<String> = vault.groups().unwrap().into_iter().map(|group| group.name).collect();
+    assert_eq!(groups, ["Work"]);
+    vault.undo_import(report.activity).unwrap();
+    assert_eq!(vault.groups().unwrap().into_iter().find(|group| group.name == "Work").map(|group| group.id), Some(work));
+}
+
+#[test]
+fn a_backup_import_lists_added_ids_and_undoes_only_them() {
+    let (_old, mut source) = new_vault();
+    let mail = source
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::USERNAME, "me@example.com"), Change::secret(field::PASSWORD, "old")])
+        .unwrap();
+    let sealed = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let (_dir, mut target) = new_vault();
+    let existing = target.import(&backup::open(&sealed, VAULT_WORD).unwrap().1).unwrap();
+    assert_eq!(existing.added, 1);
+    let parsed_once = import::read(Format::TesseraBackup, &sealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+    let repeat = target.import_drafts(&parsed_once, &Placement::KeepFolders, "desktop", NOW).unwrap();
+    assert_eq!((repeat.added, repeat.duplicates), (0, 1), "an identical backup changes nothing");
+    target.update(mail, &[Change::set(field::TITLE, "Mail renamed on target")]).unwrap();
+    source.update(mail, &[Change::secret(field::PASSWORD, "newer")]).unwrap();
+    let sealed = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let merged = target.import_drafts(&import::read(Format::TesseraBackup, &sealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap(), &Placement::KeepFolders, "desktop", NOW).unwrap();
+    assert_eq!(merged.added, 0);
+    assert_eq!(merged.duplicates, 0);
+    assert_eq!(target.item(mail).unwrap().value(field::PASSWORD), Some("newer"), "matching ids merge");
+    let activity = target.activity().unwrap();
+    assert_eq!(activity[0].id, merged.activity);
+    assert_eq!(activity[0].merged, 1);
+    assert_eq!(activity[0].entries.len(), 0, "a merged entry is not undone");
+
+    let (_dir2, mut fresh) = new_vault();
+    let report = fresh.import_drafts(&parsed_once, &Placement::KeepFolders, "desktop", NOW).unwrap();
+    assert_eq!(report.added, 1);
+    let added = fresh.entries().unwrap()[0].id;
+    assert_eq!(fresh.activity().unwrap()[0].entries, [added]);
+    assert_eq!(fresh.undo_import(report.activity).unwrap(), 1);
+    assert!(fresh.entries().unwrap().is_empty());
+    assert_eq!(fresh.trashed().unwrap().iter().map(|item| item.id).collect::<Vec<_>>(), [added]);
+}
+
+#[test]
+fn activity_rotates_and_stays_out_of_entries_and_backups() {
+    let (_dir, mut vault) = new_vault();
+    for index in 0..(tessera_core::activity::ACTIVITY_LIMIT as u64 + 2) {
+        vault.import_drafts(&parsed(Format::KeePassXml, Vec::new()), &Placement::General, "phone", NOW + index).unwrap();
+    }
+    let activity = vault.activity().unwrap();
+    assert_eq!(activity.len(), tessera_core::activity::ACTIVITY_LIMIT);
+    assert_eq!(activity.first().unwrap().time, NOW + tessera_core::activity::ACTIVITY_LIMIT as u64 + 1);
+    assert_eq!(activity.last().unwrap().time, NOW + 2);
+    assert!(vault.entries().unwrap().is_empty());
+    let sealed = vault.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let (_, opened) = backup::open(&sealed, VAULT_WORD).unwrap();
+    assert!(opened.items.iter().all(|item| item.kind != Kind::Activity));
+}
+
+#[test]
+fn export_import_round_trip_keeps_entries_groups_and_fields() {
+    let (_dir, mut source) = new_vault();
+    let work = source.create_group("Work").unwrap();
+    let mail = source
+        .create_item(
+            Kind::Login,
+            &[
+                Change::set(field::TITLE, "Mail"),
+                Change::set(field::USERNAME, "me@example.com"),
+                Change::secret(field::PASSWORD, "correct-horse-1"),
+                Change::set(field::URLS, "https://example.com\nhttps://mail.example.com/cart\nhttps://mail.example.com/sale"),
+                Change::set(field::NOTES, "notes <with> & \"quotes\""),
+                Change::secret(field::TOTP, "otpauth://totp/Mail:me@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Mail"),
+                Change::set("custom.Recovery codes", "abc 123"),
+                Change::secret("custom.Backup codes", "xyz 789"),
+            ],
+        )
+        .unwrap();
+    source.move_to(mail, Some(work)).unwrap();
+    let card = source
+        .create_item(
+            Kind::Card,
+            &[
+                Change::set(field::TITLE, "Card"),
+                Change::set(field::CARD_HOLDER, "A Rybalko"),
+                Change::secret(field::CARD_NUMBER, "4111111111111111"),
+                Change::secret(field::CARD_EXPIRY, "0429"),
+                Change::secret(field::CARD_CVV, "123"),
+            ],
+        )
+        .unwrap();
+    let _ = card;
+    let note = source.create_item(Kind::Note, &[Change::set(field::TITLE, "Note"), Change::set(field::NOTES, "just a note")]).unwrap();
+    let _ = note;
+    let passkey = source
+        .create_item(
+            Kind::Login,
+            &[
+                Change::set(field::TITLE, "Passkey"),
+                Change::set(field::USERNAME, "pass@example.com"),
+                Change::secret(field::PASSWORD, "correct-horse-5"),
+                Change::set(field::URLS, "https://pass.example.com"),
+                Change::set(field::PASSKEY_RP, "pass.example.com"),
+                Change::set(field::PASSKEY_ID, "yrzFJ5lw"),
+                Change::set(field::PASSKEY_USER, "dXNlcg"),
+                Change::set(field::PASSKEY_NAME, "pass@example.com"),
+                Change::secret(field::PASSKEY_KEY, URL_SAFE_NO_PAD.encode(STANDARD.decode(body_of_passkey_fixture()).unwrap())),
+            ],
+        )
+        .unwrap();
+    source.attach(passkey, "codes.txt", b"file").unwrap();
+    let trashed_id = source.create_item(Kind::Login, &[Change::set(field::TITLE, "Gone"), Change::set(field::USERNAME, "gone")]).unwrap();
+    source.trash_item(trashed_id).unwrap();
+
+    assert!(matches!(source.export(b"wrong", tessera_core::ExportFormat::KeePassXml, kdf(), "phone", NOW), Err(Error::WrongPassword)));
+    let exported = source.export(VAULT_WORD, tessera_core::ExportFormat::KeePassXml, kdf(), "phone", NOW).unwrap();
+    assert!(exported.lost.iter().any(|loss| loss.kind() == "attachments" && loss.count() == 1));
+    let xml_text = std::str::from_utf8(&exported.data).unwrap();
+    assert!(!xml_text.contains("Gone"), "the trash is not exported");
+    let again = source.export(VAULT_WORD, tessera_core::ExportFormat::KeePassXml, kdf(), "phone", NOW).unwrap();
+    assert_eq!(exported.data, again.data, "the export is deterministic");
+    assert_eq!(source.activity().unwrap().iter().filter(|activity| activity.action == tessera_core::Action::Export).count(), 2);
+
+    assert_eq!(import::detect("export.xml", &exported.data), Some(Format::KeePassXml));
+    let parsed = import::read(Format::KeePassXml, &exported.data, None).unwrap();
+    assert_eq!(parsed.drafts.len(), 4);
+    assert_eq!(titled(&parsed, "Mail").group.as_deref(), Some("Work"));
+    assert_eq!(value(titled(&parsed, "Mail"), field::URLS).as_deref(), Some("https://example.com\nhttps://mail.example.com/cart\nhttps://mail.example.com/sale"));
+    assert_eq!(value(titled(&parsed, "Mail"), field::NOTES).as_deref(), Some("notes <with> & \"quotes\""));
+    assert_eq!(value(titled(&parsed, "Mail"), "custom.Backup codes").as_deref(), Some("xyz 789"));
+    assert_eq!(titled(&parsed, "Card").kind, Kind::Card);
+    assert_eq!(value(titled(&parsed, "Card"), field::CARD_NUMBER).as_deref(), Some("4111111111111111"));
+    assert_eq!(protected(titled(&parsed, "Card"), field::CARD_NUMBER), Some(true));
+    assert_eq!(titled(&parsed, "Passkey").kind, Kind::Login);
+    assert_eq!(value(titled(&parsed, "Passkey"), field::PASSKEY_RP).as_deref(), Some("pass.example.com"));
+    assert!(value(titled(&parsed, "Passkey"), field::PASSKEY_KEY).is_some());
+
+    let (_new, mut target) = new_vault();
+    let report = target.import_drafts(&parsed, &Placement::KeepFolders, "desktop", NOW).unwrap();
+    assert_eq!(report.added, 4);
+    let target_mail = target.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Mail")).unwrap().clone();
+    let source_mail = source.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Mail")).unwrap().clone();
+    assert_eq!(target_mail.content(), source_mail.content(), "the login survives the round trip");
+    let target_passkey = target.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Passkey")).unwrap().clone();
+    assert_eq!(target_passkey.value(field::PASSKEY_KEY), source.item(passkey).unwrap().value(field::PASSKEY_KEY));
+    let target_card = target.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Card")).unwrap().clone();
+    assert_eq!(target_card.kind, Kind::Card);
+    assert_eq!(target_card.value(field::CARD_NUMBER), Some("4111111111111111"));
+}
+
+fn body_of_passkey_fixture() -> String {
+    let file: serde_json::Value = serde_json::from_str(include_str!("fixtures/keepassxc.passkey")).unwrap();
+    file["privateKey"].as_str().unwrap().lines().filter(|line| !line.starts_with('-')).collect()
+}
+
+#[test]
+fn export_to_tessera_backup_requires_the_password_and_is_logged() {
+    let (_dir, mut vault) = new_vault();
+    vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::secret(field::PASSWORD, "secret")]).unwrap();
+    assert!(matches!(vault.export(b"wrong", tessera_core::ExportFormat::TesseraBackup, kdf(), "phone", NOW), Err(Error::WrongPassword)));
+    let exported = vault.export(VAULT_WORD, tessera_core::ExportFormat::TesseraBackup, kdf(), "phone", NOW).unwrap();
+    assert!(exported.lost.is_empty());
+    let (_, opened) = backup::open(&exported.data, VAULT_WORD).unwrap();
+    assert_eq!(opened.items.len(), 1);
+    let activity = vault.activity().unwrap();
+    assert_eq!(activity[0].action, tessera_core::Action::Export);
+    assert_eq!(activity[0].format, "tessera backup");
+    assert_eq!(activity[0].outcome, "1 entries exported");
+}
+
+#[test]
+fn a_large_import_stays_under_the_record_limit_when_exported() {
+    let (_dir, mut vault) = new_vault();
+    vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::NOTES, "x".repeat(1000))]).unwrap();
+    let exported = vault.export(VAULT_WORD, tessera_core::ExportFormat::KeePassXml, kdf(), "phone", NOW).unwrap();
+    assert!(exported.data.len() < MAX_RECORD);
+}
+
+
+fn fixture_files() -> Vec<(Format, Vec<u8>, Option<Vec<u8>>)> {
+    vec![
+        (Format::Kdbx, KDBX.to_vec(), Some(WORD.to_vec())),
+        (Format::KeePassXml, XML.to_vec(), None),
+        (Format::KeePassCsv, CSV.to_vec(), None),
+        (Format::KeePassHtml, HTML.to_vec(), None),
+        (Format::Passkey, PASSKEY.to_vec(), None),
+    ]
+}
+
+#[test]
+fn preview_rows_cover_every_format_with_defaults_recycle_copies_and_conflicts() {
+    for (format, bytes, password) in fixture_files() {
+        let secret = Unlock { password: password.as_deref(), key_file: None };
+        let parsed = import::read(format, &bytes, Some(&secret)).unwrap();
+        let again = import::read(format, &bytes, Some(&secret)).unwrap();
+        let keys: Vec<String> = parsed.drafts.iter().map(|draft| draft.key.clone()).collect();
+        let again_keys: Vec<String> = again.drafts.iter().map(|draft| draft.key.clone()).collect();
+        assert_eq!(keys, again_keys, "{format:?} keys are stable across parses");
+        assert_eq!(keys.iter().collect::<std::collections::BTreeSet<_>>().len(), keys.len(), "{format:?} keys are unique");
+
+        let (_dir, mut vault) = new_vault();
+        let preview = vault.import_preview(&parsed).unwrap();
+        assert_eq!(preview.rows.len(), parsed.drafts.len(), "{format:?}");
+        for row in &preview.rows {
+            assert_eq!(row.checked_by_default, !row.in_recycle_bin && !matches!(row.status, RowStatus::Copy), "{format:?} {}", row.title);
+            assert!(row.warnings.iter().all(|warning| !matches!(warning, Warning::Lost { .. } | Warning::Expired(_) | Warning::Totp(_)) || !row.title.is_empty()));
+        }
+        if parsed.drafts.iter().any(|draft| draft.recycle) {
+            assert!(preview.rows.iter().any(|row| row.in_recycle_bin && !row.checked_by_default), "{format:?} keeps recycle bin unchecked");
+        }
+        if format == Format::Kdbx || format == Format::KeePassXml {
+            let expired = preview.rows.iter().find(|row| row.title == "Expired").expect("expired fixture row");
+            assert!(expired.expired && expired.checked_by_default && expired.warnings.iter().any(|warning| matches!(warning, Warning::Expired(_))), "{format:?}");
+        }
+
+        let (_dir_copy, mut copied) = new_vault();
+        copied.import_drafts(&parsed, &Placement::KeepFolders, "phone", NOW).unwrap();
+        let preview = copied.import_preview(&parsed).unwrap();
+        assert!(preview.rows.iter().any(|row| matches!(row.status, RowStatus::Copy)), "{format:?} finds exact copies after import");
+        for row in preview.rows.iter().filter(|row| matches!(row.status, RowStatus::Copy)) {
+            assert!(!row.checked_by_default, "{format:?} copy checkbox unchecked");
+        }
+
+        let mail = parsed.drafts.iter().find(|draft| value(draft, field::TITLE).as_deref() == Some("Mail")).or_else(|| parsed.drafts.first()).expect("fixture row");
+        let mail_key = mail.key.clone();
+        let title = value(mail, field::TITLE).unwrap_or_default();
+        let username = value(mail, field::USERNAME).unwrap_or_default();
+        let kind = mail.kind;
+        let (_dir2, mut filled) = new_vault();
+        let group = filled.create_group("Work").unwrap();
+        let existing = filled
+            .create_item(
+                kind,
+                &[
+                    Change::set(field::TITLE, title.clone()),
+                    Change::set(field::USERNAME, username),
+                    Change::secret(field::PASSWORD, "different-password"),
+                ],
+            )
+            .unwrap();
+        filled.move_to(existing, Some(group)).unwrap();
+        let preview = filled.import_preview(&parsed).unwrap();
+        let row = preview.rows.iter().find(|row| row.key == mail_key).unwrap();
+        match &row.status {
+            RowStatus::Conflict { existing_id, existing_title, existing_group, changed_fields } => {
+                assert_eq!(*existing_id, existing);
+                assert_eq!(existing_title, &title);
+                assert_eq!(existing_group, "Work");
+                assert!(changed_fields.iter().any(|name| name == field::PASSWORD), "{format:?} changed fields {changed_fields:?}");
+                assert!(changed_fields.iter().all(|name| !name.contains("different-password") && !name.contains("correct-horse")));
+            }
+            other => panic!("{format:?}: expected Conflict, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn unticked_entries_and_recycle_entries_follow_the_users_choices() {
+    let (_dir, mut vault) = new_vault();
+    let mut input = parsed(
+        Format::KeePassXml,
+        vec![
+            draft(Kind::Login, None, "One", "u1", "p1"),
+            draft(Kind::Login, None, "Two", "u2", "p2"),
+        ],
+    );
+    input.drafts[0].key = "k1".into();
+    input.drafts[1].key = "k2".into();
+    let preview = vault.import_preview(&input).unwrap();
+    assert!(preview.rows.iter().all(|row| row.checked_by_default));
+    let report = vault
+        .import_choices(
+            &input,
+            &Placement::General,
+            "phone",
+            NOW,
+            &ImportChoices { keys: Some(vec!["k1".into()]), conflicts: Default::default(), default_conflict: ConflictChoice::KeepBoth },
+        )
+        .unwrap();
+    assert_eq!((report.added, report.skipped_user), (1, 1));
+    assert_eq!(titles(&mut vault), ["One"]);
+
+    let mut recycle = parsed(Format::KeePassXml, vec![draft(Kind::Login, None, "Recycled", "u", "p")]);
+    recycle.drafts[0].key = "r".into();
+    recycle.drafts[0].recycle = true;
+    let preview = vault.import_preview(&recycle).unwrap();
+    assert!(!preview.rows[0].checked_by_default);
+    let report = vault.import_drafts(&recycle, &Placement::General, "phone", NOW).unwrap();
+    assert_eq!((report.added, report.skipped_recycle), (0, 1));
+    let report = vault
+        .import_choices(
+            &recycle,
+            &Placement::General,
+            "phone",
+            NOW,
+            &ImportChoices { keys: Some(vec!["r".into()]), conflicts: Default::default(), default_conflict: ConflictChoice::KeepBoth },
+        )
+        .unwrap();
+    assert_eq!(report.added, 1);
+    assert_eq!(titles(&mut vault), ["One", "Recycled"]);
+}
+
+#[test]
+fn conflicts_keep_both_replace_and_skip_alone_and_mixed() {
+    let (_dir, mut vault) = new_vault();
+    let group = vault.create_group("Work").unwrap();
+    let existing = vault
+        .create_item(
+            Kind::Login,
+            &[
+                Change::set(field::TITLE, "Mail"),
+                Change::set(field::USERNAME, "me@example.com"),
+                Change::secret(field::PASSWORD, "old"),
+                Change::set(field::PASSKEY_RP, "example.com"),
+                Change::secret(field::PASSKEY_KEY, "old-key"),
+            ],
+        )
+        .unwrap();
+    vault.move_to(existing, Some(group)).unwrap();
+    let mut input = parsed(
+        Format::KeePassXml,
+        vec![
+            draft(Kind::Login, None, "Mail", "me@example.com", "new"),
+            draft(Kind::Login, None, "Other", "me@example.com", "new-other"),
+        ],
+    );
+    input.drafts[0].key = "a".into();
+    input.drafts[1].key = "b".into();
+    let preview = vault.import_preview(&input).unwrap();
+    assert!(matches!(preview.rows[0].status, RowStatus::Conflict { .. }));
+    assert_eq!(preview.rows[1].status, RowStatus::New);
+
+    let keep = vault.import_drafts(&input, &Placement::General, "phone", NOW).unwrap();
+    assert_eq!((keep.added, keep.copied, keep.replaced), (1, 1, 0));
+    assert_eq!(vault.item(existing).unwrap().value(field::PASSWORD), Some("old"));
+    assert_eq!(titles(&mut vault), ["Mail", "Mail (KeePassXC)", "Other"]);
+
+    let (_dir2, mut target) = new_vault();
+    let group = target.create_group("Work").unwrap();
+    let existing = target
+        .create_item(
+            Kind::Login,
+            &[
+                Change::set(field::TITLE, "Mail"),
+                Change::set(field::USERNAME, "me@example.com"),
+                Change::secret(field::PASSWORD, "old"),
+                Change::set(field::PASSKEY_RP, "example.com"),
+                Change::secret(field::PASSKEY_KEY, "old-key"),
+            ],
+        )
+        .unwrap();
+    target.move_to(existing, Some(group)).unwrap();
+    let one_conflict = parsed(Format::KeePassXml, vec![input.drafts[0].cloned_fixture()]);
+    let report = target
+        .import_choices(
+            &one_conflict,
+            &Placement::General,
+            "phone",
+            NOW,
+            &ImportChoices { keys: None, conflicts: Default::default(), default_conflict: ConflictChoice::Replace },
+        )
+        .unwrap();
+    assert_eq!((report.added, report.replaced, report.copied), (0, 1, 0));
+    let item = target.item(existing).unwrap();
+    assert_eq!(item.value(field::PASSWORD), Some("new"));
+    assert_eq!(item.value(field::PASSKEY_KEY), Some("old-key"), "replace keeps the passkey when the file lacks one");
+    assert_eq!(item.group(), Some(group), "replace keeps the group");
+    assert!(item.history.iter().any(|version| version.fields.get(field::PASSWORD).map(|value| value.value.as_str()) == Some("old")));
+
+    let (_dir3, mut skipper) = new_vault();
+    skipper
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::USERNAME, "me@example.com"), Change::secret(field::PASSWORD, "old")])
+        .unwrap();
+    let report = skipper
+        .import_choices(
+            &one_conflict,
+            &Placement::General,
+            "phone",
+            NOW,
+            &ImportChoices { keys: None, conflicts: Default::default(), default_conflict: ConflictChoice::Skip },
+        )
+        .unwrap();
+    assert_eq!((report.added, report.replaced, report.copied, report.skipped_user), (0, 0, 0, 1));
+    assert_eq!(titles(&mut skipper), ["Mail"]);
+
+    let (_dir4, mut mixed) = new_vault();
+    mixed
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::USERNAME, "me@example.com"), Change::secret(field::PASSWORD, "old")])
+        .unwrap();
+    mixed
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Other"), Change::set(field::USERNAME, "me@example.com"), Change::secret(field::PASSWORD, "old-other")])
+        .unwrap();
+    let mut conflicts = std::collections::BTreeMap::new();
+    conflicts.insert("a".to_owned(), ConflictChoice::Skip);
+    let report = mixed
+        .import_choices(
+            &input,
+            &Placement::General,
+            "phone",
+            NOW,
+            &ImportChoices { keys: None, conflicts, default_conflict: ConflictChoice::Replace },
+        )
+        .unwrap();
+    assert_eq!((report.replaced, report.skipped_user, report.copied), (1, 1, 0));
+    let other = mixed.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Other")).unwrap();
+    assert_eq!(other.value(field::PASSWORD), Some("new-other"));
+    let mail = mixed.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Mail")).unwrap();
+    assert_eq!(mail.value(field::PASSWORD), Some("old"));
+}
+
+trait CloneFixture {
+    fn cloned_fixture(&self) -> Draft;
+}
+
+impl CloneFixture for Draft {
+    fn cloned_fixture(&self) -> Draft {
+        let mut changes = Vec::new();
+        for change in &self.changes {
+            changes.push(Change { name: change.name.clone(), value: change.value.clone(), protected: change.protected });
+        }
+        Draft {
+            key: self.key.clone(),
+            kind: self.kind,
+            group: self.group.clone(),
+            changes,
+            recycle: self.recycle,
+            expired: self.expired,
+            warnings: self.warnings.clone(),
+        }
+    }
+}
+
+#[test]
+fn choices_are_validated_and_a_changed_file_is_rejected() {
+    let (_dir, mut vault) = new_vault();
+    let parsed = import::read(Format::KeePassCsv, CSV, None).unwrap();
+    let again = import::read(Format::KeePassCsv, CSV, None).unwrap();
+    let first = parsed.drafts[0].key.clone();
+    assert_eq!(first, again.drafts[0].key);
+    let preview = vault.import_preview(&parsed).unwrap();
+    assert!(preview.rows.iter().any(|row| row.key == first));
+    let unknown = ImportChoices { keys: Some(vec!["not-a-key".into()]), conflicts: Default::default(), default_conflict: ConflictChoice::KeepBoth };
+    let error = vault.import_choices(&parsed, &Placement::General, "phone", NOW, &unknown).unwrap_err();
+    assert!(matches!(&error, Error::Invalid(message) if message == "The file changed since it was read; read it again"), "{error:?}");
+
+    let mut conflicts = std::collections::BTreeMap::new();
+    conflicts.insert(first.clone(), ConflictChoice::Replace);
+    let not_conflict = ImportChoices { keys: None, conflicts, default_conflict: ConflictChoice::KeepBoth };
+    assert!(matches!(vault.import_choices(&parsed, &Placement::General, "phone", NOW, &not_conflict), Err(Error::Invalid(_))));
+
+    let changed = String::from_utf8(CSV.to_vec()).unwrap().replace("correct-horse-1", "changed-password");
+    let changed = import::read(Format::KeePassCsv, changed.as_bytes(), None).unwrap();
+    let error = vault
+        .import_choices(&changed, &Placement::General, "phone", NOW, &ImportChoices { keys: Some(vec![first]), conflicts: Default::default(), default_conflict: ConflictChoice::KeepBoth })
+        .unwrap_err();
+    assert!(matches!(error, Error::Invalid(message) if message == "The file changed since it was read; read it again"));
+    assert!(vault.entries().unwrap().is_empty());
+}
+
+#[test]
+fn undo_after_replace_restores_the_previous_version_exactly() {
+    let (_dir, mut vault) = new_vault();
+    let group = vault.create_group("Work").unwrap();
+    let existing = vault
+        .create_item(
+            Kind::Login,
+            &[
+                Change::set(field::TITLE, "Mail"),
+                Change::set(field::USERNAME, "me@example.com"),
+                Change::secret(field::PASSWORD, "old"),
+                Change::set(field::NOTES, "old notes"),
+            ],
+        )
+        .unwrap();
+    vault.move_to(existing, Some(group)).unwrap();
+    let input = parsed(Format::KeePassXml, vec![draft(Kind::Login, None, "Mail", "me@example.com", "new")]);
+    let report = vault
+        .import_choices(
+            &input,
+            &Placement::General,
+            "phone",
+            NOW,
+            &ImportChoices { keys: None, conflicts: Default::default(), default_conflict: ConflictChoice::Replace },
+        )
+        .unwrap();
+    assert_eq!(report.replaced, 1);
+    assert_eq!(vault.item(existing).unwrap().value(field::PASSWORD), Some("new"));
+    let preview = vault.undo_preview(report.activity).unwrap();
+    assert_eq!(preview.restored, 1);
+    assert_eq!(vault.undo_import(report.activity).unwrap(), 0);
+    let item = vault.item(existing).unwrap();
+    assert_eq!(item.value(field::PASSWORD), Some("old"));
+    assert_eq!(item.value(field::NOTES), Some("old notes"));
+    assert_eq!(item.group(), Some(group));
+    assert!(!item.history.is_empty());
+    assert!(vault.undo_preview(report.activity).unwrap().undone);
+}
+
+#[test]
+fn a_backup_maps_to_new_copy_conflict_update_and_recycle_bin() {
+    let (_src, mut source) = new_vault();
+    let mail = source
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::USERNAME, "me@example.com"), Change::secret(field::PASSWORD, "old")])
+        .unwrap();
+    let stable = source
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Stable"), Change::set(field::USERNAME, "s"), Change::secret(field::PASSWORD, "same")])
+        .unwrap();
+    let first = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let (_dst, mut target) = new_vault();
+    target.import(&backup::open(&first, VAULT_WORD).unwrap().1).unwrap();
+    target
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Gmail"), Change::set(field::USERNAME, "me"), Change::secret(field::PASSWORD, "local")])
+        .unwrap();
+    source.update(mail, &[Change::secret(field::PASSWORD, "newer")]).unwrap();
+    source
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Gmail"), Change::set(field::USERNAME, "me"), Change::secret(field::PASSWORD, "from-backup")])
+        .unwrap();
+    source
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Fresh"), Change::set(field::USERNAME, "f"), Change::secret(field::PASSWORD, "fresh")])
+        .unwrap();
+    let trashed = source
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Old trash"), Change::set(field::USERNAME, "t"), Change::secret(field::PASSWORD, "trash")])
+        .unwrap();
+    source.trash_item(trashed).unwrap();
+    let second = source.backup(VAULT_WORD, kdf(), NOW + 1).unwrap();
+    let parsed = import::read(Format::TesseraBackup, &second, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+    let preview = target.import_preview(&parsed).unwrap();
+    let row = |title: &str| preview.rows.iter().find(|row| row.title == title).unwrap_or_else(|| panic!("row {title}"));
+    assert!(matches!(row("Stable").status, RowStatus::Copy) && !row("Stable").checked_by_default);
+    assert!(matches!(row("Mail").status, RowStatus::Update { ref changed_fields, .. } if changed_fields.iter().any(|name| name == field::PASSWORD)) && row("Mail").checked_by_default);
+    assert!(matches!(row("Gmail").status, RowStatus::Conflict { .. }) && row("Gmail").checked_by_default);
+    assert!(row("Fresh").status == RowStatus::New && row("Fresh").checked_by_default);
+    assert!(row("Old trash").in_recycle_bin && !row("Old trash").checked_by_default);
+
+    let report = target.import_drafts(&parsed, &Placement::General, "dest", NOW + 2).unwrap();
+    assert_eq!((report.added, report.copied, report.updated, report.skipped_copies, report.skipped_recycle), (1, 1, 1, 1, 1));
+    assert_eq!(target.item(mail).unwrap().value(field::PASSWORD), Some("newer"));
+    assert_eq!(target.item(stable).unwrap().value(field::PASSWORD), Some("same"));
+    let gmail = target.entries().unwrap().into_iter().filter(|item| item.value(field::TITLE).is_some_and(|title| title.starts_with("Gmail"))).collect::<Vec<_>>();
+    assert_eq!(gmail.len(), 2);
+    assert_eq!(gmail.iter().find(|item| item.value(field::TITLE) == Some("Gmail")).unwrap().value(field::PASSWORD), Some("local"));
+    assert_eq!(target.entries().unwrap().iter().filter(|item| item.value(field::TITLE) == Some("Old trash")).count(), 0);
+    let undo = target.undo_preview(report.activity).unwrap();
+    assert!(undo.restored >= 1);
+    target.undo_import(report.activity).unwrap();
+    assert_eq!(target.item(mail).unwrap().value(field::PASSWORD), Some("old"));
+}
+
+#[test]
+fn preview_of_ten_thousand_entries_is_fast() {
+    let (_dir, mut vault) = new_vault();
+    let mut drafts = Vec::with_capacity(import::MAX_ENTRIES);
+    for index in 0..import::MAX_ENTRIES {
+        drafts.push(draft(Kind::Login, None, &format!("Entry {index}"), &format!("user{index}"), "secret"));
+    }
+    let parsed = parsed(Format::KeePassXml, drafts);
+    let started = std::time::Instant::now();
+    let preview = vault.import_preview(&parsed).unwrap();
+    let elapsed = started.elapsed();
+    assert_eq!(preview.rows.len(), import::MAX_ENTRIES);
+    assert!(preview.rows.iter().all(|row| matches!(row.status, RowStatus::New) && row.checked_by_default));
+    assert!(elapsed.as_secs() < 10, "preview took {elapsed:?}");
+}

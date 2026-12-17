@@ -603,3 +603,38 @@ mod convergence {
         }
     }
 }
+
+#[test]
+fn an_import_and_its_undo_reach_another_device() {
+    use tessera_core::import::{Draft, Format as ImportFormat, Parsed};
+    use tessera_core::vault::Placement;
+    let mut desk = Device::founder("desk");
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock(PASSWORD).unwrap();
+    let changes = vec![Change::set(field::TITLE, "Git"), Change::set(field::USERNAME, "me"), Change::secret(field::PASSWORD, "pass")];
+    let parsed = Parsed {
+        format: ImportFormat::KeePassXml,
+        drafts: vec![Draft { key: "mesh:login".into(), kind: Kind::Login, group: Some("Work".into()), changes, recycle: false, expired: false, warnings: Vec::new() }],
+        skipped: Vec::new(),
+        warnings: Vec::new(),
+        backup: None,
+    };
+    let report = desk.vault().import_drafts(&parsed, &Placement::KeepFolders, "desk", 1000).unwrap();
+    assert_eq!(report.added, 1);
+    sync(&mut phone, &mut desk);
+    assert_eq!(group_names(&mut phone), ["Work"]);
+    assert_eq!(phone.vault().entries().unwrap().len(), 1);
+    let seen = phone.vault().activity().unwrap();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].id, report.activity);
+    assert_eq!(seen[0].device, "desk");
+    assert!(matches!(seen[0].action, tessera_core::Action::Import));
+    assert_eq!(desk.vault().undo_import(report.activity).unwrap(), 1);
+    sync(&mut phone, &mut desk);
+    assert!(phone.vault().entries().unwrap().is_empty());
+    assert_eq!(phone.vault().trashed().unwrap().len(), 1);
+    assert!(phone.vault().groups().unwrap().is_empty());
+    let seen = phone.vault().activity().unwrap();
+    assert!(seen[0].undone.is_some());
+    assert_eq!(seen[0].edited, Some(0));
+}

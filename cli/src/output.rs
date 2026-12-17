@@ -1,6 +1,8 @@
 use std::io::IsTerminal;
 
-use tessera_api::{Entry, ImportReport};
+use tessera_api::Entry;
+#[cfg(test)]
+use tessera_api::ImportReport;
 use tessera_core::Kind;
 
 pub fn date(millis: u64) -> String {
@@ -35,6 +37,7 @@ pub fn kind(kind: Kind) -> &'static str {
         Kind::Group => "group",
         Kind::Usage => "usage",
         Kind::Generated => "generated password",
+        Kind::Activity => "activity",
     }
 }
 
@@ -101,6 +104,7 @@ pub fn size(bytes: u64) -> String {
     }
 }
 
+#[cfg(test)]
 pub fn imported(report: &ImportReport) -> String {
     let added = match report.added {
         0 => None,

@@ -425,3 +425,246 @@ fn a_backup_from_one_desktop_merges_into_another_once() {
     assert_eq!(again.added, 0);
     assert_eq!(titles(&mut laptop), ["Recovery codes", "Shopping"]);
 }
+
+#[test]
+fn a_keepass_export_imports_exports_and_undoes_through_the_daemon() {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use tessera_api::{ActivityView, ExportFormat, ExportedFile, FileImportReport, ImportChoices, ImportPreviewView, LossView, Placement, UndoPreviewView, Undone};
+    let daemon = Daemon::start(None);
+    let mut client = daemon.client();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    let xml = fs::canonicalize(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc.xml")).unwrap();
+    let xml = xml.to_string_lossy().into_owned();
+    let preview: ImportPreviewView = client
+        .call(&Request::ImportPreview { path: xml.clone(), password: None, key_file: None })
+        .unwrap();
+    assert_eq!((preview.total, preview.passkeys), (20, 1));
+    let report: FileImportReport = client
+        .call(&Request::ImportFile {
+            path: xml.clone(),
+            password: None,
+            key_file: None,
+            placement: Placement::Group { name: "KeePassXC".into() },
+            choices: ImportChoices::default(),
+        })
+        .unwrap();
+    assert_eq!(report.added, 19);
+    assert_eq!(titles(&mut client).len(), 19);
+    let activity: Vec<ActivityView> = client.call(&Request::Activity).unwrap();
+    assert_eq!(activity[0].id, report.activity);
+    assert_eq!(activity[0].action, "import");
+    assert_eq!(activity[0].placement, "group KeePassXC");
+    let preview: UndoPreviewView = client.call(&Request::UndoPreview { activity: report.activity }).unwrap();
+    assert_eq!((preview.entries, preview.edited, preview.restored, preview.undone), (19, 0, 0, false));
+    let undone: Undone = client.call(&Request::UndoImport { activity: report.activity }).unwrap();
+    assert_eq!(undone.trashed, 19);
+    assert!(titles(&mut client).is_empty());
+    let activity: Vec<ActivityView> = client.call(&Request::Activity).unwrap();
+    assert!(activity[0].undone.is_some());
+
+    let report: FileImportReport = client
+        .call(&Request::ImportFile {
+            path: xml.clone(),
+            password: None,
+            key_file: None,
+            placement: Placement::KeepFolders,
+            choices: ImportChoices::default(),
+        })
+        .unwrap();
+    assert_eq!(report.added, 19);
+    let directory = TempDir::new().unwrap();
+    let exported = directory.path().join("export.xml");
+    let exported_path = exported.to_string_lossy().into_owned();
+    let losses: Vec<LossView> = client
+        .call(&Request::ExportPreview { password: secret("correct horse battery"), format: ExportFormat::KeepassXml })
+        .unwrap();
+    assert!(losses.is_empty(), "the imported entries have no attachments or history");
+    let outcome: ExportedFile = client
+        .call(&Request::ExportFile {
+            password: secret("correct horse battery"),
+            format: ExportFormat::KeepassXml,
+            path: exported_path.clone(),
+            overwrite: false,
+        })
+        .unwrap();
+    assert_eq!(outcome.lost, losses);
+    let bytes = fs::read(&exported).unwrap();
+    assert!(String::from_utf8_lossy(&bytes).contains("KeePassFile"));
+    assert_eq!(fs::metadata(&exported).unwrap().permissions().mode() & 0o777, 0o600, "only the owner reads the export");
+    let refused = client
+        .call::<ExportedFile>(&Request::ExportFile {
+            password: secret("correct horse battery"),
+            format: ExportFormat::KeepassXml,
+            path: exported_path.clone(),
+            overwrite: false,
+        })
+        .unwrap_err();
+    assert!(refused.message.contains("already exists"), "{}", refused.message);
+    assert_eq!(fs::read(&exported).unwrap(), bytes, "a refused export leaves the old file alone");
+    client
+        .call::<ExportedFile>(&Request::ExportFile {
+            password: secret("correct horse battery"),
+            format: ExportFormat::KeepassXml,
+            path: exported_path.clone(),
+            overwrite: true,
+        })
+        .unwrap();
+    let preview: ImportPreviewView = client
+        .call(&Request::ImportPreview { path: exported_path, password: None, key_file: None })
+        .unwrap();
+    assert_eq!(preview.total, 19);
+    let backup = directory.path().join("backup.tessera");
+    let backup_path = backup.to_string_lossy().into_owned();
+    let outcome: ExportedFile = client
+        .call(&Request::ExportFile {
+            password: secret("correct horse battery"),
+            format: ExportFormat::TesseraBackup,
+            path: backup_path.clone(),
+            overwrite: false,
+        })
+        .unwrap();
+    assert!(outcome.lost.is_empty());
+    assert!(fs::metadata(&backup).unwrap().len() > 0);
+    let kdbx = fs::canonicalize(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc-keyfile-argon2id.kdbx")).unwrap();
+    let kdbx = kdbx.to_string_lossy().into_owned();
+    let keyfile = fs::canonicalize(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc-keyfile.key")).unwrap();
+    let keyfile = keyfile.to_string_lossy().into_owned();
+    let preview: ImportPreviewView = client
+        .call(&Request::ImportPreview { path: kdbx.clone(), password: Some(secret("probe-pass")), key_file: Some(keyfile.clone()) })
+        .unwrap();
+    assert_eq!(preview.total, 20);
+    let wrong = client
+        .call::<ImportPreviewView>(&Request::ImportPreview { path: kdbx, password: Some(secret("wrong-pass")), key_file: Some(keyfile) })
+        .unwrap_err();
+    assert_eq!(wrong.code, ErrorCode::WrongPassword);
+}
+
+#[test]
+fn import_paths_fail_clearly_for_missing_directories_and_large_files() {
+    let daemon = Daemon::start(None);
+    let mut client = daemon.client();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    let missing = client
+        .call::<tessera_api::ImportPreviewView>(&Request::ImportPreview { path: "/definitely/not/here.xml".into(), password: None, key_file: None })
+        .unwrap_err();
+    assert!(missing.message.contains("cannot read") && missing.message.contains("/definitely/not/here.xml"), "{}", missing.message);
+    let directory = TempDir::new().unwrap();
+    let path = directory.path().to_path_buf();
+    let directory_error = client
+        .call::<tessera_api::ImportPreviewView>(&Request::ImportPreview { path: path.to_string_lossy().into_owned(), password: None, key_file: None })
+        .unwrap_err();
+    assert!(directory_error.message.contains("not a file"), "{}", directory_error.message);
+    let large = directory.path().join("huge.xml");
+    std::fs::File::create(&large).unwrap().set_len(tessera_core::import::MAX_FILE as u64 + 1).unwrap();
+    let too_large = client
+        .call::<tessera_api::ImportPreviewView>(&Request::ImportPreview { path: large.to_string_lossy().into_owned(), password: None, key_file: None })
+        .unwrap_err();
+    assert!(too_large.message.contains("larger than"), "{}", too_large.message);
+    let relative = client
+        .call::<tessera_api::ImportPreviewView>(&Request::ImportPreview { path: "relative.xml".into(), password: None, key_file: None })
+        .unwrap_err();
+    assert!(relative.message.contains("absolute"), "{}", relative.message);
+    let key_error = client
+        .call::<tessera_api::ImportPreviewView>(&Request::ImportPreview {
+            path: std::fs::canonicalize(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc.xml"))
+                .unwrap()
+                .to_string_lossy()
+                .into_owned(),
+            password: None,
+            key_file: Some("/missing.key".into()),
+        })
+        .unwrap_err();
+    assert!(key_error.message.contains("cannot read"), "{}", key_error.message);
+}
+
+#[test]
+fn import_review_rows_choices_changed_file_and_undo_replace_through_the_daemon() {
+    use tessera_api::{
+        ConflictChoice, FileImportReport, ImportChoices, ImportPreviewView, Placement, PreviewRowView, Revealed, RowStatusView,
+        UndoPreviewView, Undone,
+    };
+    let daemon = Daemon::start(None);
+    let mut client = daemon.client();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    let mail: Created = client
+        .call(&Request::Create {
+            kind: Kind::Login,
+            fields: vec![
+                input(field::TITLE, "Mail"),
+                input(field::USERNAME, "me@example.com"),
+                FieldInput { name: field::PASSWORD.to_owned(), value: Some(secret("old-secret")), protected: true },
+            ],
+            group: None,
+        })
+        .unwrap();
+    let directory = TempDir::new().unwrap();
+    let file = directory.path().join("review.xml");
+    let xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<KeePassFile><Meta><DatabaseName>Review</DatabaseName></Meta><Root><Group><UUID>F69os494TDK6douojK65vQ==</UUID><Name>Passwords</Name>
+<Entry><UUID>AAECAwQFBgcICQoLDA0ODw==</UUID><String><Key>Title</Key><Value>Mail</Value></String><String><Key>UserName</Key><Value>me@example.com</Value></String><String><Key>Password</Key><Protected>True</Protected><Value>new-secret</Value></String></Entry>
+<Entry><UUID>AQEBAQEBAQEBAQEBAQEBAQ==</UUID><String><Key>Title</Key><Value>Fresh</Value></String><String><Key>UserName</Key><Value>fresh@example.com</Value></String><String><Key>Password</Key><Protected>True</Protected><Value>fresh-secret</Value></String></Entry>
+</Group></Root></KeePassFile>"#;
+    std::fs::write(&file, xml).unwrap();
+    let path = file.to_string_lossy().into_owned();
+    let preview: ImportPreviewView = client.call(&Request::ImportPreview { path: path.clone(), password: None, key_file: None }).unwrap();
+    assert_eq!(preview.rows.len(), 2);
+    let conflict = preview.rows.iter().find(|row| row.title == "Mail").unwrap();
+    let fresh = preview.rows.iter().find(|row| row.title == "Fresh").unwrap();
+    assert!(matches!(conflict.status, RowStatusView::Conflict { existing_id, ref changed_fields, .. } if existing_id == mail.id && changed_fields.iter().any(|name| name == "password")));
+    assert!(fresh.checked_by_default && matches!(fresh.status, RowStatusView::New));
+    let serialized = serde_json::to_string(&preview).unwrap();
+    assert!(!serialized.contains("old-secret") && !serialized.contains("new-secret") && !serialized.contains("fresh-secret"), "preview never carries secret values");
+    let changed_fields = match &conflict.status {
+        RowStatusView::Conflict { changed_fields, .. } => changed_fields.clone(),
+        _ => Vec::new(),
+    };
+    assert!(!changed_fields.iter().any(|name| name.contains("secret")));
+
+    let report: FileImportReport = client
+        .call(&Request::ImportFile {
+            path: path.clone(),
+            password: None,
+            key_file: None,
+            placement: Placement::General,
+            choices: ImportChoices { keys: Some(vec![fresh.key.clone()]), conflicts: Default::default(), default_conflict: ConflictChoice::KeepBoth },
+        })
+        .unwrap();
+    assert_eq!((report.added, report.replaced), (1, 0));
+    assert_eq!(titles(&mut client), ["Fresh", "Mail"]);
+
+    let mut conflicts = std::collections::BTreeMap::new();
+    conflicts.insert(conflict.key.clone(), ConflictChoice::Replace);
+    let report: FileImportReport = client
+        .call(&Request::ImportFile {
+            path: path.clone(),
+            password: None,
+            key_file: None,
+            placement: Placement::General,
+            choices: ImportChoices { keys: Some(vec![conflict.key.clone()]), conflicts, default_conflict: ConflictChoice::KeepBoth },
+        })
+        .unwrap();
+    assert_eq!((report.added, report.replaced, report.copied), (0, 1, 0));
+    let revealed: Revealed = client.call(&Request::Reveal { id: mail.id, field: field::PASSWORD.to_owned(), version: None }).unwrap();
+    assert_eq!(&*revealed.value, "new-secret");
+    let undo: UndoPreviewView = client.call(&Request::UndoPreview { activity: report.activity }).unwrap();
+    assert_eq!((undo.entries, undo.edited, undo.restored, undo.undone), (0, 0, 1, false));
+    let undone: Undone = client.call(&Request::UndoImport { activity: report.activity }).unwrap();
+    assert_eq!(undone.trashed, 0);
+    let revealed: Revealed = client.call(&Request::Reveal { id: mail.id, field: field::PASSWORD.to_owned(), version: None }).unwrap();
+    assert_eq!(&*revealed.value, "old-secret");
+
+    let changed = xml.replace("<Entry><UUID>AAECAwQFBgcICQoLDA0ODw==</UUID><String><Key>Title</Key><Value>Mail</Value></String><String><Key>UserName</Key><Value>me@example.com</Value></String><String><Key>Password</Key><Protected>True</Protected><Value>new-secret</Value></String></Entry>", "");
+    std::fs::write(&file, changed).unwrap();
+    let error = client
+        .call::<FileImportReport>(&Request::ImportFile {
+            path,
+            password: None,
+            key_file: None,
+            placement: Placement::General,
+            choices: ImportChoices { keys: Some(vec![conflict.key.clone()]), conflicts: Default::default(), default_conflict: ConflictChoice::KeepBoth },
+        })
+        .unwrap_err();
+    assert_eq!(error.message, "The file changed since it was read; read it again");
+    let _: Option<PreviewRowView> = None;
+}

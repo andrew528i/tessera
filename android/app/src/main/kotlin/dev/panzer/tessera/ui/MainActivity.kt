@@ -71,6 +71,7 @@ import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.LocalVeil
 import dev.panzer.tessera.ui.components.Veil
 import dev.panzer.tessera.ui.components.veiled
+import dev.panzer.tessera.ui.screens.ActivityScreen
 import dev.panzer.tessera.ui.screens.AddDeviceScreen
 import dev.panzer.tessera.ui.screens.DevicesScreen
 import dev.panzer.tessera.ui.screens.EditScreen
@@ -78,6 +79,7 @@ import dev.panzer.tessera.ui.screens.GeneratedScreen
 import dev.panzer.tessera.ui.screens.GeneratorScreen
 import dev.panzer.tessera.ui.screens.GroupsScreen
 import dev.panzer.tessera.ui.screens.HealthScreen
+import dev.panzer.tessera.ui.screens.ImportFlowScreen
 import dev.panzer.tessera.ui.screens.HistoryScreen
 import dev.panzer.tessera.ui.screens.ItemScreen
 import dev.panzer.tessera.ui.screens.LogScreen
@@ -353,6 +355,8 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onDevices = { navigation.navigate("devices") },
                         onPermissions = { navigation.navigate("permissions") },
                         onLog = { navigation.navigate("log") },
+                        onImport = { navigation.navigate("import") },
+                        onActivity = { navigation.navigate("activity") },
                         onMessage = message,
                     )
                 }
@@ -376,6 +380,20 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
             composable("generator") { Screen { GeneratorScreen(onBack = { navigation.popBackStack() }) } }
             composable("permissions") { Screen { PermissionsScreen(activity, onBack = { navigation.popBackStack() }) } }
             composable("log") { Screen { LogScreen(onBack = { navigation.popBackStack() }) } }
+            composable("import") {
+                Screen {
+                    ImportFlowScreen(
+                        onBack = { navigation.popBackStack() },
+                        onDone = { groupId ->
+                            if (groupId != null) TesseraApplication.of(activity).filters.group.value = groupId
+                            navigation.popBackStack("vault", inclusive = false)
+                        },
+                        onHealth = { navigation.navigate("health") },
+                        onMessage = message,
+                    )
+                }
+            }
+            composable("activity") { Screen { ActivityScreen(onBack = { navigation.popBackStack() }, onMessage = message) } }
             composable("health") {
                 Screen { HealthScreen(onBack = { navigation.popBackStack() }, onOpen = { navigation.navigate("item/$it") }, onMessage = message) }
             }

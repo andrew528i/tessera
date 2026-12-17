@@ -74,4 +74,19 @@
     <string name="tag_totp">2FA</string>
     <string name="tag_passkey">Klucz dostępu</string>
     <string name="tag_files">Pliki</string>
+    <string name="core_import_unimportable_entry">Ten plik zawiera wpis, którego nie można zaimportować</string>
+    <string name="core_undo_only_import">Cofnąć można tylko import</string>
+    <string name="core_import_too_many_same_name">Zbyt wiele wpisów o tej samej nazwie</string>
+    <string name="core_import_file_too_large">Plik jest większy niż %1$s bajtów</string>
+    <string name="core_import_needs_the">Ten plik wymaga: %1$s</string>
+    <string name="core_import_too_many_entries">Plik zawiera więcej niż %1$s wpisów</string>
+    <string name="core_import_not_readable">To nie jest czytelny %1$s</string>
+    <string name="core_import_needs">Ten plik wymaga %1$s</string>
+    <string name="core_import_xml_broken">To nie jest czytelny XML KeePassXC</string>
+    <string name="core_import_csv_broken">To nie jest czytelny CSV KeePassXC</string>
+    <string name="core_import_not_csv">To nie jest eksport CSV KeePassXC</string>
+    <string name="core_import_html_broken">To nie jest czytelny HTML KeePassXC</string>
+    <string name="core_import_passkey_broken">To nie jest czytelny plik passkey</string>
+    <string name="core_import_changed">Plik zmienił się od czasu odczytu; odczytaj go ponownie</string>
+    <string name="core_import_not_conflict">Wpis %1$s nie jest konfliktem</string>
 </resources>

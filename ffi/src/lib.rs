@@ -1,5 +1,6 @@
 mod icons;
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -12,6 +13,7 @@ use tessera_core::generator::{self, Kind as GeneratorKind};
 use tessera_core::item::{Value, field};
 use tessera_core::journal;
 use tessera_core::totp::Totp;
+use tessera_core::import::{self as core_import, Unlock};
 use tessera_core::members::{Claim, DeviceKind, Member, device_name, sign_device};
 use tessera_core::search::{self, Candidate};
 use tessera_core::sync::{self, Replica};
@@ -87,7 +89,7 @@ impl Kind {
             CoreKind::Note => Some(Self::Note),
             CoreKind::Card => Some(Self::Card),
             CoreKind::Ssh => Some(Self::Ssh),
-            CoreKind::Group | CoreKind::Usage | CoreKind::Generated => None,
+            CoreKind::Group | CoreKind::Usage | CoreKind::Generated | CoreKind::Activity => None,
         }
     }
 }
@@ -345,6 +347,298 @@ impl From<backup::Imported> for ImportResult {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ImportFormat {
+    TesseraBackup,
+    Kdbx,
+    KeepassXml,
+    KeepassCsv,
+    KeepassHtml,
+    Passkey,
+}
+
+impl ImportFormat {
+    fn of(format: core_import::Format) -> Self {
+        match format {
+            core_import::Format::TesseraBackup => Self::TesseraBackup,
+            core_import::Format::Kdbx => Self::Kdbx,
+            core_import::Format::KeePassXml => Self::KeepassXml,
+            core_import::Format::KeePassCsv => Self::KeepassCsv,
+            core_import::Format::KeePassHtml => Self::KeepassHtml,
+            core_import::Format::Passkey => Self::Passkey,
+        }
+    }
+
+    fn core(self) -> core_import::Format {
+        match self {
+            Self::TesseraBackup => core_import::Format::TesseraBackup,
+            Self::Kdbx => core_import::Format::Kdbx,
+            Self::KeepassXml => core_import::Format::KeePassXml,
+            Self::KeepassCsv => core_import::Format::KeePassCsv,
+            Self::KeepassHtml => core_import::Format::KeePassHtml,
+            Self::Passkey => core_import::Format::Passkey,
+        }
+    }
+
+    fn source(self) -> &'static str {
+        match self {
+            Self::TesseraBackup => "tessera",
+            _ => "keepassxc",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum Placement {
+    KeepFolders,
+    Group,
+    General,
+}
+
+impl Placement {
+    fn core(self, group: Option<String>) -> tessera_core::Placement {
+        match self {
+            Self::KeepFolders => tessera_core::Placement::KeepFolders,
+            Self::Group => tessera_core::Placement::Group(group.unwrap_or_else(|| "KeePassXC".to_owned())),
+            Self::General => tessera_core::Placement::General,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ExportFormat {
+    KeepassXml,
+    TesseraBackup,
+}
+
+impl ExportFormat {
+    fn core(self) -> tessera_core::ExportFormat {
+        match self {
+            Self::KeepassXml => tessera_core::ExportFormat::KeePassXml,
+            Self::TesseraBackup => tessera_core::ExportFormat::TesseraBackup,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct SkippedInfo {
+    pub title: String,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ImportWarning {
+    pub kind: String,
+    pub title: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, uniffi::Enum)]
+pub enum ConflictChoice {
+    #[default]
+    KeepBoth,
+    Replace,
+    Skip,
+}
+
+impl ConflictChoice {
+    fn core(self) -> tessera_core::ConflictChoice {
+        match self {
+            Self::KeepBoth => tessera_core::ConflictChoice::KeepBoth,
+            Self::Replace => tessera_core::ConflictChoice::Replace,
+            Self::Skip => tessera_core::ConflictChoice::Skip,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, uniffi::Record)]
+pub struct ImportChoices {
+    pub keys: Option<Vec<String>>,
+    pub conflicts: HashMap<String, ConflictChoice>,
+    pub default_conflict: ConflictChoice,
+}
+
+impl ImportChoices {
+    fn core(&self) -> tessera_core::ImportChoices {
+        tessera_core::ImportChoices {
+            keys: self.keys.clone(),
+            conflicts: self.conflicts.iter().map(|(key, choice)| (key.clone(), choice.core())).collect(),
+            default_conflict: self.default_conflict.core(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ImportRowStatus {
+    New,
+    Copy,
+    Conflict,
+    Update,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ImportRow {
+    pub key: String,
+    pub kind: Kind,
+    pub title: String,
+    pub username: String,
+    pub host: String,
+    pub group: Option<String>,
+    pub in_recycle_bin: bool,
+    pub expired: bool,
+    pub warnings: Vec<ImportWarning>,
+    pub status: ImportRowStatus,
+    pub existing_id: Option<String>,
+    pub existing_title: Option<String>,
+    pub existing_group: Option<String>,
+    pub changed_fields: Vec<String>,
+    pub checked_by_default: bool,
+}
+
+fn import_row(row: &tessera_core::PreviewRow) -> ImportRow {
+    let (status, existing_id, existing_title, existing_group, changed_fields) = match &row.status {
+        tessera_core::RowStatus::New => (ImportRowStatus::New, None, None, None, Vec::new()),
+        tessera_core::RowStatus::Copy => (ImportRowStatus::Copy, None, None, None, Vec::new()),
+        tessera_core::RowStatus::Conflict { existing_id, existing_title, existing_group, changed_fields } => (
+            ImportRowStatus::Conflict,
+            Some(existing_id.to_string()),
+            Some(existing_title.clone()),
+            Some(existing_group.clone()),
+            changed_fields.clone(),
+        ),
+        tessera_core::RowStatus::Update { existing_id, existing_title, existing_group, changed_fields } => (
+            ImportRowStatus::Update,
+            Some(existing_id.to_string()),
+            Some(existing_title.clone()),
+            Some(existing_group.clone()),
+            changed_fields.clone(),
+        ),
+    };
+    ImportRow {
+        key: row.key.clone(),
+        kind: Kind::of(row.kind).unwrap_or(Kind::Login),
+        title: row.title.clone(),
+        username: row.username.clone(),
+        host: row.host.clone(),
+        group: row.group.clone(),
+        in_recycle_bin: row.in_recycle_bin,
+        expired: row.expired,
+        warnings: row.warnings.iter().map(warning_info).collect(),
+        status,
+        existing_id,
+        existing_title,
+        existing_group,
+        changed_fields,
+        checked_by_default: row.checked_by_default,
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ImportPreview {
+    pub format: ImportFormat,
+    pub source: String,
+    pub needs_password: bool,
+    pub logins: u32,
+    pub notes: u32,
+    pub cards: u32,
+    pub ssh: u32,
+    pub passkeys: u32,
+    pub total: u32,
+    pub skipped: Vec<SkippedInfo>,
+    pub warnings: Vec<ImportWarning>,
+    pub rows: Vec<ImportRow>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct FileImportResult {
+    pub activity: String,
+    pub added: u32,
+    pub replaced: u32,
+    pub copied: u32,
+    pub updated: u32,
+    pub skipped_user: u32,
+    pub skipped_copies: u32,
+    pub skipped_recycle: u32,
+    pub duplicates: u32,
+    pub renamed: u32,
+    pub skipped: Vec<SkippedInfo>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct UndoPreview {
+    pub entries: u32,
+    pub edited: u32,
+    pub restored: u32,
+    pub undone: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ActivityInfo {
+    pub id: String,
+    pub action: String,
+    pub time: u64,
+    pub device: String,
+    pub format: String,
+    pub outcome: String,
+    pub placement: String,
+    pub merged: u32,
+    pub entries: Vec<String>,
+    pub groups: Vec<String>,
+    pub edited: Option<u32>,
+    pub undone: Option<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ExportLossInfo {
+    pub kind: String,
+    pub count: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ExportedFile {
+    pub activity: String,
+    pub data: Vec<u8>,
+    pub lost: Vec<ExportLossInfo>,
+}
+
+fn skipped_info(skipped: &core_import::Skipped) -> SkippedInfo {
+    let reason = match skipped.reason {
+        core_import::SkipReason::RecycleBin => "recycle-bin",
+        core_import::SkipReason::Passkey => "passkey",
+    };
+    SkippedInfo { title: skipped.title.clone(), reason: reason.to_owned() }
+}
+
+fn warning_info(warning: &core_import::Warning) -> ImportWarning {
+    let kind = match warning {
+        core_import::Warning::Expired(_) => "expired",
+        core_import::Warning::Totp(_) => "totp",
+        core_import::Warning::Lost { what, .. } => match what {
+            core_import::Lost::Tags => "lost-tags",
+            core_import::Lost::History => "lost-history",
+            core_import::Lost::Attachments => "lost-attachments",
+            core_import::Lost::Icons => "lost-icons",
+        },
+    };
+    let title = match warning {
+        core_import::Warning::Expired(title) | core_import::Warning::Totp(title) | core_import::Warning::Lost { title, .. } => title.clone(),
+    };
+    ImportWarning { kind: kind.to_owned(), title }
+}
+
+fn read_import(format: ImportFormat, data: &[u8], password: Option<&Zeroizing<String>>, key_file: Option<&[u8]>) -> Outcome<core_import::Parsed> {
+    let unlock = Unlock { password: password.map(|password| password.as_bytes()), key_file };
+    Ok(core_import::read(format.core(), data, Some(&unlock))?)
+}
+
+fn device_label(identity: &Identity, vault: &mut Vault) -> String {
+    let me = identity.fingerprint();
+    vault
+        .members()
+        .ok()
+        .and_then(|members| members.get(&me).map(|member| member.name.clone()))
+        .unwrap_or_else(|| "Device".to_owned())
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, uniffi::Record)]
 pub struct SyncResult {
     pub received: u32,
@@ -490,6 +784,129 @@ impl Tessera {
     pub fn import_backup(&self, backup: Vec<u8>, password: String) -> Outcome<ImportResult> {
         let (_, opened) = backup::open(&backup, Zeroizing::new(password).as_bytes())?;
         self.with(|vault| Ok(vault.import(&opened)?.into()))
+    }
+
+    pub fn detect_format(&self, file_name: String, data: Vec<u8>) -> Option<ImportFormat> {
+        core_import::detect(&file_name, &data).map(ImportFormat::of)
+    }
+
+    pub fn import_source(&self, format: ImportFormat) -> String {
+        format.source().to_owned()
+    }
+
+    pub fn needs_password(&self, format: ImportFormat) -> bool {
+        core_import::needs_password(format.core())
+    }
+
+    pub fn preview_import(&self, format: ImportFormat, data: Vec<u8>, password: Option<String>, key_file: Option<Vec<u8>>) -> Outcome<ImportPreview> {
+        let password = password.map(Zeroizing::new);
+        let parsed = read_import(format, &data, password.as_ref(), key_file.as_deref())?;
+        let preview = self.with(|vault| Ok(vault.import_preview(&parsed)?))?;
+        let count = |kind: CoreKind| parsed.drafts.iter().filter(|draft| draft.kind == kind).count() as u32;
+        Ok(ImportPreview {
+            format,
+            source: format.source().to_owned(),
+            needs_password: core_import::needs_password(format.core()),
+            logins: count(CoreKind::Login),
+            notes: count(CoreKind::Note),
+            cards: count(CoreKind::Card),
+            ssh: count(CoreKind::Ssh),
+            passkeys: parsed.drafts.iter().filter(|draft| draft.changes.iter().any(|change| change.name == field::PASSKEY_KEY)).count() as u32,
+            total: parsed.drafts.len() as u32,
+            skipped: parsed.skipped.iter().map(skipped_info).collect(),
+            warnings: parsed.warnings.iter().map(warning_info).collect(),
+            rows: preview.rows.iter().map(import_row).collect(),
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn import_file(
+        &self,
+        format: ImportFormat,
+        data: Vec<u8>,
+        password: Option<String>,
+        key_file: Option<Vec<u8>>,
+        placement: Placement,
+        group: Option<String>,
+        choices: ImportChoices,
+    ) -> Outcome<FileImportResult> {
+        let password = password.map(Zeroizing::new);
+        let parsed = read_import(format, &data, password.as_ref(), key_file.as_deref())?;
+        let core_placement = placement.core(group);
+        let choices = choices.core();
+        self.with(|vault| {
+            let device = device_label(&self.identity, vault);
+            let report = vault.import_choices(&parsed, &core_placement, &device, now_millis(), &choices)?;
+            Ok(FileImportResult {
+                activity: report.activity.to_string(),
+                added: report.added as u32,
+                replaced: report.replaced as u32,
+                copied: report.copied as u32,
+                updated: report.updated as u32,
+                skipped_user: report.skipped_user as u32,
+                skipped_copies: report.skipped_copies as u32,
+                skipped_recycle: report.skipped_recycle as u32,
+                duplicates: report.duplicates as u32,
+                renamed: report.renamed as u32,
+                skipped: report.skipped.iter().map(skipped_info).collect(),
+            })
+        })
+    }
+
+    pub fn undo_preview_import(&self, activity: String) -> Outcome<UndoPreview> {
+        let activity = id(&activity)?;
+        self.with(|vault| {
+            let preview = vault.undo_preview(activity)?;
+            Ok(UndoPreview { entries: preview.entries as u32, edited: preview.edited as u32, restored: preview.restored as u32, undone: preview.undone })
+        })
+    }
+
+    pub fn undo_import(&self, activity: String) -> Outcome<u32> {
+        let activity = id(&activity)?;
+        self.with(|vault| Ok(vault.undo_import(activity)? as u32))
+    }
+
+    pub fn activity(&self) -> Outcome<Vec<ActivityInfo>> {
+        self.with(|vault| {
+            Ok(vault
+                .activity()?
+                .iter()
+                .map(|activity| ActivityInfo {
+                    id: activity.id.to_string(),
+                    action: match activity.action {
+                        tessera_core::Action::Import => "import".to_owned(),
+                        tessera_core::Action::Export => "export".to_owned(),
+                    },
+                    time: activity.time,
+                    device: activity.device.clone(),
+                    format: activity.format.clone(),
+                    outcome: activity.outcome.clone(),
+                    placement: activity.placement.clone(),
+                    merged: activity.merged as u32,
+                    entries: activity.entries.iter().map(ToString::to_string).collect(),
+                    groups: activity.groups.iter().map(ToString::to_string).collect(),
+                    edited: activity.edited.map(|edited| edited as u32),
+                    undone: activity.undone,
+                })
+                .collect())
+        })
+    }
+
+    pub fn export_file(&self, format: ExportFormat, password: String) -> Outcome<ExportedFile> {
+        let password = Zeroizing::new(password);
+        self.with(|vault| {
+            let device = device_label(&self.identity, vault);
+            let exported = vault.export(password.as_bytes(), format.core(), KdfParams::recommended()?, &device, now_millis())?;
+            Ok(ExportedFile {
+                activity: exported.activity.to_string(),
+                data: (*exported.data).clone(),
+                lost: exported
+                    .lost
+                    .iter()
+                    .map(|loss| ExportLossInfo { kind: loss.kind().to_owned(), count: loss.count() as u32 })
+                    .collect(),
+            })
+        })
     }
 
     pub fn leave(&self, password: String) -> Outcome<()> {
@@ -1458,5 +1875,50 @@ mod tests {
         assert_eq!(titles("money", vec![]), ["Visa"]);
         assert_eq!(titles("карта", vec![TagLabel { tag: Tag::Card, label: "Карта".into() }]), ["Visa"]);
         assert_eq!(titles("", vec![]), ["Mail", "Gmail", "Visa"]);
+    }
+    #[test]
+    fn a_keepass_export_imports_and_undoes_through_the_ffi() {
+        let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera.found("correct horse battery", "Pixel", kdf).unwrap();
+        let xml = include_bytes!("../../core/tests/fixtures/keepassxc.xml");
+        assert_eq!(tessera.detect_format("export.xml".into(), xml.to_vec()), Some(ImportFormat::KeepassXml));
+        assert_eq!(tessera.detect_format("notes.txt".into(), b"hello".to_vec()), None);
+        assert_eq!(tessera.import_source(ImportFormat::Kdbx), "keepassxc");
+        assert_eq!(tessera.import_source(ImportFormat::TesseraBackup), "tessera");
+        assert!(!tessera.needs_password(ImportFormat::KeepassXml));
+        assert!(tessera.needs_password(ImportFormat::Kdbx));
+        let preview = tessera.preview_import(ImportFormat::KeepassXml, xml.to_vec(), None, None).unwrap();
+        assert_eq!(preview.total, 20);
+        assert_eq!(preview.passkeys, 1);
+        assert!(preview.rows.iter().any(|row| row.in_recycle_bin && !row.checked_by_default), "{:?}", preview.rows.iter().filter(|row| row.in_recycle_bin).collect::<Vec<_>>());
+        assert!(preview.warnings.iter().any(|warning| warning.kind == "expired"));
+        let imported = tessera
+            .import_file(ImportFormat::KeepassXml, xml.to_vec(), None, None, Placement::Group, Some("KeePassXC".into()), ImportChoices::default())
+            .unwrap();
+        assert_eq!(imported.added, 19);
+        assert_eq!(tessera.entries().unwrap().len(), 19);
+        assert!(tessera.entries().unwrap().iter().all(|entry| entry.group_name.as_deref() == Some("KeePassXC")));
+        let activity = tessera.activity().unwrap();
+        assert_eq!(activity[0].id, imported.activity);
+        assert_eq!(activity[0].device, "Pixel");
+        assert_eq!(activity[0].action, "import");
+        assert_eq!(activity[0].placement, "group KeePassXC");
+        let kdbx = include_bytes!("../../core/tests/fixtures/keepassxc-argon2d-aes256.kdbx");
+        assert!(matches!(
+            tessera.preview_import(ImportFormat::Kdbx, kdbx.to_vec(), Some("wrong".into()), None),
+            Err(TesseraError::WrongPassword)
+        ));
+        let exported = tessera.export_file(ExportFormat::KeepassXml, "correct horse battery".into()).unwrap();
+        assert_eq!(tessera.detect_format("export.xml".into(), exported.data.clone()), Some(ImportFormat::KeepassXml));
+        assert!(exported.lost.is_empty());
+        assert_eq!(tessera.activity().unwrap()[0].action, "export");
+        let preview_undo = tessera.undo_preview_import(imported.activity.clone()).unwrap();
+        assert_eq!((preview_undo.entries, preview_undo.edited, preview_undo.undone), (19, 0, false));
+        assert_eq!(tessera.undo_import(imported.activity.clone()).unwrap(), 19);
+        assert!(tessera.entries().unwrap().is_empty());
+        assert_eq!(tessera.undo_import(imported.activity).unwrap(), 0);
+        assert!(tessera.groups().unwrap().is_empty());
     }
 }

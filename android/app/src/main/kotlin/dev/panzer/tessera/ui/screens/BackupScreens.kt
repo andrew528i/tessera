@@ -43,28 +43,11 @@ import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uniffi.tessera.ExportFormat
+import uniffi.tessera.ExportedFile
 import uniffi.tessera.ImportResult
 
-class PickedBackup(val name: String, val data: ByteArray, val created: Long)
-
 class NotABackup(message: String) : Exception(message)
-
-suspend fun readBackup(context: Context, uri: Uri): PickedBackup = withContext(Dispatchers.IO) {
-    val resolver = context.contentResolver
-    val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-        if (cursor.moveToFirst()) cursor.getString(0) else null
-    } ?: "backup"
-    val data = resolver.openInputStream(uri)?.use { it.readBytes() } ?: throw NotABackup(context.getString(R.string.backup_unreadable))
-    val created = TesseraApplication.of(context).vault.backupCreated(data)
-    if (created == null) {
-        data.fill(0)
-        throw NotABackup(context.getString(R.string.backup_not_a_backup, name))
-    }
-    PickedBackup(name, data, created)
-}
-
-fun backupDate(context: Context, created: Long): String =
-    DateUtils.formatDateTime(context, created, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME)
 
 fun importSummary(context: Context, result: ImportResult): String {
     val parts = listOfNotNull(
@@ -75,59 +58,67 @@ fun importSummary(context: Context, result: ImportResult): String {
     return if (parts.isEmpty()) context.getString(R.string.backup_import_nothing_new) else parts.joinToString(context.getString(R.string.backup_import_separator)).replaceFirstChar { it.uppercase() }
 }
 
-private fun backupFileName() = "tessera-${LocalDate.now()}.tessera"
-
 @Composable
-fun BackupSettings(onMessage: (String) -> Unit) {
+fun ImportExportSettings(onMessage: (String) -> Unit, onImport: () -> Unit, onActivity: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val app = TesseraApplication.of(context)
     val scope = rememberCoroutineScope()
-    var exporting by remember { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<ByteArray?>(null) }
-    var importing by remember { mutableStateOf<PickedBackup?>(null) }
+    var exporting by remember { mutableStateOf<ExportFormat?>(null) }
+    var pending by remember { mutableStateOf<ExportedFile?>(null) }
     var resetting by remember { mutableStateOf(false) }
 
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val data = pending ?: return@rememberLauncherForActivityResult
+        val exported = pending ?: return@rememberLauncherForActivityResult
         pending = null
         if (uri == null) {
-            data.fill(0)
+            exported.data.fill(0)
             return@rememberLauncherForActivityResult
         }
         scope.launch(Dispatchers.Main.immediate) {
             runCatching {
-                withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(data) } ?: error(resources.getString(R.string.backup_unwritable)) }
-            }.onSuccess { onMessage(resources.getString(R.string.backup_saved)) }.onFailure { onMessage(describe(context, it)) }
-            data.fill(0)
-        }
-    }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch(Dispatchers.Main.immediate) {
-            runCatching { readBackup(context, uri) }.onSuccess { importing = it }.onFailure { onMessage(describe(context, it)) }
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(exported.data) }
+                        ?: error(resources.getString(R.string.backup_unwritable))
+                }
+            }.onSuccess { onMessage(resources.getString(R.string.export_saved)) }.onFailure { onMessage(describe(context, it)) }
+            exported.data.fill(0)
         }
     }
 
     Column {
-        SectionLabel(stringResource(R.string.backup_section))
+        SectionLabel(stringResource(R.string.import_export_section))
         Panel {
             Column {
                 SettingRow(
-                    stringResource(R.string.backup_export_row),
-                    stringResource(if (Features.FILES) R.string.backup_export_row_subtitle else R.string.backup_export_row_subtitle_without_files),
-                    onClick = { exporting = true },
+                    stringResource(R.string.import_row),
+                    stringResource(R.string.import_row_subtitle),
+                    onClick = {
+                        app.expectingReturn = true
+                        onImport()
+                    },
+                    tag = "importBackup",
+                )
+                Divider()
+                SettingRow(
+                    stringResource(R.string.export_row_tessera),
+                    stringResource(if (Features.FILES) R.string.export_row_tessera_subtitle else R.string.backup_export_row_subtitle_without_files),
+                    onClick = { exporting = ExportFormat.TESSERA_BACKUP },
                     tag = "exportBackup",
                 )
                 Divider()
                 SettingRow(
-                    stringResource(R.string.backup_import_row),
-                    stringResource(R.string.backup_import_row_subtitle),
-                    onClick = {
-                        app.expectingReturn = true
-                        pick.launch(arrayOf("*/*"))
-                    },
-                    tag = "importBackup",
+                    stringResource(R.string.export_row_xml),
+                    stringResource(R.string.export_row_xml_subtitle),
+                    onClick = { exporting = ExportFormat.KEEPASS_XML },
+                    tag = "exportXml",
+                )
+                Divider()
+                SettingRow(
+                    stringResource(R.string.activity_row),
+                    stringResource(R.string.activity_row_subtitle),
+                    onClick = onActivity,
+                    tag = "activityRow",
                 )
             }
         }
@@ -145,45 +136,25 @@ fun BackupSettings(onMessage: (String) -> Unit) {
         }
     }
 
-    if (exporting) {
-        PasswordDialog(
-            title = stringResource(R.string.backup_export_title),
-            text = stringResource(R.string.backup_export_text),
-            action = stringResource(R.string.backup_export),
-            busyAction = stringResource(R.string.backup_encrypting),
-            tag = "export",
-            run = { password -> app.vault.exportBackup(password) },
-            onDone = { data ->
-                exporting = false
-                if (data != null) {
-                    pending = data
-                    app.expectingReturn = true
-                    save.launch(backupFileName())
-                }
+    exporting?.let { format ->
+        ExportDialog(
+            format = format,
+            onDismiss = { exporting = null },
+            onSave = { exported ->
+                exporting = null
+                pending = exported
+                app.expectingReturn = true
+                val name = if (format == ExportFormat.TESSERA_BACKUP) "tessera-${LocalDate.now()}.tessera" else "tessera-${LocalDate.now()}.xml"
+                save.launch(name)
             },
-        )
-    }
-    importing?.let { picked ->
-        PasswordDialog(
-            title = stringResource(R.string.backup_import_row),
-            text = stringResource(R.string.backup_import_text, picked.name, backupDate(context, picked.created)),
-            action = stringResource(R.string.backup_import),
-            busyAction = stringResource(R.string.backup_importing),
-            tag = "import",
-            label = stringResource(R.string.backup_import_password),
-            run = { password -> app.vault.importBackup(picked.data, password) },
-            onDone = { result ->
-                picked.data.fill(0)
-                importing = null
-                if (result != null) onMessage(importSummary(context, result))
-            },
+            onMessage = onMessage,
         )
     }
     if (resetting) {
         ResetDialog(
             onExport = {
                 resetting = false
-                exporting = true
+                exporting = ExportFormat.TESSERA_BACKUP
             },
             onDone = { resetting = false },
         )

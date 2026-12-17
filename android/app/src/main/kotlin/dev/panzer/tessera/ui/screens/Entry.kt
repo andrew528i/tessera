@@ -68,7 +68,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @Composable
-private fun Brand(subtitle: String) {
+internal fun Brand(subtitle: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Mark(64.dp)
         Spacer(Modifier.height(20.dp))
@@ -80,21 +80,26 @@ private fun Brand(subtitle: String) {
 
 @Composable
 fun StartScreen(activity: FragmentActivity, initialLink: String?) {
+    var created by rememberSaveable { mutableStateOf(false) }
+    if (created) {
+        BackHandler {}
+        BringPasswordsScreen(activity, onFinish = {})
+        return
+    }
     var choice by rememberSaveable { mutableStateOf(if (initialLink.isNullOrBlank()) Start.Choose else Start.Join) }
     LaunchedEffect(initialLink) { if (!initialLink.isNullOrBlank()) choice = Start.Join }
     if (choice != Start.Choose) BackHandler { choice = Start.Choose }
     when (choice) {
-        Start.Choose -> Welcome(onCreate = { choice = Start.Create }, onJoin = { choice = Start.Join }, onRestore = { choice = Start.Restore })
-        Start.Create -> CreateScreen(activity)
+        Start.Choose -> Welcome(onCreate = { choice = Start.Create }, onJoin = { choice = Start.Join })
+        Start.Create -> CreateScreen(activity, onCreated = { created = true })
         Start.Join -> PairScreen(initialLink)
-        Start.Restore -> RestoreScreen(activity)
     }
 }
 
-private enum class Start { Choose, Create, Join, Restore }
+private enum class Start { Choose, Create, Join }
 
 @Composable
-private fun Welcome(onCreate: () -> Unit, onJoin: () -> Unit, onRestore: () -> Unit) {
+private fun Welcome(onCreate: () -> Unit, onJoin: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -106,91 +111,13 @@ private fun Welcome(onCreate: () -> Unit, onJoin: () -> Unit, onRestore: () -> U
         Spacer(Modifier.height(8.dp))
         PrimaryButton(text = stringResource(R.string.start_create), onClick = onCreate, tag = "createVault")
         QuietButton(stringResource(R.string.start_join), onClick = onJoin, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "joinVault")
-        QuietButton(stringResource(R.string.start_restore), onClick = onRestore, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "restoreVault")
     }
 }
 
 @Composable
-private fun RestoreScreen(activity: FragmentActivity) {
+private fun CreateScreen(activity: FragmentActivity, onCreated: () -> Unit) {
     val app = TesseraApplication.of(activity)
     val scope = rememberCoroutineScope()
-    val settings by app.settings.values.collectAsStateWithLifecycle<AppSettings?>(null)
-    var picked by remember { mutableStateOf<PickedBackup?>(null) }
-    var password by remember { mutableStateOf("") }
-    var name by rememberSaveable { mutableStateOf(Build.MODEL ?: "Phone") }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    DisposableEffect(Unit) { onDispose { picked?.let { it.data.fill(0) } } }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        error = null
-        scope.launch(Dispatchers.Main.immediate) {
-            runCatching { readBackup(activity, uri) }
-                .onSuccess { backup ->
-                    picked?.let { it.data.fill(0) }
-                    picked = backup
-                }
-                .onFailure { error = describe(activity, it) }
-        }
-    }
-
-    fun restore() {
-        val backup = picked ?: return
-        if (busy || password.isEmpty()) return
-        busy = true
-        error = null
-        scope.launch(Dispatchers.Main.immediate) {
-            runCatching {
-                app.vault.restoreVault(backup.data, password, name.trim().ifEmpty { "Phone" })
-                keepFingerprint(activity, settings)
-                app.vault.enter()
-            }.onFailure { error = describe(activity, it) }
-            busy = false
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        Brand(stringResource(R.string.restore_subtitle))
-        val chosen = picked
-        if (chosen == null) {
-            PrimaryButton(
-                text = stringResource(R.string.restore_choose),
-                onClick = {
-                    app.expectingReturn = true
-                    pick.launch(arrayOf("*/*"))
-                },
-                tag = "chooseBackup",
-            )
-        } else {
-            Column(Modifier.testTag("pickedBackup")) {
-                Text(chosen.name, style = MaterialTheme.typography.titleMedium, color = Palette.text)
-                Text(stringResource(R.string.restore_made, backupDate(activity, chosen.created)), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-                QuietButton(stringResource(R.string.restore_choose_another), onClick = {
-                    app.expectingReturn = true
-                    pick.launch(arrayOf("*/*"))
-                }, tag = "chooseAnotherBackup")
-            }
-            TesseraTextField(password, { password = it }, stringResource(R.string.restore_password), secret = true, tag = "backupPassword")
-            TesseraTextField(name, { name = it }, stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { restore() }, tag = "deviceName")
-        }
-        error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("restoreError")) }
-        if (chosen != null) PrimaryButton(text = stringResource(R.string.restore_button), onClick = { restore() }, enabled = password.isNotEmpty(), busy = busy, tag = "restore")
-    }
-}
-
-@Composable
-private fun CreateScreen(activity: FragmentActivity) {
-    val app = TesseraApplication.of(activity)
-    val scope = rememberCoroutineScope()
-    val settings by app.settings.values.collectAsStateWithLifecycle<AppSettings?>(null)
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf(Build.MODEL ?: "Phone") }
@@ -204,11 +131,9 @@ private fun CreateScreen(activity: FragmentActivity) {
         busy = true
         error = null
         scope.launch(Dispatchers.Main.immediate) {
-            runCatching {
-                app.vault.createVault(password, name.trim().ifEmpty { "Phone" })
-                keepFingerprint(activity, settings)
-                app.vault.enter()
-            }.onFailure { error = describe(activity, it) }
+            runCatching { app.vault.createVault(password, name.trim().ifEmpty { "Phone" }) }
+                .onSuccess { onCreated() }
+                .onFailure { error = describe(activity, it) }
             busy = false
         }
     }
@@ -234,7 +159,7 @@ private fun CreateScreen(activity: FragmentActivity) {
 
 private const val MIN_PASSWORD = 8
 
-private suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSettings?) {
+internal suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSettings?) {
     val app = TesseraApplication.of(activity)
     val biometric = app.biometric
     if (settings?.biometric != true || !biometric.available || biometric.enrolled) return

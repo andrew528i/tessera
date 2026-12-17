@@ -89,6 +89,13 @@ ApplicationWindow {
     signal unlockRequested(string password)
     signal lockRequested()
     signal closeRequested()
+    signal importPreviewRequested(string path, string password, string keyFile)
+    signal importRequested(string path, string password, string keyFile, string placement, string group)
+    signal activityRequested()
+    signal undoPreviewRequested(string id)
+    signal undoImportRequested(string id)
+    signal exportPreviewRequested(string format, string password)
+    signal exportRequested(string format, string password, string path)
 
     function translucent(color, opacity) {
         return Qt.rgba(color.r, color.g, color.b, opacity)
@@ -105,6 +112,10 @@ ApplicationWindow {
             entryDetails.forceActiveFocus()
         } else if (view === "groups") {
             groupManager.forceActiveFocus()
+        } else if (view === "importExport") {
+            importExportView.forceActiveFocus()
+        } else if (view === "activity") {
+            activityView.forceActiveFocus()
         }
     }
 
@@ -195,6 +206,16 @@ ApplicationWindow {
                 { "keys": "Esc", "label": "Back", "action": "back" }
             ].concat(common)
         }
+        if (currentView === "importExport") {
+            return [
+                { "keys": "Esc", "label": "Back", "action": "back" }
+            ].concat(common)
+        }
+        if (currentView === "activity") {
+            return [
+                { "keys": "Esc", "label": "Back", "action": "back" }
+            ].concat(common)
+        }
         if (currentView === "unlock") {
             return [
                 { "keys": "Enter", "label": "Unlock", "action": "unlock" },
@@ -225,6 +246,8 @@ ApplicationWindow {
             { "keys": "Tab / Shift+Tab", "label": "Next group", "action": "next-group" },
             { "keys": "PgUp / PgDn", "label": "Page", "action": "" },
             { "keys": "Ctrl+G", "label": "Manage groups", "action": "groups" },
+            { "keys": "Ctrl+I", "label": "Import and export", "action": "import-export" },
+            { "keys": "Ctrl+Shift+A", "label": "Activity", "action": "activity" },
             { "keys": "Ctrl+P", "label": "Generated passwords", "action": "strong-password" },
             { "keys": "Esc", "label": "Close", "action": "close" }
         ]).concat(common)
@@ -257,6 +280,8 @@ ApplicationWindow {
         case "new": startAdd(); break
         case "details": detailsAction(); break
         case "groups": showGroupManager(); break
+        case "import-export": showImportExport(); break
+        case "activity": showActivity(); break
         case "strong-password": showGenerated(); break
         case "type-generated": generatedView.use("type"); break
         case "copy-generated": generatedView.use("copy"); break
@@ -288,7 +313,7 @@ ApplicationWindow {
     }
 
     function detailsAction() {
-        if (view === "details" || view === "groups" || view === "generated") {
+        if (view === "details" || view === "groups" || view === "generated" || view === "importExport" || view === "activity") {
             groupManager.cancelEditing()
             clearDetailsSecrets()
             view = "list"
@@ -418,7 +443,11 @@ ApplicationWindow {
             generatedView.deleteId = ""
         } else if (view === "groups" && groupManager.busyEditing()) {
             groupManager.cancelEditing()
-        } else if (view === "details" || view === "groups" || view === "generated") {
+        } else if (view === "importExport") {
+            importExportView.back()
+        } else if (view === "activity" && activityView.confirming) {
+            activityView.cancelUndo()
+        } else if (view === "details" || view === "groups" || view === "generated" || view === "activity") {
             detailsAction()
         } else if (search.text.length > 0) {
             search.text = ""
@@ -632,6 +661,8 @@ ApplicationWindow {
         generatedView.fresh = ""
         generatedView.setKept([])
         entryForm.reset()
+        importExportView.reset()
+        activityView.reset()
         editorDraftAvailable = false
         savingEntry = false
         resubmitAfterUnlock = false
@@ -832,6 +863,55 @@ ApplicationWindow {
         hideHelp()
         view = "groups"
         Qt.callLater(focusCurrentField)
+    }
+
+    function showImportExport() {
+        if (loading || unlockVisible || view !== "list") {
+            return
+        }
+        hideHelp()
+        status = ""
+        statusError = false
+        importExportView.reset()
+        view = "importExport"
+        Qt.callLater(focusCurrentField)
+    }
+
+    function showActivity() {
+        if (loading || unlockVisible || view !== "list") {
+            return
+        }
+        hideHelp()
+        status = ""
+        statusError = false
+        activityView.reset()
+        view = "activity"
+        Qt.callLater(focusCurrentField)
+        activityRequested()
+    }
+
+    function setImportPreview(preview) {
+        importExportView.setPreview(preview)
+    }
+
+    function importFinished(report) {
+        importExportView.setReport(report)
+    }
+
+    function setActivity(items) {
+        activityView.setItems(items)
+    }
+
+    function setUndoPreview(preview) {
+        activityView.setUndoPreview(preview)
+    }
+
+    function setExportLosses(losses) {
+        importExportView.setExportLosses(losses)
+    }
+
+    function exportFinished(message) {
+        importExportView.finishExport(message)
     }
 
     function mutationFinished(message) {
@@ -1046,6 +1126,8 @@ ApplicationWindow {
     function entrySaved(path) {
         savingEntry = false
         entryForm.reset()
+        importExportView.reset()
+        activityView.reset()
         editorDraftAvailable = false
         if (savingGeneratedId) {
             generatedForgetRequested(savingGeneratedId)
@@ -1186,6 +1268,31 @@ ApplicationWindow {
                 onUseRequested: function(id, password, place, action) { window.generatedUseRequested(id, password, place, action) }
                 onSaveRequested: function(id, password, place) { window.saveGenerated(id, password, place) }
                 onForgetRequested: function(id) { window.generatedForgetRequested(id) }
+            }
+
+            ImportExport {
+                id: importExportView
+                objectName: "importExport"
+                visible: window.view === "importExport" && !window.unlockVisible
+                busy: window.loading
+                Layout.fillWidth: true
+                onCloseRequested: window.detailsAction()
+                onNotify: message => window.notify(message)
+                onPreviewRequested: (path, password, keyFile) => window.importPreviewRequested(path, password, keyFile)
+                onImportRequested: (path, password, keyFile, placement, group) => window.importRequested(path, password, keyFile, placement, group)
+                onExportPreviewRequested: (format, password) => window.exportPreviewRequested(format, password)
+                onExportRequested: (format, password, path) => window.exportRequested(format, password, path)
+            }
+
+            Activity {
+                id: activityView
+                objectName: "activity"
+                visible: window.view === "activity" && !window.unlockVisible
+                busy: window.loading
+                Layout.fillWidth: true
+                onCloseRequested: window.detailsAction()
+                onUndoPreviewRequested: id => window.undoPreviewRequested(id)
+                onUndoImportRequested: id => window.undoImportRequested(id)
             }
 
             EntryDetails {
@@ -1404,6 +1511,32 @@ ApplicationWindow {
                         onClicked: window.showGroupManager()
                         ToolTip.visible: hovered
                         ToolTip.text: "Groups (Ctrl+G)"
+                    }
+
+                    OverlayButton {
+                        objectName: "importExportButton"
+                        variant: "quiet"
+                        text: "⇅"
+                        fontSize: 14
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 28
+                        enabled: !window.loading
+                        onClicked: window.showImportExport()
+                        ToolTip.visible: hovered
+                        ToolTip.text: "Import and export (Ctrl+I)"
+                    }
+
+                    OverlayButton {
+                        objectName: "activityButton"
+                        variant: "quiet"
+                        text: "↺"
+                        fontSize: 14
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 28
+                        enabled: !window.loading
+                        onClicked: window.showActivity()
+                        ToolTip.visible: hovered
+                        ToolTip.text: "Activity (Ctrl+Shift+A)"
                     }
                 }
 
@@ -1953,6 +2086,8 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+L"; onActivated: window.lockRequested() }
     Shortcut { sequence: "Delete"; onActivated: window.deleteAction() }
     Shortcut { sequence: "Ctrl+P"; enabled: window.view === "list"; onActivated: window.showGenerated() }
+    Shortcut { sequence: "Ctrl+I"; enabled: window.view === "list"; onActivated: window.showImportExport() }
+    Shortcut { sequence: "Ctrl+Shift+A"; enabled: window.view === "list"; onActivated: window.showActivity() }
     Shortcut { sequence: "Ctrl+R"; enabled: window.view === "generated"; onActivated: window.requestFreshPassword() }
     Shortcut { sequence: "Ctrl+S"; enabled: window.view === "generated"; onActivated: generatedView.save() }
     Shortcut { sequence: "Return"; enabled: window.view === "generated"; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }

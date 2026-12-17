@@ -132,6 +132,8 @@ fun SettingsScreen(
     onDevices: () -> Unit,
     onPermissions: () -> Unit,
     onLog: () -> Unit,
+    onImport: () -> Unit,
+    onActivity: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val app = TesseraApplication.of(activity)
@@ -381,7 +383,7 @@ fun SettingsScreen(
                     )
                 }
             }
-            BackupSettings(onMessage)
+            ImportExportSettings(onMessage, onImport = onImport, onActivity = onActivity)
             Column {
                 SectionLabel(stringResource(R.string.settings_troubleshooting_section))
                 Panel {

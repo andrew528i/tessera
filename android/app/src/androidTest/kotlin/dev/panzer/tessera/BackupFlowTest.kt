@@ -1,13 +1,19 @@
 package dev.panzer.tessera
 
+import android.content.ContentValues
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -24,6 +30,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -71,13 +78,24 @@ class BackupFlowTest {
             compose.onNodeWithTag("settings").performClick()
             waitFor("trashList")
         }
-        compose.onNodeWithTag(tag).performScrollTo().performClick()
+        compose.onNodeWithTag(tag).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
     }
 
-    private fun pickFile() {
-        val listed = device.wait(Until.findObject(By.text(file).pkg(FILES)), 20_000) ?: error("$file is not offered by the file picker")
+    private fun pickFile(name: String = file) {
+        val listed = device.wait(Until.findObject(By.text(name).pkg(FILES)), 20_000) ?: error("$name is not offered by the file picker")
         listed.click()
         closed()
+    }
+
+    private fun writeDownload(name: String, content: String) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, "application/xml")
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+        }
+        val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("cannot create $name")
+        context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) } ?: error("cannot write $name")
     }
 
     private fun closed() {
@@ -89,6 +107,7 @@ class BackupFlowTest {
     fun forgetBackups() {
         device.executeShellCommand("content delete --uri content://media/external/downloads --where glob('tessera-*.tessera',_display_name)")
         device.executeShellCommand("find /sdcard/Download -name tessera-*.tessera -delete")
+        device.executeShellCommand("find /sdcard/Download -name keepass-import.xml -delete")
     }
 
     @Test
@@ -120,8 +139,8 @@ class BackupFlowTest {
         assertEquals("the backup is named after today", file, name.text)
         device.findObject(By.res("android", "button1").pkg(FILES)).click()
         closed()
-        waitForText("Backup saved")
-        compose.waitUntil(15_000) { compose.onAllNodes(hasText("Backup saved", substring = true)).fetchSemanticsNodes().isEmpty() }
+        waitForText("Exported")
+        compose.waitUntil(15_000) { compose.onAllNodes(hasText("Exported", substring = true)).fetchSemanticsNodes().isEmpty() }
         val listed = device.executeShellCommand("ls /sdcard/Download")
         assertTrue("the backup is written, Downloads holds: $listed", listed.lines().any { it.trim() == file })
 
@@ -137,18 +156,32 @@ class BackupFlowTest {
         assertEquals(Stage.Unpaired, app.vault.stage.value)
         assertTrue("nothing of the old vault is left", app.vault.entries.value.isEmpty() && app.generated.items.value.isEmpty())
 
-        compose.onNodeWithTag("restoreVault").performClick()
-        waitFor("chooseBackup")
-        compose.onNodeWithTag("chooseBackup").performClick()
-        pickFile()
-        waitFor("pickedBackup")
-        type("backupPassword", "not the password")
-        compose.onNodeWithTag("restore").performClick()
-        waitFor("restoreError")
-        assertEquals(Stage.Unpaired, app.vault.stage.value)
-        type("backupPassword", password)
+        compose.onNodeWithTag("createVault").performClick()
+        waitFor("newPassword")
+        type("newPassword", password)
+        type("repeatPassword", password)
         type("deviceName", "Restored phone")
-        compose.onNodeWithTag("restore").performClick()
+        compose.onNodeWithTag("create").performClick()
+        waitFor("bring")
+        compose.onNodeWithTag("bringTessera").performClick()
+        waitFor("importChooseFile")
+        compose.onNodeWithTag("importChooseFile").performClick()
+        pickFile()
+        waitFor("importPassword")
+        type("importPassword", "not the password")
+        compose.onNodeWithTag("importContinue").performClick()
+        waitFor("importError")
+        assertEquals(Stage.Unpaired, app.vault.stage.value)
+        type("importPassword", password)
+        compose.onNodeWithTag("importContinue").performClick()
+        waitFor("importNext")
+        waitFor("sectionToggle:new")
+        assertFalse("a fresh vault shows no conflicts", compose.exists("sectionToggle:conflicts"))
+        compose.onNodeWithTag("importNext").performClick()
+        waitFor("importConfirm")
+        compose.onNodeWithTag("importConfirm").performClick()
+        waitFor("importDone")
+        compose.onNodeWithTag("importDone").performClick()
         waitFor("setup")
         compose.onNodeWithTag("setupDone").performScrollTo().performClick()
         waitFor("entry:Backup login")
@@ -162,11 +195,231 @@ class BackupFlowTest {
         assertEquals("the restored vault starts with this phone alone", listOf("Restored phone"), devices.map { it.name })
 
         openSettingsRow("importBackup")
+        waitFor("sourceTessera")
+        compose.onNodeWithTag("sourceTessera").performScrollTo().performClick()
+        waitFor("importChooseFile")
+        compose.onNodeWithTag("importChooseFile").performScrollTo().performClick()
         pickFile()
         waitFor("importPassword")
         type("importPassword", password)
-        compose.onNodeWithTag("importConfirm").performClick()
-        waitForText("already here")
+        compose.onNodeWithTag("importContinue").performClick()
+        waitFor("importNext")
+        compose.onNodeWithTag("importNext").assertIsNotEnabled()
+        repeat(4) { compose.onNodeWithTag("importBack").performClick() }
+        waitFor("trashList")
         assertEquals("importing the same backup again adds nothing", restored.map { it.title }.sorted(), app.vault.entries.value.map { it.title }.sorted())
+
+        val xmlName = "keepass-import.xml"
+        writeDownload(xmlName, """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<KeePassFile>
+  <Meta><DatabaseName>Import test</DatabaseName></Meta>
+  <Root><Group><UUID>F69os494TDK6douojK65vQ==</UUID><Name>Passwords</Name><Entry>
+    <UUID>AAECAwQFBgcICQoLDA0ODw==</UUID>
+    <String><Key>Title</Key><Value>Imported login</Value></String>
+    <String><Key>UserName</Key><Value>me@example.com</Value></String>
+    <String><Key>Password</Key><Protected>True</Protected><Value>correct-horse-9</Value></String>
+  </Entry></Group></Root>
+</KeePassFile>""".trimIndent())
+        openSettingsRow("importBackup")
+        waitFor("sourceKeepassxc")
+        compose.onNodeWithTag("sourceKeepassxc").performScrollTo().performClick()
+        waitFor("importChooseFile")
+        compose.onNodeWithTag("importChooseFile").performScrollTo().performClick()
+        pickFile(xmlName)
+        waitFor("importNext")
+        waitFor("importRow:uuid:AAECAwQFBgcICQoLDA0ODw==")
+        waitForText("Import 1 entry")
+        compose.onNodeWithTag("importNext").performClick()
+        waitFor("importConfirm")
+        compose.onNodeWithTag("importConfirm").performClick()
+        waitFor("importDeleteYes")
+        compose.onNodeWithTag("importDeleteYes").performClick()
+        waitFor("importDone")
+        waitForText("1 entry added")
+        compose.onNodeWithTag("importDone").performScrollTo().performClick()
+        waitFor("entry:Imported login")
+        val importedActivity = runBlocking { app.vault.activity().first() }
+        openSettingsRow("activityRow")
+        waitFor("activity")
+        waitFor("undo:${importedActivity.id}")
+        compose.onNodeWithTag("undo:${importedActivity.id}").performScrollTo().performClick()
+        waitForText("will move to the trash")
+        compose.onNodeWithTag("undoConfirm").performClick()
+        waitFor("undone:${importedActivity.id}")
+        assertFalse("the undone entry goes to the trash", app.vault.entries.value.any { it.title == "Imported login" })
+    }
+
+    private fun startReviewVault(password: String, setup: suspend () -> Unit = {}) {
+        runBlocking {
+            if (app.vault.stage.value != Stage.Unpaired) app.reset(password)
+            app.vault.createVault(password, "Review phone")
+            app.settings.setSetupSeen(SETUP_VERSION)
+            setup()
+            app.vault.enter()
+        }
+        waitFor("settings")
+    }
+
+    private fun importXml(name: String = "keepass-import.xml") {
+        openSettingsRow("importBackup")
+        waitFor("sourceKeepassxc")
+        compose.onNodeWithTag("sourceKeepassxc").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("importChooseFile")
+        compose.onNodeWithTag("importChooseFile").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        pickFile(name)
+        waitFor("importNext")
+    }
+
+    private fun finishXmlImport(deleteSource: Boolean = true) {
+        compose.onNodeWithTag("importNext").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("importConfirm")
+        compose.onNodeWithTag("importConfirm").performSemanticsAction(SemanticsActions.OnClick)
+        if (deleteSource) {
+            waitFor("importDeleteYes")
+            compose.onNodeWithTag("importDeleteYes").performClick()
+        }
+        waitFor("importDone")
+        compose.onNodeWithTag("importDone").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    private fun xml(entries: String, recycle: String = "") = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<KeePassFile>
+  <Meta><DatabaseName>Import test</DatabaseName></Meta>
+  <Root>
+    <Group><UUID>F69os494TDK6douojK65vQ==</UUID><Name>Passwords</Name>$entries</Group>
+    $recycle
+  </Root>
+</KeePassFile>""".trimIndent()
+
+    private fun entry(uuid: String, title: String, username: String, password: String) = """
+        <Entry>
+          <UUID>$uuid</UUID>
+          <String><Key>Title</Key><Value>$title</Value></String>
+          <String><Key>UserName</Key><Value>$username</Value></String>
+          <String><Key>Password</Key><Protected>True</Protected><Value>$password</Value></String>
+        </Entry>"""
+
+    @Test
+    fun untickingAnEntryLeavesItOut() {
+        val password = arguments.getString("password")
+        assumeTrue("needs a freshly installed app, run make check", arguments.getString("fresh") != null && password != null)
+        startReviewVault(password!!)
+        writeDownload(
+            "keepass-import.xml",
+            xml(entry("AAECAwQFBgcICQoLDA0ODw==", "Keep login", "keep@example.com", "keep-secret") + entry("AQEBAQEBAQEBAQEBAQEBAQ==", "Drop login", "drop@example.com", "drop-secret")),
+        )
+        importXml()
+        waitFor("importRow:uuid:AAECAwQFBgcICQoLDA0ODw==")
+        waitForText("2 entries")
+        compose.onNodeWithTag("importRow:uuid:AQEBAQEBAQEBAQEBAQEBAQ==").performSemanticsAction(SemanticsActions.OnClick)
+        waitForText("Import 1 entry")
+        finishXmlImport()
+        waitFor("entry:Keep login")
+        assertFalse("the unticked entry is not imported", app.vault.entries.value.any { it.title == "Drop login" })
+        assertEquals(setOf("Keep login"), app.vault.entries.value.map { it.title }.toSet())
+    }
+
+    @Test
+    fun aRecycleBinEntryIsUncheckedAndCanBeTicked() {
+        val password = arguments.getString("password")
+        assumeTrue("needs a freshly installed app, run make check", arguments.getString("fresh") != null && password != null)
+        startReviewVault(password!!)
+        val recycle = """
+            <Group><UUID>AgICAgICAgICAgICAgICAg==</UUID><Name>Recycle Bin</Name>${entry("AQEBAQEBAQEBAQEBAQEBAQ==", "Recycled login", "old@example.com", "old-secret")}</Group>
+        """.trimIndent()
+        writeDownload("keepass-import.xml", xml(entry("AAECAwQFBgcICQoLDA0ODw==", "Fresh login", "new@example.com", "new-secret"), recycle))
+        importXml()
+        waitFor("importRow:uuid:AAECAwQFBgcICQoLDA0ODw==")
+        waitFor("sectionToggle:recycle")
+        assertFalse("the recycle section starts collapsed", compose.exists("importRow:uuid:AQEBAQEBAQEBAQEBAQEBAQ=="))
+        compose.onNodeWithTag("sectionToggle:recycle").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("importRow:uuid:AQEBAQEBAQEBAQEBAQEBAQ==")
+        waitForText("Import 1 entry")
+        compose.onNodeWithTag("importRow:uuid:AQEBAQEBAQEBAQEBAQEBAQ==").performSemanticsAction(SemanticsActions.OnClick)
+        waitForText("Import 2 entries")
+        finishXmlImport()
+        waitFor("entry:Fresh login")
+        waitFor("entry:Recycled login")
+        assertEquals(setOf("Fresh login", "Recycled login"), app.vault.entries.value.map { it.title }.toSet())
+    }
+
+    @Test
+    fun aConflictReplacedCanBeUndoneInActivity() {
+        val password = arguments.getString("password")
+        assumeTrue("needs a freshly installed app, run make check", arguments.getString("fresh") != null && password != null)
+        startReviewVault(password!!) {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(FieldValue("title", "Mail", false), FieldValue("username", "me@example.com", false), FieldValue("password", "old-secret", true)),
+                null,
+            )
+        }
+        waitFor("entry:Mail")
+        val uuid = "AAECAwQFBgcICQoLDA0ODw=="
+        writeDownload("keepass-import.xml", xml(entry(uuid, "Mail", "me@example.com", "new-secret")))
+        importXml()
+        waitFor("conflictChoice:uuid:$uuid:replace")
+        compose.onNodeWithTag("conflictChoice:uuid:$uuid:replace").performSemanticsAction(SemanticsActions.OnClick)
+        waitForText("Import 1 entry")
+        finishXmlImport()
+        waitFor("entry:Mail")
+        val mail = app.vault.entries.value.single { it.title == "Mail" }
+        assertEquals("new-secret", runBlocking { app.vault.item(mail.id) }.fields.first { it.name == "password" }.value)
+        val activity = runBlocking { app.vault.activity().first() }
+        openSettingsRow("activityRow")
+        waitFor("activity")
+        waitFor("undo:${activity.id}")
+        compose.onNodeWithTag("undo:${activity.id}").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitForText("go back to their previous version")
+        compose.onNodeWithTag("undoConfirm").performClick()
+        waitFor("undone:${activity.id}")
+        assertEquals("old-secret", runBlocking { app.vault.item(mail.id) }.fields.first { it.name == "password" }.value)
+    }
+
+    @Test
+    fun applyToAllSkipLeavesEveryConflictOut() {
+        val password = arguments.getString("password")
+        assumeTrue("needs a freshly installed app, run make check", arguments.getString("fresh") != null && password != null)
+        startReviewVault(password!!) {
+            app.vault.create(Kind.LOGIN, listOf(FieldValue("title", "Gmail", false), FieldValue("username", "me@example.com", false), FieldValue("password", "local-gmail", true)), null)
+            app.vault.create(Kind.LOGIN, listOf(FieldValue("title", "Mail", false), FieldValue("username", "me@example.com", false), FieldValue("password", "local-mail", true)), null)
+        }
+        waitFor("entry:Gmail")
+        writeDownload(
+            "keepass-import.xml",
+            xml(
+                entry("AAECAwQFBgcICQoLDA0ODw==", "Gmail", "me@example.com", "backup-gmail") +
+                    entry("AQEBAQEBAQEBAQEBAQEBAQ==", "Mail", "me@example.com", "backup-mail") +
+                    entry("AgICAgICAgICAgICAgICAg==", "Fresh login", "fresh@example.com", "fresh-secret"),
+            ),
+        )
+        importXml()
+        waitFor("applyAll:skip")
+        compose.onNodeWithTag("applyAll:skip").performSemanticsAction(SemanticsActions.OnClick)
+        waitForText("Import 1 entry")
+        finishXmlImport()
+        waitFor("entry:Fresh login")
+        assertEquals("local-gmail", runBlocking { app.vault.item(app.vault.entries.value.single { it.title == "Gmail" }.id) }.fields.first { it.name == "password" }.value)
+        assertEquals("local-mail", runBlocking { app.vault.item(app.vault.entries.value.single { it.title == "Mail" }.id) }.fields.first { it.name == "password" }.value)
+        assertTrue(app.vault.entries.value.any { it.title == "Fresh login" })
+        assertEquals(3, app.vault.entries.value.size)
+    }
+
+    @Test
+    fun searchNarrowsTheReviewList() {
+        val password = arguments.getString("password")
+        assumeTrue("needs a freshly installed app, run make check", arguments.getString("fresh") != null && password != null)
+        startReviewVault(password!!)
+        writeDownload(
+            "keepass-import.xml",
+            xml(entry("AAECAwQFBgcICQoLDA0ODw==", "Alpha login", "alpha@example.com", "a-secret") + entry("AQEBAQEBAQEBAQEBAQEBAQ==", "Beta login", "beta@example.com", "b-secret")),
+        )
+        importXml()
+        waitFor("importRow:uuid:AAECAwQFBgcICQoLDA0ODw==")
+        waitFor("importRow:uuid:AQEBAQEBAQEBAQEBAQEBAQ==")
+        compose.onNodeWithTag("search").performTextInput("Alpha")
+        compose.waitUntil(10_000) { !compose.exists("importRow:uuid:AQEBAQEBAQEBAQEBAQEBAQ==") }
+        assertTrue(compose.exists("importRow:uuid:AAECAwQFBgcICQoLDA0ODw=="))
+        waitForText("Import 2 entries")
     }
 }

@@ -65,6 +65,21 @@ object CoreMessages {
         "Unlock with the master password to manage devices" to R.string.core_unlock_to_manage_devices,
         "unsupported TOTP algorithm" to R.string.core_totp_algorithm,
         "unsupported TOTP algorithm {}" to R.string.core_totp_algorithm_named,
+        "this file holds an entry that cannot be imported" to R.string.core_import_unimportable_entry,
+        "only an import can be undone" to R.string.core_undo_only_import,
+        "too many entries with the same name" to R.string.core_import_too_many_same_name,
+        "the file is larger than {} bytes" to R.string.core_import_file_too_large,
+        "this file needs the {}" to R.string.core_import_needs_the,
+        "the file holds more than {} entries" to R.string.core_import_too_many_entries,
+        "this is not a readable {}" to R.string.core_import_not_readable,
+        "this file needs {}" to R.string.core_import_needs,
+        "this is not a readable KeePassXC XML" to R.string.core_import_xml_broken,
+        "this is not a readable KeePassXC CSV" to R.string.core_import_csv_broken,
+        "this is not a KeePassXC CSV export" to R.string.core_import_not_csv,
+        "this is not a readable KeePassXC HTML" to R.string.core_import_html_broken,
+        "this is not a readable passkey file" to R.string.core_import_passkey_broken,
+        "The file changed since it was read; read it again" to R.string.core_import_changed,
+        "entry {} is not a conflict" to R.string.core_import_not_conflict,
     )
 
     val internal: Set<String> = setOf(

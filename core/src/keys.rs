@@ -378,6 +378,11 @@ impl Keys {
         self.at(self.epoch)?.item.seal(&aad(ITEM_PURPOSE, self.epoch, &item.id), &plain)
     }
 
+    #[cfg(test)]
+    pub(crate) fn seal_plain(&self, id: &Id, plain: &[u8]) -> Result<Vec<u8>> {
+        self.at(self.epoch)?.item.seal(&aad(ITEM_PURPOSE, self.epoch, id), plain)
+    }
+
     pub fn open_item(&self, id: Id, epoch: u32, blob: &[u8]) -> Result<Item> {
         let plain = self.at(epoch)?.item.open(&aad(ITEM_PURPOSE, epoch, &id), blob)?;
         let item: Item = serde_json::from_slice(&plain).map_err(|_| Error::Corrupt)?;

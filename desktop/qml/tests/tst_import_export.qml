@@ -1,0 +1,116 @@
+import QtQuick
+import QtTest
+
+OverlayTestCase {
+    name: "OverlayImportExport"
+
+    function test_import_flows_from_source_to_preview_placement_and_summary() {
+        click(child("importExportButton"))
+        compare(root.view, "importExport")
+        const view = child("importExport")
+        compare(view.stage, "home")
+        click(child("importButton"))
+        compare(view.stage, "source")
+        click(child("importSourceKeepass"))
+        compare(view.source, "keepass")
+        compare(view.stage, "pick")
+        view.pickFile("/tmp/export.xml")
+        compare(view.fileName, "export.xml")
+        compare(view.stage, "credentials")
+        compare(view.groupName, "KeePassXC")
+        view.password = "secret"
+        click(child("importPreviewButton"))
+        compare(importPreviewRequests, [["/tmp/export.xml", "secret", ""]])
+        root.setImportPreview({
+            "format": "keepass-xml",
+            "source": "keepassxc",
+            "needsPassword": false,
+            "logins": 2,
+            "notes": 1,
+            "cards": 0,
+            "ssh": 0,
+            "passkeys": 1,
+            "total": 3,
+            "skipped": [{ "title": "Old", "reason": "recycle-bin" }],
+            "warnings": [{ "kind": "lost-tags", "title": "Mail" }]
+        })
+        compare(view.stage, "preview")
+        verify(child("importPreviewCounts").text.includes("3 entries"))
+        verify(child("importPreviewCounts").text.includes("1 passkeys"))
+        click(child("importNextButton"))
+        compare(view.stage, "placement")
+        click(child("importConfirmButton"))
+        compare(importRequests, [["/tmp/export.xml", "secret", "", "group", "KeePassXC"]])
+        root.importFinished({ "activity": "a1", "added": 3, "duplicates": 1, "renamed": 0, "skipped": [] })
+        compare(view.stage, "summary")
+        verify(child("importSummaryText").text.includes("3 entries added"))
+        compare(view.password, "")
+        click(child("importDoneButton"))
+        compare(view.stage, "home")
+        compare(root.view, "importExport")
+        keyClick(Qt.Key_Escape)
+        compare(root.view, "list")
+    }
+
+    function test_tessera_backup_stands_in_the_same_flow_and_key_file_is_optional() {
+        root.showImportExport()
+        const view = child("importExport")
+        click(child("importButton"))
+        click(child("importSourceTessera"))
+        compare(view.source, "tessera")
+        compare(view.placement, "folders")
+        view.pickFile("/tmp/backup.tessera")
+        view.password = "master"
+        click(child("importPreviewButton"))
+        compare(importPreviewRequests, [["/tmp/backup.tessera", "master", ""]])
+        root.setImportPreview({ "format": "tessera-backup", "source": "tessera", "needsPassword": true, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] })
+        click(child("importNextButton"))
+        click(child("importPlaceNone"))
+        click(child("importConfirmButton"))
+        compare(importRequests, [["/tmp/backup.tessera", "master", "", "none", "KeePassXC"]])
+        root.importFinished({ "activity": "a2", "added": 1, "duplicates": 0, "renamed": 0, "skipped": [] })
+        click(child("importDoneButton"))
+        compare(view.stage, "home")
+
+        root.showImportExport()
+        click(child("importButton"))
+        click(child("importSourceKeepass"))
+        view.pickFile("/tmp/base.kdbx")
+        view.pickKeyFile("/tmp/base.key")
+        view.password = ""
+        click(child("importPreviewButton"))
+        compare(importPreviewRequests[1], ["/tmp/base.kdbx", "", "/tmp/base.key"])
+    }
+
+    function test_export_shows_losses_before_writing_and_can_be_cancelled() {
+        click(child("importExportButton"))
+        const view = child("importExport")
+        click(child("exportXmlButton"))
+        compare(view.stage, "exportCredentials")
+        compare(view.exportFormat, "xml")
+        view.password = "master"
+        click(child("exportPreviewButton"))
+        compare(exportPreviewRequests, [["xml", "master"]])
+        root.setExportLosses([{ "kind": "attachments", "count": 2 }, { "kind": "history", "count": 1 }])
+        compare(view.stage, "exportLosses")
+        verify(descendants(root.contentItem).some(item => (item.text || "").includes("2 attachments will not be exported")))
+        click(child("exportCancelButton"))
+        compare(view.stage, "home")
+        compare(exportRequests, [])
+
+        root.showImportExport()
+        click(child("exportTesseraButton"))
+        compare(view.exportFormat, "tessera")
+        view.password = "master"
+        click(child("exportPreviewButton"))
+        compare(exportPreviewRequests[1], ["tessera", "master"])
+        root.setExportLosses([])
+        verify(descendants(root.contentItem).some(item => (item.text || "").includes("Everything fits this format")))
+        view.chooseExportFile("/tmp/backup.tessera")
+        compare(exportRequests, [["tessera", "master", "/tmp/backup.tessera"]])
+        root.exportFinished("Exported to /tmp/backup.tessera")
+        compare(view.stage, "home")
+        compare(view.password, "")
+        compare(root.status, "Exported to /tmp/backup.tessera")
+    }
+}

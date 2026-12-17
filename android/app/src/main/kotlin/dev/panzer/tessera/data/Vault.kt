@@ -27,8 +27,18 @@ import uniffi.tessera.AttachmentInfo
 import uniffi.tessera.Code
 import uniffi.tessera.Entry
 import uniffi.tessera.FieldValue
+import uniffi.tessera.ActivityInfo
+import uniffi.tessera.ExportFormat
+import uniffi.tessera.ExportedFile
+import uniffi.tessera.FileImportResult
 import uniffi.tessera.GroupInfo
+import uniffi.tessera.ImportFormat
+import uniffi.tessera.ConflictChoice
+import uniffi.tessera.ImportChoices
+import uniffi.tessera.ImportPreview
 import uniffi.tessera.ImportResult
+import uniffi.tessera.Placement
+import uniffi.tessera.UndoPreview
 import uniffi.tessera.ItemDetails
 import uniffi.tessera.InviteInfo
 import uniffi.tessera.Kind
@@ -145,6 +155,33 @@ class Vault(private val context: Context, private val settings: Settings, privat
     suspend fun exportPasskey(id: String, password: String): String = call { it.exportPasskey(id, password) }
 
     suspend fun importBackup(backup: ByteArray, password: String): ImportResult = changed { it.importBackup(backup, password) }
+
+    suspend fun detectFormat(fileName: String, data: ByteArray): ImportFormat? = call { it.detectFormat(fileName, data) }
+
+    fun importSource(format: ImportFormat): String = core.importSource(format)
+
+    fun needsPassword(format: ImportFormat): Boolean = core.needsPassword(format)
+
+    suspend fun previewImport(format: ImportFormat, data: ByteArray, password: String?, keyFile: ByteArray?): ImportPreview =
+        call { it.previewImport(format, data, password, keyFile) }
+
+    suspend fun importFile(
+        format: ImportFormat,
+        data: ByteArray,
+        password: String?,
+        keyFile: ByteArray?,
+        placement: Placement,
+        group: String?,
+        choices: ImportChoices = ImportChoices(null, emptyMap(), ConflictChoice.KEEP_BOTH),
+    ): FileImportResult = changed { it.importFile(format, data, password, keyFile, placement, group, choices) }
+
+    suspend fun undoPreview(activity: String): UndoPreview = call { it.undoPreviewImport(activity) }
+
+    suspend fun undoImport(activity: String): UInt = changed { it.undoImport(activity) }
+
+    suspend fun activity(): List<ActivityInfo> = call { it.activity() }
+
+    suspend fun exportFile(format: ExportFormat, password: String): ExportedFile = changed { it.exportFile(format, password) }
 
     suspend fun reset(password: String) {
         call { it.leave(password) }

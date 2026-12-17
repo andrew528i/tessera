@@ -15,9 +15,11 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use qrcode::QrCode;
 use qrcode::render::unicode::Dense1x2;
 use tessera_api::{
-    ApiError, Client, Code, Created, DeviceView, Entry, ErrorCode, Exported, FieldInput, File, Generated, GroupView, HealthView,
-    ImportReport, InviteView, ItemView, Request, Revealed, Secret, SmsCode, Status, Style, SyncReport, VersionView,
+    ActivityView, ApiError, Client, Code, ConflictChoice, Created, DeviceView, Entry, ErrorCode, ExportFormat, ExportedFile, FieldInput, File,
+    FileImportReport, Generated, GroupView, HealthView, ImportChoices, ImportPreviewView, InviteView, ItemView, LossView, Placement, Request,
+    Revealed, Secret, SmsCode, Status, Style, SyncReport, Undone, VersionView,
 };
+use tessera_core::import as core_import;
 use tessera_core::item::{field, is_secret_field};
 use tessera_core::protocol::{MAX_ATTACHMENT, MAX_DEVICE_NAME};
 use tessera_core::totp::Totp;
@@ -132,10 +134,38 @@ enum Command {
     Sync,
     #[command(about = "Bring back changes made on this device while the password was also changed elsewhere")]
     Recover,
-    #[command(about = "Save an encrypted backup of the whole vault; it opens with the current master password")]
+    #[command(about = "Export the vault to a .xml for KeePassXC or a .tessera backup")]
     Export { file: PathBuf },
-    #[command(about = "Add the entries of a backup to this vault; entries already here are kept and merged")]
-    Import { file: PathBuf },
+    #[command(about = "Import a Tessera backup or a KeePassXC export (.kdbx, .xml, .csv, .html, .passkey)")]
+    Import {
+        file: PathBuf,
+        #[arg(long, conflicts_with_all = ["group", "no_group"], help = "Keep the source's folders as groups (the default)")]
+        keep_folders: bool,
+        #[arg(long, conflicts_with = "no_group", help = "Put everything into one group")]
+        group: Option<String>,
+        #[arg(long, help = "Put everything into no group")]
+        no_group: bool,
+        #[arg(long, help = "Key file for a KeePassXC database")]
+        key_file: Option<PathBuf>,
+        #[arg(long, help = "Skip the confirmation")]
+        yes: bool,
+        #[arg(long, help = "Print every entry with its status before importing")]
+        review: bool,
+        #[arg(long, value_name = "KEY_OR_NUMBER", num_args = 1.., help = "Leave these rows out")]
+        skip: Vec<String>,
+        #[arg(long, value_name = "KEY_OR_NUMBER", num_args = 1.., help = "Bring in rows that are unchecked by default")]
+        include: Vec<String>,
+        #[arg(long, value_enum, default_value = "keep-both", help = "What to do with conflicts: keep-both, replace or skip")]
+        conflicts: ConflictArg,
+        #[arg(long, value_name = "KEY_OR_NUMBER", num_args = 1.., help = "Replace these conflicting entries")]
+        replace: Vec<String>,
+        #[arg(long, value_name = "KEY_OR_NUMBER", num_args = 1.., help = "Keep these conflicts as copies")]
+        keep_both: Vec<String>,
+    },
+    #[command(about = "Show imports and exports")]
+    Activity,
+    #[command(about = "Move the entries of an import to the trash")]
+    UndoImport { id: String },
     #[command(about = "Browse the vault in the terminal and copy values to the clipboard")]
     Tui,
     #[command(about = "Manage the devices that share this vault")]
@@ -185,6 +215,23 @@ enum KindArg {
     Card,
     #[value(hide = !features::SSH_KEYS)]
     Ssh,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum ConflictArg {
+    KeepBoth,
+    Replace,
+    Skip,
+}
+
+impl ConflictArg {
+    fn core(self) -> ConflictChoice {
+        match self {
+            Self::KeepBoth => ConflictChoice::KeepBoth,
+            Self::Replace => ConflictChoice::Replace,
+            Self::Skip => ConflictChoice::Skip,
+        }
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -356,13 +403,31 @@ fn run(cli: Cli) -> Outcome {
             if tui::unlock(&mut client)? { tui::run(&mut client) } else { Ok(()) }
         }
         Command::Export { file } => {
+            let format = match file.extension().and_then(|extension| extension.to_str()).map(str::to_ascii_lowercase).as_deref() {
+                Some("tessera") => ExportFormat::TesseraBackup,
+                Some("xml") => ExportFormat::KeepassXml,
+                _ => return Err(format!("pick a .xml or a .tessera file: {}", file.display())),
+            };
+            let target = if file.is_absolute() {
+                file.clone()
+            } else {
+                std::env::current_dir().map_err(|error| error.to_string())?.join(&file)
+            };
             let mut client = ready(socket, &Command::Export { file: file.clone() })?;
             let password = prompt("Master password: ")?;
             call::<()>(&mut client, &Request::Unlock { password: password.clone() })?;
-            let exported: Exported = call(&mut client, &Request::Export { password })?;
-            let bytes = Zeroizing::new(STANDARD.decode(exported.data.as_bytes()).map_err(|error| error.to_string())?);
-            tessera_core::files::write_private(&file, &bytes).map_err(|error| error.to_string())?;
-            println!("Saved an encrypted backup to {}; it opens with the current master password", file.display());
+            let preview: Vec<LossView> = call(&mut client, &Request::ExportPreview { password: password.clone(), format })?;
+            for loss in &preview {
+                eprintln!("Not exported: {}", describe_loss(&loss.kind, loss.count));
+            }
+            let _exported: ExportedFile = call(
+                &mut client,
+                &Request::ExportFile { password, format, path: target.to_string_lossy().into_owned(), overwrite: false },
+            )?;
+            match format {
+                ExportFormat::TesseraBackup => println!("Saved an encrypted backup to {}; it opens with the current master password", file.display()),
+                ExportFormat::KeepassXml => println!("Exported the vault to {}; KeePassXC can open it", file.display()),
+            }
             Ok(())
         }
         Command::Passwd => {
@@ -461,12 +526,59 @@ fn unlocked_command(client: &mut Client, command: Command) -> Outcome {
             Ok(())
         }
         Command::Device { command } => device(client, command.unwrap_or(DeviceCommand::List)),
-        Command::Import { file } => {
-            let bytes = std::fs::read(&file).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
-            let password = prompt("Master password the backup was made with: ")?;
-            let data = Zeroizing::new(STANDARD.encode(&bytes));
-            let report: ImportReport = call(client, &Request::Import { data, password })?;
-            println!("{}", output::imported(&report));
+        Command::Import { file, keep_folders: _, group, no_group, key_file, yes, review, skip, include, conflicts, replace, keep_both } => {
+            import(client, &ImportArgs { file, group, no_group, key_file, yes, review, skip, include, conflicts, replace, keep_both })
+        }
+        Command::Activity => {
+            let activity: Vec<ActivityView> = call(client, &Request::Activity)?;
+            if activity.is_empty() {
+                println!("No imports or exports yet");
+            }
+            for entry in &activity {
+                let undone = if entry.undone.is_some() { " (undone)" } else { "" };
+                println!(
+                    "{}  {}  {}  {}  {}{}",
+                    output::short(&entry.id),
+                    output::date(entry.time),
+                    output::fallback(&entry.device, "(unknown device)"),
+                    entry.action,
+                    entry.outcome,
+                    undone
+                );
+            }
+            Ok(())
+        }
+        Command::UndoImport { id } => {
+            let activity: Id = id.parse().map_err(|_| format!("not an activity id: {id}"))?;
+            let preview: tessera_api::UndoPreviewView = call(client, &Request::UndoPreview { activity })?;
+            if preview.undone {
+                println!("This import is already undone");
+                return Ok(());
+            }
+            if preview.entries == 0 && preview.restored == 0 {
+                println!("Nothing from this import is left to undo");
+                return Ok(());
+            }
+            let edited = if preview.edited > 0 {
+                format!(", {} of them were edited after the import", preview.edited)
+            } else {
+                String::new()
+            };
+            let restored = if preview.restored > 0 {
+                format!(", {} replaced entries go back to their previous version", preview.restored)
+            } else {
+                String::new()
+            };
+            let question = format!("{} will move to the trash{edited}{restored}. They can be restored for 30 days. Continue?", plural(preview.entries, "entry", "entries"));
+            if !confirm(&question)? {
+                println!("Cancelled");
+                return Ok(());
+            }
+            let undone: Undone = call(client, &Request::UndoImport { activity })?;
+            println!("Moved {} to the trash; they can be restored for 30 days", plural(undone.trashed, "entry", "entries"));
+            if preview.restored > 0 {
+                println!("Restored {} replaced entries to their previous version", preview.restored);
+            }
             Ok(())
         }
         Command::Status
@@ -479,6 +591,258 @@ fn unlocked_command(client: &mut Client, command: Command) -> Outcome {
             unreachable!("handled before unlocking")
         }
     }
+}
+
+fn plural(count: usize, one: &str, many: &str) -> String {
+    format!("{count} {}", if count == 1 { one } else { many })
+}
+
+fn describe_loss(kind: &str, count: usize) -> String {
+    match kind {
+        "attachments" => format!("{} (the KeePass XML export does not include files)", plural(count, "attachment", "attachments")),
+        "history" => format!("earlier versions of {} (the KeePass XML export keeps only the latest)", plural(count, "entry", "entries")),
+        other => format!("{count} {other}"),
+    }
+}
+
+struct ImportArgs {
+    file: PathBuf,
+    group: Option<String>,
+    no_group: bool,
+    key_file: Option<PathBuf>,
+    yes: bool,
+    review: bool,
+    skip: Vec<String>,
+    include: Vec<String>,
+    conflicts: ConflictArg,
+    replace: Vec<String>,
+    keep_both: Vec<String>,
+}
+
+struct Picked<'a> {
+    preview: &'a ImportPreviewView,
+    selected: Vec<String>,
+    conflicts: std::collections::BTreeMap<String, ConflictChoice>,
+    default_conflict: ConflictChoice,
+}
+
+fn resolve(preview: &ImportPreviewView, value: &str) -> Result<String, String> {
+    if let Ok(number) = value.parse::<usize>() {
+        if number == 0 || number > preview.rows.len() {
+            return Err(format!("there is no entry number {number}"));
+        }
+        return Ok(preview.rows[number - 1].key.clone());
+    }
+    if let Some(row) = preview.rows.iter().find(|row| row.key == value) {
+        return Ok(row.key.clone());
+    }
+    Err(format!("there is no entry with key {value}"))
+}
+
+fn pick<'a>(args: &ImportArgs, preview: &'a ImportPreviewView) -> Result<Picked<'a>, String> {
+    let mut selected: Vec<String> = preview.rows.iter().filter(|row| row.checked_by_default).map(|row| row.key.clone()).collect();
+    for value in &args.include {
+        let key = resolve(preview, value)?;
+        if !selected.contains(&key) {
+            selected.push(key);
+        }
+    }
+    for value in &args.skip {
+        let key = resolve(preview, value)?;
+        selected.retain(|candidate| candidate != &key);
+    }
+    let order: std::collections::BTreeMap<&str, usize> = preview.rows.iter().enumerate().map(|(index, row)| (row.key.as_str(), index)).collect();
+    selected.sort_by_key(|key| order.get(key.as_str()).copied().unwrap_or(usize::MAX));
+    let mut conflicts = std::collections::BTreeMap::new();
+    for value in &args.replace {
+        let key = resolve(preview, value)?;
+        conflicts.insert(key, ConflictChoice::Replace);
+    }
+    for value in &args.keep_both {
+        let key = resolve(preview, value)?;
+        conflicts.insert(key, ConflictChoice::KeepBoth);
+    }
+    Ok(Picked { preview, selected, conflicts, default_conflict: args.conflicts.core() })
+}
+
+fn status_name(row: &tessera_api::PreviewRowView) -> String {
+    match &row.status {
+        tessera_api::RowStatusView::New => "new".to_owned(),
+        tessera_api::RowStatusView::Copy => "already in Tessera".to_owned(),
+        tessera_api::RowStatusView::Conflict { existing_title, existing_group, changed_fields, .. } => {
+            let group = if existing_group.is_empty() { String::new() } else { format!(" in {existing_group}") };
+            format!("conflict with \"{existing_title}\"{group} ({} changed)", changed_fields.join(", "))
+        }
+        tessera_api::RowStatusView::Update { existing_title, changed_fields, .. } => {
+            format!("updates \"{existing_title}\" ({})", changed_fields.join(", "))
+        }
+    }
+}
+
+fn review(preview: &ImportPreviewView, picked: &Picked<'_>) {
+    for (index, row) in preview.rows.iter().enumerate() {
+        let mark = if picked.selected.iter().any(|key| key == &row.key) { "x" } else { " " };
+        let mut details = vec![status_name(row)];
+        if row.in_recycle_bin {
+            details.push("recycle bin".to_owned());
+        }
+        if row.expired {
+            details.push("expired".to_owned());
+        }
+        for warning in &row.warnings {
+            let kind = match warning.kind.as_str() {
+                "expired" => "expired",
+                "totp" => "TOTP kept as custom field",
+                "lost-tags" => "tags not imported",
+                "lost-history" => "history not imported",
+                "lost-attachments" => "attachments not imported",
+                "lost-icons" => "icon not imported",
+                other => other,
+            };
+            if !details.iter().any(|detail| detail == kind) {
+                details.push(kind.to_owned());
+            }
+        }
+        if let tessera_api::RowStatusView::Conflict { .. } = row.status {
+            let choice = picked.conflicts.get(&row.key).copied().unwrap_or(picked.default_conflict);
+            details.push(match choice {
+                ConflictChoice::KeepBoth => "keep both".to_owned(),
+                ConflictChoice::Replace => "replace".to_owned(),
+                ConflictChoice::Skip => "skip".to_owned(),
+            });
+        }
+        let mut line = format!("{:>4}. [{}] {} ({})", index + 1, mark, row.title, row.kind_name());
+        if !row.username.is_empty() {
+            line.push_str(&format!(" — {}", row.username));
+        }
+        if !row.host.is_empty() {
+            line.push_str(&format!(" — {}", row.host));
+        }
+        if let Some(group) = row.group.as_deref().filter(|group| !group.is_empty()) {
+            line.push_str(&format!(" — {}", group));
+        }
+        line.push_str(&format!(" — {}", details.join(", ")));
+        println!("{line}");
+    }
+}
+
+trait RowKindName {
+    fn kind_name(&self) -> String;
+}
+
+impl RowKindName for tessera_api::PreviewRowView {
+    fn kind_name(&self) -> String {
+        match self.kind {
+            tessera_core::Kind::Login => "login".to_owned(),
+            tessera_core::Kind::Note => "note".to_owned(),
+            tessera_core::Kind::Card => "card".to_owned(),
+            tessera_core::Kind::Ssh => "ssh".to_owned(),
+            other => format!("{other:?}").to_lowercase(),
+        }
+    }
+}
+
+fn import(client: &mut Client, args: &ImportArgs) -> Outcome {
+    let file = &args.file;
+    let absolute = std::fs::canonicalize(file).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
+    let bytes = std::fs::read(&absolute).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
+    let file_name = absolute.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let format = core_import::detect(&file_name, &bytes)
+        .ok_or_else(|| format!("{} is not a Tessera backup or a KeePassXC export", file.display()))?;
+    let password = match format {
+        core_import::Format::TesseraBackup => Some(prompt("Master password the backup was made with: ")?),
+        core_import::Format::Kdbx => Some(prompt("Password for the KeePassXC database (empty if you use a key file): ")?),
+        _ => None,
+    };
+    let key = match &args.key_file {
+        Some(path) => Some(
+            std::fs::canonicalize(path)
+                .map_err(|error| format!("cannot read {}: {error}", path.display()))?
+                .to_string_lossy()
+                .into_owned(),
+        ),
+        None => None,
+    };
+    let path = absolute.to_string_lossy().into_owned();
+    let preview: ImportPreviewView = call(
+        client,
+        &Request::ImportPreview { path: path.clone(), password: password.clone(), key_file: key.clone() },
+    )?;
+    println!(
+        "Found {}: {} logins, {} notes, {} cards, {} SSH keys, {} passkeys",
+        plural(preview.total, "entry", "entries"),
+        preview.logins,
+        preview.notes,
+        preview.cards,
+        preview.ssh,
+        preview.passkeys
+    );
+    for skipped in &preview.skipped {
+        let reason = match skipped.reason.as_str() {
+            "recycle-bin" => "in the KeePassXC recycle bin",
+            "passkey" => "the passkey key could not be converted",
+            other => other,
+        };
+        println!("  Skipped \"{}\": {reason}", skipped.title);
+    }
+    if preview.total == 0 && preview.skipped.is_empty() {
+        println!("There is nothing to import");
+        return Ok(());
+    }
+    let picked = pick(args, &preview)?;
+    if args.review {
+        review(&preview, &picked);
+    }
+    let count = picked.selected.len();
+    if count == 0 {
+        let skipped_user = picked.preview.rows.iter().filter(|row| !row.in_recycle_bin && !matches!(row.status, tessera_api::RowStatusView::Copy) && !picked.selected.contains(&row.key)).count();
+        let skipped_copies = picked.preview.rows.iter().filter(|row| !row.in_recycle_bin && matches!(row.status, tessera_api::RowStatusView::Copy) && !picked.selected.contains(&row.key)).count();
+        let skipped_recycle = picked.preview.rows.iter().filter(|row| row.in_recycle_bin && !picked.selected.contains(&row.key)).count();
+        println!("No entries are selected to import ({skipped_user} skipped by user, {skipped_copies} skipped as copies, {skipped_recycle} left in the recycle bin)");
+        return Ok(());
+    }
+    if !args.yes && !confirm(&format!("Import {}?", plural(count, "entry", "entries")))? {
+        println!("Cancelled");
+        return Ok(());
+    }
+    let placement = if let Some(name) = &args.group {
+        Placement::Group { name: name.clone() }
+    } else if args.no_group {
+        Placement::General
+    } else {
+        Placement::KeepFolders
+    };
+    let choices = ImportChoices { keys: Some(picked.selected.clone()), conflicts: picked.conflicts.clone(), default_conflict: picked.default_conflict };
+    let report: FileImportReport = call(client, &Request::ImportFile { path, password, key_file: key, placement, choices })?;
+    let mut parts = vec![format!("added {}", plural(report.added, "entry", "entries"))];
+    if report.replaced > 0 {
+        parts.push(format!("replaced {}", report.replaced));
+    }
+    if report.copied > 0 {
+        parts.push(format!("copied {}", report.copied));
+    }
+    if report.updated > 0 {
+        parts.push(format!("updated {}", report.updated));
+    }
+    if report.skipped_user > 0 {
+        parts.push(format!("{} skipped by user", report.skipped_user));
+    }
+    if report.skipped_copies > 0 {
+        parts.push(format!("{} skipped as copies", report.skipped_copies));
+    }
+    if report.skipped_recycle > 0 {
+        parts.push(format!("{} left in the recycle bin", report.skipped_recycle));
+    }
+    if !report.skipped.is_empty() {
+        parts.push(format!("{} skipped", report.skipped.len()));
+    }
+    let mut text = parts.join(", ");
+    if let Some(first) = text.get(..1) {
+        text.replace_range(..1, &first.to_uppercase());
+    }
+    println!("{text}");
+    println!("Activity: {}", report.activity);
+    Ok(())
 }
 
 fn status(socket: &Path) -> Outcome {
@@ -954,7 +1318,13 @@ fn check(command: &Command) -> Outcome {
         }
         Command::Save { output: Some(target), .. } if target.exists() => Err(format!("{} already exists", target.display())),
         Command::Export { file } if file.exists() => Err(format!("{} already exists", file.display())),
-        Command::Import { file } => readable(file).map(drop),
+        Command::Import { file, key_file, .. } => {
+            readable(file).map(drop)?;
+            if let Some(key_file) = key_file {
+                readable(key_file).map(drop)?;
+            }
+            Ok(())
+        }
         Command::Revert { version: 0, .. } => Err("versions are counted from 1, see `tessera history`".to_owned()),
         Command::Group { command: Some(GroupCommand::Move { to: 0, .. }) } => Err("places are counted from 1, see `tessera group list`".to_owned()),
         Command::Device { command: Some(DeviceCommand::Add { name: Some(name) } | DeviceCommand::Rename { name, .. }) } => {
@@ -1093,6 +1463,94 @@ mod tests {
     }
 
     #[test]
+    fn import_review_flags_name_rows_and_conflict_choices() {
+        let cli = Cli::try_parse_from([
+            "tessera",
+            "import",
+            "file.xml",
+            "--review",
+            "--skip",
+            "1",
+            "--include",
+            "2",
+            "--conflicts",
+            "replace",
+            "--replace",
+            "2",
+            "--keep-both",
+            "b",
+        ])
+        .expect("arguments parse");
+        let Command::Import { review: review_flag, skip, include, conflicts, replace, keep_both, .. } = cli.command else {
+            panic!("expected import");
+        };
+        assert!(review_flag);
+        assert_eq!(skip, ["1"]);
+        assert_eq!(include, ["2"]);
+        assert!(matches!(conflicts, ConflictArg::Replace));
+        assert_eq!(replace, ["2"]);
+        assert_eq!(keep_both, ["b"]);
+        let row = |key: &str, checked: bool, conflict: bool| tessera_api::PreviewRowView {
+            key: key.to_owned(),
+            kind: Kind::Login,
+            title: format!("Title {key}"),
+            username: String::new(),
+            host: String::new(),
+            group: None,
+            in_recycle_bin: false,
+            expired: false,
+            warnings: Vec::new(),
+            status: if conflict {
+                tessera_api::RowStatusView::Conflict {
+                    existing_id: Id::default(),
+                    existing_title: "Existing".to_owned(),
+                    existing_group: String::new(),
+                    changed_fields: vec!["password".to_owned()],
+                }
+            } else {
+                tessera_api::RowStatusView::New
+            },
+            checked_by_default: checked,
+        };
+        let preview = ImportPreviewView {
+            format: tessera_api::ImportFormat::KeepassXml,
+            source: "keepassxc".to_owned(),
+            needs_password: false,
+            logins: 3,
+            notes: 0,
+            cards: 0,
+            ssh: 0,
+            passkeys: 0,
+            total: 3,
+            skipped: Vec::new(),
+            warnings: Vec::new(),
+            rows: vec![row("a", true, false), row("b", false, true), row("c", true, false)],
+        };
+        let args = ImportArgs {
+            file: PathBuf::from("file.xml"),
+            group: None,
+            no_group: false,
+            key_file: None,
+            yes: false,
+            review: true,
+            skip: vec!["1".into()],
+            include: vec!["2".into()],
+            conflicts: ConflictArg::Replace,
+            replace: vec!["2".into()],
+            keep_both: vec!["b".into()],
+        };
+        let picked = pick(&args, &preview).expect("pick rows");
+        assert_eq!(picked.selected, ["b", "c"]);
+        assert_eq!(picked.conflicts.get("b"), Some(&ConflictChoice::KeepBoth), "the later keep-both overrides replace");
+        assert_eq!(picked.default_conflict, ConflictChoice::Replace);
+        let single = ImportArgs { skip: Vec::new(), include: Vec::new(), replace: vec!["1".into()], keep_both: Vec::new(), ..args };
+        assert_eq!(pick(&single, &preview).expect("pick rows").selected, ["a", "c"]);
+        let mut reviewed = ImportArgs { review: false, ..single };
+        reviewed.skip = vec!["2".into()];
+        review(&preview, &pick(&reviewed, &preview).expect("pick rows"));
+    }
+
+    #[test]
     fn hidden_features_are_left_out_of_the_help_and_refused() {
         let mut cli = Cli::command();
         assert_eq!(cli.render_long_help().to_string().contains("attach"), features::FILES);
@@ -1120,5 +1578,31 @@ mod tests {
         let ambiguous = find_device(&devices, "Pixel 11 Pro XL").unwrap_err();
         assert!(ambiguous.contains("fingerprint") && ambiguous.contains("aaaaaaaa") && ambiguous.contains("bbbbbbbb"), "{ambiguous}");
         assert!(find_device(&devices, "Pixel").unwrap_err().contains("no device"));
+    }
+    #[test]
+    fn import_and_activity_commands_are_checked_before_connecting() {
+        assert_eq!(describe_loss("attachments", 2), "2 attachments (the KeePass XML export does not include files)");
+        assert_eq!(plural(1, "entry", "entries"), "1 entry");
+        assert_eq!(plural(3, "entry", "entries"), "3 entries");
+        let directory = tempfile::TempDir::new().unwrap();
+        let file = directory.path().join("export.xml");
+        std::fs::write(&file, "<KeePassFile/>").unwrap();
+        let key = directory.path().join("database.key");
+        std::fs::write(&key, "key bytes").unwrap();
+        let file = file.to_str().unwrap();
+        let key = key.to_str().unwrap();
+        for arguments in [
+            vec!["import", file],
+            vec!["import", file, "--group", "Work", "--yes"],
+            vec!["import", file, "--no-group"],
+            vec!["import", file, "--keep-folders", "--key-file", key],
+            vec!["activity"],
+            vec!["undo-import", &"a".repeat(32)],
+        ] {
+            checked(&arguments).unwrap_or_else(|error| panic!("{arguments:?}: {error}"));
+        }
+        let error = checked(&["import", "/nonexistent/export.xml"]).expect_err("the file must exist");
+        assert!(error.contains("cannot read"), "{error}");
+        assert!(Cli::try_parse_from(["tessera", "import", file, "--group", "Work", "--no-group"]).is_err(), "placements are exclusive");
     }
 }

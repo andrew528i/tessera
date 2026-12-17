@@ -262,9 +262,162 @@
     <string name="recovery_recover">Recupera</string>
     <string name="recovery_later">Più tardi</string>
     <string name="settings_troubleshooting_section">Diagnostica</string>
-    <string name="log_title">Registro attività</string>
+    <string name="log_title">Registro di diagnostica</string>
     <string name="log_row_subtitle">Cosa ha fatto Tessera su questo telefono: accessi, passkey, compilazione automatica e sincronizzazione</string>
     <string name="log_intro">Resta solo su questo telefono e ruota da solo, quindi non supera mai circa 1 MB. Non contiene password, chiavi o codici.</string>
     <string name="log_empty">Ancora nessuna voce</string>
     <string name="log_all">Tutto</string>
+    <string name="import_export_section">Importa ed esporta</string>
+    <string name="import_row">Importa</string>
+    <string name="import_row_subtitle">Da un backup Tessera o da KeePassXC</string>
+    <string name="activity_row">Attività</string>
+    <string name="activity_row_subtitle">Importazioni ed esportazioni sui tuoi dispositivi</string>
+    <string name="export_row_tessera">Esporta come backup Tessera</string>
+    <string name="export_row_tessera_subtitle">La copia chiusa, si apre con la password principale</string>
+    <string name="export_row_xml">Esporta in KeePass XML</string>
+    <string name="export_row_xml_subtitle">Un file aperto che KeePassXC può importare</string>
+    <string name="export_saved">Esportato</string>
+    <string name="export_losses_title">Non tutto verrà esportato</string>
+    <string name="export_loss_continue">Esporta comunque</string>
+    <string name="import_title">Importa</string>
+    <string name="import_back">Indietro</string>
+    <string name="import_source_title">Da dove vengono le tue password?</string>
+    <string name="import_source_tessera">Backup Tessera</string>
+    <string name="import_source_tessera_subtitle">Un file .tessera</string>
+    <string name="import_source_keepassxc">KeePassXC</string>
+    <string name="import_source_keepassxc_subtitle">Un database .kdbx o un export .xml, .csv o .html</string>
+    <string name="import_source_skip">Salta</string>
+    <string name="import_pick_tessera">Scegli un file di backup Tessera</string>
+    <string name="import_pick_keepassxc">Scegli un export o database KeePassXC</string>
+    <string name="import_choose_button">Scegli file</string>
+    <string name="import_choose_another">Scegli un altro file</string>
+    <string name="import_unsupported">%1$s non è un backup Tessera né un export KeePassXC. Scegli un file .tessera, .kdbx, .xml, .csv, .html o .passkey</string>
+    <string name="import_wrong_source_tessera">Scegli un backup Tessera (.tessera)</string>
+    <string name="import_wrong_source_keepassxc">Scegli un export KeePassXC (.kdbx, .xml, .csv, .html o .passkey)</string>
+    <string name="import_password_label">Password del file</string>
+    <string name="import_key_file">Scegli file di chiave</string>
+    <string name="import_key_file_none">Nessun file di chiave</string>
+    <string name="import_key_file_chosen">File di chiave: %1$s</string>
+    <string name="import_continue">Continua</string>
+    <string name="import_loading">Lettura del file...</string>
+    <string name="import_password_needed">Inserisci la password con cui è stato creato il backup</string>
+    <string name="import_password_or_key_file">Inserisci la password o scegli un file di chiave</string>
+    <string name="import_preview_title">Controlla cosa verrà importato</string>
+    <string name="import_skipped_title">Saltati</string>
+    <string name="import_skipped_recycle">nel cestino</string>
+    <string name="import_skipped_passkey">non è stato possibile convertire la chiave della passkey</string>
+    <string name="import_warnings_title">Non verrà importato</string>
+    <string name="import_warning_expired">scaduto</string>
+    <string name="import_warning_totp">codice monouso salvato come campo personalizzato</string>
+    <string name="import_warning_tags">etichette</string>
+    <string name="import_warning_history">versioni precedenti</string>
+    <string name="import_warning_attachments">allegati</string>
+    <string name="import_warning_icons">l’icona</string>
+    <string name="import_next">Continua</string>
+    <string name="import_placement_title">Dove devono andare le voci?</string>
+    <string name="import_place_folders">Mantieni le cartelle come gruppi</string>
+    <string name="import_place_group">Metti tutto in un gruppo</string>
+    <string name="import_place_group_name">Nome del gruppo</string>
+    <string name="import_place_none">Nessun gruppo</string>
+    <string name="import_confirm">Importa</string>
+    <string name="import_importing">Importazione...</string>
+    <string name="import_summary_title">Importato</string>
+    <string name="import_renamed">%1$d rinominati</string>
+    <string name="import_skipped">%1$d saltati</string>
+    <string name="import_nothing">Il file non contiene nulla di nuovo</string>
+    <string name="import_open_group">Apri gruppo</string>
+    <string name="import_open_health">Apri il controllo password</string>
+    <string name="import_done">Fatto</string>
+    <string name="import_delete_title">Questo file non è crittografato</string>
+    <string name="import_delete_text">Eliminare %1$s?</string>
+    <string name="import_delete_yes">Elimina</string>
+    <string name="import_delete_no">Mantieni</string>
+    <string name="import_deleted">%1$s eliminato</string>
+    <string name="activity_title">Attività</string>
+    <string name="activity_empty">Ancora nessuna importazione o esportazione</string>
+    <string name="activity_action_import">Importazione</string>
+    <string name="activity_action_export">Esportazione</string>
+    <string name="activity_undo">Annulla</string>
+    <string name="activity_undone">Annullato</string>
+    <string name="activity_undo_title">Annullare l’importazione?</string>
+    <string name="activity_undo_text">%1$d voci andranno nel cestino, %2$d modificate dopo l’importazione. Possono essere ripristinate per 30 giorni</string>
+    <string name="activity_undo_wait">Controllo di cosa andrà nel cestino...</string>
+    <string name="bring_title">Porta le tue password</string>
+    <string name="bring_text">Tessera può importare le tue password da un backup Tessera o da KeePassXC</string>
+    <plurals name="import_count_logins">
+        <item quantity="one">%1$d accesso</item>
+        <item quantity="other">%1$d accessi</item>
+    </plurals>
+    <plurals name="import_count_notes">
+        <item quantity="one">%1$d nota</item>
+        <item quantity="other">%1$d note</item>
+    </plurals>
+    <plurals name="import_count_cards">
+        <item quantity="one">%1$d carta</item>
+        <item quantity="other">%1$d carte</item>
+    </plurals>
+    <plurals name="import_count_ssh">
+        <item quantity="one">%1$d chiave SSH</item>
+        <item quantity="other">%1$d chiavi SSH</item>
+    </plurals>
+    <plurals name="import_count_passkeys">
+        <item quantity="one">%1$d passkey</item>
+        <item quantity="other">%1$d passkey</item>
+    </plurals>
+    <plurals name="import_added">
+        <item quantity="one">%1$d voce aggiunta</item>
+        <item quantity="other">%1$d voci aggiunte</item>
+    </plurals>
+    <plurals name="import_duplicates">
+        <item quantity="one">%1$d duplicato saltato</item>
+        <item quantity="other">%1$d duplicati saltati</item>
+    </plurals>
+    <plurals name="export_loss_attachments">
+        <item quantity="one">%1$d allegato non verrà esportato</item>
+        <item quantity="other">%1$d allegati non verranno esportati</item>
+    </plurals>
+    <plurals name="export_loss_history">
+        <item quantity="one">versioni precedenti di %1$d voce non verranno esportate</item>
+        <item quantity="other">versioni precedenti di %1$d voci non verranno esportate</item>
+    </plurals>
+    <plurals name="activity_undone_message">
+        <item quantity="one">%1$d voce spostata nel cestino</item>
+        <item quantity="other">%1$d voci spostate nel cestino</item>
+    </plurals>
+    <plurals name="import_review_entries">
+        <item quantity="one">%1$d voce</item>
+        <item quantity="other">%1$d voci</item>
+    </plurals>
+    <plurals name="import_review_conflicts">
+        <item quantity="one">%1$d conflitto</item>
+        <item quantity="other">%1$d conflitti</item>
+    </plurals>
+    <plurals name="import_review_already">
+        <item quantity="one">%1$d già in Tessera</item>
+        <item quantity="other">%1$d già in Tessera</item>
+    </plurals>
+    <string name="import_section_conflicts">Conflitti</string>
+    <string name="import_section_updates">Aggiornamenti</string>
+    <string name="import_section_new">Nuove voci</string>
+    <string name="import_section_copies">Già in Tessera</string>
+    <string name="import_section_recycle">Dal cestino</string>
+    <string name="import_apply_all">Tutti i conflitti</string>
+    <string name="import_choice_keep_both">Mantieni entrambi</string>
+    <string name="import_choice_replace">Sostituisci</string>
+    <string name="import_choice_skip">Salta</string>
+    <string name="import_conflict_with">Corrisponde a \"%1$s\"%2$s</string>
+    <string name="import_conflict_group">in %1$s</string>
+    <string name="import_changed_fields">Modificato: %1$s</string>
+    <string name="import_select_all">Seleziona tutto</string>
+    <string name="import_select_none">Nessuno</string>
+    <plurals name="import_button">
+        <item quantity="one">Importa %1$d voce</item>
+        <item quantity="other">Importa %1$d voci</item>
+    </plurals>
+    <string name="import_replaced">sostituite %1$d</string>
+    <string name="import_copied">copiate %1$d</string>
+    <string name="import_updated">aggiornate %1$d</string>
+    <string name="import_skipped_user">%1$d saltate da te</string>
+    <string name="import_recycle_left">%1$d lasciate nel cestino</string>
+    <string name="activity_undo_restored">%1$d voci sostituite torneranno alla versione precedente</string>
 </resources>

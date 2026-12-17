@@ -1,0 +1,66 @@
+import QtQuick
+import QtTest
+
+OverlayTestCase {
+    name: "OverlayActivity"
+
+    function named(name) {
+        return descendants(root.contentItem).find(current => current.objectName === name) || null
+    }
+
+    function test_activity_shows_imports_and_exports_and_undoes_an_import() {
+        click(child("activityButton"))
+        compare(root.view, "activity")
+        compare(activityRequests, [true])
+        const view = child("activity")
+        root.setActivity([
+            { "id": "act1", "action": "import", "time": 1797456561000, "device": "Phone", "format": "keepass-xml", "outcome": "312 added, 4 duplicates, 2 renamed, 3 skipped", "placement": "group:KeePassXC", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null },
+            { "id": "act2", "action": "export", "time": 1797456600000, "device": "Laptop", "format": "keepass-xml", "outcome": "Exported the vault to /tmp/vault.xml", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }
+        ])
+        compare(view.items.length, 2)
+        verify(named("undoActivity:act1") !== null)
+        compare(named("undoActivity:act2").visible, false, "exports have no undo")
+
+        click(named("undoActivity:act1"))
+        compare(undoPreviewRequests, ["act1"])
+        root.setUndoPreview({ "entries": 312, "edited": 5, "undone": false })
+        verify(named("undoConfirmText").text.includes("312 entries will move to the trash"))
+        verify(named("undoConfirmText").text.includes("5 of them were edited after the import"))
+        verify(named("undoConfirmText").text.includes("30 days"))
+        click(named("undoConfirm"))
+        compare(undoImportRequests, ["act1"])
+
+        root.setActivity([
+            { "id": "act1", "action": "import", "time": 1797456561000, "device": "Phone", "format": "keepass-xml", "outcome": "312 added, 4 duplicates, 2 renamed, 3 skipped", "placement": "group:KeePassXC", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": 1797456700000 },
+            { "id": "act2", "action": "export", "time": 1797456600000, "device": "Laptop", "format": "keepass-xml", "outcome": "Exported the vault to /tmp/vault.xml", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }
+        ])
+        compare(named("undoActivity:act1").visible, false, "an undone import shows no undo button")
+        const labels = descendants(root.contentItem).map(item => item.text || "")
+        verify(labels.includes("Undone"))
+        view.forceActiveFocus()
+        keyClick(Qt.Key_Escape)
+        compare(root.view, "list")
+    }
+
+    function test_undo_confirmation_can_be_cancelled_and_already_undone_imports_do_nothing() {
+        root.showActivity()
+        const view = child("activity")
+        root.setActivity([{ "id": "act1", "action": "import", "time": 1797456561000, "device": "Phone", "format": "kdbx", "outcome": "1 added", "placement": "folders", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }])
+        click(named("undoActivity:act1"))
+        root.setUndoPreview({ "entries": 1, "edited": 0, "undone": false })
+        verify(named("undoConfirmText").text.includes("1 entry will move to the trash"))
+        click(named("undoCancel"))
+        compare(undoImportRequests, [])
+        verify(!view.confirming)
+
+        view.requestUndo("act1")
+        root.setUndoPreview({ "entries": 0, "edited": 0, "undone": true })
+        verify(named("undoConfirmText").text.includes("already undone"))
+        verify(!named("undoConfirm").enabled)
+        keyClick(Qt.Key_Escape)
+        verify(!view.confirming)
+        view.forceActiveFocus()
+        keyClick(Qt.Key_Escape)
+        compare(root.view, "list")
+    }
+}

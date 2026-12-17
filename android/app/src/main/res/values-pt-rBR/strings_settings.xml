@@ -262,9 +262,162 @@
     <string name="recovery_recover">Recuperar</string>
     <string name="recovery_later">Depois</string>
     <string name="settings_troubleshooting_section">Diagnóstico</string>
-    <string name="log_title">Registro de atividade</string>
+    <string name="log_title">Registro de diagnóstico</string>
     <string name="log_row_subtitle">O que o Tessera fez neste celular: entradas, chaves de acesso, preenchimento automático e sincronização</string>
     <string name="log_intro">Fica só neste celular e é renovado sozinho, então nunca passa de cerca de 1 MB. Não guarda senhas, chaves nem códigos.</string>
     <string name="log_empty">Nada registrado ainda</string>
     <string name="log_all">Tudo</string>
+    <string name="import_export_section">Importar e exportar</string>
+    <string name="import_row">Importar</string>
+    <string name="import_row_subtitle">De um backup do Tessera ou do KeePassXC</string>
+    <string name="activity_row">Atividade</string>
+    <string name="activity_row_subtitle">Importações e exportações nos seus dispositivos</string>
+    <string name="export_row_tessera">Exportar para um backup do Tessera</string>
+    <string name="export_row_tessera_subtitle">A cópia fechada, abre com a senha mestra</string>
+    <string name="export_row_xml">Exportar para KeePass XML</string>
+    <string name="export_row_xml_subtitle">Um arquivo aberto que o KeePassXC pode importar</string>
+    <string name="export_saved">Exportado</string>
+    <string name="export_losses_title">Nem tudo será exportado</string>
+    <string name="export_loss_continue">Exportar mesmo assim</string>
+    <string name="import_title">Importar</string>
+    <string name="import_back">Voltar</string>
+    <string name="import_source_title">De onde vêm as suas senhas?</string>
+    <string name="import_source_tessera">Backup do Tessera</string>
+    <string name="import_source_tessera_subtitle">Um arquivo .tessera</string>
+    <string name="import_source_keepassxc">KeePassXC</string>
+    <string name="import_source_keepassxc_subtitle">Um banco .kdbx ou uma exportação .xml, .csv ou .html</string>
+    <string name="import_source_skip">Pular</string>
+    <string name="import_pick_tessera">Escolha um arquivo de backup do Tessera</string>
+    <string name="import_pick_keepassxc">Escolha uma exportação ou banco do KeePassXC</string>
+    <string name="import_choose_button">Escolher arquivo</string>
+    <string name="import_choose_another">Escolher outro arquivo</string>
+    <string name="import_unsupported">%1$s não é um backup do Tessera nem uma exportação do KeePassXC. Escolha um arquivo .tessera, .kdbx, .xml, .csv, .html ou .passkey</string>
+    <string name="import_wrong_source_tessera">Escolha um backup do Tessera (.tessera)</string>
+    <string name="import_wrong_source_keepassxc">Escolha uma exportação do KeePassXC (.kdbx, .xml, .csv, .html ou .passkey)</string>
+    <string name="import_password_label">Senha do arquivo</string>
+    <string name="import_key_file">Escolher arquivo de chave</string>
+    <string name="import_key_file_none">Nenhum arquivo de chave</string>
+    <string name="import_key_file_chosen">Arquivo de chave: %1$s</string>
+    <string name="import_continue">Continuar</string>
+    <string name="import_loading">Lendo o arquivo...</string>
+    <string name="import_password_needed">Digite a senha usada para criar o backup</string>
+    <string name="import_password_or_key_file">Digite a senha ou escolha um arquivo de chave</string>
+    <string name="import_preview_title">Confira o que será importado</string>
+    <string name="import_skipped_title">Ignorados</string>
+    <string name="import_skipped_recycle">na lixeira</string>
+    <string name="import_skipped_passkey">não foi possível converter a chave da passkey</string>
+    <string name="import_warnings_title">Não será importado</string>
+    <string name="import_warning_expired">expirado</string>
+    <string name="import_warning_totp">código de uso único guardado como campo personalizado</string>
+    <string name="import_warning_tags">etiquetas</string>
+    <string name="import_warning_history">versões anteriores</string>
+    <string name="import_warning_attachments">anexos</string>
+    <string name="import_warning_icons">o ícone</string>
+    <string name="import_next">Continuar</string>
+    <string name="import_placement_title">Para onde devem ir as entradas?</string>
+    <string name="import_place_folders">Manter pastas como grupos</string>
+    <string name="import_place_group">Colocar tudo em um grupo</string>
+    <string name="import_place_group_name">Nome do grupo</string>
+    <string name="import_place_none">Sem grupo</string>
+    <string name="import_confirm">Importar</string>
+    <string name="import_importing">Importando...</string>
+    <string name="import_summary_title">Importado</string>
+    <string name="import_renamed">%1$d renomeados</string>
+    <string name="import_skipped">%1$d ignorados</string>
+    <string name="import_nothing">O arquivo não contém nada novo</string>
+    <string name="import_open_group">Abrir grupo</string>
+    <string name="import_open_health">Abrir verificação de senhas</string>
+    <string name="import_done">Concluído</string>
+    <string name="import_delete_title">Este arquivo não está criptografado</string>
+    <string name="import_delete_text">Excluir %1$s?</string>
+    <string name="import_delete_yes">Excluir</string>
+    <string name="import_delete_no">Manter</string>
+    <string name="import_deleted">%1$s excluído</string>
+    <string name="activity_title">Atividade</string>
+    <string name="activity_empty">Ainda sem importações ou exportações</string>
+    <string name="activity_action_import">Importação</string>
+    <string name="activity_action_export">Exportação</string>
+    <string name="activity_undo">Desfazer</string>
+    <string name="activity_undone">Desfeito</string>
+    <string name="activity_undo_title">Desfazer a importação?</string>
+    <string name="activity_undo_text">%1$d entradas irão para a lixeira, %2$d delas foram editadas após a importação. Elas podem ser restauradas por 30 dias</string>
+    <string name="activity_undo_wait">Verificando o que irá para a lixeira...</string>
+    <string name="bring_title">Traga suas senhas</string>
+    <string name="bring_text">O Tessera pode trazer suas senhas de um backup do Tessera ou do KeePassXC</string>
+    <plurals name="import_count_logins">
+        <item quantity="one">%1$d login</item>
+        <item quantity="other">%1$d logins</item>
+    </plurals>
+    <plurals name="import_count_notes">
+        <item quantity="one">%1$d nota</item>
+        <item quantity="other">%1$d notas</item>
+    </plurals>
+    <plurals name="import_count_cards">
+        <item quantity="one">%1$d cartão</item>
+        <item quantity="other">%1$d cartões</item>
+    </plurals>
+    <plurals name="import_count_ssh">
+        <item quantity="one">%1$d chave SSH</item>
+        <item quantity="other">%1$d chaves SSH</item>
+    </plurals>
+    <plurals name="import_count_passkeys">
+        <item quantity="one">%1$d passkey</item>
+        <item quantity="other">%1$d passkeys</item>
+    </plurals>
+    <plurals name="import_added">
+        <item quantity="one">%1$d entrada adicionada</item>
+        <item quantity="other">%1$d entradas adicionadas</item>
+    </plurals>
+    <plurals name="import_duplicates">
+        <item quantity="one">%1$d duplicata ignorada</item>
+        <item quantity="other">%1$d duplicatas ignoradas</item>
+    </plurals>
+    <plurals name="export_loss_attachments">
+        <item quantity="one">%1$d anexo não será exportado</item>
+        <item quantity="other">%1$d anexos não serão exportados</item>
+    </plurals>
+    <plurals name="export_loss_history">
+        <item quantity="one">versões anteriores de %1$d entrada não serão exportadas</item>
+        <item quantity="other">versões anteriores de %1$d entradas não serão exportadas</item>
+    </plurals>
+    <plurals name="activity_undone_message">
+        <item quantity="one">%1$d entrada movida para a lixeira</item>
+        <item quantity="other">%1$d entradas movidas para a lixeira</item>
+    </plurals>
+    <plurals name="import_review_entries">
+        <item quantity="one">%1$d entrada</item>
+        <item quantity="other">%1$d entradas</item>
+    </plurals>
+    <plurals name="import_review_conflicts">
+        <item quantity="one">%1$d conflito</item>
+        <item quantity="other">%1$d conflitos</item>
+    </plurals>
+    <plurals name="import_review_already">
+        <item quantity="one">%1$d já no Tessera</item>
+        <item quantity="other">%1$d já no Tessera</item>
+    </plurals>
+    <string name="import_section_conflicts">Conflitos</string>
+    <string name="import_section_updates">Atualizações</string>
+    <string name="import_section_new">Novas entradas</string>
+    <string name="import_section_copies">Já no Tessera</string>
+    <string name="import_section_recycle">Da lixeira</string>
+    <string name="import_apply_all">Todos os conflitos</string>
+    <string name="import_choice_keep_both">Manter ambos</string>
+    <string name="import_choice_replace">Substituir</string>
+    <string name="import_choice_skip">Ignorar</string>
+    <string name="import_conflict_with">Conflita com \"%1$s\"%2$s</string>
+    <string name="import_conflict_group">em %1$s</string>
+    <string name="import_changed_fields">Alterado: %1$s</string>
+    <string name="import_select_all">Selecionar tudo</string>
+    <string name="import_select_none">Nenhum</string>
+    <plurals name="import_button">
+        <item quantity="one">Importar %1$d entrada</item>
+        <item quantity="other">Importar %1$d entradas</item>
+    </plurals>
+    <string name="import_replaced">substituídas %1$d</string>
+    <string name="import_copied">copiadas %1$d</string>
+    <string name="import_updated">atualizadas %1$d</string>
+    <string name="import_skipped_user">%1$d ignoradas por você</string>
+    <string name="import_recycle_left">%1$d deixadas na lixeira</string>
+    <string name="activity_undo_restored">%1$d entradas substituídas voltarão à versão anterior</string>
 </resources>

@@ -74,4 +74,19 @@
     <string name="tag_totp">2FA</string>
     <string name="tag_passkey">Passkey</string>
     <string name="tag_files">File</string>
+    <string name="core_import_unimportable_entry">Questo file contiene una voce che non può essere importata</string>
+    <string name="core_undo_only_import">Si può annullare solo un’importazione</string>
+    <string name="core_import_too_many_same_name">Troppe voci con lo stesso nome</string>
+    <string name="core_import_file_too_large">Il file supera i %1$s byte</string>
+    <string name="core_import_needs_the">Questo file richiede %1$s</string>
+    <string name="core_import_too_many_entries">Il file contiene più di %1$s voci</string>
+    <string name="core_import_not_readable">Questo non è un %1$s leggibile</string>
+    <string name="core_import_needs">Questo file richiede %1$s</string>
+    <string name="core_import_xml_broken">Questo non è un XML KeePassXC leggibile</string>
+    <string name="core_import_csv_broken">Questo non è un CSV KeePassXC leggibile</string>
+    <string name="core_import_not_csv">Questa non è un’esportazione CSV di KeePassXC</string>
+    <string name="core_import_html_broken">Questo non è un HTML KeePassXC leggibile</string>
+    <string name="core_import_passkey_broken">Questo non è un file di passkey leggibile</string>
+    <string name="core_import_changed">Il file è cambiato dopo la lettura; leggilo di nuovo</string>
+    <string name="core_import_not_conflict">La voce %1$s non è un conflitto</string>
 </resources>

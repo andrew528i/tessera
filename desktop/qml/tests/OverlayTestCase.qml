@@ -30,6 +30,13 @@ TestCase {
     property var generatedUses: []
     property var generatedForgets: []
     property var closeRequests: []
+    property var importPreviewRequests: []
+    property var importRequests: []
+    property var activityRequests: []
+    property var undoPreviewRequests: []
+    property var undoImportRequests: []
+    property var exportPreviewRequests: []
+    property var exportRequests: []
 
     function now() {
         return Date.now() / 1000
@@ -94,7 +101,8 @@ TestCase {
         for (const name of ["selectedValues", "copiedValues", "copyMetadata", "openedUrls", "detailRequests", "totpImports",
                             "generatedValues", "savedEntries", "savedSnapshots", "unlockPasswords", "deletedEntries", "passkeyExports",
                             "createdGroups", "renamedGroups", "deletedGroups", "smsSelections", "generatedRequests",
-                            "generatedUses", "generatedForgets", "closeRequests"]) {
+                            "generatedUses", "generatedForgets", "closeRequests", "importPreviewRequests", "importRequests",
+                            "activityRequests", "undoPreviewRequests", "undoImportRequests", "exportPreviewRequests", "exportRequests"]) {
             testCase[name] = []
         }
         const component = Qt.createComponent(Qt.resolvedUrl("../Overlay.qml"))
@@ -126,6 +134,13 @@ TestCase {
         record(root.generatedUseRequested, "generatedUses", (...values) => values)
         record(root.generatedForgetRequested, "generatedForgets", id => id)
         record(root.closeRequested, "closeRequests", () => true)
+        record(root.importPreviewRequested, "importPreviewRequests", (path, password, keyFile) => [path, password, keyFile])
+        record(root.importRequested, "importRequests", (path, password, keyFile, placement, group) => [path, password, keyFile, placement, group])
+        record(root.activityRequested, "activityRequests", () => true)
+        record(root.undoPreviewRequested, "undoPreviewRequests", id => id)
+        record(root.undoImportRequested, "undoImportRequests", id => id)
+        record(root.exportPreviewRequested, "exportPreviewRequests", (format, password) => [format, password])
+        record(root.exportRequested, "exportRequests", (format, password, path) => [format, password, path])
         root.saveEntryRequested.connect(recordSave)
         entries = initialEntries()
         root.setTargetContext("", "", "")

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
@@ -59,6 +60,403 @@ pub enum Request {
     Export { password: Secret },
     ExportPasskey { id: Id, password: Secret },
     Import { data: Secret, password: Secret },
+    ImportPreview { path: String, #[serde(default)] password: Option<Secret>, #[serde(default)] key_file: Option<String> },
+    ImportFile {
+        path: String,
+        #[serde(default)]
+        password: Option<Secret>,
+        #[serde(default)]
+        key_file: Option<String>,
+        placement: Placement,
+        #[serde(default)]
+        choices: ImportChoices,
+    },
+    UndoPreview { activity: Id },
+    UndoImport { activity: Id },
+    Activity,
+    ExportPreview { password: Secret, format: ExportFormat },
+    ExportFile { password: Secret, format: ExportFormat, path: String, #[serde(default)] overwrite: bool },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ImportFormat {
+    TesseraBackup,
+    Kdbx,
+    KeepassXml,
+    KeepassCsv,
+    KeepassHtml,
+    Passkey,
+}
+
+impl ImportFormat {
+    pub fn of(format: tessera_core::import::Format) -> Self {
+        use tessera_core::import::Format as Core;
+        match format {
+            Core::TesseraBackup => Self::TesseraBackup,
+            Core::Kdbx => Self::Kdbx,
+            Core::KeePassXml => Self::KeepassXml,
+            Core::KeePassCsv => Self::KeepassCsv,
+            Core::KeePassHtml => Self::KeepassHtml,
+            Core::Passkey => Self::Passkey,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum Placement {
+    KeepFolders,
+    Group { name: String },
+    General,
+}
+
+impl Placement {
+    pub fn core(&self) -> tessera_core::Placement {
+        match self {
+            Self::KeepFolders => tessera_core::Placement::KeepFolders,
+            Self::Group { name } => tessera_core::Placement::Group(name.clone()),
+            Self::General => tessera_core::Placement::General,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExportFormat {
+    KeepassXml,
+    TesseraBackup,
+}
+
+impl ExportFormat {
+    pub fn core(self) -> tessera_core::ExportFormat {
+        match self {
+            Self::KeepassXml => tessera_core::ExportFormat::KeePassXml,
+            Self::TesseraBackup => tessera_core::ExportFormat::TesseraBackup,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkippedView {
+    pub title: String,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WarningView {
+    pub kind: String,
+    pub title: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ConflictChoice {
+    /// Import the conflicting entry as a copy with a distinct title.
+    #[default]
+    KeepBoth,
+    /// Update the existing entry with the imported fields.
+    Replace,
+    /// Do not import the conflicting entry.
+    Skip,
+}
+
+impl ConflictChoice {
+    pub fn core(self) -> tessera_core::ConflictChoice {
+        match self {
+            Self::KeepBoth => tessera_core::ConflictChoice::KeepBoth,
+            Self::Replace => tessera_core::ConflictChoice::Replace,
+            Self::Skip => tessera_core::ConflictChoice::Skip,
+        }
+    }
+}
+
+/// The user's review choices for an import.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportChoices {
+    /// Keys of the rows to import. `None` uses the preview's `checked_by_default` flags.
+    #[serde(default)]
+    pub keys: Option<Vec<String>>,
+    /// Per-conflict resolution by row key.
+    #[serde(default)]
+    pub conflicts: BTreeMap<String, ConflictChoice>,
+    /// Resolution for conflicts missing from `conflicts`.
+    #[serde(default)]
+    pub default_conflict: ConflictChoice,
+}
+
+impl ImportChoices {
+    pub fn core(&self) -> tessera_core::ImportChoices {
+        tessera_core::ImportChoices {
+            keys: self.keys.clone(),
+            conflicts: self.conflicts.iter().map(|(key, choice)| (key.clone(), choice.core())).collect(),
+            default_conflict: self.default_conflict.core(),
+        }
+    }
+}
+
+/// One row of the import review list.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreviewRowView {
+    /// Stable key shared by the preview and the import request.
+    pub key: String,
+    /// Entry kind from the file.
+    pub kind: Kind,
+    /// Entry title; never a secret value.
+    pub title: String,
+    /// Entry username; empty when the kind has no username.
+    pub username: String,
+    /// Website host from the entry URL; never a full secret value.
+    pub host: String,
+    /// Group path from the file, `None` for the root.
+    pub group: Option<String>,
+    /// Entry came from the source's recycle bin or trash.
+    pub in_recycle_bin: bool,
+    /// Entry is expired according to the source.
+    pub expired: bool,
+    /// Per-entry warnings, names and kinds only.
+    pub warnings: Vec<WarningView>,
+    /// What importing this row will do.
+    pub status: RowStatusView,
+    /// Whether the row is ticked by default.
+    pub checked_by_default: bool,
+}
+
+/// How a row relates to the current vault.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum RowStatusView {
+    /// No identity or content match exists.
+    New,
+    /// Exact content match to an existing entry.
+    Copy,
+    /// Same identity as an existing entry with different content.
+    Conflict {
+        /// Id of the existing entry.
+        existing_id: Id,
+        /// Title of the existing entry.
+        existing_title: String,
+        /// Group name of the existing entry; empty when it has no group.
+        existing_group: String,
+        /// Names of fields that differ; never values.
+        changed_fields: Vec<String>,
+    },
+    /// Tessera backup entry with a known id and newer edits.
+    Update {
+        /// Id of the existing entry.
+        existing_id: Id,
+        /// Title of the existing entry.
+        existing_title: String,
+        /// Group name of the existing entry; empty when it has no group.
+        existing_group: String,
+        /// Names of fields that differ; never values.
+        changed_fields: Vec<String>,
+    },
+}
+
+impl RowStatusView {
+    fn of(status: tessera_core::RowStatus) -> Self {
+        match status {
+            tessera_core::RowStatus::New => Self::New,
+            tessera_core::RowStatus::Copy => Self::Copy,
+            tessera_core::RowStatus::Conflict { existing_id, existing_title, existing_group, changed_fields } => {
+                Self::Conflict { existing_id, existing_title, existing_group, changed_fields }
+            }
+            tessera_core::RowStatus::Update { existing_id, existing_title, existing_group, changed_fields } => {
+                Self::Update { existing_id, existing_title, existing_group, changed_fields }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportPreviewView {
+    pub format: ImportFormat,
+    pub source: String,
+    pub needs_password: bool,
+    pub logins: usize,
+    pub notes: usize,
+    pub cards: usize,
+    pub ssh: usize,
+    pub passkeys: usize,
+    pub total: usize,
+    pub skipped: Vec<SkippedView>,
+    pub warnings: Vec<WarningView>,
+    /// Every importable row in the file, in file order.
+    pub rows: Vec<PreviewRowView>,
+}
+
+impl ImportPreviewView {
+    pub fn of(parsed: &tessera_core::import::Parsed, preview: &tessera_core::ImportPreview) -> Self {
+        use tessera_core::Kind;
+        let count = |kind: Kind| parsed.drafts.iter().filter(|draft| draft.kind == kind).count();
+        Self {
+            format: ImportFormat::of(parsed.format),
+            source: parsed.format.source().name().to_ascii_lowercase(),
+            needs_password: tessera_core::import::needs_password(parsed.format),
+            logins: count(Kind::Login),
+            notes: count(Kind::Note),
+            cards: count(Kind::Card),
+            ssh: count(Kind::Ssh),
+            passkeys: parsed
+                .drafts
+                .iter()
+                .filter(|draft| draft.changes.iter().any(|change| change.name == tessera_core::item::field::PASSKEY_KEY))
+                .count(),
+            total: parsed.drafts.len(),
+            skipped: parsed.skipped.iter().map(|skipped| SkippedView { title: skipped.title.clone(), reason: skipped_reason(skipped.reason) }).collect(),
+            warnings: parsed.warnings.iter().map(warning_view).collect(),
+            rows: preview
+                .rows
+                .iter()
+                .map(|row| PreviewRowView {
+                    key: row.key.clone(),
+                    kind: row.kind,
+                    title: row.title.clone(),
+                    username: row.username.clone(),
+                    host: row.host.clone(),
+                    group: row.group.clone(),
+                    in_recycle_bin: row.in_recycle_bin,
+                    expired: row.expired,
+                    warnings: row.warnings.iter().map(warning_view).collect(),
+                    status: RowStatusView::of(row.status.clone()),
+                    checked_by_default: row.checked_by_default,
+                })
+                .collect(),
+        }
+    }
+}
+
+pub fn skipped_reason(reason: tessera_core::import::SkipReason) -> String {
+    match reason {
+        tessera_core::import::SkipReason::RecycleBin => "recycle-bin".to_owned(),
+        tessera_core::import::SkipReason::Passkey => "passkey".to_owned(),
+    }
+}
+
+pub fn warning_view(warning: &tessera_core::import::Warning) -> WarningView {
+    use tessera_core::import::Warning;
+    match warning {
+        Warning::Expired(title) => WarningView { kind: "expired".to_owned(), title: title.clone() },
+        Warning::Totp(title) => WarningView { kind: "totp".to_owned(), title: title.clone() },
+        Warning::Lost { title, what } => WarningView { kind: lost_kind(*what).to_owned(), title: title.clone() },
+    }
+}
+
+fn lost_kind(what: tessera_core::import::Lost) -> &'static str {
+    use tessera_core::import::Lost;
+    match what {
+        Lost::Tags => "lost-tags",
+        Lost::History => "lost-history",
+        Lost::Attachments => "lost-attachments",
+        Lost::Icons => "lost-icons",
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileImportReport {
+    pub activity: Id,
+    /// New entries created.
+    pub added: usize,
+    /// Existing entries updated by Replace.
+    pub replaced: usize,
+    /// Conflicts imported as a distinct copy (Keep both).
+    pub copied: usize,
+    /// Existing entries updated from a Tessera backup by id.
+    pub updated: usize,
+    /// Default-checked entries the user unticked, and conflicts skipped.
+    pub skipped_user: usize,
+    /// Exact copies left out of the import.
+    pub skipped_copies: usize,
+    /// Recycle bin entries left out of the import.
+    pub skipped_recycle: usize,
+    /// Alias of `skipped_copies` kept for older clients.
+    pub duplicates: usize,
+    /// Alias of `copied` kept for older clients.
+    pub renamed: usize,
+    pub skipped: Vec<SkippedView>,
+}
+
+impl FileImportReport {
+    pub fn of(report: tessera_core::ImportReport) -> Self {
+        Self {
+            activity: report.activity,
+            added: report.added,
+            replaced: report.replaced,
+            copied: report.copied,
+            updated: report.updated,
+            skipped_user: report.skipped_user,
+            skipped_copies: report.skipped_copies,
+            skipped_recycle: report.skipped_recycle,
+            duplicates: report.duplicates,
+            renamed: report.renamed,
+            skipped: report.skipped.iter().map(|skipped| SkippedView { title: skipped.title.clone(), reason: skipped_reason(skipped.reason) }).collect(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UndoPreviewView {
+    pub entries: usize,
+    pub edited: usize,
+    /// Replaced or updated entries that will be restored to their previous version.
+    pub restored: usize,
+    pub undone: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Undone {
+    pub trashed: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActivityView {
+    pub id: Id,
+    pub action: String,
+    pub time: u64,
+    pub device: String,
+    pub format: String,
+    pub outcome: String,
+    pub placement: String,
+    pub merged: usize,
+    pub entries: Vec<Id>,
+    pub groups: Vec<Id>,
+    pub edited: Option<usize>,
+    pub undone: Option<u64>,
+}
+
+impl ActivityView {
+    pub fn of(activity: &tessera_core::Activity) -> Self {
+        Self {
+            id: activity.id,
+            action: match activity.action {
+                tessera_core::Action::Import => "import".to_owned(),
+                tessera_core::Action::Export => "export".to_owned(),
+            },
+            time: activity.time,
+            device: activity.device.clone(),
+            format: activity.format.clone(),
+            outcome: activity.outcome.clone(),
+            placement: activity.placement.clone(),
+            merged: activity.merged,
+            entries: activity.entries.clone(),
+            groups: activity.groups.clone(),
+            edited: activity.edited,
+            undone: activity.undone,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LossView {
+    pub kind: String,
+    pub count: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExportedFile {
+    pub activity: Id,
+    pub lost: Vec<LossView>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

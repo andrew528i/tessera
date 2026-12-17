@@ -379,7 +379,7 @@ private fun SyncLine(sync: SyncState) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (String) -> Unit) {
+fun SearchField(query: String, onFocus: (Boolean) -> Unit, onChange: (String) -> Unit) {
     val app = TesseraApplication.of(LocalContext.current)
     val focus = LocalFocusManager.current
     val keyboard = WindowInsets.isImeVisible

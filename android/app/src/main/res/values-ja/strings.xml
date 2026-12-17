@@ -74,4 +74,19 @@
     <string name="tag_totp">2FA</string>
     <string name="tag_passkey">パスキー</string>
     <string name="tag_files">ファイル</string>
+    <string name="core_import_unimportable_entry">このファイルにはインポートできないエントリが含まれています</string>
+    <string name="core_undo_only_import">元に戻せるのはインポートだけです</string>
+    <string name="core_import_too_many_same_name">同じ名前のエントリが多すぎます</string>
+    <string name="core_import_file_too_large">ファイルは%1$sバイトを超えています</string>
+    <string name="core_import_needs_the">このファイルには%1$sが必要です</string>
+    <string name="core_import_too_many_entries">ファイルには%1$s件を超えるエントリがあります</string>
+    <string name="core_import_not_readable">これは読める%1$sではありません</string>
+    <string name="core_import_needs">このファイルには%1$sが必要です</string>
+    <string name="core_import_xml_broken">これは読めるKeePassXC XMLではありません</string>
+    <string name="core_import_csv_broken">これは読めるKeePassXC CSVではありません</string>
+    <string name="core_import_not_csv">これはKeePassXCのCSVエクスポートではありません</string>
+    <string name="core_import_html_broken">これは読めるKeePassXC HTMLではありません</string>
+    <string name="core_import_passkey_broken">これは読めるパスキーファイルではありません</string>
+    <string name="core_import_changed">ファイルが読み込み後に変更されました。もう一度読み込んでください</string>
+    <string name="core_import_not_conflict">項目%1$sは競合ではありません</string>
 </resources>

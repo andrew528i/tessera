@@ -1,9 +1,9 @@
 use std::fs;
 use std::io::{BufReader, Write};
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -12,13 +12,15 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use serde_json::Value;
 use tessera_api::{
-    ApiError, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, File, Generated, GeneratedView, GroupView,
-    HealthView, ImportReport, InviteView, Request, Response, Revealed, Secret, SmsCode, Status, Style, WeakView, read_line,
+    ActivityView, ApiError, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedFile, ExportedPasskey, FieldInput,
+    File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, ImportPreviewView, ImportReport, InviteView, LossView,
+    Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
 };
 use tessera_core::clock::now_millis;
 use tessera_core::crypto::KdfParams;
 use tessera_core::generated::Origin;
 use tessera_core::generator::{self, Style as GeneratorStyle};
+use tessera_core::import::{self, Unlock};
 use tessera_core::item::field;
 use tessera_core::totp::Totp;
 use tessera_core::members::{Claim, DeviceKind};
@@ -369,6 +371,35 @@ impl Session {
                 let imported = vault.import(&opened)?;
                 ok(ImportReport { added: imported.added, merged: imported.merged, skipped: imported.skipped })
             }
+            Request::ImportPreview { path, password, key_file } => {
+                let parsed = read_import(&path, password.as_ref().map(|value| value.as_str()), key_file.as_deref())?;
+                let preview = vault.import_preview(&parsed)?;
+                ok(ImportPreviewView::of(&parsed, &preview))
+            }
+            Request::ImportFile { path, password, key_file, placement, choices } => {
+                let parsed = read_import(&path, password.as_ref().map(|value| value.as_str()), key_file.as_deref())?;
+                let report = vault.import_choices(&parsed, &placement.core(), &self.shared.name, now_millis(), &choices.core())?;
+                ok(FileImportReport::of(report))
+            }
+            Request::UndoPreview { activity } => {
+                let preview = vault.undo_preview(activity)?;
+                ok(UndoPreviewView { entries: preview.entries, edited: preview.edited, restored: preview.restored, undone: preview.undone })
+            }
+            Request::UndoImport { activity } => ok(Undone { trashed: vault.undo_import(activity)? }),
+            Request::Activity => ok(vault.activity()?.iter().map(ActivityView::of).collect::<Vec<_>>()),
+            Request::ExportPreview { password, format } => {
+                let lost = vault.export_losses(password.as_bytes(), format.core())?;
+                ok(lost.iter().map(|loss| LossView { kind: loss.kind().to_owned(), count: loss.count() }).collect::<Vec<_>>())
+            }
+            Request::ExportFile { password, format, path, overwrite } => {
+                let target = export_target(&path, overwrite)?;
+                let exported = vault.export(password.as_bytes(), format.core(), KdfParams::recommended()?, &self.shared.name, now_millis())?;
+                write_export(&target, &exported.data)?;
+                ok(ExportedFile {
+                    activity: exported.activity,
+                    lost: exported.lost.iter().map(|loss| LossView { kind: loss.kind().to_owned(), count: loss.count() }).collect(),
+                })
+            }
             Request::Status
             | Request::Init { .. }
             | Request::Unlock { .. }
@@ -557,7 +588,91 @@ fn mutates(request: &Request) -> bool {
             | Request::Detach { .. }
             | Request::Revert { .. }
             | Request::Import { .. }
+            | Request::ImportFile { .. }
+            | Request::UndoImport { .. }
+            | Request::ExportFile { .. }
     )
+}
+
+fn read_input(path: &str) -> Result<Vec<u8>, ApiError> {
+    let absolute = Path::new(path);
+    if !absolute.is_absolute() {
+        return Err(ApiError::new(ErrorCode::Invalid, "the file path must be absolute"));
+    }
+    let metadata = fs::metadata(absolute).map_err(|error| ApiError::new(ErrorCode::Invalid, format!("cannot read {path}: {error}")))?;
+    if !metadata.is_file() {
+        return Err(ApiError::new(ErrorCode::Invalid, format!("{path} is not a file")));
+    }
+    if metadata.len() > import::MAX_FILE as u64 {
+        return Err(ApiError::new(
+            ErrorCode::Invalid,
+            format!("the file is larger than {} bytes", import::MAX_FILE),
+        ));
+    }
+    let bytes = fs::read(absolute).map_err(|error| ApiError::new(ErrorCode::Invalid, format!("cannot read {path}: {error}")))?;
+    if bytes.len() > import::MAX_FILE {
+        return Err(ApiError::new(
+            ErrorCode::Invalid,
+            format!("the file is larger than {} bytes", import::MAX_FILE),
+        ));
+    }
+    Ok(bytes)
+}
+
+fn read_import(path: &str, password: Option<&str>, key_file: Option<&str>) -> Result<import::Parsed, ApiError> {
+    let bytes = read_input(path)?;
+    let file_name = Path::new(path)
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let format = import::detect(&file_name, &bytes)
+        .ok_or_else(|| ApiError::new(ErrorCode::Invalid, "this file is not a Tessera backup or a KeePassXC export"))?;
+    let key = match key_file {
+        Some(key_file) => Some(Zeroizing::new(read_input(key_file)?)),
+        None => None,
+    };
+    let unlock = Unlock { password: password.map(str::as_bytes), key_file: key.as_deref().map(Vec::as_slice) };
+    Ok(import::read(format, &bytes, Some(&unlock))?)
+}
+
+fn export_target(path: &str, overwrite: bool) -> Result<PathBuf, ApiError> {
+    let target = PathBuf::from(path);
+    if !target.is_absolute() {
+        return Err(ApiError::new(ErrorCode::Invalid, "the export path must be absolute"));
+    }
+    if target.is_dir() {
+        return Err(ApiError::new(ErrorCode::Invalid, "the export path is a directory"));
+    }
+    if target.exists() && !overwrite {
+        return Err(ApiError::new(ErrorCode::Invalid, "the file already exists; choose overwrite to replace it"));
+    }
+    let parent = target
+        .parent()
+        .ok_or_else(|| ApiError::new(ErrorCode::Invalid, "the export path has no folder"))?;
+    if !parent.is_dir() {
+        return Err(ApiError::new(ErrorCode::Invalid, "the export folder does not exist"));
+    }
+    Ok(target)
+}
+
+fn write_export(target: &Path, bytes: &[u8]) -> Result<(), ApiError> {
+    let parent = target.parent().unwrap_or_else(|| Path::new("/"));
+    let name = target.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "export".into());
+    let temporary = parent.join(format!(".{name}.{}.tmp", tessera_core::Id::random().map_err(ApiError::from)?));
+    let written = (|| -> std::io::Result<()> {
+        let mut file = fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary)?;
+        file.set_permissions(fs::Permissions::from_mode(0o600))?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        fs::rename(&temporary, target)
+    })();
+    match written {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            let _ = fs::remove_file(&temporary);
+            Err(ApiError::new(ErrorCode::Invalid, format!("cannot write {}: {error}", target.display())))
+        }
+    }
 }
 
 fn entry_of(vault: &mut Vault, id: tessera_core::Id) -> Result<&Item, ApiError> {

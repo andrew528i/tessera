@@ -13,7 +13,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tessera_api::{
-    Code, Created, Entry, ErrorCode, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, ItemView, Request, Response, Revealed, Secret, SmsCode, Style,
+    ActivityView, Code, Created, Entry, ErrorCode, ExportFormat, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated, GeneratedView,
+    GroupView, ImportChoices, ImportPreviewView, ItemView, LossView, Placement, Request, Response, Revealed, Secret, SmsCode, Style,
+    UndoPreviewView, Undone,
 };
 use tessera_core::format::{masked_value, shown_value};
 use tessera_core::{Id, Kind, Tag};
@@ -299,6 +301,67 @@ impl Client {
             .open(file)
             .map_err(|error| Failure::from(format!("Cannot write {file}: {error}")))?;
         output.write_all(exported.file.as_bytes()).map_err(|error| Failure::from(format!("Cannot write {file}: {error}")))
+    }
+
+    fn optional_password(password: &str) -> Option<Zeroizing<String>> {
+        (!password.is_empty()).then(|| Zeroizing::new(password.to_owned()))
+    }
+
+    pub fn preview_import(&self, path: &str, password: &str, key_file: &str) -> Outcome<ImportPreviewView> {
+        let key_file = (!key_file.is_empty()).then(|| key_file.to_owned());
+        let mut session = guard(&self.session);
+        self.call(
+            &mut session,
+            &Request::ImportPreview { path: path.to_owned(), password: Self::optional_password(password), key_file },
+            REQUEST_TIMEOUT,
+        )
+    }
+
+    pub fn import_file(&self, path: &str, password: &str, key_file: &str, placement: Placement) -> Outcome<FileImportReport> {
+        let key_file = (!key_file.is_empty()).then(|| key_file.to_owned());
+        let mut session = guard(&self.session);
+        self.call(
+            &mut session,
+            &Request::ImportFile {
+                path: path.to_owned(),
+                password: Self::optional_password(password),
+                key_file,
+                placement,
+                choices: ImportChoices::default(),
+            },
+            REQUEST_TIMEOUT,
+        )
+    }
+
+    pub fn activity(&self) -> Outcome<Vec<ActivityView>> {
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::Activity, REQUEST_TIMEOUT)
+    }
+
+    pub fn undo_preview(&self, activity: &str) -> Outcome<UndoPreviewView> {
+        let activity: Id = activity.parse().map_err(|_| Failure::from("The import is no longer there"))?;
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::UndoPreview { activity }, REQUEST_TIMEOUT)
+    }
+
+    pub fn undo_import(&self, activity: &str) -> Outcome<Undone> {
+        let activity: Id = activity.parse().map_err(|_| Failure::from("The import is no longer there"))?;
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::UndoImport { activity }, REQUEST_TIMEOUT)
+    }
+
+    pub fn export_preview(&self, format: ExportFormat, password: &str) -> Outcome<Vec<LossView>> {
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::ExportPreview { password: Zeroizing::new(password.to_owned()), format }, REQUEST_TIMEOUT)
+    }
+
+    pub fn export_file(&self, format: ExportFormat, password: &str, path: &str, overwrite: bool) -> Outcome<ExportedFile> {
+        let mut session = guard(&self.session);
+        self.call(
+            &mut session,
+            &Request::ExportFile { password: Zeroizing::new(password.to_owned()), format, path: path.to_owned(), overwrite },
+            REQUEST_TIMEOUT,
+        )
     }
 
     pub fn import_totp(&self, path: &str, value: &str) -> Outcome<String> {
@@ -674,6 +737,7 @@ fn guard<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
     use std::thread;
     use std::time::Duration;
 
@@ -1146,6 +1210,81 @@ mod tests {
         let path = vault.add("Mail", "", "", "", "");
         assert_eq!(vault.client.import_totp(&path, "jbsw y3dp ehpk 3pxp").unwrap(), "otpauth://totp/Imported%20TOTP?secret=JBSWY3DPEHPK3PXP");
         assert_eq!(vault.entries()[0]["hasTotp"], true);
+    }
+
+    #[test]
+    fn files_are_previewed_imported_undone_exported_and_logged() {
+        let vault = Vault::new();
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures");
+        let xml = fixtures.join("keepassxc.xml");
+        let xml = xml.to_str().unwrap();
+        let preview = vault.client.preview_import(xml, "", "").unwrap();
+        assert_eq!(preview.format, tessera_api::ImportFormat::KeepassXml);
+        let total = preview.total;
+        let recycled = preview.rows.iter().filter(|row| row.in_recycle_bin).count();
+        let importable = total - recycled;
+        assert!(total > 10 && recycled == 1 && preview.rows.len() == total);
+        assert_eq!(preview.needs_password, false);
+        assert!(preview.rows.iter().any(|row| row.in_recycle_bin && !row.checked_by_default));
+
+        let kdbx = fixtures.join("keepassxc-keyfile-argon2id.kdbx");
+        let key = fixtures.join("keepassxc-keyfile.key");
+        let preview = vault.client.preview_import(kdbx.to_str().unwrap(), "probe-pass", key.to_str().unwrap()).unwrap();
+        assert_eq!(preview.format, tessera_api::ImportFormat::Kdbx);
+        assert_eq!(preview.needs_password, true);
+        assert_eq!(preview.total, 20);
+        assert!(vault.client.preview_import(kdbx.to_str().unwrap(), "wrong", key.to_str().unwrap()).is_err());
+
+        let placement = Placement::Group { name: "KeePassXC".into() };
+        let report = vault.client.import_file(xml, "", "", placement.clone()).unwrap();
+        assert_eq!(report.added, importable);
+        assert_eq!(report.duplicates, 0);
+        assert!(vault.entries().iter().any(|entry| entry["title"] == "Mail" && entry["group"] == "KeePassXC"));
+        let again = vault.client.import_file(xml, "", "", placement).unwrap();
+        assert_eq!(again.added, 0);
+        assert_eq!(again.duplicates, importable);
+
+        let activity = vault.client.activity().unwrap();
+        let first = activity.iter().find(|item| item.id == report.activity).unwrap();
+        assert_eq!(first.action, "import");
+        assert!(first.outcome.contains(&format!("{importable} added")));
+        assert!(activity[0].outcome.contains("0 added"));
+        let id = report.activity.to_string();
+        let preview = vault.client.undo_preview(&id).unwrap();
+        assert_eq!(preview.entries, importable);
+        assert_eq!(preview.edited, 0);
+        assert_eq!(preview.restored, 0);
+        assert_eq!(preview.undone, false);
+
+        let folder = tempfile::tempdir().unwrap();
+        let target = folder.path().join("vault.xml");
+        let target_path = target.to_str().unwrap();
+        let losses = vault.client.export_preview(ExportFormat::KeepassXml, MASTER).unwrap();
+        assert!(losses.is_empty());
+        let wrong = vault.client.export_file(ExportFormat::KeepassXml, "wrong password", target_path, false).unwrap_err();
+        assert!(!wrong.locked());
+        assert!(!Path::new(target_path).exists(), "a wrong password writes nothing");
+        let exported = vault.client.export_file(ExportFormat::KeepassXml, MASTER, target_path, false).unwrap();
+        assert_eq!(exported.lost, losses);
+        let text = fs::read_to_string(&target).unwrap();
+        assert!(text.contains("<KeePassFile>") && text.contains("Mail"));
+        assert_eq!(fs::metadata(&target).unwrap().permissions().mode() & 0o777, 0o600);
+        let refused = vault.client.export_file(ExportFormat::KeepassXml, MASTER, target_path, false).unwrap_err();
+        assert!(refused.message().contains("already exists"));
+        vault.client.export_file(ExportFormat::KeepassXml, MASTER, target_path, true).unwrap();
+        let backup = folder.path().join("backup.tessera");
+        vault.client.export_file(ExportFormat::TesseraBackup, MASTER, backup.to_str().unwrap(), false).unwrap();
+        assert!(fs::metadata(&backup).unwrap().len() > 0);
+        let activity = vault.client.activity().unwrap();
+        assert_eq!(activity[0].action, "export");
+        assert!(activity[0].outcome.contains("entries exported"));
+
+        let undone = vault.client.undo_import(&id).unwrap();
+        assert_eq!(undone.trashed, importable);
+        assert_eq!(vault.client.undo_import(&id).unwrap().trashed, 0);
+        assert!(vault.entries().iter().all(|entry| entry["title"] != "Mail"));
+        let activity = vault.client.activity().unwrap();
+        assert!(activity.iter().find(|item| item.id.to_string() == id).unwrap().undone.is_some());
     }
 
     #[test]

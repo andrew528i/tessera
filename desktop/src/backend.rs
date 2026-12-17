@@ -106,6 +106,24 @@ pub mod qobject {
         #[qsignal]
         #[cxx_name = "unlockVisibleAssigned"]
         fn unlock_visible_assigned(self: Pin<&mut Backend>, visible: bool);
+        #[qsignal]
+        #[cxx_name = "importPreviewReady"]
+        fn import_preview_ready(self: Pin<&mut Backend>, preview: QString);
+        #[qsignal]
+        #[cxx_name = "importFinished"]
+        fn import_finished(self: Pin<&mut Backend>, report: QString);
+        #[qsignal]
+        #[cxx_name = "activityReady"]
+        fn activity_ready(self: Pin<&mut Backend>, activity: QString);
+        #[qsignal]
+        #[cxx_name = "undoPreviewReady"]
+        fn undo_preview_ready(self: Pin<&mut Backend>, preview: QString);
+        #[qsignal]
+        #[cxx_name = "exportLost"]
+        fn export_lost(self: Pin<&mut Backend>, losses: QString);
+        #[qsignal]
+        #[cxx_name = "exportDone"]
+        fn export_done(self: Pin<&mut Backend>, message: QString);
 
         #[qinvokable]
         fn unlock(self: Pin<&mut Backend>, password: &QString);
@@ -155,6 +173,27 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "exportPasskey"]
         fn export_passkey(self: Pin<&mut Backend>, path: &QString, password: &QString, file: &QString);
+        #[qinvokable]
+        #[cxx_name = "previewImport"]
+        fn preview_import(self: Pin<&mut Backend>, path: &QString, password: &QString, key_file: &QString);
+        #[qinvokable]
+        #[cxx_name = "importFile"]
+        fn import_file(self: Pin<&mut Backend>, path: &QString, password: &QString, key_file: &QString, placement: &QString, group: &QString);
+        #[qinvokable]
+        #[cxx_name = "loadActivity"]
+        fn load_activity(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "undoPreview"]
+        fn undo_preview(self: Pin<&mut Backend>, id: &QString);
+        #[qinvokable]
+        #[cxx_name = "undoImport"]
+        fn undo_import(self: Pin<&mut Backend>, id: &QString);
+        #[qinvokable]
+        #[cxx_name = "exportPreview"]
+        fn export_preview(self: Pin<&mut Backend>, format: &QString, password: &QString);
+        #[qinvokable]
+        #[cxx_name = "exportFile"]
+        fn export_file(self: Pin<&mut Backend>, format: &QString, password: &QString, path: &QString);
         #[qinvokable]
         #[cxx_name = "createGroup"]
         fn create_group(self: Pin<&mut Backend>, name: &QString);
@@ -403,6 +442,27 @@ impl Backend {
             Update::StatusText(status) => self.status_assigned(text(&status)),
             Update::StatusError(error) => self.status_error_assigned(error),
             Update::UnlockVisible(visible) => self.unlock_visible_assigned(visible),
+            Update::ImportPreview(preview) => {
+                let value = serde_json::to_value(&preview).unwrap_or_default();
+                self.import_preview_ready(json(&value));
+            }
+            Update::ImportDone(report) => {
+                let value = serde_json::to_value(&report).unwrap_or_default();
+                self.import_finished(json(&value));
+            }
+            Update::Activity(items) => {
+                let value = serde_json::to_value(&items).unwrap_or_default();
+                self.activity_ready(json(&value));
+            }
+            Update::UndoPreview(preview) => {
+                let value = serde_json::to_value(&preview).unwrap_or_default();
+                self.undo_preview_ready(json(&value));
+            }
+            Update::ExportLost(lost) => {
+                let value = serde_json::to_value(&lost).unwrap_or_default();
+                self.export_lost(json(&value));
+            }
+            Update::ExportDone(message) => self.export_done(text(&message)),
         }
     }
 }
@@ -486,6 +546,46 @@ impl qobject::Backend {
     pub fn export_passkey(self: Pin<&mut Self>, path: &QString, password: &QString, file: &QString) {
         let (path, password, file) = (path.to_string(), Zeroizing::new(password.to_string()), file.to_string());
         self.drive(move |controller| controller.export_passkey(path, password, file));
+    }
+
+    pub fn preview_import(self: Pin<&mut Self>, path: &QString, password: &QString, key_file: &QString) {
+        let (path, password, key_file) = (path.to_string(), Zeroizing::new(password.to_string()), key_file.to_string());
+        self.drive(move |controller| controller.preview_import(path, password, key_file));
+    }
+
+    pub fn import_file(self: Pin<&mut Self>, path: &QString, password: &QString, key_file: &QString, placement: &QString, group: &QString) {
+        let (path, password, key_file, placement, group) = (
+            path.to_string(),
+            Zeroizing::new(password.to_string()),
+            key_file.to_string(),
+            placement.to_string(),
+            group.to_string(),
+        );
+        self.drive(move |controller| controller.import_file(path, password, key_file, placement, group));
+    }
+
+    pub fn load_activity(self: Pin<&mut Self>) {
+        self.drive(Controller::load_activity);
+    }
+
+    pub fn undo_preview(self: Pin<&mut Self>, id: &QString) {
+        let id = id.to_string();
+        self.drive(move |controller| controller.undo_preview(id));
+    }
+
+    pub fn undo_import(self: Pin<&mut Self>, id: &QString) {
+        let id = id.to_string();
+        self.drive(move |controller| controller.undo_import(id));
+    }
+
+    pub fn export_preview(self: Pin<&mut Self>, format: &QString, password: &QString) {
+        let (format, password) = (format.to_string(), Zeroizing::new(password.to_string()));
+        self.drive(move |controller| controller.export_preview(format, password));
+    }
+
+    pub fn export_file(self: Pin<&mut Self>, format: &QString, password: &QString, path: &QString) {
+        let (format, password, path) = (format.to_string(), Zeroizing::new(password.to_string()), path.to_string());
+        self.drive(move |controller| controller.export_file(format, password, path));
     }
 
     pub fn delete_entry(self: Pin<&mut Self>, path: &QString) {

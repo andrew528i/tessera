@@ -1,0 +1,8 @@
+{
+  "relyingParty": "example.org",
+  "url": "https://example.org/login",
+  "username": "passkey-user",
+  "credentialId": "cHJvYmUtaWQ",
+  "userHandle": "cHJvYmUtdXNlcg",
+  "privateKey": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgjtPXWLTiHBWSYg8Z\n/5WUa+zNd7FXGWPd2T6CFhT+PA2hRANCAATXS9t8RMQP7UXL9bP1z59gtDj6Sj3j\nY8womFNqPLEuD4KQ8VHMRSrIobAgJ4xFlUg/Urk84gFRwvQJ3HB4luMT\n-----END PRIVATE KEY-----\n"
+}

@@ -1,22 +1,23 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use aws_lc_rs::digest;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
+use crate::activity::{self, Action, Activity};
 use crate::backup;
 use crate::clock::{Stamp, now_millis};
 use crate::crypto::KdfParams;
 use crate::error::{Error, Result, invalid};
 use crate::id::{ID_LEN, Id};
-use crate::item::{Attachment, Field, Item, Kind, field, is_known_field};
+use crate::import::{self, Format, Parsed};
+use crate::item::{Attachment, Field, Item, Kind, field, is_known_field, is_secret_field};
 use crate::keys::{Header, Keys};
 use crate::members::{Claim, Members, resign, sign_vault};
 use crate::order;
 use crate::protocol::{MAX_ATTACHMENT, Version};
 use crate::replica::{self, BlobRow, LIVE_BLOBS, Row};
-use crate::totp::Totp;
 use crate::vector::Vector;
 
 pub const TRASH_MILLIS: u64 = 30 * 24 * 60 * 60 * 1000;
@@ -52,6 +53,85 @@ pub struct Group {
     pub id: Id,
     pub name: String,
     pub count: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Placement {
+    KeepFolders,
+    Group(String),
+    General,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct ImportReport {
+    pub activity: Id,
+    pub added: usize,
+    pub replaced: usize,
+    pub copied: usize,
+    pub updated: usize,
+    pub skipped_user: usize,
+    pub skipped_copies: usize,
+    pub skipped_recycle: usize,
+    pub duplicates: usize,
+    pub renamed: usize,
+    pub skipped: Vec<import::Skipped>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ConflictChoice {
+    #[default]
+    KeepBoth,
+    Replace,
+    Skip,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportChoices {
+    pub keys: Option<Vec<String>>,
+    pub conflicts: BTreeMap<String, ConflictChoice>,
+    pub default_conflict: ConflictChoice,
+}
+
+impl Default for ImportChoices {
+    fn default() -> Self {
+        Self { keys: None, conflicts: BTreeMap::new(), default_conflict: ConflictChoice::KeepBoth }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RowStatus {
+    New,
+    Copy,
+    Conflict { existing_id: Id, existing_title: String, existing_group: String, changed_fields: Vec<String> },
+    Update { existing_id: Id, existing_title: String, existing_group: String, changed_fields: Vec<String> },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PreviewRow {
+    pub key: String,
+    pub kind: Kind,
+    pub title: String,
+    pub username: String,
+    pub host: String,
+    pub group: Option<String>,
+    pub in_recycle_bin: bool,
+    pub expired: bool,
+    pub warnings: Vec<import::Warning>,
+    pub status: RowStatus,
+    pub checked_by_default: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportPreview {
+    pub rows: Vec<PreviewRow>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UndoPreview {
+    pub entries: usize,
+    pub edited: usize,
+    pub restored: usize,
+    pub undone: bool,
 }
 
 pub struct Vault {
@@ -564,7 +644,7 @@ impl Vault {
     pub fn backup(&mut self, password: &[u8], kdf: KdfParams, now: u64) -> Result<Vec<u8>> {
         self.header()?.unlock(password)?;
         self.refresh()?;
-        let items: Vec<Item> = self.cache.values().filter(|item| !item.is_purged() && item.kind != Kind::Usage).cloned().collect();
+        let items: Vec<Item> = self.cache.values().filter(|item| !item.is_purged() && !matches!(item.kind, Kind::Usage | Kind::Activity)).cloned().collect();
         let mut files = Vec::new();
         for item in &items {
             for (id, _) in item.live_attachments() {
@@ -577,55 +657,410 @@ impl Vault {
     }
 
     pub fn import(&mut self, backup: &backup::Backup) -> Result<backup::Imported> {
+        let state = self.backup_state()?;
+        let (imported, _) = self.write(|batch| apply_backup(batch, backup, &state, None))?;
+        Ok(imported)
+    }
+
+    fn backup_state(&mut self) -> Result<BackupState> {
         self.refresh()?;
-        let groups: BTreeMap<String, Id> =
-            live_groups(&self.cache).map(|group| (group.value(field::TITLE).unwrap_or_default().to_owned(), group.id)).collect();
-        let present: BTreeSet<Content> = self.cache.values().filter(|item| is_entry(item)).map(content).collect();
-        let known: BTreeSet<Id> = self.cache.values().filter(|item| !item.is_purged()).map(|item| item.id).collect();
-        let gone: BTreeSet<Id> = self.cache.values().filter(|item| item.is_purged()).map(|item| item.id).collect();
-        let mut renamed: BTreeMap<String, Id> = BTreeMap::new();
-        let mut imported = backup::Imported { skipped: backup.items.iter().filter(|item| gone.contains(&item.id)).count(), ..Default::default() };
-        self.write(|batch| {
-            let usable = backup.items.iter().filter(|item| !item.is_purged() && item.kind != Kind::Usage && !gone.contains(&item.id));
-            let (folders, items): (Vec<&Item>, Vec<&Item>) = usable.partition(|item| item.kind == Kind::Group);
-            for folder in folders {
-                let name = folder.value(field::TITLE).unwrap_or_default();
-                match groups.get(name) {
-                    Some(existing) if *existing != folder.id && !known.contains(&folder.id) => {
-                        renamed.insert(folder.id.to_string(), *existing);
-                    }
-                    _ => {
-                        merge_into(batch, folder.clone(), &known)?;
-                    }
-                }
+        Ok(BackupState {
+            groups: live_groups(&self.cache).map(|group| (group.value(field::TITLE).unwrap_or_default().to_owned(), group.id)).collect(),
+            present: self.cache.values().filter(|item| is_entry(item)).map(content).collect(),
+            known: self.cache.values().filter(|item| !item.is_purged()).map(|item| item.id).collect(),
+            gone: self.cache.values().filter(|item| item.is_purged()).map(|item| item.id).collect(),
+        })
+    }
+
+    pub fn import_preview(&mut self, parsed: &Parsed) -> Result<ImportPreview> {
+        self.refresh()?;
+        self.preview_parsed(parsed)
+    }
+
+    fn preview_parsed(&self, parsed: &Parsed) -> Result<ImportPreview> {
+        let index = PreviewIndex::build(&self.cache);
+        let mut rows = Vec::with_capacity(parsed.drafts.len());
+        for draft in &parsed.drafts {
+            if draft.kind == Kind::Group || draft.kind.is_record() {
+                return Err(invalid("this file holds an entry that cannot be imported"));
             }
-            for original in items {
-                let mut item = original.clone();
-                if let Some(group) = item.value(field::GROUP).and_then(|group| renamed.get(group)).copied()
-                    && let Some(current) = item.fields.get_mut(field::GROUP)
-                {
-                    current.value = Some(group.to_string());
+            let fields = normalized_fields(&draft.changes)?;
+            let digest = fields_content(draft.kind, &fields);
+            let backup_id = if parsed.format == Format::TesseraBackup { draft.key.parse::<Id>().ok() } else { None };
+            let status = if let Some(existing) = backup_id.and_then(|id| index.by_id(id)) {
+                if existing.content == digest {
+                    RowStatus::Copy
+                } else {
+                    RowStatus::Update {
+                        existing_id: existing.id,
+                        existing_title: existing.title.clone(),
+                        existing_group: existing.group.clone(),
+                        changed_fields: changed_names(&fields, &existing.fields),
+                    }
                 }
-                if !known.contains(&item.id) && is_entry(&item) && present.contains(&content(&item)) {
-                    imported.skipped += 1;
+            } else if index.by_content.contains_key(&digest) {
+                RowStatus::Copy
+            } else if let Some(existing) = index.by_identity.get(&row_identity(draft.kind, &fields)).map(|i| &index.entries[*i]) {
+                RowStatus::Conflict {
+                    existing_id: existing.id,
+                    existing_title: existing.title.clone(),
+                    existing_group: existing.group.clone(),
+                    changed_fields: changed_names(&fields, &existing.fields),
+                }
+            } else {
+                RowStatus::New
+            };
+            let checked_by_default = !(draft.recycle || matches!(status, RowStatus::Copy));
+            let title = fields.get(field::TITLE).map(|(value, _)| value.clone()).unwrap_or_default();
+            let username = if draft.kind == Kind::Login {
+                fields.get(field::USERNAME).map(|(value, _)| value.clone()).unwrap_or_default()
+            } else {
+                String::new()
+            };
+            let host = fields
+                .get(field::URLS)
+                .and_then(|(value, _)| value.lines().next())
+                .and_then(import_host)
+                .unwrap_or_default();
+            rows.push(PreviewRow {
+                key: draft.key.clone(),
+                kind: draft.kind,
+                title,
+                username,
+                host,
+                group: draft.group.clone(),
+                in_recycle_bin: draft.recycle,
+                expired: draft.expired,
+                warnings: draft.warnings.clone(),
+                status,
+                checked_by_default,
+            });
+        }
+        Ok(ImportPreview { rows })
+    }
+
+    pub fn import_drafts(&mut self, parsed: &Parsed, placement: &Placement, device_name: &str, now: u64) -> Result<ImportReport> {
+        self.import_choices(parsed, placement, device_name, now, &ImportChoices::default())
+    }
+
+    pub fn import_choices(
+        &mut self,
+        parsed: &Parsed,
+        placement: &Placement,
+        device_name: &str,
+        now: u64,
+        choices: &ImportChoices,
+    ) -> Result<ImportReport> {
+        self.refresh()?;
+        let preview = self.preview_parsed(parsed)?;
+        let row_keys: BTreeSet<String> = preview.rows.iter().map(|row| row.key.clone()).collect();
+        let selected: BTreeSet<String> = match &choices.keys {
+            None => preview.rows.iter().filter(|row| row.checked_by_default).map(|row| row.key.clone()).collect(),
+            Some(keys) => {
+                for key in keys {
+                    if !row_keys.contains(key) {
+                        return Err(invalid("The file changed since it was read; read it again"));
+                    }
+                }
+                keys.iter().cloned().collect()
+            }
+        };
+        for key in choices.conflicts.keys() {
+            if !row_keys.contains(key) {
+                return Err(invalid("The file changed since it was read; read it again"));
+            }
+            let row = preview.rows.iter().find(|row| &row.key == key).unwrap();
+            if !matches!(row.status, RowStatus::Conflict { .. }) {
+                return Err(invalid(format!("entry {key} is not a conflict")));
+            }
+        }
+        let old = activity::old_activities(self)?;
+        let mut group_map: BTreeMap<String, Id> =
+            live_groups(&self.cache).map(|group| (group.value(field::TITLE).unwrap_or_default().trim().to_lowercase(), group.id)).collect();
+        let mut taken: Vec<(Identity, Id)> = self.cache.values().filter(|item| is_entry(item)).map(|item| (identity(item), item.id)).collect();
+        let mut present: BTreeSet<Content> = self.cache.values().filter(|item| is_entry(item)).map(content).collect();
+        let format = parsed.format;
+        let source = format.source().name();
+        let placement_text = placement_text(placement);
+        let mut skipped = parsed.skipped.clone();
+        let mut created_groups: Vec<Id> = Vec::new();
+        let mut created_entries: Vec<Id> = Vec::new();
+        let mut restores: Vec<(Id, Stamp)> = Vec::new();
+        let mut added = 0usize;
+        let mut replaced = 0usize;
+        let mut copied = 0usize;
+        let mut updated = 0usize;
+        let mut skipped_user = 0usize;
+        let mut skipped_copies = 0usize;
+        let mut skipped_recycle = 0usize;
+        let mut activity_id = Id::default();
+        let mut outcome = String::new();
+        let backup_items: HashMap<Id, &Item> = parsed
+            .backup
+            .as_ref()
+            .filter(|_| format == Format::TesseraBackup)
+            .map(|backup| {
+                backup
+                    .items
+                    .iter()
+                    .filter(|item| !item.is_purged() && item.kind != Kind::Group && !item.kind.is_record())
+                    .map(|item| (item.id, item))
+                    .collect()
+            })
+            .unwrap_or_default();
+        self.write(|batch| {
+            let mut target: Option<Option<Id>> = None;
+            for (index, draft) in parsed.drafts.iter().enumerate() {
+                let row = &preview.rows[index];
+                let fields = normalized_fields(&draft.changes)?;
+                let digest = fields_content(draft.kind, &fields);
+                let is_backup = format == Format::TesseraBackup;
+                let backup_item = if is_backup { draft.key.parse::<Id>().ok().and_then(|id| backup_items.get(&id).copied()) } else { None };
+                if !selected.contains(&row.key) {
+                    if draft.recycle {
+                        skipped_recycle += 1;
+                    } else if matches!(row.status, RowStatus::Copy) {
+                        skipped_copies += 1;
+                    } else {
+                        skipped_user += 1;
+                    }
                     continue;
                 }
-                for (id, _) in item.live_attachments() {
-                    if replica::load_blob(&batch.tx, *id)?.is_none()
-                        && let Some(data) = backup.file(*id)
-                    {
-                        batch.put_blob(*id, data)?;
+                match &row.status {
+                    RowStatus::New => {
+                        if present.contains(&digest) {
+                            skipped_copies += 1;
+                            continue;
+                        }
+                        if let Some(original) = backup_item.filter(|_| is_backup) {
+                            let mut item = original.clone();
+                            if let Some(group) = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)? {
+                                item.set(field::GROUP, Some(group.to_string()), false, batch.stamp);
+                            } else if !matches!(placement, Placement::KeepFolders) || draft.group.is_none() {
+                                item.set(field::GROUP, None, false, batch.stamp);
+                            }
+                            copy_backup_files(batch, parsed.backup.as_ref().unwrap(), &item)?;
+                            let id = item.id;
+                            taken.push((identity(&item), id));
+                            present.insert(digest);
+                            batch.save(item)?;
+                            added += 1;
+                            created_entries.push(id);
+                        } else {
+                            let changes = normalize(&draft.changes)?;
+                            let mut item = Item::new(Id::random()?, draft.kind, batch.stamp);
+                            apply(&mut item, &changes, batch.stamp);
+                            if taken.iter().any(|(known, _)| *known == identity(&item)) {
+                                rename_entry(&mut item, &taken, source, batch.stamp)?;
+                            }
+                            let group = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)?;
+                            item.set(field::GROUP, group.map(|id| id.to_string()), false, batch.stamp);
+                            let id = item.id;
+                            taken.push((identity(&item), id));
+                            present.insert(digest);
+                            batch.save(item)?;
+                            added += 1;
+                            created_entries.push(id);
+                        }
+                    }
+                    RowStatus::Copy => {
+                        let changes = normalize(&draft.changes)?;
+                        let mut item = Item::new(Id::random()?, draft.kind, batch.stamp);
+                        apply(&mut item, &changes, batch.stamp);
+                        rename_entry(&mut item, &taken, source, batch.stamp)?;
+                        let group = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)?;
+                        item.set(field::GROUP, group.map(|id| id.to_string()), false, batch.stamp);
+                        let id = item.id;
+                        taken.push((identity(&item), id));
+                        present.insert(digest);
+                        batch.save(item)?;
+                        copied += 1;
+                        created_entries.push(id);
+                    }
+                    RowStatus::Conflict { existing_id, .. } => {
+                        let choice = choices.conflicts.get(&row.key).copied().unwrap_or(choices.default_conflict);
+                        match choice {
+                            ConflictChoice::Skip => skipped_user += 1,
+                            ConflictChoice::Replace => {
+                                replace_entry(batch, *existing_id, &fields, &mut restores)?;
+                                replaced += 1;
+                                present.insert(digest);
+                            }
+                            ConflictChoice::KeepBoth => {
+                                let changes = normalize(&draft.changes)?;
+                                let mut item = Item::new(Id::random()?, draft.kind, batch.stamp);
+                                apply(&mut item, &changes, batch.stamp);
+                                rename_entry(&mut item, &taken, source, batch.stamp)?;
+                                let group = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)?;
+                                item.set(field::GROUP, group.map(|id| id.to_string()), false, batch.stamp);
+                                let id = item.id;
+                                taken.push((identity(&item), id));
+                                present.insert(digest);
+                                batch.save(item)?;
+                                copied += 1;
+                                created_entries.push(id);
+                            }
+                        }
+                    }
+                    RowStatus::Update { existing_id, .. } => {
+                        let Some(original) = backup_item else {
+                            replace_entry(batch, *existing_id, &fields, &mut restores)?;
+                            replaced += 1;
+                            continue;
+                        };
+                        let current = batch.load(*existing_id)?;
+                        let before = current.content();
+                        let mut merged = current.clone();
+                        merged.remember(batch.stamp);
+                        let mut incoming = original.clone();
+                        copy_backup_files(batch, parsed.backup.as_ref().unwrap(), &incoming)?;
+                        merged.merge(&incoming)?;
+                        if merged == current {
+                            skipped_copies += 1;
+                            continue;
+                        }
+                        if let Some(version) = merged.history.iter().rev().find(|version| version.stamp == batch.stamp) {
+                            restores.push((*existing_id, version.stamp));
+                        } else if let Some(version) = merged.history.iter().rev().find(|version| version.fields == before) {
+                            restores.push((*existing_id, version.stamp));
+                        }
+                        incoming.id = *existing_id;
+                        batch.save(merged)?;
+                        updated += 1;
+                        present.insert(digest);
                     }
                 }
-                match merge_into(batch, item, &known)? {
-                    Merge::Added => imported.added += 1,
-                    Merge::Updated => imported.merged += 1,
-                    Merge::Same => imported.skipped += 1,
-                }
             }
+            outcome = format!(
+                "{added} added, {replaced} replaced, {copied} copied, {updated} updated, {skipped_user} skipped, {skipped_copies} copies skipped, {skipped_recycle} left in recycle bin"
+            );
+            let mut action = Activity::new(Action::Import, now, device_name, format.name(), &outcome, &placement_text);
+            action.entries = created_entries.clone();
+            action.groups = created_groups.clone();
+            action.merged = updated;
+            action.restores = restores.clone();
+            activity_id = activity::save(batch, action, &old)?;
             Ok(())
         })?;
-        Ok(imported)
+        let duplicates = skipped_copies;
+        let renamed = copied;
+        Ok(ImportReport {
+            activity: activity_id,
+            added,
+            replaced,
+            copied,
+            updated,
+            skipped_user,
+            skipped_copies,
+            skipped_recycle,
+            duplicates,
+            renamed,
+            skipped: std::mem::take(&mut skipped),
+        })
+    }
+
+    pub fn undo_preview(&mut self, activity_id: Id) -> Result<UndoPreview> {
+        self.refresh()?;
+        let action = self.action(activity_id)?;
+        if action.action != Action::Import {
+            return Err(invalid("only an import can be undone"));
+        }
+        if action.undone.is_some() {
+            return Ok(UndoPreview { entries: 0, edited: 0, restored: 0, undone: true });
+        }
+        let mut entries = 0;
+        let mut edited = 0;
+        for id in &action.entries {
+            if let Some(item) = self.cache.get(id).filter(|item| is_entry(item)) {
+                entries += 1;
+                if newest(item).is_some_and(|stamp| stamp > item.created) {
+                    edited += 1;
+                }
+            }
+        }
+        let restored = action
+            .restores
+            .iter()
+            .filter(|(id, stamp)| {
+                self.cache
+                    .get(id)
+                    .filter(|item| is_entry(item))
+                    .is_some_and(|item| item.history.iter().any(|version| version.stamp == *stamp))
+            })
+            .count();
+        Ok(UndoPreview { entries, edited, restored, undone: false })
+    }
+
+    pub fn undo_import(&mut self, activity_id: Id) -> Result<usize> {
+        self.refresh()?;
+        let action = self.action(activity_id)?;
+        if action.action != Action::Import {
+            return Err(invalid("only an import can be undone"));
+        }
+        if action.undone.is_some() {
+            return Ok(0);
+        }
+        let to_trash: Vec<Id> = action
+            .entries
+            .iter()
+            .copied()
+            .filter(|id| self.cache.get(id).is_some_and(is_entry))
+            .collect();
+        let edited = to_trash
+            .iter()
+            .filter(|id| self.cache.get(id).is_some_and(|item| newest(item).is_some_and(|stamp| stamp > item.created)))
+            .count();
+        let empty_groups: Vec<Id> = action
+            .groups
+            .iter()
+            .copied()
+            .filter(|group| {
+                let Some(item) = self.cache.get(group).filter(|item| item.kind == Kind::Group && !item.is_purged()) else {
+                    return false;
+                };
+                let _ = item;
+                self.cache.values().filter(|entry| is_entry(entry) && entry.group() == Some(*group)).all(|entry| to_trash.contains(&entry.id))
+            })
+            .collect();
+        let restores = action.restores.clone();
+        let now = now_millis();
+        let trashed = to_trash.len();
+        self.write(|batch| {
+            for (id, version) in &restores {
+                let Ok(mut item) = batch.entry(*id) else {
+                    continue;
+                };
+                let Some(fields) = item.history.iter().find(|candidate| candidate.stamp == *version).map(|candidate| candidate.fields.clone()) else {
+                    continue;
+                };
+                item.remember(batch.stamp);
+                let names: Vec<String> = item.content().into_keys().chain(fields.keys().cloned()).collect();
+                for name in names {
+                    let value = fields.get(&name);
+                    item.set(&name, value.map(|value| value.value.clone()), value.is_some_and(|value| value.protected), batch.stamp);
+                }
+                batch.save(item)?;
+            }
+            for id in &to_trash {
+                let mut item = batch.load(*id)?;
+                if item.trashed_at().is_none() {
+                    item.set(field::TRASHED, Some(batch.stamp.millis.to_string()), false, batch.stamp);
+                    batch.save(item)?;
+                }
+            }
+            for group in &empty_groups {
+                let item = batch.load(*group)?;
+                batch.purge(item)?;
+            }
+            activity::mark(batch, activity_id, Some(edited), now)?;
+            Ok(())
+        })?;
+        Ok(trashed)
+    }
+
+    fn action(&mut self, id: Id) -> Result<Activity> {
+        let item = self.cache.get(&id).filter(|item| item.kind == Kind::Activity && !item.is_purged()).cloned().ok_or(Error::NotFound)?;
+        Activity::from_item(&item).ok_or(Error::Corrupt)
     }
 
     pub fn needs_recovery(&mut self) -> Result<bool> {
@@ -1000,6 +1435,287 @@ impl Batch<'_> {
     }
 }
 
+struct PreviewEntry {
+    id: Id,
+    title: String,
+    group: String,
+    identity: Identity,
+    fields: BTreeMap<String, (String, bool)>,
+    content: Content,
+}
+
+struct PreviewIndex {
+    entries: Vec<PreviewEntry>,
+    by_identity: HashMap<Identity, usize>,
+    by_content: HashMap<Content, usize>,
+    by_id: HashMap<Id, usize>,
+}
+
+impl PreviewIndex {
+    fn build(cache: &BTreeMap<Id, Item>) -> Self {
+        let groups: HashMap<Id, String> = live_groups(cache)
+            .map(|group| (group.id, group.value(field::TITLE).unwrap_or_default().to_owned()))
+            .collect();
+        let mut entries = Vec::new();
+        for item in cache.values().filter(|item| is_entry(item)) {
+            let fields = item
+                .fields
+                .iter()
+                .filter(|(name, _)| name.as_str() != field::GROUP && name.as_str() != field::TRASHED)
+                .filter_map(|(name, field)| {
+                    field
+                        .value
+                        .as_ref()
+                        .map(|value| (name.clone(), (value.clone(), field.protected || is_secret_field(name))))
+                })
+                .collect();
+            entries.push(PreviewEntry {
+                id: item.id,
+                title: item.value(field::TITLE).unwrap_or_default().to_owned(),
+                group: item.group().and_then(|id| groups.get(&id)).cloned().unwrap_or_default(),
+                identity: identity(item),
+                fields,
+                content: content(item),
+            });
+        }
+        let mut by_identity = HashMap::new();
+        let mut by_content = HashMap::new();
+        let mut by_id = HashMap::new();
+        for (index, entry) in entries.iter().enumerate() {
+            by_identity.entry(entry.identity.clone()).or_insert(index);
+            by_content.entry(entry.content).or_insert(index);
+            by_id.insert(entry.id, index);
+        }
+        Self { entries, by_identity, by_content, by_id }
+    }
+
+    fn by_id(&self, id: Id) -> Option<&PreviewEntry> {
+        self.by_id.get(&id).map(|index| &self.entries[*index])
+    }
+}
+
+fn normalized_fields(changes: &[Change]) -> Result<BTreeMap<String, (String, bool)>> {
+    let mut fields = BTreeMap::new();
+    for change in normalize(changes)? {
+        if change.name == field::GROUP || change.name == field::TRASHED {
+            continue;
+        }
+        if let Some(value) = change.value.as_deref().filter(|value| !value.is_empty()) {
+            fields.insert(change.name.clone(), (value.to_owned(), change.protected || is_secret_field(&change.name)));
+        }
+    }
+    Ok(fields)
+}
+
+fn fields_content(kind: Kind, fields: &BTreeMap<String, (String, bool)>) -> Content {
+    let values: BTreeMap<&str, &str> = fields.iter().map(|(name, (value, _))| (name.as_str(), value.as_str())).collect();
+    let canonical = Zeroizing::new(serde_json::to_vec(&(kind, values)).unwrap_or_default());
+    let mut out = [0; 32];
+    out.copy_from_slice(digest::digest(&digest::SHA256, &canonical).as_ref());
+    out
+}
+
+fn row_identity(kind: Kind, fields: &BTreeMap<String, (String, bool)>) -> Identity {
+    let text = |name: &str| fields.get(name).map(|(value, _)| value.trim().to_lowercase()).unwrap_or_default();
+    let username = if kind == Kind::Login { text(field::USERNAME) } else { String::new() };
+    (kind, text(field::TITLE), username)
+}
+
+fn changed_names(imported: &BTreeMap<String, (String, bool)>, existing: &BTreeMap<String, (String, bool)>) -> Vec<String> {
+    let names: BTreeSet<&String> = imported.keys().chain(existing.keys()).collect();
+    names
+        .into_iter()
+        .filter(|name| imported.get(*name) != existing.get(*name))
+        .cloned()
+        .collect()
+}
+
+fn import_host(url: &str) -> Option<String> {
+    let without_scheme = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let host = without_scheme.split(['/', '?', '#']).next()?.trim_end_matches(':');
+    let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
+    (!host.is_empty()).then(|| host.to_owned())
+}
+
+fn placement_group(
+    batch: &mut Batch<'_>,
+    placement: &Placement,
+    path: Option<&str>,
+    existing: &mut BTreeMap<String, Id>,
+    created: &mut Vec<Id>,
+    target: &mut Option<Option<Id>>,
+) -> Result<Option<Id>> {
+    match placement {
+        Placement::General => Ok(None),
+        Placement::Group(name) => {
+            if target.is_none() {
+                *target = Some(Some(ensure_group(batch, name, existing, created, true)?));
+            }
+            Ok(target.unwrap())
+        }
+        Placement::KeepFolders => match path.map(str::trim).filter(|path| !path.is_empty()) {
+            Some(path) => Ok(Some(ensure_group(batch, path, existing, created, false)?)),
+            None => Ok(None),
+        },
+    }
+}
+
+fn copy_backup_files(batch: &mut Batch<'_>, backup: &backup::Backup, item: &Item) -> Result<()> {
+    for (id, _) in item.live_attachments() {
+        if replica::load_blob(&batch.tx, *id)?.is_none()
+            && let Some(data) = backup.file(*id)
+        {
+            batch.put_blob(*id, data)?;
+        }
+    }
+    Ok(())
+}
+
+fn replace_entry(batch: &mut Batch<'_>, id: Id, fields: &BTreeMap<String, (String, bool)>, restores: &mut Vec<(Id, Stamp)>) -> Result<()> {
+    let mut item = batch.entry(id)?;
+    let stamp = batch.stamp;
+    let old = item.content();
+    item.remember(stamp);
+    let restore = if item.history.iter().any(|version| version.stamp == stamp) {
+        stamp
+    } else {
+        item.history.iter().rev().find(|version| version.fields == old).map(|version| version.stamp).unwrap_or(stamp)
+    };
+    let has_passkey = fields.keys().any(|name| name.starts_with("passkey."));
+    let existing: Vec<String> = item
+        .content()
+        .into_keys()
+        .filter(|name| has_passkey || !name.starts_with("passkey."))
+        .collect();
+    for name in existing {
+        if !fields.contains_key(&name) {
+            item.set(&name, None, false, stamp);
+        }
+    }
+    for (name, (value, protected)) in fields {
+        item.set(name, Some(value.clone()), *protected, stamp);
+    }
+    batch.save(item)?;
+    restores.push((id, restore));
+    Ok(())
+}
+
+struct BackupState {
+    groups: BTreeMap<String, Id>,
+    present: BTreeSet<Content>,
+    known: BTreeSet<Id>,
+    gone: BTreeSet<Id>,
+}
+
+fn apply_backup(batch: &mut Batch<'_>, backup: &backup::Backup, state: &BackupState, group_override: Option<Option<Id>>) -> Result<(backup::Imported, Vec<Id>)> {
+    let mut renamed: BTreeMap<String, Id> = BTreeMap::new();
+    let mut added_ids = Vec::new();
+    let mut imported = backup::Imported { skipped: backup.items.iter().filter(|item| state.gone.contains(&item.id)).count(), ..Default::default() };
+    let usable = backup
+        .items
+        .iter()
+        .filter(|item| !item.is_purged() && !matches!(item.kind, Kind::Usage | Kind::Activity) && !state.gone.contains(&item.id));
+    let (folders, items): (Vec<&Item>, Vec<&Item>) = usable.partition(|item| item.kind == Kind::Group);
+    for folder in folders {
+        let name = folder.value(field::TITLE).unwrap_or_default();
+        match state.groups.get(name) {
+            Some(existing) if *existing != folder.id && !state.known.contains(&folder.id) => {
+                renamed.insert(folder.id.to_string(), *existing);
+            }
+            _ => {
+                merge_into(batch, folder.clone(), &state.known)?;
+            }
+        }
+    }
+    for original in items {
+        let mut item = original.clone();
+        if let Some(group) = item.value(field::GROUP).and_then(|group| renamed.get(group)).copied()
+            && let Some(current) = item.fields.get_mut(field::GROUP)
+        {
+            current.value = Some(group.to_string());
+        }
+        let known = state.known.contains(&item.id);
+        if !known && is_entry(&item) && state.present.contains(&content(&item)) {
+            imported.skipped += 1;
+            continue;
+        }
+        if !known && is_entry(&item) && let Some(target) = group_override {
+            item.set(field::GROUP, target.map(|id| id.to_string()), false, batch.stamp);
+        }
+        for (id, _) in item.live_attachments() {
+            if replica::load_blob(&batch.tx, *id)?.is_none()
+                && let Some(data) = backup.file(*id)
+            {
+                batch.put_blob(*id, data)?;
+            }
+        }
+        let id = item.id;
+        match merge_into(batch, item, &state.known)? {
+            Merge::Added => {
+                imported.added += 1;
+                added_ids.push(id);
+            }
+            Merge::Updated => imported.merged += 1,
+            Merge::Same => imported.skipped += 1,
+        }
+    }
+    Ok((imported, added_ids))
+}
+
+fn ensure_group(batch: &mut Batch<'_>, name: &str, existing: &mut BTreeMap<String, Id>, created: &mut Vec<Id>, strict: bool) -> Result<Id> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(invalid("the group needs a name"));
+    }
+    if strict {
+        if name.contains('/') {
+            return Err(invalid("group names cannot contain /"));
+        }
+        if name.chars().count() > MAX_GROUP_NAME {
+            return Err(invalid(format!("group names are limited to {MAX_GROUP_NAME} characters")));
+        }
+    }
+    let key = name.to_lowercase();
+    if let Some(id) = existing.get(&key) {
+        return Ok(*id);
+    }
+    let mut group = batch.insert(Kind::Group)?;
+    group.set(field::TITLE, Some(name.to_owned()), false, batch.stamp);
+    let id = group.id;
+    batch.save(group)?;
+    existing.insert(key, id);
+    created.push(id);
+    Ok(id)
+}
+
+fn rename_entry(item: &mut Item, taken: &[(Identity, Id)], source: &str, stamp: Stamp) -> Result<()> {
+    let title = item.value(field::TITLE).unwrap_or_default().trim().to_owned();
+    let base = if title.is_empty() { "Untitled".to_owned() } else { title };
+    for index in 0..usize::MAX {
+        let name = match index {
+            0 => format!("{base} ({source})"),
+            number => format!("{base} ({source} {})", number + 1),
+        };
+        item.fields.insert(field::TITLE.to_owned(), Field { value: Some(name), protected: false, stamp });
+        let wanted = identity(item);
+        if taken.iter().all(|(identity, id)| *id == item.id || *identity != wanted) {
+            return Ok(());
+        }
+        if index > 10_000 {
+            return Err(invalid("too many entries with the same name"));
+        }
+    }
+    unreachable!()
+}
+
+fn placement_text(placement: &Placement) -> String {
+    match placement {
+        Placement::KeepFolders => "folders".to_owned(),
+        Placement::Group(name) => format!("group {}", name.trim()),
+        Placement::General => "no group".to_owned(),
+    }
+}
+
 enum Merge {
     Added,
     Updated,
@@ -1121,7 +1837,7 @@ fn normalize(changes: &[Change]) -> Result<Vec<Change>> {
             if change.name == field::TOTP
                 && let Some(value) = change.value.as_deref().filter(|value| !value.trim().is_empty())
             {
-                change.value = Some(Totp::parse(value)?.uri());
+                change.value = Some(crate::totp::normalize(value)?);
                 change.protected = true;
             }
             if change.name == field::URLS {
@@ -1296,5 +2012,63 @@ mod tests {
         vault.update(work, &[Change::set(field::TITLE, "work mail")]).unwrap();
         let clash = duplicate(vault.update(mail, &[Change::set(field::TITLE, "Work Mail"), Change::set(field::USERNAME, "work@example.com")]).map(|()| mail));
         assert!(clash == work || clash == again);
+    }
+
+    fn foreign_record(vault: &mut Vault) -> Id {
+        let device = vault.device().unwrap();
+        let foreign = Id::random().unwrap();
+        let plain = format!(r#"{{"id": "{foreign}", "kind": "Ticket", "created": {{"m": 1, "c": 0, "d": "{device}"}}}}"#);
+        let blob = vault.keys().seal_plain(&foreign, plain.as_bytes()).unwrap();
+        replica::store_version(
+            &vault.db,
+            &Version { id: foreign, vector: [(device, 1)].into_iter().collect(), epoch: vault.keys().epoch(), blob },
+            None,
+        )
+        .unwrap();
+        vault.invalidate();
+        foreign
+    }
+
+    #[test]
+    fn a_record_of_an_unknown_kind_stays_invisible_and_needs_no_recovery() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let mut vault = Vault::create(&path, b"password", test_kdf()).unwrap();
+        vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail")]).unwrap();
+        let foreign = foreign_record(&mut vault);
+
+        vault.refresh().unwrap();
+        assert_eq!(vault.entries().unwrap().len(), 1, "the unknown record stays out of the entry list");
+        assert!(matches!(vault.item(foreign), Err(Error::NotFound)));
+        assert!(!vault.needs_recovery().unwrap(), "an unknown Kind alone does not open the recovery path");
+        let replica = crate::sync::Replica::open(&path).unwrap();
+        assert_eq!(replica.version_count().unwrap(), 2, "the row itself is kept");
+        assert_eq!(replica.serve_pull("peer", 0).unwrap().versions.len(), 2, "and it is offered to other devices like any version");
+    }
+
+    #[test]
+    fn an_unknown_kind_does_not_block_the_recovery_of_a_lost_password() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let mut vault = Vault::create(&path, b"password", test_kdf()).unwrap();
+        vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail")]).unwrap();
+        let foreign = foreign_record(&mut vault);
+        let base = vault.header().unwrap();
+        let keys = vault.keys().clone();
+        let (left, left_keys) = base.rekey(&keys, b"left", test_kdf()).unwrap();
+        let (right, right_keys) = base.rekey(&keys, b"right", test_kdf()).unwrap();
+        let left_wins = left.supersedes(&right);
+        let loser_password: &[u8] = if left_wins { b"right" } else { b"left" };
+        let (winner, loser, winner_keys) = if left_wins { (left, right, left_keys) } else { (right, left, right_keys) };
+        replica::adopt_header(&vault.db, &loser).unwrap();
+        replica::adopt_header(&vault.db, &winner).unwrap();
+        let mut vault = Vault::with_keys(&path, winner_keys).unwrap();
+
+        assert_eq!(vault.entries().unwrap().len(), 1);
+        assert!(matches!(vault.item(foreign), Err(Error::NotFound)));
+        assert!(vault.needs_recovery().unwrap(), "the lost password opens the recovery path");
+        assert_eq!(vault.recover(loser_password).unwrap(), 0, "the unknown record recovers nothing and blocks nothing");
+        assert!(!vault.needs_recovery().unwrap());
+        assert_eq!(vault.entries().unwrap().len(), 1, "the login is still there");
     }
 }

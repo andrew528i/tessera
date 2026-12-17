@@ -34,6 +34,13 @@ Overlay {
     onFreshPasswordRequested: (style, length) => backend.freshPassword(style, length)
     onGeneratedUseRequested: (id, password, place, action) => backend.useGenerated(id, password, place, action)
     onGeneratedForgetRequested: id => backend.forgetGenerated(id)
+    onImportPreviewRequested: (path, password, keyFile) => backend.previewImport(path, password, keyFile)
+    onImportRequested: (path, password, keyFile, placement, group) => backend.importFile(path, password, keyFile, placement, group)
+    onActivityRequested: backend.loadActivity()
+    onUndoPreviewRequested: id => backend.undoPreview(id)
+    onUndoImportRequested: id => backend.undoImport(id)
+    onExportPreviewRequested: (format, password) => backend.exportPreview(format, password)
+    onExportRequested: (format, password, path) => backend.exportFile(format, password, path)
     onGenerateRequested: (style, length) => backend.generatePassword(style, length)
     onPanelHeightChanged: backend.fitPanel(panelHeight)
     onWidthChanged: backend.fitPanel(panelHeight)
@@ -68,6 +75,12 @@ Overlay {
         onStatusAssigned: status => overlay.status = status
         onStatusErrorAssigned: error => overlay.statusError = error
         onUnlockVisibleAssigned: visible => overlay.unlockVisible = visible
+        onImportPreviewReady: preview => overlay.setImportPreview(JSON.parse(preview))
+        onImportFinished: report => overlay.importFinished(JSON.parse(report))
+        onActivityReady: activity => overlay.setActivity(JSON.parse(activity))
+        onUndoPreviewReady: preview => overlay.setUndoPreview(JSON.parse(preview))
+        onExportLost: losses => overlay.setExportLosses(JSON.parse(losses))
+        onExportDone: message => overlay.exportFinished(message)
     }
 
     Settings {

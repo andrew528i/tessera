@@ -75,11 +75,12 @@ pub enum Kind {
     Group,
     Usage,
     Generated,
+    Activity,
 }
 
 impl Kind {
     pub fn is_record(self) -> bool {
-        matches!(self, Kind::Usage | Kind::Generated)
+        matches!(self, Kind::Usage | Kind::Generated | Kind::Activity)
     }
 }
 

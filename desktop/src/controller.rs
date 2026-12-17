@@ -5,7 +5,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
 use serde_json::Value;
-use tessera_api::Style;
+use tessera_api::{
+    ActivityView, ExportFormat, FileImportReport, ImportPreviewView, LossView, Placement, Style, UndoPreviewView,
+};
 use tessera_core::Tag;
 use tessera_core::format::{self, CardNetwork};
 use tessera_core::generator::{Kind, Style as CoreStyle};
@@ -53,6 +55,12 @@ pub enum Update {
     StatusText(String),
     StatusError(bool),
     UnlockVisible(bool),
+    ImportPreview(ImportPreviewView),
+    ImportDone(FileImportReport),
+    Activity(Vec<ActivityView>),
+    UndoPreview(UndoPreviewView),
+    ExportLost(Vec<LossView>),
+    ExportDone(String),
 }
 
 pub enum Effect {
@@ -479,6 +487,242 @@ impl Controller {
 
     pub fn import_totp_into_entry(&mut self, path: String, uri: String) {
         self.mutate(move |client| client.import_totp(&path, &uri).map(drop), "TOTP imported from QR");
+    }
+
+    fn import_failed(&mut self, failure: crate::client::Failure) {
+        if failure.locked() {
+            self.unlock_required();
+        } else {
+            self.ui(Update::Error(failure.message().to_owned()));
+        }
+    }
+
+    pub fn preview_import(&mut self, path: String, password: Zeroizing<String>, key_file: String) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText("Reading the file…".into()));
+        let client = self.client.clone();
+        self.work(
+            move || client.preview_import(&path, &password, &key_file),
+            move |controller, preview| {
+                if token != controller.session_generation {
+                    return;
+                }
+                controller.reading_value = false;
+                controller.ui(Update::Loading(false));
+                match preview {
+                    Ok(preview) => {
+                        controller.ui(Update::StatusText(String::new()));
+                        controller.ui(Update::ImportPreview(preview));
+                    }
+                    Err(failure) => controller.import_failed(failure),
+                }
+            },
+        );
+    }
+
+    pub fn import_file(&mut self, path: String, password: Zeroizing<String>, key_file: String, placement: String, group: String) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        let placement = match placement.as_str() {
+            "folders" => Placement::KeepFolders,
+            "group" => Placement::Group { name: group },
+            _ => Placement::General,
+        };
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText("Importing the entries…".into()));
+        let client = self.client.clone();
+        self.work(
+            move || client.import_file(&path, &password, &key_file, placement),
+            move |controller, report| {
+                if token != controller.session_generation {
+                    return;
+                }
+                controller.reading_value = false;
+                controller.ui(Update::Loading(false));
+                match report {
+                    Ok(report) => {
+                        controller.ui(Update::StatusText(String::new()));
+                        controller.ui(Update::ImportDone(report));
+                        controller.load_entries(true);
+                    }
+                    Err(failure) => controller.import_failed(failure),
+                }
+            },
+        );
+    }
+
+    pub fn load_activity(&mut self) {
+        if self.locking || self.reading_value || self.loading_entries {
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText("Loading the activity…".into()));
+        let client = self.client.clone();
+        self.work(
+            move || client.activity(),
+            move |controller, activity| {
+                if token != controller.session_generation {
+                    return;
+                }
+                controller.reading_value = false;
+                controller.ui(Update::Loading(false));
+                match activity {
+                    Ok(items) => {
+                        controller.ui(Update::StatusText(String::new()));
+                        controller.ui(Update::Activity(items));
+                    }
+                    Err(failure) => controller.import_failed(failure),
+                }
+            },
+        );
+    }
+
+    pub fn undo_preview(&mut self, id: String) {
+        if self.locking || self.reading_value || self.loading_entries {
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText("Checking what will move to the trash…".into()));
+        let client = self.client.clone();
+        self.work(
+            move || client.undo_preview(&id),
+            move |controller, preview| {
+                if token != controller.session_generation {
+                    return;
+                }
+                controller.reading_value = false;
+                controller.ui(Update::Loading(false));
+                match preview {
+                    Ok(preview) => {
+                        controller.ui(Update::StatusText(String::new()));
+                        controller.ui(Update::UndoPreview(preview));
+                    }
+                    Err(failure) => controller.import_failed(failure),
+                }
+            },
+        );
+    }
+
+    pub fn undo_import(&mut self, id: String) {
+        if self.locking || self.reading_value || self.loading_entries {
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText("Undoing the import…".into()));
+        let client = self.client.clone();
+        self.work(
+            move || {
+                let undone = client.undo_import(&id)?;
+                let activity = client.activity()?;
+                Ok((undone, activity))
+            },
+            move |controller, done: Outcome<(tessera_api::Undone, Vec<ActivityView>)>| {
+                if token != controller.session_generation {
+                    return;
+                }
+                controller.reading_value = false;
+                controller.ui(Update::Loading(false));
+                match done {
+                    Ok((undone, activity)) => {
+                        controller.ui(Update::Activity(activity));
+                        controller.ui(Update::Status(format!(
+                            "Moved {} to the trash; they can be restored for 30 days",
+                            if undone.trashed == 1 { "1 entry".to_owned() } else { format!("{} entries", undone.trashed) }
+                        )));
+                        controller.load_entries(true);
+                    }
+                    Err(failure) => controller.import_failed(failure),
+                }
+            },
+        );
+    }
+
+    pub fn export_preview(&mut self, format: String, password: Zeroizing<String>) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        let format = match format.as_str() {
+            "tessera" => ExportFormat::TesseraBackup,
+            "xml" => ExportFormat::KeepassXml,
+            _ => return,
+        };
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText("Checking what will be exported…".into()));
+        let client = self.client.clone();
+        self.work(
+            move || client.export_preview(format, &password),
+            move |controller, lost| {
+                if token != controller.session_generation {
+                    return;
+                }
+                controller.reading_value = false;
+                controller.ui(Update::Loading(false));
+                match lost {
+                    Ok(lost) => {
+                        controller.ui(Update::StatusText(String::new()));
+                        controller.ui(Update::ExportLost(lost));
+                    }
+                    Err(failure) => controller.import_failed(failure),
+                }
+            },
+        );
+    }
+
+    pub fn export_file(&mut self, format: String, password: Zeroizing<String>, path: String) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        let format = match format.as_str() {
+            "tessera" => ExportFormat::TesseraBackup,
+            "xml" => ExportFormat::KeepassXml,
+            _ => return,
+        };
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText("Exporting…".into()));
+        let client = self.client.clone();
+        let target = path.clone();
+        self.work(
+            move || client.export_file(format, &password, &path, true),
+            move |controller, done| {
+                if token != controller.session_generation {
+                    return;
+                }
+                controller.reading_value = false;
+                controller.ui(Update::Loading(false));
+                match done {
+                    Ok(_) => {
+                        controller.ui(Update::StatusText(String::new()));
+                        controller.ui(Update::ExportDone(format!("Exported to {target}")));
+                    }
+                    Err(failure) => controller.import_failed(failure),
+                }
+            },
+        );
     }
 
     pub fn export_passkey(&mut self, path: String, password: Zeroizing<String>, file: String) {
@@ -1171,6 +1415,12 @@ mod tests {
                     Update::StatusText(status) => format!("text {status}"),
                     Update::StatusError(error) => format!("status error {error}"),
                     Update::UnlockVisible(visible) => format!("unlock visible {visible}"),
+                    Update::ImportPreview(preview) => format!("import preview {}", preview.total),
+                    Update::ImportDone(report) => format!("import done {}", report.added),
+                    Update::Activity(items) => format!("activity {}", items.len()),
+                    Update::UndoPreview(preview) => format!("undo preview {}", preview.entries),
+                    Update::ExportLost(lost) => format!("export lost {}", lost.len()),
+                    Update::ExportDone(message) => format!("export {message}"),
                 }),
                 _ => None,
             })

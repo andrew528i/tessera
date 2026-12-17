@@ -238,9 +238,158 @@
     <string name="recovery_recover">復元</string>
     <string name="recovery_later">後で</string>
     <string name="settings_troubleshooting_section">トラブルシューティング</string>
-    <string name="log_title">アクティビティログ</string>
+    <string name="log_title">診断ログ</string>
     <string name="log_row_subtitle">このスマートフォンでの Tessera の動作: サインイン、パスキー、自動入力、同期</string>
     <string name="log_intro">このスマートフォンにのみ保存され、自動で入れ替わるため約 1 MB を超えません。パスワード、鍵、コードは含まれません。</string>
     <string name="log_empty">まだ記録はありません</string>
     <string name="log_all">すべて</string>
+    <string name="import_export_section">インポートとエクスポート</string>
+    <string name="import_row">インポート</string>
+    <string name="import_row_subtitle">TesseraのバックアップまたはKeePassXCから</string>
+    <string name="activity_row">アクティビティ</string>
+    <string name="activity_row_subtitle">デバイスでのインポートとエクスポート</string>
+    <string name="export_row_tessera">Tesseraのバックアップにエクスポート</string>
+    <string name="export_row_tessera_subtitle">暗号化されたコピー。マスターパスワードで開きます</string>
+    <string name="export_row_xml">KeePass XMLにエクスポート</string>
+    <string name="export_row_xml_subtitle">KeePassXCがインポートできるオープンなファイル</string>
+    <string name="export_saved">エクスポートしました</string>
+    <string name="export_losses_title">すべてはエクスポートされません</string>
+    <string name="export_loss_continue">それでもエクスポート</string>
+    <string name="import_title">インポート</string>
+    <string name="import_back">戻る</string>
+    <string name="import_source_title">パスワードの入手元は？</string>
+    <string name="import_source_tessera">Tesseraのバックアップ</string>
+    <string name="import_source_tessera_subtitle">.tesseraファイル</string>
+    <string name="import_source_keepassxc">KeePassXC</string>
+    <string name="import_source_keepassxc_subtitle">.kdbxデータベースまたは.xml、.csv、.htmlのエクスポート</string>
+    <string name="import_source_skip">スキップ</string>
+    <string name="import_pick_tessera">Tesseraのバックアップファイルを選択</string>
+    <string name="import_pick_keepassxc">KeePassXCのエクスポートまたはデータベースを選択</string>
+    <string name="import_choose_button">ファイルを選択</string>
+    <string name="import_choose_another">別のファイルを選択</string>
+    <string name="import_unsupported">%1$sはTesseraのバックアップでもKeePassXCのエクスポートでもありません。.tessera、.kdbx、.xml、.csv、.html、.passkeyファイルを選択してください</string>
+    <string name="import_wrong_source_tessera">Tesseraのバックアップを選択してください（.tessera）</string>
+    <string name="import_wrong_source_keepassxc">KeePassXCのエクスポートを選択してください（.kdbx、.xml、.csv、.html、.passkey）</string>
+    <string name="import_password_label">ファイルのパスワード</string>
+    <string name="import_key_file">キーファイルを選択</string>
+    <string name="import_key_file_none">キーファイルなし</string>
+    <string name="import_key_file_chosen">キーファイル：%1$s</string>
+    <string name="import_continue">続ける</string>
+    <string name="import_loading">ファイルを読み込んでいます...</string>
+    <string name="import_password_needed">バックアップ作成時のパスワードを入力してください</string>
+    <string name="import_password_or_key_file">パスワードを入力するかキーファイルを選択してください</string>
+    <string name="import_preview_title">インポート内容を確認</string>
+    <string name="import_skipped_title">スキップ</string>
+    <string name="import_skipped_recycle">ごみ箱にある</string>
+    <string name="import_skipped_passkey">パスキーの鍵を変換できませんでした</string>
+    <string name="import_warnings_title">インポートされないもの</string>
+    <string name="import_warning_expired">期限切れ</string>
+    <string name="import_warning_totp">ワンタイムコードはカスタムフィールドとして保存</string>
+    <string name="import_warning_tags">タグ</string>
+    <string name="import_warning_history">以前のバージョン</string>
+    <string name="import_warning_attachments">添付ファイル</string>
+    <string name="import_warning_icons">アイコン</string>
+    <string name="import_next">続ける</string>
+    <string name="import_placement_title">エントリの保存先は？</string>
+    <string name="import_place_folders">フォルダをグループとして保持</string>
+    <string name="import_place_group">すべてを1つのグループにまとめる</string>
+    <string name="import_place_group_name">グループ名</string>
+    <string name="import_place_none">グループなし</string>
+    <string name="import_confirm">インポート</string>
+    <string name="import_importing">インポート中...</string>
+    <string name="import_summary_title">インポートしました</string>
+    <string name="import_renamed">%1$d件の名前を変更</string>
+    <string name="import_skipped">%1$d件をスキップ</string>
+    <string name="import_nothing">ファイルに新しい内容はありません</string>
+    <string name="import_open_group">グループを開く</string>
+    <string name="import_open_health">パスワードチェックを開く</string>
+    <string name="import_done">完了</string>
+    <string name="import_delete_title">このファイルは暗号化されていません</string>
+    <string name="import_delete_text">%1$sを削除しますか？</string>
+    <string name="import_delete_yes">削除</string>
+    <string name="import_delete_no">保持</string>
+    <string name="import_deleted">%1$sを削除しました</string>
+    <string name="activity_title">アクティビティ</string>
+    <string name="activity_empty">インポートやエクスポートはまだありません</string>
+    <string name="activity_action_import">インポート</string>
+    <string name="activity_action_export">エクスポート</string>
+    <string name="activity_undo">元に戻す</string>
+    <string name="activity_undone">元に戻しました</string>
+    <string name="activity_undo_title">インポートを元に戻しますか？</string>
+    <string name="activity_undo_text">%1$d件のエントリがごみ箱に移動します。うち%2$d件はインポート後に編集されています。30日間は復元できます</string>
+    <string name="activity_undo_wait">ごみ箱に移動する内容を確認しています...</string>
+    <string name="bring_title">パスワードを取り込む</string>
+    <string name="bring_text">TesseraはTesseraのバックアップまたはKeePassXCからパスワードを取り込めます</string>
+    <plurals name="import_count_logins">
+        <item quantity="one">%1$d件のログイン</item>
+        <item quantity="other">%1$d件のログイン</item>
+    </plurals>
+    <plurals name="import_count_notes">
+        <item quantity="one">%1$d件のメモ</item>
+        <item quantity="other">%1$d件のメモ</item>
+    </plurals>
+    <plurals name="import_count_cards">
+        <item quantity="one">%1$d件のカード</item>
+        <item quantity="other">%1$d件のカード</item>
+    </plurals>
+    <plurals name="import_count_ssh">
+        <item quantity="one">%1$d件のSSHキー</item>
+        <item quantity="other">%1$d件のSSHキー</item>
+    </plurals>
+    <plurals name="import_count_passkeys">
+        <item quantity="one">%1$d件のパスキー</item>
+        <item quantity="other">%1$d件のパスキー</item>
+    </plurals>
+    <plurals name="import_added">
+        <item quantity="one">%1$d件のエントリを追加</item>
+        <item quantity="other">%1$d件のエントリを追加</item>
+    </plurals>
+    <plurals name="import_duplicates">
+        <item quantity="one">%1$d件の重複をスキップ</item>
+        <item quantity="other">%1$d件の重複をスキップ</item>
+    </plurals>
+    <plurals name="export_loss_attachments">
+        <item quantity="one">%1$d件の添付ファイルはエクスポートされません</item>
+        <item quantity="other">%1$d件の添付ファイルはエクスポートされません</item>
+    </plurals>
+    <plurals name="export_loss_history">
+        <item quantity="one">%1$d件のエントリの以前のバージョンはエクスポートされません</item>
+        <item quantity="other">%1$d件のエントリの以前のバージョンはエクスポートされません</item>
+    </plurals>
+    <plurals name="activity_undone_message">
+        <item quantity="one">%1$d件のエントリをごみ箱に移動しました</item>
+        <item quantity="other">%1$d件のエントリをごみ箱に移動しました</item>
+    </plurals>
+    <plurals name="import_review_entries">
+        <item quantity="other">%1$d件の項目</item>
+    </plurals>
+    <plurals name="import_review_conflicts">
+        <item quantity="other">%1$d件の競合</item>
+    </plurals>
+    <plurals name="import_review_already">
+        <item quantity="other">%1$d件はすでにTesseraにあります</item>
+    </plurals>
+    <string name="import_section_conflicts">競合</string>
+    <string name="import_section_updates">更新</string>
+    <string name="import_section_new">新しい項目</string>
+    <string name="import_section_copies">すでにTesseraにあります</string>
+    <string name="import_section_recycle">ゴミ箱から</string>
+    <string name="import_apply_all">すべての競合</string>
+    <string name="import_choice_keep_both">両方保持</string>
+    <string name="import_choice_replace">置き換え</string>
+    <string name="import_choice_skip">スキップ</string>
+    <string name="import_conflict_with">「%1$s」と競合%2$s</string>
+    <string name="import_conflict_group">%1$s内</string>
+    <string name="import_changed_fields">変更: %1$s</string>
+    <string name="import_select_all">すべて選択</string>
+    <string name="import_select_none">なし</string>
+    <plurals name="import_button">
+        <item quantity="other">%1$d件をインポート</item>
+    </plurals>
+    <string name="import_replaced">%1$d件を置き換え</string>
+    <string name="import_copied">%1$d件をコピー</string>
+    <string name="import_updated">%1$d件を更新</string>
+    <string name="import_skipped_user">%1$d件をスキップ</string>
+    <string name="import_recycle_left">%1$d件をゴミ箱に残す</string>
+    <string name="activity_undo_restored">置き換えた%1$d件は元のバージョンに戻ります</string>
 </resources>

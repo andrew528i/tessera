@@ -80,6 +80,11 @@ class StartFlowTest {
         compose.onNodeWithTag("deviceName").performTextInput("Start phone")
         compose.onNodeWithTag("create").assertIsEnabled().performClick()
 
+        waitFor("bring")
+        waitFor("bringTessera")
+        waitFor("bringKeepassxc")
+        compose.onNodeWithTag("bringSkip").performClick()
+
         waitFor("setup")
         assertEquals(Stage.Unlocked, app.vault.stage.value)
         compose.onNodeWithTag("setupDone").performScrollTo().performClick()

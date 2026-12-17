@@ -442,4 +442,9 @@
     <string name="import_recycle_left">%1$d оставлено в корзине</string>
     <string name="activity_undo_restored">%1$d заменённых записей вернутся к предыдущей версии</string>
     <string name="log_share">Поделиться журналом</string>
+    <string name="activity_action_inbox">Сохранено при блокировке</string>
+    <string name="activity_undo_inbox_title">Отменить сохранённый логин?</string>
+    <string name="activity_undo_inbox_trashed">Логин переместится в корзину. Его можно восстановить в течение 30 дней</string>
+    <string name="activity_undo_inbox_restored">Логин вернётся к предыдущей версии</string>
+    <string name="activity_undo_inbox_none">Ничего не изменится: у логина уже есть этот пароль</string>
 </resources>

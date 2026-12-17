@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
+import uniffi.tessera.SaveResult
 import uniffi.tessera.Tag
 import uniffi.tessera.TesseraException
 import uniffi.tessera.maskedValue
@@ -173,7 +174,7 @@ class TesseraAutofillService : AutofillService() {
         val strong = {
             AutofillActivity.authenticated(this, inline.next(getString(R.string.autofill_strong_password), getString(R.string.autofill_creates_and_saves)), newFields.copy(usernames = form.usernames), AutofillActivity.Mode.Generate, null, shownOn = newFields, changing = form.changing)
         }
-        val known = if (unlocked) vault.entries.value else withContext(Dispatchers.IO) { app.index.load() }
+        val known = if (unlocked) vault.entries.value else withContext(Dispatchers.IO) { app.index.load() + app.locked.entries() }
         val matches = candidates(known, form, earlier)
         val generator = generating && (form.signup || (matches.isEmpty() && recent == null))
         if (generator && form.signup) builder.addDataset(strong())
@@ -403,31 +404,20 @@ class TesseraAutofillService : AutofillService() {
             asNew: Boolean = false,
         ): String {
             if (network != null) return saveNetwork(context, target, network, password).also { ConfirmedSaves.note(target, null, password) }
-            val app = TesseraApplication.of(context)
-            val vault = app.vault
+            val vault = TesseraApplication.of(context).vault
             val name = username?.trim()?.takeIf { it.isNotEmpty() }
             val plan = match(context, target, name, password, current, signup, changing, picked, asNew)
-            val existing = plan.entry
             Diagnostics.log(
                 "autofill",
-                "save matched ${existing?.title ?: "nothing"} because ${plan.reason}, of ${plan.related} logins of this target, changing=$changing signup=$signup new=$asNew",
+                "save matched ${plan.title ?: "nothing"} because ${plan.reason}, of ${plan.related} logins of this target, changing=$changing signup=$signup new=$asNew",
             )
             val title = Matcher.title(context, target)
-            suspend fun passwordOf(entry: uniffi.tessera.Entry) = vault.item(entry.id).fields.firstOrNull { it.name == PASSWORD }?.value
-            val message = if (existing != null) {
-                val named = name != null && existing.username.isNullOrEmpty()
-                val changes = listOfNotNull(
-                    FieldValue(PASSWORD, password, true).takeIf { passwordOf(existing) != password },
-                    FieldValue(USERNAME, name, false).takeIf { named },
-                )
-                if (changes.isNotEmpty()) vault.update(existing.id, changes, existing.groupId)
-                when {
-                    changes.any { it.name == PASSWORD } -> context.getString(R.string.autofill_updated_password, existing.title)
-                    named -> context.getString(R.string.autofill_added_login, existing.title)
-                    else -> context.getString(R.string.autofill_already_has_password, existing.title)
-                }
-            } else {
-                create(context, target, title, name, password, distinct = asNew)
+            val saved = vault.saveLogin(target.domain, target.packageName, target.viaApp, title, name, password, current, signup && !changing, changing, picked, asNew)
+            val message = when (saved.result) {
+                SaveResult.UPDATED_PASSWORD -> context.getString(R.string.autofill_updated_password, saved.title)
+                SaveResult.ADDED_LOGIN -> context.getString(R.string.autofill_added_login, saved.title)
+                SaveResult.ALREADY_HAS_PASSWORD -> context.getString(R.string.autofill_already_has_password, saved.title)
+                SaveResult.CREATED -> context.getString(R.string.autofill_saved, saved.title)
             }
             ConfirmedSaves.note(target, name, password)
             return message
@@ -444,44 +434,22 @@ class TesseraAutofillService : AutofillService() {
             picked: String? = null,
             asNew: Boolean = false,
         ): MatchResult {
-            val vault = TesseraApplication.of(context).vault
             val name = username?.trim()?.takeIf { it.isNotEmpty() }
-            val related = Matcher.rank(vault.entries.value, target).filter { Matcher.belongs(it, target) }
-            if (asNew) return MatchResult(null, "the user asked for a new login", related.size)
-            suspend fun passwordOf(entry: uniffi.tessera.Entry) = vault.item(entry.id).fields.firstOrNull { it.name == PASSWORD }?.value
-            val existing: uniffi.tessera.Entry?
-            val reason: String
-            when {
-                changing -> {
-                    existing = related.firstOrNull { current != null && passwordOf(it) == current && name != null && it.username.equals(name, ignoreCase = true) }
-                        ?: related.firstOrNull { current != null && passwordOf(it) == current }
-                        ?: related.firstOrNull { current == null && picked != null && it.id == picked }
-                    reason = when {
-                        existing == null -> "no login of this target has the current password"
-                        current != null -> "the current password is stored in it"
-                        else -> "it is the login picked for the change form"
-                    }
-                }
-                signup -> {
-                    existing = related.firstOrNull { it.username.isNullOrEmpty() && passwordOf(it) == password }
-                        ?: related.firstOrNull { name != null && it.username.equals(name, ignoreCase = true) && passwordOf(it) == password }
-                    reason = if (existing != null) "the same new password is already there" else "a new sign-up login"
-                }
-                current != null && current != password -> {
-                    existing = related.firstOrNull { passwordOf(it) == current }
-                    reason = if (existing != null) "the current password is stored in it" else "no login of this target has the current password"
-                }
-                name != null -> {
-                    existing = related.firstOrNull { it.username.equals(name, ignoreCase = true) }
-                        ?: related.firstOrNull { it.username.isNullOrEmpty() && passwordOf(it) == password }
-                    reason = if (existing != null) "the login belongs to this target" else "a new login"
-                }
-                else -> {
-                    existing = related.firstOrNull { passwordOf(it) == password }
-                    reason = if (existing != null) "the password matches a login of this target" else "a new login"
-                }
-            }
-            return MatchResult(existing, reason, related.size)
+            val title = Matcher.title(context, target)
+            val found = TesseraApplication.of(context).vault.matchSave(
+                target.domain,
+                target.packageName,
+                target.viaApp,
+                title,
+                name,
+                password,
+                current,
+                signup,
+                changing,
+                picked,
+                asNew,
+            )
+            return MatchResult(found.existingTitle, found.reason, found.related.toInt())
         }
 
         private suspend fun saveNetwork(context: Context, target: Target, network: String, password: String): String {

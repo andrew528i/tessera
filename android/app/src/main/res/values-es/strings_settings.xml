@@ -422,4 +422,9 @@
     <string name="import_recycle_left">%1$d quedan en la papelera</string>
     <string name="activity_undo_restored">%1$d entradas reemplazadas volverán a su versión anterior</string>
     <string name="log_share">Compartir registro</string>
+    <string name="activity_action_inbox">Guardado con bloqueo</string>
+    <string name="activity_undo_inbox_title">¿Deshacer el inicio de sesión guardado?</string>
+    <string name="activity_undo_inbox_trashed">El inicio de sesión irá a la papelera. Se puede restaurar durante 30 días</string>
+    <string name="activity_undo_inbox_restored">El inicio de sesión volverá a su versión anterior</string>
+    <string name="activity_undo_inbox_none">No cambiará nada: el inicio de sesión ya tiene esta contraseña</string>
 </resources>

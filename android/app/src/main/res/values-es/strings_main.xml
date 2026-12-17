@@ -116,4 +116,8 @@
     <string name="setup_app_info">Información de la app</string>
 
     <string name="sheet_pair_first">Primero vincula Tessera con uno de tus dispositivos</string>
+    <plurals name="locked_saved_message">
+        <item quantity="one">Se añadió %1$d inicio de sesión guardado con Tessera bloqueada</item>
+        <item quantity="other">Se añadieron %1$d inicios de sesión guardados con Tessera bloqueada</item>
+    </plurals>
 </resources>

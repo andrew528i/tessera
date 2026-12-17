@@ -432,6 +432,7 @@ impl ActivityView {
             action: match activity.action {
                 tessera_core::Action::Import => "import".to_owned(),
                 tessera_core::Action::Export => "export".to_owned(),
+                tessera_core::Action::Inbox => "inbox".to_owned(),
             },
             time: activity.time,
             device: activity.device.clone(),

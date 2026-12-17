@@ -76,7 +76,7 @@ abstract class SheetActivity : FragmentActivity() {
 
     protected abstract val heading: String
 
-    protected open val needsUnlock: Boolean = true
+    protected open suspend fun needsUnlock(): Boolean = true
 
     protected open val verifies: Boolean = false
 
@@ -139,7 +139,7 @@ abstract class SheetActivity : FragmentActivity() {
     private suspend fun start() {
         val app = TesseraApplication.of(this)
         when {
-            !needsUnlock -> proceed()
+            !needsUnlock() -> proceed()
             app.vault.stage.value == Stage.Unpaired -> {
                 Toast.makeText(this, R.string.sheet_pair_first, Toast.LENGTH_LONG).show()
                 finish()

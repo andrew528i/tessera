@@ -83,6 +83,15 @@ class GeneratedPasswords(context: Context) {
     }
 
     @Synchronized
+    fun forgetPassword(password: String): Boolean {
+        val current = load()
+        val kept = current.filter { it.password != password }
+        if (kept.size == current.size) return false
+        replace(kept)
+        return true
+    }
+
+    @Synchronized
     fun clear() {
         sealed.clear()
         _items.value = emptyList()

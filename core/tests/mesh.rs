@@ -152,7 +152,7 @@ fn concurrent_edits_merge_field_by_field_and_settle_without_ping_pong() {
     let mut phone = Device::join("phone", &desk);
     phone.unlock(PASSWORD).unwrap();
     let id = create(&mut desk, "Mail");
-    assert_eq!(sync(&mut phone, &mut desk).received, 1);
+    assert_eq!(sync(&mut phone, &mut desk).received, 2);
     desk.vault().update(id, &[Change::secret(field::PASSWORD, "from desk")]).unwrap();
     phone.vault().update(id, &[Change::set(field::USERNAME, "me@phone")]).unwrap();
     phone.vault().update(id, &[Change::set(field::TITLE, "Mail on phone")]).unwrap();
@@ -162,7 +162,7 @@ fn concurrent_edits_merge_field_by_field_and_settle_without_ping_pong() {
     assert_eq!(value(&mut desk, id, field::PASSWORD).as_deref(), Some("from desk"));
     assert_eq!(value(&mut desk, id, field::USERNAME).as_deref(), Some("me@phone"));
     assert_eq!(value(&mut desk, id, field::TITLE).as_deref(), Some("Mail on phone"));
-    assert_eq!((desk.versions(), phone.versions()), (1, 1), "concurrent versions settle into one");
+    assert_eq!((desk.versions(), phone.versions()), (2, 2), "concurrent versions settle into one");
     let quiet = sync(&mut phone, &mut desk);
     assert_eq!(quiet, Report::default(), "nothing bounces back and forth");
     let quiet = sync(&mut desk, &mut phone);
@@ -275,7 +275,7 @@ fn using_an_entry_on_one_device_lifts_it_on_the_others_without_touching_the_entr
     sync(&mut phone, &mut desk);
     let used = phone.vault().used().unwrap();
     assert!(used[&mail] >= used[&bank], "the latest use from any device counts");
-    assert_eq!((desk.versions(), phone.versions()), (4, 4), "each device keeps one usage record, no concurrent versions");
+    assert_eq!((desk.versions(), phone.versions()), (5, 5), "each device keeps one usage record, no concurrent versions");
 
     let later = phone.vault().used().unwrap()[&mail] + SILENT_MILLIS;
     assert_eq!(phone.vault().forget_silent_usage(later).unwrap(), 1, "the desk has been silent too long");
@@ -383,7 +383,7 @@ fn device_statements_spread_and_removals_win() {
     let members = Replica::open(&desk.path).unwrap().members().unwrap();
     assert!(!members.contains(&fingerprint("desk")));
     assert!(members.contains(&fingerprint("phone")));
-    assert_eq!(Replica::open(&desk.path).unwrap().statements().unwrap().len(), 2, "only what still matters is kept");
+    assert_eq!(Replica::open(&desk.path).unwrap().statements().unwrap().len(), 3, "only what still matters is kept");
 
     desk.vault().change_password(b"rotated", kdf()).unwrap();
     sync(&mut phone, &mut desk);

@@ -26,6 +26,7 @@ const UNDONE: &str = "activity.undone";
 pub enum Action {
     Import,
     Export,
+    Inbox,
 }
 
 impl Action {
@@ -33,6 +34,7 @@ impl Action {
         match self {
             Self::Import => "import",
             Self::Export => "export",
+            Self::Inbox => "inbox",
         }
     }
 
@@ -40,6 +42,7 @@ impl Action {
         match value {
             "import" => Some(Self::Import),
             "export" => Some(Self::Export),
+            "inbox" => Some(Self::Inbox),
             _ => None,
         }
     }

@@ -422,4 +422,9 @@
     <string name="import_recycle_left">%1$d lasciate nel cestino</string>
     <string name="activity_undo_restored">%1$d voci sostituite torneranno alla versione precedente</string>
     <string name="log_share">Condividi registro</string>
+    <string name="activity_action_inbox">Salvato da bloccata</string>
+    <string name="activity_undo_inbox_title">Annullare il login salvato?</string>
+    <string name="activity_undo_inbox_trashed">Il login andrà nel cestino. Può essere ripristinato per 30 giorni</string>
+    <string name="activity_undo_inbox_restored">Il login tornerà alla versione precedente</string>
+    <string name="activity_undo_inbox_none">Non cambierà nulla: il login ha già questa password</string>
 </resources>

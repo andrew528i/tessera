@@ -421,6 +421,14 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                 onOpened()
             }
         }
+        val inboxNotice by TesseraApplication.of(activity).vault.lockedNotice.collectAsStateWithLifecycle()
+        LaunchedEffect(inboxNotice) {
+            val count = inboxNotice ?: return@LaunchedEffect
+            val text = activity.resources.getQuantityString(R.plurals.locked_saved_message, count, count)
+            val result = snackbar.showSnackbar(text, actionLabel = activity.getString(R.string.activity_title), duration = SnackbarDuration.Long)
+            TesseraApplication.of(activity).vault.clearLockedNotice()
+            if (result == SnackbarResult.ActionPerformed) navigation.navigate("activity")
+        }
         var recovery by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { recovery = runCatching { TesseraApplication.of(activity).vault.needsRecovery() }.getOrDefault(false) }
         if (recovery) RecoveryDialog(onDone = { recovery = false }, onMessage = message)

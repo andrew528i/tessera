@@ -115,4 +115,8 @@
     <string name="setup_app_info">App info</string>
 
     <string name="sheet_pair_first">Pair Tessera with one of your devices first</string>
+    <plurals name="locked_saved_message">
+        <item quantity="one">Added %1$d login saved while Tessera was locked</item>
+        <item quantity="other">Added %1$d logins saved while Tessera was locked</item>
+    </plurals>
 </resources>

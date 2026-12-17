@@ -74,4 +74,5 @@
     <string name="quick_open">Abrir no Tessera</string>
     <string name="quick_one_time_code">Código de uso único</string>
     <string name="quick_copy">Copiar %1$s</string>
+    <string name="autofill_sheet_locked">O Tessera está bloqueado. O login é salvo agora e adicionado ao desbloquear.</string>
 </resources>

@@ -121,7 +121,7 @@ async fn a_new_device_joins_by_invite_and_syncs_over_post_quantum_tls() {
     enroll(&phone, &desk, "Pixel", DeviceKind::Mobile).await;
     assert!(matches!(desk.events.as_mut().unwrap().recv().await.unwrap(), Event::Enrolled { peer } if peer == phone.fingerprint()));
     let report = phone.sync_with(&desk).await.unwrap();
-    assert_eq!((report.received, report.files), (2, 1));
+    assert_eq!((report.received, report.files), (3, 1));
     let members = Replica::open(&phone.path).unwrap().members().unwrap();
     assert_eq!(members.get(&phone.fingerprint()).unwrap().name, "Pixel");
     assert!(members.contains(&desk.fingerprint()));

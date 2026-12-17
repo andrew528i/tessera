@@ -36,10 +36,12 @@ pub mod field {
     pub const GENERATED_PLACE: &str = "generated.place";
     pub const GENERATED_DOMAIN: &str = "generated.domain";
     pub const GENERATED_PACKAGE: &str = "generated.package";
+    pub const INBOX_KEY: &str = "inbox.key";
+    pub const INBOX_PUBLIC: &str = "inbox.public";
 }
 
 const META_FIELDS: [&str; 2] = [field::GROUP, field::TRASHED];
-const SECRET_FIELDS: [&str; 8] = [
+const SECRET_FIELDS: [&str; 9] = [
     field::PASSWORD,
     field::TOTP,
     field::CARD_NUMBER,
@@ -48,6 +50,7 @@ const SECRET_FIELDS: [&str; 8] = [
     field::SSH_PRIVATE,
     field::SSH_PASSPHRASE,
     field::PASSKEY_KEY,
+    field::INBOX_KEY,
 ];
 
 pub fn is_secret_field(name: &str) -> bool {
@@ -76,11 +79,13 @@ pub enum Kind {
     Usage,
     Generated,
     Activity,
+    Inbox,
+    InboxKey,
 }
 
 impl Kind {
     pub fn is_record(self) -> bool {
-        matches!(self, Kind::Usage | Kind::Generated | Kind::Activity)
+        matches!(self, Kind::Usage | Kind::Generated | Kind::Activity | Kind::Inbox | Kind::InboxKey)
     }
 }
 

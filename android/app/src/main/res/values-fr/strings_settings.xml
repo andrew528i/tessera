@@ -422,4 +422,9 @@
     <string name="import_recycle_left">%1$d laissées dans la corbeille</string>
     <string name="activity_undo_restored">%1$d entrées remplacées reviendront à leur version précédente</string>
     <string name="log_share">Partager le journal</string>
+    <string name="activity_action_inbox">Enregistré verrouillé</string>
+    <string name="activity_undo_inbox_title">Annuler l’identifiant enregistré ?</string>
+    <string name="activity_undo_inbox_trashed">L’identifiant sera déplacé dans la corbeille. Il peut être restauré pendant 30 jours</string>
+    <string name="activity_undo_inbox_restored">L’identifiant reviendra à sa version précédente</string>
+    <string name="activity_undo_inbox_none">Rien ne changera : l’identifiant a déjà ce mot de passe</string>
 </resources>

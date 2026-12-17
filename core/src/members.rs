@@ -29,6 +29,7 @@ pub enum Claim {
     Rename { fingerprint: String, name: String },
     Remove { fingerprint: String },
     Profile { fingerprint: String, kind: DeviceKind, addresses: Vec<String>, push: Option<String> },
+    Inbox { #[serde(with = "crate::encoding::base64")] key: Vec<u8> },
 }
 
 impl Claim {
@@ -38,16 +39,23 @@ impl Claim {
             | Self::Rename { fingerprint, .. }
             | Self::Remove { fingerprint }
             | Self::Profile { fingerprint, .. } => fingerprint,
+            Self::Inbox { .. } => "",
         }
     }
 
     fn check(&self) -> Result<()> {
+        if let Self::Inbox { key } = self {
+            if key.len() != crate::inbox::PUBLIC_KEY_LEN {
+                return Err(invalid("the inbox key is malformed"));
+            }
+            return Ok(());
+        }
         if !is_fingerprint(self.fingerprint()) {
             return Err(invalid("a device fingerprint is malformed"));
         }
         match self {
             Self::Add { name, .. } | Self::Rename { name, .. } => device_name(name).map(drop),
-            Self::Remove { .. } => Ok(()),
+            Self::Remove { .. } | Self::Inbox { .. } => Ok(()),
             Self::Profile { addresses, push, .. } => {
                 let bad_address = addresses.iter().any(|address| {
                     address.is_empty()
@@ -196,6 +204,7 @@ pub struct Members {
     pub devices: BTreeMap<String, Member>,
     pub removed: BTreeSet<String>,
     pub keep: BTreeSet<Vec<u8>>,
+    pub inbox: Option<Vec<u8>>,
 }
 
 impl Members {
@@ -209,6 +218,12 @@ impl Members {
         let mut latest: BTreeMap<(String, u8), Vec<u8>> = BTreeMap::new();
         for statement in valid.iter().filter(|statement| statement.by_vault) {
             match &statement.claim {
+                Claim::Inbox { key } => {
+                    if members.inbox.is_none() {
+                        members.inbox = Some(key.clone());
+                        latest.insert(("inbox".to_owned(), 4), statement.digest.clone());
+                    }
+                }
                 Claim::Remove { fingerprint } => {
                     members.removed.insert(fingerprint.clone());
                     latest.insert((fingerprint.clone(), 0), statement.digest.clone());

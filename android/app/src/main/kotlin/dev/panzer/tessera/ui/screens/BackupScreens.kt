@@ -19,6 +19,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -29,7 +31,12 @@ import androidx.compose.ui.unit.dp
 import dev.panzer.tessera.Features
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.data.AppSettings
+import dev.panzer.tessera.data.Biometric
+import dev.panzer.tessera.data.ResetAuth
+import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.data.resetAuth
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.QuietButton
@@ -43,7 +50,6 @@ import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import uniffi.tessera.ExportFormat
 import uniffi.tessera.ExportedFile
 import uniffi.tessera.ImportResult
 
@@ -59,14 +65,12 @@ fun importSummary(context: Context, result: ImportResult): String {
 }
 
 @Composable
-fun ImportExportSettings(onMessage: (String) -> Unit, onImport: () -> Unit, onActivity: () -> Unit) {
+fun ImportExportSettings(onMessage: (String) -> Unit, onImport: () -> Unit, exportOpen: Boolean, onExportOpenChange: (Boolean) -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val app = TesseraApplication.of(context)
     val scope = rememberCoroutineScope()
-    var exporting by remember { mutableStateOf<ExportFormat?>(null) }
     var pending by remember { mutableStateOf<ExportedFile?>(null) }
-    var resetting by remember { mutableStateOf(false) }
 
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val exported = pending ?: return@rememberLauncherForActivityResult
@@ -103,60 +107,22 @@ fun ImportExportSettings(onMessage: (String) -> Unit, onImport: () -> Unit, onAc
                 SettingRow(
                     stringResource(R.string.export_row_tessera),
                     stringResource(if (Features.FILES) R.string.export_row_tessera_subtitle else R.string.backup_export_row_subtitle_without_files),
-                    onClick = { exporting = ExportFormat.TESSERA_BACKUP },
+                    onClick = { onExportOpenChange(true) },
                     tag = "exportBackup",
-                )
-                Divider()
-                SettingRow(
-                    stringResource(R.string.export_row_xml),
-                    stringResource(R.string.export_row_xml_subtitle),
-                    onClick = { exporting = ExportFormat.KEEPASS_XML },
-                    tag = "exportXml",
-                )
-                Divider()
-                SettingRow(
-                    stringResource(R.string.activity_row),
-                    stringResource(R.string.activity_row_subtitle),
-                    onClick = onActivity,
-                    tag = "activityRow",
                 )
             }
         }
     }
-    Column {
-        SectionLabel(stringResource(R.string.backup_phone_section))
-        Panel {
-            SettingRow(
-                stringResource(R.string.backup_reset),
-                stringResource(R.string.backup_reset_subtitle),
-                onClick = { resetting = true },
-                tag = "resetPhone",
-                color = Palette.danger,
-            )
-        }
-    }
 
-    exporting?.let { format ->
+    if (exportOpen) {
         ExportDialog(
-            format = format,
-            onDismiss = { exporting = null },
+            onDismiss = { onExportOpenChange(false) },
             onSave = { exported ->
-                exporting = null
+                onExportOpenChange(false)
                 pending = exported
                 app.expectingReturn = true
-                val name = if (format == ExportFormat.TESSERA_BACKUP) "tessera-${LocalDate.now()}.tessera" else "tessera-${LocalDate.now()}.xml"
-                save.launch(name)
+                save.launch("tessera-${LocalDate.now()}.tessera")
             },
-            onMessage = onMessage,
-        )
-    }
-    if (resetting) {
-        ResetDialog(
-            onExport = {
-                resetting = false
-                exporting = ExportFormat.TESSERA_BACKUP
-            },
-            onDone = { resetting = false },
         )
     }
 }
@@ -212,10 +178,16 @@ internal fun <T> PasswordDialog(
 }
 
 @Composable
-private fun ResetDialog(onExport: () -> Unit, onDone: () -> Unit) {
+internal fun ResetDialog(activity: FragmentActivity, onExport: () -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
     val app = TesseraApplication.of(context)
     val scope = rememberCoroutineScope()
+    val stage by app.vault.stage.collectAsStateWithLifecycle()
+    val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
+    val biometric = app.biometric
+    val auth = resetAuth(stage == Stage.Unlocked, settings.biometric, biometric.available && biometric.enrolled)
+    val useBiometrics = auth == ResetAuth.Biometric
+    val needsPassword = auth == ResetAuth.Password
     var others by remember { mutableStateOf<Int?>(null) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -224,10 +196,41 @@ private fun ResetDialog(onExport: () -> Unit, onDone: () -> Unit) {
     val alone = others == 0
 
     fun confirm() {
-        if (busy || password.isEmpty()) return
+        if (busy || others == null || (needsPassword && password.isEmpty())) return
         busy = true
         error = null
         scope.launch(Dispatchers.Main.immediate) {
+            if (stage == Stage.Unlocked) {
+                runCatching { app.resetUnlocked() }.onSuccess { onDone() }.onFailure {
+                    error = describe(context, it)
+                    busy = false
+                }
+                return@launch
+            }
+            if (useBiometrics) {
+                val cipher = try {
+                    biometric.decrypter()
+                } catch (problem: Exception) {
+                    error = describe(context, problem)
+                    busy = false
+                    null
+                }
+                if (cipher == null) {
+                    if (error == null) error = describe(context, Exception("biometrics unavailable"))
+                    busy = false
+                    return@launch
+                }
+                when (val outcome = biometric.authenticate(activity, cipher, context.getString(R.string.backup_reset_title))) {
+                    is Biometric.Outcome.Passed -> runCatching { app.resetWithSecret(biometric.open(outcome.cipher)) }
+                        .onSuccess { onDone() }
+                        .onFailure {
+                            error = describe(context, it)
+                            busy = false
+                        }
+                    Biometric.Outcome.Interrupted, Biometric.Outcome.Cancelled, Biometric.Outcome.UsePassword -> busy = false
+                }
+                return@launch
+            }
             runCatching { app.reset(password) }.onSuccess { onDone() }.onFailure {
                 error = describe(context, it)
                 busy = false
@@ -258,12 +261,14 @@ private fun ResetDialog(onExport: () -> Unit, onDone: () -> Unit) {
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    TesseraTextField(password, { password = it }, stringResource(R.string.backup_master_password), secret = true, imeAction = ImeAction.Done, onDone = { confirm() }, tag = "resetPassword")
+                    if (needsPassword) {
+                        TesseraTextField(password, { password = it }, stringResource(R.string.backup_master_password), secret = true, imeAction = ImeAction.Done, onDone = { confirm() }, tag = "resetPassword")
+                    }
                     error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("resetError")) }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { confirm() }, enabled = !busy && password.isNotEmpty() && others != null, modifier = Modifier.testTag("resetConfirm")) {
+                TextButton(onClick = { confirm() }, enabled = !busy && others != null && (!needsPassword || password.isNotEmpty()), modifier = Modifier.testTag("resetConfirm")) {
                     Text(if (busy) stringResource(R.string.backup_resetting) else stringResource(R.string.backup_reset), color = Palette.danger)
                 }
             },

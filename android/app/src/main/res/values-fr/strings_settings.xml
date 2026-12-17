@@ -263,23 +263,17 @@
     <string name="recovery_recover">Récupérer</string>
     <string name="recovery_later">Plus tard</string>
     <string name="settings_troubleshooting_section">Diagnostic</string>
-    <string name="log_title">Journal de diagnostic</string>
-    <string name="log_row_subtitle">Ce que Tessera a fait sur ce téléphone : connexions, clés d’accès, saisie automatique et synchronisation</string>
-    <string name="log_intro">Conservé uniquement sur ce téléphone et renouvelé automatiquement, il ne dépasse jamais 1 Mo environ. Il ne contient ni mots de passe, ni clés, ni codes.</string>
+    <string name="journal_title">Journal</string>
+    <string name="journal_row_subtitle">Importations, exportations et ce que Tessera a fait sur ce téléphone</string>
+    <string name="journal_intro">Conservé uniquement sur ce téléphone et renouvelé automatiquement, il ne dépasse donc jamais environ 1 Mo. Il ne contient aucun mot de passe, clé ou code.</string>
     <string name="log_empty">Rien n’a encore été consigné</string>
     <string name="log_all">Tout</string>
     <string name="import_export_section">Importer et exporter</string>
     <string name="import_row">Importer</string>
-    <string name="import_row_subtitle">Depuis une sauvegarde Tessera, KeePassXC ou 1Password</string>
-    <string name="activity_row">Activité</string>
-    <string name="activity_row_subtitle">Importations et exportations sur vos appareils</string>
+    <string name="import_row_subtitle">D’une sauvegarde Tessera, KeePassXC, 1Password ou Bitwarden</string>
     <string name="export_row_tessera">Exporter vers une sauvegarde Tessera</string>
     <string name="export_row_tessera_subtitle">La copie chiffrée, elle s’ouvre avec le mot de passe maître</string>
-    <string name="export_row_xml">Exporter en KeePass XML</string>
-    <string name="export_row_xml_subtitle">Un fichier ouvert que KeePassXC peut importer</string>
     <string name="export_saved">Exporté</string>
-    <string name="export_losses_title">Tout ne sera pas exporté</string>
-    <string name="export_loss_continue">Exporter quand même</string>
     <string name="import_title">Importer</string>
     <string name="import_back">Retour</string>
     <string name="import_source_title">D’où viennent vos mots de passe ?</string>
@@ -295,7 +289,7 @@
     <string name="import_pick_onepassword">Choisissez un export 1Password</string>
     <string name="import_choose_button">Choisir un fichier</string>
     <string name="import_choose_another">Choisir un autre fichier</string>
-    <string name="import_unsupported">%1$s n’est pas une sauvegarde Tessera ni un export KeePassXC ou 1Password. Choisissez un fichier .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux ou .1pif</string>
+    <string name="import_unsupported">%1$s n’est pas une sauvegarde Tessera ni un export KeePassXC, 1Password ou Bitwarden. Choisissez un fichier .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif ou .json</string>
     <string name="import_wrong_source_tessera">Choisissez une sauvegarde Tessera (.tessera)</string>
     <string name="import_wrong_source_keepassxc">Choisissez un export KeePassXC (.kdbx, .xml, .csv, .html ou .passkey)</string>
     <string name="import_wrong_source_onepassword">Choisissez un export 1Password (.1pux, .csv ou .1pif)</string>
@@ -338,8 +332,6 @@
     <string name="import_delete_yes">Supprimer</string>
     <string name="import_delete_no">Conserver</string>
     <string name="import_deleted">%1$s supprimé</string>
-    <string name="activity_title">Activité</string>
-    <string name="activity_empty">Aucune importation ni exportation pour l’instant</string>
     <string name="activity_action_import">Importation</string>
     <string name="activity_action_export">Exportation</string>
     <string name="activity_undo">Annuler</string>
@@ -376,14 +368,6 @@
     <plurals name="import_duplicates">
         <item quantity="one">%1$d doublon ignoré</item>
         <item quantity="other">%1$d doublons ignorés</item>
-    </plurals>
-    <plurals name="export_loss_attachments">
-        <item quantity="one">%1$d pièce jointe ne sera pas exportée</item>
-        <item quantity="other">%1$d pièces jointes ne seront pas exportées</item>
-    </plurals>
-    <plurals name="export_loss_history">
-        <item quantity="one">les versions précédentes de %1$d entrée ne seront pas exportées</item>
-        <item quantity="other">les versions précédentes de %1$d entrées ne seront pas exportées</item>
     </plurals>
     <plurals name="activity_undone_message">
         <item quantity="one">%1$d entrée déplacée dans la corbeille</item>
@@ -426,4 +410,11 @@
     <string name="import_recycle_left">%1$d laissées dans la corbeille</string>
     <string name="activity_undo_restored">%1$d entrées remplacées reviendront à leur version précédente</string>
     <string name="log_share">Partager le journal</string>
+    <string name="import_source_bitwarden">Bitwarden</string>
+    <string name="import_source_bitwarden_subtitle">Un export .json ou .csv ; le .json chiffré fonctionne aussi</string>
+    <string name="import_pick_bitwarden">Choisissez un export Bitwarden</string>
+    <string name="import_wrong_source_bitwarden">Choisissez un export Bitwarden (.json ou .csv)</string>
+    <string name="import_file_password_needed">Saisissez le mot de passe de ce fichier</string>
+    <string name="import_warning_favorites">Les favoris ne sont pas importés</string>
+    <string name="import_warning_passkeys">Une seule clé d’accès de cette entrée est importée</string>
 </resources>

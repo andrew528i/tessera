@@ -94,8 +94,7 @@ ApplicationWindow {
     signal activityRequested()
     signal undoPreviewRequested(string id)
     signal undoImportRequested(string id)
-    signal exportPreviewRequested(string format, string password)
-    signal exportRequested(string format, string password, string path)
+    signal exportRequested(string password, string path)
 
     function translucent(color, opacity) {
         return Qt.rgba(color.r, color.g, color.b, opacity)
@@ -906,10 +905,6 @@ ApplicationWindow {
         activityView.setUndoPreview(preview)
     }
 
-    function setExportLosses(losses) {
-        importExportView.setExportLosses(losses)
-    }
-
     function exportFinished(message) {
         importExportView.finishExport(message)
     }
@@ -1280,8 +1275,7 @@ ApplicationWindow {
                 onNotify: message => window.notify(message)
                 onPreviewRequested: (path, password, keyFile) => window.importPreviewRequested(path, password, keyFile)
                 onImportRequested: (path, password, keyFile, placement, group) => window.importRequested(path, password, keyFile, placement, group)
-                onExportPreviewRequested: (format, password) => window.exportPreviewRequested(format, password)
-                onExportRequested: (format, password, path) => window.exportRequested(format, password, path)
+                onExportRequested: (password, path) => window.exportRequested(password, path)
             }
 
             Activity {

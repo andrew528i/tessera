@@ -6,6 +6,7 @@ import java.io.File
 import java.time.Instant
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import uniffi.tessera.ActivityInfo
 import uniffi.tessera.Journal
 import uniffi.tessera.JournalRecord
 
@@ -36,9 +37,17 @@ object Diagnostics {
 
     fun records(): List<JournalRecord> = journal?.records().orEmpty()
 
-    fun export(folder: File): File =
+    fun export(folder: File, actions: List<ActivityInfo> = emptyList()): File =
         File(folder.apply { mkdirs() }, "tessera-log.txt").apply {
-            writeText(records().asReversed().joinToString("") { "${Instant.ofEpochMilli(it.millis.toLong())} [${it.area}] ${it.message}\n" })
+            val lines = records().asReversed().map { record ->
+                "${Instant.ofEpochMilli(record.millis.toLong())} [${record.area}] ${record.message}" to record.millis
+            } + actions.map { action ->
+                val detail = listOfNotNull(action.device, action.format, action.outcome, action.placement.takeIf { it.isNotEmpty() }?.let { "placement=$it" })
+                    .filter { it.isNotEmpty() }
+                    .joinToString(" | ")
+                "${Instant.ofEpochMilli(action.time.toLong())} [${action.action}] $detail" to action.time
+            }
+            writeText(lines.sortedBy { it.second }.joinToString("") { "${it.first}\n" })
         }
 
     private fun write(area: String, message: String) {

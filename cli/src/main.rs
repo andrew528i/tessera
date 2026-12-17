@@ -15,8 +15,8 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use qrcode::QrCode;
 use qrcode::render::unicode::Dense1x2;
 use tessera_api::{
-    ActivityView, ApiError, Client, Code, ConflictChoice, Created, DeviceView, Entry, ErrorCode, ExportFormat, ExportedFile, FieldInput, File,
-    FileImportReport, Generated, GroupView, HealthView, ImportChoices, ImportPreviewView, InviteView, ItemView, LossView, Placement, Request,
+    ActivityView, ApiError, Client, Code, ConflictChoice, Created, DeviceView, Entry, ErrorCode, FieldInput, File,
+    FileImportReport, Generated, GroupView, HealthView, ImportChoices, ImportPreviewView, InviteView, ItemView, Placement, Request,
     Revealed, Secret, SmsCode, Status, Style, SyncReport, Undone, VersionView,
 };
 use tessera_core::import as core_import;
@@ -134,7 +134,7 @@ enum Command {
     Sync,
     #[command(about = "Bring back changes made on this device while the password was also changed elsewhere")]
     Recover,
-    #[command(about = "Export the vault to a .xml for KeePassXC or a .tessera backup")]
+    #[command(about = "Export the vault to an encrypted Tessera backup")]
     Export { file: PathBuf },
     #[command(about = "Import a Tessera backup, a KeePassXC export (.kdbx, .xml, .csv, .html, .passkey) or a 1Password export (.1pux, .csv, .1pif)")]
     Import {
@@ -403,11 +403,9 @@ fn run(cli: Cli) -> Outcome {
             if tui::unlock(&mut client)? { tui::run(&mut client) } else { Ok(()) }
         }
         Command::Export { file } => {
-            let format = match file.extension().and_then(|extension| extension.to_str()).map(str::to_ascii_lowercase).as_deref() {
-                Some("tessera") => ExportFormat::TesseraBackup,
-                Some("xml") => ExportFormat::KeepassXml,
-                _ => return Err(format!("pick a .xml or a .tessera file: {}", file.display())),
-            };
+            if file.extension().and_then(|extension| extension.to_str()).is_none_or(|extension| !extension.eq_ignore_ascii_case("tessera")) {
+                return Err(format!("pick a .tessera file: {}", file.display()));
+            }
             let target = if file.is_absolute() {
                 file.clone()
             } else {
@@ -416,18 +414,11 @@ fn run(cli: Cli) -> Outcome {
             let mut client = ready(socket, &Command::Export { file: file.clone() })?;
             let password = prompt("Master password: ")?;
             call::<()>(&mut client, &Request::Unlock { password: password.clone() })?;
-            let preview: Vec<LossView> = call(&mut client, &Request::ExportPreview { password: password.clone(), format })?;
-            for loss in &preview {
-                eprintln!("Not exported: {}", describe_loss(&loss.kind, loss.count));
-            }
-            let _exported: ExportedFile = call(
+            let _exported: tessera_api::ExportedFile = call(
                 &mut client,
-                &Request::ExportFile { password, format, path: target.to_string_lossy().into_owned(), overwrite: false },
+                &Request::ExportFile { password, path: target.to_string_lossy().into_owned(), overwrite: false },
             )?;
-            match format {
-                ExportFormat::TesseraBackup => println!("Saved an encrypted backup to {}; it opens with the current master password", file.display()),
-                ExportFormat::KeepassXml => println!("Exported the vault to {}; KeePassXC can open it", file.display()),
-            }
+            println!("Saved an encrypted backup to {}; it opens with the current master password", file.display());
             Ok(())
         }
         Command::Passwd => {
@@ -597,14 +588,6 @@ fn plural(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
-fn describe_loss(kind: &str, count: usize) -> String {
-    match kind {
-        "attachments" => format!("{} (the KeePass XML export does not include files)", plural(count, "attachment", "attachments")),
-        "history" => format!("earlier versions of {} (the KeePass XML export keeps only the latest)", plural(count, "entry", "entries")),
-        other => format!("{count} {other}"),
-    }
-}
-
 struct ImportArgs {
     file: PathBuf,
     group: Option<String>,
@@ -697,6 +680,8 @@ fn review(preview: &ImportPreviewView, picked: &Picked<'_>) {
                 "lost-history" => "history not imported",
                 "lost-attachments" => "attachments not imported",
                 "lost-icons" => "icon not imported",
+                "lost-favorites" => "favourites not imported",
+                "lost-passkeys" => "extra passkeys not imported",
                 other => other,
             };
             if !details.iter().any(|detail| detail == kind) {
@@ -747,11 +732,14 @@ fn import(client: &mut Client, args: &ImportArgs) -> Outcome {
     let absolute = std::fs::canonicalize(file).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
     let bytes = std::fs::read(&absolute).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
     let file_name = absolute.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    let format = core_import::detect(&file_name, &bytes)
-        .ok_or_else(|| format!("{} is not a Tessera backup, a KeePassXC export or a 1Password export", file.display()))?;
+    let format = core_import::detect(&file_name, &bytes).ok_or_else(|| {
+        let names: Vec<&str> = core_import::known_sources().iter().map(|info| info.source.name()).collect();
+        format!("{} is not a {} export", file.display(), names.join(", "))
+    })?;
     let password = match format {
         core_import::Format::TesseraBackup => Some(prompt("Master password the backup was made with: ")?),
         core_import::Format::Kdbx => Some(prompt("Password for the KeePassXC database (empty if you use a key file): ")?),
+        core_import::Format::BitwardenEncryptedJson => Some(prompt("Password for the Bitwarden export: ")?),
         _ => None,
     };
     let key = match &args.key_file {
@@ -1581,7 +1569,6 @@ mod tests {
     }
     #[test]
     fn import_and_activity_commands_are_checked_before_connecting() {
-        assert_eq!(describe_loss("attachments", 2), "2 attachments (the KeePass XML export does not include files)");
         assert_eq!(plural(1, "entry", "entries"), "1 entry");
         assert_eq!(plural(3, "entry", "entries"), "3 entries");
         let directory = tempfile::TempDir::new().unwrap();

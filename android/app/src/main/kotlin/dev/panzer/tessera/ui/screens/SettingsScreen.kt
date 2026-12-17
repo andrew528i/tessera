@@ -132,9 +132,8 @@ fun SettingsScreen(
     onHealth: () -> Unit,
     onDevices: () -> Unit,
     onPermissions: () -> Unit,
-    onLog: () -> Unit,
+    onJournal: () -> Unit,
     onImport: () -> Unit,
-    onActivity: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val app = TesseraApplication.of(activity)
@@ -150,6 +149,8 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     var changing by remember { mutableStateOf(false) }
     var pickingLock by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
+    var resetting by remember { mutableStateOf(false) }
     val now = rememberNow()
 
     Column(
@@ -384,14 +385,37 @@ fun SettingsScreen(
                     )
                 }
             }
-            ImportExportSettings(onMessage, onImport = onImport, onActivity = onActivity)
+            ImportExportSettings(onMessage, onImport = onImport, exportOpen = exporting, onExportOpenChange = { exporting = it })
             Column {
                 SectionLabel(stringResource(R.string.settings_troubleshooting_section))
                 Panel {
-                    SettingRow(stringResource(R.string.log_title), stringResource(R.string.log_row_subtitle), onClick = onLog, tag = "log")
+                    SettingRow(stringResource(R.string.journal_title), stringResource(R.string.journal_row_subtitle), onClick = onJournal, tag = "journal")
+                }
+            }
+            Column {
+                SectionLabel(stringResource(R.string.backup_phone_section))
+                Panel {
+                    SettingRow(
+                        stringResource(R.string.backup_reset),
+                        stringResource(R.string.backup_reset_subtitle),
+                        onClick = { resetting = true },
+                        tag = "resetPhone",
+                        color = Palette.danger,
+                    )
                 }
             }
         }
+    }
+
+    if (resetting) {
+        ResetDialog(
+            activity = activity,
+            onExport = {
+                resetting = false
+                exporting = true
+            },
+            onDone = { resetting = false },
+        )
     }
 
     if (pickingLock) {

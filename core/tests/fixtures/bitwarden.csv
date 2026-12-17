@@ -1,0 +1,8 @@
+folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp
+Work,1,login,Twitter,,"Department: Social
+PIN: 1234",0,twitter.com,me@example.com,password123,otpauth://totp/Twitter:me?secret=JBSWY3DPEHPK3PXP
+,0,login,"Some ""Login""","line1
+line2",,,https://example.com,user,pass,
+,0,note,Secure note,This is a secure note.,,,,,,
+Личное,0,login,Ünïcode,,"First: one
+Second: two",,https://unicode.example,üser,sëcret,

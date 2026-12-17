@@ -119,9 +119,6 @@ pub mod qobject {
         #[cxx_name = "undoPreviewReady"]
         fn undo_preview_ready(self: Pin<&mut Backend>, preview: QString);
         #[qsignal]
-        #[cxx_name = "exportLost"]
-        fn export_lost(self: Pin<&mut Backend>, losses: QString);
-        #[qsignal]
         #[cxx_name = "exportDone"]
         fn export_done(self: Pin<&mut Backend>, message: QString);
 
@@ -189,11 +186,8 @@ pub mod qobject {
         #[cxx_name = "undoImport"]
         fn undo_import(self: Pin<&mut Backend>, id: &QString);
         #[qinvokable]
-        #[cxx_name = "exportPreview"]
-        fn export_preview(self: Pin<&mut Backend>, format: &QString, password: &QString);
-        #[qinvokable]
         #[cxx_name = "exportFile"]
-        fn export_file(self: Pin<&mut Backend>, format: &QString, password: &QString, path: &QString);
+        fn export_file(self: Pin<&mut Backend>, password: &QString, path: &QString);
         #[qinvokable]
         #[cxx_name = "createGroup"]
         fn create_group(self: Pin<&mut Backend>, name: &QString);
@@ -458,10 +452,6 @@ impl Backend {
                 let value = serde_json::to_value(&preview).unwrap_or_default();
                 self.undo_preview_ready(json(&value));
             }
-            Update::ExportLost(lost) => {
-                let value = serde_json::to_value(&lost).unwrap_or_default();
-                self.export_lost(json(&value));
-            }
             Update::ExportDone(message) => self.export_done(text(&message)),
         }
     }
@@ -578,14 +568,9 @@ impl qobject::Backend {
         self.drive(move |controller| controller.undo_import(id));
     }
 
-    pub fn export_preview(self: Pin<&mut Self>, format: &QString, password: &QString) {
-        let (format, password) = (format.to_string(), Zeroizing::new(password.to_string()));
-        self.drive(move |controller| controller.export_preview(format, password));
-    }
-
-    pub fn export_file(self: Pin<&mut Self>, format: &QString, password: &QString, path: &QString) {
-        let (format, password, path) = (format.to_string(), Zeroizing::new(password.to_string()), path.to_string());
-        self.drive(move |controller| controller.export_file(format, password, path));
+    pub fn export_file(self: Pin<&mut Self>, password: &QString, path: &QString) {
+        let (password, path) = (Zeroizing::new(password.to_string()), path.to_string());
+        self.drive(move |controller| controller.export_file(password, path));
     }
 
     pub fn delete_entry(self: Pin<&mut Self>, path: &QString) {

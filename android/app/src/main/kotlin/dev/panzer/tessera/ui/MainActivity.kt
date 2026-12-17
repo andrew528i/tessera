@@ -71,7 +71,7 @@ import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.LocalVeil
 import dev.panzer.tessera.ui.components.Veil
 import dev.panzer.tessera.ui.components.veiled
-import dev.panzer.tessera.ui.screens.ActivityScreen
+import dev.panzer.tessera.ui.screens.JournalScreen
 import dev.panzer.tessera.ui.screens.AddDeviceScreen
 import dev.panzer.tessera.ui.screens.DevicesScreen
 import dev.panzer.tessera.ui.screens.EditScreen
@@ -83,7 +83,6 @@ import dev.panzer.tessera.ui.screens.HealthScreen
 import dev.panzer.tessera.ui.screens.ImportFlowScreen
 import dev.panzer.tessera.ui.screens.HistoryScreen
 import dev.panzer.tessera.ui.screens.ItemScreen
-import dev.panzer.tessera.ui.screens.LogScreen
 import dev.panzer.tessera.ui.screens.PermissionsScreen
 import dev.panzer.tessera.ui.screens.RecoveryDialog
 import dev.panzer.tessera.ui.screens.SettingsScreen
@@ -367,9 +366,8 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onHealth = { navigation.navigate("health") },
                         onDevices = { navigation.navigate("devices") },
                         onPermissions = { navigation.navigate("permissions") },
-                        onLog = { navigation.navigate("log") },
+                        onJournal = { navigation.navigate("journal") },
                         onImport = { navigation.navigate("import") },
-                        onActivity = { navigation.navigate("activity") },
                         onMessage = message,
                     )
                 }
@@ -392,7 +390,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
             }
             composable("generator") { Screen { GeneratorScreen(onBack = { navigation.popBackStack() }) } }
             composable("permissions") { Screen { PermissionsScreen(activity, onBack = { navigation.popBackStack() }) } }
-            composable("log") { Screen { LogScreen(onBack = { navigation.popBackStack() }) } }
+            composable("journal") { Screen { JournalScreen(onBack = { navigation.popBackStack() }, onMessage = message) } }
             composable("import") {
                 Screen {
                     ImportFlowScreen(
@@ -406,7 +404,6 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                     )
                 }
             }
-            composable("activity") { Screen { ActivityScreen(onBack = { navigation.popBackStack() }, onMessage = message) } }
             composable("health") {
                 Screen { HealthScreen(onBack = { navigation.popBackStack() }, onOpen = { navigation.navigate("item/$it") }, onMessage = message) }
             }

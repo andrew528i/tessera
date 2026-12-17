@@ -430,7 +430,7 @@ fn a_backup_from_one_desktop_merges_into_another_once() {
 fn a_keepass_export_imports_exports_and_undoes_through_the_daemon() {
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
-    use tessera_api::{ActivityView, ExportFormat, ExportedFile, FileImportReport, ImportChoices, ImportPreviewView, LossView, Placement, UndoPreviewView, Undone};
+    use tessera_api::{ActivityView, ExportedFile, FileImportReport, ImportChoices, ImportPreviewView, Placement, UndoPreviewView, Undone};
     let daemon = Daemon::start(None);
     let mut client = daemon.client();
     client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
@@ -474,58 +474,33 @@ fn a_keepass_export_imports_exports_and_undoes_through_the_daemon() {
         .unwrap();
     assert_eq!(report.added, 19);
     let directory = TempDir::new().unwrap();
-    let exported = directory.path().join("export.xml");
-    let exported_path = exported.to_string_lossy().into_owned();
-    let losses: Vec<LossView> = client
-        .call(&Request::ExportPreview { password: secret("correct horse battery"), format: ExportFormat::KeepassXml })
-        .unwrap();
-    assert!(losses.is_empty(), "the imported entries have no attachments or history");
-    let outcome: ExportedFile = client
-        .call(&Request::ExportFile {
-            password: secret("correct horse battery"),
-            format: ExportFormat::KeepassXml,
-            path: exported_path.clone(),
-            overwrite: false,
-        })
-        .unwrap();
-    assert_eq!(outcome.lost, losses);
-    let bytes = fs::read(&exported).unwrap();
-    assert!(String::from_utf8_lossy(&bytes).contains("KeePassFile"));
-    assert_eq!(fs::metadata(&exported).unwrap().permissions().mode() & 0o777, 0o600, "only the owner reads the export");
-    let refused = client
-        .call::<ExportedFile>(&Request::ExportFile {
-            password: secret("correct horse battery"),
-            format: ExportFormat::KeepassXml,
-            path: exported_path.clone(),
-            overwrite: false,
-        })
-        .unwrap_err();
-    assert!(refused.message.contains("already exists"), "{}", refused.message);
-    assert_eq!(fs::read(&exported).unwrap(), bytes, "a refused export leaves the old file alone");
-    client
-        .call::<ExportedFile>(&Request::ExportFile {
-            password: secret("correct horse battery"),
-            format: ExportFormat::KeepassXml,
-            path: exported_path.clone(),
-            overwrite: true,
-        })
-        .unwrap();
-    let preview: ImportPreviewView = client
-        .call(&Request::ImportPreview { path: exported_path, password: None, key_file: None })
-        .unwrap();
-    assert_eq!(preview.total, 19);
     let backup = directory.path().join("backup.tessera");
     let backup_path = backup.to_string_lossy().into_owned();
     let outcome: ExportedFile = client
         .call(&Request::ExportFile {
             password: secret("correct horse battery"),
-            format: ExportFormat::TesseraBackup,
             path: backup_path.clone(),
             overwrite: false,
         })
         .unwrap();
-    assert!(outcome.lost.is_empty());
+    assert!(!outcome.activity.to_string().is_empty());
     assert!(fs::metadata(&backup).unwrap().len() > 0);
+    assert_eq!(fs::metadata(&backup).unwrap().permissions().mode() & 0o777, 0o600, "only the owner reads the export");
+    let refused = client
+        .call::<ExportedFile>(&Request::ExportFile {
+            password: secret("correct horse battery"),
+            path: backup_path.clone(),
+            overwrite: false,
+        })
+        .unwrap_err();
+    assert!(refused.message.contains("already exists"), "{}", refused.message);
+    client
+        .call::<ExportedFile>(&Request::ExportFile {
+            password: secret("correct horse battery"),
+            path: backup_path,
+            overwrite: true,
+        })
+        .unwrap();
     let kdbx = fs::canonicalize(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc-keyfile-argon2id.kdbx")).unwrap();
     let kdbx = kdbx.to_string_lossy().into_owned();
     let keyfile = fs::canonicalize(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc-keyfile.key")).unwrap();

@@ -232,14 +232,14 @@ class VaultListTest {
     }
 
     @Test
-    fun theLogAtTheBottomOfSettingsShowsWhatHappenedNewestFirst() {
+    fun theJournalShowsWhatHappenedNewestFirst() {
         val mark = "log check ${System.nanoTime()}"
         Diagnostics.log("passkey", "$mark asked for a passkey, offered 1")
         compose.waitUntil(5_000) { Diagnostics.records().any { mark in it.message } }
 
         compose.onNodeWithTag("settings").performClick()
-        waitFor("log")
-        compose.onNodeWithTag("log").performScrollTo().performClick()
+        waitFor("journal")
+        compose.onNodeWithTag("journal").performScrollTo().performClick()
         waitFor("logArea:passkey")
         compose.onNodeWithTag("logArea:passkey").performScrollTo().performClick()
         fun areas() = compose.onAllNodes(hasTestTag("logRecord")).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].first().text }.toSet()
@@ -252,14 +252,14 @@ class VaultListTest {
     }
 
     @Test
-    fun theLogShareButtonSendsTheWholeLogOldestFirst() {
+    fun theJournalShareButtonSendsTheWholeLogOldestFirst() {
         val mark = "share check ${System.nanoTime()}"
         Diagnostics.log("passkey", "$mark asked for a passkey, offered 1")
         compose.waitUntil(5_000) { Diagnostics.records().any { mark in it.message } }
 
         compose.onNodeWithTag("settings").performClick()
-        waitFor("log")
-        compose.onNodeWithTag("log").performScrollTo().performClick()
+        waitFor("journal")
+        compose.onNodeWithTag("journal").performScrollTo().performClick()
         waitFor("logShare")
         compose.onNodeWithTag("logShare").performClick()
 

@@ -74,8 +74,7 @@ pub enum Request {
     UndoPreview { activity: Id },
     UndoImport { activity: Id },
     Activity,
-    ExportPreview { password: Secret, format: ExportFormat },
-    ExportFile { password: Secret, format: ExportFormat, path: String, #[serde(default)] overwrite: bool },
+    ExportFile { password: Secret, path: String, #[serde(default)] overwrite: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,6 +89,10 @@ pub enum ImportFormat {
     OnePux,
     OnePasswordCsv,
     OnePif,
+    BitwardenJson,
+    BitwardenCsv,
+    BitwardenEncryptedJson,
+    BitwardenRestrictedJson,
 }
 
 impl ImportFormat {
@@ -105,6 +108,10 @@ impl ImportFormat {
             Core::OnePassword1pux => Self::OnePux,
             Core::OnePasswordCsv => Self::OnePasswordCsv,
             Core::OnePassword1pif => Self::OnePif,
+            Core::BitwardenJson => Self::BitwardenJson,
+            Core::BitwardenCsv => Self::BitwardenCsv,
+            Core::BitwardenEncryptedJson => Self::BitwardenEncryptedJson,
+            Core::BitwardenRestrictedJson => Self::BitwardenRestrictedJson,
         }
     }
 }
@@ -123,22 +130,6 @@ impl Placement {
             Self::KeepFolders => tessera_core::Placement::KeepFolders,
             Self::Group { name } => tessera_core::Placement::Group(name.clone()),
             Self::General => tessera_core::Placement::General,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum ExportFormat {
-    KeepassXml,
-    TesseraBackup,
-}
-
-impl ExportFormat {
-    pub fn core(self) -> tessera_core::ExportFormat {
-        match self {
-            Self::KeepassXml => tessera_core::ExportFormat::KeePassXml,
-            Self::TesseraBackup => tessera_core::ExportFormat::TesseraBackup,
         }
     }
 }
@@ -356,6 +347,8 @@ fn lost_kind(what: tessera_core::import::Lost) -> &'static str {
         Lost::History => "lost-history",
         Lost::Attachments => "lost-attachments",
         Lost::Icons => "lost-icons",
+        Lost::Favorites => "lost-favorites",
+        Lost::Passkeys => "lost-passkeys",
     }
 }
 
@@ -454,15 +447,8 @@ impl ActivityView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LossView {
-    pub kind: String,
-    pub count: usize,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExportedFile {
     pub activity: Id,
-    pub lost: Vec<LossView>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

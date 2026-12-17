@@ -145,12 +145,7 @@ class BackupFlowTest {
         assertTrue("the backup is written, Downloads holds: $listed", listed.lines().any { it.trim() == file })
 
         openSettingsRow("resetPhone")
-        waitFor("resetPassword")
-        type("resetPassword", "not the password")
-        compose.onNodeWithTag("resetConfirm").performClick()
-        waitFor("resetError")
-        assertEquals(Stage.Unlocked, app.vault.stage.value)
-        type("resetPassword", password)
+        waitFor("resetAlone")
         compose.onNodeWithTag("resetConfirm").performClick()
         waitFor("createVault")
         assertEquals(Stage.Unpaired, app.vault.stage.value)
@@ -239,8 +234,8 @@ class BackupFlowTest {
         compose.onNodeWithTag("importDone").performScrollTo().performClick()
         waitFor("entry:Imported login")
         val importedActivity = runBlocking { app.vault.activity().first() }
-        openSettingsRow("activityRow")
-        waitFor("activity")
+        openSettingsRow("journal")
+        waitFor("journal")
         waitFor("undo:${importedActivity.id}")
         compose.onNodeWithTag("undo:${importedActivity.id}").performScrollTo().performClick()
         waitForText("will move to the trash")
@@ -366,8 +361,10 @@ class BackupFlowTest {
         val mail = app.vault.entries.value.single { it.title == "Mail" }
         assertEquals("new-secret", runBlocking { app.vault.item(mail.id) }.fields.first { it.name == "password" }.value)
         val activity = runBlocking { app.vault.activity().first() }
-        openSettingsRow("activityRow")
-        waitFor("activity")
+        openSettingsRow("journal")
+        waitFor("journal")
+        waitFor("logArea:import")
+        compose.onNodeWithTag("logArea:import").performSemanticsAction(SemanticsActions.OnClick)
         waitFor("undo:${activity.id}")
         compose.onNodeWithTag("undo:${activity.id}").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitForText("go back to their previous version")

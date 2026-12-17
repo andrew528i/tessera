@@ -28,7 +28,7 @@ pub mod vector;
 
 pub use activity::{Action, Activity};
 pub use error::{Error, Result};
-pub use export::{ExportFormat, ExportLoss, Exported};
+pub use export::Exported;
 pub use id::Id;
 pub use item::{Item, Kind, Tag};
 pub use keys::{Header, Keys};

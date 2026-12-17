@@ -15,7 +15,7 @@ OverlayTestCase {
         const view = child("activity")
         root.setActivity([
             { "id": "act1", "action": "import", "time": 1797456561000, "device": "Phone", "format": "keepass-xml", "outcome": "312 added, 4 duplicates, 2 renamed, 3 skipped", "placement": "group:KeePassXC", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null },
-            { "id": "act2", "action": "export", "time": 1797456600000, "device": "Laptop", "format": "keepass-xml", "outcome": "Exported the vault to /tmp/vault.xml", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }
+            { "id": "act2", "action": "export", "time": 1797456600000, "device": "Laptop", "format": "tessera backup", "outcome": "3 entries exported", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }
         ])
         compare(view.items.length, 2)
         verify(named("undoActivity:act1") !== null)
@@ -32,7 +32,7 @@ OverlayTestCase {
 
         root.setActivity([
             { "id": "act1", "action": "import", "time": 1797456561000, "device": "Phone", "format": "keepass-xml", "outcome": "312 added, 4 duplicates, 2 renamed, 3 skipped", "placement": "group:KeePassXC", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": 1797456700000 },
-            { "id": "act2", "action": "export", "time": 1797456600000, "device": "Laptop", "format": "keepass-xml", "outcome": "Exported the vault to /tmp/vault.xml", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }
+            { "id": "act2", "action": "export", "time": 1797456600000, "device": "Laptop", "format": "tessera backup", "outcome": "3 entries exported", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }
         ])
         compare(named("undoActivity:act1").visible, false, "an undone import shows no undo button")
         const labels = descendants(root.contentItem).map(item => item.text || "")

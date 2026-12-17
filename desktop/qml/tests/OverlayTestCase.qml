@@ -35,7 +35,6 @@ TestCase {
     property var activityRequests: []
     property var undoPreviewRequests: []
     property var undoImportRequests: []
-    property var exportPreviewRequests: []
     property var exportRequests: []
 
     function now() {
@@ -102,7 +101,7 @@ TestCase {
                             "generatedValues", "savedEntries", "savedSnapshots", "unlockPasswords", "deletedEntries", "passkeyExports",
                             "createdGroups", "renamedGroups", "deletedGroups", "smsSelections", "generatedRequests",
                             "generatedUses", "generatedForgets", "closeRequests", "importPreviewRequests", "importRequests",
-                            "activityRequests", "undoPreviewRequests", "undoImportRequests", "exportPreviewRequests", "exportRequests"]) {
+                            "activityRequests", "undoPreviewRequests", "undoImportRequests", "exportRequests"]) {
             testCase[name] = []
         }
         const component = Qt.createComponent(Qt.resolvedUrl("../Overlay.qml"))
@@ -139,8 +138,7 @@ TestCase {
         record(root.activityRequested, "activityRequests", () => true)
         record(root.undoPreviewRequested, "undoPreviewRequests", id => id)
         record(root.undoImportRequested, "undoImportRequests", id => id)
-        record(root.exportPreviewRequested, "exportPreviewRequests", (format, password) => [format, password])
-        record(root.exportRequested, "exportRequests", (format, password, path) => [format, password, path])
+        record(root.exportRequested, "exportRequests", (password, path) => [password, path])
         root.saveEntryRequested.connect(recordSave)
         entries = initialEntries()
         root.setTargetContext("", "", "")

@@ -6,7 +6,6 @@ use tessera_core::backup;
 use tessera_core::crypto::KdfParams;
 use tessera_core::import::{self, Draft, Format, Lost, Parsed, Unlock, Warning};
 use tessera_core::item::field;
-use tessera_core::protocol::MAX_RECORD;
 use tessera_core::vault::{ConflictChoice, ImportChoices, Placement, RowStatus, UndoPreview};
 use tessera_core::{Change, Error, Id, Kind, Vault};
 
@@ -31,6 +30,14 @@ const OP_CSV: &[u8] = include_bytes!("fixtures/onepassword.csv");
 const OP_LEGACY_CSV: &[u8] = include_bytes!("fixtures/onepassword-legacy.csv");
 const OP_PIF: &[u8] = include_bytes!("fixtures/onepassword-1pif.1pif");
 const OP_LARGE: &[u8] = include_bytes!("fixtures/onepassword-large.1pux");
+const BW_JSON: &[u8] = include_bytes!("fixtures/bitwarden.json");
+const BW_ORG_JSON: &[u8] = include_bytes!("fixtures/bitwarden-org.json");
+const BW_CSV: &[u8] = include_bytes!("fixtures/bitwarden.csv");
+const BW_ORG_CSV: &[u8] = include_bytes!("fixtures/bitwarden-org.csv");
+const BW_ENCRYPTED_PBKDF2: &[u8] = include_bytes!("fixtures/bitwarden-encrypted-pbkdf2.json");
+const BW_ENCRYPTED_ARGON2: &[u8] = include_bytes!("fixtures/bitwarden-encrypted-argon2.json");
+const BW_RESTRICTED: &[u8] = include_bytes!("fixtures/bitwarden-restricted.json");
+const BW_LARGE: &[u8] = include_bytes!("fixtures/bitwarden-large.json");
 
 fn unlock<'a>(password: Option<&'a [u8]>, key_file: Option<&'a [u8]>) -> Unlock<'a> {
     Unlock { password, key_file }
@@ -549,97 +556,6 @@ fn activity_rotates_and_stays_out_of_entries_and_backups() {
     assert!(opened.items.iter().all(|item| item.kind != Kind::Activity));
 }
 
-#[test]
-fn export_import_round_trip_keeps_entries_groups_and_fields() {
-    let (_dir, mut source) = new_vault();
-    let work = source.create_group("Work").unwrap();
-    let mail = source
-        .create_item(
-            Kind::Login,
-            &[
-                Change::set(field::TITLE, "Mail"),
-                Change::set(field::USERNAME, "me@example.com"),
-                Change::secret(field::PASSWORD, "correct-horse-1"),
-                Change::set(field::URLS, "https://example.com\nhttps://mail.example.com/cart\nhttps://mail.example.com/sale"),
-                Change::set(field::NOTES, "notes <with> & \"quotes\""),
-                Change::secret(field::TOTP, "otpauth://totp/Mail:me@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Mail"),
-                Change::set("custom.Recovery codes", "abc 123"),
-                Change::secret("custom.Backup codes", "xyz 789"),
-            ],
-        )
-        .unwrap();
-    source.move_to(mail, Some(work)).unwrap();
-    let card = source
-        .create_item(
-            Kind::Card,
-            &[
-                Change::set(field::TITLE, "Card"),
-                Change::set(field::CARD_HOLDER, "A Rybalko"),
-                Change::secret(field::CARD_NUMBER, "4111111111111111"),
-                Change::secret(field::CARD_EXPIRY, "0429"),
-                Change::secret(field::CARD_CVV, "123"),
-            ],
-        )
-        .unwrap();
-    let _ = card;
-    let note = source.create_item(Kind::Note, &[Change::set(field::TITLE, "Note"), Change::set(field::NOTES, "just a note")]).unwrap();
-    let _ = note;
-    let passkey = source
-        .create_item(
-            Kind::Login,
-            &[
-                Change::set(field::TITLE, "Passkey"),
-                Change::set(field::USERNAME, "pass@example.com"),
-                Change::secret(field::PASSWORD, "correct-horse-5"),
-                Change::set(field::URLS, "https://pass.example.com"),
-                Change::set(field::PASSKEY_RP, "pass.example.com"),
-                Change::set(field::PASSKEY_ID, "yrzFJ5lw"),
-                Change::set(field::PASSKEY_USER, "dXNlcg"),
-                Change::set(field::PASSKEY_NAME, "pass@example.com"),
-                Change::secret(field::PASSKEY_KEY, URL_SAFE_NO_PAD.encode(STANDARD.decode(body_of_passkey_fixture()).unwrap())),
-            ],
-        )
-        .unwrap();
-    source.attach(passkey, "codes.txt", b"file").unwrap();
-    let trashed_id = source.create_item(Kind::Login, &[Change::set(field::TITLE, "Gone"), Change::set(field::USERNAME, "gone")]).unwrap();
-    source.trash_item(trashed_id).unwrap();
-
-    assert!(matches!(source.export(b"wrong", tessera_core::ExportFormat::KeePassXml, kdf(), "phone", NOW), Err(Error::WrongPassword)));
-    let exported = source.export(VAULT_WORD, tessera_core::ExportFormat::KeePassXml, kdf(), "phone", NOW).unwrap();
-    assert!(exported.lost.iter().any(|loss| loss.kind() == "attachments" && loss.count() == 1));
-    let xml_text = std::str::from_utf8(&exported.data).unwrap();
-    assert!(!xml_text.contains("Gone"), "the trash is not exported");
-    let again = source.export(VAULT_WORD, tessera_core::ExportFormat::KeePassXml, kdf(), "phone", NOW).unwrap();
-    assert_eq!(exported.data, again.data, "the export is deterministic");
-    assert_eq!(source.activity().unwrap().iter().filter(|activity| activity.action == tessera_core::Action::Export).count(), 2);
-
-    assert_eq!(import::detect("export.xml", &exported.data), Some(Format::KeePassXml));
-    let parsed = import::read(Format::KeePassXml, &exported.data, None).unwrap();
-    assert_eq!(parsed.drafts.len(), 4);
-    assert_eq!(titled(&parsed, "Mail").group.as_deref(), Some("Work"));
-    assert_eq!(value(titled(&parsed, "Mail"), field::URLS).as_deref(), Some("https://example.com\nhttps://mail.example.com/cart\nhttps://mail.example.com/sale"));
-    assert_eq!(value(titled(&parsed, "Mail"), field::NOTES).as_deref(), Some("notes <with> & \"quotes\""));
-    assert_eq!(value(titled(&parsed, "Mail"), "custom.Backup codes").as_deref(), Some("xyz 789"));
-    assert_eq!(titled(&parsed, "Card").kind, Kind::Card);
-    assert_eq!(value(titled(&parsed, "Card"), field::CARD_NUMBER).as_deref(), Some("4111111111111111"));
-    assert_eq!(protected(titled(&parsed, "Card"), field::CARD_NUMBER), Some(true));
-    assert_eq!(titled(&parsed, "Passkey").kind, Kind::Login);
-    assert_eq!(value(titled(&parsed, "Passkey"), field::PASSKEY_RP).as_deref(), Some("pass.example.com"));
-    assert!(value(titled(&parsed, "Passkey"), field::PASSKEY_KEY).is_some());
-
-    let (_new, mut target) = new_vault();
-    let report = target.import_drafts(&parsed, &Placement::KeepFolders, "desktop", NOW).unwrap();
-    assert_eq!(report.added, 4);
-    let target_mail = target.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Mail")).unwrap().clone();
-    let source_mail = source.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Mail")).unwrap().clone();
-    assert_eq!(target_mail.content(), source_mail.content(), "the login survives the round trip");
-    let target_passkey = target.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Passkey")).unwrap().clone();
-    assert_eq!(target_passkey.value(field::PASSKEY_KEY), source.item(passkey).unwrap().value(field::PASSKEY_KEY));
-    let target_card = target.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Card")).unwrap().clone();
-    assert_eq!(target_card.kind, Kind::Card);
-    assert_eq!(target_card.value(field::CARD_NUMBER), Some("4111111111111111"));
-}
-
 fn body_of_passkey_fixture() -> String {
     let file: serde_json::Value = serde_json::from_str(include_str!("fixtures/keepassxc.passkey")).unwrap();
     file["privateKey"].as_str().unwrap().lines().filter(|line| !line.starts_with('-')).collect()
@@ -649,9 +565,8 @@ fn body_of_passkey_fixture() -> String {
 fn export_to_tessera_backup_requires_the_password_and_is_logged() {
     let (_dir, mut vault) = new_vault();
     vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::secret(field::PASSWORD, "secret")]).unwrap();
-    assert!(matches!(vault.export(b"wrong", tessera_core::ExportFormat::TesseraBackup, kdf(), "phone", NOW), Err(Error::WrongPassword)));
-    let exported = vault.export(VAULT_WORD, tessera_core::ExportFormat::TesseraBackup, kdf(), "phone", NOW).unwrap();
-    assert!(exported.lost.is_empty());
+    assert!(matches!(vault.export(b"wrong", kdf(), "phone", NOW), Err(Error::WrongPassword)));
+    let exported = vault.export(VAULT_WORD, kdf(), "phone", NOW).unwrap();
     let (_, opened) = backup::open(&exported.data, VAULT_WORD).unwrap();
     assert_eq!(opened.items.len(), 1);
     let activity = vault.activity().unwrap();
@@ -659,15 +574,6 @@ fn export_to_tessera_backup_requires_the_password_and_is_logged() {
     assert_eq!(activity[0].format, "tessera backup");
     assert_eq!(activity[0].outcome, "1 entries exported");
 }
-
-#[test]
-fn a_large_import_stays_under_the_record_limit_when_exported() {
-    let (_dir, mut vault) = new_vault();
-    vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::NOTES, "x".repeat(1000))]).unwrap();
-    let exported = vault.export(VAULT_WORD, tessera_core::ExportFormat::KeePassXml, kdf(), "phone", NOW).unwrap();
-    assert!(exported.data.len() < MAX_RECORD);
-}
-
 
 fn fixture_files() -> Vec<(Format, Vec<u8>, Option<Vec<u8>>)> {
     vec![
@@ -1525,6 +1431,227 @@ fn onepassword_archived_items_are_unchecked_and_large_exports_are_fast() {
     assert!(preview.rows.iter().all(|row| row.status == RowStatus::New && row.checked_by_default));
     let elapsed = started.elapsed();
     assert!(elapsed.as_secs() < 10, "1Password large export took {elapsed:?}");
+}
+
+#[test]
+fn bitwarden_formats_are_detected_by_content_and_need_the_right_password() {
+    assert_eq!(import::detect("anything", BW_JSON), Some(Format::BitwardenJson));
+    assert_eq!(import::detect("anything", BW_ORG_JSON), Some(Format::BitwardenJson));
+    assert_eq!(import::detect("renamed.bin", BW_JSON), Some(Format::BitwardenJson));
+    assert_eq!(import::detect("anything", BW_CSV), Some(Format::BitwardenCsv));
+    assert_eq!(import::detect("anything", BW_ORG_CSV), Some(Format::BitwardenCsv));
+    assert_eq!(import::detect("anything", BW_ENCRYPTED_PBKDF2), Some(Format::BitwardenEncryptedJson));
+    assert_eq!(import::detect("anything", BW_ENCRYPTED_ARGON2), Some(Format::BitwardenEncryptedJson));
+    assert_eq!(import::detect("anything", BW_RESTRICTED), Some(Format::BitwardenRestrictedJson));
+    assert_eq!(import::detect("anything", BW_LARGE), Some(Format::BitwardenJson));
+    assert!(import::needs_password(Format::BitwardenEncryptedJson));
+    assert!(!import::needs_password(Format::BitwardenJson));
+    assert!(!import::needs_password(Format::BitwardenCsv));
+    assert!(!import::needs_password(Format::BitwardenRestrictedJson));
+    assert_eq!(Format::BitwardenJson.source().name(), "Bitwarden");
+    assert_eq!(Format::BitwardenEncryptedJson.source().name(), "Bitwarden");
+    assert_eq!(Format::BitwardenJson.name(), "bitwarden json");
+    assert_eq!(Format::BitwardenEncryptedJson.name(), "bitwarden encrypted json");
+}
+
+#[test]
+fn bitwarden_json_maps_every_item_type_and_reports_losses() {
+    let parsed = import::read(Format::BitwardenJson, BW_JSON, None).unwrap();
+    assert_eq!(parsed.format, Format::BitwardenJson);
+    assert_eq!(parsed.drafts.len(), 10);
+    assert_eq!(parsed.skipped, []);
+
+    let mail = titled(&parsed, "Mail — Josué 📧");
+    assert_eq!(mail.kind, Kind::Login);
+    assert_eq!(mail.group.as_deref(), Some("Work"));
+    assert_eq!(mail.key, "bitwarden:11111111-1111-4111-8111-111111111111");
+    assert_eq!(value(mail, field::USERNAME).as_deref(), Some("josé@example.com"));
+    assert_eq!(value(mail, field::PASSWORD).as_deref(), Some("pä$$wörd"));
+    assert_eq!(protected(mail, field::PASSWORD), Some(true));
+    assert_eq!(value(mail, field::URLS).as_deref(), Some("https://mail.example.com\nhttps://mail.example.org/login?x=1"));
+    assert_eq!(value(mail, field::NOTES).as_deref(), Some("Multi-line\nnotes with ü"));
+    assert!(value(mail, field::TOTP).as_deref().is_some_and(|totp| totp.starts_with("otpauth://totp/") && totp.contains("JBSWY3DPEHPK3PXP")));
+    assert_eq!(protected(mail, field::TOTP), Some(true));
+    assert_eq!(value(mail, "custom.Department").as_deref(), Some("R&D"));
+    assert_eq!(protected(mail, "custom.Department"), Some(false));
+    assert_eq!(value(mail, "custom.Recovery PIN").as_deref(), Some("987654"));
+    assert_eq!(protected(mail, "custom.Recovery PIN"), Some(true));
+    assert_eq!(value(mail, "custom.Active").as_deref(), Some("true"));
+    assert_eq!(value(mail, "custom.Empty"), None);
+    assert_eq!(value(mail, "custom.Linked"), None);
+    assert_eq!(value(mail, field::PASSKEY_RP).as_deref(), Some("mail.example.com"));
+    assert_eq!(value(mail, field::PASSKEY_ID).as_deref(), Some("6NiHiekW4ZY8vYHa-ucbvA"));
+    assert_eq!(value(mail, field::PASSKEY_USER).as_deref(), Some("cHJvYmUtdXNlcg"));
+    assert_eq!(value(mail, field::PASSKEY_NAME).as_deref(), Some("josé@example.com"));
+    let fixture: serde_json::Value = serde_json::from_slice(BW_JSON).unwrap();
+    assert_eq!(value(mail, field::PASSKEY_KEY), fixture["items"][0]["login"]["fido2Credentials"][0]["keyValue"].as_str().map(str::to_owned));
+    assert_eq!(protected(mail, field::PASSKEY_KEY), Some(true));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::History } if title == "Mail — Josué 📧")));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Favorites } if title == "Mail — Josué 📧")));
+
+    let bare = titled(&parsed, "Bare login");
+    assert_eq!(bare.kind, Kind::Login);
+    assert_eq!(value(bare, field::URLS).as_deref(), Some("https://bare.example"));
+    assert_eq!(value(bare, field::USERNAME), None);
+    assert_eq!(value(bare, field::PASSWORD), None);
+    assert!(value(bare, field::TOTP).as_deref().is_some_and(|totp| totp.starts_with("otpauth://totp/") && totp.contains("JBSWY3DPEHPK3PXP")));
+
+    let files = titled(&parsed, "Attachment login");
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Attachments } if title == "Attachment login")));
+    assert_eq!(value(files, field::PASSWORD).as_deref(), Some("file-secret"));
+
+    let two = titled(&parsed, "Two passkeys");
+    assert_eq!(value(two, field::PASSKEY_ID).as_deref(), Some("6NiHiekW4ZY8vYHa-ucbvA"));
+    assert_eq!(value(two, "custom.TOTP").as_deref(), Some("%%% invalid totp %%%"));
+    assert_eq!(protected(two, "custom.TOTP"), Some(true));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Totp(title) if title == "Two passkeys")));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Passkeys } if title == "Two passkeys")));
+
+    let note = titled(&parsed, "Secure note — 秘密");
+    assert_eq!(note.kind, Kind::Note);
+    assert_eq!(note.group.as_deref(), Some("Личное"));
+    assert_eq!(value(note, field::NOTES).as_deref(), Some("1st line\n2nd line\n3rd line"));
+    assert_eq!(value(note, "custom.Text Field").as_deref(), Some("text-field-value"));
+    assert_eq!(protected(note, "custom.Text Field"), Some(false));
+    assert_eq!(value(note, "custom.Hidden Field").as_deref(), Some("hidden-field-value"));
+    assert_eq!(protected(note, "custom.Hidden Field"), Some(true));
+    assert_eq!(value(note, "custom.Boolean Field").as_deref(), Some("false"));
+
+    let card = titled(&parsed, "Card Name");
+    assert_eq!(card.kind, Kind::Card);
+    assert_eq!(card.group.as_deref(), Some("Work"));
+    assert_eq!(value(card, field::CARD_HOLDER).as_deref(), Some("Jane Doe"));
+    assert_eq!(value(card, field::CARD_NUMBER).as_deref(), Some("4111111111111111"));
+    assert_eq!(protected(card, field::CARD_NUMBER), Some(true));
+    assert_eq!(value(card, field::CARD_EXPIRY).as_deref(), Some("0731"));
+    assert_eq!(value(card, field::CARD_CVV).as_deref(), Some("123"));
+    assert_eq!(protected(card, field::CARD_CVV), Some(true));
+
+    let identity = titled(&parsed, "My Identity");
+    assert_eq!(identity.kind, Kind::Note);
+    assert_eq!(value(identity, field::NOTES).as_deref(), Some("identity note"));
+    assert_eq!(value(identity, "custom.First name").as_deref(), Some("Jane"));
+    assert_eq!(value(identity, "custom.Email").as_deref(), Some("myemail@gmail.com"));
+    assert_eq!(protected(identity, "custom.Email"), Some(false));
+    assert_eq!(value(identity, "custom.SSN").as_deref(), Some("123-12-1234"));
+    assert_eq!(protected(identity, "custom.SSN"), Some(true));
+    assert_eq!(value(identity, "custom.Passport number").as_deref(), Some("123456789"));
+    assert_eq!(protected(identity, "custom.Passport number"), Some(true));
+
+    let ssh = titled(&parsed, "My ssh key");
+    assert_eq!(ssh.kind, Kind::Ssh);
+    assert!(value(ssh, field::SSH_PRIVATE).as_deref().is_some_and(|key| key.contains("probe-private-key")));
+    assert_eq!(protected(ssh, field::SSH_PRIVATE), Some(true));
+    assert_eq!(value(ssh, field::SSH_PUBLIC).as_deref(), Some("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIProbePublicKey"));
+    assert_eq!(value(ssh, "custom.Key fingerprint").as_deref(), Some("SHA256:probe-fingerprint"));
+
+    assert!(titled(&parsed, "Deleted login").recycle);
+    assert_eq!(titled(&parsed, "fallback.example").kind, Kind::Login);
+}
+
+#[test]
+fn bitwarden_collections_become_groups() {
+    let parsed = import::read(Format::BitwardenJson, BW_ORG_JSON, None).unwrap();
+    assert_eq!(titled(&parsed, "Shared login").group.as_deref(), Some("Shared"));
+    assert_eq!(titled(&parsed, "Two collections login").group.as_deref(), Some("Shared / Finance"));
+    assert_eq!(titled(&parsed, "Collection note").group.as_deref(), Some("Finance"));
+}
+
+#[test]
+fn bitwarden_csv_maps_logins_notes_fields_and_collections() {
+    let parsed = import::read(Format::BitwardenCsv, BW_CSV, None).unwrap();
+    assert_eq!(parsed.format, Format::BitwardenCsv);
+    assert_eq!(parsed.drafts.len(), 4);
+    let twitter = titled(&parsed, "Twitter");
+    assert_eq!(twitter.kind, Kind::Login);
+    assert_eq!(twitter.group.as_deref(), Some("Work"));
+    assert_eq!(value(twitter, field::URLS).as_deref(), Some("twitter.com"));
+    assert_eq!(value(twitter, field::USERNAME).as_deref(), Some("me@example.com"));
+    assert_eq!(value(twitter, field::PASSWORD).as_deref(), Some("password123"));
+    assert!(value(twitter, field::TOTP).as_deref().is_some_and(|totp| totp.contains("JBSWY3DPEHPK3PXP")));
+    assert_eq!(value(twitter, "custom.Department").as_deref(), Some("Social"));
+    assert_eq!(protected(twitter, "custom.Department"), Some(false));
+    assert_eq!(value(twitter, "custom.PIN").as_deref(), Some("1234"));
+
+    let quoted = titled(&parsed, "Some \"Login\"");
+    assert_eq!(value(quoted, field::NOTES).as_deref(), Some("line1\nline2"));
+    assert_eq!(value(quoted, field::URLS).as_deref(), Some("https://example.com"));
+
+    let note = titled(&parsed, "Secure note");
+    assert_eq!(note.kind, Kind::Note);
+    assert_eq!(value(note, field::NOTES).as_deref(), Some("This is a secure note."));
+    assert_eq!(value(note, field::PASSWORD), None);
+
+    let unicode = titled(&parsed, "Ünïcode");
+    assert_eq!(unicode.group.as_deref(), Some("Личное"));
+    assert_eq!(value(unicode, field::USERNAME).as_deref(), Some("üser"));
+    assert_eq!(value(unicode, field::PASSWORD).as_deref(), Some("sëcret"));
+    assert_eq!(value(unicode, "custom.First").as_deref(), Some("one"));
+    assert_eq!(value(unicode, "custom.Second").as_deref(), Some("two"));
+
+    let org = import::read(Format::BitwardenCsv, BW_ORG_CSV, None).unwrap();
+    assert_eq!(org.drafts.len(), 3);
+    assert_eq!(titled(&org, "Shared Twitter").group.as_deref(), Some("Social / Marketing"));
+    assert_eq!(titled(&org, "Bank").group.as_deref(), Some("Finance"));
+    assert_eq!(value(titled(&org, "Bank"), "custom.PIN").as_deref(), Some("1234"));
+    assert_eq!(titled(&org, "Finance note").kind, Kind::Note);
+}
+
+#[test]
+fn bitwarden_encrypted_exports_open_with_the_file_password() {
+    for (bytes, label) in [(BW_ENCRYPTED_PBKDF2, "PBKDF2"), (BW_ENCRYPTED_ARGON2, "Argon2id")] {
+        let missing = import::read(Format::BitwardenEncryptedJson, bytes, None);
+        assert!(missing.is_err(), "{label}: a password is needed");
+        let wrong = import::read(Format::BitwardenEncryptedJson, bytes, Some(&unlock(Some(b"wrong password"), None)));
+        assert!(matches!(wrong, Err(Error::WrongPassword)), "{label}: wrong password is refused");
+        let parsed = import::read(Format::BitwardenEncryptedJson, bytes, Some(&unlock(Some(b"export-secret"), None))).unwrap();
+        assert_eq!(parsed.format, Format::BitwardenEncryptedJson, "{label}");
+        assert_eq!(parsed.drafts.len(), 1, "{label}");
+        let login = titled(&parsed, "Encrypted login");
+        assert_eq!(login.kind, Kind::Login);
+        assert_eq!(login.group.as_deref(), Some("Encrypted"));
+        assert_eq!(value(login, field::USERNAME).as_deref(), Some("enc@example.com"));
+        assert_eq!(value(login, field::PASSWORD).as_deref(), Some("enc-password"));
+        assert_eq!(value(login, field::NOTES).as_deref(), Some("encrypted note"));
+        assert_eq!(value(login, "custom.Hidden").as_deref(), Some("hidden-enc"));
+        assert_eq!(protected(login, "custom.Hidden"), Some(true));
+    }
+    let mut tampered = BW_ENCRYPTED_PBKDF2.to_vec();
+    let position = tampered.windows(6).position(|window| window == b"\"data\"").unwrap();
+    let at = position + 30;
+    tampered[at] = if tampered[at] == b'A' { b'B' } else { b'A' };
+    assert!(import::read(Format::BitwardenEncryptedJson, &tampered, Some(&unlock(Some(b"export-secret"), None))).is_err());
+}
+
+#[test]
+fn bitwarden_account_restricted_export_explains_what_to_do() {
+    let error = import::read(Format::BitwardenRestrictedJson, BW_RESTRICTED, None).err().unwrap();
+    let message = error.to_string();
+    assert!(message.contains("account-restricted"), "{message}");
+    assert!(message.contains("unencrypted JSON"), "{message}");
+    assert!(message.contains("password-protected JSON"), "{message}");
+}
+
+#[test]
+fn bitwarden_trash_is_unchecked_and_a_large_export_is_fast() {
+    let (_dir, mut vault) = new_vault();
+    let parsed = import::read(Format::BitwardenJson, BW_JSON, None).unwrap();
+    let preview = vault.import_preview(&parsed).unwrap();
+    let row = |title: &str| preview.rows.iter().find(|row| row.title == title).unwrap_or_else(|| panic!("missing row {title}"));
+    assert!(row("Deleted login").in_recycle_bin && !row("Deleted login").checked_by_default);
+    assert!(row("Mail — Josué 📧").checked_by_default && row("Mail — Josué 📧").status == RowStatus::New);
+    assert!(row("Mail — Josué 📧").warnings.iter().any(|warning| matches!(warning, Warning::Lost { what: Lost::Favorites, .. })));
+
+    let started = std::time::Instant::now();
+    let large = import::read(Format::BitwardenJson, BW_LARGE, None).unwrap();
+    assert_eq!(large.drafts.len(), 1000);
+    let keys: std::collections::BTreeSet<&str> = large.drafts.iter().map(|draft| draft.key.as_str()).collect();
+    assert_eq!(keys.len(), 1000);
+    let preview = vault.import_preview(&large).unwrap();
+    assert_eq!(preview.rows.len(), 1000);
+    assert!(preview.rows.iter().all(|row| row.status == RowStatus::New && row.checked_by_default));
+    let elapsed = started.elapsed();
+    assert!(elapsed.as_secs() < 10, "Bitwarden large export took {elapsed:?}");
 }
 
 #[test]

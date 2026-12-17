@@ -275,23 +275,17 @@
     <string name="recovery_recover">Восстановить</string>
     <string name="recovery_later">Позже</string>
     <string name="settings_troubleshooting_section">Диагностика</string>
-    <string name="log_title">Журнал диагностики</string>
-    <string name="log_row_subtitle">Что Tessera делала на этом телефоне: входы, ключи доступа, автозаполнение и синхронизация</string>
-    <string name="log_intro">Хранится только на этом телефоне и сам обновляется по кругу, поэтому не растёт больше 1 МБ. Паролей, ключей и кодов в нём нет.</string>
+    <string name="journal_title">Журнал</string>
+    <string name="journal_row_subtitle">Импорт, экспорт и что Tessera делала на этом телефоне</string>
+    <string name="journal_intro">Хранится только на этом телефоне и сам обновляется, поэтому не превышает примерно 1 МБ. Не содержит паролей, ключей и кодов.</string>
     <string name="log_empty">Записей пока нет</string>
     <string name="log_all">Все</string>
     <string name="import_export_section">Импорт и экспорт</string>
     <string name="import_row">Импорт</string>
-    <string name="import_row_subtitle">Из резервной копии Tessera, KeePassXC или 1Password</string>
-    <string name="activity_row">Активность</string>
-    <string name="activity_row_subtitle">Импорт и экспорт на ваших устройствах</string>
+    <string name="import_row_subtitle">Из резервной копии Tessera, KeePassXC, 1Password или Bitwarden</string>
     <string name="export_row_tessera">Экспорт в резервную копию Tessera</string>
     <string name="export_row_tessera_subtitle">Закрытая копия, открывается мастер-паролем</string>
-    <string name="export_row_xml">Экспорт в KeePass XML</string>
-    <string name="export_row_xml_subtitle">Открытый файл, который импортирует KeePassXC</string>
     <string name="export_saved">Экспортировано</string>
-    <string name="export_losses_title">Не всё будет экспортировано</string>
-    <string name="export_loss_continue">Всё равно экспортировать</string>
     <string name="import_title">Импорт</string>
     <string name="import_back">Назад</string>
     <string name="import_source_title">Откуда ваши пароли?</string>
@@ -307,7 +301,7 @@
     <string name="import_pick_onepassword">Выберите экспорт 1Password</string>
     <string name="import_choose_button">Выбрать файл</string>
     <string name="import_choose_another">Выбрать другой файл</string>
-    <string name="import_unsupported">%1$s — не резервная копия Tessera и не экспорт KeePassXC или 1Password. Выберите файл .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux или .1pif</string>
+    <string name="import_unsupported">%1$s — не резервная копия Tessera и не экспорт KeePassXC, 1Password или Bitwarden. Выберите файл .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif или .json</string>
     <string name="import_wrong_source_tessera">Выберите резервную копию Tessera (.tessera)</string>
     <string name="import_wrong_source_keepassxc">Выберите экспорт KeePassXC (.kdbx, .xml, .csv, .html или .passkey)</string>
     <string name="import_wrong_source_onepassword">Выберите экспорт 1Password (.1pux, .csv или .1pif)</string>
@@ -350,8 +344,6 @@
     <string name="import_delete_yes">Удалить</string>
     <string name="import_delete_no">Оставить</string>
     <string name="import_deleted">%1$s удалён</string>
-    <string name="activity_title">Активность</string>
-    <string name="activity_empty">Импортов и экспортов пока нет</string>
     <string name="activity_action_import">Импорт</string>
     <string name="activity_action_export">Экспорт</string>
     <string name="activity_undo">Отменить</string>
@@ -388,14 +380,6 @@
     <plurals name="import_duplicates">
         <item quantity="one">%1$d дубликат пропущен</item>
         <item quantity="other">%1$d дубликатов пропущено</item>
-    </plurals>
-    <plurals name="export_loss_attachments">
-        <item quantity="one">%1$d вложение не будет экспортировано</item>
-        <item quantity="other">%1$d вложений не будет экспортировано</item>
-    </plurals>
-    <plurals name="export_loss_history">
-        <item quantity="one">предыдущие версии %1$d записи не будут экспортированы</item>
-        <item quantity="other">предыдущие версии %1$d записей не будут экспортированы</item>
     </plurals>
     <plurals name="activity_undone_message">
         <item quantity="one">%1$d запись перемещена в корзину</item>
@@ -446,4 +430,11 @@
     <string name="import_recycle_left">%1$d оставлено в корзине</string>
     <string name="activity_undo_restored">%1$d заменённых записей вернутся к предыдущей версии</string>
     <string name="log_share">Поделиться журналом</string>
+    <string name="import_source_bitwarden">Bitwarden</string>
+    <string name="import_source_bitwarden_subtitle">Экспорт .json или .csv; зашифрованный .json тоже подходит</string>
+    <string name="import_pick_bitwarden">Выберите экспорт Bitwarden</string>
+    <string name="import_wrong_source_bitwarden">Выберите экспорт Bitwarden (.json или .csv)</string>
+    <string name="import_file_password_needed">Введите пароль для этого файла</string>
+    <string name="import_warning_favorites">Избранное не импортируется</string>
+    <string name="import_warning_passkeys">Импортируется только один ключ доступа этой записи</string>
 </resources>

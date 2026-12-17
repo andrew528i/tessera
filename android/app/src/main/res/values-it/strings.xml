@@ -89,4 +89,6 @@
     <string name="core_import_passkey_broken">Questo non è un file di passkey leggibile</string>
     <string name="core_import_changed">Il file è cambiato dopo la lettura; leggilo di nuovo</string>
     <string name="core_import_not_conflict">La voce %1$s non è un conflitto</string>
+    <string name="core_import_bitwarden_restricted">Questo export Bitwarden è limitato all’account e può essere aperto solo dall’account Bitwarden che lo ha creato. Esportalo di nuovo da Bitwarden come JSON non cifrato o come JSON protetto da password</string>
+    <string name="core_import_bitwarden_kdf">Le impostazioni KDF di Bitwarden in questo file non sono supportate</string>
 </resources>

@@ -13,8 +13,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tessera_api::{
-    ActivityView, Code, Created, Entry, ErrorCode, ExportFormat, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated, GeneratedView,
-    GroupView, ImportChoices, ImportPreviewView, ItemView, LossView, Placement, Request, Response, Revealed, Secret, SmsCode, Style,
+    ActivityView, Code, Created, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated, GeneratedView,
+    GroupView, ImportChoices, ImportPreviewView, ItemView, Placement, Request, Response, Revealed, Secret, SmsCode, Style,
     UndoPreviewView, Undone,
 };
 use tessera_core::format::{masked_value, shown_value};
@@ -350,16 +350,11 @@ impl Client {
         self.call(&mut session, &Request::UndoImport { activity }, REQUEST_TIMEOUT)
     }
 
-    pub fn export_preview(&self, format: ExportFormat, password: &str) -> Outcome<Vec<LossView>> {
-        let mut session = guard(&self.session);
-        self.call(&mut session, &Request::ExportPreview { password: Zeroizing::new(password.to_owned()), format }, REQUEST_TIMEOUT)
-    }
-
-    pub fn export_file(&self, format: ExportFormat, password: &str, path: &str, overwrite: bool) -> Outcome<ExportedFile> {
+    pub fn export_file(&self, password: &str, path: &str, overwrite: bool) -> Outcome<ExportedFile> {
         let mut session = guard(&self.session);
         self.call(
             &mut session,
-            &Request::ExportFile { password: Zeroizing::new(password.to_owned()), format, path: path.to_owned(), overwrite },
+            &Request::ExportFile { password: Zeroizing::new(password.to_owned()), path: path.to_owned(), overwrite },
             REQUEST_TIMEOUT,
         )
     }
@@ -1263,24 +1258,17 @@ mod tests {
         assert_eq!(preview.undone, false);
 
         let folder = tempfile::tempdir().unwrap();
-        let target = folder.path().join("vault.xml");
-        let target_path = target.to_str().unwrap();
-        let losses = vault.client.export_preview(ExportFormat::KeepassXml, MASTER).unwrap();
-        assert!(losses.is_empty());
-        let wrong = vault.client.export_file(ExportFormat::KeepassXml, "wrong password", target_path, false).unwrap_err();
-        assert!(!wrong.locked());
-        assert!(!Path::new(target_path).exists(), "a wrong password writes nothing");
-        let exported = vault.client.export_file(ExportFormat::KeepassXml, MASTER, target_path, false).unwrap();
-        assert_eq!(exported.lost, losses);
-        let text = fs::read_to_string(&target).unwrap();
-        assert!(text.contains("<KeePassFile>") && text.contains("Mail"));
-        assert_eq!(fs::metadata(&target).unwrap().permissions().mode() & 0o777, 0o600);
-        let refused = vault.client.export_file(ExportFormat::KeepassXml, MASTER, target_path, false).unwrap_err();
-        assert!(refused.message().contains("already exists"));
-        vault.client.export_file(ExportFormat::KeepassXml, MASTER, target_path, true).unwrap();
         let backup = folder.path().join("backup.tessera");
-        vault.client.export_file(ExportFormat::TesseraBackup, MASTER, backup.to_str().unwrap(), false).unwrap();
+        let backup_path = backup.to_str().unwrap();
+        let wrong = vault.client.export_file("wrong password", backup_path, false).unwrap_err();
+        assert!(!wrong.locked());
+        assert!(!Path::new(backup_path).exists(), "a wrong password writes nothing");
+        vault.client.export_file(MASTER, backup_path, false).unwrap();
         assert!(fs::metadata(&backup).unwrap().len() > 0);
+        assert_eq!(fs::metadata(&backup).unwrap().permissions().mode() & 0o777, 0o600);
+        let refused = vault.client.export_file(MASTER, backup_path, false).unwrap_err();
+        assert!(refused.message().contains("already exists"));
+        vault.client.export_file(MASTER, backup_path, true).unwrap();
         let activity = vault.client.activity().unwrap();
         assert_eq!(activity[0].action, "export");
         assert!(activity[0].outcome.contains("entries exported"));

@@ -82,32 +82,14 @@ OverlayTestCase {
         compare(importPreviewRequests[1], ["/tmp/base.kdbx", "", "/tmp/base.key"])
     }
 
-    function test_export_shows_losses_before_writing_and_can_be_cancelled() {
+    function test_export_asks_for_the_password_then_saves_a_backup() {
         click(child("importExportButton"))
         const view = child("importExport")
-        click(child("exportXmlButton"))
-        compare(view.stage, "exportCredentials")
-        compare(view.exportFormat, "xml")
-        view.password = "master"
-        click(child("exportPreviewButton"))
-        compare(exportPreviewRequests, [["xml", "master"]])
-        root.setExportLosses([{ "kind": "attachments", "count": 2 }, { "kind": "history", "count": 1 }])
-        compare(view.stage, "exportLosses")
-        verify(descendants(root.contentItem).some(item => (item.text || "").includes("2 attachments will not be exported")))
-        click(child("exportCancelButton"))
-        compare(view.stage, "home")
-        compare(exportRequests, [])
-
-        root.showImportExport()
         click(child("exportTesseraButton"))
-        compare(view.exportFormat, "tessera")
+        compare(view.stage, "exportCredentials")
         view.password = "master"
-        click(child("exportPreviewButton"))
-        compare(exportPreviewRequests[1], ["tessera", "master"])
-        root.setExportLosses([])
-        verify(descendants(root.contentItem).some(item => (item.text || "").includes("Everything fits this format")))
         view.chooseExportFile("/tmp/backup.tessera")
-        compare(exportRequests, [["tessera", "master", "/tmp/backup.tessera"]])
+        compare(exportRequests, [["master", "/tmp/backup.tessera"]])
         root.exportFinished("Exported to /tmp/backup.tessera")
         compare(view.stage, "home")
         compare(view.password, "")

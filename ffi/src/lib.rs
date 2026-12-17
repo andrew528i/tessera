@@ -2313,7 +2313,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(saved.result, SaveResult::UpdatedPassword);
-        assert_eq!(tessera.entries().unwrap()[0].has_password, true);
+        assert!(tessera.entries().unwrap()[0].has_password);
         let item = tessera.item(saved.id.clone()).unwrap();
         assert_eq!(item.fields.iter().find(|field| field.name == "password").unwrap().value, "secret-2");
     }

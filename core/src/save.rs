@@ -312,7 +312,7 @@ mod tests {
 
     #[test]
     fn ranking_prefers_exact_hosts_and_used_logins() {
-        let entries = vec![
+        let entries = [
             login(1, "GitHub", None, &["https://github.com"], "g"),
             login(2, "Work GitHub", None, &["https://github.com"], "g"),
             login(3, "GitHub Enterprise", None, &["https://git.corp.example.com"], "g"),

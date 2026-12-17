@@ -78,10 +78,6 @@ impl Phone {
         Ok(())
     }
 
-    fn lock(&mut self) {
-        self.vault = None;
-    }
-
     fn vault(&mut self) -> &mut Vault {
         self.vault.as_mut().expect("the device is unlocked")
     }
@@ -101,10 +97,6 @@ impl Phone {
 
     fn save_locked(&self, payload: &LockedLogin) -> Id {
         inbox::save_locked(&self.path, payload, self.public.clone(), |message| self.sign(message)).unwrap()
-    }
-
-    fn versions(&self) -> usize {
-        Replica::open(&self.path).unwrap().version_count().unwrap()
     }
 
     fn sql(&self) -> Connection {
@@ -454,7 +446,7 @@ fn forged_unknown_removed_tampered_and_replayed_records_are_rejected() {
 
 #[test]
 fn a_swapped_inbox_key_never_lets_a_relay_inject_or_read() {
-    let (mut desk, mut phone) = setup();
+    let (mut desk, phone) = setup();
     let header = desk.vault().header().unwrap();
     let vault_id = header.vault;
     let public = desk.vault().members().unwrap().inbox.unwrap();
@@ -479,7 +471,7 @@ fn a_swapped_inbox_key_never_lets_a_relay_inject_or_read() {
     let db = desk.sql();
     let body: Vec<u8> = db
         .query_row("SELECT body FROM statements", [], |row| row.get(0))
-        .or_else(|_| -> rusqlite::Result<Vec<u8>> { Err(rusqlite::Error::QueryReturnedNoRows) })
+        .map_err(|_| rusqlite::Error::QueryReturnedNoRows)
         .unwrap_or_default();
     let _ = body;
     let mut statement = db.prepare("SELECT digest, body FROM statements").unwrap();

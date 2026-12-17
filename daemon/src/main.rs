@@ -128,7 +128,7 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     migrate(&args.state)?;
     let legacy = legacy_devices(&args.state.join("devices.json"))?;
     let legacy_peer = LegacyPeer::load(&args.state.join("peer.json"))?;
-    let listen = args.listen.map(|listen| Listen { host: args.advertise.clone(), port: listen.port() });
+    let listen = args.listen.map(|listen| Listen { host: args.advertise.clone(), bind: Some(listen.ip().to_string()), port: listen.port() });
     let name = tessera_core::members::device_name(&args.name.unwrap_or_else(host_name))?;
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let mut shared = Shared::new(args.state.clone(), identity, name, listen, legacy, legacy_peer, runtime.handle().clone())?;

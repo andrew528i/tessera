@@ -43,6 +43,7 @@ pub struct Target {
 
 pub struct Listen {
     pub host: Option<String>,
+    pub bind: Option<String>,
     pub port: u16,
 }
 
@@ -188,9 +189,9 @@ impl Shared {
     fn active_listen(&self) -> Option<Listen> {
         let listen = lock(&self.listen);
         if let Some(configured) = &listen.configured {
-            return Some(Listen { host: configured.host.clone(), port: configured.port });
+            return Some(Listen { host: configured.host.clone(), bind: configured.bind.clone(), port: configured.port });
         }
-        listen.enabled.then(|| Listen { host: None, port: listen.port })
+        listen.enabled.then(|| Listen { host: None, bind: None, port: listen.port })
     }
 
     fn listen_port(&self) -> u16 {
@@ -226,7 +227,7 @@ impl Shared {
         if enabled != current {
             if enabled {
                 let port = lock(&self.listen).port;
-                let bound = self.spawn_listen(Listen { host: None, port })?;
+                let bound = self.spawn_listen(Listen { host: None, bind: None, port })?;
                 lock(&self.listen).stop = Some(bound);
                 if let Some(nearby) = &self.nearby {
                     let _ = nearby.advertise(&self.me, port);
@@ -257,9 +258,9 @@ impl Shared {
         let configured = {
             let listen = lock(&self.listen);
             if let Some(configured) = &listen.configured {
-                Some(Listen { host: configured.host.clone(), port: configured.port })
+                Some(Listen { host: configured.host.clone(), bind: configured.bind.clone(), port: configured.port })
             } else if listen.enabled {
-                Some(Listen { host: None, port: listen.port })
+                Some(Listen { host: None, bind: None, port: listen.port })
             } else {
                 None
             }
@@ -279,7 +280,7 @@ impl Shared {
         let (stop, stopped) = tokio::sync::oneshot::channel();
         let shared = self.clone();
         let bound = self.handle.block_on(async move {
-            let listener = TcpListener::bind(("0.0.0.0", listen.port))
+            let listener = TcpListener::bind((listen.bind.as_deref().unwrap_or("0.0.0.0"), listen.port))
                 .await
                 .map_err(|error| ApiError::new(ErrorCode::Network, format!("cannot listen on port {}: {error}", listen.port)))?;
             let service = PeerService::new(shared.server.clone(), shared.trust.clone(), shared.invites.clone(), shared.codes.clone(), shared.changes.clone());

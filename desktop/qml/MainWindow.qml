@@ -648,13 +648,14 @@ Window {
         return Groups.ago(Math.max(0, Math.floor(((main.status.now ? Number(main.status.now) : Date.now()) - millis) / 1000)))
     }
 
-    function languageIndex() {
+    function currentLanguageLabel() {
+        const code = settings.language || "system"
         for (let index = 0; index < languages.length; ++index) {
-            if (languages[index][0] === (settings.language || "system")) {
-                return index
+            if (languages[index][0] === code) {
+                return languages[index][1]
             }
         }
-        return 0
+        return qsTr("System default")
     }
 
     function openHistory() {
@@ -2269,23 +2270,153 @@ Window {
         id: card
         Layout.fillWidth: true
         Layout.preferredHeight: implicitHeight
-        implicitHeight: cardColumn.implicitHeight + 24
+        implicitHeight: cardColumn.implicitHeight
         radius: 8
         color: theme.base
         border.width: 1
         border.color: theme.mid
+        clip: true
         default property alias content: cardColumn.data
         ColumnLayout {
             id: cardColumn
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 12
-            spacing: 8
+            spacing: 0
         }
     }
 
+    component SettingsDivider: Rectangle {
+        Layout.fillWidth: true
+        Layout.leftMargin: 12
+        Layout.rightMargin: 12
+        Layout.preferredHeight: 1
+        color: theme.mid
+    }
+
+    component SettingsRow: RowLayout {
+        id: settingsRow
+        property string label: ""
+        property color labelColor: theme.windowText
+        Layout.fillWidth: true
+        Layout.leftMargin: 12
+        Layout.rightMargin: 12
+        Layout.topMargin: 9
+        Layout.bottomMargin: 9
+        spacing: 12
+        Label {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 80
+            Layout.alignment: Qt.AlignVCenter
+            text: settingsRow.label
+            color: settingsRow.labelColor
+            font.pixelSize: 13
+            wrapMode: Text.WordWrap
+        }
+    }
+
+    component SettingsChoiceRow: RowLayout {
+        id: choiceRow
+        property string label: ""
+        property var options: []
+        property var currentValue: null
+        property string prefix: ""
+        property bool numeric: false
+        signal picked(var value)
+        Layout.fillWidth: true
+        Layout.leftMargin: 12
+        Layout.rightMargin: 12
+        Layout.topMargin: 9
+        Layout.bottomMargin: 9
+        spacing: 12
+        Label {
+            Layout.preferredWidth: main.width < 980 ? 160 : 220
+            Layout.minimumWidth: main.width < 980 ? 110 : 160
+            Layout.maximumWidth: main.width < 980 ? 180 : 240
+            Layout.alignment: Qt.AlignVCenter
+            text: choiceRow.label
+            color: theme.windowText
+            font.pixelSize: 13
+            wrapMode: Text.WordWrap
+        }
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: choicesFlow.implicitHeight
+            Flow {
+                id: choicesFlow
+                width: parent.width
+                spacing: main.width < 980 ? 4 : 6
+                Repeater {
+                    model: choiceRow.options
+                    delegate: OverlayButton {
+                        id: choiceButton
+                        required property var modelData
+                        readonly property var optionValue: choiceRow.numeric ? modelData : modelData[0]
+                        readonly property string optionText: choiceRow.numeric ? String(modelData) : modelData[1]
+                        objectName: choiceRow.prefix.length > 0 ? choiceRow.prefix + ":" + optionValue : ""
+                        implicitWidth: Math.max(56, contentItem.implicitWidth + 18)
+                        fontSize: 11
+                        variant: choiceRow.currentValue === optionValue ? "primary" : "normal"
+                        text: optionText
+                        onClicked: choiceRow.picked(optionValue)
+                    }
+                }
+            }
+        }
+    }
+
+    component SettingsActionRow: OverlayButton {
+        id: actionRow
+        property string value: ""
+        property string trailing: "›"
+        Layout.fillWidth: true
+        Layout.preferredHeight: 44
+        implicitHeight: 44
+        padding: 0
+        variant: "quiet"
+        background: Rectangle {
+            radius: 0
+            color: actionRow.activeFocus ? theme.selection : actionRow.hovered ? theme.midlight : "transparent"
+        }
+        contentItem: Item {
+            implicitHeight: 44
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
+                spacing: 6
+                Label {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    text: actionRow.text
+                    color: theme.windowText
+                    font.pixelSize: 13
+                    elide: Text.ElideRight
+                }
+                Label {
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.maximumWidth: Math.max(80, actionRow.width * 0.5)
+                    visible: actionRow.value.length > 0
+                    text: actionRow.value
+                    color: theme.placeholderText
+                    font.pixelSize: 13
+                    elide: Text.ElideRight
+                }
+                Label {
+                    Layout.alignment: Qt.AlignVCenter
+                    text: actionRow.trailing
+                    color: theme.placeholderText
+                    font.pixelSize: 15
+                }
+            }
+        }
+        Accessible.name: actionRow.text
+    }
+
     component SettingsView: Item {
+        id: settingsRoot
+        readonly property bool manualShortcut: !main.settings.shortcutManaged && main.settings.shortcutBackend === "manual" && main.settings.shortcut.length > 0
+        readonly property bool trayAvailable: main.api && main.api.trayAvailable()
         ScrollView {
             id: settingsScroll
             objectName: "settingsScroll"
@@ -2300,261 +2431,244 @@ Window {
 
                 Label { text: qsTr("General"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold }
                 SettingsCard {
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
-                        Label { text: qsTr("Open Tessera with"); color: theme.placeholderText; font.pixelSize: 11 }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-                            Label {
-                                objectName: "shortcutValue"
-                                Layout.fillWidth: true
-                                text: main.recordingShortcut ? (main.recordedShortcut.length > 0 ? main.recordedShortcut : qsTr("Press the keys, Enter to keep, Esc to cancel")) : (main.settings.shortcutManaged ? qsTr("Set by your system configuration") : (main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : qsTr("No shortcut")))
-                                color: main.recordingShortcut ? theme.highlight : (main.settings.shortcutManaged ? theme.warning : theme.windowText)
-                                font.pixelSize: 13
-                                elide: Text.ElideRight
-                            }
-                            OverlayButton {
-                                objectName: "shortcutChange"
-                                visible: !main.recordingShortcut && !main.settings.shortcutManaged
-                                text: qsTr("Change")
-                                onClicked: { main.recordedShortcut = ""; main.recordingShortcut = true; Qt.callLater(() => shortcutRecorder.forceActiveFocus()) }
-                            }
-                            OverlayButton {
-                                objectName: "shortcutRemove"
-                                visible: !main.recordingShortcut && !main.settings.shortcutManaged && main.settings.shortcut.length > 0
-                                variant: "quiet"
-                                text: qsTr("Remove")
-                                onClicked: main.api.setShortcut("")
-                            }
-                            OverlayButton {
-                                objectName: "shortcutConfigure"
-                                visible: !main.recordingShortcut && !main.settings.shortcutManaged && main.settings.shortcutBackend === "portal" && main.settings.shortcut.length > 0
-                                text: qsTr("Desktop shortcut settings")
-                                onClicked: main.api.configureShortcut()
-                            }
+                    SettingsRow {
+                        label: qsTr("Open Tessera with")
+                        Label {
+                            objectName: "shortcutValue"
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.maximumWidth: 300
+                            text: main.recordingShortcut ? (main.recordedShortcut.length > 0 ? main.recordedShortcut : qsTr("Press the keys, Enter to keep, Esc to cancel")) : (main.settings.shortcutManaged ? qsTr("Set by your system configuration") : (main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : qsTr("No shortcut")))
+                            color: main.recordingShortcut ? theme.highlight : (main.settings.shortcutManaged ? theme.warning : theme.windowText)
+                            font.pixelSize: 13
+                            horizontalAlignment: Text.AlignRight
+                            wrapMode: Text.WordWrap
+                            elide: Text.ElideRight
                         }
-                        Item {
-                            id: shortcutRecorder
-                            objectName: "shortcutRecorder"
-                            visible: main.recordingShortcut
-                            focus: main.recordingShortcut
-                            Layout.preferredWidth: 1
-                            Layout.preferredHeight: 1
-                            Keys.onPressed: function(event) { main.settingsShortcutKeys(event) }
+                        OverlayButton {
+                            objectName: "shortcutChange"
+                            Layout.alignment: Qt.AlignVCenter
+                            visible: !main.recordingShortcut && !main.settings.shortcutManaged
+                            fontSize: 11
+                            text: qsTr("Change")
+                            onClicked: { main.recordedShortcut = ""; main.recordingShortcut = true; Qt.callLater(() => shortcutRecorder.forceActiveFocus()) }
                         }
                     }
-                }
-                SettingsCard {
-                    visible: !main.settings.shortcutManaged && main.settings.shortcutBackend === "manual" && main.settings.shortcut.length > 0
-                    ColumnLayout {
+                    Rectangle {
+                        visible: main.recordingShortcut
                         Layout.fillWidth: true
+                        Layout.leftMargin: 12
+                        Layout.rightMargin: 12
+                        Layout.preferredHeight: visible ? 1 : 0
+                        color: theme.mid
+                    }
+                    Flow {
+                        visible: main.recordingShortcut
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 12
+                        Layout.rightMargin: 12
+                        Layout.bottomMargin: 9
                         spacing: 6
-                        Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("No global shortcut service here. Bind a key to this command in your desktop settings:"); color: theme.placeholderText; font.pixelSize: 11 }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-                            Label { objectName: "shortcutCommand"; Layout.fillWidth: true; text: "tessera-desktop"; color: theme.windowText; font.pixelSize: 12; font.family: "monospace"; elide: Text.ElideRight }
-                            OverlayButton { objectName: "copyShortcutCommand"; fontSize: 11; text: qsTr("Copy"); onClicked: main.copy("tessera-desktop", qsTr("Command copied")) }
+                        OverlayButton {
+                            objectName: "shortcutRemove"
+                            visible: main.settings.shortcut.length > 0 && !main.settings.shortcutManaged
+                            variant: "quiet"
+                            fontSize: 11
+                            text: qsTr("Remove")
+                            onClicked: { main.recordingShortcut = false; main.api.setShortcut("") }
+                        }
+                        OverlayButton {
+                            objectName: "shortcutConfigure"
+                            visible: main.settings.shortcutBackend === "portal" && main.settings.shortcut.length > 0 && !main.settings.shortcutManaged
+                            fontSize: 11
+                            text: qsTr("Desktop shortcut settings")
+                            onClicked: { main.recordingShortcut = false; main.api.configureShortcut() }
+                        }
+                        OverlayButton {
+                            objectName: "shortcutCancel"
+                            variant: "quiet"
+                            fontSize: 11
+                            text: qsTr("Cancel")
+                            onClicked: main.recordingShortcut = false
                         }
                     }
-                }
-                SettingsCard {
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.settings.autostartManaged ? qsTr("Start at login: set by your system configuration") : qsTr("Start at login"); color: theme.windowText; font.pixelSize: 13 }
-                        ToggleSwitch { objectName: "autostartToggle"; enabled: !main.settings.autostartManaged; checked: main.settings.autostart; onToggled: main.api.setAutostart(!main.settings.autostart) }
+                    Item {
+                        id: shortcutRecorder
+                        objectName: "shortcutRecorder"
+                        visible: main.recordingShortcut
+                        focus: main.recordingShortcut
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 1
+                        Keys.onPressed: function(event) { main.settingsShortcutKeys(event) }
                     }
-                }
-                SettingsCard {
-                    visible: main.api && main.api.trayAvailable()
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        Label { Layout.fillWidth: true; text: qsTr("Show icon in the tray"); color: theme.windowText; font.pixelSize: 13 }
-                        ToggleSwitch { objectName: "trayIconToggle"; checked: main.settings.trayIcon; onToggled: main.api.setTrayIcon(!main.settings.trayIcon) }
-                    }
-                }
-                SettingsCard {
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
-                        Label { text: qsTr("Language"); color: theme.placeholderText; font.pixelSize: 11 }
-                        ComboBox {
-                            id: languagePicker
-                            objectName: "languagePicker"
-                            Layout.preferredWidth: 220
-                            Layout.maximumWidth: 260
-                            model: main.languages.map(entry => ({ "code": entry[0], "label": entry[1] }))
-                            textRole: "label"
-                            currentIndex: main.languageIndex()
+                    SettingsDivider { visible: settingsRoot.manualShortcut }
+                    SettingsRow {
+                        visible: settingsRoot.manualShortcut
+                        label: qsTr("No global shortcut service here. Bind a key to this command in your desktop settings:")
+                        Label {
+                            objectName: "shortcutCommand"
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.maximumWidth: 180
+                            text: "tessera-desktop"
+                            color: theme.windowText
                             font.pixelSize: 12
-                            onActivated: index => main.api.setLanguage(main.languages[index][0])
-                            background: Rectangle { radius: 6; color: theme.base; border.width: 1; border.color: theme.mid }
-                            contentItem: Label {
-                                text: languagePicker.displayText
-                                color: theme.windowText
-                                font.pixelSize: 12
-                                elide: Text.ElideRight
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            indicator: Label {
-                                x: languagePicker.width - width - 9
-                                y: (languagePicker.height - height) / 2
-                                text: "▾"
-                                color: theme.placeholderText
-                                font.pixelSize: 11
-                            }
+                            font.family: "monospace"
+                            elide: Text.ElideRight
+                        }
+                        OverlayButton {
+                            objectName: "copyShortcutCommand"
+                            Layout.alignment: Qt.AlignVCenter
+                            fontSize: 11
+                            text: qsTr("Copy")
+                            onClicked: main.copy("tessera-desktop", qsTr("Command copied"))
                         }
                     }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    OverlayButton { objectName: "settingsQuit"; text: qsTr("Quit Tessera"); onClicked: main.api.quitApp() }
-                    Item { Layout.fillWidth: true }
+                    SettingsDivider {}
+                    SettingsRow {
+                        label: main.settings.autostartManaged ? qsTr("Start at login: set by your system configuration") : qsTr("Start at login")
+                        ToggleSwitch {
+                            objectName: "autostartToggle"
+                            Layout.alignment: Qt.AlignVCenter
+                            enabled: !main.settings.autostartManaged
+                            checked: main.settings.autostart
+                            onToggled: main.api.setAutostart(!main.settings.autostart)
+                        }
+                    }
+                    SettingsDivider { visible: settingsRoot.trayAvailable }
+                    SettingsRow {
+                        visible: settingsRoot.trayAvailable
+                        label: qsTr("Show icon in the tray")
+                        ToggleSwitch {
+                            objectName: "trayIconToggle"
+                            Layout.alignment: Qt.AlignVCenter
+                            checked: main.settings.trayIcon
+                            onToggled: main.api.setTrayIcon(!main.settings.trayIcon)
+                        }
+                    }
+                    SettingsDivider {}
+                    SettingsActionRow {
+                        id: languagePicker
+                        objectName: "languagePicker"
+                        text: qsTr("Language")
+                        value: main.currentLanguageLabel()
+                        trailing: "▾"
+                        onClicked: languageMenu.popup(languagePicker)
+                    }
+                    SettingsDivider {}
+                    SettingsActionRow {
+                        objectName: "settingsQuit"
+                        text: qsTr("Quit Tessera")
+                        onClicked: main.api.quitApp()
+                    }
                 }
 
                 Label { text: qsTr("Security"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
                 SettingsCard {
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
-                        Label { text: qsTr("Lock after"); color: theme.placeholderText; font.pixelSize: 11 }
-                        Flow {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: implicitHeight
-                            spacing: 6
-                            Repeater {
-                                model: main.lockChoices
-                                delegate: OverlayButton {
-                                    required property var modelData
-                                    objectName: "lockAfter:" + modelData[0]
-                                    fontSize: 11
-                                    variant: main.settings.lockAfter === modelData[0] ? "primary" : "normal"
-                                    text: modelData[1]
-                                    onClicked: main.api.setLockAfter(modelData[0])
-                                }
-                            }
+                    SettingsChoiceRow {
+                        label: qsTr("Lock after")
+                        options: main.lockChoices
+                        currentValue: main.settings.lockAfter
+                        prefix: "lockAfter"
+                        onPicked: value => main.api.setLockAfter(value)
+                    }
+                    SettingsDivider {}
+                    SettingsRow {
+                        label: qsTr("Lock when the screen locks or the computer sleeps")
+                        ToggleSwitch {
+                            objectName: "lockOnScreenLockToggle"
+                            Layout.alignment: Qt.AlignVCenter
+                            checked: main.settings.lockOnScreenLock
+                            onToggled: main.api.setLockOnScreenLock(!main.settings.lockOnScreenLock)
                         }
-                        Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; Layout.bottomMargin: 4; height: 1; color: theme.mid }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 12
-                            Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Lock when the screen locks or the computer sleeps"); color: theme.windowText; font.pixelSize: 13 }
-                            ToggleSwitch { objectName: "lockOnScreenLockToggle"; checked: main.settings.lockOnScreenLock; onToggled: main.api.setLockOnScreenLock(!main.settings.lockOnScreenLock) }
-                        }
-                        Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; Layout.bottomMargin: 4; height: 1; color: theme.mid }
-                        Label { text: qsTr("Clear copied passwords after"); color: theme.placeholderText; font.pixelSize: 11 }
-                        Flow {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: implicitHeight
-                            spacing: 6
-                            Repeater {
-                                model: main.clipboardChoices
-                                delegate: OverlayButton {
-                                    required property var modelData
-                                    objectName: "clipboard:" + modelData[0]
-                                    fontSize: 11
-                                    variant: main.settings.clipboardSeconds === modelData[0] ? "primary" : "normal"
-                                    text: modelData[1]
-                                    onClicked: main.api.setClipboardSeconds(modelData[0])
-                                }
-                            }
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.topMargin: 4
-                            spacing: 8
-                            OverlayButton { objectName: "changePasswordButton"; text: qsTr("Change master password"); onClicked: { main.changePasswordOpen = true; changePasswordDialog.open() } }
-                            Item { Layout.fillWidth: true }
-                        }
+                    }
+                    SettingsDivider {}
+                    SettingsChoiceRow {
+                        label: qsTr("Clear copied passwords after")
+                        options: main.clipboardChoices
+                        currentValue: main.settings.clipboardSeconds
+                        prefix: "clipboard"
+                        onPicked: value => main.api.setClipboardSeconds(value)
+                    }
+                    SettingsDivider {}
+                    SettingsActionRow {
+                        objectName: "changePasswordButton"
+                        text: qsTr("Change master password")
+                        onClicked: { main.changePasswordOpen = true; changePasswordDialog.open() }
                     }
                 }
 
                 Label { text: qsTr("Sync and devices"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
                 SettingsCard {
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        Label {
-                            objectName: "syncStatusLine"
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            text: main.statusSummary()
-                            color: main.status.syncError ? theme.danger : theme.placeholderText
-                            font.pixelSize: 12
-                        }
-                        Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; Layout.bottomMargin: 4; height: 1; color: theme.mid }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 12
-                            Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.listen.managed ? qsTr("Let other devices connect to this computer: set by your system configuration") : qsTr("Let other devices connect to this computer"); color: theme.windowText; font.pixelSize: 13 }
-                            ToggleSwitch { objectName: "listenToggle"; enabled: !main.listen.managed; checked: main.listen.enabled; onToggled: main.api.setListen(!main.listen.enabled) }
+                    SettingsRow {
+                        label: main.statusSummary()
+                        labelColor: main.status.syncError ? theme.danger : theme.placeholderText
+                    }
+                    SettingsDivider {}
+                    SettingsRow {
+                        label: main.listen.managed ? qsTr("Let other devices connect to this computer: set by your system configuration") : qsTr("Let other devices connect to this computer")
+                        ToggleSwitch {
+                            objectName: "listenToggle"
+                            Layout.alignment: Qt.AlignVCenter
+                            enabled: !main.listen.managed
+                            checked: main.listen.enabled
+                            onToggled: main.api.setListen(!main.listen.enabled)
                         }
                     }
                 }
 
                 Label { text: qsTr("Passwords"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
                 SettingsCard {
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
-                        Label { text: qsTr("Generator style"); color: theme.placeholderText; font.pixelSize: 11 }
-                        Flow {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: implicitHeight
-                            spacing: 6
-                            Repeater {
-                                model: main.generatorStyles
-                                delegate: OverlayButton {
-                                    required property var modelData
-                                    objectName: "generatorStyle:" + modelData[0]
-                                    fontSize: 11
-                                    variant: main.settings.generatorStyle === modelData[0] ? "primary" : "normal"
-                                    text: modelData[1]
-                                    onClicked: main.api.setGenerator(modelData[0], main.settings.generatorLength)
-                                }
-                            }
-                        }
-                        Label { text: qsTr("Length"); color: theme.placeholderText; font.pixelSize: 11; Layout.topMargin: 4 }
-                        Flow {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: implicitHeight
-                            spacing: 6
-                            Repeater {
-                                model: main.generatorLengthOptions()
-                                delegate: OverlayButton {
-                                    required property var modelData
-                                    fontSize: 11
-                                    variant: main.settings.generatorLength === modelData ? "primary" : "normal"
-                                    text: String(modelData)
-                                    onClicked: main.api.setGenerator(main.settings.generatorStyle, modelData)
-                                }
-                            }
-                        }
-                        Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; Layout.bottomMargin: 4; height: 1; color: theme.mid }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 12
-                            Label { Layout.fillWidth: true; text: qsTr("Website icons"); color: theme.windowText; font.pixelSize: 13 }
-                            ToggleSwitch { objectName: "websiteIconsToggle"; checked: main.settings.websiteIcons; onToggled: main.api.setWebsiteIcons(!main.settings.websiteIcons) }
+                    SettingsChoiceRow {
+                        label: qsTr("Generator style")
+                        options: main.generatorStyles
+                        currentValue: main.settings.generatorStyle
+                        prefix: "generatorStyle"
+                        onPicked: value => main.api.setGenerator(value, main.settings.generatorLength)
+                    }
+                    SettingsDivider {}
+                    SettingsChoiceRow {
+                        label: qsTr("Length")
+                        options: main.generatorLengthOptions()
+                        currentValue: main.settings.generatorLength
+                        prefix: "generatorLength"
+                        numeric: true
+                        onPicked: value => main.api.setGenerator(main.settings.generatorStyle, value)
+                    }
+                    SettingsDivider {}
+                    SettingsRow {
+                        label: qsTr("Website icons")
+                        ToggleSwitch {
+                            objectName: "websiteIconsToggle"
+                            Layout.alignment: Qt.AlignVCenter
+                            checked: main.settings.websiteIcons
+                            onToggled: main.api.setWebsiteIcons(!main.settings.websiteIcons)
                         }
                     }
                 }
 
                 Label { text: qsTr("Backup"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
                 SettingsCard {
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Export an encrypted backup, or import a backup from Tessera or another password manager."); color: theme.placeholderText; font.pixelSize: 12 }
-                        OverlayButton { objectName: "backupOpen"; text: qsTr("Import and export"); onClicked: main.selectSection("importExport") }
+                    SettingsActionRow {
+                        objectName: "backupOpen"
+                        text: qsTr("Import and export")
+                        onClicked: main.selectSection("importExport")
                     }
                 }
                 Item { Layout.preferredHeight: 8 }
             }
+        }
+        Menu {
+            id: languageMenu
+            objectName: "languageMenu"
+            MenuItem { objectName: "language:system"; text: qsTr("System default"); checkable: true; checked: (main.settings.language || "system") === "system"; onTriggered: main.api.setLanguage("system") }
+            MenuItem { objectName: "language:en"; text: "English"; checkable: true; checked: (main.settings.language || "system") === "en"; onTriggered: main.api.setLanguage("en") }
+            MenuItem { objectName: "language:de"; text: "Deutsch"; checkable: true; checked: (main.settings.language || "system") === "de"; onTriggered: main.api.setLanguage("de") }
+            MenuItem { objectName: "language:es"; text: "Español"; checkable: true; checked: (main.settings.language || "system") === "es"; onTriggered: main.api.setLanguage("es") }
+            MenuItem { objectName: "language:fr"; text: "Français"; checkable: true; checked: (main.settings.language || "system") === "fr"; onTriggered: main.api.setLanguage("fr") }
+            MenuItem { objectName: "language:it"; text: "Italiano"; checkable: true; checked: (main.settings.language || "system") === "it"; onTriggered: main.api.setLanguage("it") }
+            MenuItem { objectName: "language:ja"; text: "日本語"; checkable: true; checked: (main.settings.language || "system") === "ja"; onTriggered: main.api.setLanguage("ja") }
+            MenuItem { objectName: "language:pl"; text: "Polski"; checkable: true; checked: (main.settings.language || "system") === "pl"; onTriggered: main.api.setLanguage("pl") }
+            MenuItem { objectName: "language:pt_BR"; text: "Português (Brasil)"; checkable: true; checked: (main.settings.language || "system") === "pt_BR"; onTriggered: main.api.setLanguage("pt_BR") }
+            MenuItem { objectName: "language:ru"; text: "Русский"; checkable: true; checked: (main.settings.language || "system") === "ru"; onTriggered: main.api.setLanguage("ru") }
         }
     }
 

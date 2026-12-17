@@ -121,7 +121,7 @@ pub struct TrayEntry {
     pub enabled: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TrayModel {
     pub unlocked: bool,
     pub syncing: bool,
@@ -129,12 +129,6 @@ pub struct TrayModel {
     pub sync_error: Option<String>,
     pub recovery: bool,
     pub now: u64,
-}
-
-impl Default for TrayModel {
-    fn default() -> Self {
-        Self { unlocked: false, syncing: false, last_sync: 0, sync_error: None, recovery: false, now: 0 }
-    }
 }
 
 pub struct TrayState {

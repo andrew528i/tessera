@@ -15,7 +15,6 @@ ColumnLayout {
     property int remaining: 30
     property double expiresAt: 0
     property bool rolloverRequested: false
-    property bool confirmDelete: false
     property bool loading: false
     property bool ready: false
     property bool fieldsLoaded: false
@@ -56,7 +55,6 @@ ColumnLayout {
         passkeyPassword.text = ""
         bankCard.back = false
         bankCard.shown = false
-        confirmDelete = false
         expiresAt = 0
         rolloverRequested = false
         ready = false
@@ -510,37 +508,6 @@ ColumnLayout {
     }
 
     ColumnLayout {
-        visible: details.confirmDelete
-        Layout.fillWidth: true
-        spacing: 8
-
-        Label {
-            Layout.fillWidth: true
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
-            text: "Move this entry to the trash? It stays there for 30 days. Enter deletes, Esc keeps it."
-            wrapMode: Text.WordWrap
-            color: palette.windowText
-            font.pixelSize: 11
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            Item { Layout.fillWidth: true }
-            OverlayButton {
-                objectName: "cancelDeleteEntryButton"
-                text: "Cancel"
-                onClicked: details.confirmDelete = false
-            }
-            OverlayButton {
-                objectName: "confirmDeleteEntryButton"
-                variant: "danger"
-                text: "Delete entry"
-                onClicked: details.deleteRequested(details.entry.path)
-            }
-        }
-    }
-
-    ColumnLayout {
         objectName: "passkeyExportPanel"
         visible: details.passkeyExporting
         Layout.fillWidth: true
@@ -603,7 +570,6 @@ ColumnLayout {
     }
 
     RowLayout {
-        visible: !details.confirmDelete
         Layout.fillWidth: true
         Layout.topMargin: 0
 
@@ -621,8 +587,8 @@ ColumnLayout {
         OverlayButton {
             objectName: "detailsDeleteButton"
             variant: "danger"
-            text: "Delete"
-            onClicked: details.confirmDelete = true
+            text: "Move to trash"
+            onClicked: details.deleteRequested(details.entry.path)
         }
     }
 

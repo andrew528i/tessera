@@ -15,6 +15,7 @@ Item {
 
     signal picked(string name)
     signal extraPicked()
+    signal dropped(string name)
 
     function indexOf(name) {
         const items = strip.model || []
@@ -63,6 +64,35 @@ Item {
         interactive: contentWidth > width
         boundsBehavior: Flickable.StopAtBounds
         highlightMoveDuration: 0
+        activeFocusOnTab: true
+        Accessible.role: Accessible.PageTabList
+        Accessible.name: qsTr("Groups")
+        Keys.onLeftPressed: event => {
+            if (list.currentIndex > 0) {
+                list.currentIndex -= 1
+                strip.picked(list.currentItem.name)
+            }
+            event.accepted = true
+        }
+        Keys.onRightPressed: event => {
+            if (list.currentIndex < list.count - 1) {
+                list.currentIndex += 1
+                strip.picked(list.currentItem.name)
+            }
+            event.accepted = true
+        }
+        Keys.onReturnPressed: event => {
+            if (list.currentItem) {
+                strip.picked(list.currentItem.name)
+            }
+            event.accepted = true
+        }
+        Keys.onEnterPressed: event => {
+            if (list.currentItem) {
+                strip.picked(list.currentItem.name)
+            }
+            event.accepted = true
+        }
 
         footer: Item {
             visible: strip.extra.length > 0
@@ -109,7 +139,21 @@ Item {
             width: Math.min(180, chipText.implicitWidth + 24)
             height: 28
             radius: 14
-            color: selected ? tint : chipMouse.containsMouse ? theme.mid : strip.chipColor
+            color: selected ? tint : dropArea.containsDrag ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.3) : chipMouse.containsMouse ? theme.mid : strip.chipColor
+            border.width: list.activeFocus && list.currentIndex === chip.index ? 1 : 0
+            border.color: theme.highlight
+            Accessible.role: Accessible.Button
+            Accessible.name: chip.label
+
+            DropArea {
+                id: dropArea
+                anchors.fill: parent
+                keys: ["text/plain"]
+                onDropped: drop => {
+                    drop.accept()
+                    strip.dropped(chip.name)
+                }
+            }
 
             Label {
                 id: chipText

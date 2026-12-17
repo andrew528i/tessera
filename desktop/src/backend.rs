@@ -381,6 +381,9 @@ pub mod qobject {
         #[cxx_name = "moveGroup"]
         fn move_group(self: Pin<&mut Backend>, name: &QString, index: i32);
         #[qinvokable]
+        #[cxx_name = "qrMatrix"]
+        fn qr_matrix(self: &Backend, text: &QString) -> QString;
+        #[qinvokable]
         #[cxx_name = "changePassword"]
         fn change_password(self: Pin<&mut Backend>, current: &QString, fresh: &QString, confirm: &QString);
     }
@@ -1160,6 +1163,12 @@ impl qobject::Backend {
     pub fn move_group(self: Pin<&mut Self>, name: &QString, index: i32) {
         let name = name.to_string();
         self.drive(move |controller| controller.move_group(name, index));
+    }
+
+    pub fn qr_matrix(&self, text: &QString) -> QString {
+        let rows = crate::qr::matrix(&text.to_string());
+        let encoded: Vec<String> = rows.iter().map(|row| row.iter().map(|cell| if *cell { '1' } else { '0' }).collect()).collect();
+        QString::from(&encoded.join("\n"))
     }
 
     pub fn change_password(self: Pin<&mut Self>, current: &QString, fresh: &QString, confirm: &QString) {

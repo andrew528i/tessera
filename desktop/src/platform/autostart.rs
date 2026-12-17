@@ -24,6 +24,7 @@ pub fn content(exec: &str, icon: &str) -> String {
     TEMPLATE.replace("{exec}", exec).replace("{icon}", icon)
 }
 
+#[cfg(test)]
 pub fn enabled_in(config: &Path) -> bool {
     fs::read_to_string(path_in(config)).is_ok_and(|text| text.lines().any(|line| line.trim() == "X-GNOME-Autostart-enabled=true"))
 }

@@ -3,6 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Window
 import "Search.js" as Search
+import "Groups.js" as Groups
 
 ApplicationWindow {
     id: window
@@ -21,6 +22,10 @@ ApplicationWindow {
 
     property string status: ""
     property bool statusError: false
+    property bool vaultExists: true
+    property bool undoAvailable: false
+    property bool holdFocus: false
+    property bool hadFocus: false
     required property var searchEntries
     required property var typedValue
     required property var typedShown
@@ -89,6 +94,8 @@ ApplicationWindow {
     signal unlockRequested(string password)
     signal lockRequested()
     signal closeRequested()
+    signal setupRequested()
+    signal undoRequested()
     signal importPreviewRequested(string path, string password, string keyFile)
     signal importRequested(string path, string password, string keyFile, string placement, string group)
     signal activityRequested()
@@ -380,11 +387,7 @@ ApplicationWindow {
         } else if (view === "groups") {
             groupManager.deleteCurrent()
         } else if (view === "details") {
-            if (entryDetails.confirmDelete) {
-                entryDetails.deleteRequested(entryDetails.entry.path)
-            } else {
-                entryDetails.confirmDelete = true
-            }
+            entryDetails.deleteRequested(entryDetails.entry.path)
         }
     }
 
@@ -415,9 +418,7 @@ ApplicationWindow {
     }
 
     function detailsEnter() {
-        if (entryDetails.confirmDelete) {
-            deleteAction()
-        } else if (entryDetails.entry.kind === "login") {
+        if (entryDetails.entry.kind === "login") {
             choose("password")
         } else {
             entryDetails.copyPrimary()
@@ -437,8 +438,6 @@ ApplicationWindow {
             closeRequested()
         } else if (view === "editor") {
             entryForm.dismiss()
-        } else if (view === "details" && entryDetails.confirmDelete) {
-            entryDetails.confirmDelete = false
         } else if (view === "generated" && generatedView.deleteId) {
             generatedView.deleteId = ""
         } else if (view === "groups" && groupManager.busyEditing()) {
@@ -520,43 +519,12 @@ ApplicationWindow {
     }
 
     function rebuildGroups(groupPaths) {
-        const names = []
-        const seen = {}
-        for (const entry of allEntries) {
-            if (entry.group && !seen[entry.group]) {
-                seen[entry.group] = true
-                names.push(entry.group)
-            }
-        }
-        for (const path of groupPaths) {
-            const name = path.split("/").join(" / ")
-            if (name && !seen[name]) {
-                seen[name] = true
-                names.push(name)
-            }
-        }
-        names.sort((left, right) => left.localeCompare(right))
-        availableGroups = names
-        if (currentGroup && currentGroup !== ungrouped && names.indexOf(currentGroup) < 0) {
+        const built = Groups.buildGroups(allEntries, groupPaths, ungrouped)
+        availableGroups = built.groups
+        if (currentGroup && currentGroup !== ungrouped && availableGroups.indexOf(currentGroup) < 0) {
             currentGroup = ""
         }
-        const counts = {}
-        let general = 0
-        for (const entry of allEntries) {
-            if (!entry.group) {
-                general += 1
-            }
-            for (const name of names) {
-                if (entry.group === name || entry.group.startsWith(name + " / ")) {
-                    counts[name] = (counts[name] || 0) + 1
-                }
-            }
-        }
-        const chips = [{ "name": "", "label": "All  " + allEntries.length }]
-        if (names.length > 0 && general > 0) {
-            chips.push({ "name": ungrouped, "label": "General  " + general })
-        }
-        groupChips = chips.concat(names.map(name => ({ "name": name, "label": name + "  " + (counts[name] || 0) })))
+        groupChips = built.chips
     }
 
     function selectGroup(name) {
@@ -1165,8 +1133,25 @@ ApplicationWindow {
         return entry.ending || entry.username || (entry.url.startsWith("androidapp://") ? "" : entry.url) || entry.group || ""
     }
 
+    onActiveChanged: {
+        if (active) {
+            hadFocus = true
+        } else {
+            focusLost()
+        }
+    }
+
+    function focusLost() {
+        if (hadFocus && visible && !holdFocus && !loading && !savingEntry && !helpVisible && !unlockVisible
+            && !(view === "details" && entryDetails.passkeyExporting)) {
+            hadFocus = false
+            closeRequested()
+        }
+    }
+
     onVisibleChanged: {
         if (visible) {
+            hadFocus = false
             y = preferredY
             Qt.callLater(focusCurrentField)
         } else {
@@ -1527,6 +1512,34 @@ ApplicationWindow {
                     }
 
                     OverlayButton {
+                        objectName: "helpButton"
+                        variant: "quiet"
+                        text: "?"
+                        fontSize: 13
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 28
+                        onClicked: window.toggleHelp()
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Shortcuts"
+                        ToolTip.visible: hovered
+                        ToolTip.text: "Shortcuts (F1)"
+                    }
+
+                    OverlayButton {
+                        objectName: "lockButton"
+                        variant: "quiet"
+                        text: "Lock"
+                        fontSize: 11
+                        Layout.preferredWidth: 44
+                        Layout.preferredHeight: 28
+                        onClicked: window.lockRequested()
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Lock"
+                        ToolTip.visible: hovered
+                        ToolTip.text: "Lock now (Ctrl+L)"
+                    }
+
+                    OverlayButton {
                         objectName: "activityButton"
                         variant: "quiet"
                         text: "↺"
@@ -1557,9 +1570,44 @@ ApplicationWindow {
             }
 
             Rectangle {
+                objectName: "noVaultPanel"
+                visible: window.unlockVisible && !window.vaultExists
+                Layout.fillWidth: true
+                Layout.preferredHeight: visible ? 42 : 0
+                radius: 8
+                color: palette.base
+                border.width: 1
+                border.color: palette.mid
+                Label {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 12
+                    anchors.right: setupButton.left
+                    anchors.rightMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "This computer has no vault yet"
+                    color: palette.placeholderText
+                    font.pixelSize: 13
+                    elide: Text.ElideRight
+                }
+                OverlayButton {
+                    id: setupButton
+                    objectName: "setupTesseraButton"
+                    anchors.right: parent.right
+                    anchors.rightMargin: 5
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 110
+                    height: 30
+                    variant: "primary"
+                    fontSize: 11
+                    text: "Set up Tessera"
+                    onClicked: window.setupRequested()
+                }
+            }
+
+            Rectangle {
                 id: unlockPanel
                 objectName: "unlockPanel"
-                visible: window.unlockVisible
+                visible: window.unlockVisible && window.vaultExists
                 Layout.fillWidth: true
                 Layout.preferredHeight: 42
                 radius: 8
@@ -1913,14 +1961,26 @@ ApplicationWindow {
                 Label {
                     id: statusText
                     anchors.left: parent.left
-                    anchors.right: parent.right
+                    anchors.right: undoButton.left
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.leftMargin: 10
-                    anchors.rightMargin: 10
+                    anchors.rightMargin: 8
                     text: window.status
                     color: window.statusError ? window.errorColor : palette.placeholderText
                     font.pixelSize: 10
                     wrapMode: Text.WordWrap
+                }
+                OverlayButton {
+                    id: undoButton
+                    objectName: "undoButton"
+                    visible: window.undoAvailable
+                    anchors.right: parent.right
+                    anchors.rightMargin: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    variant: "quiet"
+                    fontSize: 10
+                    text: "Undo"
+                    onClicked: window.undoRequested()
                 }
             }
 
@@ -1993,7 +2053,7 @@ ApplicationWindow {
                 id: unlockButton
                 objectName: "unlockButton"
                 variant: "primary"
-                visible: window.unlockVisible
+                visible: window.unlockVisible && window.vaultExists
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
                 enabled: masterPassword.text.length > 0 && !window.loading

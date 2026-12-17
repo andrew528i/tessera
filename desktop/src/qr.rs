@@ -13,6 +13,22 @@ pub fn scan(interactive: bool) -> Result<Option<String>, String> {
     read.map(Some)
 }
 
+pub fn matrix(text: &str) -> Vec<Vec<bool>> {
+    let Ok(code) = qrcode::QrCode::new(text.as_bytes()) else {
+        return Vec::new();
+    };
+    let width = code.width();
+    let quiet = 2;
+    let side = width + quiet * 2;
+    let mut rows = vec![vec![false; side]; side];
+    for y in 0..width {
+        for x in 0..width {
+            rows[y + quiet][x + quiet] = code[(x, y)] == qrcode::Color::Dark;
+        }
+    }
+    rows
+}
+
 fn read(capture: &Path, place: &str) -> Result<String, String> {
     let picture = image::open(capture).map_err(|_| "The screen capture is empty.".to_owned())?.to_luma8();
     let mut prepared = rqrr::PreparedImage::prepare(picture);
@@ -45,6 +61,17 @@ mod tests {
         });
         picture.save(&path).unwrap();
         path
+    }
+
+    #[test]
+    fn a_pairing_link_becomes_a_square_matrix_with_a_quiet_zone() {
+        let rows = matrix("tessera pair 'example'");
+        assert!(rows.len() >= 25 && rows.iter().all(|row| row.len() == rows.len()));
+        for border in [0, 1, rows.len() - 1, rows.len() - 2] {
+            assert!(rows[border].iter().all(|cell| !cell), "the quiet zone is clear");
+            assert!(rows.iter().all(|row| !row[border]));
+        }
+        assert!(rows.iter().any(|row| row.iter().any(|cell| *cell)), "the code has dark cells");
     }
 
     #[test]

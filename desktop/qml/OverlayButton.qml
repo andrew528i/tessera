@@ -13,8 +13,10 @@ Button {
     implicitWidth: Math.max(64, contentItem.implicitWidth + 20)
     implicitHeight: 32
     padding: 8
-    focusPolicy: Qt.NoFocus
+    focusPolicy: Qt.StrongFocus
     hoverEnabled: true
+    Accessible.role: Accessible.Button
+    Accessible.name: control.text.length > 0 ? control.text : control.ToolTip.text
     ToolTip.delay: 500
 
     TesseraPalette { id: palette }
@@ -57,8 +59,9 @@ Button {
 
     background: Rectangle {
         radius: 6
-        border.width: control.primary || control.quiet ? 0 : 1
-        border.color: control.danger ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.42)
+        border.width: control.activeFocus ? 1 : (control.primary || control.quiet ? 0 : 1)
+        border.color: control.activeFocus ? palette.highlight
+            : control.danger ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.42)
             : palette.mid
         color: control.quiet ? (control.pressed ? palette.mid : control.hovered ? palette.midlight : "transparent")
             : !control.enabled ? palette.button

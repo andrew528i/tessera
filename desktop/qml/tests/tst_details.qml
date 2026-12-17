@@ -179,31 +179,20 @@ OverlayTestCase {
         compare(root.currentEntry().path, "/Personal/Mail")
     }
 
-    function test_entry_delete_requires_confirmation() {
+    function test_moving_to_trash_needs_no_confirmation() {
         root.showDetails()
-        const details = child("entryDetails")
-        click(child("detailsDeleteButton"))
-        verify(details.confirmDelete)
-        click(child("cancelDeleteEntryButton"))
-        verify(!details.confirmDelete)
-        compare(deletedEntries, [])
-        click(child("detailsDeleteButton"))
-        click(child("confirmDeleteEntryButton"))
+        compare(item("detailsDeleteButton").text, "Move to trash")
+        click(item("detailsDeleteButton"))
         compare(deletedEntries, ["/Work/GitHub"])
     }
 
-    function test_details_delete_is_confirmed_with_enter_and_escape_backs_out() {
+    function test_delete_key_moves_the_entry_to_trash_and_escape_closes_details() {
         root.showDetails()
         settle()
-        const details = child("entryDetails")
         keyClick(Qt.Key_Delete)
-        verify(details.confirmDelete)
-        keyClick(Qt.Key_Escape)
-        verify(!details.confirmDelete)
-        compare(root.view, "details")
-        keyClick(Qt.Key_Delete)
-        keyClick(Qt.Key_Return)
         compare(deletedEntries, ["/Work/GitHub"])
+        keyClick(Qt.Key_Escape)
+        compare(root.view, "list")
     }
 
     function test_every_website_has_its_own_open_button() {

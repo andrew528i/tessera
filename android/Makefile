@@ -15,8 +15,9 @@ CACHE := .cache
 PHONE_CACHE := $(CACHE)/phone
 EMULATOR_API ?= 37.0
 AVD := tessera$(if $(filter 37.0,$(EMULATOR_API)),,-$(EMULATOR_API))
-EMULATOR_PORT := $(if $(filter 37.0,$(EMULATOR_API)),5560,5562)
-EMULATOR ?= emulator-$(EMULATOR_PORT)
+EMULATOR_CACHE := $(CACHE)/emulator$(if $(filter 37.0,$(EMULATOR_API)),,-$(EMULATOR_API))
+EMULATOR ?= $(shell cat $(EMULATOR_CACHE) 2>/dev/null)
+TEST_TIMEOUT ?= 2700
 FAKE_NETWORK := .
 FRESH_TESTS := dev.panzer.tessera.StartFlowTest,dev.panzer.tessera.BackupFlowTest
 ABIS ?= $(if $(filter-out test check verify,$(MAKECMDGOALS)),arm64-v8a x86_64,$(if $(filter check verify,$(MAKECMDGOALS)),x86_64))
@@ -35,13 +36,13 @@ help:
 	  'make rust       build the Rust core for arm64 and x86_64 and generate its Kotlin bindings' \
 	  'make build      build the signed APK with SMS codes and the Play bundle without them' \
 	  'make test       run the unit tests' \
-	  'make check      run the device tests on the emulator ($(EMULATOR) or EMULATOR=)' \
+	  'make check      run the device tests on this worktree emulator, EMULATOR= or the cached serial' \
 	  '                TEST=VaultFlowTest or TEST=VaultFlowTest,QuickFlowTest#opensTheSheet runs only those' \
 	  'make verify     run the unit tests and the device tests' \
 	  'make install    build and install it on the phone' \
 	  'make logs       follow the app log on the phone' \
 	  'make phone      find the phone over USB or Wi-Fi debugging and remember it' \
-	  'make emulator   start the Android 17 emulator on port 5560, or Android 13 on 5562 with EMULATOR_API=33' \
+	  'make emulator   start an Android 17 emulator for this worktree on a free port, or Android 13 with EMULATOR_API=33' \
 	  'make clean      remove build outputs' \
 	  '' \
 	  'PHONE=<ip> sets the phone address once, it is cached in $(PHONE_CACHE)'
@@ -64,6 +65,9 @@ test: $(KEYSTORE) $(UPLOAD_KEYSTORE) rust
 check: $(KEYSTORE) $(UPLOAD_KEYSTORE) rust
 	@$(GRADLE) :app:assembleFullDebug :app:assembleFullDebugAndroidTest
 	@$(RUN) bash -euo pipefail -c ' \
+	  if [ -z "$(EMULATOR)" ]; then printf "No emulator is recorded for this worktree, run make emulator first\n" >&2; exit 1; fi; \
+	  adb devices | grep -q "^$(EMULATOR)[[:space:]]" || { printf "Emulator $(EMULATOR) is not running, run make emulator first\n" >&2; exit 1; }; \
+	  export STAND_PORT=$$(python3 -c "import socket,sys; s=socket.socket(); s.bind((sys.argv[1],0)); print(s.getsockname()[1]); s.close()" 127.0.0.1); \
 	  cd $(RUST) && cargo build --release --quiet -p tessera-daemon -p tessera-cli; \
 	  stand=$$(mktemp -d -t tessera-stand.XXXXXX); trap "kill \$$(cat $$stand/hub.pid) 2>/dev/null || true; rm -rf $$stand; adb -s $(EMULATOR) shell cmd wifi reset-fake-scans >/dev/null 2>&1 || true; adb -s $(EMULATOR) unroot >/dev/null 2>&1 || true" EXIT; \
 	  $(CURDIR)/stand.sh $$stand $(RUST)/target/release; \
@@ -83,15 +87,24 @@ check: $(KEYSTORE) $(UPLOAD_KEYSTORE) rust
 	    adb -s $(EMULATOR) wait-for-device; \
 	    adb -s $(EMULATOR) shell "cmd wifi add-fake-scan $(FAKE_NETWORK) 80:01:02:03:04:05 $${q}[WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]$$q 2437 -40 && cmd wifi start-faking-scans" >/dev/null && fake="-e fakeNetwork $(FAKE_NETWORK)"; \
 	  fi; \
-	  run() { $(CURDIR)/stand.sh $$stand $(RUST)/target/release links; adb -s $(EMULATOR) shell "am instrument -w -e link $$q$$(cat $$stand/link)$$q -e link2 $$q$$(cat $$stand/link2)$$q -e password $${q}correct horse battery$$q $$fake $$* $(TEST_PACKAGE)/androidx.test.runner.AndroidJUnitRunner"; }; \
+	  timeout_seconds=$${TEST_TIMEOUT:-$(TEST_TIMEOUT)}; \
+	  run() { $(CURDIR)/stand.sh $$stand $(RUST)/target/release links; timeout --foreground $$timeout_seconds adb -s $(EMULATOR) shell "am instrument -w -e link $$q$$(cat $$stand/link)$$q -e link2 $$q$$(cat $$stand/link2)$$q -e password $${q}correct horse battery$$q $$fake $$* $(TEST_PACKAGE)/androidx.test.runner.AndroidJUnitRunner"; }; \
+	  timed_out() { printf "The run %s timed out after %s seconds\n" "$$1" "$$timeout_seconds" >&2; failed=1; }; \
+	  failed=""; code=0; \
 	  if [ -n "$(TEST_ARGS)" ]; then \
-	    result=$$(run $(TEST_ARGS)); \
+	    result=$$(run $(TEST_ARGS)) || code=$$?; \
+	    if [ "$$code" = 124 ]; then timed_out "$(TEST_ARGS)"; fi; \
 	  else \
-	    result=$$(run -e fresh 1 -e class $(FRESH_TESTS)); \
-	    fresh; \
-	    printf -v result "%s\n%s" "$$result" "$$(run -e notClass $(FRESH_TESTS))"; \
+	    result=$$(run -e fresh 1 -e class $(FRESH_TESTS)) || code=$$?; \
+	    if [ "$$code" = 124 ]; then timed_out "$(FRESH_TESTS)"; else \
+	      fresh; \
+	      code=0; second=$$(run -e notClass $(FRESH_TESTS)) || code=$$?; \
+	      if [ "$$code" = 124 ]; then timed_out "the rest of the suite"; fi; \
+	      printf -v result "%s\n%s" "$$result" "$$second"; \
+	    fi; \
 	  fi; \
 	  printf "%s\n" "$$result"; \
+	  if [ -n "$$failed" ]; then exit 1; fi; \
 	  ! grep -qE "FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed" <<< "$$result"'
 
 verify: test check
@@ -138,7 +151,18 @@ emulator:
 	    "hw.lcd.width=1344" "hw.lcd.height=2992" "hw.lcd.density=480" \
 	    "hw.keyboard=yes" "hw.camera.back=emulated" "disk.dataPartition.size=4G" \
 	    > $$avd/$(AVD).avd/config.ini; \
-	  exec emulator -avd $(AVD) -port $(EMULATOR_PORT) -no-snapshot -no-boot-anim -gpu swiftshader_indirect $(EMULATOR_FLAGS)'
+	  port=""; \
+	  for candidate in $$(seq 5554 2 5682 | shuf); do \
+	    if python3 -c "import socket,sys; s=socket.socket(); s.bind((sys.argv[1],int(sys.argv[2]))); t=socket.socket(); t.bind((sys.argv[1],int(sys.argv[2])+1)); s.close(); t.close()" 127.0.0.1 $$candidate 2>/dev/null; then port=$$candidate; break; fi; \
+	  done; \
+	  if [ -z "$$port" ]; then printf "No free emulator port between 5554 and 5682\n" >&2; exit 1; fi; \
+	  serial=emulator-$$port; \
+	  mkdir -p $(CACHE); \
+	  printf "%s\n" $$serial > $(EMULATOR_CACHE); \
+	  nohup emulator -avd $(AVD) -port $$port -read-only -no-snapshot -no-boot-anim -gpu swiftshader_indirect $(EMULATOR_FLAGS) >$(CACHE)/$$serial.log 2>&1 </dev/null & \
+	  printf "Started %s with $(AVD), recorded in $(EMULATOR_CACHE)\n" $$serial; \
+	  for _ in $$(seq 300); do adb -s $$serial shell getprop sys.boot_completed 2>/dev/null | grep -q 1 && exit 0; sleep 1; done; \
+	  printf "%s did not finish booting, see $(CACHE)/%s.log\n" $$serial $$serial >&2; exit 1'
 
 clean:
 	@rm -rf build

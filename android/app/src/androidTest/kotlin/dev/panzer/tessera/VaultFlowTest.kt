@@ -273,10 +273,11 @@ class VaultFlowTest {
         waitFor("trashList")
 
         val hub = runBlocking { app.vault.devices() }.first { it.desktop }
+        val hubPort = Regex("port=([0-9]+)").find(link!!)?.groupValues?.get(1) ?: error("the pairing link has no port")
         compose.onNodeWithTag("devices").performScrollTo().performClick()
         waitFor("device:${hub.name}")
         waitFor("deviceStatus:${hub.name}", "Online now")
-        compose.onNodeWithTag("devicePlace:${hub.name}", useUnmergedTree = true).assertTextEquals("10.0.2.2:17710")
+        compose.onNodeWithTag("devicePlace:${hub.name}", useUnmergedTree = true).assertTextEquals("10.0.2.2:$hubPort")
         compose.onNodeWithTag("back").performClick()
         waitGone("device:${hub.name}")
         waitFor("trashList")

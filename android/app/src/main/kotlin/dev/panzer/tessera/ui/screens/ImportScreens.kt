@@ -9,10 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,12 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
@@ -59,13 +54,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.describe
-import dev.panzer.tessera.ui.components.Avatar
 import dev.panzer.tessera.ui.components.Divider
-import dev.panzer.tessera.ui.components.EntryLines
 import dev.panzer.tessera.ui.components.Pill
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
@@ -73,6 +67,7 @@ import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SearchField
 import dev.panzer.tessera.ui.components.SectionLabel
+import dev.panzer.tessera.ui.components.SelectableRow
 import dev.panzer.tessera.ui.components.SettingRow
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Ungated
@@ -94,7 +89,7 @@ import uniffi.tessera.ImportRow
 import uniffi.tessera.ImportRowStatus
 import uniffi.tessera.Placement
 
-enum class ImportSource { Tessera, KeepassXc }
+enum class ImportSource { Tessera, KeepassXc, OnePassword }
 
 class PickedFile(val uri: Uri, val name: String, val data: ByteArray)
 
@@ -112,7 +107,8 @@ suspend fun readPickedFile(context: Context, uri: Uri): PickedFile = withContext
 private fun sourceMatches(source: ImportSource, format: ImportFormat): Boolean =
     when (source) {
         ImportSource.Tessera -> format == ImportFormat.TESSERA_BACKUP
-        ImportSource.KeepassXc -> format != ImportFormat.TESSERA_BACKUP
+        ImportSource.KeepassXc -> format in listOf(ImportFormat.KDBX, ImportFormat.KEEPASS_XML, ImportFormat.KEEPASS_CSV, ImportFormat.KEEPASS_HTML, ImportFormat.PASSKEY)
+        ImportSource.OnePassword -> format in listOf(ImportFormat.ONE_PUX, ImportFormat.ONE_PASSWORD_CSV, ImportFormat.ONE_PIF)
     }
 
 private enum class ImportStep { Source, Pick, Credentials, Preview, Placement, Summary }
@@ -217,7 +213,11 @@ fun ImportFlowScreen(
                 val detected = app.vault.detectFormat(picked.name, picked.data)
                     ?: throw UnsupportedImport(context.getString(R.string.import_unsupported, picked.name))
                 if (!sourceMatches(chosenSource, detected)) {
-                    val message = if (chosenSource == ImportSource.Tessera) R.string.import_wrong_source_tessera else R.string.import_wrong_source_keepassxc
+                    val message = when (chosenSource) {
+                        ImportSource.Tessera -> R.string.import_wrong_source_tessera
+                        ImportSource.KeepassXc -> R.string.import_wrong_source_keepassxc
+                        ImportSource.OnePassword -> R.string.import_wrong_source_onepassword
+                    }
                     throw UnsupportedImport(context.getString(message))
                 }
                 file?.data?.fill(0)
@@ -292,15 +292,24 @@ fun ImportFlowScreen(
     }
 
     fun preparePlacement() {
-        if (source == ImportSource.KeepassXc) {
-            placeGroup = true
-            placeFolders = false
-            placeNone = false
-            placementGroup = "KeePassXC"
-        } else {
-            placeGroup = false
-            placeFolders = true
-            placeNone = false
+        when (source) {
+            ImportSource.KeepassXc -> {
+                placeGroup = true
+                placeFolders = false
+                placeNone = false
+                placementGroup = "KeePassXC"
+            }
+            ImportSource.OnePassword -> {
+                placeGroup = true
+                placeFolders = false
+                placeNone = false
+                placementGroup = "1Password"
+            }
+            else -> {
+                placeGroup = false
+                placeFolders = true
+                placeNone = false
+            }
         }
         step = ImportStep.Placement
     }
@@ -311,7 +320,7 @@ fun ImportFlowScreen(
         val rows = preview?.rows ?: emptyList()
         val keys = rows.map { it.key }.filter { selectedKeys.contains(it) }
         val choices = ImportChoices(keys = keys, conflicts = conflictChoices, defaultConflict = defaultConflict)
-        val groupName = placementGroup.trim().ifEmpty { "KeePassXC" }
+        val groupName = placementGroup.trim().ifEmpty { if (source == ImportSource.OnePassword) "1Password" else "KeePassXC" }
         val placement = if (placeGroup) Placement.GROUP else if (placeNone) Placement.GENERAL else Placement.KEEP_FOLDERS
         busy = true
         error = null
@@ -394,13 +403,23 @@ fun ImportFlowScreen(
                                     source = ImportSource.KeepassXc
                                     step = ImportStep.Pick
                                 }, tag = "sourceKeepassxc")
+                                Divider()
+                                SettingRow(stringResource(R.string.import_source_onepassword), stringResource(R.string.import_source_onepassword_subtitle), onClick = {
+                                    source = ImportSource.OnePassword
+                                    step = ImportStep.Pick
+                                }, tag = "sourceOnepassword")
                             }
                         }
                     }
                     ImportStep.Pick -> {
                         val chosenSource = source
                         Text(
-                            if (chosenSource == ImportSource.Tessera) stringResource(R.string.import_pick_tessera) else stringResource(R.string.import_pick_keepassxc),
+                            when (chosenSource) {
+                                ImportSource.Tessera -> stringResource(R.string.import_pick_tessera)
+                                ImportSource.KeepassXc -> stringResource(R.string.import_pick_keepassxc)
+                                ImportSource.OnePassword -> stringResource(R.string.import_pick_onepassword)
+                                null -> stringResource(R.string.import_pick_tessera)
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = Palette.muted,
                         )
@@ -661,75 +680,66 @@ private fun ReviewRow(
 ) {
     val context = LocalContext.current
     val warnings = warningList(context, row)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
-            .padding(horizontal = 20.dp, vertical = 10.dp)
-            .testTag("importRow:${row.key}"),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(row.title, size = 38.dp, websites = listOfNotNull(row.host.takeIf { it.isNotEmpty() }))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val detail = listOfNotNull(row.username.takeIf { it.isNotEmpty() }, row.host.takeIf { it.isNotEmpty() }).distinct().joinToString(" · ").ifEmpty { null }
-                EntryLines(row.title, emptyList(), detail)
-                row.group?.takeIf { it.isNotBlank() }?.let { GroupBadge(it) }
-                if (warnings.isNotEmpty()) {
-                    Text(warnings.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 2)
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            Checkbox(checked = checked, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = Palette.accent))
-        }
-        if (conflictChoice != null) {
-            val existing = row.existingTitle.orEmpty()
-            val group = row.existingGroup.orEmpty().takeIf { it.isNotBlank() }?.let { " " + stringResource(R.string.import_conflict_group, it) }.orEmpty()
-            Text(
-                stringResource(R.string.import_conflict_with, existing, group),
-                style = MaterialTheme.typography.bodySmall,
-                color = Palette.muted,
-                modifier = Modifier.padding(start = 50.dp),
-            )
-            if (row.changedFields.isNotEmpty()) {
+    val detail = listOfNotNull(row.username.takeIf { it.isNotEmpty() }, row.host.takeIf { it.isNotEmpty() }).distinct().joinToString(" · ").ifEmpty { null }
+    SelectableRow(
+        title = row.title.ifBlank { stringResource(R.string.vault_untitled) },
+        detail = detail,
+        websites = listOfNotNull(row.host.takeIf { it.isNotEmpty() }),
+        checked = checked,
+        onToggle = onToggle,
+        tag = "importRow:${row.key}",
+        badge = row.group?.takeIf { it.isNotBlank() }?.let { group -> { Badge(group, Modifier.widthIn(max = 140.dp)) } },
+        note = if (warnings.isNotEmpty()) {
+            {
                 Text(
-                    stringResource(R.string.import_changed_fields, row.changedFields.joinToString(", ")),
+                    warnings.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.muted,
-                    modifier = Modifier.padding(start = 50.dp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Row(
-                Modifier.padding(start = 50.dp, top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Pill(stringResource(R.string.import_choice_keep_both), conflictChoice == ConflictChoice.KEEP_BOTH, { onChoice(ConflictChoice.KEEP_BOTH) }, tag = "conflictChoice:${row.key}:keepBoth")
-                Pill(stringResource(R.string.import_choice_replace), conflictChoice == ConflictChoice.REPLACE, { onChoice(ConflictChoice.REPLACE) }, tag = "conflictChoice:${row.key}:replace")
-                Pill(stringResource(R.string.import_choice_skip), conflictChoice == ConflictChoice.SKIP, { onChoice(ConflictChoice.SKIP) }, tag = "conflictChoice:${row.key}:skip")
+        } else {
+            null
+        },
+        footer = if (conflictChoice != null) {
+            {
+                val existing = row.existingTitle.orEmpty()
+                val group = row.existingGroup.orEmpty().takeIf { it.isNotBlank() }?.let { " " + stringResource(R.string.import_conflict_group, it) }.orEmpty()
+                Text(
+                    stringResource(R.string.import_conflict_with, existing, group),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.muted,
+                    modifier = Modifier.padding(start = 56.dp),
+                )
+                if (row.changedFields.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.import_changed_fields, row.changedFields.joinToString(", ")),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.muted,
+                        modifier = Modifier.padding(start = 56.dp),
+                    )
+                }
+                Row(
+                    Modifier.padding(start = 56.dp, top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Pill(stringResource(R.string.import_choice_keep_both), conflictChoice == ConflictChoice.KEEP_BOTH, { onChoice(ConflictChoice.KEEP_BOTH) }, tag = "conflictChoice:${row.key}:keepBoth")
+                    Pill(stringResource(R.string.import_choice_replace), conflictChoice == ConflictChoice.REPLACE, { onChoice(ConflictChoice.REPLACE) }, tag = "conflictChoice:${row.key}:replace")
+                    Pill(stringResource(R.string.import_choice_skip), conflictChoice == ConflictChoice.SKIP, { onChoice(ConflictChoice.SKIP) }, tag = "conflictChoice:${row.key}:skip")
+                }
             }
-        }
-    }
+        } else {
+            null
+        },
+    )
 }
 
 private fun warningList(context: Context, row: ImportRow): List<String> {
     val kinds = row.warnings.map { it.kind }.distinct().toMutableList()
     if (row.expired && !kinds.contains("expired")) kinds.add(0, "expired")
     return kinds.map { warningText(context, it) }
-}
-
-@Composable
-private fun GroupBadge(text: String) {
-    Box(
-        Modifier
-            .clip(MaterialTheme.shapes.small)
-            .background(Palette.raised)
-            .border(1.dp, Palette.outline, MaterialTheme.shapes.small)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-    ) {
-        Text(text, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1)
-    }
 }
 
 @Composable
@@ -783,6 +793,8 @@ fun BringPasswordsScreen(activity: androidx.fragment.app.FragmentActivity, onFin
                     SettingRow(stringResource(R.string.import_source_tessera), stringResource(R.string.import_source_tessera_subtitle), onClick = { source = ImportSource.Tessera }, tag = "bringTessera")
                     Divider()
                     SettingRow(stringResource(R.string.import_source_keepassxc), stringResource(R.string.import_source_keepassxc_subtitle), onClick = { source = ImportSource.KeepassXc }, tag = "bringKeepassxc")
+                    Divider()
+                    SettingRow(stringResource(R.string.import_source_onepassword), stringResource(R.string.import_source_onepassword_subtitle), onClick = { source = ImportSource.OnePassword }, tag = "bringOnepassword")
                 }
             }
             QuietButton(stringResource(R.string.import_source_skip), onClick = { finish() }, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "bringSkip")

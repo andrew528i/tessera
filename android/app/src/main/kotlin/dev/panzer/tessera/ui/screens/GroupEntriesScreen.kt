@@ -2,7 +2,6 @@ package dev.panzer.tessera.ui.screens
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,24 +10,20 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.panzer.tessera.R
@@ -38,12 +33,10 @@ import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.GroupSelection
-import dev.panzer.tessera.ui.components.Avatar
-import dev.panzer.tessera.ui.components.EntryLines
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.SearchField
 import dev.panzer.tessera.ui.components.SectionLabel
-import dev.panzer.tessera.ui.components.SelectionMark
+import dev.panzer.tessera.ui.components.SelectableRow
 import dev.panzer.tessera.ui.splitByGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -135,25 +128,14 @@ fun GroupEntriesScreen(group: String, onBack: () -> Unit, onMessage: (String) ->
 
 @Composable
 private fun ChooseRow(entry: Entry, checked: Boolean, showGroup: Boolean, onToggle: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
-            .padding(horizontal = 20.dp, vertical = 10.dp)
-            .testTag("chooseEntry:${entry.title}"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Avatar(entry.title, websites = entry.urls)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            EntryLines(
-                entry.title.ifBlank { stringResource(R.string.vault_untitled) },
-                entry.tags,
-                entry.username ?: entry.urls.firstNotNullOfOrNull { Search.site(it) },
-            )
-        }
-        if (showGroup) entry.groupName?.let { Badge(it, Modifier.widthIn(max = 140.dp)) }
-        Spacer(Modifier.width(12.dp))
-        SelectionMark(checked)
-    }
+    SelectableRow(
+        title = entry.title.ifBlank { stringResource(R.string.vault_untitled) },
+        detail = entry.username ?: entry.urls.firstNotNullOfOrNull { Search.site(it) },
+        websites = entry.urls,
+        checked = checked,
+        onToggle = onToggle,
+        tag = "chooseEntry:${entry.title}",
+        tags = entry.tags,
+        badge = if (showGroup) entry.groupName?.let { name -> { Badge(name, Modifier.widthIn(max = 140.dp)) } } else null,
+    )
 }

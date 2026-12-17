@@ -26,6 +26,11 @@ const XML: &[u8] = include_bytes!("fixtures/keepassxc.xml");
 const CSV: &[u8] = include_bytes!("fixtures/keepassxc.csv");
 const HTML: &[u8] = include_bytes!("fixtures/keepassxc.html");
 const PASSKEY: &[u8] = include_bytes!("fixtures/keepassxc.passkey");
+const OP_PUX: &[u8] = include_bytes!("fixtures/onepassword.1pux");
+const OP_CSV: &[u8] = include_bytes!("fixtures/onepassword.csv");
+const OP_LEGACY_CSV: &[u8] = include_bytes!("fixtures/onepassword-legacy.csv");
+const OP_PIF: &[u8] = include_bytes!("fixtures/onepassword-1pif.1pif");
+const OP_LARGE: &[u8] = include_bytes!("fixtures/onepassword-large.1pux");
 
 fn unlock<'a>(password: Option<&'a [u8]>, key_file: Option<&'a [u8]>) -> Unlock<'a> {
     Unlock { password, key_file }
@@ -63,6 +68,14 @@ fn format_detection_reads_magic_headers_and_falls_back_to_the_extension() {
     assert_eq!(import::detect("db.kdbx", b""), Some(Format::Kdbx));
     assert_eq!(import::detect("dump.csv", b""), Some(Format::KeePassCsv));
     assert_eq!(import::detect("passkey.passkey", b""), Some(Format::Passkey));
+    assert_eq!(import::detect("anything", OP_PUX), Some(Format::OnePassword1pux));
+    assert_eq!(import::detect("anything", OP_CSV), Some(Format::OnePasswordCsv));
+    assert_eq!(import::detect("anything", OP_LEGACY_CSV), Some(Format::OnePasswordCsv));
+    assert_eq!(import::detect("anything", OP_PIF), Some(Format::OnePassword1pif));
+    assert_eq!(import::detect("renamed.bin", OP_PUX), Some(Format::OnePassword1pux));
+    assert_eq!(import::detect("renamed.bin", OP_PIF), Some(Format::OnePassword1pif));
+    assert_eq!(import::detect("export.1pux", b""), Some(Format::OnePassword1pux));
+    assert_eq!(import::detect("export.1pif", b""), Some(Format::OnePassword1pif));
     assert_eq!(import::detect("readme.txt", b"hello there"), None);
     assert_eq!(import::detect("", b""), None);
     assert!(import::needs_password(Format::Kdbx));
@@ -71,6 +84,13 @@ fn format_detection_reads_magic_headers_and_falls_back_to_the_extension() {
     assert!(!import::needs_password(Format::KeePassCsv));
     assert!(!import::needs_password(Format::KeePassHtml));
     assert!(!import::needs_password(Format::Passkey));
+    assert!(!import::needs_password(Format::OnePassword1pux));
+    assert!(!import::needs_password(Format::OnePasswordCsv));
+    assert!(!import::needs_password(Format::OnePassword1pif));
+    assert_eq!(Format::OnePassword1pux.source().name(), "1Password");
+    assert_eq!(Format::OnePasswordCsv.source().name(), "1Password");
+    assert_eq!(Format::OnePassword1pif.source().name(), "1Password");
+    assert_eq!(Format::OnePassword1pux.name(), "1password 1pux");
 }
 
 #[test]
@@ -254,7 +274,7 @@ fn wrong_passwords_missing_secrets_and_broken_files_are_reported() {
     assert!(matches!(import::read(Format::Kdbx, KDBX, None), Err(Error::Invalid(_))));
     assert!(matches!(import::read(Format::Kdbx, KDBX, Some(&unlock(None, None))), Err(Error::Invalid(_))));
     assert!(matches!(import::read(Format::Kdbx, &KDBX[..KDBX.len() / 2], Some(&probe())), Err(Error::Corrupt | Error::Invalid(_))));
-    for format in [Format::KeePassXml, Format::KeePassCsv, Format::KeePassHtml, Format::Passkey] {
+    for format in [Format::KeePassXml, Format::KeePassCsv, Format::KeePassHtml, Format::Passkey, Format::OnePassword1pux, Format::OnePasswordCsv, Format::OnePassword1pif] {
         assert!(import::read(format, b"definitely not that kind of file", None).is_err(), "{format:?}");
         assert!(import::read(format, &[0xff, 0xfe, 0x00, 0x01], None).is_err(), "{format:?}");
     }
@@ -276,7 +296,17 @@ fn sizes_and_entry_counts_have_limits() {
 proptest! {
     #[test]
     fn arbitrary_bytes_never_panic(data in prop::collection::vec(any::<u8>(), 0..2048)) {
-        let formats = [Format::TesseraBackup, Format::Kdbx, Format::KeePassXml, Format::KeePassCsv, Format::KeePassHtml, Format::Passkey];
+        let formats = [
+            Format::TesseraBackup,
+            Format::Kdbx,
+            Format::KeePassXml,
+            Format::KeePassCsv,
+            Format::KeePassHtml,
+            Format::Passkey,
+            Format::OnePassword1pux,
+            Format::OnePasswordCsv,
+            Format::OnePassword1pif,
+        ];
         let _ = import::detect("file.bin", &data);
         for format in formats {
             let secret = Unlock { password: Some(b"x"), key_file: None };
@@ -646,6 +676,9 @@ fn fixture_files() -> Vec<(Format, Vec<u8>, Option<Vec<u8>>)> {
         (Format::KeePassCsv, CSV.to_vec(), None),
         (Format::KeePassHtml, HTML.to_vec(), None),
         (Format::Passkey, PASSKEY.to_vec(), None),
+        (Format::OnePassword1pux, OP_PUX.to_vec(), None),
+        (Format::OnePasswordCsv, OP_CSV.to_vec(), None),
+        (Format::OnePassword1pif, OP_PIF.to_vec(), None),
     ]
 }
 
@@ -687,19 +720,19 @@ fn preview_rows_cover_every_format_with_defaults_recycle_copies_and_conflicts() 
         let mail_key = mail.key.clone();
         let title = value(mail, field::TITLE).unwrap_or_default();
         let username = value(mail, field::USERNAME).unwrap_or_default();
+        let urls = value(mail, field::URLS);
         let kind = mail.kind;
         let (_dir2, mut filled) = new_vault();
         let group = filled.create_group("Work").unwrap();
-        let existing = filled
-            .create_item(
-                kind,
-                &[
-                    Change::set(field::TITLE, title.clone()),
-                    Change::set(field::USERNAME, username),
-                    Change::secret(field::PASSWORD, "different-password"),
-                ],
-            )
-            .unwrap();
+        let mut changes = vec![
+            Change::set(field::TITLE, title.clone()),
+            Change::set(field::USERNAME, username),
+            Change::secret(field::PASSWORD, "different-password"),
+        ];
+        if let Some(urls) = urls {
+            changes.push(Change::set(field::URLS, urls));
+        }
+        let existing = filled.create_item(kind, &changes).unwrap();
         filled.move_to(existing, Some(group)).unwrap();
         let preview = filled.import_preview(&parsed).unwrap();
         let row = preview.rows.iter().find(|row| row.key == mail_key).unwrap();
@@ -1006,6 +1039,492 @@ fn a_backup_maps_to_new_copy_conflict_update_and_recycle_bin() {
     assert!(undo.restored >= 1);
     target.undo_import(report.activity).unwrap();
     assert_eq!(target.item(mail).unwrap().value(field::PASSWORD), Some("old"));
+}
+
+#[test]
+fn import_matching_ignores_the_login_title_and_uses_the_site() {
+    let (_dir, mut vault) = new_vault();
+    vault
+        .create_item(
+            Kind::Login,
+            &[
+                Change::set(field::TITLE, "Gmail"),
+                Change::set(field::USERNAME, "me@gmail.com"),
+                Change::secret(field::PASSWORD, "old"),
+                Change::set(field::URLS, "https://mail.google.com"),
+            ],
+        )
+        .unwrap();
+    let mut google = draft(Kind::Login, None, "Google", "me@gmail.com", "new");
+    google.changes.push(Change::set(field::URLS, "https://google.com"));
+    let preview = vault.import_preview(&parsed(Format::KeePassXml, vec![google])).unwrap();
+    match &preview.rows[0].status {
+        RowStatus::Conflict { existing_title, changed_fields, .. } => {
+            assert_eq!(existing_title, "Gmail");
+            assert!(changed_fields.iter().any(|name| name == field::PASSWORD));
+            assert!(changed_fields.iter().any(|name| name == field::TITLE));
+        }
+        other => panic!("expected a conflict, got {other:?}"),
+    }
+
+    let (_dir, mut vault) = new_vault();
+    vault
+        .create_item(
+            Kind::Login,
+            &[
+                Change::set(field::TITLE, "Mail"),
+                Change::set(field::USERNAME, "ivan"),
+                Change::secret(field::PASSWORD, "old"),
+                Change::set(field::URLS, "https://mail.ru"),
+            ],
+        )
+        .unwrap();
+    let mut mail = draft(Kind::Login, None, "Mail", "ivan", "new");
+    mail.changes.push(Change::set(field::URLS, "https://yandex.ru"));
+    let preview = vault.import_preview(&parsed(Format::KeePassXml, vec![mail])).unwrap();
+    assert_eq!(preview.rows[0].status, RowStatus::New);
+}
+
+#[test]
+fn import_matching_handles_subdomains_www_shared_hosts_and_several_urls() {
+    let existing = |urls: &str| {
+        let (dir, mut vault) = new_vault();
+        vault
+            .create_item(
+                Kind::Login,
+                &[
+                    Change::set(field::TITLE, "Site"),
+                    Change::set(field::USERNAME, "me"),
+                    Change::secret(field::PASSWORD, "old"),
+                    Change::set(field::URLS, urls),
+                ],
+            )
+            .unwrap();
+        (dir, vault)
+    };
+    let status = |vault: &mut Vault, urls: &str| {
+        let mut incoming = draft(Kind::Login, None, "Other title", " ME ", "new");
+        incoming.changes.push(Change::set(field::URLS, urls));
+        vault.import_preview(&parsed(Format::KeePassXml, vec![incoming])).unwrap().rows.remove(0).status
+    };
+    let (_dir, mut vault) = existing("https://github.com");
+    assert!(matches!(status(&mut vault, "https://gist.github.com/login"), RowStatus::Conflict { .. }));
+    let (_dir, mut vault) = existing("https://www.example.com");
+    assert!(matches!(status(&mut vault, "https://example.com"), RowStatus::Conflict { .. }));
+    let (_dir, mut vault) = existing("https://alice.github.io");
+    assert!(matches!(status(&mut vault, "https://blog.alice.github.io"), RowStatus::Conflict { .. }));
+    assert_eq!(status(&mut vault, "https://bob.github.io"), RowStatus::New);
+    let (_dir, mut vault) = existing("https://one.example.com\nhttps://two.example.com");
+    assert!(matches!(status(&mut vault, "https://two.example.com/inbox"), RowStatus::Conflict { .. }));
+    let (_dir, mut vault) = existing("https://other.example.com");
+    assert!(matches!(status(&mut vault, "https://one.example.com\nhttps://other.example.com/inbox"), RowStatus::Conflict { .. }));
+}
+
+#[test]
+fn import_matching_handles_app_links_case_and_empty_usernames() {
+    let (_dir, mut vault) = new_vault();
+    vault
+        .create_item(
+            Kind::Login,
+            &[
+                Change::set(field::TITLE, "Slack"),
+                Change::set(field::USERNAME, "Me@Example.com"),
+                Change::secret(field::PASSWORD, "old"),
+                Change::set(field::URLS, "androidapp://com.Slack"),
+            ],
+        )
+        .unwrap();
+    let mut app = draft(Kind::Login, None, "Slack work", " me@example.com ", "new");
+    app.changes.push(Change::set(field::URLS, "androidapp://com.slack"));
+    let preview = vault.import_preview(&parsed(Format::KeePassXml, vec![app])).unwrap();
+    assert!(matches!(preview.rows[0].status, RowStatus::Conflict { .. }));
+    let mut web = draft(Kind::Login, None, "Slack", "me@example.com", "new");
+    web.changes.push(Change::set(field::URLS, "https://slack.com"));
+    let preview = vault.import_preview(&parsed(Format::KeePassXml, vec![web])).unwrap();
+    assert_eq!(preview.rows[0].status, RowStatus::New);
+    let mut other_user = draft(Kind::Login, None, "Slack", "someone@example.com", "new");
+    other_user.changes.push(Change::set(field::URLS, "androidapp://com.Slack"));
+    assert_eq!(vault.import_preview(&parsed(Format::KeePassXml, vec![other_user])).unwrap().rows[0].status, RowStatus::New, "usernames must match");
+
+    let (_dir, mut vault) = new_vault();
+    vault
+        .create_item(
+            Kind::Login,
+            &[
+                Change::set(field::TITLE, "Bank"),
+                Change::set(field::URLS, "https://bank.example.com"),
+                Change::secret(field::PASSWORD, "old"),
+            ],
+        )
+        .unwrap();
+    let mut same_title = draft(Kind::Login, None, "Bank", "", "new");
+    same_title.changes.push(Change::set(field::URLS, "https://online.bank.example.com"));
+    let mut other_title = draft(Kind::Login, None, "Other", "", "new");
+    other_title.changes.push(Change::set(field::URLS, "https://bank.example.com"));
+    let preview = vault.import_preview(&parsed(Format::KeePassXml, vec![same_title, other_title])).unwrap();
+    assert!(matches!(preview.rows[0].status, RowStatus::Conflict { .. }));
+    assert_eq!(preview.rows[1].status, RowStatus::New);
+
+    let (_dir, mut vault) = new_vault();
+    vault
+        .create_item(
+            Kind::Login,
+            &[Change::set(field::TITLE, "Mail"), Change::set(field::USERNAME, "ivan"), Change::secret(field::PASSWORD, "old")],
+        )
+        .unwrap();
+    let with_site = parsed(
+        Format::KeePassXml,
+        vec![{
+            let mut incoming = draft(Kind::Login, None, "Mail", "ivan", "new");
+            incoming.changes.push(Change::set(field::URLS, "https://mail.ru"));
+            incoming
+        }],
+    );
+    assert_eq!(vault.import_preview(&with_site).unwrap().rows[0].status, RowStatus::New, "a site on one side only does not match");
+    let no_site = parsed(Format::KeePassXml, vec![draft(Kind::Login, None, "Mail", "ivan", "new")]);
+    assert!(matches!(vault.import_preview(&no_site).unwrap().rows[0].status, RowStatus::Conflict { .. }));
+}
+
+#[test]
+fn import_matching_covers_notes_cards_ssh_keys_and_kinds() {
+    let (_dir, mut vault) = new_vault();
+    vault
+        .create_item(
+            Kind::Card,
+            &[
+                Change::set(field::TITLE, "Visa"),
+                Change::secret(field::CARD_NUMBER, "4111 1111 1111 1111"),
+                Change::set(field::CARD_HOLDER, "A Rybalko"),
+                Change::secret(field::CARD_EXPIRY, "0429"),
+            ],
+        )
+        .unwrap();
+    let mut card = draft(Kind::Card, None, "My Visa", "", "");
+    card.changes.push(Change::secret(field::CARD_NUMBER, "4111111111111111"));
+    card.changes.push(Change::set(field::CARD_HOLDER, "A Rybalko"));
+    card.changes.push(Change::secret(field::CARD_EXPIRY, "0529"));
+    assert!(matches!(vault.import_preview(&parsed(Format::KeePassXml, vec![card])).unwrap().rows[0].status, RowStatus::Conflict { .. }));
+
+    let (_dir, mut vault) = new_vault();
+    vault
+        .create_item(Kind::Note, &[Change::set(field::TITLE, "Codes"), Change::set(field::NOTES, "old")])
+        .unwrap();
+    let with_title = parsed(Format::KeePassXml, vec![draft(Kind::Note, None, "Codes", "", "new")]);
+    assert!(matches!(vault.import_preview(&with_title).unwrap().rows[0].status, RowStatus::Conflict { .. }));
+    let other_title = parsed(Format::KeePassXml, vec![draft(Kind::Note, None, "Other", "", "new")]);
+    assert_eq!(vault.import_preview(&other_title).unwrap().rows[0].status, RowStatus::New);
+
+    let (_dir, mut vault) = new_vault();
+    vault
+        .create_item(
+            Kind::Ssh,
+            &[
+                Change::set(field::TITLE, "Deploy"),
+                Change::secret(field::SSH_PRIVATE, "old-private"),
+                Change::set(field::SSH_PUBLIC, "ssh-ed25519 AAAA test@example"),
+            ],
+        )
+        .unwrap();
+    let mut ssh = draft(Kind::Ssh, None, "Deploy key", "", "");
+    ssh.changes.push(Change::secret(field::SSH_PRIVATE, "new-private"));
+    ssh.changes.push(Change::set(field::SSH_PUBLIC, "ssh-ed25519 AAAA test@example"));
+    assert!(matches!(vault.import_preview(&parsed(Format::KeePassXml, vec![ssh])).unwrap().rows[0].status, RowStatus::Conflict { .. }));
+    let mut other_key = draft(Kind::Ssh, None, "Deploy", "", "");
+    other_key.changes.push(Change::secret(field::SSH_PRIVATE, "new-private"));
+    other_key.changes.push(Change::set(field::SSH_PUBLIC, "ssh-ed25519 BBBB test@example"));
+    assert_eq!(vault.import_preview(&parsed(Format::KeePassXml, vec![other_key])).unwrap().rows[0].status, RowStatus::New);
+
+    let (_dir, mut vault) = new_vault();
+    vault
+        .create_item(
+            Kind::Card,
+            &[Change::set(field::TITLE, "Wallet"), Change::set(field::CARD_HOLDER, "A Rybalko"), Change::set(field::NOTES, "old")],
+        )
+        .unwrap();
+    let card_no_number = parsed(
+        Format::KeePassXml,
+        vec![{
+            let mut card = draft(Kind::Card, None, "Wallet", "", "");
+            card.changes.push(Change::set(field::CARD_HOLDER, "A Rybalko"));
+            card.changes.push(Change::set(field::NOTES, "new"));
+            card
+        }],
+    );
+    assert!(matches!(vault.import_preview(&card_no_number).unwrap().rows[0].status, RowStatus::Conflict { .. }));
+    let other_holder = parsed(
+        Format::KeePassXml,
+        vec![{
+            let mut card = draft(Kind::Card, None, "Wallet", "", "");
+            card.changes.push(Change::set(field::CARD_HOLDER, "Someone Else"));
+            card.changes.push(Change::set(field::NOTES, "new"));
+            card
+        }],
+    );
+    assert_eq!(vault.import_preview(&other_holder).unwrap().rows[0].status, RowStatus::New);
+    let other_title = parsed(
+        Format::KeePassXml,
+        vec![{
+            let mut card = draft(Kind::Card, None, "Other wallet", "", "");
+            card.changes.push(Change::set(field::CARD_HOLDER, "A Rybalko"));
+            card.changes.push(Change::set(field::NOTES, "new"));
+            card
+        }],
+    );
+    assert_eq!(vault.import_preview(&other_title).unwrap().rows[0].status, RowStatus::New, "without numbers the title and holder must match");
+
+    let (_dir, mut vault) = new_vault();
+    vault
+        .create_item(
+            Kind::Card,
+            &[Change::set(field::TITLE, "Card"), Change::set(field::NOTES, "old")],
+        )
+        .unwrap();
+    let note_same_title = parsed(Format::KeePassXml, vec![draft(Kind::Note, None, "Card", "", "new")]);
+    assert_eq!(vault.import_preview(&note_same_title).unwrap().rows[0].status, RowStatus::New, "the kind must match");
+}
+
+#[test]
+fn import_exact_copies_stay_copies_for_every_kind() {
+    for (kind, changes) in [
+        (Kind::Login, vec![Change::set(field::TITLE, "Mail"), Change::set(field::USERNAME, "me"), Change::set(field::URLS, "https://mail.ru"), Change::secret(field::PASSWORD, "same")]),
+        (Kind::Note, vec![Change::set(field::TITLE, "Codes"), Change::set(field::NOTES, "same")]),
+        (Kind::Card, vec![Change::set(field::TITLE, "Visa"), Change::secret(field::CARD_NUMBER, "4111111111111111"), Change::set(field::CARD_HOLDER, "A Rybalko")]),
+        (Kind::Ssh, vec![Change::set(field::TITLE, "Deploy"), Change::set(field::SSH_PUBLIC, "ssh-ed25519 AAAA"), Change::secret(field::SSH_PRIVATE, "same")]),
+    ] {
+        let (_dir, mut vault) = new_vault();
+        vault.create_item(kind, &changes).unwrap();
+        let draft = Draft { key: "copy".into(), kind, group: None, changes, recycle: false, expired: false, warnings: Vec::new() };
+        let preview = vault.import_preview(&parsed(Format::KeePassXml, vec![draft])).unwrap();
+        assert_eq!(preview.rows[0].status, RowStatus::Copy, "{kind:?}");
+    }
+}
+
+#[test]
+fn onepassword_pux_maps_every_category_and_reports_losses() {
+    let parsed = import::read(Format::OnePassword1pux, OP_PUX, None).unwrap();
+    assert_eq!(parsed.format, Format::OnePassword1pux);
+    assert_eq!(parsed.drafts.len(), 28);
+    assert_eq!(parsed.skipped, []);
+    let again = import::read(Format::OnePassword1pux, OP_PUX, None).unwrap();
+    let keys: Vec<String> = parsed.drafts.iter().map(|draft| draft.key.clone()).collect();
+    let again_keys: Vec<String> = again.drafts.iter().map(|draft| draft.key.clone()).collect();
+    assert_eq!(keys, again_keys);
+    assert_eq!(keys.iter().collect::<std::collections::BTreeSet<_>>().len(), keys.len());
+
+    let mail = titled(&parsed, "Mail");
+    assert_eq!(mail.kind, Kind::Login);
+    assert_eq!(mail.group.as_deref(), Some("Personal"));
+    assert_eq!(value(mail, field::USERNAME).as_deref(), Some("me@example.com"));
+    assert_eq!(value(mail, field::PASSWORD).as_deref(), Some("correct-horse-1"));
+    assert_eq!(protected(mail, field::PASSWORD), Some(true));
+    assert_eq!(value(mail, field::URLS).as_deref(), Some("https://mail.example.com\nhttps://accounts.example.com/login"));
+    assert_eq!(value(mail, field::NOTES).as_deref(), Some("Mail notes\nsecond line"));
+    let totp = value(mail, field::TOTP).unwrap();
+    assert!(totp.starts_with("otpauth://totp/") && totp.contains("JBSWY3DPEHPK3PXP"), "{totp}");
+    assert_eq!(value(mail, "custom.remember").as_deref(), Some("yes"));
+    assert_eq!(protected(mail, "custom.remember"), Some(false));
+    assert_eq!(value(mail, "custom.PIN").as_deref(), Some("12345"));
+    assert_eq!(protected(mail, "custom.PIN"), Some(true));
+    assert_eq!(value(mail, "custom.Recovery").as_deref(), Some("code-1"));
+    assert_eq!(value(mail, "custom.Address").as_deref(), Some("1 Main St, Springfield, IL, 62704, US"));
+    assert_eq!(value(mail, "custom.Email").as_deref(), Some("alt@example.com"));
+    assert_eq!(value(mail, "custom.Expires").as_deref(), Some("1700000000"));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Tags } if title == "Mail")));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::History } if title == "Mail")));
+
+    let attached = titled(&parsed, "Attached");
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Attachments } if title == "Attached")));
+    assert_eq!(value(attached, field::USERNAME).as_deref(), Some("attach@example.com"));
+
+    let unicode = titled(&parsed, "Пароль 日本語");
+    assert_eq!(value(unicode, field::USERNAME).as_deref(), Some("мария"));
+    assert_eq!(value(unicode, field::PASSWORD).as_deref(), Some("секрет-1"));
+    assert_eq!(value(unicode, field::NOTES).as_deref(), Some("заметка"));
+    assert_eq!(value(unicode, field::URLS).as_deref(), Some("https://пример.рф"));
+    assert_eq!(value(unicode, "custom.TOTP").as_deref(), Some("bad!"));
+    assert_eq!(protected(unicode, "custom.TOTP"), Some(true));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Totp(title) if title == "Пароль 日本語")));
+
+    assert!(titled(&parsed, "Archived login").recycle);
+    assert!(titled(&parsed, "Trashed login").recycle);
+    assert_eq!(value(titled(&parsed, "fallback.example.com"), field::USERNAME).as_deref(), Some("fallback"));
+    assert_eq!(titled(&parsed, "Untitled").kind, Kind::Login);
+    assert_eq!(value(titled(&parsed, "Untitled"), field::TITLE).as_deref(), Some("Untitled"));
+
+    let note = titled(&parsed, "Wifi codes");
+    assert_eq!(note.kind, Kind::Note);
+    assert_eq!(note.group.as_deref(), Some("Work"));
+    assert_eq!(value(note, field::NOTES).as_deref(), Some("Gate code 1234"));
+    assert_eq!(value(note, "custom.Router Admin").as_deref(), Some("admin-pass"));
+    assert_eq!(protected(note, "custom.Router Admin"), Some(true));
+    assert_eq!(value(note, "custom.Network").as_deref(), Some("HomeNet"));
+
+    let card = titled(&parsed, "Visa");
+    assert_eq!(card.kind, Kind::Card);
+    assert_eq!(value(card, field::CARD_HOLDER).as_deref(), Some("Wendy Appleseed"));
+    assert_eq!(value(card, field::CARD_NUMBER).as_deref(), Some("4111111111111111"));
+    assert_eq!(protected(card, field::CARD_NUMBER), Some(true));
+    assert_eq!(value(card, field::CARD_CVV).as_deref(), Some("123"));
+    assert_eq!(protected(card, field::CARD_CVV), Some(true));
+    assert_eq!(value(card, field::CARD_PIN).as_deref(), Some("9876"));
+    assert_eq!(protected(card, field::CARD_PIN), Some(true));
+    assert_eq!(value(card, field::CARD_EXPIRY).as_deref(), Some("0428"));
+    assert_eq!(value(card, "custom.bank").as_deref(), Some("Example Bank"));
+    assert_eq!(value(card, field::NOTES).as_deref(), Some("Primary card"));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Tags } if title == "Visa")));
+
+    let ssh = titled(&parsed, "Deploy key");
+    assert_eq!(ssh.kind, Kind::Ssh);
+    assert_eq!(value(ssh, field::SSH_PRIVATE).as_deref().map(|key| key.contains("MFEtest")), Some(true));
+    assert_eq!(protected(ssh, field::SSH_PRIVATE), Some(true));
+    assert_eq!(value(ssh, field::SSH_PUBLIC).as_deref(), Some("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestPublicKey"));
+    assert_eq!(value(ssh, field::NOTES).as_deref(), Some("SSH note"));
+
+    let password = titled(&parsed, "Generated password");
+    assert_eq!(password.kind, Kind::Login);
+    assert_eq!(value(password, field::PASSWORD).as_deref(), Some("standalone-secret"));
+    assert_eq!(value(password, field::NOTES).as_deref(), Some("generated"));
+
+    let server = titled(&parsed, "Build box");
+    assert_eq!(server.kind, Kind::Login);
+    assert_eq!(value(server, field::USERNAME).as_deref(), Some("deploy"));
+    assert_eq!(value(server, field::PASSWORD).as_deref(), Some("build-secret"));
+    assert_eq!(value(server, field::URLS).as_deref(), Some("build.example.com"));
+    assert_eq!(value(server, "custom.port").as_deref(), Some("2222"));
+    assert_eq!(value(server, field::NOTES).as_deref(), Some("Server notes"));
+
+    let api = titled(&parsed, "API token");
+    assert_eq!(api.kind, Kind::Login);
+    assert_eq!(value(api, field::USERNAME).as_deref(), Some("api-user"));
+    assert_eq!(value(api, field::PASSWORD).as_deref(), Some("tok-123"));
+    assert_eq!(value(api, field::URLS).as_deref(), Some("https://api.example.com"));
+
+    let identity = titled(&parsed, "Identity");
+    assert_eq!(identity.kind, Kind::Note);
+    assert_eq!(value(identity, "custom.full name").as_deref(), Some("Wendy Appleseed"));
+    assert_eq!(value(identity, "custom.email").as_deref(), Some("wendy@example.com"));
+    assert_eq!(value(identity, "custom.phone").as_deref(), Some("+15550100"));
+    assert_eq!(value(identity, "custom.birth date").as_deref(), Some("-1000000000"));
+
+    let document = titled(&parsed, "Passport scan");
+    assert_eq!(document.kind, Kind::Note);
+    assert_eq!(value(document, field::NOTES).as_deref(), Some("passport.png"));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Attachments } if title == "Passport scan")));
+
+    let crypto = titled(&parsed, "Crypto wallet");
+    assert_eq!(crypto.kind, Kind::Note);
+    assert_eq!(value(crypto, "custom.seed phrase").as_deref(), Some("seed words"));
+    assert_eq!(protected(crypto, "custom.seed phrase"), Some(true));
+    assert_eq!(value(crypto, "custom.network").as_deref(), Some("mainnet"));
+    for title in ["Software license", "Bank account", "Database", "Driver license", "Outdoor license", "Gym membership", "Passport", "Rewards", "Social security", "Wireless router", "Medical record"] {
+        assert_eq!(titled(&parsed, title).kind, Kind::Note, "{title}");
+    }
+    assert_eq!(value(titled(&parsed, "Software license"), "custom.license key").as_deref(), Some("LIC-123"));
+    assert_eq!(protected(titled(&parsed, "Software license"), "custom.license key"), Some(true));
+    assert_eq!(value(titled(&parsed, "Database"), "custom.username").as_deref(), Some("dbuser"));
+    assert_eq!(protected(titled(&parsed, "Social security"), "custom.number"), Some(true));
+    let email = titled(&parsed, "Email account");
+    assert_eq!(email.kind, Kind::Login);
+    assert_eq!(value(email, field::USERNAME).as_deref(), Some("wendy"));
+    assert_eq!(value(email, field::PASSWORD).as_deref(), Some("email-secret"));
+    assert_eq!(value(email, field::URLS).as_deref(), Some("imap.example.com"));
+    assert!(parsed.drafts.iter().all(|draft| value(draft, field::PASSKEY_KEY).is_none()));
+}
+
+#[test]
+fn onepassword_csv_and_pif_keep_their_fields() {
+    let parsed = import::read(Format::OnePasswordCsv, OP_CSV, None).unwrap();
+    assert_eq!(parsed.drafts.len(), 7);
+    let git = titled(&parsed, "GitHub");
+    assert_eq!(git.kind, Kind::Login);
+    assert_eq!(value(git, field::USERNAME).as_deref(), Some("octocat"));
+    assert_eq!(value(git, field::PASSWORD).as_deref(), Some("correct-horse-1"));
+    assert_eq!(value(git, field::URLS).as_deref(), Some("https://github.com/login"));
+    assert!(value(git, field::TOTP).as_deref().is_some_and(|totp| totp.contains("JBSWY3DPEHPK3PXP")));
+    assert_eq!(value(git, field::NOTES).as_deref(), Some("Personal account\nsecond line"));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Tags } if title == "GitHub")));
+    let quotes = titled(&parsed, "Quotes, \"and\" commas");
+    assert_eq!(value(quotes, field::PASSWORD).as_deref(), Some("p\"q,r\ns"));
+    assert_eq!(value(quotes, field::NOTES).as_deref(), Some("has \"quotes\" and\nnew line"));
+    let archived = titled(&parsed, "Archived login");
+    assert!(archived.recycle);
+    assert_eq!(value(titled(&parsed, "Пароль 日本語"), field::PASSWORD).as_deref(), Some("секрет-1"));
+    assert_eq!(value(titled(&parsed, "notitle.example.com"), field::USERNAME).as_deref(), Some("user"));
+    let bad = titled(&parsed, "Bad OTP");
+    assert_eq!(value(bad, "custom.TOTP").as_deref(), Some("bad!"));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Totp(title) if title == "Bad OTP")));
+
+    let legacy = import::read(Format::OnePasswordCsv, OP_LEGACY_CSV, None).unwrap();
+    assert_eq!(legacy.drafts.len(), 1);
+    let legacy = titled(&legacy, "Legacy login");
+    assert_eq!(value(legacy, field::NOTES).as_deref(), Some("Old note"));
+    assert_eq!(value(legacy, field::USERNAME).as_deref(), Some("legacy@example.com"));
+    assert_eq!(value(legacy, field::PASSWORD).as_deref(), Some("legacy-secret"));
+    assert_eq!(value(legacy, field::URLS).as_deref(), Some("https://legacy.example.com"));
+
+    let parsed = import::read(Format::OnePassword1pif, OP_PIF, None).unwrap();
+    assert_eq!(parsed.drafts.len(), 6);
+    let again = import::read(Format::OnePassword1pif, OP_PIF, None).unwrap();
+    assert_eq!(
+        parsed.drafts.iter().map(|draft| draft.key.clone()).collect::<Vec<_>>(),
+        again.drafts.iter().map(|draft| draft.key.clone()).collect::<Vec<_>>()
+    );
+    let mail = titled(&parsed, "Mail");
+    assert_eq!(mail.kind, Kind::Login);
+    assert_eq!(mail.group.as_deref(), Some("Work"));
+    assert_eq!(mail.key, "1pif:UUID_PIF_1");
+    assert_eq!(value(mail, field::USERNAME).as_deref(), Some("me@example.com"));
+    assert_eq!(value(mail, field::PASSWORD).as_deref(), Some("correct-horse-1"));
+    assert_eq!(value(mail, field::URLS).as_deref(), Some("https://mail.example.com\nhttps://accounts.example.com"));
+    assert!(value(mail, field::TOTP).as_deref().is_some_and(|totp| totp.contains("JBSWY3DPEHPK3PXP")));
+    assert_eq!(value(mail, "custom.remember").as_deref(), Some("yes"));
+    assert_eq!(value(mail, "custom.PIN").as_deref(), Some("4321"));
+    assert_eq!(protected(mail, "custom.PIN"), Some(true));
+    assert_eq!(value(mail, field::NOTES).as_deref(), Some("PIF notes"));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Tags } if title == "Mail")));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::History } if title == "Mail")));
+
+    let note = titled(&parsed, "Safe note");
+    assert_eq!(note.kind, Kind::Note);
+    assert_eq!(value(note, field::NOTES).as_deref(), Some("Note body"));
+    assert_eq!(value(note, "custom.Extra").as_deref(), Some("value1"));
+    assert_eq!(value(titled(&parsed, "Visa PIF"), field::CARD_NUMBER).as_deref(), Some("4500650012345678"));
+    assert_eq!(value(titled(&parsed, "Visa PIF"), field::CARD_EXPIRY).as_deref(), Some("0429"));
+    assert_eq!(value(titled(&parsed, "Visa PIF"), field::CARD_HOLDER).as_deref(), Some("Wendy Appleseed"));
+    assert_eq!(value(titled(&parsed, "Visa PIF"), field::CARD_CVV).as_deref(), Some("123"));
+    let standalone = titled(&parsed, "Standalone PIF");
+    assert_eq!(standalone.kind, Kind::Login);
+    assert_eq!(value(standalone, field::PASSWORD).as_deref(), Some("pif-secret"));
+    assert_eq!(value(standalone, field::URLS).as_deref(), Some("https://pw.example.com"));
+    assert!(titled(&parsed, "Old PIF").recycle);
+    let ssh = titled(&parsed, "SSH PIF");
+    assert_eq!(ssh.kind, Kind::Ssh);
+    assert!(value(ssh, field::SSH_PRIVATE).as_deref().is_some_and(|key| key.contains("OPENSSH")));
+    assert_eq!(value(ssh, field::SSH_PUBLIC).as_deref(), Some("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPifPublic"));
+}
+
+#[test]
+fn onepassword_archived_items_are_unchecked_and_large_exports_are_fast() {
+    let (_dir, mut vault) = new_vault();
+    let parsed = import::read(Format::OnePassword1pux, OP_PUX, None).unwrap();
+    let preview = vault.import_preview(&parsed).unwrap();
+    let row = |title: &str| preview.rows.iter().find(|row| row.title == title).unwrap_or_else(|| panic!("missing row {title}"));
+    assert!(row("Archived login").in_recycle_bin && !row("Archived login").checked_by_default);
+    assert!(row("Trashed login").in_recycle_bin && !row("Trashed login").checked_by_default);
+    assert!(row("Mail").checked_by_default && row("Mail").status == RowStatus::New);
+    assert!(row("Mail").group.as_deref() == Some("Personal"));
+    assert!(row("Mail").warnings.iter().any(|warning| matches!(warning, Warning::Lost { what: Lost::Tags, .. })));
+
+    let started = std::time::Instant::now();
+    let large = import::read(Format::OnePassword1pux, OP_LARGE, None).unwrap();
+    assert_eq!(large.drafts.len(), import::MAX_ENTRIES);
+    let keys: std::collections::BTreeSet<&str> = large.drafts.iter().map(|draft| draft.key.as_str()).collect();
+    assert_eq!(keys.len(), import::MAX_ENTRIES);
+    let preview = vault.import_preview(&large).unwrap();
+    assert_eq!(preview.rows.len(), import::MAX_ENTRIES);
+    assert!(preview.rows.iter().all(|row| row.status == RowStatus::New && row.checked_by_default));
+    let elapsed = started.elapsed();
+    assert!(elapsed.as_secs() < 10, "1Password large export took {elapsed:?}");
 }
 
 #[test]

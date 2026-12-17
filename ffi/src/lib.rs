@@ -16,6 +16,7 @@ use tessera_core::totp::Totp;
 use tessera_core::import::{self as core_import, Unlock};
 use tessera_core::members::{Claim, DeviceKind, Member, device_name, sign_device};
 use tessera_core::search::{self, Candidate};
+use tessera_core::site;
 use tessera_core::sync::{self, Replica};
 use tessera_core::{Change, Error, Id, Item, Keys, Kind as CoreKind, Tag as CoreTag, Vault, backup, files};
 use tessera_net::invites::INVITE_MILLIS;
@@ -355,6 +356,9 @@ pub enum ImportFormat {
     KeepassCsv,
     KeepassHtml,
     Passkey,
+    OnePux,
+    OnePasswordCsv,
+    OnePif,
 }
 
 impl ImportFormat {
@@ -366,6 +370,9 @@ impl ImportFormat {
             core_import::Format::KeePassCsv => Self::KeepassCsv,
             core_import::Format::KeePassHtml => Self::KeepassHtml,
             core_import::Format::Passkey => Self::Passkey,
+            core_import::Format::OnePassword1pux => Self::OnePux,
+            core_import::Format::OnePasswordCsv => Self::OnePasswordCsv,
+            core_import::Format::OnePassword1pif => Self::OnePif,
         }
     }
 
@@ -377,12 +384,16 @@ impl ImportFormat {
             Self::KeepassCsv => core_import::Format::KeePassCsv,
             Self::KeepassHtml => core_import::Format::KeePassHtml,
             Self::Passkey => core_import::Format::Passkey,
+            Self::OnePux => core_import::Format::OnePassword1pux,
+            Self::OnePasswordCsv => core_import::Format::OnePasswordCsv,
+            Self::OnePif => core_import::Format::OnePassword1pif,
         }
     }
 
     fn source(self) -> &'static str {
         match self {
             Self::TesseraBackup => "tessera",
+            Self::OnePux | Self::OnePasswordCsv | Self::OnePif => "1password",
             _ => "keepassxc",
         }
     }
@@ -1509,6 +1520,16 @@ pub fn signup_style(style: Style) -> Style {
 }
 
 #[uniffi::export]
+pub fn site_base(host: String) -> String {
+    site::base(&host)
+}
+
+#[uniffi::export]
+pub fn site_same(left: String, right: String) -> bool {
+    site::same_site(&left, &right)
+}
+
+#[uniffi::export]
 pub fn search_entries(entries: Vec<Entry>, query: String, labels: Vec<TagLabel>, now: u64) -> Vec<Entry> {
     let tags: Vec<Vec<CoreTag>> = entries.iter().map(|entry| entry.tags.iter().copied().map(CoreTag::from).collect()).collect();
     let labels: Vec<(CoreTag, String)> = labels.into_iter().map(|label| (label.tag.into(), label.label)).collect();
@@ -1876,6 +1897,28 @@ mod tests {
         assert_eq!(titles("карта", vec![TagLabel { tag: Tag::Card, label: "Карта".into() }]), ["Visa"]);
         assert_eq!(titles("", vec![]), ["Mail", "Gmail", "Visa"]);
     }
+    #[test]
+    fn a_onepassword_export_detects_and_imports_through_the_ffi() {
+        let kdf = || KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera.found("correct horse battery", "Pixel", kdf()).unwrap();
+        let pux = include_bytes!("../../core/tests/fixtures/onepassword.1pux");
+        assert_eq!(tessera.detect_format("renamed.bin".into(), pux.to_vec()), Some(ImportFormat::OnePux));
+        assert_eq!(tessera.detect_format("export.1pux".into(), Vec::new()), Some(ImportFormat::OnePux));
+        assert_eq!(tessera.import_source(ImportFormat::OnePux), "1password");
+        assert!(!tessera.needs_password(ImportFormat::OnePux));
+        let preview = tessera.preview_import(ImportFormat::OnePux, pux.to_vec(), None, None).unwrap();
+        assert_eq!((preview.format, preview.source.as_str(), preview.total), (ImportFormat::OnePux, "1password", 28));
+        assert!(preview.rows.iter().any(|row| row.title == "Archived login" && row.in_recycle_bin && !row.checked_by_default));
+        let imported = tessera
+            .import_file(ImportFormat::OnePux, pux.to_vec(), None, None, Placement::Group, Some("1Password".into()), ImportChoices::default())
+            .unwrap();
+        assert_eq!((imported.added, imported.skipped_recycle), (26, 2));
+        assert!(tessera.entries().unwrap().iter().all(|entry| entry.group_name.as_deref() == Some("1Password")));
+        assert_eq!(tessera.activity().unwrap()[0].format, "1password 1pux");
+    }
+
     #[test]
     fn a_keepass_export_imports_and_undoes_through_the_ffi() {
         let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();

@@ -456,7 +456,7 @@ pub(super) fn csv(bytes: &[u8]) -> Result<Parsed> {
     finish(collected, skipped, Format::KeePassCsv)
 }
 
-fn csv_rows(text: &str) -> Vec<Vec<String>> {
+pub(super) fn csv_rows(text: &str) -> Vec<Vec<String>> {
     let mut rows = Vec::new();
     let mut row = Vec::new();
     let mut cell = String::new();
@@ -641,7 +641,7 @@ fn finish(collected: Vec<(Vec<String>, Found)>, mut skipped: Vec<Skipped>, forma
     Ok(Parsed { format, drafts, skipped, warnings, backup: None })
 }
 
-fn content_key(position: usize, draft: &Draft) -> String {
+pub(super) fn content_key(position: usize, draft: &Draft) -> String {
     let values: std::collections::BTreeMap<&str, &str> = draft
         .changes
         .iter()

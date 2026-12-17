@@ -136,7 +136,7 @@ enum Command {
     Recover,
     #[command(about = "Export the vault to a .xml for KeePassXC or a .tessera backup")]
     Export { file: PathBuf },
-    #[command(about = "Import a Tessera backup or a KeePassXC export (.kdbx, .xml, .csv, .html, .passkey)")]
+    #[command(about = "Import a Tessera backup, a KeePassXC export (.kdbx, .xml, .csv, .html, .passkey) or a 1Password export (.1pux, .csv, .1pif)")]
     Import {
         file: PathBuf,
         #[arg(long, conflicts_with_all = ["group", "no_group"], help = "Keep the source's folders as groups (the default)")]
@@ -748,7 +748,7 @@ fn import(client: &mut Client, args: &ImportArgs) -> Outcome {
     let bytes = std::fs::read(&absolute).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
     let file_name = absolute.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let format = core_import::detect(&file_name, &bytes)
-        .ok_or_else(|| format!("{} is not a Tessera backup or a KeePassXC export", file.display()))?;
+        .ok_or_else(|| format!("{} is not a Tessera backup, a KeePassXC export or a 1Password export", file.display()))?;
     let password = match format {
         core_import::Format::TesseraBackup => Some(prompt("Master password the backup was made with: ")?),
         core_import::Format::Kdbx => Some(prompt("Password for the KeePassXC database (empty if you use a key file): ")?),

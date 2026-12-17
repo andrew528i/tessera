@@ -1,4 +1,5 @@
 mod keepassxc;
+mod onepassword;
 mod tessera;
 
 use crate::backup;
@@ -15,6 +16,7 @@ const KDBX_MAGIC: [u8; 8] = [0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5];
 pub enum Source {
     Tessera,
     KeePassXc,
+    OnePassword,
 }
 
 impl Source {
@@ -22,6 +24,7 @@ impl Source {
         match self {
             Self::Tessera => "Tessera",
             Self::KeePassXc => "KeePassXC",
+            Self::OnePassword => "1Password",
         }
     }
 }
@@ -34,12 +37,16 @@ pub enum Format {
     KeePassCsv,
     KeePassHtml,
     Passkey,
+    OnePassword1pux,
+    OnePasswordCsv,
+    OnePassword1pif,
 }
 
 impl Format {
     pub fn source(self) -> Source {
         match self {
             Format::TesseraBackup => Source::Tessera,
+            Format::OnePassword1pux | Format::OnePasswordCsv | Format::OnePassword1pif => Source::OnePassword,
             _ => Source::KeePassXc,
         }
     }
@@ -52,6 +59,9 @@ impl Format {
             Self::KeePassCsv => "keepass csv",
             Self::KeePassHtml => "keepass html",
             Self::Passkey => "passkey",
+            Self::OnePassword1pux => "1password 1pux",
+            Self::OnePasswordCsv => "1password csv",
+            Self::OnePassword1pif => "1password 1pif",
         }
     }
 }
@@ -113,6 +123,9 @@ pub fn detect(file_name: &str, bytes: &[u8]) -> Option<Format> {
     if bytes.starts_with(&KDBX_MAGIC) {
         return Some(Format::Kdbx);
     }
+    if let Some(format) = onepassword::zip_format(bytes) {
+        return Some(format);
+    }
     let text = head_text(bytes)?;
     if text.starts_with("<?xml") || text.contains("<KeePassFile") {
         return Some(Format::KeePassXml);
@@ -121,9 +134,15 @@ pub fn detect(file_name: &str, bytes: &[u8]) -> Option<Format> {
         return Some(Format::KeePassHtml);
     }
     if let Some(first) = text.lines().find(|line| !line.trim().is_empty()) {
-        let first = first.trim_start_matches('\u{feff}');
+        let first = first.trim_start_matches('\u{feff}').trim();
         if first.starts_with("\"Group\",\"Title\"") || first.starts_with("Group,Title") {
             return Some(Format::KeePassCsv);
+        }
+        if onepassword::looks_like_csv(first) {
+            return Some(Format::OnePasswordCsv);
+        }
+        if onepassword::looks_like_pif(text) {
+            return Some(Format::OnePassword1pif);
         }
     }
     if text.starts_with('{') && text.contains("\"relyingParty\"") {
@@ -137,6 +156,8 @@ pub fn detect(file_name: &str, bytes: &[u8]) -> Option<Format> {
             "csv" => Some(Format::KeePassCsv),
             "html" | "htm" => Some(Format::KeePassHtml),
             "passkey" => Some(Format::Passkey),
+            "1pux" => Some(Format::OnePassword1pux),
+            "1pif" => Some(Format::OnePassword1pif),
             _ => None,
         },
         None => None,
@@ -158,13 +179,19 @@ pub fn read(format: Format, bytes: &[u8], secret: Option<&Unlock>) -> Result<Par
         Format::KeePassCsv => keepassxc::csv(bytes),
         Format::KeePassHtml => keepassxc::html(bytes),
         Format::Passkey => keepassxc::passkey(bytes),
+        Format::OnePassword1pux => onepassword::pux(bytes),
+        Format::OnePasswordCsv => onepassword::csv(bytes),
+        Format::OnePassword1pif => onepassword::pif(bytes),
     }
 }
 
 pub(crate) fn head_text(bytes: &[u8]) -> Option<&str> {
     let head = bytes.get(..512.min(bytes.len()))?;
     let head = head.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(head);
-    std::str::from_utf8(head).ok()
+    match std::str::from_utf8(head) {
+        Ok(text) => Some(text),
+        Err(error) => std::str::from_utf8(&head[..error.valid_up_to()]).ok(),
+    }
 }
 
 pub(crate) fn password<'a>(secret: Option<&Unlock<'a>>, what: &str) -> Result<&'a [u8]> {

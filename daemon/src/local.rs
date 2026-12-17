@@ -626,7 +626,7 @@ fn read_import(path: &str, password: Option<&str>, key_file: Option<&str>) -> Re
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
     let format = import::detect(&file_name, &bytes)
-        .ok_or_else(|| ApiError::new(ErrorCode::Invalid, "this file is not a Tessera backup or a KeePassXC export"))?;
+        .ok_or_else(|| ApiError::new(ErrorCode::Invalid, "this file is not a Tessera backup, a KeePassXC export or a 1Password export"))?;
     let key = match key_file {
         Some(key_file) => Some(Zeroizing::new(read_input(key_file)?)),
         None => None,

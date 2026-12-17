@@ -1235,6 +1235,12 @@ mod tests {
         assert_eq!(preview.total, 20);
         assert!(vault.client.preview_import(kdbx.to_str().unwrap(), "wrong", key.to_str().unwrap()).is_err());
 
+        let pux = fixtures.join("onepassword.1pux");
+        let preview = vault.client.preview_import(pux.to_str().unwrap(), "", "").unwrap();
+        assert_eq!(preview.format, tessera_api::ImportFormat::OnePux);
+        assert_eq!(preview.source, "1password");
+        assert_eq!(preview.total, 28);
+
         let placement = Placement::Group { name: "KeePassXC".into() };
         let report = vault.client.import_file(xml, "", "", placement.clone()).unwrap();
         assert_eq!(report.added, importable);

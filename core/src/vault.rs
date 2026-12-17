@@ -700,7 +700,11 @@ impl Vault {
                 }
             } else if index.by_content.contains_key(&digest) {
                 RowStatus::Copy
-            } else if let Some(existing) = index.by_identity.get(&row_identity(draft.kind, &fields)).map(|i| &index.entries[*i]) {
+            } else if let Some(existing) = match_keys(draft.kind, &fields)
+                .into_iter()
+                .find_map(|key| index.by_match.get(&key))
+                .map(|slot| &index.entries[*slot])
+            {
                 RowStatus::Conflict {
                     existing_id: existing.id,
                     existing_title: existing.title.clone(),
@@ -1437,16 +1441,16 @@ impl Batch<'_> {
 
 struct PreviewEntry {
     id: Id,
+    kind: Kind,
     title: String,
     group: String,
-    identity: Identity,
     fields: BTreeMap<String, (String, bool)>,
     content: Content,
 }
 
 struct PreviewIndex {
     entries: Vec<PreviewEntry>,
-    by_identity: HashMap<Identity, usize>,
+    by_match: HashMap<MatchKey, usize>,
     by_content: HashMap<Content, usize>,
     by_id: HashMap<Id, usize>,
 }
@@ -1471,22 +1475,24 @@ impl PreviewIndex {
                 .collect();
             entries.push(PreviewEntry {
                 id: item.id,
+                kind: item.kind,
                 title: item.value(field::TITLE).unwrap_or_default().to_owned(),
                 group: item.group().and_then(|id| groups.get(&id)).cloned().unwrap_or_default(),
-                identity: identity(item),
                 fields,
                 content: content(item),
             });
         }
-        let mut by_identity = HashMap::new();
+        let mut by_match = HashMap::new();
         let mut by_content = HashMap::new();
         let mut by_id = HashMap::new();
         for (index, entry) in entries.iter().enumerate() {
-            by_identity.entry(entry.identity.clone()).or_insert(index);
+            for key in match_keys(entry.kind, &entry.fields) {
+                by_match.entry(key).or_insert(index);
+            }
             by_content.entry(entry.content).or_insert(index);
             by_id.insert(entry.id, index);
         }
-        Self { entries, by_identity, by_content, by_id }
+        Self { entries, by_match, by_content, by_id }
     }
 
     fn by_id(&self, id: Id) -> Option<&PreviewEntry> {
@@ -1515,10 +1521,60 @@ fn fields_content(kind: Kind, fields: &BTreeMap<String, (String, bool)>) -> Cont
     out
 }
 
-fn row_identity(kind: Kind, fields: &BTreeMap<String, (String, bool)>) -> Identity {
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum MatchKey {
+    Login { username: String, title: String, site: String },
+    LoginPlain { username: String, title: String },
+    Note { title: String },
+    CardNumber { digits: String },
+    CardPlain { title: String, holder: String },
+    Ssh { public: String },
+}
+
+fn match_keys(kind: Kind, fields: &BTreeMap<String, (String, bool)>) -> Vec<MatchKey> {
     let text = |name: &str| fields.get(name).map(|(value, _)| value.trim().to_lowercase()).unwrap_or_default();
-    let username = if kind == Kind::Login { text(field::USERNAME) } else { String::new() };
-    (kind, text(field::TITLE), username)
+    match kind {
+        Kind::Login => {
+            let username = text(field::USERNAME);
+            let title = text(field::TITLE);
+            let site_title = if username.is_empty() { title.clone() } else { String::new() };
+            let urls = fields.get(field::URLS).map(|(value, _)| value.as_str()).unwrap_or_default();
+            let mut tokens = BTreeSet::new();
+            for line in urls.lines().map(str::trim).filter(|line| !line.is_empty()) {
+                if let Some(package) = crate::site::app(line) {
+                    tokens.insert(format!("app:{package}"));
+                } else if let Some(site) = crate::site::site(line) {
+                    tokens.insert(format!("web:{site}"));
+                }
+            }
+            if tokens.is_empty() {
+                vec![MatchKey::LoginPlain { username, title }]
+            } else {
+                tokens.into_iter().map(|site| MatchKey::Login { username: username.clone(), title: site_title.clone(), site }).collect()
+            }
+        }
+        Kind::Note => vec![MatchKey::Note { title: text(field::TITLE) }],
+        Kind::Card => {
+            let digits: String = fields
+                .get(field::CARD_NUMBER)
+                .map(|(value, _)| value.chars().filter(char::is_ascii_digit).collect())
+                .unwrap_or_default();
+            if digits.is_empty() {
+                vec![MatchKey::CardPlain { title: text(field::TITLE), holder: text(field::CARD_HOLDER) }]
+            } else {
+                vec![MatchKey::CardNumber { digits }]
+            }
+        }
+        Kind::Ssh => {
+            let public = fields.get(field::SSH_PUBLIC).map(|(value, _)| value.trim().to_owned()).unwrap_or_default();
+            if public.is_empty() {
+                Vec::new()
+            } else {
+                vec![MatchKey::Ssh { public }]
+            }
+        }
+        _ => Vec::new(),
+    }
 }
 
 fn changed_names(imported: &BTreeMap<String, (String, bool)>, existing: &BTreeMap<String, (String, bool)>) -> Vec<String> {

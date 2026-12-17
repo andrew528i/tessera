@@ -9,6 +9,7 @@ license.workspace = true
 argon2 = { version = "0.6", default-features = false, features = ["alloc", "parallel", "zeroize"] }
 aws-lc-rs = "1.19"
 base64 = "0.23"
+flate2 = "1.1"
 keepass = { version = "0.18", default-features = false }
 quick-xml = "0.42"
 rusqlite = { version = "0.43", features = ["bundled"] }

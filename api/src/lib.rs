@@ -87,6 +87,9 @@ pub enum ImportFormat {
     KeepassCsv,
     KeepassHtml,
     Passkey,
+    OnePux,
+    OnePasswordCsv,
+    OnePif,
 }
 
 impl ImportFormat {
@@ -99,6 +102,9 @@ impl ImportFormat {
             Core::KeePassCsv => Self::KeepassCsv,
             Core::KeePassHtml => Self::KeepassHtml,
             Core::Passkey => Self::Passkey,
+            Core::OnePassword1pux => Self::OnePux,
+            Core::OnePasswordCsv => Self::OnePasswordCsv,
+            Core::OnePassword1pif => Self::OnePif,
         }
     }
 }

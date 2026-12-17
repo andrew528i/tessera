@@ -283,7 +283,7 @@ OverlayTestCase {
         compare(root.view, "details")
         compare(detailRequests[detailRequests.length - 1], ["/Wi-Fi", true, false])
         compare(child("detailsKind").text, "Note  ·  General")
-        verify(!child("detailsOpenButton").visible)
+        verify(child("detailsOpenButton") === null)
         compare(selectedValues.length, 1)
 
         root.detailsAction()

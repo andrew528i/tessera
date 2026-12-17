@@ -177,7 +177,12 @@ TestCase {
         compare(fake.last("setClipboardSeconds"), ["setClipboardSeconds", 60])
         press("autostartToggle")
         compare(fake.last("setAutostart"), ["setAutostart", true])
-        press("language:ru")
+        const picker = named("languagePicker")
+        verify(picker !== null, "the language picker is a compact menu")
+        const ruIndex = main.languages.findIndex(entry => entry[0] === "ru")
+        picker.currentIndex = ruIndex
+        picker.activated(ruIndex)
+        wait(0)
         compare(fake.last("setLanguage"), ["setLanguage", "ru"])
         press("websiteIconsToggle")
         compare(fake.last("setWebsiteIcons"), ["setWebsiteIcons", false])
@@ -465,19 +470,18 @@ TestCase {
         main.selectEntry("/Work/GitHub")
         main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", 2000000030)
         settle()
-        const open = named("detailsOpenButton")
+        verify(named("detailsOpenButton") === null)
         const edit = named("detailsEditButton")
         const trash = named("detailsDeleteButton")
         const separator = named("detailsActionSeparator")
         const pane = named("detailsPane")
-        verify(open && edit && trash && separator && pane)
-        verify(open.visible && edit.visible && trash.visible && separator.visible)
-        const openY = open.mapToItem(main.contentItem, 0, 0).y
-        compare(edit.mapToItem(main.contentItem, 0, 0).y, openY)
-        compare(trash.mapToItem(main.contentItem, 0, 0).y, openY)
+        verify(edit && trash && separator && pane)
+        verify(edit.visible && trash.visible && separator.visible)
+        const editY = edit.mapToItem(main.contentItem, 0, 0).y
+        compare(trash.mapToItem(main.contentItem, 0, 0).y, editY)
         const left = pane.mapToItem(main.contentItem, 0, 0).x
         const right = left + pane.width
-        verify(open.mapToItem(main.contentItem, 0, 0).x >= left)
+        verify(edit.mapToItem(main.contentItem, 0, 0).x >= left)
         verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= right + 0.5)
         const column = named("detailsColumn")
         verify(column !== null)
@@ -510,18 +514,17 @@ TestCase {
         main.selectEntry("/Work/GitHub")
         main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", 2000000030)
         settle()
-        const open = named("detailsOpenButton")
+        verify(named("detailsOpenButton") === null)
         const edit = named("detailsEditButton")
         const trash = named("detailsDeleteButton")
         const pane = named("detailsPane")
-        verify(open && edit && trash && pane)
-        verify(open.visible && edit.visible && trash.visible)
+        verify(edit && trash && pane)
+        verify(edit.visible && trash.visible)
         const left = pane.mapToItem(main.contentItem, 0, 0).x
-        verify(open.mapToItem(main.contentItem, 0, 0).x >= left - 0.5)
-        verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= left + pane.width + 0.5, "all three actions fit in the details pane")
-        const openY = open.mapToItem(main.contentItem, 0, 0).y
-        compare(edit.mapToItem(main.contentItem, 0, 0).y, openY)
-        compare(trash.mapToItem(main.contentItem, 0, 0).y, openY)
+        verify(edit.mapToItem(main.contentItem, 0, 0).x >= left - 0.5)
+        verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= left + pane.width + 0.5, "both actions fit in the details pane")
+        const editY = edit.mapToItem(main.contentItem, 0, 0).y
+        compare(trash.mapToItem(main.contentItem, 0, 0).y, editY)
     }
 
 }

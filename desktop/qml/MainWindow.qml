@@ -648,9 +648,13 @@ Window {
         return Groups.ago(Math.max(0, Math.floor(((main.status.now ? Number(main.status.now) : Date.now()) - millis) / 1000)))
     }
 
-    function trashDaysLeft(trashed) {
-        const days = Math.floor(((main.status.now ? Number(main.status.now) : Date.now()) - trashed) / 86400000)
-        return Math.max(0, Math.min(30, 30 - days))
+    function languageIndex() {
+        for (let index = 0; index < languages.length; ++index) {
+            if (languages[index][0] === (settings.language || "system")) {
+                return index
+            }
+        }
+        return 0
     }
 
     function openHistory() {
@@ -761,6 +765,12 @@ Window {
     Shortcut { sequence: "Ctrl+L"; enabled: main.visible; onActivated: main.api.lock() }
     Shortcut { sequence: "Ctrl+W"; enabled: main.visible; onActivated: main.close() }
 
+    Rectangle {
+        anchors.fill: parent
+        color: theme.window
+        z: -1
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: 0
@@ -768,6 +778,7 @@ Window {
         Rectangle {
             id: sidebar
             objectName: "sidebar"
+            visible: main.status.known && !!main.status.vault
             Layout.preferredWidth: main.width < 980 ? 144 : 228
             Layout.minimumWidth: main.width < 980 ? 144 : 228
             Layout.maximumWidth: 228
@@ -1069,9 +1080,11 @@ Window {
         function submitJoin() { main.api.joinVault(joinLink.field.text, joinPassword.field.text, joinName.field.text) }
         function submitRestore() { main.api.restoreVault(main.restoreData, restorePassword.field.text, restoreRepeat.field.text, restoreName.field.text) }
         ColumnLayout {
-            anchors.centerIn: parent
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.topMargin: 8
             width: Math.min(460, parent.width)
-            spacing: 14
+            spacing: 10
             visible: main.welcomeMode === "choices"
             Label {
                 text: qsTr("Welcome to Tessera")
@@ -1087,28 +1100,27 @@ Window {
             OverlayButton {
                 objectName: "welcomeCreateButton"
                 variant: "primary"
-                Layout.fillWidth: true
-                Layout.preferredHeight: 40
+                Layout.alignment: Qt.AlignLeft
                 text: qsTr("Create a new vault")
                 onClicked: parent.parent.goto("create")
             }
             OverlayButton {
                 objectName: "welcomeJoinButton"
-                Layout.fillWidth: true
-                Layout.preferredHeight: 40
+                Layout.alignment: Qt.AlignLeft
                 text: qsTr("Join your vault from another device")
                 onClicked: parent.parent.goto("join")
             }
             OverlayButton {
                 objectName: "welcomeRestoreButton"
-                Layout.fillWidth: true
-                Layout.preferredHeight: 40
+                Layout.alignment: Qt.AlignLeft
                 text: qsTr("Restore from a backup file")
                 onClicked: parent.parent.goto("restore")
             }
         }
         ColumnLayout {
-            anchors.centerIn: parent
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.topMargin: 8
             width: Math.min(440, parent.width)
             spacing: 10
             visible: main.welcomeMode === "create"
@@ -1124,7 +1136,9 @@ Window {
             }
         }
         ColumnLayout {
-            anchors.centerIn: parent
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.topMargin: 8
             width: Math.min(460, parent.width)
             spacing: 10
             visible: main.welcomeMode === "join"
@@ -1147,7 +1161,9 @@ Window {
             }
         }
         ColumnLayout {
-            anchors.centerIn: parent
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.topMargin: 8
             width: Math.min(440, parent.width)
             spacing: 10
             visible: main.welcomeMode === "restore"
@@ -1182,7 +1198,9 @@ Window {
 
     component UnlockPanel: Item {
         ColumnLayout {
-            anchors.centerIn: parent
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.topMargin: 16
             width: Math.min(360, parent.width)
             spacing: 10
             Label { text: qsTr("Unlock Tessera"); color: theme.windowText; font.pixelSize: 18; font.weight: Font.DemiBold }
@@ -1664,7 +1682,7 @@ Window {
                                     spacing: 2
                                     Label {
                                         Layout.fillWidth: true
-                                        text: new Date(modelData.at).toLocaleString()
+                                        text: main.timeAgo(modelData.at)
                                         color: theme.windowText
                                         font.pixelSize: 12
                                         elide: Text.ElideRight
@@ -1681,7 +1699,7 @@ Window {
                                     objectName: "restoreVersion:" + modelData.version.m
                                     Layout.preferredHeight: 28
                                     fontSize: 11
-                                    text: qsTr("Restore this version")
+                                    text: qsTr("Restore")
                                     onClicked: { restoreVersionConfirm.version = modelData.version; restoreVersionConfirm.open() }
                                 }
                             }
@@ -1772,27 +1790,22 @@ Window {
                 Label { text: qsTr("Devices"); color: theme.windowText; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.fillWidth: true }
                 OverlayButton { objectName: "addDeviceButton"; variant: "primary"; text: qsTr("Add a device"); onClicked: main.openAddDevice() }
             }
-            Rectangle {
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: 9
-                color: theme.base
-                border.width: 1
-                border.color: theme.mid
 
                 ListView {
                     id: devicesList
                     objectName: "devicesList"
                     visible: main.devices.length > 0
                     anchors.fill: parent
-                    anchors.margins: 8
                     clip: true
                     spacing: 4
                     model: main.devices
                     delegate: Rectangle {
                         required property var modelData
                         objectName: "deviceRow:" + modelData.name
-                        width: devicesList.width - 8
+                        width: devicesList.width
                         height: 62
                         radius: 7
                         color: theme.window
@@ -1819,13 +1832,15 @@ Window {
                                         Layout.maximumWidth: 240
                                     }
                                     Label { visible: modelData.this; text: qsTr("This computer"); color: theme.highlight; font.pixelSize: 11 }
-                                    Label { visible: modelData.addresses && modelData.addresses.length > 0; text: qsTr("online now"); color: "#6fc28b"; font.pixelSize: 11 }
                                     Item { Layout.fillWidth: true }
                                 }
                                 Label {
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
-                                    text: (modelData.kind === "mobile" ? qsTr("Phone") : qsTr("Computer")) + (modelData.seen ? " · " + qsTr("last seen %1").arg(main.timeAgo(modelData.seen)) : "")
+                                    text: (modelData.kind === "mobile" ? qsTr("Phone") : qsTr("Computer"))
+                                        + (modelData.this ? "" : (modelData.addresses && modelData.addresses.length > 0
+                                            ? " · " + qsTr("online now")
+                                            : (modelData.seen ? " · " + qsTr("last seen %1").arg(main.timeAgo(modelData.seen)) : "")))
                                     color: theme.placeholderText
                                     font.pixelSize: 11
                                 }
@@ -2063,26 +2078,22 @@ Window {
                 Label { text: qsTr("Trash"); color: theme.windowText; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.fillWidth: true }
                 OverlayButton { objectName: "emptyTrashButton"; visible: main.trash.length > 0; variant: "danger"; text: qsTr("Empty trash"); onClicked: { main.emptyTrashOpen = true; emptyTrashDialog.open() } }
             }
-            Rectangle {
+            Label { visible: main.trash.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Items stay in the trash for 30 days"); color: theme.placeholderText; font.pixelSize: 11 }
+            Item {
                 visible: main.trash.length > 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: 9
-                color: theme.base
-                border.width: 1
-                border.color: theme.mid
                 ListView {
                     id: trashList
                     objectName: "trashList"
                     anchors.fill: parent
-                    anchors.margins: 8
                     clip: true
                     spacing: 4
                     model: main.trash
                     delegate: Rectangle {
                         required property var modelData
                         objectName: "trashRow:" + modelData.title
-                        width: trashList.width - 8
+                        width: trashList.width
                         height: 54
                         radius: 7
                         color: theme.window
@@ -2097,7 +2108,7 @@ Window {
                                 Layout.fillWidth: true
                                 spacing: 2
                                 Label { Layout.fillWidth: true; text: modelData.title; color: theme.windowText; font.pixelSize: 13; elide: Text.ElideRight }
-                                Label { Layout.fillWidth: true; elide: Text.ElideRight; text: qsTr("Deleted %1 · removed in %2 days").arg(main.timeAgo(modelData.trashed)).arg(main.trashDaysLeft(modelData.trashed)); color: theme.placeholderText; font.pixelSize: 11 }
+                                Label { Layout.fillWidth: true; elide: Text.ElideRight; text: qsTr("Deleted %1").arg(main.timeAgo(modelData.trashed)); color: theme.placeholderText; font.pixelSize: 11 }
                             }
                             OverlayButton { objectName: "restoreTrash:" + modelData.title; fontSize: 11; text: qsTr("Restore"); onClicked: main.restoreTrash(modelData.path) }
                             OverlayButton { objectName: "purgeTrash:" + modelData.title; fontSize: 11; variant: "danger"; text: qsTr("Delete forever"); onClicked: { main.purgePath = modelData.path; purgeDialog.open() } }
@@ -2211,7 +2222,6 @@ Window {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 8
                                 OverlayButton { objectName: "healthEntry:" + modelData.id; fontSize: 11; variant: "quiet"; text: modelData.title; onClicked: main.openEntryById(modelData.id) }
-                                Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("score %1 of 4").arg(modelData.score); color: theme.warning; font.pixelSize: 11 }
                             }
                         }
                     }
@@ -2372,27 +2382,37 @@ Window {
                         Layout.fillWidth: true
                         spacing: 6
                         Label { text: qsTr("Language"); color: theme.placeholderText; font.pixelSize: 11 }
-                        Flow {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: implicitHeight
-                            spacing: 6
-                            Repeater {
-                                model: main.languages
-                                delegate: OverlayButton {
-                                    required property var modelData
-                                    objectName: "language:" + modelData[0]
-                                    fontSize: 11
-                                    variant: main.settings.language === modelData[0] ? "primary" : "normal"
-                                    text: modelData[1]
-                                    onClicked: main.api.setLanguage(modelData[0])
-                                }
+                        ComboBox {
+                            id: languagePicker
+                            objectName: "languagePicker"
+                            Layout.preferredWidth: 220
+                            Layout.maximumWidth: 260
+                            model: main.languages.map(entry => ({ "code": entry[0], "label": entry[1] }))
+                            textRole: "label"
+                            currentIndex: main.languageIndex()
+                            font.pixelSize: 12
+                            onActivated: index => main.api.setLanguage(main.languages[index][0])
+                            background: Rectangle { radius: 6; color: theme.base; border.width: 1; border.color: theme.mid }
+                            contentItem: Label {
+                                text: languagePicker.displayText
+                                color: theme.windowText
+                                font.pixelSize: 12
+                                elide: Text.ElideRight
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            indicator: Label {
+                                x: languagePicker.width - width - 9
+                                y: (languagePicker.height - height) / 2
+                                text: "▾"
+                                color: theme.placeholderText
+                                font.pixelSize: 11
                             }
                         }
                     }
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    OverlayButton { objectName: "settingsQuit"; variant: "danger"; text: qsTr("Quit Tessera"); onClicked: main.api.quitApp() }
+                    OverlayButton { objectName: "settingsQuit"; text: qsTr("Quit Tessera"); onClicked: main.api.quitApp() }
                     Item { Layout.fillWidth: true }
                 }
 
@@ -2448,7 +2468,6 @@ Window {
                             Layout.topMargin: 4
                             spacing: 8
                             OverlayButton { objectName: "changePasswordButton"; text: qsTr("Change master password"); onClicked: { main.changePasswordOpen = true; changePasswordDialog.open() } }
-                            OverlayButton { objectName: "lockNowButton"; text: qsTr("Lock now"); onClicked: main.api.lock() }
                             Item { Layout.fillWidth: true }
                         }
                     }
@@ -2467,13 +2486,6 @@ Window {
                             color: main.status.syncError ? theme.danger : theme.placeholderText
                             font.pixelSize: 12
                         }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-                            OverlayButton { objectName: "settingsSyncNow"; enabled: !main.status.syncing; text: main.status.syncing ? qsTr("Syncing…") : qsTr("Sync now"); onClicked: main.api.syncNow() }
-                            OverlayButton { objectName: "settingsDevicesLink"; variant: "quiet"; text: qsTr("Open Devices"); onClicked: main.selectSection("devices") }
-                            Item { Layout.fillWidth: true }
-                        }
                         Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; Layout.bottomMargin: 4; height: 1; color: theme.mid }
                         RowLayout {
                             Layout.fillWidth: true
@@ -2481,7 +2493,6 @@ Window {
                             Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.listen.managed ? qsTr("Let other devices connect to this computer: set by your system configuration") : qsTr("Let other devices connect to this computer"); color: theme.windowText; font.pixelSize: 13 }
                             ToggleSwitch { objectName: "listenToggle"; enabled: !main.listen.managed; checked: main.listen.enabled; onToggled: main.api.setListen(!main.listen.enabled) }
                         }
-                        Label { visible: main.listen.enabled && main.listen.address.length > 0; Layout.fillWidth: true; text: qsTr("Reachable at %1").arg(main.listen.address); color: theme.placeholderText; font.pixelSize: 11 }
                     }
                 }
 
@@ -2539,7 +2550,7 @@ Window {
                         Layout.fillWidth: true
                         spacing: 8
                         Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Export an encrypted backup, or import a backup from Tessera or another password manager."); color: theme.placeholderText; font.pixelSize: 12 }
-                        OverlayButton { objectName: "backupOpen"; text: qsTr("Open Backup"); onClicked: main.selectSection("importExport") }
+                        OverlayButton { objectName: "backupOpen"; text: qsTr("Import and export"); onClicked: main.selectSection("importExport") }
                     }
                 }
                 Item { Layout.preferredHeight: 8 }

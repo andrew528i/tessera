@@ -5,7 +5,8 @@ OverlayTestCase {
     name: "OverlayImportExport"
 
     function test_import_flows_from_source_to_preview_placement_and_summary() {
-        click(child("importExportButton"))
+        root.showImportExport()
+        settle()
         compare(root.view, "importExport")
         const view = child("importExport")
         compare(view.stage, "home")
@@ -83,7 +84,8 @@ OverlayTestCase {
     }
 
     function test_export_shows_losses_before_writing_and_can_be_cancelled() {
-        click(child("importExportButton"))
+        root.showImportExport()
+        settle()
         const view = child("importExport")
         click(child("exportXmlButton"))
         compare(view.stage, "exportCredentials")

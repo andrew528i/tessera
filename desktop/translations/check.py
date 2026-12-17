@@ -11,7 +11,7 @@ IDENTICAL_ALLOWED = {
     '-----BEGIN OPENSSH PRIVATE KEY-----', '1 minute', '15 minutes', '2 minutes', 'Backup',
     'CVV', 'Computer', 'Ctrl+L', 'Details', 'General', 'Hotkeys', 'Journal',
     'Journal (Ctrl+Shift+A)', 'KeePassXC', 'Login', 'MM/YY', 'Name', 'Note', 'Notes', 'PIN',
-    'Passkey', 'Passphrase', 'Password', 'SMS', 'Super+P', 'TOTP', 'Tessera', 'Visible',
+    'Passkey', 'Passphrase', 'Password', 'SMS', 'Secret', '%1 s', 'Super+P', 'TOTP', 'Tessera', 'Visible',
     'Website', 'Websites', 'ssh-ed25519 AAAA…', 'tesserad: {error}', '{}: {error}',
 }
 CYRILLIC_TESSERA = re.compile(r'[Тт][её][сс][её][рp]', re.IGNORECASE)

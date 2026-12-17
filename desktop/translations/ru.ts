@@ -139,7 +139,7 @@
     </message>
     <message>
         <location filename="../qml/EntryDetails.qml" line="40"/>
-        <location filename="../qml/EntryDetails.qml" line="183"/>
+        <location filename="../qml/EntryDetails.qml" line="170"/>
         <source>Card</source>
         <translation>Карта</translation>
     </message>
@@ -169,132 +169,122 @@
         <translation>Общие</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="168"/>
-        <source>Title copied for 15 seconds.</source>
-        <translation>Название копировалось 15 секунд.</translation>
-    </message>
-    <message>
-        <location filename="../qml/EntryDetails.qml" line="170"/>
-        <source>Copy title</source>
-        <translation>Копировать заголовок</translation>
-    </message>
-    <message>
-        <location filename="../qml/EntryDetails.qml" line="191"/>
+        <location filename="../qml/EntryDetails.qml" line="178"/>
         <source>Fields</source>
         <translation>Поля</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="218"/>
+        <location filename="../qml/EntryDetails.qml" line="205"/>
         <source>Front side</source>
         <translation>Лицевая сторона</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="218"/>
+        <location filename="../qml/EntryDetails.qml" line="205"/>
         <source>Back side</source>
         <translation>Оборот</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="227"/>
+        <location filename="../qml/EntryDetails.qml" line="214"/>
         <source>Copy CVV</source>
         <translation>Скопировать CVV</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="236"/>
+        <location filename="../qml/EntryDetails.qml" line="223"/>
         <source>Copy PIN</source>
         <translation>Скопировать PIN</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="271"/>
+        <location filename="../qml/EntryDetails.qml" line="258"/>
         <source>Loading…</source>
         <translation>Загрузка…</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="336"/>
+        <location filename="../qml/EntryDetails.qml" line="323"/>
         <source>Hide</source>
         <translation>Скрыть</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="336"/>
+        <location filename="../qml/EntryDetails.qml" line="323"/>
         <source>Show</source>
         <translation>Показать</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="350"/>
+        <location filename="../qml/EntryDetails.qml" line="337"/>
         <source>Open </source>
         <translation>Открыть</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="360"/>
+        <location filename="../qml/EntryDetails.qml" line="347"/>
         <source>Less</source>
         <translation>Меньше</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="360"/>
+        <location filename="../qml/EntryDetails.qml" line="347"/>
         <source>More</source>
         <translation>Дополнительно</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="374"/>
+        <location filename="../qml/EntryDetails.qml" line="361"/>
         <source>Copy %1</source>
         <translation>Копировать: %1</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="387"/>
+        <location filename="../qml/EntryDetails.qml" line="374"/>
         <source>Export to a file…</source>
         <translation>Экспортировать в файл…</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="422"/>
+        <location filename="../qml/EntryDetails.qml" line="409"/>
         <source>Files</source>
         <translation>Файлы</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="463"/>
+        <location filename="../qml/EntryDetails.qml" line="450"/>
         <source>One-time code</source>
         <translation>Одноразовый код</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="488"/>
+        <location filename="../qml/EntryDetails.qml" line="461"/>
+        <source>%1 s</source>
+        <translation>%1 с</translation>
+    </message>
+    <message>
+        <location filename="../qml/EntryDetails.qml" line="475"/>
         <source>Copy code</source>
         <translation>Скопировать код</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="519"/>
+        <location filename="../qml/EntryDetails.qml" line="492"/>
         <source>The file holds the passkey itself. Anyone who gets it can sign in as you, so import it into the other password manager right away and then delete the file.</source>
         <translation>В файле лежит сам ключ. Любой, кто его получит, сможет войти под вами, поэтому сразу импортируйте его в другой менеджер паролей и удалите файл.</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="531"/>
+        <location filename="../qml/EntryDetails.qml" line="504"/>
         <source>Master password</source>
         <translation>Мастер-пароль</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="539"/>
+        <location filename="../qml/EntryDetails.qml" line="512"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="549"/>
+        <location filename="../qml/EntryDetails.qml" line="522"/>
         <source>Export…</source>
         <translation>Экспортировать…</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="583"/>
+        <location filename="../qml/EntryDetails.qml" line="556"/>
         <source>Back</source>
         <translation>Назад</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="585"/>
-        <source>Open URL</source>
-        <translation>Открыть URL-адрес</translation>
-    </message>
-    <message>
-        <location filename="../qml/EntryDetails.qml" line="586"/>
+        <location filename="../qml/EntryDetails.qml" line="558"/>
         <source>Edit</source>
         <translation>Изменить</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="598"/>
+        <location filename="../qml/EntryDetails.qml" line="570"/>
         <source>Move to trash</source>
         <translation>Переместить в корзину</translation>
     </message>
@@ -322,310 +312,335 @@
         <translation>SSH-ключ</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="45"/>
+        <location filename="../qml/EntryForm.qml" line="46"/>
         <source>Title is required</source>
         <translation>Требуется название</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="164"/>
-        <location filename="../qml/EntryForm.qml" line="849"/>
-        <location filename="../qml/EntryForm.qml" line="1036"/>
-        <location filename="../qml/EntryForm.qml" line="1098"/>
+        <location filename="../qml/EntryForm.qml" line="165"/>
+        <location filename="../qml/EntryForm.qml" line="850"/>
+        <location filename="../qml/EntryForm.qml" line="1037"/>
+        <location filename="../qml/EntryForm.qml" line="1104"/>
         <source>Hide</source>
         <translation>Скрыть</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="164"/>
-        <location filename="../qml/EntryForm.qml" line="849"/>
-        <location filename="../qml/EntryForm.qml" line="1036"/>
-        <location filename="../qml/EntryForm.qml" line="1098"/>
+        <location filename="../qml/EntryForm.qml" line="165"/>
+        <location filename="../qml/EntryForm.qml" line="850"/>
+        <location filename="../qml/EntryForm.qml" line="1037"/>
+        <location filename="../qml/EntryForm.qml" line="1104"/>
         <source>Show</source>
         <translation>Показать</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="559"/>
+        <location filename="../qml/EntryForm.qml" line="560"/>
         <source>New entry</source>
         <translation>Новая запись</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="559"/>
-        <source>Edit </source>
-        <translation>Изменить</translation>
-    </message>
-    <message>
-        <location filename="../qml/EntryForm.qml" line="664"/>
+        <location filename="../qml/EntryForm.qml" line="665"/>
         <source>Title</source>
         <translation>Название</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="670"/>
+        <location filename="../qml/EntryForm.qml" line="671"/>
         <source>Group</source>
         <translation>Группа</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="766"/>
+        <location filename="../qml/EntryForm.qml" line="767"/>
         <source>+ New group</source>
         <translation>+ Новая группа</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="787"/>
+        <location filename="../qml/EntryForm.qml" line="788"/>
         <source>New group name</source>
         <translation>Новое название группы</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="801"/>
+        <location filename="../qml/EntryForm.qml" line="802"/>
         <source>Group names cannot contain /</source>
         <translation>Название группы не может содержать /</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="809"/>
-        <location filename="../qml/EntryForm.qml" line="1291"/>
+        <location filename="../qml/EntryForm.qml" line="810"/>
+        <location filename="../qml/EntryForm.qml" line="1302"/>
         <source>Add</source>
         <translation>Добавить</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="817"/>
+        <location filename="../qml/EntryForm.qml" line="818"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="830"/>
+        <location filename="../qml/EntryForm.qml" line="831"/>
         <source>Username</source>
         <translation>Имя пользователя</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="832"/>
+        <location filename="../qml/EntryForm.qml" line="833"/>
         <source>name or email</source>
         <translation>Email или логин</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="835"/>
+        <location filename="../qml/EntryForm.qml" line="836"/>
         <source>Password</source>
         <translation>Пароль</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="839"/>
-        <location filename="../qml/EntryForm.qml" line="1056"/>
+        <location filename="../qml/EntryForm.qml" line="840"/>
+        <location filename="../qml/EntryForm.qml" line="1057"/>
         <source>optional</source>
         <translation>Необязательные</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="857"/>
+        <location filename="../qml/EntryForm.qml" line="858"/>
         <source>Generate</source>
         <translation>Сгенерировать</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="868"/>
+        <location filename="../qml/EntryForm.qml" line="869"/>
         <source>Card holder</source>
         <translation>Владелец карты</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="870"/>
+        <location filename="../qml/EntryForm.qml" line="871"/>
         <source>as printed on the card</source>
         <translation>как напечатано на карте</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="873"/>
+        <location filename="../qml/EntryForm.qml" line="874"/>
         <source>Number</source>
         <translation>Номер</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="877"/>
+        <location filename="../qml/EntryForm.qml" line="878"/>
         <source>Expiry</source>
         <translation>Срок действия</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="878"/>
+        <location filename="../qml/EntryForm.qml" line="879"/>
         <source>MM/YY</source>
         <translation>ММ/ГГ</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="881"/>
+        <location filename="../qml/EntryForm.qml" line="882"/>
         <source>CVV</source>
         <translation>CVV</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="885"/>
+        <location filename="../qml/EntryForm.qml" line="886"/>
         <source>PIN</source>
         <translation>PIN-код</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="895"/>
+        <location filename="../qml/EntryForm.qml" line="896"/>
         <source>Passkey</source>
         <translation>Ключ доступа</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="913"/>
+        <location filename="../qml/EntryForm.qml" line="914"/>
         <source>Keep</source>
         <translation>Оставить</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="913"/>
-        <location filename="../qml/EntryForm.qml" line="985"/>
-        <location filename="../qml/EntryForm.qml" line="1236"/>
+        <location filename="../qml/EntryForm.qml" line="914"/>
+        <location filename="../qml/EntryForm.qml" line="986"/>
+        <location filename="../qml/EntryForm.qml" line="1246"/>
         <source>Remove</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="928"/>
+        <location filename="../qml/EntryForm.qml" line="929"/>
         <source>Removed when you save. The site still lists this passkey until you remove it there too.</source>
         <translation>Будет удалён при сохранении. На сайте ключ останется в списке, пока не удалите его и там.</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="943"/>
+        <location filename="../qml/EntryForm.qml" line="944"/>
         <source>Websites</source>
         <translation>Сайты</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="961"/>
+        <location filename="../qml/EntryForm.qml" line="962"/>
         <source>website</source>
         <translation>Сайт</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="997"/>
+        <location filename="../qml/EntryForm.qml" line="998"/>
         <source>Add website</source>
         <translation>Добавить сайт</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1007"/>
+        <location filename="../qml/EntryForm.qml" line="1008"/>
         <source>Public key</source>
         <translation>Открытый ключ</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1010"/>
+        <location filename="../qml/EntryForm.qml" line="1011"/>
         <source>ssh-ed25519 AAAA…</source>
         <translation>ssh-ed25519 АААА…</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1013"/>
+        <location filename="../qml/EntryForm.qml" line="1014"/>
         <source>Private key</source>
         <translation>Закрытый ключ</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1020"/>
+        <location filename="../qml/EntryForm.qml" line="1021"/>
         <source>-----BEGIN OPENSSH PRIVATE KEY-----</source>
         <translation>-----НАЧАТЬ ОТКРЫТЬ ЧАСТНЫЙ КЛЮЧ -----</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1026"/>
+        <location filename="../qml/EntryForm.qml" line="1027"/>
         <source>Hidden · </source>
         <translation>Скрытый · </translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1026"/>
+        <location filename="../qml/EntryForm.qml" line="1027"/>
         <source> lines</source>
         <translation> линии</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1026"/>
+        <location filename="../qml/EntryForm.qml" line="1027"/>
         <source>Not set</source>
         <translation>Не установлено</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1036"/>
+        <location filename="../qml/EntryForm.qml" line="1037"/>
         <source>Paste or type</source>
         <translation>Вставьте или введите</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1046"/>
+        <location filename="../qml/EntryForm.qml" line="1047"/>
         <source>Passphrase</source>
         <translation>Кодовая фраза</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1053"/>
+        <location filename="../qml/EntryForm.qml" line="1054"/>
         <source>Notes</source>
         <translation>Заметки</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1056"/>
+        <location filename="../qml/EntryForm.qml" line="1057"/>
         <source>Write anything</source>
         <translation>Напишите что-нибудь</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1066"/>
+        <location filename="../qml/EntryForm.qml" line="1067"/>
         <source>+  Add a one-time code</source>
         <translation>+ Добавить одноразовый код</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1077"/>
+        <location filename="../qml/EntryForm.qml" line="1079"/>
         <source>One-time code</source>
         <translation>Одноразовый код</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1083"/>
-        <source>secret or otpauth:// link</source>
-        <translation>секретная или ссылка otpauth://</translation>
+        <location filename="../qml/EntryForm.qml" line="1127"/>
+        <source>Advanced</source>
+        <translation>Дополнительно</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1108"/>
+        <location filename="../qml/EntryForm.qml" line="1135"/>
+        <source>Seconds</source>
+        <translation>Секунды</translation>
+    </message>
+    <message>
+        <location filename="../qml/EntryForm.qml" line="1152"/>
+        <source>Digits</source>
+        <translation>Цифры</translation>
+    </message>
+    <message>
+        <location filename="../qml/EntryForm.qml" line="1168"/>
+        <source>Algorithm</source>
+        <translation>Алгоритм</translation>
+    </message>
+    <message>
+        <location filename="../qml/EntryForm.qml" line="1114"/>
         <source>Read a QR code from the screen</source>
         <translation>Считайте QR-код с экрана</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1114"/>
-        <source>Settings</source>
-        <translation>Настройки</translation>
+        <location filename="../qml/EntryForm.qml" line="39"/>
+        <source>Edit login</source>
+        <translation>Изменить логин</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1119"/>
-        <source> digits · </source>
-        <translation> цифры · </translation>
+        <location filename="../qml/EntryForm.qml" line="39"/>
+        <source>Edit note</source>
+        <translation>Изменить заметку</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1167"/>
+        <location filename="../qml/EntryForm.qml" line="39"/>
+        <source>Edit card</source>
+        <translation>Изменить карту</translation>
+    </message>
+    <message>
+        <location filename="../qml/EntryForm.qml" line="39"/>
+        <source>Edit SSH key</source>
+        <translation>Изменить SSH-ключ</translation>
+    </message>
+    <message>
+        <location filename="../qml/EntryForm.qml" line="560"/>
+        <source>Edit</source>
+        <translation>Изменить</translation>
+    </message>
+    <message>
+        <location filename="../qml/EntryForm.qml" line="1085"/>
+        <source>Secret</source>
+        <translation>Секрет</translation>
+    </message>
+    <message>
+        <location filename="../qml/EntryForm.qml" line="1127"/>
         <source>Done</source>
         <translation>Готово</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1167"/>
-        <source>Change</source>
-        <translation>Изменить</translation>
-    </message>
-    <message>
-        <location filename="../qml/EntryForm.qml" line="1178"/>
+        <location filename="../qml/EntryForm.qml" line="1187"/>
         <source>Custom fields</source>
         <translation>Пользовательские поля</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1193"/>
+        <location filename="../qml/EntryForm.qml" line="1202"/>
         <source>Name</source>
         <translation>Название</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1210"/>
-        <location filename="../qml/EntryForm.qml" line="1266"/>
+        <location filename="../qml/EntryForm.qml" line="1220"/>
+        <location filename="../qml/EntryForm.qml" line="1277"/>
         <source>Value</source>
         <translation>Значение</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1227"/>
-        <location filename="../qml/EntryForm.qml" line="1283"/>
+        <location filename="../qml/EntryForm.qml" line="1237"/>
+        <location filename="../qml/EntryForm.qml" line="1294"/>
         <source>Hidden</source>
         <translation>Скрытый</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1227"/>
-        <location filename="../qml/EntryForm.qml" line="1283"/>
+        <location filename="../qml/EntryForm.qml" line="1237"/>
+        <location filename="../qml/EntryForm.qml" line="1294"/>
         <source>Visible</source>
         <translation>Видимый</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1250"/>
+        <location filename="../qml/EntryForm.qml" line="1260"/>
         <source>Field name</source>
         <translation>Имя поля</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1329"/>
+        <location filename="../qml/EntryForm.qml" line="1340"/>
         <source>Discard</source>
         <translation>Не сохранять</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1335"/>
+        <location filename="../qml/EntryForm.qml" line="1346"/>
         <source>Add entry</source>
         <translation>Новая запись</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1335"/>
+        <location filename="../qml/EntryForm.qml" line="1346"/>
         <source>Save</source>
         <translation>Сохранить</translation>
     </message>
@@ -1300,7 +1315,7 @@
     <name>MainWindow</name>
     <message>
         <location filename="../qml/MainWindow.qml" line="17"/>
-        <location filename="../qml/MainWindow.qml" line="784"/>
+        <location filename="../qml/MainWindow.qml" line="795"/>
         <source>Tessera</source>
         <translation>Tessera</translation>
     </message>
@@ -1381,20 +1396,20 @@
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="86"/>
-        <location filename="../qml/MainWindow.qml" line="1395"/>
-        <location filename="../qml/MainWindow.qml" line="2488"/>
+        <location filename="../qml/MainWindow.qml" line="1413"/>
+        <location filename="../qml/MainWindow.qml" line="2499"/>
         <source>Passwords</source>
         <translation>Пароли</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="86"/>
-        <location filename="../qml/MainWindow.qml" line="1772"/>
+        <location filename="../qml/MainWindow.qml" line="1790"/>
         <source>Devices</source>
         <translation>Устройства</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="86"/>
-        <location filename="../qml/MainWindow.qml" line="2063"/>
+        <location filename="../qml/MainWindow.qml" line="2078"/>
         <source>Trash</source>
         <translation>Корзина</translation>
     </message>
@@ -1405,7 +1420,7 @@
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="86"/>
-        <location filename="../qml/MainWindow.qml" line="2153"/>
+        <location filename="../qml/MainWindow.qml" line="2164"/>
         <source>Password check</source>
         <translation>Проверка паролей</translation>
     </message>
@@ -1416,6 +1431,7 @@
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="86"/>
+        <location filename="../qml/MainWindow.qml" line="2553"/>
         <source>Import and export</source>
         <translation>Импорт и экспорт</translation>
     </message>
@@ -1440,799 +1456,777 @@
         <translation>Устройство %1 подключено к хранилищу и синхронизируется.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="680"/>
-        <location filename="../qml/MainWindow.qml" line="681"/>
-        <location filename="../qml/MainWindow.qml" line="2042"/>
+        <location filename="../qml/MainWindow.qml" line="684"/>
+        <location filename="../qml/MainWindow.qml" line="685"/>
+        <location filename="../qml/MainWindow.qml" line="2057"/>
         <source>Copied</source>
         <translation>Скопировано</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="849"/>
+        <location filename="../qml/MainWindow.qml" line="860"/>
         <source>Lock</source>
         <translation>Заблокировать</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="849"/>
+        <location filename="../qml/MainWindow.qml" line="860"/>
         <source>Unlock…</source>
         <translation>Разблокировать…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="852"/>
+        <location filename="../qml/MainWindow.qml" line="863"/>
         <source>Ctrl+L</source>
         <translation>Ctrl+Л</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="857"/>
-        <location filename="../qml/MainWindow.qml" line="2473"/>
-        <location filename="../qml/MainWindow.qml" line="2605"/>
+        <location filename="../qml/MainWindow.qml" line="868"/>
+        <location filename="../qml/MainWindow.qml" line="2616"/>
         <source>Syncing…</source>
         <translation>Синхронизация…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="857"/>
-        <location filename="../qml/MainWindow.qml" line="2473"/>
+        <location filename="../qml/MainWindow.qml" line="868"/>
         <source>Sync now</source>
         <translation>Синхронизировать</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="900"/>
+        <location filename="../qml/MainWindow.qml" line="911"/>
         <source>Undo</source>
         <translation>Отменить</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1077"/>
+        <location filename="../qml/MainWindow.qml" line="1090"/>
         <source>Welcome to Tessera</source>
         <translation>Добро пожаловать в Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1083"/>
+        <location filename="../qml/MainWindow.qml" line="1096"/>
         <source>This computer has no vault yet. Choose how to start.</source>
         <translation>На этом компьютере еще нет хранилища. Выберите, как начать.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1092"/>
-        <location filename="../qml/MainWindow.qml" line="1115"/>
+        <location filename="../qml/MainWindow.qml" line="1104"/>
+        <location filename="../qml/MainWindow.qml" line="1127"/>
         <source>Create a new vault</source>
         <translation>Создать хранилище</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1099"/>
-        <location filename="../qml/MainWindow.qml" line="1131"/>
+        <location filename="../qml/MainWindow.qml" line="1110"/>
+        <location filename="../qml/MainWindow.qml" line="1145"/>
         <source>Join your vault from another device</source>
         <translation>Я уже пользуюсь Tessera на другом устройстве</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1106"/>
-        <location filename="../qml/MainWindow.qml" line="1154"/>
+        <location filename="../qml/MainWindow.qml" line="1116"/>
+        <location filename="../qml/MainWindow.qml" line="1170"/>
         <source>Restore from a backup file</source>
         <translation>Восстановить из резервной копии</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1116"/>
+        <location filename="../qml/MainWindow.qml" line="1128"/>
         <source>Master password (at least 8 characters)</source>
         <translation>Мастер-пароль (минимум 8 символов)</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1117"/>
-        <location filename="../qml/MainWindow.qml" line="1172"/>
+        <location filename="../qml/MainWindow.qml" line="1129"/>
+        <location filename="../qml/MainWindow.qml" line="1188"/>
         <source>Repeat the password</source>
         <translation>Повторите пароль</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1118"/>
-        <location filename="../qml/MainWindow.qml" line="1141"/>
-        <location filename="../qml/MainWindow.qml" line="1173"/>
-        <location filename="../qml/MainWindow.qml" line="1858"/>
+        <location filename="../qml/MainWindow.qml" line="1130"/>
+        <location filename="../qml/MainWindow.qml" line="1155"/>
+        <location filename="../qml/MainWindow.qml" line="1189"/>
+        <location filename="../qml/MainWindow.qml" line="1873"/>
         <source>Device name</source>
         <translation>Название</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1122"/>
+        <location filename="../qml/MainWindow.qml" line="1134"/>
         <source>Creating…</source>
         <translation>Создание…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1122"/>
+        <location filename="../qml/MainWindow.qml" line="1134"/>
         <source>Create vault</source>
         <translation>Создать хранилище</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1123"/>
-        <location filename="../qml/MainWindow.qml" line="1146"/>
-        <location filename="../qml/MainWindow.qml" line="1178"/>
+        <location filename="../qml/MainWindow.qml" line="1135"/>
+        <location filename="../qml/MainWindow.qml" line="1160"/>
+        <location filename="../qml/MainWindow.qml" line="1194"/>
         <source>Back</source>
         <translation>Назад</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1137"/>
+        <location filename="../qml/MainWindow.qml" line="1151"/>
         <source>On your phone open Settings → Devices → Add device. On another computer open Devices → Add device. Copy the pairing link and paste it here.</source>
         <translation>На телефоне откройте «Настройки» → «Устройства» → «Добавить устройство». На другом компьютере откройте «Устройства» → «Добавить устройство». Скопируйте ссылку на сопряжение и вставьте ее сюда.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1139"/>
+        <location filename="../qml/MainWindow.qml" line="1153"/>
         <source>Pairing link</source>
         <translation>Ссылка для подключения</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1140"/>
-        <location filename="../qml/MainWindow.qml" line="1189"/>
+        <location filename="../qml/MainWindow.qml" line="1154"/>
+        <location filename="../qml/MainWindow.qml" line="1207"/>
         <source>Master password</source>
         <translation>Мастер-пароль</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1145"/>
+        <location filename="../qml/MainWindow.qml" line="1159"/>
         <source>Joining…</source>
         <translation>Присоединяюсь…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1145"/>
+        <location filename="../qml/MainWindow.qml" line="1159"/>
         <source>Join the vault</source>
         <translation>Присоединиться к хранилищу</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1157"/>
+        <location filename="../qml/MainWindow.qml" line="1173"/>
         <source>No file chosen</source>
         <translation>Без файла ключа</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1160"/>
+        <location filename="../qml/MainWindow.qml" line="1176"/>
         <source>Choose file…</source>
         <translation>Выбрать файл…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1166"/>
+        <location filename="../qml/MainWindow.qml" line="1182"/>
         <source>Choose a Tessera backup</source>
         <translation>Выберите файл резервной копии Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1171"/>
+        <location filename="../qml/MainWindow.qml" line="1187"/>
         <source>Backup password</source>
         <translation>Мастер-пароль резервной копии</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1177"/>
+        <location filename="../qml/MainWindow.qml" line="1193"/>
         <source>Restoring…</source>
         <translation>Восстановление…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1177"/>
+        <location filename="../qml/MainWindow.qml" line="1193"/>
         <source>Restore the vault</source>
         <translation>Восстановить хранилище</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1188"/>
+        <location filename="../qml/MainWindow.qml" line="1206"/>
         <source>Unlock Tessera</source>
         <translation>Разблокировать Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1195"/>
+        <location filename="../qml/MainWindow.qml" line="1213"/>
         <source>Unlock</source>
         <translation>Разблокировать</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1277"/>
+        <location filename="../qml/MainWindow.qml" line="1295"/>
         <source>Finish setting up</source>
         <translation>Завершить настройку</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1278"/>
+        <location filename="../qml/MainWindow.qml" line="1296"/>
         <source>Open Tessera with %1 from anywhere.</source>
         <translation>Открывать Tessera сочетанием %1 из любого места.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1283"/>
+        <location filename="../qml/MainWindow.qml" line="1301"/>
         <source>Use %1</source>
         <translation>Использовать %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1284"/>
-        <location filename="../qml/MainWindow.qml" line="2357"/>
+        <location filename="../qml/MainWindow.qml" line="1302"/>
+        <location filename="../qml/MainWindow.qml" line="2367"/>
         <source>Start at login</source>
         <translation>Запускать при входе</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1285"/>
+        <location filename="../qml/MainWindow.qml" line="1303"/>
         <source>Dismiss</source>
         <translation>Скрыть</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1306"/>
-        <location filename="../qml/MainWindow.qml" line="2755"/>
+        <location filename="../qml/MainWindow.qml" line="1324"/>
+        <location filename="../qml/MainWindow.qml" line="2766"/>
         <source>Recover changes</source>
         <translation>Восстановление изменений</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1310"/>
+        <location filename="../qml/MainWindow.qml" line="1328"/>
         <source>The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password.</source>
         <translation>Мастер-пароль был изменен на двух устройствах одновременно. Некоторые изменения на этом компьютере были сохранены под другим паролем.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1314"/>
+        <location filename="../qml/MainWindow.qml" line="1332"/>
         <source>Recover changes…</source>
         <translation>Восстановить…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1322"/>
-        <location filename="../qml/MainWindow.qml" line="2651"/>
+        <location filename="../qml/MainWindow.qml" line="1340"/>
+        <location filename="../qml/MainWindow.qml" line="2662"/>
         <source>Search</source>
         <translation>Поиск</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1355"/>
+        <location filename="../qml/MainWindow.qml" line="1373"/>
         <source>New entry (Ctrl+N)</source>
         <translation>Новая запись (Ctrl+N)</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1366"/>
+        <location filename="../qml/MainWindow.qml" line="1384"/>
         <source>Group menu</source>
         <translation>Групповое меню</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1373"/>
-        <location filename="../qml/MainWindow.qml" line="1573"/>
+        <location filename="../qml/MainWindow.qml" line="1391"/>
+        <location filename="../qml/MainWindow.qml" line="1591"/>
         <source>New entry here</source>
         <translation>Новая запись здесь</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1374"/>
-        <location filename="../qml/MainWindow.qml" line="1568"/>
+        <location filename="../qml/MainWindow.qml" line="1392"/>
+        <location filename="../qml/MainWindow.qml" line="1586"/>
         <source>Choose entries…</source>
         <translation>Выбрать записи…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1375"/>
-        <location filename="../qml/MainWindow.qml" line="1833"/>
+        <location filename="../qml/MainWindow.qml" line="1393"/>
+        <location filename="../qml/MainWindow.qml" line="1848"/>
         <source>Rename</source>
         <translation>Переименовать</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1376"/>
-        <location filename="../qml/MainWindow.qml" line="1537"/>
+        <location filename="../qml/MainWindow.qml" line="1394"/>
+        <location filename="../qml/MainWindow.qml" line="1555"/>
         <source>New group…</source>
         <translation>Новая группа…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1378"/>
+        <location filename="../qml/MainWindow.qml" line="1396"/>
         <source>Move up</source>
         <translation>Вверх</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1379"/>
+        <location filename="../qml/MainWindow.qml" line="1397"/>
         <source>Move down</source>
         <translation>Двигаться вниз</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1381"/>
+        <location filename="../qml/MainWindow.qml" line="1399"/>
         <source>Delete group</source>
         <translation>Удалить группу</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1530"/>
+        <location filename="../qml/MainWindow.qml" line="1548"/>
         <source>Edit</source>
         <translation>Изменить</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1531"/>
+        <location filename="../qml/MainWindow.qml" line="1549"/>
         <source>Move to group</source>
         <translation>Перейти в группу</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1538"/>
-        <location filename="../qml/MainWindow.qml" line="2291"/>
+        <location filename="../qml/MainWindow.qml" line="1556"/>
+        <location filename="../qml/MainWindow.qml" line="2301"/>
         <source>General</source>
         <translation>Общие</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1540"/>
+        <location filename="../qml/MainWindow.qml" line="1558"/>
         <source>Move to trash</source>
         <translation>Переместить в корзину</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1557"/>
+        <location filename="../qml/MainWindow.qml" line="1575"/>
         <source>No entries yet</source>
         <translation>Паролей пока нет</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1557"/>
+        <location filename="../qml/MainWindow.qml" line="1575"/>
         <source>Nothing here yet</source>
         <translation>Здесь пока пусто</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1557"/>
+        <location filename="../qml/MainWindow.qml" line="1575"/>
         <source>No matches</source>
         <translation>Ничего не найдено</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1603"/>
+        <location filename="../qml/MainWindow.qml" line="1621"/>
         <source>Details</source>
         <translation>Поля</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1604"/>
+        <location filename="../qml/MainWindow.qml" line="1622"/>
         <source>History</source>
         <translation>История</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1684"/>
-        <location filename="../qml/MainWindow.qml" line="1734"/>
+        <location filename="../qml/MainWindow.qml" line="1752"/>
         <source>Restore this version</source>
         <translation>Восстановить эту версию</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1693"/>
+        <location filename="../qml/MainWindow.qml" line="1711"/>
         <source>No older versions yet</source>
         <translation>Старых версий пока нет</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1703"/>
+        <location filename="../qml/MainWindow.qml" line="1721"/>
         <source>Select an entry to see its details</source>
         <translation>Выберите запись, чтобы просмотреть ее подробности</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1741"/>
+        <location filename="../qml/MainWindow.qml" line="1759"/>
         <source>Restore this version? The current values stay in the history.</source>
         <translation>Восстановить эту версию? Текущие значения остаются в истории.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1759"/>
+        <location filename="../qml/MainWindow.qml" line="1777"/>
         <source>Group name</source>
         <translation>Название группы</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1773"/>
-        <location filename="../qml/MainWindow.qml" line="1917"/>
+        <location filename="../qml/MainWindow.qml" line="1791"/>
+        <location filename="../qml/MainWindow.qml" line="1932"/>
         <source>Add a device</source>
         <translation>Добавить устройство</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1821"/>
+        <location filename="../qml/MainWindow.qml" line="1834"/>
         <source>This computer</source>
         <translation>Этот компьютер</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1822"/>
+        <location filename="../qml/MainWindow.qml" line="1842"/>
         <source>online now</source>
         <translation>Сейчас в сети</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1828"/>
+        <location filename="../qml/MainWindow.qml" line="1840"/>
         <source>Phone</source>
         <translation>Телефон</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1828"/>
+        <location filename="../qml/MainWindow.qml" line="1840"/>
         <source>Computer</source>
         <translation>Компьютер</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1828"/>
+        <location filename="../qml/MainWindow.qml" line="1843"/>
         <source>last seen %1</source>
         <translation>Последняя синхронизация: %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1834"/>
-        <location filename="../qml/MainWindow.qml" line="2318"/>
+        <location filename="../qml/MainWindow.qml" line="1849"/>
+        <location filename="../qml/MainWindow.qml" line="2328"/>
         <source>Remove</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1842"/>
+        <location filename="../qml/MainWindow.qml" line="1857"/>
         <source>No devices yet</source>
         <translation>Устройств пока нет</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1853"/>
+        <location filename="../qml/MainWindow.qml" line="1868"/>
         <source>Rename device</source>
         <translation>Переименовать устройство</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1867"/>
+        <location filename="../qml/MainWindow.qml" line="1882"/>
         <source>Remove this device?</source>
         <translation>Удалить это устройство?</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1877"/>
+        <location filename="../qml/MainWindow.qml" line="1892"/>
         <source>The device loses access to the vault and will not receive new changes.</source>
         <translation>Устройство потеряет доступ к хранилищу и не получит новых изменений.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1884"/>
+        <location filename="../qml/MainWindow.qml" line="1899"/>
         <source>If the device was lost or stolen, change the master password afterwards.</source>
         <translation>Если устройство было потеряно или украдено, впоследствии измените мастер-пароль.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1888"/>
-        <location filename="../qml/MainWindow.qml" line="2450"/>
-        <location filename="../qml/MainWindow.qml" line="2735"/>
+        <location filename="../qml/MainWindow.qml" line="1903"/>
+        <location filename="../qml/MainWindow.qml" line="2470"/>
+        <location filename="../qml/MainWindow.qml" line="2746"/>
         <source>Change master password</source>
         <translation>Изменить мастер-пароль</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1925"/>
+        <location filename="../qml/MainWindow.qml" line="1940"/>
         <source>Other devices can reach this computer only while it accepts connections.</source>
         <translation>Другие устройства могут подключиться к этому компьютеру только в том случае, если он принимает соединения.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1932"/>
-        <location filename="../qml/MainWindow.qml" line="1940"/>
-        <location filename="../qml/MainWindow.qml" line="2303"/>
+        <location filename="../qml/MainWindow.qml" line="1947"/>
+        <location filename="../qml/MainWindow.qml" line="1955"/>
+        <location filename="../qml/MainWindow.qml" line="2313"/>
         <source>Set by your system configuration</source>
         <translation>Устанавливается конфигурацией вашей системы</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1932"/>
+        <location filename="../qml/MainWindow.qml" line="1947"/>
         <source>Let other devices connect</source>
         <translation>Разрешить другим устройствам подключаться</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1944"/>
+        <location filename="../qml/MainWindow.qml" line="1959"/>
         <source>Device name (optional)</source>
         <translation>Название нового устройства (необязательно)</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1950"/>
+        <location filename="../qml/MainWindow.qml" line="1965"/>
         <source>Show code</source>
         <translation>Показать код</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1998"/>
+        <location filename="../qml/MainWindow.qml" line="2013"/>
         <source>Scan it in Tessera on the other phone. On a computer run this while Tessera stays open here:</source>
         <translation>Отсканируйте его в Tessera на другом телефоне. На компьютере выполните эту команду, не закрывая Tessera здесь:</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2034"/>
+        <location filename="../qml/MainWindow.qml" line="2049"/>
         <source>Works once, %1:%2 left</source>
         <translation>Одноразовый, осталось %1:%2</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2041"/>
+        <location filename="../qml/MainWindow.qml" line="2056"/>
         <source>Copy command</source>
         <translation>Копировать команду</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2044"/>
-        <location filename="../qml/MainWindow.qml" line="2049"/>
-        <location filename="../qml/MainWindow.qml" line="2683"/>
+        <location filename="../qml/MainWindow.qml" line="2059"/>
+        <location filename="../qml/MainWindow.qml" line="2064"/>
+        <location filename="../qml/MainWindow.qml" line="2694"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2064"/>
+        <location filename="../qml/MainWindow.qml" line="2079"/>
         <source>Empty trash</source>
         <translation>Очистить корзину</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2100"/>
-        <source>Deleted %1 · removed in %2 days</source>
-        <translation>Удалено %1 · будет удалено через %2 дн.</translation>
-    </message>
-    <message>
-        <location filename="../qml/MainWindow.qml" line="2102"/>
+        <location filename="../qml/MainWindow.qml" line="1702"/>
+        <location filename="../qml/MainWindow.qml" line="2113"/>
         <source>Restore</source>
         <translation>Восстановить</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2103"/>
+        <location filename="../qml/MainWindow.qml" line="2081"/>
+        <source>Items stay in the trash for 30 days</source>
+        <translation>Элементы хранятся в корзине 30 дней</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2111"/>
+        <source>Deleted %1</source>
+        <translation>Удалено %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2114"/>
         <source>Delete forever</source>
         <translation>Удалить навсегда</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2114"/>
+        <location filename="../qml/MainWindow.qml" line="2125"/>
         <source>The trash is empty</source>
         <translation>Корзина пуста</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2124"/>
+        <location filename="../qml/MainWindow.qml" line="2135"/>
         <source>Empty the trash?</source>
         <translation>Очистить корзину?</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2129"/>
+        <location filename="../qml/MainWindow.qml" line="2140"/>
         <source>Everything in the trash is deleted forever.</source>
         <translation>Все, что находится в корзине, удаляется навсегда.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2138"/>
+        <location filename="../qml/MainWindow.qml" line="2149"/>
         <source>Delete forever?</source>
         <translation>Удалить навсегда?</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2143"/>
+        <location filename="../qml/MainWindow.qml" line="2154"/>
         <source>This entry cannot be restored.</source>
         <translation>Эту запись невозможно восстановить.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2158"/>
+        <location filename="../qml/MainWindow.qml" line="2169"/>
         <source>All your passwords look good</source>
         <translation>Повторяющихся и слабых паролей нет. Всё в порядке.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2171"/>
+        <location filename="../qml/MainWindow.qml" line="2182"/>
         <source>Reused passwords</source>
         <translation>Повторяющиеся пароли</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2199"/>
+        <location filename="../qml/MainWindow.qml" line="2210"/>
         <source>Weak passwords</source>
         <translation>Слабые пароли</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2214"/>
-        <source>score %1 of 4</source>
-        <translation>оценка %1: 4</translation>
-    </message>
-    <message>
-        <location filename="../qml/MainWindow.qml" line="2236"/>
+        <location filename="../qml/MainWindow.qml" line="2246"/>
         <source>On or off</source>
         <translation>Вкл. или выкл.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2296"/>
+        <location filename="../qml/MainWindow.qml" line="2306"/>
         <source>Open Tessera with</source>
         <translation>Открывать Tessera сочетанием</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2303"/>
+        <location filename="../qml/MainWindow.qml" line="2313"/>
         <source>Press the keys, Enter to keep, Esc to cancel</source>
         <translation>Нажмите клавиши, Enter для сохранения, Esc для отмены.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2303"/>
+        <location filename="../qml/MainWindow.qml" line="2313"/>
         <source>No shortcut</source>
         <translation>Нет ярлыка</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2311"/>
+        <location filename="../qml/MainWindow.qml" line="2321"/>
         <source>Change</source>
         <translation>Изменить</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2324"/>
+        <location filename="../qml/MainWindow.qml" line="2334"/>
         <source>Desktop shortcut settings</source>
         <translation>Настройки ярлыка на рабочем столе</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2344"/>
+        <location filename="../qml/MainWindow.qml" line="2354"/>
         <source>No global shortcut service here. Bind a key to this command in your desktop settings:</source>
         <translation>Здесь нет глобальной службы ярлыков. Привяжите клавишу к этой команде в настройках рабочего стола:</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2349"/>
+        <location filename="../qml/MainWindow.qml" line="2359"/>
         <source>Copy</source>
         <translation>Копировать</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2349"/>
+        <location filename="../qml/MainWindow.qml" line="2359"/>
         <source>Command copied</source>
         <translation>Команда скопирована</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2357"/>
+        <location filename="../qml/MainWindow.qml" line="2367"/>
         <source>Start at login: set by your system configuration</source>
         <translation>Запуск при входе: задаётся системной конфигурацией</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2366"/>
+        <location filename="../qml/MainWindow.qml" line="2376"/>
         <source>Show icon in the tray</source>
         <translation>Показывать иконку в трее</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2374"/>
+        <location filename="../qml/MainWindow.qml" line="2384"/>
         <source>Language</source>
         <translation>Язык</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2395"/>
+        <location filename="../qml/MainWindow.qml" line="2415"/>
         <source>Quit Tessera</source>
         <translation>Выйти из Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2399"/>
+        <location filename="../qml/MainWindow.qml" line="2419"/>
         <source>Security</source>
         <translation>Безопасность</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2404"/>
+        <location filename="../qml/MainWindow.qml" line="2424"/>
         <source>Lock after</source>
         <translation>Блокировать через</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2425"/>
+        <location filename="../qml/MainWindow.qml" line="2445"/>
         <source>Lock when the screen locks or the computer sleeps</source>
         <translation>Блокировка, когда экран блокируется или компьютер переходит в спящий режим</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2429"/>
+        <location filename="../qml/MainWindow.qml" line="2449"/>
         <source>Clear copied passwords after</source>
         <translation>Очищать скопированные пароли через</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2451"/>
-        <source>Lock now</source>
-        <translation>Заблокировать сейчас</translation>
-    </message>
-    <message>
-        <location filename="../qml/MainWindow.qml" line="2457"/>
+        <location filename="../qml/MainWindow.qml" line="2476"/>
         <source>Sync and devices</source>
         <translation>Синхронизация и устройства</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2474"/>
-        <source>Open Devices</source>
-        <translation>Открыть устройства</translation>
-    </message>
-    <message>
-        <location filename="../qml/MainWindow.qml" line="2481"/>
+        <location filename="../qml/MainWindow.qml" line="2493"/>
         <source>Let other devices connect to this computer: set by your system configuration</source>
         <translation>Разрешить другим устройствам подключаться к этому компьютеру: устанавливается в конфигурации вашей системы.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2481"/>
+        <location filename="../qml/MainWindow.qml" line="2493"/>
         <source>Let other devices connect to this computer</source>
         <translation>Разрешить другим устройствам подключаться к этому компьютеру</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2484"/>
-        <source>Reachable at %1</source>
-        <translation>Доступен по адресу %1</translation>
-    </message>
-    <message>
-        <location filename="../qml/MainWindow.qml" line="2493"/>
+        <location filename="../qml/MainWindow.qml" line="2504"/>
         <source>Generator style</source>
         <translation>Стиль генератора</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2510"/>
+        <location filename="../qml/MainWindow.qml" line="2521"/>
         <source>Length</source>
         <translation>Длина</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2530"/>
+        <location filename="../qml/MainWindow.qml" line="2541"/>
         <source>Website icons</source>
         <translation>Значки сайтов</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2536"/>
+        <location filename="../qml/MainWindow.qml" line="2547"/>
         <source>Backup</source>
         <translation>Резервная копия</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2541"/>
+        <location filename="../qml/MainWindow.qml" line="2552"/>
         <source>Export an encrypted backup, or import a backup from Tessera or another password manager.</source>
         <translation>Экспортируйте зашифрованную резервную копию или импортируйте резервную копию из Tessera или другого менеджера паролей.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2542"/>
-        <source>Open Backup</source>
-        <translation>Открыть резервную копию</translation>
-    </message>
-    <message>
-        <location filename="../qml/MainWindow.qml" line="2586"/>
+        <location filename="../qml/MainWindow.qml" line="2597"/>
         <source>No vault on this computer</source>
         <translation>На этом устройстве ещё нет хранилища</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2589"/>
+        <location filename="../qml/MainWindow.qml" line="2600"/>
         <source>Locked</source>
         <translation>Заблокировано</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2592"/>
+        <location filename="../qml/MainWindow.qml" line="2603"/>
         <source>Sync failed - %1</source>
         <translation>Не удалось синхронизировать — %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2595"/>
+        <location filename="../qml/MainWindow.qml" line="2606"/>
         <source>Recovery needed</source>
         <translation>Требуется восстановление</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2598"/>
+        <location filename="../qml/MainWindow.qml" line="2609"/>
         <source>Unlocked · synced %1</source>
         <translation>Разблокировано · синхронизировано %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2600"/>
+        <location filename="../qml/MainWindow.qml" line="2611"/>
         <source>Unlocked · not synced yet</source>
         <translation>Разблокировано · еще не синхронизировано</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2608"/>
+        <location filename="../qml/MainWindow.qml" line="2619"/>
         <source>Last sync failed - %1</source>
         <translation>Последняя синхронизация не удалась — %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2611"/>
+        <location filename="../qml/MainWindow.qml" line="2622"/>
         <source>Last synced %1</source>
         <translation>Последняя синхронизация: %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2613"/>
+        <location filename="../qml/MainWindow.qml" line="2624"/>
         <source>Not synced yet</source>
         <translation>Ещё не синхронизировано</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2630"/>
+        <location filename="../qml/MainWindow.qml" line="2641"/>
         <source>Choose entries for %1</source>
         <translation>Выберите записи для %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2708"/>
+        <location filename="../qml/MainWindow.qml" line="2719"/>
         <source>In this group</source>
         <translation>В этой группе</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2710"/>
+        <location filename="../qml/MainWindow.qml" line="2721"/>
         <source>No entries in this group yet</source>
         <translation>Здесь пока пусто</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2715"/>
+        <location filename="../qml/MainWindow.qml" line="2726"/>
         <source>Other entries</source>
         <translation>Остальные записи</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2729"/>
+        <location filename="../qml/MainWindow.qml" line="2740"/>
         <source>Save · +%1 −%2</source>
         <translation>Сохранить · +%1 −%2</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2742"/>
+        <location filename="../qml/MainWindow.qml" line="2753"/>
         <source>Current password</source>
         <translation>Текущий пароль</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2743"/>
+        <location filename="../qml/MainWindow.qml" line="2754"/>
         <source>New password (at least 8 characters)</source>
         <translation>Новый пароль (минимум 8 символов)</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2744"/>
+        <location filename="../qml/MainWindow.qml" line="2755"/>
         <source>Repeat the new password</source>
         <translation>Повторите новый пароль</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2765"/>
+        <location filename="../qml/MainWindow.qml" line="2776"/>
         <source>The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password. Enter it once to bring them back.</source>
         <translation>Мастер-пароль был изменен на двух устройствах одновременно. Некоторые изменения на этом компьютере были сохранены под другим паролем. Введите его один раз, чтобы вернуть их.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2769"/>
+        <location filename="../qml/MainWindow.qml" line="2780"/>
         <source>The other master password</source>
         <translation>Другой мастер-пароль</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2774"/>
+        <location filename="../qml/MainWindow.qml" line="2785"/>
         <source>Later</source>
         <translation>Позже</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2775"/>
+        <location filename="../qml/MainWindow.qml" line="2786"/>
         <source>Recover</source>
         <translation>Восстановить</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2784"/>
+        <location filename="../qml/MainWindow.qml" line="2795"/>
         <source>This entry already exists</source>
         <translation>Такая запись уже есть</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2794"/>
+        <location filename="../qml/MainWindow.qml" line="2805"/>
         <source>An entry with these values already exists in the vault.</source>
         <translation>Такая запись уже есть</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2801"/>
+        <location filename="../qml/MainWindow.qml" line="2812"/>
         <source>Keep editing</source>
         <translation>Продолжить</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2802"/>
+        <location filename="../qml/MainWindow.qml" line="2813"/>
         <source>Open saved</source>
         <translation>Открыть сохранённую</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2820"/>
+        <location filename="../qml/MainWindow.qml" line="2831"/>
         <source>The file could not be read.</source>
         <translation>Не удалось прочитать файл</translation>
     </message>
@@ -2346,6 +2340,7 @@
     <message>
         <location filename="../qml/Overlay.qml" line="190"/>
         <location filename="../qml/Overlay.qml" line="212"/>
+        <location filename="../qml/Overlay.qml" line="1443"/>
         <source>Generate</source>
         <translation>Сгенерировать</translation>
     </message>
@@ -2376,13 +2371,13 @@
     </message>
     <message>
         <location filename="../qml/Overlay.qml" line="210"/>
-        <location filename="../qml/Overlay.qml" line="1697"/>
+        <location filename="../qml/Overlay.qml" line="1682"/>
         <source>Type</source>
         <translation>Тип</translation>
     </message>
     <message>
         <location filename="../qml/Overlay.qml" line="211"/>
-        <location filename="../qml/Overlay.qml" line="1706"/>
+        <location filename="../qml/Overlay.qml" line="1691"/>
         <source>Copy</source>
         <translation>Копировать</translation>
     </message>
@@ -2509,7 +2504,13 @@
         <translation>Журнал</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1517"/>
+        <location filename="../qml/Overlay.qml" line="1463"/>
+        <location filename="../qml/Overlay.qml" line="1465"/>
+        <source>More actions</source>
+        <translation>Другие действия</translation>
+    </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="1473"/>
         <source>Journal (Ctrl+Shift+A)</source>
         <translation>Журнал (Ctrl+Shift+A)</translation>
     </message>
@@ -2595,168 +2596,168 @@
         <translation>Новая запись (Ctrl+N)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1450"/>
+        <location filename="../qml/Overlay.qml" line="1449"/>
         <source>Generated passwords (Ctrl+P)</source>
         <translation>Созданные пароли (Ctrl+P)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1463"/>
+        <location filename="../qml/Overlay.qml" line="1471"/>
         <source>Groups (Ctrl+G)</source>
         <translation>Группы (Ctrl+G)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1476"/>
+        <location filename="../qml/Overlay.qml" line="1472"/>
         <source>Import and export (Ctrl+I)</source>
         <translation>Импорт и экспорт (Ctrl+I)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1488"/>
+        <location filename="../qml/Overlay.qml" line="1485"/>
         <source>Shortcuts</source>
         <translation>Ярлыки</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1490"/>
+        <location filename="../qml/Overlay.qml" line="1487"/>
         <source>Shortcuts (F1)</source>
         <translation>Ярлыки (F1)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1496"/>
-        <location filename="../qml/Overlay.qml" line="1502"/>
+        <location filename="../qml/Overlay.qml" line="1493"/>
+        <location filename="../qml/Overlay.qml" line="1499"/>
         <source>Lock</source>
         <translation>Заблокировать</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1504"/>
+        <location filename="../qml/Overlay.qml" line="1501"/>
         <source>Lock now (Ctrl+L)</source>
         <translation>Заблокировать сейчас (Ctrl+L)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1552"/>
+        <location filename="../qml/Overlay.qml" line="1537"/>
         <source>This computer has no vault yet</source>
         <translation>На этом компьютере еще нет хранилища</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1567"/>
+        <location filename="../qml/Overlay.qml" line="1552"/>
         <source>Set up Tessera</source>
         <translation>Настройка Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1597"/>
+        <location filename="../qml/Overlay.qml" line="1582"/>
         <source>Master password</source>
         <translation>Мастер-пароль</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1631"/>
+        <location filename="../qml/Overlay.qml" line="1616"/>
         <source>Hide</source>
         <translation>Скрыть</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1631"/>
+        <location filename="../qml/Overlay.qml" line="1616"/>
         <source>Show</source>
         <translation>Показать</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1673"/>
+        <location filename="../qml/Overlay.qml" line="1658"/>
         <source>SMS</source>
         <translation>СМС</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1690"/>
+        <location filename="../qml/Overlay.qml" line="1675"/>
         <source>%1  ·  %2</source>
         <translation>%1 · %2</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1690"/>
+        <location filename="../qml/Overlay.qml" line="1675"/>
         <source>just now</source>
         <translation>только что</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1690"/>
+        <location filename="../qml/Overlay.qml" line="1675"/>
         <source>%1 min ago</source>
         <translation>%1 мин назад</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1702"/>
+        <location filename="../qml/Overlay.qml" line="1687"/>
         <source>Type the code (Ctrl+0)</source>
         <translation>Введите код (Ctrl+0)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1711"/>
+        <location filename="../qml/Overlay.qml" line="1696"/>
         <source>Copy the code (Ctrl+Alt+0)</source>
         <translation>Скопируйте код (Ctrl+Alt+0)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1795"/>
+        <location filename="../qml/Overlay.qml" line="1780"/>
         <source>Untitled</source>
         <translation>Без названия</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1877"/>
+        <location filename="../qml/Overlay.qml" line="1862"/>
         <source>No entries yet</source>
         <translation>Паролей пока нет</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1878"/>
+        <location filename="../qml/Overlay.qml" line="1863"/>
         <source>No matching entries</source>
         <translation>Ничего не найдено</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1879"/>
+        <location filename="../qml/Overlay.qml" line="1864"/>
         <source>Nothing in this group yet</source>
         <translation>Здесь пока пусто</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1885"/>
+        <location filename="../qml/Overlay.qml" line="1870"/>
         <source>Ctrl+N adds the first one</source>
         <translation>Ctrl+N добавляет первый</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1887"/>
+        <location filename="../qml/Overlay.qml" line="1872"/>
         <source>Try another search</source>
         <translation>Попробуйте другой поиск</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1888"/>
+        <location filename="../qml/Overlay.qml" line="1873"/>
         <source>Ctrl+N adds one here</source>
         <translation>Ctrl+N добавляет сюда один</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1911"/>
+        <location filename="../qml/Overlay.qml" line="1896"/>
         <source>Loading…</source>
         <translation>Загрузка…</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1947"/>
+        <location filename="../qml/Overlay.qml" line="1932"/>
         <source>Undo</source>
         <translation>Отменить</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2045"/>
+        <location filename="../qml/Overlay.qml" line="2030"/>
         <source>Unlocking…</source>
         <translation>Разблокировка…</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2045"/>
+        <location filename="../qml/Overlay.qml" line="2030"/>
         <source>Unlock Tessera</source>
         <translation>Разблокировать Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2140"/>
+        <location filename="../qml/Overlay.qml" line="2125"/>
         <source>This entry already exists</source>
         <translation>Такая запись уже есть</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2150"/>
+        <location filename="../qml/Overlay.qml" line="2135"/>
         <source>An entry with these values already exists in the vault.</source>
         <translation>Такая запись уже есть</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2157"/>
+        <location filename="../qml/Overlay.qml" line="2142"/>
         <source>Keep editing</source>
         <translation>Продолжить</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2158"/>
+        <location filename="../qml/Overlay.qml" line="2143"/>
         <source>Open saved</source>
         <translation>Открыть сохранённую</translation>
     </message>

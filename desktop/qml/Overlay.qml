@@ -7,7 +7,7 @@ import "Groups.js" as Groups
 
 ApplicationWindow {
     id: window
-    width: 500
+    width: 580
     height: fixedHeight
     visible: false
     title: qsTr("Tessera")
@@ -1440,9 +1440,8 @@ ApplicationWindow {
                     OverlayButton {
                         objectName: "generatedButton"
                         variant: "quiet"
-                        text: "•••"
-                        fontSize: 13
-                        Layout.preferredWidth: 36
+                        text: qsTr("Generate")
+                        fontSize: 11
                         Layout.preferredHeight: 28
                         enabled: !window.loading
                         onClicked: window.showGenerated()
@@ -1451,29 +1450,27 @@ ApplicationWindow {
                     }
 
                     OverlayButton {
-                        objectName: "manageGroupsButton"
+                        id: moreButton
+                        objectName: "moreButton"
                         variant: "quiet"
-                        text: "☰"
-                        fontSize: 14
+                        text: "⋯"
+                        fontSize: 13
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 28
                         enabled: !window.loading
-                        onClicked: window.showGroupManager()
+                        onClicked: moreMenu.popup(moreButton)
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("More actions")
                         ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Groups (Ctrl+G)")
+                        ToolTip.text: qsTr("More actions")
                     }
 
-                    OverlayButton {
-                        objectName: "importExportButton"
-                        variant: "quiet"
-                        text: "⇅"
-                        fontSize: 14
-                        Layout.preferredWidth: 32
-                        Layout.preferredHeight: 28
-                        enabled: !window.loading
-                        onClicked: window.showImportExport()
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Import and export (Ctrl+I)")
+                    Menu {
+                        id: moreMenu
+                        objectName: "quickMoreMenu"
+                        MenuItem { objectName: "manageGroupsButton"; text: qsTr("Groups (Ctrl+G)"); onTriggered: window.showGroupManager() }
+                        MenuItem { objectName: "importExportButton"; text: qsTr("Import and export (Ctrl+I)"); onTriggered: window.showImportExport() }
+                        MenuItem { objectName: "activityButton"; text: qsTr("Journal (Ctrl+Shift+A)"); onTriggered: window.showActivity() }
                     }
 
                     OverlayButton {
@@ -1504,18 +1501,6 @@ ApplicationWindow {
                         ToolTip.text: qsTr("Lock now (Ctrl+L)")
                     }
 
-                    OverlayButton {
-                        objectName: "activityButton"
-                        variant: "quiet"
-                        text: "↺"
-                        fontSize: 14
-                        Layout.preferredWidth: 32
-                        Layout.preferredHeight: 28
-                        enabled: !window.loading
-                        onClicked: window.showActivity()
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Journal (Ctrl+Shift+A)")
-                    }
                 }
 
                 ChipStrip {

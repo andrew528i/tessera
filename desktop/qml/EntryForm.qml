@@ -36,6 +36,7 @@ ColumnLayout {
     readonly property string rootGroupLabel: "General"
     readonly property var kinds: ["login", "note", "card"].concat(sshKeys ? ["ssh"] : [])
     readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "ssh": qsTr("SSH key") })
+    readonly property var editLabels: ({ "login": qsTr("Edit login"), "note": qsTr("Edit note"), "card": qsTr("Edit card"), "ssh": qsTr("Edit SSH key") })
     readonly property bool totpVisible: kind === "login" || totpExpanded || totpField.text.length > 0
     property alias group: groupField.editText
     property alias title: titleField.text
@@ -152,7 +153,7 @@ ColumnLayout {
         PlainField {
             id: input
             objectName: secret.name
-            font.family: secret.shown ? "monospace" : Qt.application.font.family
+            font.family: "monospace"
             echoMode: secret.shown ? TextInput.Normal : TextInput.Password
         }
         OverlayButton {
@@ -556,7 +557,7 @@ ColumnLayout {
 
         Label {
             Layout.fillWidth: true
-            text: form.creating ? qsTr("New entry") : qsTr("Edit ") + form.kindLabels[form.kind].toLowerCase()
+            text: form.creating ? qsTr("New entry") : (form.editLabels[form.kind] || qsTr("Edit"))
             color: theme.windowText
             font.pixelSize: 15
             font.weight: Font.DemiBold
@@ -837,7 +838,7 @@ ColumnLayout {
                         id: passwordField
                         objectName: "entryPasswordField"
                         placeholderText: qsTr("optional")
-                        font.family: form.showPassword ? "monospace" : Qt.application.font.family
+                        font.family: "monospace"
                         echoMode: form.showPassword ? TextInput.Normal : TextInput.Password
                     }
                     OverlayButton {
@@ -1071,6 +1072,7 @@ ColumnLayout {
             }
 
             Card {
+                objectName: "totpCard"
                 visible: form.totpVisible
 
                 FieldRow {
@@ -1080,11 +1082,15 @@ ColumnLayout {
                     PlainField {
                         id: totpField
                         objectName: "entryTotpField"
-                        placeholderText: qsTr("secret or otpauth:// link")
+                        placeholderText: qsTr("Secret")
+                        font.family: "monospace"
                         echoMode: form.showTotp ? TextInput.Normal : TextInput.Password
                         onTextChanged: {
                             if (activeFocus) {
                                 form.syncTotpOptions()
+                            }
+                            if (text.trim().length === 0) {
+                                form.totpOptions = false
                             }
                             form.edited()
                         }
@@ -1110,20 +1116,27 @@ ColumnLayout {
                         onClicked: form.totpCaptureRequested()
                     }
                 }
-                FieldRow {
-                    label: qsTr("Settings")
+            }
+            OverlayButton {
+                objectName: "totpOptionsButton"
+                visible: form.totpVisible && totpField.text.trim().length > 0
+                variant: "quiet"
+                Layout.alignment: Qt.AlignLeft
+                implicitHeight: 28
+                fontSize: 11
+                text: form.totpOptions ? qsTr("Done") : qsTr("Advanced")
+                onClicked: form.totpOptions = !form.totpOptions
+            }
+            Card {
+                objectName: "totpAdvancedPanel"
+                visible: form.totpVisible && form.totpOptions && totpField.text.trim().length > 0
 
-                    Label {
-                        Layout.fillWidth: true
-                        visible: !form.totpOptions
-                        text: periodField.value + " s · " + digitsField.value + qsTr(" digits · ") + algorithmField.currentText
-                        color: theme.windowText
-                        font.pixelSize: 12
-                    }
+                FieldRow {
+                    label: qsTr("Seconds")
+                    first: true
                     SpinBox {
                         id: periodField
                         objectName: "entryTotpPeriod"
-                        visible: form.totpOptions
                         from: 1
                         to: 300
                         value: 30
@@ -1134,10 +1147,12 @@ ColumnLayout {
                         font.pixelSize: 11
                         Keys.onEscapePressed: form.closeRequested()
                     }
+                }
+                FieldRow {
+                    label: qsTr("Digits")
                     SpinBox {
                         id: digitsField
                         objectName: "entryTotpDigits"
-                        visible: form.totpOptions
                         from: 6
                         to: 8
                         value: 6
@@ -1148,24 +1163,18 @@ ColumnLayout {
                         font.pixelSize: 11
                         Keys.onEscapePressed: form.closeRequested()
                     }
+                }
+                FieldRow {
+                    label: qsTr("Algorithm")
                     ComboBox {
                         id: algorithmField
                         objectName: "entryTotpAlgorithm"
-                        visible: form.totpOptions
                         model: ["SHA1", "SHA256", "SHA512"]
                         enabled: !form.busy
-                        Layout.preferredWidth: 96
+                        Layout.preferredWidth: 120
                         Layout.preferredHeight: 30
                         font.pixelSize: 11
                         Keys.onEscapePressed: form.closeRequested()
-                    }
-                    OverlayButton {
-                        objectName: "totpOptionsButton"
-                        variant: "quiet"
-                        implicitHeight: 28
-                        fontSize: 11
-                        text: form.totpOptions ? qsTr("Done") : qsTr("Change")
-                        onClicked: form.totpOptions = !form.totpOptions
                     }
                 }
             }
@@ -1207,6 +1216,7 @@ ColumnLayout {
                                 text: modelData.value
                                 onTextChanged: if (text !== modelData.value) form.setCustomText(index, "value", text)
                                 echoMode: modelData.hidden ? TextInput.Password : TextInput.Normal
+                                font.family: modelData.hidden ? "monospace" : Qt.application.font.family
                                 placeholderText: qsTr("Value")
                                 background: Item {}
                                 color: theme.windowText
@@ -1263,6 +1273,7 @@ ColumnLayout {
                             objectName: "entryCustomNewValue"
                             Layout.fillWidth: true
                             echoMode: form.newCustomHidden ? TextInput.Password : TextInput.Normal
+                            font.family: form.newCustomHidden ? "monospace" : Qt.application.font.family
                             placeholderText: qsTr("Value")
                             background: Item {}
                             color: theme.windowText

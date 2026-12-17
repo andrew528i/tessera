@@ -154,6 +154,30 @@ OverlayTestCase {
         compare(savedEntries[1]["values"]["urls"], "shop.example.com")
     }
 
+    function test_totp_details_stay_behind_advanced_only_when_a_code_is_set() {
+        click(child("addEntryButton"))
+        settle()
+        verify(child("totpCard").visible)
+        verify(!child("totpOptionsButton").visible, "nothing technical is shown before a code is set")
+        const totp = child("entryTotpField")
+        compare(totp.placeholderText, "Secret")
+        totp.text = "JBSWY3DPEHPK3PXP"
+        settle()
+        const options = child("totpOptionsButton")
+        verify(options.visible)
+        verify(!child("totpAdvancedPanel").visible, "period, digits and algorithm stay hidden by default")
+        click(options)
+        settle()
+        verify(child("totpAdvancedPanel").visible, "one tap reveals the technical options")
+        compare(options.text, "Done")
+        click(options)
+        settle()
+        verify(!child("totpAdvancedPanel").visible)
+        totp.text = ""
+        settle()
+        verify(!options.visible, "the disclosure disappears when there is no code")
+    }
+
     function test_totp_editor_accepts_uri_options_and_deletes_existing_totp() {
         click(child("addEntryButton"))
         child("entryTitleField").text = "TOTP login"

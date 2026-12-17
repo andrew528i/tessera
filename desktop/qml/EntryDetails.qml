@@ -156,19 +156,6 @@ ColumnLayout {
                 font.pixelSize: 11
             }
         }
-        OverlayButton {
-            objectName: "detailsTitleCopyButton"
-            variant: "quiet"
-            Layout.rightMargin: 6
-            Layout.preferredWidth: 32
-            Layout.preferredHeight: 28
-            fontSize: 13
-            text: "⧉"
-            enabled: !!details.entry.title
-            onClicked: details.copyValue(details.entry.title, qsTr("Title copied for 15 seconds."))
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Copy title")
-        }
     }
 
     RowLayout {
@@ -471,7 +458,7 @@ ColumnLayout {
                 }
                 Item { Layout.fillWidth: true }
                 Label {
-                    text: details.remaining + "s"
+                    text: qsTr("%1 s").arg(details.remaining)
                     color: palette.placeholderText
                     font.pixelSize: 10
                 }
@@ -489,20 +476,6 @@ ColumnLayout {
                 }
             }
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.rightMargin: 6
-                Layout.preferredHeight: 3
-                radius: 2
-                color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.16)
-
-                Rectangle {
-                    width: parent.width * details.remaining / details.totpPeriod
-                    height: parent.height
-                    radius: 2
-                    color: palette.highlight
-                }
-            }
         }
     }
 
@@ -582,7 +555,6 @@ ColumnLayout {
             ToolTip.visible: hovered
             ToolTip.text: qsTr("Back")
         }
-        OverlayButton { objectName: "detailsOpenButton"; text: qsTr("Open URL"); visible: !!details.entry.url; onClicked: details.openRequested() }
         OverlayButton { objectName: "detailsEditButton"; text: qsTr("Edit"); enabled: details.fieldsLoaded; onClicked: details.editRequested() }
         Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
         Rectangle {

@@ -36,19 +36,18 @@ OverlayTestCase {
         root.showDetails()
         root.setDetails("/Work/GitHub", githubFields(), [], "123456", now() + 30)
         settle()
-        click(child("detailsTitleCopyButton"))
+        verify(child("detailsTitleCopyButton") === null, "the title has no separate copy button")
         click(item("detailsCopyButton:username"))
         click(item("detailsCopyButton:website:1"))
         click(item("detailsCopyButton:password"))
         click(child("detailsTotpCopyButton"))
         compare(copiedValues, [
-            ["GitHub", "Title copied for 15 seconds."],
             ["octocat", "Username copied for 15 seconds."],
             ["https://github.com", "Website copied for 15 seconds."],
             ["secret", "Password copied for 15 seconds."],
             ["123456", "Code copied for 15 seconds."]
         ])
-        compare(copyMetadata.map(([, sensitive]) => sensitive), [false, false, false, true, true])
+        compare(copyMetadata.map(([, sensitive]) => sensitive), [false, false, true, true])
         verify(copyMetadata[copyMetadata.length - 1][0] > now())
     }
 
@@ -212,8 +211,7 @@ OverlayTestCase {
 
     function test_details_buttons() {
         root.showDetails()
-        click(child("detailsOpenButton"))
-        compare(openedUrls, ["https://github.com"])
+        verify(child("detailsOpenButton") === null, "websites open from their own link, not a second button")
         click(child("detailsBackButton"))
         compare(root.view, "list")
         root.showDetails()

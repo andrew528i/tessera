@@ -580,10 +580,10 @@ fun ImportFlowScreen(
                                 }
                             }
                             if ((report.added > 0u || report.copied > 0u) && openGroupId != null) {
-                                PrimaryButton(stringResource(R.string.import_open_group), onClick = { onDone(openGroupId) }, tag = "openGroup")
+                                OutlinedButton(stringResource(R.string.import_open_group), onClick = { onDone(openGroupId) }, tag = "openGroup")
                             }
                             if (offerHealth) {
-                                QuietButton(stringResource(R.string.import_open_health), onClick = onHealth, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "openHealth")
+                                QuietButton(stringResource(R.string.import_open_health), onClick = onHealth, tag = "openHealth")
                             }
                             PrimaryButton(stringResource(R.string.import_done), onClick = { onDone(null) }, tag = "importDone")
                         }

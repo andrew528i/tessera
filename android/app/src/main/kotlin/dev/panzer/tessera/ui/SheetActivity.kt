@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -247,12 +248,13 @@ abstract class SheetActivity : FragmentActivity() {
                 focusRequester = focus,
             )
             error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
-            PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { unlock() }, enabled = password.isNotEmpty(), busy = busy, tag = "sheetUnlock")
-            if (canUseFingerprint) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (canUseFingerprint) {
                     Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Palette.accent)
                     QuietButton(stringResource(R.string.unlock_use_biometric), onClick = { lifecycleScope.launch(Dispatchers.Main.immediate) { fingerprint() } })
+                    Spacer(Modifier.width(12.dp))
                 }
+                PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { unlock() }, enabled = password.isNotEmpty(), busy = busy, tag = "sheetUnlock")
             }
         }
     }

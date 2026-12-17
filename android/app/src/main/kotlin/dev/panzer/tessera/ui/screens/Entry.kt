@@ -109,7 +109,7 @@ private fun Welcome(onCreate: () -> Unit, onJoin: () -> Unit) {
     ) {
         Brand(stringResource(R.string.start_subtitle))
         Spacer(Modifier.height(8.dp))
-        PrimaryButton(text = stringResource(R.string.start_create), onClick = onCreate, tag = "createVault")
+        PrimaryButton(text = stringResource(R.string.start_create), onClick = onCreate, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "createVault")
         QuietButton(stringResource(R.string.start_join), onClick = onJoin, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "joinVault")
     }
 }

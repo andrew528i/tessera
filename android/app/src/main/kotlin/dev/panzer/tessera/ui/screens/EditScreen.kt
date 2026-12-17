@@ -701,7 +701,9 @@ fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
                     }, tag = "copyGenerated")
                 }
                 Spacer(Modifier.height(4.dp))
-                PrimaryButton(text = stringResource(R.string.generator_use), onClick = { onUse(password) }, enabled = password.isNotEmpty(), tag = "usePassword")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    PrimaryButton(text = stringResource(R.string.generator_use), onClick = { onUse(password) }, enabled = password.isNotEmpty(), tag = "usePassword")
+                }
             }
         }
     }

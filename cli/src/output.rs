@@ -38,6 +38,8 @@ pub fn kind(kind: Kind) -> &'static str {
         Kind::Usage => "usage",
         Kind::Generated => "generated password",
         Kind::Activity => "activity",
+        Kind::Inbox => "inbox",
+        Kind::InboxKey => "inbox key",
     }
 }
 

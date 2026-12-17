@@ -19,7 +19,7 @@ struct Sealed {
     place: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Origin {
     pub place: Option<String>,
     pub domain: Option<String>,

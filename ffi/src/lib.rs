@@ -11,6 +11,7 @@ use tessera_core::format::{self, CardNetwork as CoreCardNetwork, Expiry, ExpiryL
 use tessera_core::generated::Origin;
 use tessera_core::generator::{self, Kind as GeneratorKind};
 use tessera_core::item::{Value, field};
+use tessera_core::inbox::{self, LockedLogin};
 use tessera_core::journal;
 use tessera_core::totp::Totp;
 use tessera_core::import::{self as core_import, Unlock};
@@ -89,7 +90,7 @@ impl Kind {
             CoreKind::Note => Some(Self::Note),
             CoreKind::Card => Some(Self::Card),
             CoreKind::Ssh => Some(Self::Ssh),
-            CoreKind::Group | CoreKind::Usage | CoreKind::Generated | CoreKind::Activity => None,
+            CoreKind::Group | CoreKind::Usage | CoreKind::Generated | CoreKind::Activity | CoreKind::Inbox | CoreKind::InboxKey => None,
         }
     }
 }
@@ -630,6 +631,46 @@ fn read_import(format: ImportFormat, data: &[u8], password: Option<&Zeroizing<St
     Ok(core_import::read(format.core(), data, Some(&unlock))?)
 }
 
+fn inbox_results(results: Vec<inbox::AppliedRecord>) -> Vec<InboxResult> {
+    results
+        .into_iter()
+        .map(|result| InboxResult {
+            record: result.record.to_string(),
+            item: result.item.map(|item| item.to_string()),
+            applied: result.applied,
+            reason: result.reason,
+        })
+        .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn save_request(
+    domain: Option<String>,
+    package_name: Option<String>,
+    via_app: bool,
+    title: String,
+    username: Option<String>,
+    password: String,
+    current: Option<String>,
+    signup: bool,
+    changing: bool,
+    picked: Option<String>,
+    as_new: bool,
+) -> Outcome<tessera_core::save::SaveRequest> {
+    Ok(tessera_core::save::SaveRequest {
+        target: tessera_core::save::Target { domain, package: package_name, via_app },
+        title,
+        username,
+        password: Zeroizing::new(password),
+        current: current.map(Zeroizing::new),
+        signup,
+        changing,
+        picked: picked.as_deref().map(id).transpose()?,
+        as_new,
+        id: None,
+    })
+}
+
 fn device_label(identity: &Identity, vault: &mut Vault) -> String {
     let me = identity.fingerprint();
     vault
@@ -647,6 +688,7 @@ pub struct SyncResult {
     pub peers: u32,
     pub reached: Vec<String>,
     pub failures: Vec<String>,
+    pub inbox: Vec<InboxResult>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -658,6 +700,37 @@ pub struct GeneratedInfo {
     pub package_name: Option<String>,
     pub username: Option<String>,
     pub created: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum SaveResult {
+    Created,
+    UpdatedPassword,
+    AddedLogin,
+    AlreadyHasPassword,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct SavedLogin {
+    pub id: String,
+    pub title: String,
+    pub result: SaveResult,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct SaveMatch {
+    pub existing_id: Option<String>,
+    pub existing_title: Option<String>,
+    pub reason: String,
+    pub related: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct InboxResult {
+    pub record: String,
+    pub item: Option<String>,
+    pub applied: bool,
+    pub reason: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -876,6 +949,7 @@ impl Tessera {
                     action: match activity.action {
                         tessera_core::Action::Import => "import".to_owned(),
                         tessera_core::Action::Export => "export".to_owned(),
+                        tessera_core::Action::Inbox => "inbox".to_owned(),
                     },
                     time: activity.time,
                     device: activity.device.clone(),
@@ -946,7 +1020,7 @@ impl Tessera {
             let mut replica = Replica::open(&self.replica)?;
             sync::sync(&mut replica, &invite.peer, &mut client).await
         })?;
-        Ok(SyncResult { received: report.received as u32, sent: report.sent as u32, files: report.files as u32, peers: 1, reached: vec![invite.peer], failures: Vec::new() })
+        Ok(SyncResult { received: report.received as u32, sent: report.sent as u32, files: report.files as u32, peers: 1, reached: vec![invite.peer], failures: Vec::new(), inbox: Vec::new() })
     }
 
     pub fn peers(&self) -> Outcome<Vec<PeerInfo>> {
@@ -995,7 +1069,14 @@ impl Tessera {
         result.reached = reached.into_iter().collect();
         let unlocked = lock(&self.vault).is_some();
         if unlocked {
-            self.with(|vault| Ok(vault.tidy()?))?;
+            let mut applied = Vec::new();
+            self.with(|vault| {
+                let device = device_label(&self.identity, vault);
+                applied = inbox_results(vault.apply_inbox(now_millis(), &device)?);
+                vault.tidy()?;
+                Ok(())
+            })?;
+            result.inbox = applied;
         }
         Ok(result)
     }
@@ -1380,6 +1461,105 @@ impl Tessera {
             }
         }
         Ok(delivered)
+    }
+
+    pub fn can_save_locked(&self) -> Outcome<bool> {
+        Ok(Replica::open(&self.replica)?.members()?.inbox.is_some())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn save_locked(
+        &self,
+        domain: Option<String>,
+        package_name: Option<String>,
+        title: String,
+        username: Option<String>,
+        password: String,
+        origin_place: Option<String>,
+        origin_domain: Option<String>,
+        origin_package: Option<String>,
+        origin_username: Option<String>,
+        created: u64,
+    ) -> Outcome<String> {
+        let origin = if origin_place.is_some() || origin_domain.is_some() || origin_package.is_some() || origin_username.is_some() {
+            Some(Origin { place: origin_place, domain: origin_domain, package: origin_package, username: origin_username })
+        } else {
+            None
+        };
+        let payload = LockedLogin {
+            title,
+            username,
+            password,
+            domain,
+            package: package_name,
+            origin,
+            created,
+            device: Id::default(),
+        };
+        let record = inbox::save_locked(&self.replica, &payload, self.identity.spki().to_vec(), |message| self.identity.sign(message))?;
+        Ok(record.to_string())
+    }
+
+    pub fn apply_inbox(&self) -> Outcome<Vec<InboxResult>> {
+        self.with(|vault| {
+            let device = device_label(&self.identity, vault);
+            Ok(inbox_results(vault.apply_inbox(now_millis(), &device)?))
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn match_save(
+        &self,
+        domain: Option<String>,
+        package_name: Option<String>,
+        via_app: bool,
+        title: String,
+        username: Option<String>,
+        password: String,
+        current: Option<String>,
+        signup: bool,
+        changing: bool,
+        picked: Option<String>,
+        as_new: bool,
+    ) -> Outcome<SaveMatch> {
+        let request = save_request(domain, package_name, via_app, title, username, password, current, signup, changing, picked, as_new)?;
+        self.with(|vault| {
+            let found = vault.match_save(&request)?;
+            Ok(SaveMatch {
+                existing_id: found.entry.map(|id| id.to_string()),
+                existing_title: found.title,
+                reason: found.reason.to_owned(),
+                related: found.related as u32,
+            })
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn save_login(
+        &self,
+        domain: Option<String>,
+        package_name: Option<String>,
+        via_app: bool,
+        title: String,
+        username: Option<String>,
+        password: String,
+        current: Option<String>,
+        signup: bool,
+        changing: bool,
+        picked: Option<String>,
+        as_new: bool,
+    ) -> Outcome<SavedLogin> {
+        let request = save_request(domain, package_name, via_app, title, username, password, current, signup, changing, picked, as_new)?;
+        self.with(|vault| {
+            let outcome = vault.save_login(&request)?;
+            let result = match outcome {
+                tessera_core::save::SaveOutcome::Created { .. } => SaveResult::Created,
+                tessera_core::save::SaveOutcome::UpdatedPassword { .. } => SaveResult::UpdatedPassword,
+                tessera_core::save::SaveOutcome::AddedLogin { .. } => SaveResult::AddedLogin,
+                tessera_core::save::SaveOutcome::AlreadyHasPassword { .. } => SaveResult::AlreadyHasPassword,
+            };
+            Ok(SavedLogin { id: outcome.id().to_string(), title: outcome.title().to_owned(), result })
+        })
     }
 
     pub fn change_password(&self, current: String, new: String) -> Outcome<()> {
@@ -1920,5 +2100,98 @@ mod tests {
         assert!(tessera.entries().unwrap().is_empty());
         assert_eq!(tessera.undo_import(imported.activity).unwrap(), 0);
         assert!(tessera.groups().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_locked_save_goes_through_the_ffi_and_is_applied_on_unlock() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let mut vault = Vault::create(&tessera.replica, b"correct horse battery", kdf).unwrap();
+        let add = Claim::Add { fingerprint: tessera.fingerprint(), name: "Pixel".into(), kind: DeviceKind::Mobile };
+        let statement = vault.sign_claim(add).unwrap();
+        vault.add_statements(&[statement]).unwrap();
+        drop(vault);
+        assert!(tessera.can_save_locked().unwrap());
+        assert!(matches!(tessera.apply_inbox(), Err(TesseraError::Locked)));
+        assert_eq!(
+            tessera
+                .match_save(
+                    Some("shop.example".into()),
+                    None,
+                    false,
+                    "Shop".into(),
+                    Some("me@example.com".into()),
+                    "old".into(),
+                    None,
+                    false,
+                    false,
+                    None,
+                    false,
+                )
+                .unwrap_err()
+                .to_string(),
+            "The vault is locked"
+        );
+        let record = tessera
+            .save_locked(
+                Some("shop.example".into()),
+                None,
+                "Shop".into(),
+                Some("me@example.com".into()),
+                "secret-1".into(),
+                Some("Firefox".into()),
+                Some("shop.example".into()),
+                None,
+                None,
+                1_000,
+            )
+            .unwrap();
+        assert_eq!(record.len(), 32);
+        tessera.unlock("correct horse battery".into()).unwrap();
+        let results = tessera.apply_inbox().unwrap();
+        assert_eq!(results.len(), 1);
+        assert!(results[0].applied, "{:?}", results);
+        assert_eq!(results[0].record, record);
+        assert_eq!(tessera.entries().unwrap().len(), 1);
+        let activity = tessera.activity().unwrap();
+        assert_eq!(activity[0].action, "inbox");
+        assert_eq!(activity[0].device, "Pixel");
+
+        let found = tessera
+            .match_save(
+                Some("shop.example".into()),
+                None,
+                false,
+                "Shop".into(),
+                Some("ME@example.com".into()),
+                "secret-2".into(),
+                None,
+                false,
+                false,
+                None,
+                false,
+            )
+            .unwrap();
+        assert_eq!(found.existing_title.as_deref(), Some("Shop"));
+        let saved = tessera
+            .save_login(
+                Some("shop.example".into()),
+                None,
+                false,
+                "Shop".into(),
+                Some("ME@example.com".into()),
+                "secret-2".into(),
+                None,
+                false,
+                false,
+                None,
+                false,
+            )
+            .unwrap();
+        assert_eq!(saved.result, SaveResult::UpdatedPassword);
+        assert_eq!(tessera.entries().unwrap()[0].has_password, true);
+        let item = tessera.item(saved.id.clone()).unwrap();
+        assert_eq!(item.fields.iter().find(|field| field.name == "password").unwrap().value, "secret-2");
     }
 }

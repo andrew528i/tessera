@@ -2,6 +2,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use aws_lc_rs::digest;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
@@ -12,12 +14,14 @@ use crate::crypto::KdfParams;
 use crate::error::{Error, Result, invalid};
 use crate::id::{ID_LEN, Id};
 use crate::import::{self, Format, Parsed};
+use crate::inbox;
 use crate::item::{Attachment, Field, Item, Kind, field, is_known_field, is_secret_field};
 use crate::keys::{Header, Keys};
 use crate::members::{Claim, Members, resign, sign_vault};
 use crate::order;
 use crate::protocol::{MAX_ATTACHMENT, Version};
 use crate::replica::{self, BlobRow, LIVE_BLOBS, Row};
+use crate::save::{Candidate, SaveOutcome, SaveRequest};
 use crate::vector::Vector;
 
 pub const TRASH_MILLIS: u64 = 30 * 24 * 60 * 60 * 1000;
@@ -202,19 +206,43 @@ impl Vault {
         }
         let (header, keys) = Header::create(password, kdf)?;
         replica::set_header(&db, &header)?;
-        Self::with(db, path, keys)
+        let mut vault = Self::with(db, path, keys)?;
+        vault.ensure_inbox()?;
+        Ok(vault)
     }
 
     pub fn unlock(path: &Path, password: &[u8]) -> Result<Self> {
         let db = replica::open(path)?;
         let header = replica::header(&db)?.ok_or_else(|| invalid("this device holds no vault yet"))?;
         let keys = header.unlock(password)?;
-        Self::with(db, path, keys)
+        let mut vault = Self::with(db, path, keys)?;
+        vault.ensure_inbox()?;
+        Ok(vault)
     }
 
     pub fn with_keys(path: &Path, keys: Keys) -> Result<Self> {
         let db = replica::open(path)?;
-        Self::with(db, path, keys)
+        let mut vault = Self::with(db, path, keys)?;
+        vault.ensure_inbox()?;
+        Ok(vault)
+    }
+
+    pub fn ensure_inbox(&mut self) -> Result<bool> {
+        let header = self.header()?;
+        if header.is_legacy() || !self.keys.can_sign() || self.members()?.inbox.is_some() {
+            return Ok(false);
+        }
+        let pair = inbox::generate()?;
+        let id = inbox::key_id(&pair.public)?;
+        let statement = sign_vault(Claim::Inbox { key: pair.public.clone() }, now_millis(), &header, &self.keys)?;
+        self.write(|batch| {
+            let mut item = Item::new(id, Kind::InboxKey, batch.stamp);
+            item.set(field::INBOX_KEY, Some(STANDARD.encode(pair.secret.as_slice())), true, batch.stamp);
+            item.set(field::INBOX_PUBLIC, Some(STANDARD.encode(&pair.public)), false, batch.stamp);
+            batch.save(item)
+        })?;
+        self.add_statements(&[statement])?;
+        Ok(true)
     }
 
     pub fn fork(&self) -> Result<Self> {
@@ -266,6 +294,10 @@ impl Vault {
         let mut split = BTreeSet::new();
         let mut foreign = BTreeSet::new();
         for (id, rows) in groups {
+            let rows: Vec<Row> = rows.into_iter().filter(|row| !inbox::looks_like(&row.blob)).collect();
+            if rows.is_empty() {
+                continue;
+            }
             let merged = merge_rows(&self.keys, rows);
             if merged.readable.len() > 1 {
                 split.insert(id);
@@ -644,7 +676,7 @@ impl Vault {
     pub fn backup(&mut self, password: &[u8], kdf: KdfParams, now: u64) -> Result<Vec<u8>> {
         self.header()?.unlock(password)?;
         self.refresh()?;
-        let items: Vec<Item> = self.cache.values().filter(|item| !item.is_purged() && !matches!(item.kind, Kind::Usage | Kind::Activity)).cloned().collect();
+        let items: Vec<Item> = self.cache.values().filter(|item| !item.is_purged() && !matches!(item.kind, Kind::Usage | Kind::Activity | Kind::Inbox | Kind::InboxKey)).cloned().collect();
         let mut files = Vec::new();
         for item in &items {
             for (id, _) in item.live_attachments() {
@@ -962,7 +994,7 @@ impl Vault {
     pub fn undo_preview(&mut self, activity_id: Id) -> Result<UndoPreview> {
         self.refresh()?;
         let action = self.action(activity_id)?;
-        if action.action != Action::Import {
+        if !matches!(action.action, Action::Import | Action::Inbox) {
             return Err(invalid("only an import can be undone"));
         }
         if action.undone.is_some() {
@@ -994,7 +1026,7 @@ impl Vault {
     pub fn undo_import(&mut self, activity_id: Id) -> Result<usize> {
         self.refresh()?;
         let action = self.action(activity_id)?;
-        if action.action != Action::Import {
+        if !matches!(action.action, Action::Import | Action::Inbox) {
             return Err(invalid("only an import can be undone"));
         }
         if action.undone.is_some() {
@@ -1097,6 +1129,7 @@ impl Vault {
 
     pub fn tidy(&mut self) -> Result<()> {
         self.settle()?;
+        self.apply_inbox(now_millis(), "")?;
         self.reclaim()?;
         self.purge_expired(now_millis())?;
         self.forget_silent_usage(now_millis())?;
@@ -1239,6 +1272,9 @@ impl Vault {
             let Some(item) = merged.item else {
                 continue;
             };
+            if item.kind == Kind::InboxKey {
+                continue;
+            }
             let vector = replica::stamp_vector(&tx, Vector::joined(merged.readable.iter().map(|row| &row.vector)), &rows)?;
             if merged.unreadable.iter().any(|row| vector.covers(&row.vector)) {
                 continue;
@@ -1314,6 +1350,209 @@ impl Vault {
         Ok(recovered)
     }
 
+    pub fn inbox_secret(&mut self, public: &[u8]) -> Result<Option<Zeroizing<Vec<u8>>>> {
+        self.refresh()?;
+        let id = inbox::key_id(public)?;
+        let Some(item) = self.cache.get(&id).filter(|item| item.kind == Kind::InboxKey && !item.is_purged()) else {
+            return Ok(None);
+        };
+        let Some(encoded) = item.value(field::INBOX_KEY) else {
+            return Ok(None);
+        };
+        let bytes = STANDARD.decode(encoded).map_err(|_| Error::Corrupt)?;
+        if bytes.len() != inbox::SECRET_KEY_LEN {
+            return Err(Error::Corrupt);
+        }
+        Ok(Some(Zeroizing::new(bytes)))
+    }
+
+    fn candidates(&mut self) -> Result<Vec<Candidate>> {
+        self.refresh()?;
+        let used = self.used()?;
+        let mut candidates: Vec<Candidate> = self
+            .cache
+            .values()
+            .filter(|item| is_entry(item) && item.kind == Kind::Login)
+            .map(|item| Candidate {
+                id: item.id,
+                title: item.value(field::TITLE).unwrap_or_default().to_owned(),
+                username: item.value(field::USERNAME).map(str::to_owned),
+                urls: item.value(field::URLS).map(|urls| urls.lines().map(str::to_owned).collect()).unwrap_or_default(),
+                used: used.get(&item.id).copied(),
+                password: item.value(field::PASSWORD).map(|password| Zeroizing::new(password.to_owned())),
+            })
+            .collect();
+        candidates.sort_by_key(|candidate| (candidate.title.to_lowercase(), candidate.id));
+        Ok(candidates)
+    }
+
+    fn generated_matching(&mut self, password: &str) -> Result<Vec<Id>> {
+        self.refresh()?;
+        Ok(self
+            .cache
+            .values()
+            .filter(|item| item.kind == Kind::Generated && !item.is_purged())
+            .filter(|item| item.value(field::PASSWORD) == Some(password))
+            .map(|item| item.id)
+            .collect())
+    }
+
+    pub fn match_save(&mut self, request: &SaveRequest) -> Result<crate::save::SaveMatch> {
+        let candidates = self.candidates()?;
+        Ok(crate::save::match_save(&candidates, request))
+    }
+
+    pub fn save_login(&mut self, request: &SaveRequest) -> Result<SaveOutcome> {
+        let candidates = self.candidates()?;
+        let matched = crate::save::match_save(&candidates, request);
+        let mut taken: Vec<(Identity, Id)> = self.cache.values().filter(|item| is_entry(item)).map(|item| (identity(item), item.id)).collect();
+        let generated = self.generated_matching(&request.password)?;
+        self.write(|batch| {
+            let saved = save_in_batch(batch, request, matched.entry, &mut taken, &candidates)?;
+            if matches!(saved.outcome, SaveOutcome::Created { .. } | SaveOutcome::UpdatedPassword { .. }) {
+                for id in &generated {
+                    if let Ok(item) = batch.load(*id) {
+                        batch.purge(item)?;
+                    }
+                }
+            }
+            Ok(saved.outcome)
+        })
+    }
+
+    pub fn apply_inbox(&mut self, now: u64, device_name: &str) -> Result<Vec<inbox::AppliedRecord>> {
+        self.refresh()?;
+        let header = self.header()?;
+        if header.is_legacy() {
+            return Ok(Vec::new());
+        }
+        let members = Members::compute(Some(&header), &replica::statements(&self.db)?);
+        let Some(public) = members.inbox.clone() else {
+            return Ok(Vec::new());
+        };
+        let Some(secret) = self.inbox_secret(&public)? else {
+            return Ok(Vec::new());
+        };
+        let mut groups: BTreeMap<Id, Vec<Row>> = BTreeMap::new();
+        for row in replica::all_rows(&self.db)? {
+            groups.entry(row.id).or_default().push(row);
+        }
+        let mut records: Vec<(Id, Vec<Vec<u8>>, bool)> = Vec::new();
+        for (id, rows) in groups {
+            let mut blobs: Vec<Vec<u8>> = rows.iter().filter(|row| inbox::looks_like(&row.blob)).map(|row| row.blob.clone()).collect();
+            if blobs.is_empty() {
+                continue;
+            }
+            blobs.sort_by_cached_key(|blob| replica::hash(blob));
+            let tombstoned = self.cache.get(&id).is_some_and(|item| item.kind == Kind::Inbox && item.is_purged());
+            records.push((id, blobs, tombstoned));
+        }
+        let mut results = Vec::new();
+        for (record, blobs, tombstoned) in records {
+            if tombstoned {
+                self.tombstone_inbox(record)?;
+                results.push(inbox::AppliedRecord { record, item: None, applied: false, reason: "replay".to_owned() });
+                continue;
+            }
+            let mut payload: Option<inbox::LockedLogin> = None;
+            let mut reason = "the saved login is malformed".to_owned();
+            for blob in &blobs {
+                match inbox::parse(blob) {
+                    Ok(envelope) => {
+                        if let Err(error) = envelope.check_field(header.vault, record) {
+                            reason = reason_text(error);
+                            continue;
+                        }
+                        if !envelope.verify() {
+                            reason = "the signature is wrong".to_owned();
+                            continue;
+                        }
+                        if !members.contains(&crate::members::fingerprint(envelope.signer())) {
+                            reason = "the signer is not a device of this vault".to_owned();
+                            continue;
+                        }
+                        match envelope.open(&secret) {
+                            Ok(opened) => {
+                                payload = Some(opened);
+                                break;
+                            }
+                            Err(error) => reason = reason_text(error),
+                        }
+                    }
+                    Err(error) => reason = reason_text(error),
+                }
+            }
+            let Some(payload) = payload else {
+                self.tombstone_inbox(record)?;
+                results.push(inbox::AppliedRecord { record, item: None, applied: false, reason });
+                continue;
+            };
+            match self.apply_locked_login(record, &payload, now, device_name) {
+                Ok(outcome) => {
+                    results.push(inbox::AppliedRecord { record, item: Some(outcome), applied: true, reason: "applied".to_owned() });
+                    for _ in 1..blobs.len() {
+                        results.push(inbox::AppliedRecord { record, item: None, applied: false, reason: "replay".to_owned() });
+                    }
+                }
+                Err(error) => results.push(inbox::AppliedRecord { record, item: None, applied: false, reason: error.to_string() }),
+            }
+        }
+        Ok(results)
+    }
+
+    fn tombstone_inbox(&mut self, record: Id) -> Result<()> {
+        self.write(|batch| batch.tombstone_inbox(record))
+    }
+
+    fn apply_locked_login(&mut self, record: Id, payload: &inbox::LockedLogin, now: u64, device_name: &str) -> Result<Id> {
+        let candidates = self.candidates()?;
+        let request = SaveRequest {
+            target: crate::save::Target { domain: payload.domain.clone(), package: payload.package.clone(), via_app: false },
+            title: payload.title.clone(),
+            username: payload.username.clone(),
+            password: Zeroizing::new(payload.password.clone()),
+            current: None,
+            signup: false,
+            changing: false,
+            picked: None,
+            as_new: false,
+            id: Some(inbox::item_id(record)?),
+        };
+        let matched = crate::save::match_save(&candidates, &request);
+        let mut taken: Vec<(Identity, Id)> = self.cache.values().filter(|item| is_entry(item)).map(|item| (identity(item), item.id)).collect();
+        let generated = self.generated_matching(&payload.password)?;
+        let old = activity::old_activities(self)?;
+        self.write(|batch| {
+            let saved = save_in_batch(batch, &request, matched.entry, &mut taken, &candidates)?;
+            if matches!(saved.outcome, SaveOutcome::Created { .. } | SaveOutcome::UpdatedPassword { .. }) {
+                for id in &generated {
+                    if let Ok(item) = batch.load(*id) {
+                        batch.purge(item)?;
+                    }
+                }
+            }
+            let title = saved.outcome.title().to_owned();
+            let text = match &saved.outcome {
+                SaveOutcome::Created { .. } => format!("Saved \"{title}\""),
+                SaveOutcome::UpdatedPassword { .. } => format!("Updated the password of \"{title}\""),
+                SaveOutcome::AddedLogin { .. } => format!("Added the login to \"{title}\""),
+                SaveOutcome::AlreadyHasPassword { .. } => format!("\"{title}\" already has this password"),
+            };
+            let mut action = Activity::new(Action::Inbox, now, device_name, "locked", &text, "");
+            match &saved.outcome {
+                SaveOutcome::Created { id, .. } => action.entries.push(*id),
+                _ => {
+                    if let Some(stamp) = saved.restore {
+                        action.restores.push((saved.outcome.id(), stamp));
+                    }
+                }
+            }
+            activity::save(batch, action, &old)?;
+            batch.tombstone_inbox(record)?;
+            Ok(saved.outcome.id())
+        })
+    }
+
     fn identities(&mut self) -> Result<Vec<(Identity, Id)>> {
         Ok(self.entries()?.into_iter().map(|item| (identity(item), item.id)).collect())
     }
@@ -1360,6 +1599,181 @@ impl Vault {
         self.seen = Some(replica::data_version(&self.db)?);
         self.cache.extend(saved);
         Ok(result)
+    }
+}
+
+fn reason_text(error: Error) -> String {
+    match error {
+        Error::Invalid(detail) => detail,
+        _ => "the saved login cannot be decrypted".to_owned(),
+    }
+}
+
+struct SavedLogin {
+    outcome: SaveOutcome,
+    restore: Option<Stamp>,
+}
+
+fn candidate_of(item: &Item) -> Candidate {
+    Candidate {
+        id: item.id,
+        title: item.value(field::TITLE).unwrap_or_default().to_owned(),
+        username: item.value(field::USERNAME).map(str::to_owned),
+        urls: item.value(field::URLS).map(|urls| urls.lines().map(str::to_owned).collect()).unwrap_or_default(),
+        used: None,
+        password: item.value(field::PASSWORD).map(|password| Zeroizing::new(password.to_owned())),
+    }
+}
+
+fn next_item_id(request: &SaveRequest, attempt: usize, title: &str) -> Result<Id> {
+    if attempt == 1 {
+        return request.id.map_or_else(Id::random, Ok);
+    }
+    match request.id {
+        Some(base) => {
+            let mut input = b"tessera inbox item ".to_vec();
+            input.extend_from_slice(base.as_bytes());
+            input.extend_from_slice(title.as_bytes());
+            let digest = digest::digest(&digest::SHA256, &input);
+            Id::from_slice(&digest.as_ref()[..ID_LEN])
+        }
+        None => Id::random(),
+    }
+}
+
+fn save_in_batch(
+    batch: &mut Batch<'_>,
+    request: &SaveRequest,
+    existing: Option<Id>,
+    taken: &mut Vec<(Identity, Id)>,
+    _candidates: &[Candidate],
+) -> Result<SavedLogin> {
+    let name = request.username.as_deref().map(str::trim).filter(|name| !name.is_empty());
+    if let Some(id) = existing {
+        let mut item = batch.entry(id)?;
+        let title = item.value(field::TITLE).unwrap_or_default().trim().to_owned();
+        let old = item.content();
+        let password_changed = item.value(field::PASSWORD) != Some(request.password.as_str());
+        let named = name.is_some() && item.value(field::USERNAME).is_none_or(str::is_empty);
+        if !password_changed && !named {
+            return Ok(SavedLogin { outcome: SaveOutcome::AlreadyHasPassword { id, title }, restore: None });
+        }
+        item.remember(batch.stamp);
+        let mut changes = Vec::new();
+        if password_changed {
+            changes.push(Change::secret(field::PASSWORD, request.password.as_str()));
+        }
+        if named {
+            changes.push(Change::set(field::USERNAME, name.unwrap_or_default()));
+        }
+        let changes = normalize(&changes)?;
+        apply(&mut item, &changes, batch.stamp);
+        let restore = restore_stamp(&item, &old, batch.stamp);
+        batch.save(item)?;
+        let outcome = if password_changed {
+            SaveOutcome::UpdatedPassword { id, title }
+        } else {
+            SaveOutcome::AddedLogin { id, title }
+        };
+        return Ok(SavedLogin { outcome, restore });
+    }
+    let mut title = if request.title.trim().is_empty() { "Login".to_owned() } else { request.title.clone() };
+    let mut distinct = request.as_new;
+    let url = request.target.url();
+    for attempt in 1..=1000usize {
+        let item_id = next_item_id(request, attempt, &title)?;
+        let mut item = Item::new(item_id, Kind::Login, batch.stamp);
+        let mut changes = Vec::new();
+        changes.push(Change::set(field::TITLE, title.as_str()));
+        if let Some(name) = name {
+            changes.push(Change::set(field::USERNAME, name));
+        }
+        changes.push(Change::secret(field::PASSWORD, request.password.as_str()));
+        if !url.is_empty() {
+            changes.push(Change::set(field::URLS, url.as_str()));
+        }
+        let changes = normalize(&changes)?;
+        apply(&mut item, &changes, batch.stamp);
+        let clash = match check_unique(taken, &item) {
+            Ok(()) => None,
+            Err(Error::Duplicate { id }) => Some(id),
+            Err(error) => return Err(error),
+        };
+        let Some(clash) = clash else {
+            let id = item.id;
+            taken.push((identity(&item), id));
+            batch.save(item)?;
+            return Ok(SavedLogin { outcome: SaveOutcome::Created { id, title }, restore: None });
+        };
+        let existing_item = batch.load(clash)?;
+        let existing_candidate = candidate_of(&existing_item);
+        let place = request
+            .target
+            .domain
+            .as_deref()
+            .map(|domain| domain.strip_prefix("www.").unwrap_or(domain).to_owned())
+            .or_else(|| request.target.package.clone());
+        let ours = crate::save::belongs(&existing_candidate, &request.target)
+            || existing_item.value(field::URLS).is_none_or(|urls| urls.lines().all(|line| line.trim().is_empty()));
+        let same_login = existing_item.value(field::USERNAME).is_none_or(str::is_empty)
+            || name.is_none()
+            || existing_item.value(field::USERNAME).is_some_and(|username| username.eq_ignore_ascii_case(name.unwrap_or_default()));
+        let separate = place.as_ref().map(|place| format!("{title} ({place})"));
+        if let Some(place) = &place
+            && separate.as_deref() != Some(title.as_str())
+            && (distinct || !ours || !same_login)
+        {
+            let _ = place;
+            title = separate.unwrap_or_default();
+            distinct = true;
+            continue;
+        }
+        if distinct || !ours || !same_login {
+            return Err(Error::Duplicate { id: clash });
+        }
+        let existing_title = existing_item.value(field::TITLE).unwrap_or_default().trim().to_owned();
+        let existing_password = existing_item.value(field::PASSWORD).map(str::to_owned);
+        let existing_urls: Vec<String> = existing_item.value(field::URLS).unwrap_or_default().lines().filter(|line| !line.trim().is_empty()).map(str::to_owned).collect();
+        let password_changed = existing_password.as_deref() != Some(request.password.as_str());
+        let add_name = existing_item.value(field::USERNAME).is_none_or(str::is_empty) && name.is_some();
+        let add_url = !url.is_empty() && existing_urls.iter().all(|known| !known.trim().eq_ignore_ascii_case(url.trim()));
+        if !password_changed && !add_name && !add_url {
+            return Ok(SavedLogin { outcome: SaveOutcome::AlreadyHasPassword { id: clash, title: existing_title }, restore: None });
+        }
+        let mut item = existing_item;
+        let old = item.content();
+        item.remember(batch.stamp);
+        let mut changes = Vec::new();
+        if password_changed {
+            changes.push(Change::secret(field::PASSWORD, request.password.as_str()));
+        }
+        if add_name {
+            changes.push(Change::set(field::USERNAME, name.unwrap_or_default()));
+        }
+        if add_url {
+            let mut urls = existing_urls;
+            urls.push(url.clone());
+            changes.push(Change::set(field::URLS, urls.join("\n")));
+        }
+        let changes = normalize(&changes)?;
+        apply(&mut item, &changes, batch.stamp);
+        let restore = restore_stamp(&item, &old, batch.stamp);
+        batch.save(item)?;
+        let outcome = if password_changed {
+            SaveOutcome::UpdatedPassword { id: clash, title: existing_title }
+        } else {
+            SaveOutcome::AddedLogin { id: clash, title: existing_title }
+        };
+        return Ok(SavedLogin { outcome, restore });
+    }
+    Err(invalid("too many entries with the same name"))
+}
+
+fn restore_stamp(item: &Item, old: &BTreeMap<String, crate::item::Value>, stamp: Stamp) -> Option<Stamp> {
+    if item.history.iter().any(|version| version.stamp == stamp && &version.fields == old) {
+        Some(stamp)
+    } else {
+        item.history.iter().rev().find(|version| &version.fields == old).map(|version| version.stamp)
     }
 }
 
@@ -1412,6 +1826,18 @@ impl Batch<'_> {
         let blob = self.keys.seal_item(&item)?;
         replica::store_version(&self.tx, &Version { id: item.id, vector, epoch: self.keys.epoch(), blob }, None)?;
         self.saved.insert(item.id, item);
+        Ok(())
+    }
+
+    fn tombstone_inbox(&mut self, record: Id) -> Result<()> {
+        let rows = replica::siblings(&self.tx, record)?;
+        let joined = Vector::joined(rows.iter().map(|row| &row.vector));
+        let vector = replica::stamp_vector(&self.tx, joined, &rows)?;
+        let mut item = Item::new(record, Kind::Inbox, self.stamp);
+        item.purge(self.stamp);
+        let blob = self.keys.seal_item(&item)?;
+        replica::store_version(&self.tx, &Version { id: record, vector, epoch: self.keys.epoch(), blob }, None)?;
+        self.saved.insert(record, item);
         Ok(())
     }
 
@@ -1614,7 +2040,7 @@ fn apply_backup(batch: &mut Batch<'_>, backup: &backup::Backup, state: &BackupSt
     let usable = backup
         .items
         .iter()
-        .filter(|item| !item.is_purged() && !matches!(item.kind, Kind::Usage | Kind::Activity) && !state.gone.contains(&item.id));
+        .filter(|item| !item.is_purged() && !matches!(item.kind, Kind::Usage | Kind::Activity | Kind::Inbox | Kind::InboxKey) && !state.gone.contains(&item.id));
     let (folders, items): (Vec<&Item>, Vec<&Item>) = usable.partition(|item| item.kind == Kind::Group);
     for folder in folders {
         let name = folder.value(field::TITLE).unwrap_or_default();
@@ -2041,9 +2467,37 @@ mod tests {
         assert_eq!(vault.entries().unwrap().len(), 1, "the unknown record stays out of the entry list");
         assert!(matches!(vault.item(foreign), Err(Error::NotFound)));
         assert!(!vault.needs_recovery().unwrap(), "an unknown Kind alone does not open the recovery path");
+        let envelope = inbox::seal(
+            &vault.members().unwrap().inbox.unwrap(),
+            vault.header().unwrap().vault,
+            Id([8; 16]),
+            &inbox::LockedLogin {
+                title: "Shop".into(),
+                username: None,
+                password: "secret".into(),
+                domain: Some("shop.example".into()),
+                package: None,
+                origin: None,
+                created: 1,
+                device: Id::default(),
+            },
+            vec![0; 32],
+            |_| Ok(vec![1]),
+        )
+        .unwrap();
+        replica::store_version(
+            &vault.db,
+            &Version { id: Id([8; 16]), vector: [(Id([2; 16]), 1)].into_iter().collect(), epoch: 1, blob: envelope },
+            None,
+        )
+        .unwrap();
+        vault.invalidate();
+        vault.refresh().unwrap();
+        assert_eq!(vault.entries().unwrap().len(), 1, "an old client keeps the inbox row out of the entry list");
+        assert!(!vault.needs_recovery().unwrap());
         let replica = crate::sync::Replica::open(&path).unwrap();
-        assert_eq!(replica.version_count().unwrap(), 2, "the row itself is kept");
-        assert_eq!(replica.serve_pull("peer", 0).unwrap().versions.len(), 2, "and it is offered to other devices like any version");
+        assert_eq!(replica.version_count().unwrap(), 4, "the rows are kept next to the inbox key");
+        assert_eq!(replica.serve_pull("peer", 0).unwrap().versions.len(), 4, "and they are offered to other devices like any version");
     }
 
     #[test]

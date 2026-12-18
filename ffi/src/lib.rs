@@ -727,7 +727,7 @@ fn save_request(
     update: Option<String>,
 ) -> Outcome<tessera_core::save::SaveRequest> {
     Ok(tessera_core::save::SaveRequest {
-        target: tessera_core::save::Target { domain, package: package_name, via_app },
+        target: tessera_core::save::Target { domain, package: package_name, via_app, ..Default::default() },
         title,
         username,
         password: Zeroizing::new(password),
@@ -1826,6 +1826,192 @@ pub fn generator_length(style: Style, wanted: u32) -> u32 {
 #[uniffi::export]
 pub fn signup_style(style: Style) -> Style {
     Style::of(style.kind().for_signup())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AutofillRole {
+    Username,
+    Password,
+    Code,
+    Other,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AutofillKind {
+    Empty,
+    Text,
+    Number,
+    Phone,
+    DateTime,
+    Other,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AutofillScreen {
+    Signup,
+    Signin,
+    Unknown,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AutofillField {
+    pub key: String,
+    pub id_entry: Option<String>,
+    pub hint: Option<String>,
+    pub label: Option<String>,
+    pub name: Option<String>,
+    pub html_id: Option<String>,
+    pub placeholder: Option<String>,
+    pub aria_label: Option<String>,
+    pub html_label: Option<String>,
+    pub title: Option<String>,
+    pub hints: Vec<String>,
+    pub autocomplete: String,
+    pub html_type: String,
+    pub inputmode: String,
+    pub kind: AutofillKind,
+    pub masked: bool,
+    pub number_password: bool,
+    pub person_name_input: bool,
+    pub max_length: i32,
+    pub visible: bool,
+    pub web: bool,
+    pub focused: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AutofillForm {
+    pub fields: Vec<AutofillField>,
+    pub screen: String,
+    pub buttons: String,
+    pub manual: bool,
+    pub previous: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AutofillVerdict {
+    pub roles: Vec<AutofillRole>,
+    pub reasons: Vec<String>,
+    pub usernames: Vec<u32>,
+    pub passwords: Vec<u32>,
+    pub codes: Vec<u32>,
+    pub fresh: Vec<u32>,
+    pub login: Option<u32>,
+    pub focused_other: Option<u32>,
+    pub signup: bool,
+    pub local_part: bool,
+    pub email_code: bool,
+    pub screen: AutofillScreen,
+    pub steps: u32,
+    pub notes: Vec<String>,
+}
+
+#[uniffi::export]
+pub fn classify_form(form: AutofillForm) -> AutofillVerdict {
+    let input = tessera_core::form::Input {
+        fields: form
+            .fields
+            .into_iter()
+            .map(|field| tessera_core::form::Field {
+                key: field.key,
+                id_entry: field.id_entry,
+                hint: field.hint,
+                label: field.label,
+                name: field.name,
+                html_id: field.html_id,
+                placeholder: field.placeholder,
+                aria_label: field.aria_label,
+                html_label: field.html_label,
+                title: field.title,
+                hints: field.hints,
+                autocomplete: field.autocomplete,
+                html_type: field.html_type,
+                inputmode: field.inputmode,
+                kind: match field.kind {
+                    AutofillKind::Empty => tessera_core::form::FieldKind::Empty,
+                    AutofillKind::Text => tessera_core::form::FieldKind::Text,
+                    AutofillKind::Number => tessera_core::form::FieldKind::Number,
+                    AutofillKind::Phone => tessera_core::form::FieldKind::Phone,
+                    AutofillKind::DateTime => tessera_core::form::FieldKind::DateTime,
+                    AutofillKind::Other => tessera_core::form::FieldKind::Other,
+                },
+                masked: field.masked,
+                number_password: field.number_password,
+                person_name_input: field.person_name_input,
+                max_length: field.max_length,
+                visible: field.visible,
+                web: field.web,
+                focused: field.focused,
+            })
+            .collect(),
+        screen: form.screen,
+        buttons: form.buttons,
+        manual: form.manual,
+        previous: form.previous.iter().map(|signature| signature.split(',').map(str::to_owned).collect()).collect(),
+    };
+    let verdict = tessera_core::form::classify(&input);
+    let index = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
+    AutofillVerdict {
+        roles: verdict
+            .roles
+            .into_iter()
+            .map(|role| match role {
+                tessera_core::form::Role::Username => AutofillRole::Username,
+                tessera_core::form::Role::Password => AutofillRole::Password,
+                tessera_core::form::Role::Code => AutofillRole::Code,
+                tessera_core::form::Role::Other => AutofillRole::Other,
+            })
+            .collect(),
+        reasons: verdict.reasons,
+        usernames: verdict.usernames.into_iter().map(index).collect(),
+        passwords: verdict.passwords.into_iter().map(index).collect(),
+        codes: verdict.codes.into_iter().map(index).collect(),
+        fresh: verdict.fresh.into_iter().map(index).collect(),
+        login: verdict.login.map(index),
+        focused_other: verdict.focused_other.map(index),
+        signup: verdict.signup,
+        local_part: verdict.local_part,
+        email_code: verdict.email_code,
+        screen: match verdict.screen {
+            tessera_core::form::Screen::Signup => AutofillScreen::Signup,
+            tessera_core::form::Screen::Signin => AutofillScreen::Signin,
+            tessera_core::form::Screen::Unknown => AutofillScreen::Unknown,
+        },
+        steps: verdict.steps,
+        notes: verdict.notes,
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct VerifiedHosts {
+    pub package: String,
+    pub hosts: Vec<String>,
+}
+
+fn verified_apps(verified: Vec<VerifiedHosts>) -> Vec<tessera_core::save::VerifiedApp> {
+    verified.into_iter().map(|app| tessera_core::save::VerifiedApp { package: app.package, hosts: app.hosts }).collect()
+}
+
+#[uniffi::export]
+pub fn match_score(title: String, urls: Vec<String>, domain: Option<String>, package_name: Option<String>, via_app: bool, verified: Vec<VerifiedHosts>) -> i32 {
+    let target = tessera_core::save::Target { domain, package: package_name, via_app, verified: verified_apps(verified) };
+    tessera_core::save::score_urls(&title, &urls, &target)
+}
+
+#[uniffi::export]
+pub fn match_belongs(urls: Vec<String>, domain: Option<String>, package_name: Option<String>, via_app: bool, verified: Vec<VerifiedHosts>) -> bool {
+    let target = tessera_core::save::Target { domain, package: package_name, via_app, verified: verified_apps(verified) };
+    tessera_core::save::belongs_urls(&urls, &target)
+}
+
+#[uniffi::export]
+pub fn match_tokens(package_name: String) -> Vec<String> {
+    tessera_core::save::tokens(&package_name)
+}
+
+#[uniffi::export]
+pub fn match_app_token(host: String) -> String {
+    tessera_core::save::app_token(&host)
 }
 
 #[uniffi::export]

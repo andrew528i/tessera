@@ -7,6 +7,7 @@ mod encoding;
 pub mod error;
 pub mod export;
 pub mod files;
+pub mod form;
 pub mod format;
 pub mod generated;
 pub mod generator;

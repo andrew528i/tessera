@@ -5,10 +5,17 @@ use crate::site::{base, host};
 
 pub const EXACT: i32 = 100;
 pub const PAGE: i32 = 90;
+pub const LINKED: i32 = 85;
 pub const SAME_SITE: i32 = 80;
 pub const APP: i32 = 60;
 
 const NOISE: &[&str] = &["com", "org", "net", "android", "app", "apps", "mobile", "client", "ru", "io", "dev", "www", "google"];
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct VerifiedApp {
+    pub package: String,
+    pub hosts: Vec<String>,
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Target {
@@ -16,6 +23,8 @@ pub struct Target {
     pub package: Option<String>,
     #[serde(default)]
     pub via_app: bool,
+    #[serde(default)]
+    pub verified: Vec<VerifiedApp>,
 }
 
 impl Target {
@@ -114,10 +123,24 @@ fn apps(urls: &[String]) -> Vec<String> {
     urls.iter().map(|url| url.trim().to_lowercase()).filter(|url| url.starts_with("androidapp://")).collect()
 }
 
-pub fn score(candidate: &Candidate, target: &Target) -> i32 {
-    let aliases = apps(&candidate.urls);
-    let found = hosts(&candidate.urls);
-    let domain = target.domain.as_deref().map(|domain| domain.to_lowercase()).map(|domain| domain.strip_prefix("www.").unwrap_or(&domain).to_owned()).filter(|_| !target.via_app);
+fn verified_link(verified: &[VerifiedApp], packages: &[String], domain: &str) -> bool {
+    packages.iter().any(|package| {
+        verified
+            .iter()
+            .filter(|app| app.package.eq_ignore_ascii_case(package))
+            .any(|app| app.hosts.iter().any(|host| crate::site::same_site(host, domain)))
+    })
+}
+
+fn packages_of(urls: &[String]) -> Vec<String> {
+    apps(urls).into_iter().map(|url| url.strip_prefix("androidapp://").unwrap_or(&url).to_owned()).collect()
+}
+
+pub fn score_urls(title: &str, urls: &[String], target: &Target) -> i32 {
+    let aliases = apps(urls);
+    let found = hosts(urls);
+    let normal = target.domain.as_deref().map(str::to_lowercase).map(|domain| domain.strip_prefix("www.").unwrap_or(&domain).to_owned());
+    let domain = normal.clone().filter(|_| !target.via_app);
     if let Some(domain) = domain {
         if found.iter().any(|known| known == &domain) {
             return EXACT;
@@ -125,20 +148,25 @@ pub fn score(candidate: &Candidate, target: &Target) -> i32 {
         if found.iter().any(|known| base(known) == base(&domain)) {
             return SAME_SITE;
         }
+        if verified_link(&target.verified, &packages_of(urls), &domain) {
+            return LINKED;
+        }
         return 0;
     }
     let Some(package) = target.package.as_deref().map(str::to_lowercase) else {
         return 0;
     };
-    let page = target.domain.as_deref().map(str::to_lowercase).map(|domain| domain.strip_prefix("www.").unwrap_or(&domain).to_owned()).filter(|_| target.via_app);
+    let page = normal.filter(|_| target.via_app);
     let app = format!("androidapp://{package}");
     if aliases.iter().any(|alias| alias == &app) {
         return if page.as_ref().is_some_and(|page| found.iter().any(|known| known == page)) { EXACT + 10 } else { EXACT };
     }
     let names = tokens(&package);
-    let named = names.contains(&candidate.title.to_lowercase().replace(' ', ""));
+    let named = names.contains(&title.to_lowercase().replace(' ', ""));
     if found.iter().any(|known| names.contains(&app_token(known))) {
         APP
+    } else if page.as_ref().is_some_and(|page| verified_link(&target.verified, &packages_of(urls), page)) {
+        LINKED
     } else if page.as_ref().is_some_and(|page| found.iter().any(|known| known == page)) {
         PAGE
     } else if named {
@@ -148,22 +176,33 @@ pub fn score(candidate: &Candidate, target: &Target) -> i32 {
     }
 }
 
-pub fn belongs(candidate: &Candidate, target: &Target) -> bool {
+pub fn belongs_urls(urls: &[String], target: &Target) -> bool {
     let package = target.package.as_deref().map(str::to_lowercase);
     if let Some(package) = &package
-        && apps(&candidate.urls).iter().any(|alias| alias == &format!("androidapp://{package}"))
+        && apps(urls).iter().any(|alias| alias == &format!("androidapp://{package}"))
     {
         return true;
     }
     let domain = target.domain.as_deref().map(str::to_lowercase).map(|domain| domain.strip_prefix("www.").unwrap_or(&domain).to_owned());
     if let Some(domain) = &domain {
-        return hosts(&candidate.urls).iter().any(|known| base(known) == base(domain));
+        if hosts(urls).iter().any(|known| base(known) == base(domain)) {
+            return true;
+        }
+        return verified_link(&target.verified, &packages_of(urls), domain);
     }
     let Some(package) = package else {
         return false;
     };
     let names = tokens(&package);
-    hosts(&candidate.urls).iter().any(|known| names.contains(&app_token(known)))
+    hosts(urls).iter().any(|known| names.contains(&app_token(known)))
+}
+
+pub fn score(candidate: &Candidate, target: &Target) -> i32 {
+    score_urls(&candidate.title, &candidate.urls, target)
+}
+
+pub fn belongs(candidate: &Candidate, target: &Target) -> bool {
+    belongs_urls(&candidate.urls, target)
 }
 
 pub fn rank<'a>(candidates: &'a [Candidate], target: &Target) -> Vec<&'a Candidate> {
@@ -269,7 +308,7 @@ mod tests {
     }
 
     fn target(domain: Option<&str>, package: Option<&str>) -> Target {
-        Target { domain: domain.map(str::to_owned), package: package.map(str::to_owned), via_app: false }
+        Target { domain: domain.map(str::to_owned), package: package.map(str::to_owned), ..Target::default() }
     }
 
     fn request(target: Target, title: &str, username: Option<&str>, password: &str) -> SaveRequest {
@@ -371,5 +410,41 @@ mod tests {
         let mut webview = target(Some("accounts.google.com"), Some("com.factorialhr.factorialapp"));
         webview.via_app = true;
         assert_eq!(webview.url(), "https://accounts.google.com\nandroidapp://com.factorialhr.factorialapp");
+    }
+    #[test]
+    fn verified_web_domains_link_an_app_login_to_the_page() {
+        let trello = login(9, "Trello", Some("me@example.com"), &["androidapp://com.trello"], "t");
+        let bare = target(Some("id.atlassian.com"), None);
+        assert_eq!(score(&trello, &bare), 0);
+        let mut linked = target(Some("id.atlassian.com"), None);
+        linked.verified = vec![VerifiedApp { package: "com.trello".into(), hosts: vec!["atlassian.com".into()] }];
+        assert_eq!(score(&trello, &linked), LINKED);
+        assert!(belongs(&trello, &linked));
+        let wrong = VerifiedApp { package: "com.trello".into(), hosts: vec!["trello.com".into()] };
+        let mut page = target(Some("id.atlassian.com"), None);
+        page.verified = vec![wrong];
+        assert_eq!(score(&trello, &page), 0);
+        let other = target(Some("example.com"), None);
+        let mut linked = other.clone();
+        linked.verified = vec![VerifiedApp { package: "com.trello".into(), hosts: vec!["atlassian.com".into()] }];
+        assert_eq!(score(&trello, &linked), 0);
+        assert!(!belongs(&trello, &linked));
+        assert!(score(&trello, &other) == 0);
+    }
+
+    #[test]
+    fn a_via_app_page_prefers_the_saved_login_of_the_app_and_links_other_app_login() {
+        let app = login(10, "Trello", Some("me@example.com"), &["androidapp://com.trello"], "t");
+        let mut page = target(Some("id.atlassian.com"), Some("com.trello"));
+        page.via_app = true;
+        page.verified = vec![VerifiedApp { package: "com.trello".into(), hosts: vec!["atlassian.com".into()] }];
+        assert_eq!(score(&app, &page), EXACT);
+        assert!(belongs(&app, &page));
+        let other = login(11, "Atlassian", Some("me@example.com"), &["androidapp://com.atlassian.app"], "t");
+        assert_eq!(score(&other, &page), 0);
+        let mut verified = page.clone();
+        verified.verified.push(VerifiedApp { package: "com.atlassian.app".into(), hosts: vec!["atlassian.com".into()] });
+        assert_eq!(score(&other, &verified), LINKED);
+        assert!(belongs(&other, &verified));
     }
 }

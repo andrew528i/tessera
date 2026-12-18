@@ -1,0 +1,1264 @@
+use std::collections::HashSet;
+use std::sync::LazyLock;
+
+use regex::Regex;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Username,
+    Password,
+    Code,
+    Other,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FieldKind {
+    Empty,
+    Text,
+    Number,
+    Phone,
+    DateTime,
+    Other,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Screen {
+    Signup,
+    Signin,
+    #[default]
+    Unknown,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Field {
+    pub key: String,
+    pub id_entry: Option<String>,
+    pub hint: Option<String>,
+    pub label: Option<String>,
+    pub name: Option<String>,
+    pub html_id: Option<String>,
+    pub placeholder: Option<String>,
+    pub aria_label: Option<String>,
+    pub html_label: Option<String>,
+    pub title: Option<String>,
+    pub hints: Vec<String>,
+    pub autocomplete: String,
+    pub html_type: String,
+    pub inputmode: String,
+    pub kind: FieldKind,
+    pub masked: bool,
+    pub number_password: bool,
+    pub person_name_input: bool,
+    pub max_length: i32,
+    pub visible: bool,
+    pub web: bool,
+    pub focused: bool,
+}
+
+impl Default for FieldKind {
+    fn default() -> Self {
+        Self::Empty
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Input {
+    pub fields: Vec<Field>,
+    pub screen: String,
+    pub buttons: String,
+    pub manual: bool,
+    pub previous: Vec<Vec<String>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Verdict {
+    pub roles: Vec<Role>,
+    pub reasons: Vec<String>,
+    pub usernames: Vec<usize>,
+    pub passwords: Vec<usize>,
+    pub codes: Vec<usize>,
+    pub fresh: Vec<usize>,
+    pub login: Option<usize>,
+    pub focused_other: Option<usize>,
+    pub signup: bool,
+    pub local_part: bool,
+    pub email_code: bool,
+    pub screen: Screen,
+    pub steps: u32,
+    pub notes: Vec<String>,
+}
+
+const MIN_BOXES: usize = 4;
+const MAX_BOXES: usize = 8;
+const MIN_CODE: i32 = 4;
+const MAX_CODE: i32 = 8;
+
+const PERSON_NAMES: [&str; 6] = ["name", "given-name", "family-name", "additional-name", "honorific-prefix", "honorific-suffix"];
+
+static NEGATED_CODE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\b(without|no)\s+(the\s+)?(country\s+)?code\b|\bcountry code\b|без\s+кода").unwrap());
+static ONE_TIME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"one.?time").unwrap());
+static TWO_FACTOR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"two.?factor").unwrap());
+static POST_CODE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"post.?code").unwrap());
+static PASSWORD_FRAS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"фраз[ауы]").unwrap());
+static LOGIN_PATTERN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"log.?in|sign.?in|e-?mail").unwrap());
+static EMAIL_HYPHEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"e-?mail").unwrap());
+static PERSON_PHRASES: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"first ?name|last ?name|full ?name|given ?name|family ?name|им[яе]").unwrap());
+static FIXED_DOMAIN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"@|\b[a-z0-9-]+\.(com|net|org|me|io|ru|app|co|de|fr|es|it|pl|jp|br|uk|example|test|dev)\b").unwrap());
+static SIGNUP_BOUNDED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"sign up|signup|register|create (an? |your )?account|join|get started|new account|create (a )?password|set (a )?password").unwrap()
+});
+static SIGNUP_SUBSTR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"созда(ть|йте) (аккаунт|учётную|учетную|пароль|профиль)|придума(йте|ть) пароль|crear (una )?cuenta|crea (un )?account|crear (una )?contraseña|criar (uma )?conta|utwórz (konto|hasło)").unwrap()
+});
+static SIGNIN_BOUNDED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"sign in|log in|login|log on|welcome back|already have an account").unwrap());
+
+fn camel(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len() + 8);
+    let mut previous = None;
+    for ch in raw.chars() {
+        if ch.is_uppercase() && previous.is_some_and(char::is_lowercase) {
+            out.push(' ');
+        }
+        out.push(ch);
+        previous = Some(ch);
+    }
+    out
+}
+
+fn boundary_bad(next: Option<char>, cyrillic: bool) -> bool {
+    next.is_some_and(|ch| if cyrillic { matches!(ch, 'а'..='я' | 'ё') } else { ch.is_ascii_alphabetic() })
+}
+
+fn bounded(raw: &str, phrase: &str, cyrillic: bool) -> bool {
+    let mut from = 0;
+    while let Some(offset) = raw[from..].find(phrase) {
+        let start = from + offset;
+        let end = start + phrase.len();
+        if !boundary_bad(raw[..start].chars().next_back(), cyrillic) && !boundary_bad(raw[end..].chars().next(), cyrillic) {
+            return true;
+        }
+        from = end;
+    }
+    false
+}
+
+fn bounded_any(raw: &str, phrases: &[&str], cyrillic: bool) -> bool {
+    phrases.iter().any(|phrase| bounded(raw, phrase, cyrillic))
+}
+
+fn bounded_regex(raw: &str, pattern: &Regex) -> bool {
+    pattern.find_iter(raw).any(|found| {
+        !boundary_bad(raw[..found.start()].chars().next_back(), false) && !boundary_bad(raw[found.end()..].chars().next(), false)
+    })
+}
+
+fn contains_any(raw: &str, parts: &[&str]) -> bool {
+    parts.iter().any(|part| raw.contains(part))
+}
+
+fn clean(raw: &str) -> String {
+    NEGATED_CODE.replace_all(raw, " ").into_owned()
+}
+
+fn code_words(raw: &str) -> bool {
+    bounded_any(raw, &["otp", "totp", "2fa", "mfa", "sms", "code"], false)
+        || contains_any(raw, &["verification", "authenticator", "код", "смс", "одноразов", "двухфактор", "аутентификат"])
+        || ONE_TIME.is_match(raw)
+        || TWO_FACTOR.is_match(raw)
+}
+
+fn other_codes(raw: &str) -> bool {
+    contains_any(
+        raw,
+        &[
+            "passkey", "promo", "coupon", "voucher", "gift", "postal", "zip", "country", "area", "referr", "invite", "cvc", "cvv", "csc",
+            "card", "cc-", "промо", "купон", "индекс", "подар", "приглаш", "карт",
+        ],
+    ) || POST_CODE.is_match(raw)
+}
+
+fn password_words(raw: &str) -> bool {
+    contains_any(raw, &["passw", "passcode", "passphrase", "пароль", "парол"]) || PASSWORD_FRAS.is_match(raw)
+}
+
+fn current_words(raw: &str) -> bool {
+    bounded_any(raw, &["current", "old", "existing", "previous"], false) || contains_any(raw, &["текущ", "стар", "прежн"])
+}
+
+fn new_password_words(raw: &str) -> bool {
+    bounded_any(raw, &["new", "create", "choose", "set", "register", "sign up", "signup", "confirm", "repeat", "retype", "again"], false)
+        || contains_any(raw, &["нов", "придума", "созда", "выбер", "выбор", "регистр", "повтор", "подтверд", "ещё раз", "еще раз"])
+}
+
+fn login_words(raw: &str) -> bool {
+    contains_any(raw, &["user", "login", "identifier", "account", "логин", "почт", "имя пользователя"]) || LOGIN_PATTERN.is_match(raw)
+}
+
+fn email_or_login(raw: &str) -> bool {
+    contains_any(raw, &["почт", "user", "login", "email"]) || EMAIL_HYPHEN.is_match(raw)
+}
+
+fn person_name_words(raw: &str) -> bool {
+    let mut from = 0;
+    while let Some(offset) = raw[from..].find("name") {
+        let start = from + offset;
+        let end = start + 4;
+        let before = &raw[..start];
+        let blocked = before.ends_with("account ") || before.ends_with("user ") || before.ends_with("login ");
+        if !blocked && !boundary_bad(raw[..start].chars().next_back(), false) && !boundary_bad(raw[end..].chars().next(), false) {
+            return true;
+        }
+        from = end;
+    }
+    PERSON_PHRASES.is_match(raw) || contains_any(raw, &["surname", "display name", "фамили", "отчеств"])
+}
+
+fn date_words(raw: &str) -> bool {
+    contains_any(raw, &["birth", "bday", "рождени", "дата", "возраст"])
+        || bounded_any(raw, &["dob", "age", "year", "month", "day"], false)
+        || bounded_any(raw, &["год", "года", "месяц", "день"], true)
+}
+
+fn phone_words(raw: &str) -> bool {
+    contains_any(raw, &["phone", "mobile", "телефон", "моб", "номер"]) || bounded(raw, "tel", false)
+}
+
+fn search_words(raw: &str) -> bool {
+    contains_any(raw, &["search", "find", "filter", "query", "поиск", "найти", "фильтр"])
+}
+
+fn identifier_words(raw: &str) -> bool {
+    bounded_any(raw, &["account", "login", "user", "id", "identifier", "number"], false)
+        || contains_any(raw, &["аккаунт", "идентификатор", "логин", "счёт", "счет"])
+}
+
+fn local_words(raw: &str) -> bool {
+    bounded(raw, "username", false) || contains_any(raw, &["user name", "логин", "имя пользователя", "nickname", "никнейм"])
+}
+
+fn fixed_domain(raw: &str) -> bool {
+    FIXED_DOMAIN.is_match(raw)
+}
+
+fn email_words(raw: &str) -> bool {
+    contains_any(raw, &["почт", "inbox"]) || EMAIL_HYPHEN.is_match(raw) || bounded(raw, "mail", false)
+}
+
+fn sms_words(raw: &str) -> bool {
+    bounded_any(raw, &["sms", "text message"], false) || contains_any(raw, &["смс", "сообщени"])
+}
+
+fn signup_screen(raw: &str) -> bool {
+    bounded_regex(raw, &SIGNUP_BOUNDED)
+        || SIGNUP_SUBSTR.is_match(raw)
+        || contains_any(
+            raw,
+            &[
+                "зарегистр", "регистрац", "inscri", "créer un compte", "créer un mot de passe", "s'inscrire", "nouveau mot de passe", "registrarse",
+                "crea password", "crea una password", "crea account", "nuova password", "registrati", "cadastr", "criar senha", "nova senha",
+                "zarejestruj", "nowe hasło", "utwórz konto", "utwórz hasło", "konto erstellen", "passwort erstellen", "passwort festlegen",
+                "neues passwort", "registrieren", "新規登録", "アカウント作成", "パスワードを作成",
+            ],
+        )
+}
+
+fn signin_screen(raw: &str) -> bool {
+    bounded_regex(raw, &SIGNIN_BOUNDED) || contains_any(raw, &["войти", "введите пароль", "anmelden", "einloggen", "iniciar sesión", "connexion", "se connecter", "accedi", "zaloguj", "entrar", "ログイン"]) || bounded(raw, "вход", true)
+}
+
+fn change_screen(raw: &str) -> bool {
+    contains_any(
+        raw,
+        &[
+            "change password", "update password", "reset password", "forgot password", "reset your password", "сменить пароль", "изменить пароль",
+            "сброс пароля", "забыли пароль", "новый пароль", "восстановить пароль", "passwort ändern", "passwort zurücksetzen",
+            "cambiar contraseña", "restablecer contraseña", "modifier le mot de passe", "réinitialiser", "modificare la password", "reimposta",
+            "zmień hasło", "zresetuj hasło", "alterar senha", "redefinir senha", "パスワードを変更", "パスワードをリセット",
+        ],
+    )
+}
+
+impl Field {
+    fn lower_value(value: &Option<String>) -> String {
+        value.as_deref().unwrap_or_default().to_lowercase()
+    }
+
+    fn hints(&self) -> Vec<String> {
+        self.hints
+            .iter()
+            .map(|hint| hint.trim().to_lowercase())
+            .filter(|hint| !hint.is_empty() && hint != "off")
+            .collect()
+    }
+
+    fn autocomplete(&self) -> Vec<String> {
+        self.autocomplete.to_lowercase().split(' ').map(str::trim).filter(|token| !token.is_empty()).map(str::to_owned).collect()
+    }
+
+    fn html_type(&self) -> String {
+        self.html_type.to_lowercase()
+    }
+
+    fn inputmode(&self) -> String {
+        self.inputmode.to_lowercase()
+    }
+
+    fn words(&self) -> String {
+        let parts = [
+            self.id_entry.clone().unwrap_or_default(),
+            self.hint.clone().unwrap_or_default(),
+            self.label.clone().unwrap_or_default(),
+            Self::lower_value(&self.name),
+            Self::lower_value(&self.html_id),
+            Self::lower_value(&self.placeholder),
+            Self::lower_value(&self.aria_label),
+            Self::lower_value(&self.html_label),
+            Self::lower_value(&self.title),
+        ];
+        camel(&parts.join(" ")).to_lowercase()
+    }
+
+    fn clean_words(&self) -> String {
+        clean(&self.words())
+    }
+
+    fn number_class(&self) -> bool {
+        self.kind == FieldKind::Number || self.inputmode() == "numeric" || self.html_type() == "number"
+    }
+
+    fn phone_class(&self) -> bool {
+        self.kind == FieldKind::Phone || self.html_type() == "tel"
+    }
+
+    fn person_name(&self) -> bool {
+        self.person_name_input
+            || self.hints().iter().any(|hint| hint == "name" || hint.starts_with("personname") || hint.starts_with("persongiven") || hint.starts_with("personfamily"))
+            || self.autocomplete().iter().any(|token| PERSON_NAMES.contains(&token.as_str()))
+    }
+
+    fn is_password(&self) -> bool {
+        let html_type = self.html_type();
+        if html_type == "password" {
+            return true;
+        }
+        if matches!(html_type.as_str(), "text" | "email" | "tel") {
+            return false;
+        }
+        self.masked
+    }
+
+    fn plausible_login(&self) -> bool {
+        if matches!(self.kind, FieldKind::Phone | FieldKind::Number | FieldKind::DateTime) {
+            return false;
+        }
+        let html_type = self.html_type();
+        if matches!(
+            html_type.as_str(),
+            "tel" | "date" | "month" | "week" | "time" | "number" | "hidden" | "search" | "checkbox" | "radio" | "password"
+        ) {
+            return false;
+        }
+        if self.inputmode() == "numeric" {
+            return false;
+        }
+        let words = self.clean_words();
+        if self.person_name() || person_name_words(&words) || date_words(&words) || search_words(&words) {
+            return false;
+        }
+        if phone_words(&words) && !login_words(&words) {
+            return false;
+        }
+        if other_codes(&words) || code_words(&words) || password_words(&words) {
+            return false;
+        }
+        true
+    }
+
+    fn marks_current(&self) -> bool {
+        if self.autocomplete().iter().any(|token| token == "current-password") {
+            return true;
+        }
+        if self.hints().iter().any(|hint| hint.contains("currentpassword") || hint.contains("current-password")) {
+            return true;
+        }
+        current_words(&self.clean_words())
+    }
+
+    fn marks_new_label(&self) -> bool {
+        let words = self.clean_words();
+        new_password_words(&words) && !current_words(&words)
+    }
+
+    fn marks_new_hint(&self) -> bool {
+        if self.autocomplete().iter().any(|token| token == "new-password") {
+            return true;
+        }
+        self.hints().iter().any(|hint| {
+            hint.contains("newpassword") || hint.contains("new-password") || hint.contains("new-passwor") || hint.contains("newpass")
+        })
+    }
+
+    fn role(&self) -> (Role, &'static str) {
+        let hints = self.hints();
+        let autocomplete = self.autocomplete();
+        let html_type = self.html_type();
+        let raw = self.clean_words();
+        let number_class = self.number_class();
+        let phone_class = self.phone_class();
+        let password_variation = self.masked;
+        let html_password = html_type == "password";
+        let card = hints.iter().any(|hint| hint.starts_with("creditcard") || hint.starts_with("cc-"))
+            || autocomplete.iter().any(|token| token.starts_with("cc-"));
+        let otp = autocomplete.iter().any(|token| token == "one-time-code")
+            || hints.iter().any(|hint| hint.contains("otp") || hint.contains("one-time") || hint.contains("2fa") || hint.contains("sms"));
+        let new_hint = autocomplete.iter().any(|token| token == "new-password")
+            || hints.iter().any(|hint| {
+                hint.contains("newpassword") || hint.contains("new-password") || hint.contains("new-passwor") || hint.contains("newpass")
+            });
+        let current_hint = autocomplete.iter().any(|token| token == "current-password")
+            || hints.iter().any(|hint| hint.contains("currentpassword") || hint.contains("current-password"));
+        let password_hint = new_hint || current_hint || hints.iter().any(|hint| hint.contains("password") || hint.contains("passcode"));
+        let user_hint = autocomplete.iter().any(|token| token == "username" || token == "email")
+            || hints.iter().any(|hint| hint.contains("user") || hint.contains("email") || hint.contains("login"));
+        let phone_hint = autocomplete.iter().any(|token| token == "tel") || hints.iter().any(|hint| hint.contains("phone") || hint == "tel");
+        let name_hint = autocomplete.iter().any(|token| PERSON_NAMES.contains(&token.as_str()))
+            || hints.iter().any(|hint| {
+                hint == "name" || hint.starts_with("personname") || hint.starts_with("persongiven") || hint.starts_with("personfamily")
+                    || hint.contains("organization")
+            });
+        let date_hint = autocomplete.iter().any(|token| token.starts_with("bday"))
+            || hints.iter().any(|hint| hint.contains("bday") || hint.contains("birthday") || hint.contains("birth"))
+            || matches!(html_type.as_str(), "date" | "month" | "week" | "time" | "datetime-local");
+        let search_hint = html_type == "search" || autocomplete.iter().any(|token| token == "search") || hints.iter().any(|hint| hint.contains("search"));
+        let code_keyword = code_words(&raw);
+        let password_keyword = password_words(&raw);
+        let login_keyword = login_words(&raw) || user_hint;
+        let identifier_keyword = identifier_words(&raw) && !password_keyword;
+        if card {
+            return (Role::Other, "card hint");
+        }
+        if search_hint {
+            return (Role::Other, "search field");
+        }
+        if date_hint {
+            return (Role::Other, "date hint");
+        }
+        if name_hint {
+            return (Role::Other, "name hint");
+        }
+        if otp {
+            return (Role::Code, "one-time-code hint");
+        }
+        if html_password || password_variation || self.number_password {
+            if self.number_password && (MIN_CODE..=MAX_CODE).contains(&self.max_length) && !current_hint && !new_hint {
+                return (Role::Code, "numeric password with code length");
+            }
+            if html_type == "text" && login_keyword && !password_keyword {
+                return (Role::Username, "text input with login word");
+            }
+            if identifier_keyword && !user_hint {
+                return (Role::Username, "masked account identifier");
+            }
+            return (Role::Password, "password input");
+        }
+        if password_hint {
+            if html_type == "text" && login_keyword && !password_keyword {
+                return (Role::Username, "text input with login word and password mention");
+            }
+            if identifier_keyword {
+                return (Role::Username, "account identifier with password mention");
+            }
+            return (Role::Password, "password hint or word");
+        }
+        if autocomplete.iter().any(|token| token == "username" || token == "email") {
+            return (Role::Username, "username or email autocomplete");
+        }
+        if user_hint {
+            return (Role::Username, "user hint");
+        }
+        if phone_class || phone_hint {
+            if email_or_login(&raw) {
+                return (Role::Username, "phone field named as login");
+            }
+            if phone_words(&raw) {
+                return (Role::Other, "phone field");
+            }
+            if code_keyword {
+                return (Role::Code, "phone field named as code");
+            }
+            return (Role::Other, "phone field");
+        }
+        if html_type == "email" {
+            return (Role::Username, "email input");
+        }
+        if other_codes(&raw) {
+            return (Role::Other, "other code word");
+        }
+        if code_keyword {
+            return (Role::Code, "code word");
+        }
+        if password_keyword {
+            return (Role::Password, "password word");
+        }
+        if person_name_words(&raw) {
+            return (Role::Other, "name word");
+        }
+        if date_words(&raw) {
+            return (Role::Other, "date word");
+        }
+        if login_keyword {
+            return (Role::Username, "login word");
+        }
+        if phone_words(&raw) {
+            return (Role::Other, "phone word");
+        }
+        if number_class && (MIN_CODE..=MAX_CODE).contains(&self.max_length) {
+            return (Role::Code, "numeric field with code length");
+        }
+        (Role::Other, "no login signals")
+    }
+}
+
+fn screen_mode(screen: &str, buttons: &str) -> (Screen, &'static str) {
+    let signup = signup_screen(screen);
+    let signin = signin_screen(screen);
+    if signup && !signin {
+        return (Screen::Signup, "screen says sign up");
+    }
+    if signin && !signup {
+        return (Screen::Signin, "screen says sign in");
+    }
+    if signup {
+        let signup_button = signup_screen(buttons);
+        let signin_button = signin_screen(buttons);
+        if signup_button && !signin_button {
+            return (Screen::Signup, "button says sign up");
+        }
+        if signin_button && !signup_button {
+            return (Screen::Signin, "button says sign in");
+        }
+    }
+    (Screen::Unknown, "no screen wording")
+}
+
+fn fresh_passwords(fields: &[Field], passwords: &[usize], mode: Screen, change: bool) -> Vec<usize> {
+    if passwords.is_empty() {
+        return Vec::new();
+    }
+    let current: Vec<usize> = passwords.iter().copied().filter(|index| fields[*index].marks_current()).collect();
+    if !current.is_empty() && current.len() < passwords.len() {
+        return passwords.iter().copied().filter(|index| !current.contains(index)).collect();
+    }
+    if passwords.len() >= 3 {
+        return passwords[1..].to_vec();
+    }
+    if passwords.len() == 2 {
+        return passwords.to_vec();
+    }
+    let index = passwords[0];
+    let field = &fields[index];
+    if field.marks_current() {
+        return Vec::new();
+    }
+    if field.marks_new_label() {
+        return vec![index];
+    }
+    if field.marks_new_hint() && mode != Screen::Signin {
+        return vec![index];
+    }
+    if mode == Screen::Signup {
+        return vec![index];
+    }
+    if change && field.marks_new_label() {
+        return vec![index];
+    }
+    Vec::new()
+}
+
+pub fn classify(input: &Input) -> Verdict {
+    let count = input.fields.len();
+    let mut roles: Vec<Role> = vec![Role::Other; count];
+    let mut reasons: Vec<String> = vec![String::new(); count];
+    let mut work: Vec<usize> = Vec::new();
+    for (index, field) in input.fields.iter().enumerate() {
+        if !field.visible {
+            reasons[index] = "hidden".into();
+            continue;
+        }
+        let (role, why) = field.role();
+        roles[index] = role;
+        reasons[index] = why.into();
+        work.push(index);
+    }
+    let mut notes: Vec<String> = Vec::new();
+    let focused = work.iter().copied().find(|index| input.fields[*index].focused);
+    if input.manual {
+        if let Some(index) = focused.filter(|index| roles[*index] == Role::Other) {
+            let field = &input.fields[index];
+            let guess = if field.is_password() {
+                (Role::Password, "manual request: password input")
+            } else if field.kind == FieldKind::Number {
+                (Role::Code, "manual request: numeric field")
+            } else {
+                (Role::Username, "manual request")
+            };
+            roles[index] = guess.0;
+            reasons[index] = guess.1.into();
+            notes.push("manual request decided the focused field".into());
+        }
+    }
+    let mut best: Vec<usize> = Vec::new();
+    let mut run: Vec<usize> = Vec::new();
+    for index in &work {
+        let field = &input.fields[*index];
+        if field.max_length == 1 && (roles[*index] == Role::Other || roles[*index] == Role::Code) {
+            run.push(*index);
+        } else {
+            run.clear();
+        }
+        if run.len() > best.len() {
+            best = run.clone();
+        }
+    }
+    if (MIN_BOXES..=MAX_BOXES).contains(&best.len()) {
+        for index in &best {
+            roles[*index] = Role::Code;
+            reasons[*index] = "digit boxes".into();
+        }
+        notes.push(format!("{} digit boxes", best.len()));
+    }
+    let passwords: Vec<usize> = work.iter().copied().filter(|index| roles[*index] == Role::Password).collect();
+    let codes: Vec<usize> = work.iter().copied().filter(|index| roles[*index] == Role::Code).collect();
+    let contact = passwords.is_empty()
+        && work.iter().any(|index| roles[*index] == Role::Other && input.fields[*index].person_name());
+    let mut usernames: Vec<usize> = if contact {
+        notes.push("contact form: no username".into());
+        Vec::new()
+    } else {
+        work.iter().copied().filter(|index| roles[*index] == Role::Username).collect()
+    };
+    let first_password = work.iter().position(|index| roles[*index] == Role::Password);
+    if usernames.is_empty() && !passwords.is_empty() {
+        if let Some(position) = first_password {
+            let pick = work[..position].iter().rev().copied().find(|index| {
+                roles[*index] == Role::Other && input.fields[*index].plausible_login()
+            });
+            if let Some(index) = pick {
+                usernames = vec![index];
+                roles[index] = Role::Username;
+                reasons[index] = "login name before the first password".into();
+                notes.push(format!("field {} is the login name before the password", index));
+            }
+        }
+    }
+    if usernames.is_empty() && passwords.is_empty() && codes.is_empty() && !contact {
+        let candidates: Vec<usize> =
+            work.iter().copied().filter(|index| roles[*index] == Role::Other && input.fields[*index].plausible_login()).collect();
+        let pick = focused.filter(|index| candidates.contains(index)).or_else(|| candidates.first().copied());
+        if let Some(index) = pick {
+            usernames = vec![index];
+            roles[index] = Role::Username;
+            reasons[index] = "only plausible login field".into();
+            notes.push(format!("field {} is the only plausible login", index));
+        }
+    }
+    let screen = input.screen.to_lowercase();
+    let buttons = input.buttons.to_lowercase();
+    let (mode, mode_why) = screen_mode(&screen, &buttons);
+    notes.push(mode_why.into());
+    let login = usernames
+        .iter()
+        .copied()
+        .find(|index| Some(*index) == focused)
+        .or_else(|| {
+            first_password.and_then(|position| {
+                usernames.iter().copied().filter(|index| work.iter().position(|item| item == index).is_some_and(|at| at < position)).next_back()
+            })
+        })
+        .or_else(|| usernames.first().copied());
+    let fresh = fresh_passwords(&input.fields, &passwords, mode, change_screen(&screen));
+    let code_text: String = codes.iter().map(|index| input.fields[*index].words()).collect::<Vec<_>>().join(" ");
+    let code_hint_sms = codes.iter().any(|index| {
+        input.fields[*index].hints().iter().any(|hint| hint.contains("sms") || hint.contains("otp"))
+    });
+    let email_code = !codes.is_empty()
+        && if email_words(&screen) && !sms_words(&screen) {
+            true
+        } else if sms_words(&screen) && !email_words(&screen) {
+            false
+        } else {
+            email_words(&code_text) && !sms_words(&code_text) && !code_hint_sms
+        };
+    let user_words = login.map(|index| input.fields[index].clean_words()).unwrap_or_default();
+    let local = !usernames.is_empty()
+        && passwords.is_empty()
+        && codes.is_empty()
+        && (user_words.contains('@')
+            || local_words(&screen) && fixed_domain(&screen)
+            || local_words(&user_words) && fixed_domain(&user_words));
+    if local {
+        notes.push("username field with a fixed domain".into());
+    }
+    if email_code {
+        notes.push("e-mail code screen".into());
+    }
+    let focused_other = focused.filter(|index| roles[*index] == Role::Other && login != Some(*index));
+    let mut current_signature: Vec<String> = Vec::new();
+    if let Some(index) = login {
+        current_signature.push(input.fields[index].key.clone());
+    }
+    current_signature.extend(passwords.iter().map(|index| input.fields[*index].key.clone()));
+    current_signature.extend(codes.iter().map(|index| input.fields[*index].key.clone()));
+    let current_signature = current_signature.join(",");
+    let steps = input
+        .previous
+        .iter()
+        .map(|signature| signature.join(","))
+        .filter(|signature| signature != &current_signature)
+        .collect::<HashSet<_>>()
+        .len();
+    Verdict {
+        roles,
+        reasons,
+        usernames,
+        passwords,
+        codes,
+        fresh: fresh.clone(),
+        login,
+        focused_other,
+        signup: !fresh.is_empty(),
+        local_part: local,
+        email_code,
+        screen: mode,
+        steps: steps as u32,
+        notes,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn field(hint: Option<&str>, kind: FieldKind, hints: &[&str]) -> Field {
+        Field {
+            key: hint.unwrap_or_default().into(),
+            hint: hint.map(str::to_owned),
+            kind,
+            hints: hints.iter().map(|hint| (*hint).to_owned()).collect(),
+            visible: true,
+            max_length: -1,
+            ..Field::default()
+        }
+    }
+
+    fn web(html_type: &str, autocomplete: &str, attrs: (&str, &str)) -> Field {
+        Field {
+            key: attrs.1.into(),
+            html_type: html_type.into(),
+            autocomplete: autocomplete.into(),
+            name: Some(attrs.1.into()),
+            html_label: Some(attrs.0.into()),
+            kind: FieldKind::Text,
+            web: true,
+            visible: true,
+            max_length: -1,
+            ..Field::default()
+        }
+    }
+
+    fn text(hint: &str) -> Field {
+        let mut field = field(Some(hint), FieldKind::Text, &[]);
+        field.key = hint.into();
+        field
+    }
+
+    fn password(hint: &str, hints: &[&str]) -> Field {
+        let mut field = field(Some(hint), FieldKind::Text, hints);
+        field.masked = true;
+        field
+    }
+
+    fn classify_fields(fields: Vec<Field>) -> Verdict {
+        classify(&Input { fields, ..Input::default() })
+    }
+
+    fn role_names(verdict: &Verdict) -> Vec<Role> {
+        verdict.roles.clone()
+    }
+
+    #[test]
+    fn hint_keywords_beat_without_country_code_and_without_code() {
+        let mut email = field(Some("Email/Phone (without country code)"), FieldKind::Text, &["username"]);
+        email.html_type = "email".into();
+        let verdict = classify_fields(vec![email, password("Password", &["password"])]);
+        assert_eq!(role_names(&verdict), vec![Role::Username, Role::Password]);
+        assert_eq!(verdict.usernames, vec![0]);
+        assert_eq!(verdict.passwords, vec![1]);
+
+        let mut bybit = field(Some("Enter email/phone (without code)"), FieldKind::Text, &[]);
+        bybit.html_type = "text".into();
+        let verdict = classify_fields(vec![bybit, password("Password", &["password"])]);
+        assert_eq!(role_names(&verdict), vec![Role::Username, Role::Password]);
+        assert!(verdict.passwords.len() == 1 && verdict.fresh.is_empty());
+
+        let page = classify_fields(vec![
+            web("email", "", ("Email/Phone (without country code)", "email")),
+            web("password", "current-password", ("Password", "password")),
+        ]);
+        assert_eq!(role_names(&page), vec![Role::Username, Role::Password]);
+    }
+
+    #[test]
+    fn masked_account_identifiers_are_usernames() {
+        let mut id = field(Some("Account ID"), FieldKind::Text, &["passwordAuto"]);
+        id.masked = true;
+        let mut number = field(Some("Account number"), FieldKind::Text, &["password"]);
+        number.masked = true;
+        let verdict = classify_fields(vec![id, number]);
+        assert_eq!(role_names(&verdict), vec![Role::Username, Role::Username]);
+        assert!(verdict.passwords.is_empty());
+    }
+
+    #[test]
+    fn phone_date_and_name_fields_are_not_usernames() {
+        let mut phone = field(Some("Phone number"), FieldKind::Phone, &["phoneNumber"]);
+        phone.html_type = "tel".into();
+        let mut month = field(Some("Month"), FieldKind::Number, &["bday-month"]);
+        month.html_type = "number".into();
+        let name = field(Some("First name"), FieldKind::Text, &["personGivenName"]);
+        let mut email = field(Some("Email"), FieldKind::Text, &["email"]);
+        email.html_type = "email".into();
+        let verdict = classify_fields(vec![phone, month, name, email, password("Password", &["password"])]);
+        assert_eq!(role_names(&verdict), vec![Role::Other, Role::Other, Role::Other, Role::Username, Role::Password]);
+        assert_eq!(verdict.usernames, vec![3]);
+    }
+
+    #[test]
+    fn bare_text_field_is_a_username_and_search_is_not() {
+        let bare = text("");
+        let verdict = classify_fields(vec![bare]);
+        assert_eq!(role_names(&verdict), vec![Role::Username]);
+        assert_eq!(verdict.usernames, vec![0]);
+        assert!(verdict.passwords.is_empty());
+
+        let mut search = text("Search");
+        search.kind = FieldKind::Text;
+        let verdict = classify_fields(vec![search, password("Password", &["password"])]);
+        assert_eq!(role_names(&verdict), vec![Role::Other, Role::Password]);
+        assert!(verdict.usernames.is_empty());
+    }
+
+    #[test]
+    fn sign_up_screen_and_new_password_hints_decide_fresh() {
+        let signup = classify(&Input {
+            fields: vec![web("email", "email", ("Email", "email")), web("password", "password", ("Password", "password"))],
+            screen: "Create account".into(),
+            ..Input::default()
+        });
+        assert_eq!(role_names(&signup), vec![Role::Username, Role::Password]);
+        assert_eq!(signup.fresh, vec![1]);
+        assert!(signup.signup);
+
+        let signin = classify(&Input {
+            fields: vec![web("email", "email", ("Email", "email")), web("password", "new-password", ("Password", "password"))],
+            screen: "Sign in".into(),
+            ..Input::default()
+        });
+        assert!(signin.fresh.is_empty());
+        assert!(!signin.signup);
+
+        let plain = classify(&Input {
+            fields: vec![password("Password", &["password"])],
+            screen: "Welcome back".into(),
+            ..Input::default()
+        });
+        assert!(plain.fresh.is_empty());
+    }
+
+    #[test]
+    fn two_new_password_fields_are_both_fresh_and_three_skip_the_first() {
+        let two = classify_fields(vec![password("New password", &["new-password"]), password("Confirm password", &["new-password"])]);
+        assert_eq!(two.fresh, vec![0, 1]);
+        let three = classify_fields(vec![
+            password("Current password", &["current-password"]),
+            password("New password", &["new-password"]),
+            password("Confirm password", &["new-password"]),
+        ]);
+        assert_eq!(three.fresh, vec![1, 2]);
+    }
+
+    #[test]
+    fn email_code_is_a_code_and_e_mail_wins_over_sms() {
+        let mut code = field(Some("Code"), FieldKind::Number, &["one-time-code"]);
+        code.html_type = "number".into();
+        code.max_length = 6;
+        let verdict = classify(&Input {
+            fields: vec![code],
+            screen: "Verify email enter code from email".into(),
+            ..Input::default()
+        });
+        assert_eq!(role_names(&verdict), vec![Role::Code]);
+        assert!(verdict.email_code);
+
+        let mut code = field(Some("Code"), FieldKind::Number, &[]);
+        code.html_type = "number".into();
+        code.max_length = 6;
+        let sms = classify(&Input {
+            fields: vec![code],
+            screen: "Verify phone we sent an sms code".into(),
+            ..Input::default()
+        });
+        assert_eq!(role_names(&sms), vec![Role::Code]);
+        assert!(!sms.email_code);
+    }
+
+    #[test]
+    fn numeric_password_with_code_length_is_a_code() {
+        let mut code = field(Some("Code"), FieldKind::Number, &[]);
+        code.number_password = true;
+        code.max_length = 6;
+        let verdict = classify_fields(vec![code]);
+        assert_eq!(role_names(&verdict), vec![Role::Code]);
+        assert_eq!(verdict.codes, vec![0]);
+    }
+
+    #[test]
+    fn hidden_fields_are_ignored() {
+        let mut old = password("Old password", &["password"]);
+        old.key = "old".into();
+        old.visible = false;
+        let mut stale = password("Stale password", &["password"]);
+        stale.key = "stale".into();
+        stale.visible = false;
+        let mut email = field(Some("Email"), FieldKind::Text, &["username"]);
+        email.key = "email".into();
+        let mut pass = password("Password", &["password"]);
+        pass.key = "pass".into();
+        let verdict = classify_fields(vec![old, stale, email, pass]);
+        assert_eq!(role_names(&verdict), vec![Role::Other, Role::Other, Role::Username, Role::Password]);
+        assert_eq!(verdict.passwords, vec![3]);
+        assert_eq!(verdict.reasons[0], "hidden");
+    }
+
+    #[test]
+    fn local_part_username_field_with_fixed_domain() {
+        let mut field = field(Some("Username"), FieldKind::Text, &["emailAddress"]);
+        field.key = "user".into();
+        let verdict = classify(&Input {
+            fields: vec![field],
+            screen: "Create proton account username proton.me".into(),
+            ..Input::default()
+        });
+        assert_eq!(role_names(&verdict), vec![Role::Username]);
+        assert!(verdict.local_part);
+    }
+
+    #[test]
+    fn full_email_username_is_not_a_local_part() {
+        let mut field = field(Some("Email"), FieldKind::Text, &["username"]);
+        field.html_type = "email".into();
+        let verdict = classify_fields(vec![field]);
+        assert_eq!(role_names(&verdict), vec![Role::Username]);
+        assert!(!verdict.local_part);
+    }
+
+    #[test]
+    fn web_text_input_with_new_password_hint_stays_a_username() {
+        let verdict = classify_fields(vec![
+            web("text", "new-password", ("Username", "username")),
+            web("password", "new-password", ("Password", "password")),
+            web("password", "new-password", ("Repeat password", "repeat")),
+        ]);
+        assert_eq!(role_names(&verdict), vec![Role::Username, Role::Password, Role::Password]);
+        assert_eq!(verdict.fresh, vec![1, 2]);
+    }
+
+    #[test]
+    fn a_login_before_the_first_password_is_picked_even_when_unnamed() {
+        let mut field = field(None, FieldKind::Text, &[]);
+        field.hint = None;
+        field.id_entry = Some("editText".into());
+        let verdict = classify_fields(vec![field, password("Password", &["password"])]);
+        assert_eq!(role_names(&verdict), vec![Role::Username, Role::Password]);
+        assert_eq!(verdict.usernames, vec![0]);
+    }
+
+    #[test]
+    fn focused_other_field_is_reported() {
+        let mut other = field(Some("Dial"), FieldKind::Text, &[]);
+        other.focused = true;
+        let verdict = classify_fields(vec![password("Password", &["password"]), other]);
+        assert_eq!(verdict.focused_other, Some(1));
+    }
+
+    #[test]
+    fn manual_request_guesses_the_focused_field() {
+        let mut other = field(Some("Field 7"), FieldKind::Text, &[]);
+        other.focused = true;
+        let verdict = classify(&Input { fields: vec![password("Password", &["password"]), other], manual: true, ..Input::default() });
+        assert_eq!(role_names(&verdict), vec![Role::Password, Role::Username]);
+
+        let mut number = field(Some("Field 8"), FieldKind::Number, &[]);
+        number.focused = true;
+        let verdict = classify(&Input { fields: vec![number], manual: true, ..Input::default() });
+        assert_eq!(role_names(&verdict), vec![Role::Code]);
+    }
+
+    #[test]
+    fn digit_boxes_become_code() {
+        let mut boxes: Vec<Field> = (0..6)
+            .map(|index| Field { key: format!("box{index}"), hint: Some(format!("Digit {}", index + 1)), max_length: 1, visible: true, kind: FieldKind::Number, ..Field::default() })
+            .collect();
+        boxes[2].focused = true;
+        let verdict = classify_fields(boxes);
+        assert_eq!(verdict.codes.len(), 6);
+        assert!(verdict.passwords.is_empty());
+    }
+
+    #[test]
+    fn contact_form_without_password_has_no_username() {
+        let first = field(Some("First name"), FieldKind::Text, &["personGivenName"]);
+        let last = field(Some("Last name"), FieldKind::Text, &["personFamilyName"]);
+        let email = field(Some("Email"), FieldKind::Text, &["email"]);
+        let verdict = classify_fields(vec![first, last, email]);
+        assert!(verdict.usernames.is_empty());
+    }
+
+    #[test]
+    fn steps_count_distinct_earlier_forms() {
+        let mut email = field(Some("Email"), FieldKind::Text, &["username"]);
+        email.key = "email".into();
+        let mut pass = password("Password", &["password"]);
+        pass.key = "pass".into();
+        let input = Input {
+            fields: vec![email, pass],
+            previous: vec![vec!["email".into()], vec!["email".into(), "pass".into()], vec!["phone".into()]],
+            ..Input::default()
+        };
+        let verdict = classify(&input);
+        assert_eq!(verdict.steps, 2);
+    }
+
+    #[test]
+    fn screen_wording_in_nine_languages_is_recognised() {
+        assert!(signup_screen("создать аккаунт"));
+        assert!(signup_screen("registrarse"));
+        assert!(signup_screen("créer un compte"));
+        assert!(signup_screen("zarejestruj"));
+        assert!(signin_screen("введите пароль"));
+        assert!(signin_screen("anmelden"));
+        assert!(signin_screen("se connecter"));
+        assert!(change_screen("сменить пароль"));
+        assert!(change_screen("modifier le mot de passe"));
+        assert!(change_screen("パスワードを変更"));
+    }
+
+    #[test]
+    fn hints_win_over_country_and_code_words() {
+        let mut country = field(Some("Country/region"), FieldKind::Text, &[]);
+        country.visible = true;
+        let card = field(Some("Card number"), FieldKind::Text, &["creditCardNumber"]);
+        let invite = field(Some("Invite code"), FieldKind::Text, &[]);
+        let promo = field(Some("Promo code"), FieldKind::Text, &[]);
+        let verdict = classify_fields(vec![country, card, invite, promo, password("Password", &["password"])]);
+        assert_eq!(role_names(&verdict), vec![Role::Other, Role::Other, Role::Other, Role::Other, Role::Password]);
+    }
+
+    fn web_binance() -> Field {
+        web("email", "", ("Email/Phone (without country code)", "email"))
+    }
+
+    #[test]
+    fn web_binance_and_bybit_shapes() {
+        let verdict = classify_fields(vec![web_binance(), web("password", "current-password", ("Password", "password"))]);
+        assert_eq!(role_names(&verdict), vec![Role::Username, Role::Password]);
+        let bybit = web("text", "", ("Enter email/phone (without code)", "email"));
+        let verdict = classify_fields(vec![bybit, web("password", "password", ("Password", "password"))]);
+        assert_eq!(role_names(&verdict), vec![Role::Username, Role::Password]);
+    }
+
+    #[test]
+    fn ivpn_mullvad_masked_and_truncated_hints() {
+        let mut auto = field(Some("Account ID"), FieldKind::Text, &["passwordAuto"]);
+        auto.masked = true;
+        assert_eq!(role_names(&classify_fields(vec![auto])), vec![Role::Username]);
+
+        let truncated = Field {
+            key: "p".into(),
+            hint: Some("Password".into()),
+            hints: vec!["new-passwor".into()],
+            masked: true,
+            visible: true,
+            max_length: -1,
+            kind: FieldKind::Text,
+            ..Field::default()
+        };
+        let verdict = classify_fields(vec![truncated]);
+        assert_eq!(role_names(&verdict), vec![Role::Password]);
+        assert_eq!(verdict.fresh, vec![0]);
+    }
+
+    #[test]
+    fn proton_mail_hints_email_address_local_part() {
+        let mut field = field(Some("Username"), FieldKind::Text, &["emailAddress"]);
+        field.html_type = "text".into();
+        let verdict = classify(&Input {
+            fields: vec![field],
+            screen: "Create account username at proton.me".into(),
+            ..Input::default()
+        });
+        assert_eq!(role_names(&verdict), vec![Role::Username]);
+        assert!(verdict.local_part);
+    }
+
+    #[test]
+    fn tuta_username_input_with_new_password_autocomplete() {
+        let verdict = classify_fields(vec![
+            web("text", "new-password", ("Username", "username")),
+            web("password", "new-password", ("Password", "password")),
+            web("password", "new-password", ("Repeat", "repeat")),
+        ]);
+        assert_eq!(role_names(&verdict), vec![Role::Username, Role::Password, Role::Password]);
+    }
+
+    #[test]
+    fn goodreads_otp_tel_field_is_code() {
+        let mut field = field(Some("Enter security code"), FieldKind::Phone, &[]);
+        field.html_type = "tel".into();
+        let verdict = classify_fields(vec![field]);
+        assert_eq!(role_names(&verdict), vec![Role::Code]);
+    }
+
+    #[test]
+    fn snapchat_set_a_password_two_onboarding_fields_are_new() {
+        let verdict = classify(&Input {
+            fields: vec![web("password", "", ("Password", "password")), web("password", "", ("Password", "confirm"))],
+            screen: "Set a password".into(),
+            ..Input::default()
+        });
+        assert_eq!(verdict.fresh, vec![0, 1]);
+    }
+
+    #[test]
+    fn email_code_is_not_offered_on_username_forms() {
+        let mut email = field(Some("Email"), FieldKind::Text, &["username"]);
+        email.html_type = "email".into();
+        let verdict = classify(&Input {
+            fields: vec![email],
+            screen: "Sign in".into(),
+            ..Input::default()
+        });
+        assert!(verdict.codes.is_empty());
+        assert!(!verdict.email_code);
+    }
+
+    #[test]
+    fn trip_new_password_hint_under_sign_in_stays_current() {
+        let verdict = classify(&Input {
+            fields: vec![web("email", "email", ("Email", "email")), web("password", "new-password", ("Password", "password"))],
+            screen: "Sign in".into(),
+            ..Input::default()
+        });
+        assert!(!verdict.signup);
+        assert!(verdict.fresh.is_empty());
+    }
+
+    #[test]
+    fn more_real_shapes_from_the_campaign() {
+        let username_only = field(Some("Username or email"), FieldKind::Text, &["username"]);
+        let verdict = classify(&Input { fields: vec![username_only], screen: "Sign in".into(), ..Input::default() });
+        assert_eq!(verdict.usernames, vec![0]);
+        assert!(verdict.passwords.is_empty());
+
+        let mut phone_login = field(Some("Phone or email"), FieldKind::Phone, &[]);
+        phone_login.html_type = "text".into();
+        let verdict = classify_fields(vec![phone_login, password("Password", &["password"])]);
+        assert_eq!(verdict.usernames, vec![0]);
+
+        let mut nickname = field(Some("Nickname"), FieldKind::Text, &[]);
+        nickname.html_type = "text".into();
+        let verdict = classify_fields(vec![nickname, password("Password", &["password"])]);
+        assert_eq!(verdict.usernames, vec![0]);
+
+        let mut birth = field(Some("Date of birth"), FieldKind::DateTime, &[]);
+        birth.html_type = "date".into();
+        let verdict = classify_fields(vec![birth]);
+        assert_eq!(verdict.roles, vec![Role::Other]);
+
+        let mut invite = field(Some("Invite code"), FieldKind::Text, &[]);
+        invite.html_type = "text".into();
+        let verdict = classify_fields(vec![invite, password("Password", &["password"])]);
+        assert_eq!(verdict.roles[0], Role::Other);
+
+        let mut card = field(Some("Card number"), FieldKind::Text, &["creditCardNumber"]);
+        card.html_type = "text".into();
+        let verdict = classify_fields(vec![card]);
+        assert_eq!(verdict.roles, vec![Role::Other]);
+    }
+    #[test]
+    fn campaign_sign_up_screens_ask_for_a_new_password() {
+        for (screen, hint) in [
+            ("Create a password", "password"),
+            ("Create password", "password"),
+            ("Регистрация придумайте пароль", "password"),
+            ("Passwort erstellen", "password"),
+            ("Créer un compte", "password"),
+        ] {
+            let verdict = classify(&Input {
+                fields: vec![web("password", "", ("Password", "password"))],
+                screen: screen.into(),
+                ..Input::default()
+            });
+            assert!(!verdict.fresh.is_empty(), "screen: {screen}");
+            assert!(verdict.signup, "screen: {screen}");
+            assert_eq!(verdict.passwords.len(), 1, "hint: {hint}");
+        }
+        let signin = classify(&Input {
+            fields: vec![web("password", "", ("Password", "password"))],
+            screen: "Sign in".into(),
+            ..Input::default()
+        });
+        assert!(signin.fresh.is_empty());
+    }
+
+    #[test]
+    fn pcloud_setup_password_truncated_hint_is_a_new_password() {
+        let field = web("password", "", ("Setup password", "password"));
+        let mut field = field;
+        field.hints = vec!["new-passwor".into()];
+        let verdict = classify_fields(vec![field]);
+        assert_eq!(verdict.roles, vec![Role::Password]);
+        assert_eq!(verdict.fresh, vec![0]);
+    }
+
+    #[test]
+    fn yahoo_birthdate_and_dropbox_names_are_not_usernames() {
+        let day = field(Some("Day"), FieldKind::Number, &[]);
+        let month = field(Some("Month"), FieldKind::Number, &[]);
+        let year = field(Some("Year"), FieldKind::Number, &[]);
+        let first = field(Some("First name"), FieldKind::Text, &["personGivenName"]);
+        let last = field(Some("Last name"), FieldKind::Text, &["personFamilyName"]);
+        let verdict = classify_fields(vec![day, month, year, first, last]);
+        assert!(verdict.usernames.is_empty());
+        assert!(verdict.roles.iter().all(|role| *role == Role::Other));
+    }
+
+    #[test]
+    fn strong_password_is_never_offered_on_sign_in_without_a_saved_entry() {
+        let mut email = field(Some("Email"), FieldKind::Text, &["username"]);
+        email.html_type = "email".into();
+        let verdict = classify(&Input {
+            fields: vec![email, web("password", "current-password", ("Password", "password"))],
+            screen: "Log in to your account".into(),
+            ..Input::default()
+        });
+        assert_eq!(verdict.usernames, vec![0]);
+        assert_eq!(verdict.passwords, vec![1]);
+        assert!(verdict.fresh.is_empty());
+        assert!(!verdict.signup);
+    }
+}

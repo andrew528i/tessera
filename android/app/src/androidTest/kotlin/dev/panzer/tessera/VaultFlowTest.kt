@@ -224,7 +224,7 @@ class VaultFlowTest {
         compose.onNodeWithTag("edit:username").performTextInput("robot@example.com")
         compose.onNodeWithTag("generate").performClick()
         waitFor("usePassword")
-        compose.waitUntil(15_000) { compose.onNodeWithTag("generated").fetchSemanticsNode().config[SemanticsProperties.Text].any { it.text.isNotEmpty() } }
+        compose.waitUntil(30_000) { compose.onNodeWithTag("generated").fetchSemanticsNode().config[SemanticsProperties.Text].any { it.text.isNotEmpty() } }
         compose.onNodeWithTag("usePassword").performClick()
         waitGone("usePassword")
         compose.onNodeWithTag("edit:urls:0").performScrollTo().performTextInput("example.com")

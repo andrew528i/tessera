@@ -49,6 +49,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -758,7 +761,17 @@ private fun ReviewList(
         if (preview.rows.isNotEmpty()) {
             SearchField(query, onFocus = {}, onChange = onQuery)
         }
-        LazyColumn(Modifier.weight(1f).testTag("importReviewList"), contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(
+            Modifier
+                .weight(1f)
+                .drawWithContent {
+                    drawContent()
+                    // Hide clipped glyph tips from the row scrolling under the search field.
+                    drawRect(Palette.background, Offset.Zero, Size(size.width, 4.dp.toPx()))
+                }
+                .testTag("importReviewList"),
+            contentPadding = PaddingValues(bottom = 24.dp),
+        ) {
             sections.forEach { section ->
                 val open = query.isNotBlank() || expanded[section.id] ?: (section.id != "copies" && section.id != "recycle")
                 val keys = section.rows.map { it.key }

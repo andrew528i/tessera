@@ -1095,7 +1095,7 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="697" />
         <source>the passkey key could not be converted</source>
-        <translation>non è stato possibile convertire la chiave della passkey</translation>
+        <translation>non è stato possibile convertire la chiave d’accesso</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="707" />
@@ -1135,7 +1135,7 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="707" />
         <source>Only one passkey of this entry is imported</source>
-        <translation>Viene importata solo una passkey di questa voce</translation>
+        <translation>Viene importata solo una chiave d’accesso di questa voce</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="664" />

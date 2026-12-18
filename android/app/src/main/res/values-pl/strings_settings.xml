@@ -294,7 +294,7 @@
     <string name="import_preview_title">Sprawdź, co zostanie zaimportowane</string>
     <string name="import_skipped_title">Pominięte</string>
     <string name="import_skipped_recycle">w koszu</string>
-    <string name="import_skipped_passkey">nie udało się przekonwertować klucza passkey</string>
+    <string name="import_skipped_passkey">nie udało się przekonwertować klucza dostępu</string>
     <string name="import_warnings_title">Nie zostanie zaimportowane</string>
     <string name="import_warning_expired">wygasło</string>
     <string name="import_warning_totp">kod jednorazowy zapisany jako pole własne</string>
@@ -346,8 +346,10 @@
         <item quantity="other">%1$d kluczy SSH</item>
     </plurals>
     <plurals name="import_count_passkeys">
-        <item quantity="one">%1$d passkey</item>
-        <item quantity="other">%1$d passkey</item>
+        <item quantity="one">%1$d klucz dostępu</item>
+        <item quantity="few">%1$d klucze dostępu</item>
+        <item quantity="many">%1$d kluczy dostępu</item>
+        <item quantity="other">%1$d klucza dostępu</item>
     </plurals>
     <plurals name="import_added">
         <item quantity="one">%1$d wpis dodany</item>

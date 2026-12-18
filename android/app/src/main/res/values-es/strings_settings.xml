@@ -282,7 +282,7 @@
     <string name="import_preview_title">Revisa lo que se importará</string>
     <string name="import_skipped_title">Omitidos</string>
     <string name="import_skipped_recycle">en la papelera de reciclaje</string>
-    <string name="import_skipped_passkey">no se pudo convertir la clave de passkey</string>
+    <string name="import_skipped_passkey">no se pudo convertir la llave de acceso</string>
     <string name="import_warnings_title">No se importará</string>
     <string name="import_warning_expired">caducado</string>
     <string name="import_warning_totp">código de un solo uso guardado como campo personalizado</string>
@@ -334,8 +334,8 @@
         <item quantity="other">%1$d claves SSH</item>
     </plurals>
     <plurals name="import_count_passkeys">
-        <item quantity="one">%1$d passkey</item>
-        <item quantity="other">%1$d passkeys</item>
+        <item quantity="one">%1$d llave de acceso</item>
+        <item quantity="other">%1$d llaves de acceso</item>
     </plurals>
     <plurals name="import_added">
         <item quantity="one">%1$d entrada añadida</item>
@@ -391,7 +391,7 @@
     <string name="import_wrong_source_bitwarden">Elige una exportación de Bitwarden (.json o .csv)</string>
     <string name="import_file_password_needed">Introduce la contraseña de este archivo</string>
     <string name="import_warning_favorites">Los favoritos no se importan</string>
-    <string name="import_warning_passkeys">Solo se importa una passkey de esta entrada</string>
+    <string name="import_warning_passkeys">Solo se importa una llave de acceso de esta entrada</string>
     <string name="journal_filter_imports">Importaciones</string>
     <string name="journal_filter_technical">Técnico</string>
     <string name="journal_event_sync_failed">No se pudo sincronizar con tus otros dispositivos</string>

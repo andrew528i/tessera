@@ -282,7 +282,7 @@
     <string name="import_preview_title">Vérifiez ce qui sera importé</string>
     <string name="import_skipped_title">Ignorés</string>
     <string name="import_skipped_recycle">dans la corbeille</string>
-    <string name="import_skipped_passkey">la clé de passkey n’a pas pu être convertie</string>
+    <string name="import_skipped_passkey">la clé d’accès n’a pas pu être convertie</string>
     <string name="import_warnings_title">Ne sera pas importé</string>
     <string name="import_warning_expired">expiré</string>
     <string name="import_warning_totp">code à usage unique conservé comme champ personnalisé</string>
@@ -334,8 +334,8 @@
         <item quantity="other">%1$d clés SSH</item>
     </plurals>
     <plurals name="import_count_passkeys">
-        <item quantity="one">%1$d passkey</item>
-        <item quantity="other">%1$d passkeys</item>
+        <item quantity="one">%1$d clé d’accès</item>
+        <item quantity="other">%1$d clés d’accès</item>
     </plurals>
     <plurals name="import_added">
         <item quantity="one">%1$d entrée ajoutée</item>

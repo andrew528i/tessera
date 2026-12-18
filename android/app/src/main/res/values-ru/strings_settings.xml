@@ -294,7 +294,7 @@
     <string name="import_preview_title">Проверьте, что будет импортировано</string>
     <string name="import_skipped_title">Пропущено</string>
     <string name="import_skipped_recycle">в корзине</string>
-    <string name="import_skipped_passkey">не удалось преобразовать ключ passkey</string>
+    <string name="import_skipped_passkey">не удалось преобразовать ключ доступа</string>
     <string name="import_warnings_title">Не будет импортировано</string>
     <string name="import_warning_expired">истёк срок</string>
     <string name="import_warning_totp">одноразовый код сохранён как пользовательское поле</string>
@@ -354,10 +354,10 @@
         <item quantity="other">%1$d SSH-ключа</item>
     </plurals>
     <plurals name="import_count_passkeys">
-        <item quantity="one">%1$d passkey</item>
-        <item quantity="few">%1$d passkey</item>
-        <item quantity="many">%1$d passkey</item>
-        <item quantity="other">%1$d passkey</item>
+        <item quantity="one">%1$d ключ доступа</item>
+        <item quantity="few">%1$d ключа доступа</item>
+        <item quantity="many">%1$d ключей доступа</item>
+        <item quantity="other">%1$d ключа доступа</item>
     </plurals>
     <plurals name="import_added">
         <item quantity="one">%1$d запись добавлена</item>

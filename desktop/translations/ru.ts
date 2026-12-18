@@ -1095,7 +1095,7 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="697" />
         <source>the passkey key could not be converted</source>
-        <translation>не удалось преобразовать ключ passkey</translation>
+        <translation>не удалось преобразовать ключ доступа</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="707" />

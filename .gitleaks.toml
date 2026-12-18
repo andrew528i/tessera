@@ -10,3 +10,11 @@ description = "The PEM header the passkey export writes into the file it builds,
 condition = "AND"
 paths = ['''core/src/format\.rs''']
 regexes = ['''-----BEGIN PRIVATE KEY-----\\\\n''']
+
+[[allowlists]]
+description = "Throwaway passkey keys inside the KeePassXC import fixtures, generated for the tests"
+paths = ['''(core/tests/fixtures|android/app/src/androidTest/assets/fixtures)/keepassxc\.(xml|passkey)''']
+
+[[allowlists]]
+description = "Made-up demo credentials the screenshot tests put into the emulator vault"
+paths = ['''android/app/src/androidTest/kotlin/dev/panzer/tessera/UiAuditShotsTest\.kt''']

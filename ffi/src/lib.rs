@@ -704,6 +704,8 @@ fn save_request(
     changing: bool,
     picked: Option<String>,
     as_new: bool,
+    group: Option<String>,
+    update: Option<String>,
 ) -> Outcome<tessera_core::save::SaveRequest> {
     Ok(tessera_core::save::SaveRequest {
         target: tessera_core::save::Target { domain, package: package_name, via_app },
@@ -715,6 +717,8 @@ fn save_request(
         changing,
         picked: picked.as_deref().map(id).transpose()?,
         as_new,
+        group: group.as_deref().map(id).transpose()?,
+        update: update.as_deref().map(id).transpose()?,
         id: None,
     })
 }
@@ -1568,7 +1572,12 @@ impl Tessera {
         origin_package: Option<String>,
         origin_username: Option<String>,
         created: u64,
+        update: Option<String>,
+        group: Option<String>,
+        as_new: bool,
     ) -> Outcome<String> {
+        let update = update.as_deref().map(id).transpose()?;
+        let group = group.as_deref().map(id).transpose()?;
         let origin = if origin_place.is_some() || origin_domain.is_some() || origin_package.is_some() || origin_username.is_some() {
             Some(Origin { place: origin_place, domain: origin_domain, package: origin_package, username: origin_username })
         } else {
@@ -1583,6 +1592,9 @@ impl Tessera {
             origin,
             created,
             device: Id::default(),
+            update,
+            group,
+            as_new,
         };
         let record = inbox::save_locked(&self.replica, &payload, self.identity.spki().to_vec(), |message| self.identity.sign(message))?;
         Ok(record.to_string())
@@ -1610,7 +1622,7 @@ impl Tessera {
         picked: Option<String>,
         as_new: bool,
     ) -> Outcome<SaveMatch> {
-        let request = save_request(domain, package_name, via_app, title, username, password, current, signup, changing, picked, as_new)?;
+        let request = save_request(domain, package_name, via_app, title, username, password, current, signup, changing, picked, as_new, None, None)?;
         self.with(|vault| {
             let found = vault.match_save(&request)?;
             Ok(SaveMatch {
@@ -1636,8 +1648,10 @@ impl Tessera {
         changing: bool,
         picked: Option<String>,
         as_new: bool,
+        update: Option<String>,
+        group: Option<String>,
     ) -> Outcome<SavedLogin> {
-        let request = save_request(domain, package_name, via_app, title, username, password, current, signup, changing, picked, as_new)?;
+        let request = save_request(domain, package_name, via_app, title, username, password, current, signup, changing, picked, as_new, group, update)?;
         self.with(|vault| {
             let outcome = vault.save_login(&request)?;
             let result = match outcome {
@@ -2315,6 +2329,9 @@ mod tests {
                 None,
                 None,
                 1_000,
+                None,
+                None,
+                false,
             )
             .unwrap();
         assert_eq!(record.len(), 32);
@@ -2357,6 +2374,8 @@ mod tests {
                 false,
                 None,
                 false,
+                None,
+                None,
             )
             .unwrap();
         assert_eq!(saved.result, SaveResult::UpdatedPassword);

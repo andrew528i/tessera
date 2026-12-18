@@ -57,19 +57,38 @@ class AutofillSaveTest {
     private fun sheetField(): UiObject2 =
         device.wait(Until.findObject(By.clazz("android.widget.EditText").pkg(app.packageName)), 15_000) ?: error("no field in the Tessera sheet")
 
-    private fun confirmSave(login: String? = null, edit: String? = null, action: String? = null) {
-        val button = device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 15_000)
-            ?: error("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
-        if (action != null) {
-            val deadline = System.currentTimeMillis() + 10_000
-            while (device.findObject(By.text(action)) == null) {
-                assertTrue("the sheet says \"$action\", visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() }, System.currentTimeMillis() < deadline)
-                Thread.sleep(100)
-            }
+    private fun primaryButton(): UiObject2 {
+        val deadline = System.currentTimeMillis() + 15_000
+        while (true) {
+            device.findObject(By.text("Save").pkg(app.packageName))?.let { return it }
+            device.findObject(By.text("Update").pkg(app.packageName))?.let { return it }
+            assertTrue("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() }, System.currentTimeMillis() < deadline)
+            Thread.sleep(100)
         }
+    }
+
+    private fun confirmSave(login: String? = null, edit: String? = null, action: String? = null, primary: String? = null) {
+        val button = primaryButton()
+        if (action != null) pick(action)
+        if (primary != null) assertEquals("the primary action", primary, button.text)
         if (login != null) assertEquals("the login is filled in the confirmation", login, sheetField().text)
         if (edit != null) sheetField().text = edit
         button.click()
+    }
+
+    private fun offerSave() {
+        device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)
+            ?: error("the save prompt did not appear")
+        device.waitForIdle(1_000)
+        Thread.sleep(300)
+        val button = device.findObject(By.res("android", "autofill_save_yes"))
+            ?: error("the save prompt went away")
+        button.click()
+    }
+
+    private fun destination(expected: String) {
+        device.wait(Until.findObject(By.text(expected)), 15_000)
+            ?: error("no destination \"$expected\", visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
     }
 
     private fun filledPassword(prefix: String): String {
@@ -78,6 +97,11 @@ class AutofillSaveTest {
     }
 
     private fun secret(id: String): String? = runBlocking { app.vault.item(id) }.fields.firstOrNull { it.name == "password" }?.value
+
+    private fun freshGroup(name: String): String = runBlocking {
+        app.vault.groups.value.filter { it.name == name }.forEach { runCatching { app.vault.deleteGroup(it.id) } }
+        app.vault.createGroup(name)
+    }
 
     private fun waitFor(what: String, check: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 15_000
@@ -118,6 +142,7 @@ class AutofillSaveTest {
 
     @After
     fun restore() {
+        runBlocking { app.vault.groups.value.filter { it.name in setOf("AutofillWork", "AutofillHome", "AutofillPersonal", "AutofillFriends") }.forEach { runCatching { app.vault.deleteGroup(it.id) } } }
         RecentLogins.forget(Target(null, target))
         shell("settings delete secure autofill_service")
         if (keyboard.isNotEmpty()) shell("ime set $keyboard")
@@ -159,13 +184,13 @@ class AutofillSaveTest {
         type("Username", "late@example.com")
         field("Password").click()
         pick("Strong password").click()
-        confirmSave(action = app.getString(R.string.autofill_sheet_new))
+        confirmSave(action = app.getString(R.string.autofill_destination_new_group, app.getString(R.string.entry_general)))
         val made = filledPassword("late@example.com/")
         waitFor("the generated password is saved as a login") {
             app.vault.entries.value.any { it.username.isNullOrEmpty() && secret(it.id) == made }
         }
         pick("Sign in").click()
-        device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)?.click() ?: error("the save prompt did not appear")
+        offerSave()
         waitFor("the login typed on the form joins the saved sign-up") {
             app.vault.entries.value.singleOrNull { it.username == "late@example.com" }?.let { secret(it.id) == made } == true
         }
@@ -238,23 +263,174 @@ class AutofillSaveTest {
                 null,
             )
         }
+        val work = freshGroup("AutofillWork")
+        runBlocking { app.vault.moveTo(gmail, work) }
         form()
         type("Username", "user@example.com")
         type("Password", "typed-pass-2")
         pick("Sign in").click()
-        device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)?.click() ?: error("the save prompt did not appear")
-        val update = app.getString(R.string.autofill_sheet_update, "Gmail")
-        val deadline = System.currentTimeMillis() + 15_000
-        while (device.findObject(By.text(update)) == null) {
-            assertTrue("the sheet says \"$update\", visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() }, System.currentTimeMillis() < deadline)
-            Thread.sleep(150)
-        }
-        pick(app.getString(R.string.autofill_sheet_as_new)).click()
-        waitFor("the new login is saved as a separate entry") {
-            app.vault.entries.value.any { it.id != gmail && it.username == "user@example.com" && secret(it.id) == "typed-pass-2" }
+        offerSave()
+        val update = app.getString(R.string.autofill_destination_update, "Gmail", "AutofillWork")
+        destination(update)
+        assertEquals("the primary says update", app.getString(R.string.autofill_save_update), primaryButton().text)
+        pick(update).click()
+        pick(app.getString(R.string.autofill_destination_new)).click()
+        pick(app.getString(R.string.autofill_destination_new_group, "AutofillWork")).click()
+        customGroup("AutofillPersonal")
+        destination(app.getString(R.string.autofill_destination_new_group, "AutofillPersonal"))
+        confirmSave(primary = "Save")
+        waitFor("the new login is saved in the chosen group") {
+            app.vault.entries.value.any { it.id != gmail && it.username == "user@example.com" && it.groupName == "AutofillPersonal" && secret(it.id) == "typed-pass-2" }
         }
         assertEquals("the linked login keeps its password", "gmail-pass-1", secret(gmail))
+        assertEquals("the linked login keeps its group", "AutofillWork", app.vault.entries.value.first { it.id == gmail }.groupName)
+        runBlocking { runCatching { app.vault.deleteGroup(app.vault.groups.value.first { it.name == "AutofillPersonal" }.id) } }
         device.pressBack()
+    }
+
+    @Test
+    fun theDefaultDestinationUpdatesTheMatchedLoginInItsGroup() {
+        val work = freshGroup("AutofillWork")
+        val gmail = runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Gmail", false),
+                    FieldValue("username", "work@example.com", false),
+                    FieldValue("password", "old-pass-1", true),
+                    FieldValue("urls", "https://mail.google.com\nandroidapp://$target", false),
+                ),
+                work,
+            )
+        }
+        form()
+        type("Username", "work@example.com")
+        type("Password", "new-pass-2")
+        pick("Sign in").click()
+        offerSave()
+        destination(app.getString(R.string.autofill_destination_update, "Gmail", "AutofillWork"))
+        confirmSave(primary = "Update")
+        waitFor("the matched login is updated in place") { secret(gmail) == "new-pass-2" }
+        assertEquals("no duplicate login is created", 1, app.vault.entries.value.count { it.username == "work@example.com" })
+        assertEquals("the login keeps its group", "AutofillWork", app.vault.entries.value.first { it.id == gmail }.groupName)
+        device.pressBack()
+    }
+
+    @Test
+    fun aNewLoginTakesTheGroupOfAnotherLoginOfTheSite() {
+        val work = freshGroup("AutofillWork")
+        runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Mastodon", false),
+                    FieldValue("username", "old@example.com", false),
+                    FieldValue("password", "old-pass-1", true),
+                    FieldValue("urls", "androidapp://$target", false),
+                ),
+                work,
+            )
+        }
+        form()
+        type("Username", "new@example.com")
+        type("Password", "fresh-pass-2")
+        pick("Sign in").click()
+        offerSave()
+        val destination = app.getString(R.string.autofill_destination_new_group, "AutofillWork")
+        destination(destination)
+        assertEquals("a new login saves", app.getString(R.string.autofill_save_confirm), primaryButton().text)
+        pick(destination).click()
+        pick(app.getString(R.string.autofill_destination_new)).click()
+        assertEquals("picking new login keeps the selected group", destination, app.getString(R.string.autofill_destination_new_group, "AutofillWork"))
+        device.pressBack()
+        device.pressBack()
+    }
+
+    @Test
+    fun pickingAnotherGroupInThePickerMovesTheNewLogin() {
+        val work = freshGroup("AutofillWork")
+        freshGroup("AutofillHome")
+        runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Mastodon", false),
+                    FieldValue("username", "old@example.com", false),
+                    FieldValue("password", "old-pass-1", true),
+                    FieldValue("urls", "androidapp://$target", false),
+                ),
+                work,
+            )
+        }
+        form()
+        type("Username", "other@example.com")
+        type("Password", "fresh-pass-3")
+        pick("Sign in").click()
+        offerSave()
+        destination(app.getString(R.string.autofill_destination_new_group, "AutofillWork"))
+        pick(app.getString(R.string.autofill_destination_new_group, "AutofillWork")).click()
+        pick("AutofillHome").click()
+        destination(app.getString(R.string.autofill_destination_new_group, "AutofillHome"))
+        confirmSave(primary = "Save")
+        waitFor("the new login is saved in the picked group") {
+            app.vault.entries.value.any { it.username == "other@example.com" && it.groupName == "AutofillHome" }
+        }
+        device.pressBack()
+    }
+
+    @Test
+    fun thePickerOffersDoneAndKeepsThePrimaryActionReachable() {
+        form()
+        type("Username", "keeper@example.com")
+        type("Password", "keeper-pass-1")
+        pick("Sign in").click()
+        offerSave()
+        val row = device.findObjects(By.textContains("New login")).maxByOrNull { it.visibleBounds.centerY() } ?: error("no destination row")
+        val rowText = row.text
+        row.click()
+        val doneText = app.getString(R.string.setup_done)
+        val done = device.wait(Until.findObject(By.text(doneText).pkg(app.packageName)), 5_000)
+        assertTrue("the open picker offers Done", done != null)
+        val primary = primaryButton()
+        assertTrue("the primary action stays reachable", primary.text == "Save" || primary.text == "Update")
+        done!!.click()
+        waitFor("Done closes the picker") { device.findObject(By.text(doneText).pkg(app.packageName)) == null }
+        assertTrue("the destination row is back", device.findObject(By.text(rowText).pkg(app.packageName)) != null)
+        device.pressBack()
+    }
+
+    @Test
+    fun aNewGroupCanBeMadeFromTheDestinationPicker() {
+        form()
+        type("Username", "friend@example.com")
+        type("Password", "fresh-pass-4")
+        pick("Sign in").click()
+        offerSave()
+        destination(app.getString(R.string.autofill_destination_new_group, app.getString(R.string.entry_general)))
+        pick(app.getString(R.string.autofill_destination_new_group, app.getString(R.string.entry_general))).click()
+        pick(app.getString(R.string.edit_new_group_pill)).click()
+        groupName("AutofillFriends")
+        val expected = app.getString(R.string.autofill_destination_new_group, "AutofillFriends")
+        destination(expected)
+        confirmSave(primary = "Save")
+        waitFor("the new login is saved in the new group") {
+            app.vault.entries.value.any { it.username == "friend@example.com" && it.groupName == "AutofillFriends" }
+        }
+        device.pressBack()
+    }
+
+    private fun groupName(name: String) {
+        val field = device.wait(Until.findObject(By.desc(app.getString(R.string.settings_group_name))), 15_000)
+            ?: device.wait(Until.findObject(By.clazz("android.widget.EditText").pkg(app.packageName)), 15_000)
+            ?: error("no group name field")
+        field.click()
+        shell("input text $name")
+        shell("input keyevent 66")
+    }
+
+    private fun customGroup(name: String) {
+        pick(app.getString(R.string.edit_new_group_pill)).click()
+        groupName(name)
     }
 
     @Test
@@ -262,7 +438,7 @@ class AutofillSaveTest {
         form("username,password,confirm")
         field("Password").click()
         pick("Strong password").click()
-        confirmSave(action = app.getString(R.string.autofill_sheet_new))
+        confirmSave(action = app.getString(R.string.autofill_destination_new_group, app.getString(R.string.entry_general)))
         val made = filledPassword("/")
         filled("/$made///$made")
         waitFor("the generated password is saved as a login") {
@@ -283,6 +459,8 @@ class AutofillSaveTest {
         val offer = device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000) ?: error("the save prompt did not appear")
         offer.click()
         pick("Not now").click()
+        assertTrue("not now saves nothing", app.vault.entries.value.none { it.username == "own@example.com" })
+        assertTrue("not now keeps no locked draft", app.locked.load().isEmpty())
         device.pressBack()
     }
 
@@ -297,5 +475,23 @@ class AutofillSaveTest {
         filled("/$made///$made")
         assertEquals("the vault stays locked while the password is generated", Stage.Locked, app.vault.stage.value)
         assertTrue("the generated password is kept in the history", app.generated.load().any { it.password == made })
+    }
+
+    @Test
+    fun theSheetHasSpokenLabelsForTheFieldTheDestinationAndTheButtons() {
+        form()
+        type("Username", "voice@example.com")
+        type("Password", "voice-pass-1")
+        pick("Sign in").click()
+        offerSave()
+        val destination = app.getString(R.string.autofill_destination_new_group, app.getString(R.string.entry_general))
+        val row = pick(destination)
+        assertEquals("the destination is spoken", destination, row.text)
+        val field = device.findObject(By.descContains(app.getString(R.string.autofill_login_field)))
+        assertTrue("the login field has a spoken label", field != null && sheetField() != null)
+        assertEquals("the secondary action is labelled", app.getString(R.string.autofill_save_not_now), pick(app.getString(R.string.autofill_save_not_now)).text)
+        assertEquals("the primary action is labelled", app.getString(R.string.autofill_save_confirm), pick(app.getString(R.string.autofill_save_confirm)).text)
+        device.pressBack()
+        device.pressBack()
     }
 }

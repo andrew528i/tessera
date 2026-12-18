@@ -98,8 +98,9 @@ class AutofillFlowTest {
     }
 
     private fun confirmSave(login: String? = null, edit: String? = null) {
-        val button = device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 15_000)
-            ?: error("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+        var button = device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 15_000)
+        if (button == null) button = device.findObject(By.text("Update").pkg(app.packageName))
+        if (button == null) error("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
         if (login != null) assertEquals("the login is filled in the confirmation", login, sheetField().text)
         if (edit != null) sheetField().text = edit
         button.click()

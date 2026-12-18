@@ -10,9 +10,11 @@
     <string name="autofill_save_confirm">保存</string>
     <string name="autofill_save_not_now">後で</string>
     <string name="autofill_save_password_hint">Tessera はこのスマートフォンにパスワードを保持します。</string>
-    <string name="autofill_sheet_new">新しいログインを保存します</string>
-    <string name="autofill_sheet_update">「%1$s」のパスワードを更新します</string>
-    <string name="autofill_sheet_as_new">新しいログインとして保存</string>
+    <string name="autofill_save_update">更新</string>
+    <string name="autofill_destination_new">新しいログイン</string>
+    <string name="autofill_destination_update">「%1$s」を更新 › %2$s</string>
+    <string name="autofill_destination_new_group">新しいログイン › %1$s</string>
+    <string name="autofill_picker_update">「%1$s」を更新</string>
 
     <string name="autofill_search">検索</string>
     <string name="autofill_no_logins_yet">ログインはまだありません。Tessera で追加するか、サインイン後に保存してください。</string>
@@ -70,5 +72,5 @@
     <string name="quick_open">Tessera で開く</string>
     <string name="quick_one_time_code">ワンタイムコード</string>
     <string name="quick_copy">%1$sをコピー</string>
-    <string name="autofill_sheet_locked">Tessera はロックされています。ログインは今保存され、ロック解除時に追加されます。</string>
+    <string name="autofill_sheet_locked">Tessera のロック解除時に追加されます</string>
 </resources>

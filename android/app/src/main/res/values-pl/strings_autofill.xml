@@ -10,9 +10,11 @@
     <string name="autofill_save_confirm">Zapisz</string>
     <string name="autofill_save_not_now">Nie teraz</string>
     <string name="autofill_save_password_hint">Tessera przechowuje hasło na tym telefonie.</string>
-    <string name="autofill_sheet_new">Zapisuje nowy login</string>
-    <string name="autofill_sheet_update">Aktualizuje hasło w „%1$s”</string>
-    <string name="autofill_sheet_as_new">Zapisz jako nowy login</string>
+    <string name="autofill_save_update">Zaktualizuj</string>
+    <string name="autofill_destination_new">Nowy login</string>
+    <string name="autofill_destination_update">Zaktualizuj „%1$s” › %2$s</string>
+    <string name="autofill_destination_new_group">Nowy login › %1$s</string>
+    <string name="autofill_picker_update">Zaktualizuj „%1$s”</string>
 
     <string name="autofill_search">Szukaj</string>
     <string name="autofill_no_logins_yet">Nie ma jeszcze loginów. Dodaj jakiś w Tesserze albo zapisz ten po zalogowaniu.</string>
@@ -76,5 +78,5 @@
     <string name="quick_open">Otwórz w Tesserze</string>
     <string name="quick_one_time_code">Kod jednorazowy</string>
     <string name="quick_copy">Kopiuj: %1$s</string>
-    <string name="autofill_sheet_locked">Tessera jest zablokowana. Login zostanie zapisany teraz i dodany po odblokowaniu.</string>
+    <string name="autofill_sheet_locked">Dodawane po odblokowaniu Tessera</string>
 </resources>

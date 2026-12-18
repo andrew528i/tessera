@@ -34,6 +34,7 @@ data class AppSettings(
     val generatorStyle: String = "",
     val generatorLength: Int = 0,
     val declined: Set<String> = emptySet(),
+    val saveGroup: String = "",
 )
 
 const val SETUP_VERSION = 2
@@ -76,6 +77,7 @@ class Settings(private val context: Context) {
         val generatorStyle = stringPreferencesKey("generator_style")
         val generatorLength = intPreferencesKey("generator_length")
         val declined = stringSetPreferencesKey("declined_prompts")
+        val saveGroup = stringPreferencesKey("save_group")
     }
 
     private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -98,6 +100,7 @@ class Settings(private val context: Context) {
         generatorStyle = stored[Keys.generatorStyle].orEmpty(),
         generatorLength = stored[Keys.generatorLength] ?: 0,
         declined = stored[Keys.declined].orEmpty(),
+        saveGroup = stored[Keys.saveGroup].orEmpty(),
     )
 
     suspend fun setBiometric(value: Boolean) = context.store.edit { it[Keys.biometric] = value }
@@ -128,6 +131,8 @@ class Settings(private val context: Context) {
     suspend fun setSmsRelay(value: Boolean) = context.store.edit { it[Keys.smsRelay] = value }
 
     suspend fun setSetupSeen(value: Int) = context.store.edit { it[Keys.setupSeen] = value }
+
+    suspend fun setSaveGroup(value: String?) = context.store.edit { if (value.isNullOrEmpty()) it.remove(Keys.saveGroup) else it[Keys.saveGroup] = value }
 
     suspend fun decline(prompts: Collection<String>) = context.store.edit { it[Keys.declined] = it[Keys.declined].orEmpty() + prompts }
 

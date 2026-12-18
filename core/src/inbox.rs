@@ -39,6 +39,12 @@ pub struct LockedLogin {
     pub origin: Option<Origin>,
     pub created: u64,
     pub device: Id,
+    #[serde(default)]
+    pub update: Option<Id>,
+    #[serde(default)]
+    pub group: Option<Id>,
+    #[serde(default)]
+    pub as_new: bool,
 }
 
 impl LockedLogin {
@@ -66,6 +72,9 @@ impl LockedLogin {
         }
         if self.domain.is_none() && self.package.is_none() {
             return Err(invalid("the saved login has no target"));
+        }
+        if self.as_new && self.update.is_some() {
+            return Err(invalid("the saved login is malformed"));
         }
         if let Some(origin) = &self.origin {
             for text in [origin.place.as_deref(), origin.domain.as_deref(), origin.package.as_deref(), origin.username.as_deref()].into_iter().flatten() {

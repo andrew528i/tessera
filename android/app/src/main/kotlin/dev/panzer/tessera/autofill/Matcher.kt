@@ -11,7 +11,7 @@ import uniffi.tessera.siteSame as hostSame
 
 data class Target(val domain: String?, val packageName: String?, val viaApp: Boolean = false)
 
-data class MatchResult(val title: String?, val reason: String, val related: Int)
+data class MatchResult(val id: String?, val title: String?, val reason: String, val related: Int)
 
 object Matcher {
     private const val EXACT = 100

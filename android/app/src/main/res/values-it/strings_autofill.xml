@@ -10,9 +10,11 @@
     <string name="autofill_save_confirm">Salva</string>
     <string name="autofill_save_not_now">Non ora</string>
     <string name="autofill_save_password_hint">Tessera tiene la password su questo telefono.</string>
-    <string name="autofill_sheet_new">Salva un nuovo login</string>
-    <string name="autofill_sheet_update">Aggiorna la password di “%1$s”</string>
-    <string name="autofill_sheet_as_new">Salva come nuovo login</string>
+    <string name="autofill_save_update">Aggiorna</string>
+    <string name="autofill_destination_new">Nuovo login</string>
+    <string name="autofill_destination_update">Aggiorna “%1$s” › %2$s</string>
+    <string name="autofill_destination_new_group">Nuovo login › %1$s</string>
+    <string name="autofill_picker_update">Aggiorna “%1$s”</string>
 
     <string name="autofill_search">Cerca</string>
     <string name="autofill_no_logins_yet">Ancora nessun login. Aggiungine uno in Tessera, oppure salva questo dopo aver effettuato l\'accesso.</string>
@@ -74,5 +76,5 @@
     <string name="quick_open">Apri in Tessera</string>
     <string name="quick_one_time_code">Codice monouso</string>
     <string name="quick_copy">Copia %1$s</string>
-    <string name="autofill_sheet_locked">Tessera è bloccata. Il login viene salvato ora e aggiunto allo sblocco.</string>
+    <string name="autofill_sheet_locked">Aggiunto allo sblocco di Tessera</string>
 </resources>

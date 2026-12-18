@@ -82,7 +82,6 @@ class VaultListTest {
                     app.vault.enter()
                 }
             }
-            app.vault.ungate()
             instrumentation.runOnMainSync {
                 app.filters.query.value = ""
                 app.filters.group.value = ALL_GROUPS
@@ -628,18 +627,24 @@ class VaultListTest {
             app.clock = { start() + millis }
             try {
                 compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-                waitFor("gate")
+                compose.waitForIdle()
             } finally {
                 app.clock = start
             }
-            compose.onNodeWithTag("password").performTextInput(password!!)
-            compose.onNodeWithTag("password").performImeAction()
-            waitGone("gate")
         }
 
         away(10_000)
+        waitFor("entries")
         assertEquals("a short look away keeps the list", "TOTP", app.filters.tag.value)
+        assertEquals(work, app.filters.group.value)
+        assertEquals("the vault stays open for a short look away", Stage.Unlocked, app.vault.stage.value)
+
         away(16 * 60_000L)
+        waitFor("password")
+        assertEquals("the vault locks after the time chosen in the settings", Stage.Locked, app.vault.stage.value)
+        compose.onNodeWithTag("password").performTextInput(password!!)
+        compose.onNodeWithTag("password").performImeAction()
+        waitFor("entries")
         compose.waitUntil(5_000) { app.filters.tag.value == null }
         assertEquals("", app.filters.query.value)
         assertEquals(ALL_GROUPS, app.filters.group.value)

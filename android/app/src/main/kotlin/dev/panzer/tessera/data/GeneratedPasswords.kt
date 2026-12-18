@@ -92,6 +92,11 @@ class GeneratedPasswords(context: Context) {
     }
 
     @Synchronized
+    fun forgetMemory() {
+        _items.value = emptyList()
+    }
+
+    @Synchronized
     fun clear() {
         sealed.clear()
         _items.value = emptyList()

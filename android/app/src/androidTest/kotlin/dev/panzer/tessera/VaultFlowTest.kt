@@ -337,11 +337,8 @@ class VaultFlowTest {
         waitFor("trashList")
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        waitFor("gate")
-        compose.onNodeWithTag("password").performTextInput(password)
-        compose.onNodeWithTag("password").performImeAction()
-        waitGone("gate")
-        assertTrue("the settings stayed open behind the lock", compose.exists("trashList") && !compose.exists("entries"))
+        waitFor("trashList")
+        assertEquals("the vault stays open inside the auto-lock time", Stage.Unlocked, app.vault.stage.value)
         compose.onNodeWithTag("back").performScrollTo().performClick()
         waitFor("entries")
 

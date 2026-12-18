@@ -53,7 +53,6 @@ class ShortcutsTest {
         val password = arguments.getString("password")
         assumeTrue("needs a test hub, run make check", link != null && password != null)
         app.expectingReturn = false
-        app.vault.ungate()
         runBlocking {
             if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Emulator")
         }

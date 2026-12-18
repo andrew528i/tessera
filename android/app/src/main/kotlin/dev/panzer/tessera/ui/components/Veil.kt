@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.data.Stage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -70,6 +71,8 @@ fun Modifier.veiled(): Modifier {
 
 @Composable
 fun Ungated(content: @Composable () -> Unit) {
-    val gated by TesseraApplication.of(LocalContext.current).vault.gated.collectAsStateWithLifecycle()
-    if (!gated) content()
+    val vault = TesseraApplication.of(LocalContext.current).vault
+    val stage by vault.stage.collectAsStateWithLifecycle()
+    val session by vault.session.collectAsStateWithLifecycle()
+    if (stage == Stage.Unlocked && session == null) content()
 }

@@ -5,8 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -15,13 +13,15 @@ import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.AutofillIndex
 import dev.panzer.tessera.data.Background
 import dev.panzer.tessera.data.Biometric
-import dev.panzer.tessera.data.DEFAULT_AUTO_LOCK
+import dev.panzer.tessera.data.DEFAULT_LOCK_AFTER
 import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.GeneratedPasswords
 import dev.panzer.tessera.data.LockedSaves
 import dev.panzer.tessera.data.Settings
 import dev.panzer.tessera.data.Vault
+import dev.panzer.tessera.data.minutes
 import dev.panzer.tessera.ui.ListFilters
+import uniffi.tessera.LockAfter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -49,13 +49,9 @@ class TesseraApplication : Application() {
     var pendingRoute: String? = null
     private var leftAt = 0L
     internal var clock: () -> Long = SystemClock::elapsedRealtime
-
-    private val handler = Handler(Looper.getMainLooper())
-    private val lockLater = Runnable { vault.lock() }
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     @Volatile
-    private var autoLockMillis = DEFAULT_AUTO_LOCK * 60_000L
-    private var foreground = false
+    private var lockMode: LockAfter = DEFAULT_LOCK_AFTER
 
     override fun onCreate() {
         super.onCreate()
@@ -65,15 +61,19 @@ class TesseraApplication : Application() {
         generated = GeneratedPasswords(this)
         locked = LockedSaves(this)
         vault = Vault(this, settings, index, generated, locked)
+        vault.clock = { clock() }
         biometric = Biometric(this)
         background = Background(this, settings, vault)
         background.start(scope)
-        scope.launch { settings.values.collect { autoLockMillis = it.autoLockMinutes * 60_000L } }
+        scope.launch {
+            settings.values.collect {
+                lockMode = it.lockAfter
+                vault.setLockAfter(it.lockAfter)
+            }
+        }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
-                foreground = true
-                filters.shown(clock(), autoLockMillis)
-                lockWhenIdle()
+                filters.shown(clock(), lockMode.minutes?.let { it * 60_000L } ?: 0L)
                 if (vault.isPaired()) {
                     val host = Addresses.wifi(this@TesseraApplication)
                     scope.launch { val _ = runCatching { if (host != null) vault.serve(host) else vault.stopServing() } }
@@ -81,16 +81,14 @@ class TesseraApplication : Application() {
             }
 
             override fun onStop(owner: LifecycleOwner) {
-                foreground = false
                 filters.hidden(clock())
-                lockWhenIdle()
                 scope.launch { val _ = runCatching { vault.stopServing() } }
             }
         })
         registerReceiver(
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
-                    vault.lock()
+                    screenOff()
                 }
             },
             IntentFilter(Intent.ACTION_SCREEN_OFF),
@@ -113,19 +111,23 @@ class TesseraApplication : Application() {
     }
 
     fun touched() {
-        if (foreground) lockWhenIdle()
+        vault.noteUse()
     }
-    private fun lockWhenIdle() {
-        handler.removeCallbacks(lockLater)
-        handler.postDelayed(lockLater, autoLockMillis)
+
+    private fun order(): LockAfter = vault.lockAfter
+
+    internal fun screenOff() {
+        vault.event(screenOff = true)
     }
 
     fun left() {
-        if (expectingReturn) leftAt = SystemClock.elapsedRealtime() else vault.gate()
+        if (expectingReturn) leftAt = clock() else vault.event(left = true)
     }
 
     fun returned() {
-        if (expectingReturn && leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > RETURN_GRACE_MILLIS) vault.gate()
+        if (expectingReturn && leftAt > 0 && clock() - leftAt > RETURN_GRACE_MILLIS) vault.event(left = true)
+        vault.event(opened = true)
+        if (vault.isUiUnlocked()) vault.noteUse()
         expectingReturn = false
         leftAt = 0
     }

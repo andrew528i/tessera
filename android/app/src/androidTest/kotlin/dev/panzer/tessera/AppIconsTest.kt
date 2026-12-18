@@ -63,7 +63,6 @@ class AppIconsTest {
                     app.vault.enter()
                 }
             }
-            app.vault.ungate()
             instrumentation.runOnMainSync {
                 app.filters.query.value = ""
                 app.filters.group.value = ALL_GROUPS

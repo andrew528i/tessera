@@ -63,7 +63,6 @@ class GroupEntriesTest {
                     app.vault.enter()
                 }
             }
-            app.vault.ungate()
             instrumentation.runOnMainSync {
                 app.filters.query.value = ""
                 app.filters.group.value = ALL_GROUPS
@@ -72,7 +71,6 @@ class GroupEntriesTest {
         }
 
         override fun after() {
-            app.vault.ungate()
             runBlocking { app.settings.setSetupSeen(setupSeen) }
         }
     }

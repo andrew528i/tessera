@@ -23,7 +23,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -44,12 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,7 +84,6 @@ import dev.panzer.tessera.ui.screens.SettingsScreen
 import dev.panzer.tessera.ui.screens.SetupScreen
 import dev.panzer.tessera.ui.screens.StartScreen
 import dev.panzer.tessera.ui.screens.TrashScreen
-import dev.panzer.tessera.ui.screens.UnlockPanel
 import dev.panzer.tessera.ui.screens.UnlockScreen
 import dev.panzer.tessera.ui.screens.VaultScreen
 import dev.panzer.tessera.ui.theme.Palette
@@ -196,7 +189,6 @@ private fun Screen(content: @Composable () -> Unit) {
 private fun Root(activity: FragmentActivity, pairingLink: String?, opening: String?, onOpened: () -> Unit) {
     val vault = TesseraApplication.of(activity).vault
     val stage by vault.stage.collectAsStateWithLifecycle()
-    val gated by vault.gated.collectAsStateWithLifecycle()
     AnimatedContent(
         targetState = stage,
         transitionSpec = {
@@ -209,25 +201,9 @@ private fun Root(activity: FragmentActivity, pairingLink: String?, opening: Stri
             when (current) {
                 Stage.Unpaired -> StartScreen(activity, pairingLink)
                 Stage.Locked -> UnlockScreen(activity)
-                Stage.Unlocked -> {
-                    Box(if (gated) Modifier.fillMaxSize().clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup() else Modifier.fillMaxSize()) {
-                        Unlocked(activity, opening, onOpened)
-                    }
-                    if (gated) Gate(activity)
-                }
+                Stage.Unlocked -> Unlocked(activity, opening, onOpened)
             }
         }
-    }
-}
-
-@Composable
-private fun Gate(activity: FragmentActivity) {
-    val vault = TesseraApplication.of(activity).vault
-    val focus = LocalFocusManager.current
-    LaunchedEffect(Unit) { focus.clearFocus(force = true) }
-    BackHandler { activity.moveTaskToBack(true) }
-    Box(Modifier.fillMaxSize().background(Palette.background).pointerInput(Unit) {}.testTag("gate")) {
-        UnlockPanel(activity, stringResource(R.string.unlock_subtitle)) { vault.ungate() }
     }
 }
 

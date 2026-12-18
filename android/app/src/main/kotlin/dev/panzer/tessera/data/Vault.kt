@@ -1,7 +1,11 @@
 package dev.panzer.tessera.data
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import dev.panzer.tessera.Features
+import dev.panzer.tessera.autofill.Target as FillTarget
 import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.USERNAME
 import java.io.File
@@ -55,6 +59,13 @@ import uniffi.tessera.Target
 import uniffi.tessera.Tessera
 import uniffi.tessera.TesseraException
 import uniffi.tessera.Version
+import uniffi.tessera.LockAfter
+import uniffi.tessera.LockEvents
+import uniffi.tessera.fillSameTarget
+import uniffi.tessera.fillSessionDeadline
+import uniffi.tessera.fillSessionEnds
+import uniffi.tessera.lockDeadline
+import uniffi.tessera.lockDue
 import uniffi.tessera.maskedValue
 
 enum class Stage { Unpaired, Locked, Unlocked }
@@ -106,8 +117,17 @@ class Vault(
     private val _stage = MutableStateFlow(if (core.isSetUp()) Stage.Locked else Stage.Unpaired)
     val stage: StateFlow<Stage> = _stage.asStateFlow()
 
-    private val _gated = MutableStateFlow(false)
-    val gated: StateFlow<Boolean> = _gated.asStateFlow()
+    private val _session = MutableStateFlow<FillTarget?>(null)
+    val session: StateFlow<FillTarget?> = _session.asStateFlow()
+
+    internal var clock: () -> Long = SystemClock::elapsedRealtime
+    internal var lockAfter: LockAfter = DEFAULT_LOCK_AFTER
+    private val handler = Handler(Looper.getMainLooper())
+    private val lockTimer = Runnable { checkLock() }
+    private var lastUsed = 0L
+    private var sessionStarted = 0L
+    private var sessionTouched = 0L
+    private var holds = 0
 
     private val _entries = MutableStateFlow<List<Entry>>(emptyList())
     val entries: StateFlow<List<Entry>> = _entries.asStateFlow()
@@ -150,6 +170,11 @@ class Vault(
         _entries.value = emptyList()
         _groups.value = emptyList()
         _newerFormat.value = false
+        handler.removeCallbacks(lockTimer)
+        _session.value = null
+        lastUsed = 0
+        sessionStarted = 0
+        sessionTouched = 0
         if (_stage.value == Stage.Unlocked) _stage.value = Stage.Locked
     }
 
@@ -248,7 +273,6 @@ class Vault(
         Diagnostics.log("vault", "this phone left its vault and was reset")
         forget()
         _sync.value = SyncState()
-        _gated.value = false
         _stage.value = Stage.Unpaired
         _lockedNotice.value = null
         _newerFormat.value = false
@@ -384,13 +408,154 @@ class Vault(
         }
     }
 
+    @Synchronized
     fun enter() {
         if (!core.isUnlocked()) return
-        _gated.value = false
+        val now = clock()
+        _session.value = null
+        lastUsed = now
         _stage.value = Stage.Unlocked
+        scheduleLock()
         syncSoon(0)
         backfill?.cancel()
         backfill = scope.launch { backfillApps(null) }
+    }
+
+    @Synchronized
+    fun enterFill(target: FillTarget) {
+        if (!core.isUnlocked()) return
+        val now = clock()
+        sessionStarted = now
+        sessionTouched = now
+        lastUsed = now
+        _session.value = target
+        scheduleLock()
+    }
+
+    @Synchronized
+    fun isUnlockedFor(target: FillTarget): Boolean {
+        checkLock()
+        if (_stage.value != Stage.Unlocked && _session.value == null) return false
+        val open = _session.value ?: return _stage.value == Stage.Unlocked
+        return sameTarget(open, target)
+    }
+
+    @Synchronized
+    fun isUiUnlocked(): Boolean {
+        checkLock()
+        return _stage.value == Stage.Unlocked && _session.value == null
+    }
+
+    @Synchronized
+    fun inFillSession(): Boolean {
+        checkLock()
+        return _session.value != null
+    }
+
+    @Synchronized
+    fun noteUse() {
+        if (_stage.value != Stage.Unlocked || _session.value != null) return
+        lastUsed = clock()
+        scheduleLock()
+    }
+
+    @Synchronized
+    fun setLockAfter(mode: LockAfter) {
+        lockAfter = mode
+        checkLock()
+        scheduleLock()
+    }
+
+    @Synchronized
+    fun touchSession(target: FillTarget? = null) {
+        lastUsed = clock()
+        if (_session.value == null) {
+            scheduleLock()
+            return
+        }
+        val open = _session.value ?: return
+        if (target != null && !sameTarget(open, target)) {
+            scheduleLock()
+            return
+        }
+        sessionTouched = clock()
+        checkLock()
+        scheduleLock()
+    }
+
+    @Synchronized
+    fun hold() {
+        holds++
+        if (holds == 1) handler.removeCallbacks(lockTimer)
+    }
+
+    @Synchronized
+    fun release() {
+        if (holds > 0) holds--
+        if (holds == 0) {
+            checkLock()
+            scheduleLock()
+        }
+    }
+
+    @Synchronized
+    fun isHeld(): Boolean = holds > 0
+
+    @Synchronized
+    fun checkLock() {
+        if (holds > 0) return
+        if (_stage.value != Stage.Unlocked && _session.value == null) return
+        val now = clock()
+        val events = LockEvents(left = false, screenOff = false, manual = false, restart = false, opened = false)
+        if (_session.value != null) {
+            if (fillSessionEnds(sessionStarted.toULong(), sessionTouched.toULong(), now.toULong(), events)) {
+                Diagnostics.log("vault", "the fill session ended")
+                lock()
+            }
+            return
+        }
+        if (lockDue(now.toULong(), lastUsed.toULong(), lockAfter, events)) {
+            Diagnostics.log("vault", "the idle time ended")
+            lock()
+        }
+    }
+
+    @Synchronized
+    fun event(left: Boolean = false, screenOff: Boolean = false, manual: Boolean = false, restart: Boolean = false, opened: Boolean = false) {
+        if (_stage.value != Stage.Unlocked && _session.value == null) return
+        val now = clock()
+        val events = LockEvents(left = left, screenOff = screenOff, manual = manual, restart = restart, opened = opened)
+        if (_session.value != null) {
+            if (fillSessionEnds(sessionStarted.toULong(), sessionTouched.toULong(), now.toULong(), events)) {
+                Diagnostics.log("vault", "the fill session ended")
+                lock()
+            }
+            return
+        }
+        if (lockDue(now.toULong(), lastUsed.toULong(), lockAfter, events)) {
+            Diagnostics.log("vault", "locked by the setting")
+            lock()
+        }
+    }
+
+    private fun scheduleLock() {
+        handler.removeCallbacks(lockTimer)
+        if (holds > 0) return
+        val now = clock()
+        val deadline = when {
+            _session.value != null -> fillSessionDeadline(sessionStarted.toULong(), sessionTouched.toULong()).toLong()
+            _stage.value == Stage.Unlocked -> lockDeadline(lastUsed.toULong(), lockAfter)?.toLong()
+            else -> null
+        } ?: return
+        handler.postDelayed(lockTimer, (deadline - now).coerceAtLeast(0L))
+    }
+
+    private fun sameTarget(open: FillTarget, requested: FillTarget): Boolean =
+        fillSameTarget(open.domain, open.packageName, requested.domain, requested.packageName)
+
+    private fun isOpen(): Boolean {
+        checkLock()
+        return _stage.value == Stage.Unlocked || _session.value != null
     }
 
     fun refreshApp(packageName: String) {
@@ -404,23 +569,22 @@ class Vault(
             .onFailure { Diagnostics.log("vault", "could not remember app names and icons", it) }
     }
 
-    fun gate() {
-        if (_stage.value == Stage.Unlocked) _gated.value = true
-    }
-
-    fun ungate() {
-        _gated.value = false
-    }
-
     suspend fun checkTotp(text: String) = stateless { it.checkTotp(text) }
 
     suspend fun keySecret(): ByteArray = call { it.keySecret() }
 
+    @Synchronized
     fun lock() {
         pendingSync?.cancel()
         backfill?.cancel()
         backfill = null
+        handler.removeCallbacks(lockTimer)
+        _session.value = null
+        lastUsed = 0
+        sessionStarted = 0
+        sessionTouched = 0
         core.lock()
+        history.forgetMemory()
         forget()
     }
 
@@ -465,7 +629,7 @@ class Vault(
 
     suspend fun noteGeneratedUsername(domain: String?, packageName: String?, username: String) {
         val name = username.trim().takeIf { it.isNotEmpty() } ?: return
-        if (stage.value != Stage.Unlocked) return
+        if (!isOpen()) return
         val recent = withContext(Dispatchers.IO) {
             history.recent(domain, packageName) ?: history.load().firstOrNull { kept ->
                 kept.username.isNullOrEmpty() && System.currentTimeMillis() - kept.created < GeneratedPasswords.SIGNUP_MILLIS &&
@@ -484,17 +648,17 @@ class Vault(
     }
 
     suspend fun app(packageName: String): uniffi.tessera.AppInfo? =
-        if (_stage.value != Stage.Unlocked) null else runCatching { call { it.app(packageName) } }.getOrNull()
+        if (!isOpen()) null else runCatching { call { it.app(packageName) } }.getOrNull()
 
     suspend fun rememberApp(packageName: String, name: String, icon: ByteArray?): Boolean {
-        if (_stage.value != Stage.Unlocked) return false
+        if (!isOpen()) return false
         val saved = runCatching { call { it.rememberApp(packageName, name, icon) } }.getOrDefault(false)
         if (saved) syncSoon(SYNC_DELAY_MILLIS)
         return saved
     }
 
     fun markUsed(id: String) {
-        if (stage.value != Stage.Unlocked) return
+        if (!isOpen()) return
         scope.launch {
             runCatching {
                 call { it.markUsed(id) }
@@ -701,8 +865,8 @@ class Vault(
 
     fun isPaired(): Boolean = _stage.value != Stage.Unpaired
 
-    private companion object {
-        const val SYNC_DELAY_MILLIS = 1_500L
-        const val RESET_SYNC_MILLIS = 15_000L
+    companion object {
+        private const val SYNC_DELAY_MILLIS = 1_500L
+        private const val RESET_SYNC_MILLIS = 15_000L
     }
 }

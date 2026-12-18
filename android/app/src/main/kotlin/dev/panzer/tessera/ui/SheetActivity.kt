@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Biometric
 import dev.panzer.tessera.data.Diagnostics
@@ -84,6 +85,8 @@ abstract class SheetActivity : FragmentActivity() {
 
     protected open val showsVault: Boolean = false
 
+    protected open fun fillTarget(): Target? = null
+
     protected abstract fun proceed()
 
     @Composable
@@ -99,6 +102,7 @@ abstract class SheetActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         val app = TesseraApplication.of(this)
+        app.vault.hold()
         setResult(RESULT_CANCELED)
         setContent {
             val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
@@ -138,18 +142,31 @@ abstract class SheetActivity : FragmentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        TesseraApplication.of(this).vault.release()
+        super.onDestroy()
+    }
+
     private suspend fun start() {
         val app = TesseraApplication.of(this)
+        val target = fillTarget()
+        val open = if (target != null) app.vault.isUnlockedFor(target) else app.vault.isUiUnlocked()
         when {
             !needsUnlock() -> proceed()
             app.vault.stage.value == Stage.Unpaired -> {
                 Toast.makeText(this, R.string.sheet_pair_first, Toast.LENGTH_LONG).show()
                 finish()
             }
-            app.vault.stage.value == Stage.Unlocked && !verifies && !(showsVault && app.vault.gated.value) -> proceed()
+            open && !verifies -> proceed()
             app.settings.values.first().biometric && app.biometric.available && app.biometric.enrolled -> fingerprint()
             else -> step = Step.Password
         }
+    }
+
+    private fun entered() {
+        val vault = TesseraApplication.of(this).vault
+        val target = fillTarget()
+        if (target != null && vault.stage.value != Stage.Unlocked) vault.enterFill(target) else vault.enter()
     }
 
     private suspend fun fingerprint() {
@@ -171,7 +188,7 @@ abstract class SheetActivity : FragmentActivity() {
                 step = Step.Working
                 runCatching { app.vault.unlockWith(app.biometric.open(outcome.cipher)) }
                     .onSuccess {
-                        app.vault.enter()
+                        entered()
                         proceed()
                     }
                     .onFailure {
@@ -223,7 +240,7 @@ abstract class SheetActivity : FragmentActivity() {
                 runCatching { app.vault.unlock(password) }
                     .onSuccess {
                         password = ""
-                        app.vault.enter()
+                        entered()
                         proceed()
                     }
                     .onFailure { error = describe(this@SheetActivity, it) }

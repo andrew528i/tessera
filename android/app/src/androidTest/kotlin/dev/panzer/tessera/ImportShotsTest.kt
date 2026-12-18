@@ -63,7 +63,6 @@ class ImportShotsTest {
                     app.vault.enter()
                 }
             }
-            app.vault.ungate()
         }
 
         override fun after() {

@@ -89,15 +89,15 @@ class TesseraAutofillService : AutofillService() {
             return
         }
         forgetUsedCodes()
-        val form = runCatching { trusted(Form.parse(context.structure, context.focusedId, manual = request.flags and FillRequest.FLAG_MANUAL_REQUEST != 0)) }
-            .onFailure { Diagnostics.log("autofill", "could not read the form", it) }
-            .getOrNull()
+        val previous = request.fillContexts.dropLast(1).asReversed().mapNotNull { context ->
+            runCatching { Form.parse(context.structure, quiet = true) }.getOrNull()
+        }
+        val form = runCatching {
+            trusted(Form.parse(context.structure, context.focusedId, manual = request.flags and FillRequest.FLAG_MANUAL_REQUEST != 0, previous = previous.map(::signature)))
+        }.onFailure { Diagnostics.log("autofill", "could not read the form", it) }.getOrNull()
         if (form == null || form.empty) {
             callback.onSuccess(null)
             return
-        }
-        val previous = request.fillContexts.dropLast(1).asReversed().mapNotNull { context ->
-            runCatching { Form.parse(context.structure, quiet = true) }.getOrNull()
         }
         (form.username ?: previous.firstNotNullOfOrNull { it.username })?.let { name ->
             RecentLogins.remember(form.target, name)
@@ -119,6 +119,8 @@ class TesseraAutofillService : AutofillService() {
         }
         cancellation.setOnCancelListener { job.cancel() }
     }
+
+    private fun signature(item: Form): List<String> = (item.usernames + item.passwords + item.codes).map { it.toString() }
 
     private fun trusted(form: Form): Form =
         if (form.target.domain != null && !Browsers.isBrowser(this, form.target.packageName)) form.copy(target = form.target.copy(viaApp = true)) else form
@@ -164,14 +166,11 @@ class TesseraAutofillService : AutofillService() {
         val codeTargets = form.codeTargets
         val sms = SmsCodes.latest(length = if (form.digits) form.codes.size else null)
         val unlocked = vault.stage.value == Stage.Unlocked
-        fun signature(item: Form) = (item.usernames + item.passwords + item.codes).joinToString(",") { it.toString() }
-        val current = signature(form)
-        val steps = previous.map(::signature).filter { it != current }.distinct().size
         Diagnostics.log(
             "autofill",
             "decided target=${form.target.domain ?: form.target.packageName} viaApp=${form.target.viaApp} usernames=${form.usernames.size} passwords=${form.passwords.size} " +
                 "fresh=${form.fresh.size} codes=${form.codes.size} codeTargets=${codeTargets.size} digits=${form.digits} numeric=${form.numeric} " +
-                "steps=$steps earlier=${earlier != null} smsWaiting=${sms != null} locked=${!unlocked} " +
+                "steps=${form.steps} earlier=${earlier != null} smsWaiting=${sms != null} locked=${!unlocked} " +
                 "inline=${request.inlineSuggestionsRequest?.inlinePresentationSpecs?.size ?: 0}/${request.inlineSuggestionsRequest?.maxSuggestionCount ?: 0}",
         )
         val codeFields = form.copy(usernames = emptyList(), passwords = emptyList(), codes = codeTargets, focusedOther = null)

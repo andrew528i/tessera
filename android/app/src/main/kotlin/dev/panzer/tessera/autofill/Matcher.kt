@@ -9,6 +9,11 @@ import dev.panzer.tessera.data.Networks
 import dev.panzer.tessera.data.Search
 import uniffi.tessera.Entry
 import uniffi.tessera.Kind
+import uniffi.tessera.VerifiedHosts
+import uniffi.tessera.matchAppToken
+import uniffi.tessera.matchBelongs
+import uniffi.tessera.matchScore
+import uniffi.tessera.matchTokens
 import uniffi.tessera.siteBase
 import uniffi.tessera.siteSame as hostSame
 
@@ -17,20 +22,15 @@ data class Target(val domain: String?, val packageName: String?, val viaApp: Boo
 data class MatchResult(val id: String?, val title: String?, val reason: String, val related: Int)
 
 object Matcher {
-    private const val EXACT = 100
-    private const val PAGE = 90
-    private const val LINKED = 85
     private const val SAME_SITE = 80
-    private const val APP = 60
     private val noise = setOf("com", "org", "net", "android", "app", "apps", "mobile", "client", "ru", "io", "dev", "www", "google")
     private val none: (String) -> Collection<String> = { emptyList() }
 
     fun base(host: String): String = siteBase(host)
 
-    fun tokens(packageName: String?): List<String> =
-        packageName?.lowercase()?.split('.')?.filter { it.length >= 2 && it !in noise }.orEmpty()
+    fun tokens(packageName: String?): List<String> = if (packageName == null) emptyList() else matchTokens(packageName)
 
-    fun appToken(host: String): String = base(host).substringBefore('.')
+    fun appToken(host: String): String = matchAppToken(host)
 
     private fun hosts(entry: Entry): List<String> =
         entry.urls.map { it.trim().lowercase() }.filterNot { it.startsWith("androidapp://") }.map { Search.host(it) }.filter { it.isNotEmpty() }
@@ -40,47 +40,19 @@ object Matcher {
 
     private fun packages(entry: Entry): List<String> = apps(entry).map { it.removePrefix("androidapp://") }
 
+    private fun verifiedFor(entry: Entry, verified: (String) -> Collection<String>): List<VerifiedHosts> =
+        packages(entry).distinct().map { pkg -> VerifiedHosts(pkg, verified(pkg).toList()) }
+
     fun score(entry: Entry, target: Target, verified: (String) -> Collection<String> = none): Int {
         if (entry.kind != Kind.LOGIN || entry.trashed != null) return 0
-        val aliases = apps(entry)
-        val found = hosts(entry)
-        val domain = target.domain?.lowercase()?.removePrefix("www.")?.takeIf { !target.viaApp }
-        if (domain != null) {
-            return when {
-                found.any { it == domain } -> EXACT
-                found.any { hostSame(it, domain) } -> SAME_SITE
-                packages(entry).any { pkg -> verified(pkg).any { hostSame(it, domain) } } -> LINKED
-                else -> 0
-            }
-        }
-        val packageName = target.packageName?.lowercase() ?: return 0
-        val page = target.domain?.lowercase()?.removePrefix("www.")?.takeIf { target.viaApp }
-        if (aliases.any { it == "androidapp://$packageName" }) return if (page != null && found.any { it == page }) EXACT + 10 else EXACT
-        val names = tokens(packageName)
-        val named = entry.title.lowercase().replace(" ", "") in names
-        return when {
-            found.any { appToken(it) in names } -> APP
-            page != null && packages(entry).any { pkg -> verified(pkg).any { hostSame(it, page) } } -> LINKED
-            page != null && found.any { it == page } -> PAGE
-            named -> 40
-            else -> 0
-        }
+        return matchScore(entry.title, entry.urls, target.domain, target.packageName, target.viaApp, verifiedFor(entry, verified))
     }
 
     fun sameSite(entry: Entry, target: Target): Boolean = score(entry, target) >= SAME_SITE
 
     fun belongs(entry: Entry, target: Target, verified: (String) -> Collection<String> = none): Boolean {
         if (entry.kind != Kind.LOGIN || entry.trashed != null) return false
-        val packageName = target.packageName?.lowercase()
-        if (packageName != null && apps(entry).any { it == "androidapp://$packageName" }) return true
-        val domain = target.domain?.lowercase()?.removePrefix("www.")
-        if (domain != null) {
-            if (hosts(entry).any { hostSame(it, domain) }) return true
-            return packages(entry).any { pkg -> verified(pkg).any { hostSame(it, domain) } }
-        }
-        if (packageName == null) return false
-        val names = tokens(packageName)
-        return hosts(entry).any { appToken(it) in names }
+        return matchBelongs(entry.urls, target.domain, target.packageName, target.viaApp, verifiedFor(entry, verified))
     }
 
     fun linkable(entry: Entry, target: Target): Boolean {

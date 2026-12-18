@@ -1150,12 +1150,12 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="399"/>
         <source>Reads saved logins from Firefox on this computer</source>
-        <translation>Читает сохранённые логины из Firefox на этом компьютере</translation>
+        <translation>Читает сохранённые логины из Firefox на этом компьютере</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="400"/>
         <source>Reads saved logins from LibreWolf on this computer</source>
-        <translation>Читает сохранённые логины из LibreWolf на этом компьютере</translation>
+        <translation>Читает сохранённые логины из LibreWolf на этом компьютере</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="425"/>
@@ -1180,7 +1180,7 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="466"/>
         <source>Enter a file password and export</source>
-        <translation>Введите пароль файла и экспортируйте</translation>
+        <translation>Введите пароль файла и экспортируйте</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="472"/>
@@ -1190,12 +1190,12 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="472"/>
         <source>Export again and choose “Password protected” JSON</source>
-        <translation>Экспортируйте его снова и выберите «Защищённый&#xa0;паролем»&#xa0;JSON</translation>
+        <translation>Экспортируйте его снова и выберите «Защищённый паролем» JSON</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="478"/>
         <source>This file is not supported</source>
-        <translation>Этот файл не поддерживается</translation>
+        <translation>Этот файл не поддерживается</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="478"/>
@@ -1492,7 +1492,7 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="860"/>
         <source>Installed on this computer</source>
-        <translation>Установлены на этом компьютере</translation>
+        <translation>Установлены на этом компьютере</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="890"/>
@@ -1514,7 +1514,7 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="1089"/>
         <source>%1 keeps your passwords locked on this computer. Export them to a file in %1, then choose it here.</source>
-        <translation>%1 хранит пароли в защищённом виде на этом компьютере. Экспортируйте их в файл в %1 и выберите его здесь.</translation>
+        <translation>%1 хранит пароли в защищённом виде на этом компьютере. Экспортируйте их в файл в %1 и выберите его здесь.</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="1201"/>
@@ -1540,7 +1540,7 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="1257"/>
         <source>Already in Tessera</source>
-        <translation>Уже в Tessera</translation>
+        <translation>Уже в Tessera</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="1265"/>
@@ -2312,17 +2312,17 @@
     <message>
         <location filename="../qml/MainWindow.qml" line="1211"/>
         <source>Your passwords live encrypted on your own devices and sync between them directly</source>
-        <translation>Ваши пароли хранятся в&#xa0;зашифрованном виде на&#xa0;ваших устройствах и синхронизируются между ними напрямую</translation>
+        <translation>Ваши пароли хранятся в зашифрованном виде на ваших устройствах и синхронизируются между ними напрямую</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="1229"/>
         <source>Moving from another password manager?</source>
-        <translation>Перейти из другого менеджера паролей?</translation>
+        <translation>Перейти из другого менеджера паролей?</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="1236"/>
         <source>I already use Tessera on another device</source>
-        <translation>Я уже пользуюсь Tessera на другом устройстве</translation>
+        <translation>Я уже пользуюсь Tessera на другом устройстве</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="2223"/>
@@ -2618,7 +2618,7 @@
     <message>
         <location filename="../qml/MainWindow.qml" line="2934"/>
         <source>Synced · Update ›</source>
-        <translation>Готово · Обновить ›</translation>
+        <translation>Синхронизировано · Обновить ›</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="3124"/>
@@ -2633,7 +2633,7 @@
     <message>
         <location filename="../qml/MainWindow.qml" line="2937"/>
         <source>Synced · %1</source>
-        <translation>Готово · %1</translation>
+        <translation>Синхронизировано · %1</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="3143"/>
@@ -4129,7 +4129,7 @@
     <message>
         <location filename="daemon.cpp" line="51"/>
         <source>this Firefox profile has a primary password; export the logins from Firefox to a file</source>
-        <translation>В этом профиле Firefox задан основной пароль. Экспортируйте логины из Firefox в файл</translation>
+        <translation>В этом профиле Firefox задан основной пароль. Экспортируйте логины из Firefox в файл</translation>
     </message>
     <message>
         <location filename="rust.cpp" line="148"/>

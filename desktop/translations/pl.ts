@@ -2618,7 +2618,7 @@
     <message>
         <location filename="../qml/MainWindow.qml" line="2934"/>
         <source>Synced · Update ›</source>
-        <translation>Gotowe · Zaktualizuj ›</translation>
+        <translation>Zsynchronizowano · Zaktualizuj ›</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="3124"/>
@@ -2633,7 +2633,7 @@
     <message>
         <location filename="../qml/MainWindow.qml" line="2937"/>
         <source>Synced · %1</source>
-        <translation>Gotowe · %1</translation>
+        <translation>Zsynchronizowano · %1</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="3143"/>

@@ -379,6 +379,27 @@ class AutofillSaveTest {
     }
 
     @Test
+    fun thePickerOffersDoneAndKeepsThePrimaryActionReachable() {
+        form()
+        type("Username", "keeper@example.com")
+        type("Password", "keeper-pass-1")
+        pick("Sign in").click()
+        offerSave()
+        val row = device.findObjects(By.textContains("New login")).maxByOrNull { it.visibleBounds.centerY() } ?: error("no destination row")
+        val rowText = row.text
+        row.click()
+        val doneText = app.getString(R.string.setup_done)
+        val done = device.wait(Until.findObject(By.text(doneText).pkg(app.packageName)), 5_000)
+        assertTrue("the open picker offers Done", done != null)
+        val primary = primaryButton()
+        assertTrue("the primary action stays reachable", primary.text == "Save" || primary.text == "Update")
+        done!!.click()
+        waitFor("Done closes the picker") { device.findObject(By.text(doneText).pkg(app.packageName)) == null }
+        assertTrue("the destination row is back", device.findObject(By.text(rowText).pkg(app.packageName)) != null)
+        device.pressBack()
+    }
+
+    @Test
     fun aNewGroupCanBeMadeFromTheDestinationPicker() {
         form()
         type("Username", "friend@example.com")

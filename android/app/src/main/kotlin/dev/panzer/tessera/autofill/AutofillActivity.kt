@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -51,8 +53,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -483,9 +492,9 @@ class AutofillActivity : SheetActivity() {
                 )
             }
         }
-        if (picking) {
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                SaveHeader(title, websites)
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            SaveHeader(title, websites, onDone = if (picking) ({ picking = false }) else null)
+            if (picking) {
                 PickerPanel(
                     matched = matched,
                     destination = destination,
@@ -498,10 +507,7 @@ class AutofillActivity : SheetActivity() {
                     onNew = { pick(SaveDestination.New(it)) },
                     onCreateGroup = if (locked) null else ({ creatingGroup = true }),
                 )
-            }
-        } else {
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                SaveHeader(title, websites)
+            } else {
                 if (form.network == null) {
                     TesseraTextField(
                         value = login,
@@ -512,7 +518,7 @@ class AutofillActivity : SheetActivity() {
                         onDone = { if (form.password != null) save(destination) },
                         tag = "saveLogin",
                     )
-                    DestinationButton(destinationText, onClick = { picking = true })
+                    DestinationButton(destinationText, (destination as? SaveDestination.Update)?.title, onClick = { picking = true })
                     if (locked) {
                         Text(
                             stringResource(R.string.autofill_sheet_locked),
@@ -524,18 +530,27 @@ class AutofillActivity : SheetActivity() {
                 } else {
                     Text(stringResource(R.string.autofill_save_password_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
                 }
-                SaveButtons(primaryText, form.password != null, onPrimary = { save(destination) }, onDismiss = { finish() })
             }
+            SaveButtons(primaryText, form.password != null, onPrimary = { save(destination) }, onDismiss = { finish() })
         }
     }
 
     @Composable
-    private fun SaveHeader(title: String, websites: List<String>) {
+    private fun SaveHeader(title: String, websites: List<String>, onDone: (() -> Unit)? = null) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Mark(20.dp)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.autofill_save_heading), style = MaterialTheme.typography.labelLarge, color = Palette.muted)
+                if (onDone != null) {
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        stringResource(R.string.setup_done),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Palette.accent,
+                        modifier = Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClick = onDone).padding(horizontal = 8.dp, vertical = 4.dp).testTag("pickerDone"),
+                    )
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(title, size = 40.dp, websites = websites)
@@ -553,8 +568,10 @@ class AutofillActivity : SheetActivity() {
     }
 
     @Composable
-    private fun DestinationButton(text: String, onClick: () -> Unit) {
+    private fun DestinationButton(text: String, title: String?, onClick: () -> Unit) {
         val shape = MaterialTheme.shapes.small
+        val style = MaterialTheme.typography.bodyLarge
+        val measurer = rememberTextMeasurer()
         Row(
             Modifier
                 .fillMaxWidth()
@@ -566,7 +583,29 @@ class AutofillActivity : SheetActivity() {
                 .testTag("saveDestination"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text, style = MaterialTheme.typography.bodyLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val maxWidth = constraints.maxWidth
+                val shown = remember(text, title, maxWidth) {
+                    if (title.isNullOrEmpty() || maxWidth == Constraints.Infinity) return@remember text
+                    val full = measurer.measure(AnnotatedString(text), style = style, maxLines = 1, softWrap = false, constraints = Constraints(maxWidth = maxWidth))
+                    if (!full.hasVisualOverflow && full.size.width <= maxWidth) return@remember text
+                    val start = text.indexOf(title)
+                    if (start < 0) return@remember text
+                    val prefix = text.substring(0, start)
+                    val rest = text.substring(start + title.length)
+                    val sep = rest.indexOf('›')
+                    val suffix = (if (sep >= 0) rest.substring(0, sep) else rest).trimEnd()
+                    fun fits(candidate: String) = !measurer.measure(AnnotatedString(candidate), style = style, maxLines = 1, softWrap = false, constraints = Constraints(maxWidth = maxWidth)).hasVisualOverflow
+                    var low = 0
+                    var high = title.length
+                    while (low < high) {
+                        val mid = (low + high + 1) / 2
+                        if (fits(prefix + title.substring(0, mid).trimEnd() + "…" + suffix)) low = mid else high = mid - 1
+                    }
+                    prefix + title.substring(0, low).trimEnd() + "…" + suffix
+                }
+                Text(shown, style = style, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = Palette.faint)
         }
     }
@@ -689,19 +728,38 @@ class AutofillActivity : SheetActivity() {
         onPick: (String?) -> Unit,
         onNewGroup: (() -> Unit)?,
     ) {
-        Row(
+        val scroll = rememberScrollState()
+        val fade by remember { derivedStateOf { scroll.canScrollForward } }
+        val fadeWidth = 36.dp
+        Box(
             Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .drawWithContent {
+                    drawContent()
+                    if (fade) {
+                        val width = fadeWidth.toPx()
+                        drawRect(
+                            brush = Brush.horizontalGradient(listOf(Color.Transparent, Palette.raised), startX = size.width - width, endX = size.width),
+                            topLeft = Offset(size.width - width, 0f),
+                            size = Size(width, size.height),
+                        )
+                    }
+                },
         ) {
-            Pill(stringResource(R.string.entry_general), active && selectedGroup == null, { onPick(null) }, tag = "pickGroup:none")
-            groups.forEach { group ->
-                Pill(group.name, active && selectedGroup == group.id, { onPick(group.id) }, tag = "pickGroup:${group.name}")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(scroll)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Pill(stringResource(R.string.entry_general), active && selectedGroup == null, { onPick(null) }, tag = "pickGroup:none")
+                groups.forEach { group ->
+                    Pill(group.name, active && selectedGroup == group.id, { onPick(group.id) }, tag = "pickGroup:${group.name}")
+                }
+                if (onNewGroup != null) Pill(stringResource(R.string.edit_new_group_pill), false, onNewGroup, tag = "pickGroup:new")
             }
-            if (onNewGroup != null) Pill(stringResource(R.string.edit_new_group_pill), false, onNewGroup, tag = "pickGroup:new")
         }
     }
 
@@ -776,13 +834,13 @@ class AutofillActivity : SheetActivity() {
                     val fields = item.fields.associate { it.name to it.value }
                     val code = if (item.entry.hasTotp) vault.totp(item.entry.id).code else null
                     if (code != null && form.codes.isEmpty()) copyCode(code)
-                    val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(item.entry.title, item.entry.username ?: "Tessera")
+                    val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(item.entry.title, item.entry.username ?: "Tessera", icon = entryTile(this@AutofillActivity, item.entry.title, item.entry.urls))
                     RecentLogins.remember(form.target, item.entry.username, item.entry.id)
                     used = item.entry.id
                     TesseraAutofillService.filled(presentations, form, fields[USERNAME], fields[PASSWORD], code)
                 } else {
                     val draft = withContext(Dispatchers.IO) { app.locked.find(id) } ?: throw TesseraException.NotFound()
-                    val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(draft.title, draft.username ?: "Tessera")
+                    val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(draft.title, draft.username ?: "Tessera", icon = entryTile(this@AutofillActivity, draft.title, listOf(draft.url)))
                     RecentLogins.remember(form.target, draft.username, id)
                     TesseraAutofillService.filled(presentations, form, draft.username, draft.password, null)
                 }
@@ -813,7 +871,7 @@ class AutofillActivity : SheetActivity() {
             runCatching {
                 val item = vault.item(id)
                 val fields = item.fields.associate { it.name to it.value }
-                val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(item.entry.title, fields[CARD_NUMBER]?.let { maskedValue(CARD_NUMBER, it) } ?: getString(R.string.kind_card))
+                val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(item.entry.title, fields[CARD_NUMBER]?.let { maskedValue(CARD_NUMBER, it) } ?: getString(R.string.kind_card), icon = entryTile(this@AutofillActivity, item.entry.title, item.entry.urls))
                 TesseraAutofillService.card(presentations, form.cards, fields)
             }.onSuccess { dataset ->
                 if (dataset != null) {
@@ -861,7 +919,7 @@ class AutofillActivity : SheetActivity() {
                         codes = if (boxes) form.codes else listOf(target).filter { choice.part == Part.Code },
                         digits = boxes,
                     )
-                    val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(entry.title, choice.label)
+                    val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(entry.title, choice.label, icon = entryTile(this@AutofillActivity, entry.title, entry.urls))
                     val dataset = when (choice.part) {
                         Part.Username -> TesseraAutofillService.filled(presentations, only, value, null, null)
                         Part.Password -> TesseraAutofillService.filled(presentations, only, null, value, null)

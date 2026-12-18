@@ -5,6 +5,13 @@ import android.app.PendingIntent
 import android.app.slice.Slice
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
@@ -27,10 +34,14 @@ import android.widget.RemoteViews
 import android.widget.inline.InlinePresentationSpec
 import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.v1.InlineSuggestionUi
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import dev.panzer.tessera.BuildConfig
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.CodeNotifications
+import dev.panzer.tessera.data.Search
+import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.Networks
 import dev.panzer.tessera.data.PasswordService
@@ -45,6 +56,7 @@ import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.URLS
 import dev.panzer.tessera.ui.USERNAME
 import dev.panzer.tessera.ui.components.ago
+import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +65,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
 import uniffi.tessera.SaveResult
@@ -184,7 +197,7 @@ class TesseraAutofillService : AutofillService() {
             builder.addDataset(AutofillActivity.authenticated(this, inline.next(getString(R.string.autofill_passkeys_off), getString(R.string.autofill_passkeys_site)), filling, AutofillActivity.Mode.Passkeys, null))
         }
         matches.forEach { entry ->
-            val presentation = inline.next(entry.title, fills(entry, filling))
+            val presentation = inline.next(entry.title, fills(entry, filling), icon = entryTile(this, entry.title, entry.urls))
             val id = ENTRY_DATASET + entry.id + ENTRY_SEPARATOR + entry.username.orEmpty()
             val dataset = if (!unlocked || entry.hasTotp || form.changing) {
                 AutofillActivity.authenticated(this, presentation, filling, AutofillActivity.Mode.Entry, entry.id, id = id)
@@ -231,10 +244,10 @@ class TesseraAutofillService : AutofillService() {
                 runCatching {
                     val fields = app.vault.item(entry.id).fields.associate { it.name to it.value }
                     val shown = fields[CARD_NUMBER]?.let { maskedValue(CARD_NUMBER, it) } ?: getString(R.string.kind_card)
-                    card(inline.next(entry.title, shown), form.cards, fields, id)
+                    card(inline.next(entry.title, shown, icon = entryTile(this, entry.title, entry.urls)), form.cards, fields, id)
                 }.onFailure { Diagnostics.log("autofill", "could not offer the card ${entry.title}", it) }.getOrNull()
             } else {
-                AutofillActivity.authenticated(this, inline.next(entry.title, ending ?: getString(R.string.kind_card)), form, AutofillActivity.Mode.Card, entry.id, id = id)
+                AutofillActivity.authenticated(this, inline.next(entry.title, ending ?: getString(R.string.kind_card), icon = entryTile(this, entry.title, entry.urls)), form, AutofillActivity.Mode.Card, entry.id, id = id)
             }
             dataset?.let {
                 builder.addDataset(it)
@@ -526,16 +539,17 @@ class TesseraAutofillService : AutofillService() {
 class Suggestions(private val context: Context, private val specs: List<InlinePresentationSpec>, private val limit: Int, private val dropdown: Boolean = false) {
     private var used = 0
 
-    fun pinned(title: String, subtitle: String): Presentations = build(title, subtitle, pinned = true, dimmed = false)
+    fun pinned(title: String, subtitle: String): Presentations = build(title, subtitle, pinned = true, dimmed = false, icon = null)
 
-    fun next(title: String, subtitle: String, dimmed: Boolean = false): Presentations = build(title, subtitle, pinned = false, dimmed = dimmed)
+    fun next(title: String, subtitle: String, icon: Bitmap? = null, dimmed: Boolean = false): Presentations = build(title, subtitle, pinned = false, dimmed = dimmed, icon = icon)
 
     @SuppressLint("RestrictedApi")
     @Suppress("DEPRECATION")
-    private fun build(title: String, subtitle: String, pinned: Boolean, dimmed: Boolean): Presentations {
+    private fun build(title: String, subtitle: String, pinned: Boolean, dimmed: Boolean, icon: Bitmap?): Presentations {
         val menu = RemoteViews(context.packageName, R.layout.autofill_item).apply {
             setTextViewText(R.id.title, title)
             setTextViewText(R.id.subtitle, subtitle)
+            if (icon != null) setImageViewBitmap(R.id.icon, icon) else setImageViewResource(R.id.icon, R.drawable.ic_autofill)
             if (dimmed) {
                 setTextColor(R.id.title, DIMMED_TITLE)
                 setTextColor(R.id.subtitle, DIMMED_SUBTITLE)
@@ -555,7 +569,7 @@ class Suggestions(private val context: Context, private val specs: List<InlinePr
             val slice: Slice = InlineSuggestionUi.newContentBuilder(attribution)
                 .setTitle(title)
                 .setSubtitle(subtitle)
-                .setStartIcon(Icon.createWithResource(context, R.drawable.ic_autofill))
+                .setStartIcon(if (icon != null) Icon.createWithBitmap(icon) else Icon.createWithResource(context, R.drawable.ic_autofill))
                 .setContentDescription("$title, $subtitle")
                 .build()
                 .slice
@@ -570,4 +584,47 @@ class Suggestions(private val context: Context, private val specs: List<InlinePr
         const val DIMMED_SUBTITLE = 0xFF5D626B.toInt()
         const val DIMMED_ICON = 110
     }
+}
+
+internal suspend fun entryTile(context: Context, title: String, urls: List<String>): Bitmap {
+    val size = (28f * context.resources.displayMetrics.density).roundToInt().coerceAtLeast(64)
+    val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    val radius = size * 0.28f
+    val shape = Path().apply { addRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, Path.Direction.CW) }
+    val icon = runCatching { ownIcon(context, urls) }.getOrNull()
+    if (icon != null) {
+        val side = minOf(icon.width, icon.height)
+        val left = (icon.width - side) / 2
+        val top = (icon.height - side) / 2
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        canvas.save()
+        canvas.clipPath(shape)
+        canvas.drawBitmap(icon, Rect(left, top, left + side, top + side), RectF(0f, 0f, size.toFloat(), size.toFloat()), paint)
+        canvas.restore()
+    } else {
+        canvas.drawPath(shape, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.tile(title).toArgb() })
+        val letter = title.trim().firstOrNull()?.uppercase() ?: "?"
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Palette.text.toArgb()
+            textSize = size * 0.4f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(letter, size / 2f, size / 2f - (paint.descent() + paint.ascent()) / 2f, paint)
+    }
+    return out
+}
+
+private suspend fun ownIcon(context: Context, urls: List<String>): Bitmap? {
+    for (raw in urls) {
+        val url = raw.trim()
+        if (url.startsWith("androidapp://")) {
+            val packageName = url.removePrefix("androidapp://")
+            WebsiteIcons.appIcon(context, packageName)?.asAndroidBitmap()?.let { return it }
+        } else if (url.isNotEmpty()) {
+            WebsiteIcons.load(context, url, fetch = false)?.asAndroidBitmap()?.let { return it }
+        }
+    }
+    return null
 }

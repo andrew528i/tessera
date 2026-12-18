@@ -61,7 +61,6 @@
     <string name="item_website">ウェブサイト</string>
     <string name="item_no_app_for_link">%1$s を開けるアプリがこのスマートフォンにありません</string>
     <string name="item_apps">アプリ</string>
-    <string name="item_app">アプリ</string>
     <string name="item_app_not_installed">%1$s はこのスマートフォンにインストールされていません</string>
     <string name="item_more">その他</string>
     <string name="item_edited_ago">最終編集：%1$s</string>

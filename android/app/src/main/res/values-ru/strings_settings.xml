@@ -280,7 +280,6 @@
     <string name="import_pick_onepassword">Выберите экспорт 1Password</string>
     <string name="import_choose_button">Выбрать файл</string>
     <string name="import_choose_another">Выбрать другой файл</string>
-    <string name="import_unsupported">%1$s — не резервная копия Tessera и не экспорт KeePassXC, 1Password, Bitwarden, Chrome, Firefox или Пароли Apple. Выберите файл .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif или .json</string>
     <string name="import_wrong_source_tessera">Выберите резервную копию Tessera (.tessera)</string>
     <string name="import_wrong_source_keepassxc">Выберите экспорт KeePassXC (.kdbx, .xml, .csv, .html или .passkey)</string>
     <string name="import_wrong_source_onepassword">Выберите экспорт 1Password (.1pux, .csv или .1pif)</string>
@@ -290,11 +289,10 @@
     <string name="import_continue">Продолжить</string>
     <string name="import_loading">Чтение файла...</string>
     <string name="import_password_needed">Введите пароль, которым сделана резервная копия</string>
-    <string name="import_password_or_key_file">Введите пароль или выберите файл ключа</string>
     <string name="import_preview_title">Проверьте, что будет импортировано</string>
     <string name="import_skipped_title">Пропущено</string>
     <string name="import_skipped_recycle">в корзине</string>
-    <string name="import_skipped_passkey">не удалось преобразовать ключ доступа</string>
+    <string name="import_skipped_passkey">не удалось преобразовать ключ доступа</string>
     <string name="import_warnings_title">Не будет импортировано</string>
     <string name="import_warning_expired">истёк срок</string>
     <string name="import_warning_totp">одноразовый код сохранён как пользовательское поле</string>
@@ -311,9 +309,7 @@
     <string name="import_confirm">Импортировать</string>
     <string name="import_importing">Импорт...</string>
     <string name="import_renamed">%1$d переименовано</string>
-    <string name="import_skipped">%1$d пропущено</string>
     <string name="import_nothing">В файле нет ничего нового</string>
-    <string name="import_open_health">Открыть проверку паролей</string>
     <string name="import_done">Готово</string>
     <string name="import_delete_title">Этот файл не зашифрован</string>
     <string name="import_delete_text">Удалить %1$s?</string>
@@ -371,24 +367,6 @@
         <item quantity="one">%1$d запись перемещена в корзину</item>
         <item quantity="other">%1$d записей перемещено в корзину</item>
     </plurals>
-    <plurals name="import_review_entries">
-        <item quantity="one">%1$d запись</item>
-        <item quantity="few">%1$d записи</item>
-        <item quantity="many">%1$d записей</item>
-        <item quantity="other">%1$d записи</item>
-    </plurals>
-    <plurals name="import_review_conflicts">
-        <item quantity="one">%1$d конфликт</item>
-        <item quantity="few">%1$d конфликта</item>
-        <item quantity="many">%1$d конфликтов</item>
-        <item quantity="other">%1$d конфликта</item>
-    </plurals>
-    <plurals name="import_review_already">
-        <item quantity="one">%1$d уже в Tessera</item>
-        <item quantity="few">%1$d уже в Tessera</item>
-        <item quantity="many">%1$d уже в Tessera</item>
-        <item quantity="other">%1$d уже в Tessera</item>
-    </plurals>
     <string name="import_section_conflicts">Конфликты</string>
     <string name="import_section_updates">Обновления</string>
     <string name="import_section_new">Новые записи</string>
@@ -419,7 +397,6 @@
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Выберите экспорт Bitwarden</string>
     <string name="import_wrong_source_bitwarden">Выберите экспорт Bitwarden (.json или .csv)</string>
-    <string name="import_file_password_needed">Введите пароль для этого файла</string>
     <string name="import_warning_favorites">Избранное не импортируется</string>
     <string name="import_warning_passkeys">Импортируется только один ключ доступа этой записи</string>
     <string name="journal_filter_imports">Импорт</string>
@@ -434,15 +411,15 @@
     <string name="activity_undo_inbox_trashed">Логин переместится в корзину. Его можно восстановить в течение 30 дней</string>
     <string name="activity_undo_inbox_restored">Логин вернётся к предыдущей версии</string>
     <string name="activity_undo_inbox_none">Ничего не изменится: у логина уже есть этот пароль</string>
-    <string name="import_warning_too_large">Запись слишком большая для импорта</string>
+    <string name="import_warning_too_large">Запись слишком большая для импорта</string>
     <string name="import_skipped_too_large">запись слишком большая</string>
-    <string name="import_error_unsupported_title">Этот файл не поддерживается</string>
+    <string name="import_error_unsupported_title">Этот файл не поддерживается</string>
     <string name="import_error_unsupported_line">Выберите файл, экспортированный из одного из приложений выше</string>
     <string name="import_error_restricted_title">Этот файл открывается только в Bitwarden</string>
-    <string name="import_error_restricted_line">Экспортируйте его снова и выберите «Защищённый паролем» JSON</string>
+    <string name="import_error_restricted_line">Экспортируйте его снова и выберите «Защищённый паролем» JSON</string>
     <string name="import_error_restricted_step1">Откройте Bitwarden → Инструменты → Экспорт хранилища</string>
     <string name="import_error_restricted_step2">Выберите формат файла JSON и «Защищённый паролем»</string>
-    <string name="import_error_restricted_step3">Введите пароль файла и экспортируйте</string>
+    <string name="import_error_restricted_step3">Введите пароль файла и экспортируйте</string>
     <string name="import_how">Как?</string>
     <string name="import_error_damaged_title">Этот файл повреждён</string>
     <string name="import_error_damaged_line">Не удалось его прочитать. Экспортируйте его снова из приложения, в котором он создан.</string>
@@ -488,7 +465,7 @@
     <string name="import_wrong_source_chrome">Выберите экспорт Chrome (.csv)</string>
     <string name="import_wrong_source_firefox">Выберите экспорт Firefox (.csv)</string>
     <string name="import_wrong_source_apple">Выберите экспорт Пароли Apple (.csv)</string>
-    <string name="import_source_installed">Установлены на этом телефоне</string>
+    <string name="import_source_installed">Установлены на этом телефоне</string>
     <string name="import_source_other">Другие</string>
     <string name="import_source_other_browsers">Другие браузеры</string>
     <string name="import_source_chromium">Chromium</string>

@@ -61,7 +61,6 @@
     <string name="item_website">Strona</string>
     <string name="item_no_app_for_link">Żadna aplikacja na tym telefonie nie może otworzyć %1$s</string>
     <string name="item_apps">Aplikacje</string>
-    <string name="item_app">Aplikacja</string>
     <string name="item_app_not_installed">Aplikacja %1$s nie jest zainstalowana na tym telefonie</string>
     <string name="item_more">Więcej</string>
     <string name="item_edited_ago">Edytowano %1$s</string>

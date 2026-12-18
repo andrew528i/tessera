@@ -61,7 +61,6 @@
     <string name="item_website">Сайт</string>
     <string name="item_no_app_for_link">На этом телефоне нет приложения, которое может открыть %1$s</string>
     <string name="item_apps">Приложения</string>
-    <string name="item_app">Приложение</string>
     <string name="item_app_not_installed">Приложение %1$s не установлено на этом телефоне</string>
     <string name="item_more">Дополнительно</string>
     <string name="item_edited_ago">Изменено %1$s</string>
@@ -86,7 +85,7 @@
     <string name="item_moved_to_trash">Перемещено в корзину: %1$s</string>
 
     <string name="item_share_network">Поделиться сетью</string>
-    <string name="item_share_network_hint">Отсканируйте этот код камерой другого телефона, чтобы подключиться к сети</string>
+    <string name="item_share_network_hint">Отсканируйте этот код камерой другого телефона, чтобы подключиться к сети</string>
 
     <string name="item_history">История (%1$d)</string>
     <string name="item_loading_history">Загрузка истории…</string>

@@ -61,7 +61,6 @@
     <string name="item_website">Website</string>
     <string name="item_no_app_for_link">No app on this phone can open %1$s</string>
     <string name="item_apps">Apps</string>
-    <string name="item_app">App</string>
     <string name="item_app_not_installed">%1$s is not installed on this phone</string>
     <string name="item_more">More</string>
     <string name="item_edited_ago">Edited %1$s</string>

@@ -61,7 +61,6 @@
     <string name="item_website">Website</string>
     <string name="item_no_app_for_link">Keine App auf diesem Smartphone kann %1$s öffnen</string>
     <string name="item_apps">Apps</string>
-    <string name="item_app">App</string>
     <string name="item_app_not_installed">%1$s ist auf diesem Smartphone nicht installiert</string>
     <string name="item_more">Weitere Felder</string>
     <string name="item_edited_ago">Bearbeitet %1$s</string>

@@ -280,7 +280,6 @@
     <string name="import_pick_onepassword">Wybierz eksport 1Password</string>
     <string name="import_choose_button">Wybierz plik</string>
     <string name="import_choose_another">Wybierz inny plik</string>
-    <string name="import_unsupported">%1$s nie jest kopią Tessera ani eksportem KeePassXC, 1Password, Bitwarden, Chrome, Firefox lub Hasła Apple. Wybierz plik .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif lub .json</string>
     <string name="import_wrong_source_tessera">Wybierz kopię Tessera (.tessera)</string>
     <string name="import_wrong_source_keepassxc">Wybierz eksport KeePassXC (.kdbx, .xml, .csv, .html lub .passkey)</string>
     <string name="import_wrong_source_onepassword">Wybierz eksport 1Password (.1pux, .csv lub .1pif)</string>
@@ -290,7 +289,6 @@
     <string name="import_continue">Dalej</string>
     <string name="import_loading">Odczyt pliku...</string>
     <string name="import_password_needed">Wpisz hasło, którym utworzono kopię</string>
-    <string name="import_password_or_key_file">Wpisz hasło lub wybierz plik klucza</string>
     <string name="import_preview_title">Sprawdź, co zostanie zaimportowane</string>
     <string name="import_skipped_title">Pominięte</string>
     <string name="import_skipped_recycle">w koszu</string>
@@ -311,9 +309,7 @@
     <string name="import_confirm">Importuj</string>
     <string name="import_importing">Importowanie...</string>
     <string name="import_renamed">%1$d zmienionych nazw</string>
-    <string name="import_skipped">%1$d pominiętych</string>
     <string name="import_nothing">Plik nie zawiera nic nowego</string>
-    <string name="import_open_health">Otwórz sprawdzanie haseł</string>
     <string name="import_done">Gotowe</string>
     <string name="import_delete_title">Ten plik nie jest zaszyfrowany</string>
     <string name="import_delete_text">Usunąć %1$s?</string>
@@ -363,24 +359,6 @@
         <item quantity="one">%1$d wpis przeniesiony do kosza</item>
         <item quantity="other">%1$d wpisów przeniesionych do kosza</item>
     </plurals>
-    <plurals name="import_review_entries">
-        <item quantity="one">%1$d wpis</item>
-        <item quantity="few">%1$d wpisy</item>
-        <item quantity="many">%1$d wpisów</item>
-        <item quantity="other">%1$d wpisu</item>
-    </plurals>
-    <plurals name="import_review_conflicts">
-        <item quantity="one">%1$d konflikt</item>
-        <item quantity="few">%1$d konflikty</item>
-        <item quantity="many">%1$d konfliktów</item>
-        <item quantity="other">%1$d konfliktu</item>
-    </plurals>
-    <plurals name="import_review_already">
-        <item quantity="one">%1$d już w Tessera</item>
-        <item quantity="few">%1$d już w Tessera</item>
-        <item quantity="many">%1$d już w Tessera</item>
-        <item quantity="other">%1$d już w Tessera</item>
-    </plurals>
     <string name="import_section_conflicts">Konflikty</string>
     <string name="import_section_updates">Aktualizacje</string>
     <string name="import_section_new">Nowe wpisy</string>
@@ -411,7 +389,6 @@
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Wybierz eksport Bitwarden</string>
     <string name="import_wrong_source_bitwarden">Wybierz eksport Bitwarden (.json lub .csv)</string>
-    <string name="import_file_password_needed">Wpisz hasło do tego pliku</string>
     <string name="import_warning_favorites">Ulubione nie są importowane</string>
     <string name="import_warning_passkeys">Importowany jest tylko jeden klucz dostępu tego wpisu</string>
     <string name="journal_filter_imports">Importy</string>

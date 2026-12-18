@@ -244,7 +244,6 @@
     <string name="import_pick_onepassword">1Passwordのエクスポートを選択</string>
     <string name="import_choose_button">ファイルを選択</string>
     <string name="import_choose_another">別のファイルを選択</string>
-    <string name="import_unsupported">%1$sはTesseraのバックアップ、KeePassXC、1Password、Bitwarden、Chrome、Firefox、Appleのパスワードのエクスポートのいずれでもありません。.tessera、.kdbx、.xml、.csv、.html、.passkey、.1pux、.1pif、.jsonファイルを選択してください</string>
     <string name="import_wrong_source_tessera">Tesseraのバックアップを選択してください（.tessera）</string>
     <string name="import_wrong_source_keepassxc">KeePassXCのエクスポートを選択してください（.kdbx、.xml、.csv、.html、.passkey）</string>
     <string name="import_wrong_source_onepassword">1Passwordのエクスポートを選択してください（.1pux、.csv、.1pif）</string>
@@ -254,7 +253,6 @@
     <string name="import_continue">続ける</string>
     <string name="import_loading">ファイルを読み込んでいます...</string>
     <string name="import_password_needed">バックアップ作成時のパスワードを入力してください</string>
-    <string name="import_password_or_key_file">パスワードを入力するかキーファイルを選択してください</string>
     <string name="import_preview_title">インポート内容を確認</string>
     <string name="import_skipped_title">スキップ</string>
     <string name="import_skipped_recycle">ごみ箱にある</string>
@@ -275,9 +273,7 @@
     <string name="import_confirm">インポート</string>
     <string name="import_importing">インポート中...</string>
     <string name="import_renamed">%1$d件の名前を変更</string>
-    <string name="import_skipped">%1$d件をスキップ</string>
     <string name="import_nothing">ファイルに新しい内容はありません</string>
-    <string name="import_open_health">パスワードチェックを開く</string>
     <string name="import_done">完了</string>
     <string name="import_delete_title">このファイルは暗号化されていません</string>
     <string name="import_delete_text">%1$sを削除しますか？</string>
@@ -325,15 +321,6 @@
         <item quantity="one">%1$d件のエントリをごみ箱に移動しました</item>
         <item quantity="other">%1$d件のエントリをごみ箱に移動しました</item>
     </plurals>
-    <plurals name="import_review_entries">
-        <item quantity="other">%1$d件の項目</item>
-    </plurals>
-    <plurals name="import_review_conflicts">
-        <item quantity="other">%1$d件の競合</item>
-    </plurals>
-    <plurals name="import_review_already">
-        <item quantity="other">%1$d件はすでにTesseraにあります</item>
-    </plurals>
     <string name="import_section_conflicts">競合</string>
     <string name="import_section_updates">更新</string>
     <string name="import_section_new">新しい項目</string>
@@ -361,7 +348,6 @@
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Bitwardenのエクスポートを選択</string>
     <string name="import_wrong_source_bitwarden">Bitwardenのエクスポート（.jsonまたは.csv）を選択してください</string>
-    <string name="import_file_password_needed">このファイルのパスワードを入力してください</string>
     <string name="import_warning_favorites">お気に入りはインポートされません</string>
     <string name="import_warning_passkeys">この項目のパスキーは1つだけインポートされます</string>
     <string name="journal_filter_imports">インポート</string>

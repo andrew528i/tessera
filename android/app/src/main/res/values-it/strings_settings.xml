@@ -268,7 +268,6 @@
     <string name="import_pick_onepassword">Scegli un export 1Password</string>
     <string name="import_choose_button">Scegli file</string>
     <string name="import_choose_another">Scegli un altro file</string>
-    <string name="import_unsupported">%1$s non è un backup Tessera né un file di esportazione KeePassXC, 1Password, Bitwarden, Chrome, Firefox o Password Apple. Scegli un file .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif o .json</string>
     <string name="import_wrong_source_tessera">Scegli un backup Tessera (.tessera)</string>
     <string name="import_wrong_source_keepassxc">Scegli un export KeePassXC (.kdbx, .xml, .csv, .html o .passkey)</string>
     <string name="import_wrong_source_onepassword">Scegli un export 1Password (.1pux, .csv o .1pif)</string>
@@ -278,7 +277,6 @@
     <string name="import_continue">Continua</string>
     <string name="import_loading">Lettura del file...</string>
     <string name="import_password_needed">Inserisci la password con cui è stato creato il backup</string>
-    <string name="import_password_or_key_file">Inserisci la password o scegli un file di chiave</string>
     <string name="import_preview_title">Controlla cosa verrà importato</string>
     <string name="import_skipped_title">Saltati</string>
     <string name="import_skipped_recycle">nel cestino</string>
@@ -299,9 +297,7 @@
     <string name="import_confirm">Importa</string>
     <string name="import_importing">Importazione...</string>
     <string name="import_renamed">%1$d rinominati</string>
-    <string name="import_skipped">%1$d saltati</string>
     <string name="import_nothing">Il file non contiene nulla di nuovo</string>
-    <string name="import_open_health">Apri il controllo password</string>
     <string name="import_done">Fatto</string>
     <string name="import_delete_title">Questo file non è crittografato</string>
     <string name="import_delete_text">Eliminare %1$s?</string>
@@ -349,18 +345,6 @@
         <item quantity="one">%1$d voce spostata nel cestino</item>
         <item quantity="other">%1$d voci spostate nel cestino</item>
     </plurals>
-    <plurals name="import_review_entries">
-        <item quantity="one">%1$d voce</item>
-        <item quantity="other">%1$d voci</item>
-    </plurals>
-    <plurals name="import_review_conflicts">
-        <item quantity="one">%1$d conflitto</item>
-        <item quantity="other">%1$d conflitti</item>
-    </plurals>
-    <plurals name="import_review_already">
-        <item quantity="one">%1$d già in Tessera</item>
-        <item quantity="other">%1$d già in Tessera</item>
-    </plurals>
     <string name="import_section_conflicts">Conflitti</string>
     <string name="import_section_updates">Aggiornamenti</string>
     <string name="import_section_new">Nuove voci</string>
@@ -389,7 +373,6 @@
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Scegli un export Bitwarden</string>
     <string name="import_wrong_source_bitwarden">Scegli un export Bitwarden (.json o .csv)</string>
-    <string name="import_file_password_needed">Inserisci la password per questo file</string>
     <string name="import_warning_favorites">I preferiti non vengono importati</string>
     <string name="import_warning_passkeys">Viene importata solo una chiave d’accesso di questa voce</string>
     <string name="journal_filter_imports">Importazioni</string>

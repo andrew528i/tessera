@@ -54,6 +54,15 @@ TestCase {
         return null
     }
 
+    function effectivelyVisible(node) {
+        for (let item = node; item; item = item.parent) {
+            if (!item.visible) {
+                return false
+            }
+        }
+        return true
+    }
+
     function item(text) {
         const stack = [main.contentItem]
         while (stack.length > 0) {
@@ -85,7 +94,7 @@ TestCase {
         wait(0)
     }
 
-    function test_welcome_offers_three_ways_to_start() {
+    function test_welcome_offers_create_import_and_join() {
         fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
         main.reloadStatus()
         settle()
@@ -97,7 +106,7 @@ TestCase {
         press("createSubmit")
         const created = fake.last("initVault")
         verify(created !== null)
-        compare(created, ["initVault", "correct horse", "correct horse", "Desk"])
+        compare(created, ["initVault", "correct horse", "correct horse", "Desk", false])
 
         main.welcomeMode = "choices"
         press("welcomeJoinButton")
@@ -106,15 +115,177 @@ TestCase {
         named("joinName").field.text = "Desk"
         press("joinSubmit")
         compare(fake.last("joinVault"), ["joinVault", "tessera://PAIR", "correct horse", "Desk"])
+    }
 
+    function centerOf(name) {
+        const node = named(name)
+        const point = node.mapToItem(main.contentItem, 0, 0)
+        return { "x": point.x + node.width / 2, "y": point.y + node.height / 2, "width": node.width, "height": node.height }
+    }
+
+    function test_welcome_and_onboarding_are_centered_with_consistent_widths() {
+        main.width = 980
+        main.height = 660
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
         main.welcomeMode = "choices"
-        press("welcomeRestoreButton")
-        main.restoreData = "QkFDS1VQ"
-        named("restorePassword").field.text = "correct horse"
-        named("restoreRepeat").field.text = "correct horse"
-        named("restoreName").field.text = "Desk"
-        press("restoreSubmit")
-        compare(fake.last("restoreVault"), ["restoreVault", "QkFDS1VQ", "correct horse", "correct horse", "Desk"])
+        settle()
+        verify(named("welcomeMark").visible)
+        compare(named("welcomeTitle").text, "Tessera")
+        verify(named("welcomeSubtitle").height + 0.5 >= named("welcomeSubtitle").contentHeight)
+        const choices = centerOf("welcomeChoices")
+        verify(Math.abs(choices.x - main.width / 2) <= 1.5, "welcome is centered horizontally")
+        verify(Math.abs(choices.y - main.height / 2) <= 1.5, "welcome is centered vertically")
+        verify(choices.width <= 600.5)
+        const create = named("welcomeCreateButton")
+        verify(create.width >= 220 && create.width <= 300, "the primary welcome button has a sensible desktop width")
+        verify(create.width < choices.width - 100, "the primary button is not full width")
+        compare(named("welcomeImportButton").variant, "quiet")
+        compare(named("welcomeJoinButton").variant, "quiet")
+        compare(named("welcomeJoinButton").text, "I already use Tessera on another device")
+        press("welcomeImportButton")
+        settle()
+        const form = centerOf("welcomeCreate")
+        verify(Math.abs(form.x - main.width / 2) <= 1.5, "the create form is centered horizontally")
+        verify(Math.abs(form.y - main.height / 2) <= 1.5, "the create form is centered vertically")
+        verify(form.width <= 420.5)
+
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        fake.finishOnboarding()
+        wait(60)
+        verify(!named("sidebar").visible, "the onboarding import hides the sidebar")
+        const view = named("mainImportExport")
+        verify(view.onboarding)
+        verify(view.width <= 420.5, "the onboarding column uses the shared width")
+        const column = centerOf("mainImportExport")
+        verify(Math.abs(column.x - main.width / 2) <= 1.5, "the onboarding column is centered horizontally")
+        verify(Math.abs(column.y - main.height / 2) <= 1.5, "the onboarding column is centered vertically")
+        for (const button of ["importSourceTessera", "importSourceKeepass", "importSourceOnepassword", "importSourceBitwarden"]) {
+            compare(named(button).width, view.width, "every source row has the column width")
+        }
+        press("importSourceKeepass")
+        view.pickFile(fixture("keepassxc.xml"))
+        wait(40)
+        verify(named("importFileName").visible)
+        verify(named("importFileNameIcon").source.toString().indexOf("keepassxc.png") >= 0, "the header shows the source logo")
+        verify(!named("chooseImportKeyFile").visible, "the key file stays off the main path")
+        verify(!named("importKeyFileName").visible, "no key file status line")
+        verify(!named("importIssueTitle").visible && !named("importError").visible)
+        compare(named("importPasswordLabel").mapToItem(main.contentItem, 0, 0).x, named("importPassword").parent.mapToItem(main.contentItem, 0, 0).x)
+        verify(named("importPreviewButton").width < view.width - 20, "the primary action is sized to its content")
+        verify(named("importPreviewButton").height === 32)
+        compare(named("importPreviewButton").text, "Continue")
+        compare(named("importPreviewButton").variant, "primary")
+        view.setPreview({ "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] })
+        wait(40)
+        verify(named("importNextButton").width < view.width - 20, "the primary action is sized to its content")
+        compare(named("importNextButton").variant, "primary")
+        press("importNextButton")
+        main.setImportReport({ "activity": "a", "added": 19, "groups": 4, "weak": 0, "reused": 0, "replaced": 0, "copied": 0, "updated": 0, "duplicates": 0, "renamed": 0, "skipped": [] })
+        wait(40)
+        compare(named("importSummaryText").text, "19 entries imported")
+        compare(named("importGroupsText").text, "4 groups")
+        compare(named("importDoneButton").text, "Done")
+        verify(named("importDoneButton").width < view.width - 20, "Done is not a giant full-width bar")
+        compare(named("importDoneButton").variant, "primary")
+        verify(!named("openHealth").visible)
+        verify(!named("importHealthCounts").visible)
+        press("importDoneButton")
+        settle()
+        verify(named("sidebar").visible)
+        compare(main.section, "passwords")
+    }
+
+    function test_done_screen_shows_health_link_only_with_findings() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.welcomeMode = "choices"
+        main.welcomeImport = true
+        main.section = "importExport"
+        named("mainImportExport").startOnboarding()
+        settle()
+        const view = named("mainImportExport")
+        main.setImportReport({ "activity": "a", "added": 3, "groups": 1, "weak": 3, "reused": 1, "replaced": 0, "copied": 0, "updated": 0, "skipped": [] })
+        settle()
+        verify(named("openHealth").visible)
+        verify(named("importHealthCounts").visible)
+        compare(named("importHealthCounts").text, "3 weak passwords · 1 reused password")
+        compare(named("openHealth").text, "Review")
+        press("openHealth")
+        settle()
+        compare(main.section, "health")
+        verify(fake.last("loadHealth") !== null)
+        main.section = "importExport"
+        view.startOnboarding()
+        main.setImportReport({ "activity": "b", "added": 2, "groups": 1, "weak": 0, "reused": 2, "replaced": 0, "copied": 0, "updated": 0, "skipped": [] })
+        settle()
+        verify(named("openHealth").visible)
+        compare(named("importHealthCounts").text, "2 reused passwords")
+        compare(named("openHealth").text, "Review")
+    }
+
+    function fixture(name) {
+        return decodeURIComponent(Qt.resolvedUrl("../../../core/tests/fixtures/" + name).toString().replace(/^file:\/\//, ""))
+    }
+
+    function test_welcome_import_flow_works_for_every_source_with_its_fixture() {
+        const cases = [
+            { "button": "importSourceTessera", "source": "tessera", "file": fixture("backup.tessera"), "password": "correct horse", "placement": "folders", "group": "KeePassXC",
+                "preview": { "format": "tessera-backup", "source": "tessera", "needsPassword": true, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },
+            { "button": "importSourceKeepass", "source": "keepass", "file": fixture("keepassxc.xml"), "password": "", "placement": "folders", "group": "KeePassXC",
+                "preview": { "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },
+            { "button": "importSourceOnepassword", "source": "onepassword", "file": fixture("onepassword.1pux"), "password": "", "placement": "folders", "group": "1Password",
+                "preview": { "format": "1password 1pux", "source": "1password", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },
+            { "button": "importSourceBitwarden", "source": "bitwarden", "file": fixture("bitwarden.json"), "password": "", "placement": "folders", "group": "Bitwarden",
+                "preview": { "format": "bitwarden json", "source": "bitwarden", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } }
+        ]
+        for (const item of cases) {
+            fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+            main.reloadStatus()
+            main.welcomeMode = "choices"
+            main.welcomeImport = false
+            settle()
+            verify(named("welcome").visible)
+            press("welcomeImportButton")
+            named("createPassword").field.text = "correct horse"
+            named("createRepeat").field.text = "correct horse"
+            named("createName").field.text = "Desk"
+            press("createSubmit")
+            compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", true])
+            fake.finishOnboarding()
+            settle()
+            const view = named("mainImportExport")
+            verify(view.visible)
+            compare(view.stage, "source")
+            verify(named("importSourceTessera") !== null)
+            verify(named("importSourceKeepass") !== null)
+            verify(named("importSourceOnepassword") !== null)
+            verify(named("importSourceBitwarden") !== null)
+            press(item.button)
+            compare(view.source, item.source)
+            compare(view.stage, "pick")
+            view.pickFile(item.file)
+            compare(view.stage, "credentials")
+            compare(view.placement, "folders")
+            view.password = item.password
+            press("importPreviewButton")
+            compare(fake.last("previewImport"), ["previewImport", item.file, item.password, ""])
+            main.setImportPreview(item.preview)
+            settle()
+            compare(view.stage, "preview")
+            press("importNextButton")
+            compare(fake.last("importFile"), ["importFile", item.file, item.password, "", item.placement, item.group])
+            main.setImportReport({ "activity": "a", "added": 1, "groups": 2, "weak": 0, "reused": 0, "replaced": 0, "copied": 0, "updated": 0, "skipped": [] })
+            settle()
+            compare(view.stage, "summary")
+            compare(named("importSummaryText").text, "1 entry imported")
+            compare(named("importGroupsText").text, "2 groups")
+            press("importDoneButton")
+            settle()
+            compare(view.stage, "home")
+            compare(main.section, "passwords")
+        }
     }
 
     function test_passwords_show_groups_in_vault_order_and_entries() {
@@ -535,6 +706,33 @@ TestCase {
             { "name": "password", "label": "Password", "value": null, "shown": "••••••••••", "masked": "••••••••••", "secret": true, "multiline": false },
             { "name": "website:1", "label": "Website", "value": "https://github.com", "shown": "https://github.com", "masked": "https://github.com", "secret": false, "multiline": false }
         ]
+    }
+
+    function test_details_pane_shows_only_the_placeholder_when_nothing_is_selected() {
+        settle()
+        compare(main.selectedPath, "")
+        compare(main.detailsLoading, false)
+        verify(effectivelyVisible(named("detailsEmpty")))
+        verify(!effectivelyVisible(named("detailsTabs")))
+        verify(!effectivelyVisible(named("detailsTab")))
+        verify(!effectivelyVisible(named("historyTab")))
+        verify(!effectivelyVisible(named("mainDetails")))
+        verify(!effectivelyVisible(named("detailsEditButton")))
+        verify(!effectivelyVisible(named("detailsDeleteButton")))
+        verify(named("detailsIcon") === null || !effectivelyVisible(named("detailsIcon")))
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", 2000000030)
+        settle()
+        verify(named("mainDetails").visible)
+        verify(!named("detailsEmpty").visible)
+        main.selectedPath = ""
+        settle()
+        verify(effectivelyVisible(named("detailsEmpty")))
+        verify(!effectivelyVisible(named("detailsTabs")))
+        verify(!effectivelyVisible(named("mainDetails")))
+        compare(main.detailsLoading, false)
+        compare(main.detailsLoaded, false)
+        compare(Object.keys(main.detailsEntry).length, 0)
     }
 
     function test_details_actions_stay_on_one_row_at_the_minimum_window_width() {

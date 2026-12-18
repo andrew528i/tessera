@@ -60,6 +60,8 @@ pub enum Update {
     UnlockVisible(bool),
     ImportPreview(ImportPreviewView),
     ImportDone(FileImportReport),
+    ImportFailed { message: String, kind: String },
+    ImportOnboarding,
     Activity(Vec<ActivityView>),
     UndoPreview(UndoPreviewView),
     ExportDone(String),
@@ -557,7 +559,7 @@ impl Controller {
         if failure.locked() {
             self.unlock_required();
         } else {
-            self.ui(Update::Error(failure.message().to_owned()));
+            self.ui(Update::ImportFailed { message: failure.message().to_owned(), kind: failure.import_kind().to_owned() });
         }
     }
 
@@ -1158,7 +1160,7 @@ impl Controller {
         }
     }
 
-    pub fn init_vault(&mut self, password: Zeroizing<String>, confirm: Zeroizing<String>, _name: String) {
+    pub fn init_vault(&mut self, password: Zeroizing<String>, confirm: Zeroizing<String>, _name: String, import_after: bool) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
             return;
         }
@@ -1170,10 +1172,13 @@ impl Controller {
             self.failed("The passwords do not match");
             return;
         }
-        self.onboarding(move |client| {
-            client.init(&password)?;
-            client.unlock(&password)
-        });
+        self.onboarding(
+            move |client| {
+                client.init(&password)?;
+                client.unlock(&password)
+            },
+            import_after,
+        );
     }
 
     pub fn join_vault(&mut self, link: Zeroizing<String>, password: Zeroizing<String>, name: String) {
@@ -1188,31 +1193,16 @@ impl Controller {
             self.failed("The master password needs at least 8 characters");
             return;
         }
-        self.onboarding(move |client| {
-            client.pair(link.trim(), &name)?;
-            client.unlock(&password)
-        });
+        self.onboarding(
+            move |client| {
+                client.pair(link.trim(), &name)?;
+                client.unlock(&password)
+            },
+            false,
+        );
     }
 
-    pub fn restore_vault(&mut self, data: Zeroizing<String>, password: Zeroizing<String>, confirm: Zeroizing<String>, name: String) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
-            return;
-        }
-        if password.chars().count() < 8 {
-            self.failed("The master password needs at least 8 characters");
-            return;
-        }
-        if password.as_str() != confirm.as_str() {
-            self.failed("The passwords do not match");
-            return;
-        }
-        self.onboarding(move |client| {
-            client.restore_backup(&data, &password, &name)?;
-            client.unlock(&password)
-        });
-    }
-
-    fn onboarding(&mut self, operation: impl FnOnce(&Client) -> Outcome<()> + Send + 'static) {
+    fn onboarding(&mut self, operation: impl FnOnce(&Client) -> Outcome<()> + Send + 'static, import_after: bool) {
         let token = self.session_generation;
         self.reading_value = true;
         self.ui(Update::Loading(true));
@@ -1233,7 +1223,13 @@ impl Controller {
                         controller.status = None;
                         controller.refresh_status();
                         controller.main.visible = true;
-                        controller.main.section = "passwords".into();
+                        if import_after {
+                            controller.main.section = "importExport".into();
+                            controller.ui(Update::MainShow("importExport".into()));
+                            controller.ui(Update::ImportOnboarding);
+                        } else {
+                            controller.main.section = "passwords".into();
+                        }
                         controller.load_entries(true);
                     }
                     Ok(()) => {
@@ -2099,6 +2095,8 @@ mod tests {
                     Update::UnlockVisible(visible) => format!("unlock visible {visible}"),
                     Update::ImportPreview(preview) => format!("import preview {}", preview.total),
                     Update::ImportDone(report) => format!("import done {}", report.added),
+                    Update::ImportFailed { message, kind } => format!("import failed {kind} {message}"),
+                    Update::ImportOnboarding => "import onboarding".to_owned(),
                     Update::Activity(items) => format!("activity {}", items.len()),
                     Update::UndoPreview(preview) => format!("undo preview {}", preview.entries),
                     Update::ExportDone(message) => format!("export {message}"),

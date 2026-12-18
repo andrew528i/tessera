@@ -1,12 +1,17 @@
 package dev.panzer.tessera
 
+import android.content.res.Configuration
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import dev.panzer.tessera.ui.screens.importResultSummary
+import dev.panzer.tessera.ui.screens.importGroupsLine
+import dev.panzer.tessera.ui.screens.importHealthCounts
+import dev.panzer.tessera.ui.screens.importResultLine
 import dev.panzer.tessera.ui.screens.importSummary
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Locale
 import uniffi.tessera.FileImportResult
 import uniffi.tessera.ImportResult
 
@@ -23,12 +28,29 @@ class ImportSummaryTest {
     }
 
     @Test
-    fun theImportSummaryNamesEveryOutcome() {
-        val result = FileImportResult("id", 3u, 1u, 2u, 1u, 4u, 5u, 6u, 5u, 2u, emptyList())
-        assertEquals(
-            "3 entries added, replaced 1, copied 2, updated 1, 4 skipped by you, 5 duplicates skipped, 6 left in the recycle bin",
-            importResultSummary(context, result),
-        )
-        assertEquals("The file holds nothing new", importResultSummary(context, FileImportResult("id", 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, emptyList())))
+    fun theDoneScreenShowsOneShortLineAndOnlyRelevantHealthFindings() {
+        val result = FileImportResult("id", 19u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 4u, 0u, 0u, emptyList())
+        assertEquals("19 entries imported", importResultLine(context, result))
+        assertEquals("4 groups", importGroupsLine(context, result))
+        assertNull(importHealthCounts(context, result))
+        val findings = FileImportResult("id", 3u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u, 3u, 1u, emptyList())
+        assertEquals("3 entries imported", importResultLine(context, findings))
+        assertEquals("1 group", importGroupsLine(context, findings))
+        assertEquals("3 weak passwords · 1 reused password", importHealthCounts(context, findings))
+        val empty = FileImportResult("id", 0u, 0u, 0u, 0u, 0u, 0u, 2u, 0u, 0u, 0u, 0u, 0u, emptyList())
+        assertEquals("The file holds nothing new", importResultLine(context, empty))
+        assertNull(importGroupsLine(context, empty))
+    }
+
+    @Test
+    fun russianPasskeyCountsUseTheAppTermWithCorrectPlurals() {
+        val config = Configuration(context.resources.configuration).apply { setLocale(Locale("ru")) }
+        val russian = context.createConfigurationContext(config)
+        fun count(n: Int) = russian.resources.getQuantityString(R.plurals.import_count_passkeys, n, n)
+        assertEquals("1 ключ доступа", count(1))
+        assertEquals("2 ключа доступа", count(2))
+        assertEquals("5 ключей доступа", count(5))
+        assertEquals("21 ключ доступа", count(21))
+        assertEquals("11 ключей доступа", count(11))
     }
 }

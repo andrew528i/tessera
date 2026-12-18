@@ -119,6 +119,12 @@ pub mod qobject {
         #[cxx_name = "importFinished"]
         fn import_finished(self: Pin<&mut Backend>, report: QString);
         #[qsignal]
+        #[cxx_name = "importFailed"]
+        fn import_failed(self: Pin<&mut Backend>, message: QString, kind: QString);
+        #[qsignal]
+        #[cxx_name = "importOnboarding"]
+        fn import_onboarding(self: Pin<&mut Backend>);
+        #[qsignal]
         #[cxx_name = "activityReady"]
         fn activity_ready(self: Pin<&mut Backend>, activity: QString);
         #[qsignal]
@@ -322,13 +328,10 @@ pub mod qobject {
         fn apply_settings(self: Pin<&mut Backend>);
         #[qinvokable]
         #[cxx_name = "initVault"]
-        fn init_vault(self: Pin<&mut Backend>, password: &QString, confirm: &QString, name: &QString);
+        fn init_vault(self: Pin<&mut Backend>, password: &QString, confirm: &QString, name: &QString, import_after: bool);
         #[qinvokable]
         #[cxx_name = "joinVault"]
         fn join_vault(self: Pin<&mut Backend>, link: &QString, password: &QString, name: &QString);
-        #[qinvokable]
-        #[cxx_name = "restoreVault"]
-        fn restore_vault(self: Pin<&mut Backend>, data: &QString, password: &QString, confirm: &QString, name: &QString);
         #[qinvokable]
         #[cxx_name = "loadDevices"]
         fn load_devices(self: Pin<&mut Backend>);
@@ -659,6 +662,8 @@ impl Backend {
                 let value = serde_json::to_value(&report).unwrap_or_default();
                 self.import_finished(json(&value));
             }
+            Update::ImportFailed { message, kind } => self.import_failed(text(&message), text(&kind)),
+            Update::ImportOnboarding => self.as_mut().import_onboarding(),
             Update::Activity(items) => {
                 let value = serde_json::to_value(&items).unwrap_or_default();
                 self.activity_ready(json(&value));
@@ -1068,24 +1073,14 @@ impl qobject::Backend {
         });
     }
 
-    pub fn init_vault(self: Pin<&mut Self>, password: &QString, confirm: &QString, name: &QString) {
+    pub fn init_vault(self: Pin<&mut Self>, password: &QString, confirm: &QString, name: &QString, import_after: bool) {
         let (password, confirm, name) = (Zeroizing::new(password.to_string()), Zeroizing::new(confirm.to_string()), name.to_string());
-        self.drive(move |controller| controller.init_vault(password, confirm, name));
+        self.drive(move |controller| controller.init_vault(password, confirm, name, import_after));
     }
 
     pub fn join_vault(self: Pin<&mut Self>, link: &QString, password: &QString, name: &QString) {
         let (link, password, name) = (Zeroizing::new(link.to_string()), Zeroizing::new(password.to_string()), name.to_string());
         self.drive(move |controller| controller.join_vault(link, password, name));
-    }
-
-    pub fn restore_vault(self: Pin<&mut Self>, data: &QString, password: &QString, confirm: &QString, name: &QString) {
-        let (data, password, confirm, name) = (
-            Zeroizing::new(data.to_string()),
-            Zeroizing::new(password.to_string()),
-            Zeroizing::new(confirm.to_string()),
-            name.to_string(),
-        );
-        self.drive(move |controller| controller.restore_vault(data, password, confirm, name));
     }
 
     pub fn load_devices(self: Pin<&mut Self>) {

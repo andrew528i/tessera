@@ -233,9 +233,17 @@ private fun Gate(activity: FragmentActivity) {
 
 @Composable
 private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () -> Unit) {
+    val app = TesseraApplication.of(activity)
     val navigation = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val pending = app.pendingRoute
+    LaunchedEffect(pending) {
+        if (pending != null) {
+            app.pendingRoute = null
+            navigation.navigate(pending)
+        }
+    }
     val message: (String) -> Unit = { text ->
         scope.launch(Dispatchers.Main.immediate) {
             snackbar.currentSnackbarData?.dismiss()

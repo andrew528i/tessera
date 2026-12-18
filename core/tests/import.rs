@@ -312,6 +312,68 @@ fn a_passkey_file_becomes_a_login_with_a_passkey() {
 }
 
 #[test]
+fn first_start_keeps_each_sources_folders_as_groups_and_leaves_unfiled_entries_in_general() {
+    let cases: Vec<(Format, &[u8], Option<&[u8]>, &str, &str, &[&str])> = vec![
+        (Format::Kdbx, KDBX, Some(WORD), "Server", "Work / Servers", &["Work", "Work / Servers"]),
+        (Format::KeePassXml, XML, None, "Server", "Work / Servers", &["Work", "Work / Servers"]),
+        (Format::KeePassCsv, CSV, None, "Server", "Work / Servers", &["Work", "Work / Servers"]),
+        (Format::KeePassHtml, HTML, None, "Server", "Work / Servers", &["Work", "Work / Servers"]),
+        (Format::BitwardenJson, BW_JSON, None, "Mail — Josué 📧", "Work", &["Work", "Личное"]),
+        (Format::BitwardenCsv, BW_CSV, None, "Twitter", "Work", &["Work", "Личное"]),
+        (Format::OnePassword1pux, OP_PUX, None, "Mail", "Personal", &["Personal", "Work"]),
+        (Format::OnePassword1pif, OP_PIF, None, "Mail", "Work", &["Work"]),
+    ];
+    for (format, bytes, password, title, nested, expected) in cases {
+        let parsed = import::read(format, bytes, Some(&Unlock { password, key_file: None })).unwrap();
+        let (_dir, mut vault) = new_vault();
+        let report = vault.import_drafts(&parsed, &Placement::KeepFolders, "phone", NOW).unwrap();
+        let groups: Vec<String> = vault.groups().unwrap().into_iter().map(|group| group.name).collect();
+        for wanted in expected {
+            assert!(groups.iter().any(|group| group == wanted), "{format:?} groups {groups:?} miss {wanted}");
+        }
+        assert!(groups.iter().all(|group| !group.contains('/') || group.contains(" / ")), "{format:?} groups {groups:?}");
+        let server_group = vault.groups().unwrap().into_iter().find(|group| group.name == nested).map(|group| group.id);
+        let entry_group = vault
+            .entries()
+            .unwrap()
+            .into_iter()
+            .find(|entry| entry.value(field::TITLE).as_deref() == Some(title))
+            .and_then(|entry| entry.group());
+        assert_eq!(entry_group, server_group, "{format:?} {title} keeps {nested}");
+        let unfiled = vault.entries().unwrap().into_iter().find(|entry| entry.value(field::TITLE).as_deref() == Some("Bare login"));
+        if let Some(entry) = unfiled {
+            assert_eq!(entry.group(), None, "{format:?} unfiled entries stay in General");
+        }
+        let used = vault.entries().unwrap().iter().filter_map(|entry| entry.group()).collect::<std::collections::BTreeSet<_>>().len();
+        assert_eq!(report.groups, used, "{format:?} counts the groups that received entries");
+    }
+}
+
+#[test]
+fn import_report_counts_weak_and_reused_imported_passwords() {
+    let input = parsed(
+        Format::KeePassXml,
+        vec![
+            draft(Kind::Login, None, "Weak", "user", "123456"),
+            draft(Kind::Login, None, "Same one", "a", "G7!vQ2#mZ9@kL4$pX8&rT1"),
+            draft(Kind::Login, None, "Same two", "b", "G7!vQ2#mZ9@kL4$pX8&rT1"),
+            draft(Kind::Note, None, "Note", "", ""),
+        ],
+    );
+    let (_dir, mut vault) = new_vault();
+    let report = vault.import_drafts(&input, &Placement::KeepFolders, "phone", NOW).unwrap();
+    assert_eq!(report.added, 4);
+    assert_eq!(report.groups, 0);
+    assert!(report.weak >= 1, "123456 is weak: {}", report.weak);
+    assert_eq!(report.reused, 2, "both logins share their password");
+    let (_dir2, mut clean) = new_vault();
+    let clean_report = clean
+        .import_drafts(&parsed(Format::KeePassXml, vec![draft(Kind::Login, None, "Strong", "user", "G7!vQ2#mZ9@kL4$pX8&rT1")]), &Placement::KeepFolders, "phone", NOW)
+        .unwrap();
+    assert_eq!((clean_report.weak, clean_report.reused), (0, 0));
+}
+
+#[test]
 fn a_tessera_backup_is_read_as_drafts_and_keeps_the_backup_for_merging() {
     let directory = TempDir::new().unwrap();
     let mut vault = Vault::create(&directory.path().join("replica.db"), VAULT_WORD, kdf()).unwrap();

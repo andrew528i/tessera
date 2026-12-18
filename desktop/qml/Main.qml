@@ -216,6 +216,7 @@ Item {
             overlay.importFinished(parsed)
             mainWindow.setImportReport(parsed)
         }
+        onImportFailed: (message, kind) => mainWindow.importFailed(message, kind)
         onActivityReady: activity => {
             const parsed = JSON.parse(activity)
             overlay.setActivity(parsed)

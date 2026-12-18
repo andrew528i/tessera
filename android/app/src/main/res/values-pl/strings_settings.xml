@@ -286,7 +286,6 @@
     <string name="import_wrong_source_onepassword">Wybierz eksport 1Password (.1pux, .csv lub .1pif)</string>
     <string name="import_password_label">Hasło do pliku</string>
     <string name="import_key_file">Wybierz plik klucza</string>
-    <string name="import_key_file_none">Brak pliku klucza</string>
     <string name="import_key_file_chosen">Plik klucza: %1$s</string>
     <string name="import_continue">Dalej</string>
     <string name="import_loading">Odczyt pliku...</string>
@@ -295,7 +294,7 @@
     <string name="import_preview_title">Sprawdź, co zostanie zaimportowane</string>
     <string name="import_skipped_title">Pominięte</string>
     <string name="import_skipped_recycle">w koszu</string>
-    <string name="import_skipped_passkey">nie udało się przekonwertować klucza passkey</string>
+    <string name="import_skipped_passkey">nie udało się przekonwertować klucza dostępu</string>
     <string name="import_warnings_title">Nie zostanie zaimportowane</string>
     <string name="import_warning_expired">wygasło</string>
     <string name="import_warning_totp">kod jednorazowy zapisany jako pole własne</string>
@@ -311,11 +310,9 @@
     <string name="import_place_none">Brak grupy</string>
     <string name="import_confirm">Importuj</string>
     <string name="import_importing">Importowanie...</string>
-    <string name="import_summary_title">Zaimportowano</string>
     <string name="import_renamed">%1$d zmienionych nazw</string>
     <string name="import_skipped">%1$d pominiętych</string>
     <string name="import_nothing">Plik nie zawiera nic nowego</string>
-    <string name="import_open_group">Otwórz grupę</string>
     <string name="import_open_health">Otwórz sprawdzanie haseł</string>
     <string name="import_done">Gotowe</string>
     <string name="import_delete_title">Ten plik nie jest zaszyfrowany</string>
@@ -349,8 +346,10 @@
         <item quantity="other">%1$d kluczy SSH</item>
     </plurals>
     <plurals name="import_count_passkeys">
-        <item quantity="one">%1$d passkey</item>
-        <item quantity="other">%1$d passkey</item>
+        <item quantity="one">%1$d klucz dostępu</item>
+        <item quantity="few">%1$d klucze dostępu</item>
+        <item quantity="many">%1$d kluczy dostępu</item>
+        <item quantity="other">%1$d klucza dostępu</item>
     </plurals>
     <plurals name="import_added">
         <item quantity="one">%1$d wpis dodany</item>
@@ -395,7 +394,7 @@
     <string name="import_conflict_group">w %1$s</string>
     <string name="import_changed_fields">Zmieniono: %1$s</string>
     <string name="import_select_all">Zaznacz wszystko</string>
-    <string name="import_select_none">Brak</string>
+    <string name="import_select_none">Odznacz wszystko</string>
     <plurals name="import_button">
         <item quantity="one">Importuj %1$d wpis</item>
         <item quantity="few">Importuj %1$d wpisy</item>
@@ -429,4 +428,40 @@
     <string name="activity_undo_inbox_none">Nic się nie zmieni: login ma już to hasło</string>
     <string name="import_warning_too_large">Wpis jest za duży, aby go zaimportować</string>
     <string name="import_skipped_too_large">wpis jest za duży</string>
+    <string name="import_error_unsupported_title">Ten plik nie jest obsługiwany</string>
+    <string name="import_error_unsupported_line">Wybierz plik wyeksportowany z jednej z powyższych aplikacji</string>
+    <string name="import_error_restricted_title">Ten plik otwiera się tylko w Bitwarden</string>
+    <string name="import_error_restricted_line">Wyeksportuj go ponownie i wybierz JSON „Chroniony hasłem”</string>
+    <string name="import_error_restricted_step1">Otwórz Bitwarden → Narzędzia → Eksportuj sejf</string>
+    <string name="import_error_restricted_step2">Wybierz Format pliku: JSON i „Chroniony hasłem”</string>
+    <string name="import_error_restricted_step3">Wpisz hasło pliku i wyeksportuj</string>
+    <string name="import_how">Jak?</string>
+    <string name="import_error_damaged_title">Ten plik jest uszkodzony</string>
+    <string name="import_error_damaged_line">Nie udało się go odczytać. Wyeksportuj go ponownie z aplikacji, która go utworzyła.</string>
+    <string name="import_error_empty_title">Nie ma czego importować</string>
+    <string name="import_error_empty_line">Ten plik nie zawiera wpisów. Wyeksportuj go ponownie z aplikacji, która go utworzyła.</string>
+    <string name="import_error_choose_another">Wybierz inny plik</string>
+    <string name="import_error_generic_title">Nie udało się otworzyć tego pliku</string>
+    <string name="import_wrong_password_title">Nieprawidłowe hasło</string>
+    <string name="import_wrong_password_line">Wpisz hasło, którym utworzono ten plik.</string>
+    <string name="import_wrong_password_or_key">Nieprawidłowe hasło lub ten plik wymaga też pliku klucza</string>
+    <string name="import_review">Przejrzyj</string>
+    <plurals name="import_result_entries">
+        <item quantity="one">Zaimportowano %1$d wpis</item>
+        <item quantity="few">Zaimportowano %1$d wpisów</item>
+        <item quantity="many">Zaimportowano %1$d wpisów</item>
+        <item quantity="other">Zaimportowano %1$d wpisów</item>
+    </plurals>
+    <plurals name="import_health_weak">
+        <item quantity="one">%1$d słabe hasło</item>
+        <item quantity="few">%1$d słabe hasła</item>
+        <item quantity="many">%1$d słabych haseł</item>
+        <item quantity="other">%1$d słabego hasła</item>
+    </plurals>
+    <plurals name="import_health_reused">
+        <item quantity="one">%1$d powtórzone hasło</item>
+        <item quantity="few">%1$d powtórzone hasła</item>
+        <item quantity="many">%1$d powtórzonych haseł</item>
+        <item quantity="other">%1$d powtórzonego hasła</item>
+    </plurals>
 </resources>

@@ -274,7 +274,6 @@
     <string name="import_wrong_source_onepassword">Escolha uma exportação do 1Password (.1pux, .csv ou .1pif)</string>
     <string name="import_password_label">Senha do arquivo</string>
     <string name="import_key_file">Escolher arquivo de chave</string>
-    <string name="import_key_file_none">Nenhum arquivo de chave</string>
     <string name="import_key_file_chosen">Arquivo de chave: %1$s</string>
     <string name="import_continue">Continuar</string>
     <string name="import_loading">Lendo o arquivo...</string>
@@ -283,7 +282,7 @@
     <string name="import_preview_title">Confira o que será importado</string>
     <string name="import_skipped_title">Ignorados</string>
     <string name="import_skipped_recycle">na lixeira</string>
-    <string name="import_skipped_passkey">não foi possível converter a chave da passkey</string>
+    <string name="import_skipped_passkey">não foi possível converter a chave de acesso</string>
     <string name="import_warnings_title">Não será importado</string>
     <string name="import_warning_expired">expirado</string>
     <string name="import_warning_totp">código de uso único guardado como campo personalizado</string>
@@ -299,11 +298,9 @@
     <string name="import_place_none">Sem grupo</string>
     <string name="import_confirm">Importar</string>
     <string name="import_importing">Importando...</string>
-    <string name="import_summary_title">Importado</string>
     <string name="import_renamed">%1$d renomeados</string>
     <string name="import_skipped">%1$d ignorados</string>
     <string name="import_nothing">O arquivo não contém nada novo</string>
-    <string name="import_open_group">Abrir grupo</string>
     <string name="import_open_health">Abrir verificação de senhas</string>
     <string name="import_done">Concluído</string>
     <string name="import_delete_title">Este arquivo não está criptografado</string>
@@ -337,8 +334,8 @@
         <item quantity="other">%1$d chaves SSH</item>
     </plurals>
     <plurals name="import_count_passkeys">
-        <item quantity="one">%1$d passkey</item>
-        <item quantity="other">%1$d passkeys</item>
+        <item quantity="one">%1$d chave de acesso</item>
+        <item quantity="other">%1$d chaves de acesso</item>
     </plurals>
     <plurals name="import_added">
         <item quantity="one">%1$d entrada adicionada</item>
@@ -377,7 +374,7 @@
     <string name="import_conflict_group">em %1$s</string>
     <string name="import_changed_fields">Alterado: %1$s</string>
     <string name="import_select_all">Selecionar tudo</string>
-    <string name="import_select_none">Nenhum</string>
+    <string name="import_select_none">Desmarcar tudo</string>
     <plurals name="import_button">
         <item quantity="one">Importar %1$d entrada</item>
         <item quantity="other">Importar %1$d entradas</item>
@@ -394,7 +391,7 @@
     <string name="import_wrong_source_bitwarden">Escolha uma exportação do Bitwarden (.json ou .csv)</string>
     <string name="import_file_password_needed">Digite a senha deste arquivo</string>
     <string name="import_warning_favorites">Os favoritos não são importados</string>
-    <string name="import_warning_passkeys">Apenas uma passkey desta entrada é importada</string>
+    <string name="import_warning_passkeys">Apenas uma chave de acesso desta entrada é importada</string>
     <string name="journal_filter_imports">Importações</string>
     <string name="journal_filter_technical">Técnico</string>
     <string name="journal_event_sync_failed">Não foi possível sincronizar com seus outros dispositivos</string>
@@ -409,4 +406,34 @@
     <string name="activity_undo_inbox_none">Nada mudará: o login já tem esta senha</string>
     <string name="import_warning_too_large">A entrada é grande demais para importar</string>
     <string name="import_skipped_too_large">a entrada é grande demais</string>
+    <string name="import_error_unsupported_title">Este arquivo não é compatível</string>
+    <string name="import_error_unsupported_line">Escolha um arquivo exportado de um dos aplicativos acima</string>
+    <string name="import_error_restricted_title">Este arquivo só abre no Bitwarden</string>
+    <string name="import_error_restricted_line">Exporte de novo e escolha JSON “Protegido por senha”</string>
+    <string name="import_error_restricted_step1">Abra o Bitwarden → Ferramentas → Exportar cofre</string>
+    <string name="import_error_restricted_step2">Escolha Formato do arquivo: JSON e “Protegido por senha”</string>
+    <string name="import_error_restricted_step3">Digite uma senha de arquivo e exporte</string>
+    <string name="import_how">Como?</string>
+    <string name="import_error_damaged_title">Este arquivo está danificado</string>
+    <string name="import_error_damaged_line">Não foi possível lê-lo. Exporte de novo pelo aplicativo que o criou.</string>
+    <string name="import_error_empty_title">Nada para importar</string>
+    <string name="import_error_empty_line">Este arquivo não tem itens. Exporte de novo pelo aplicativo que o criou.</string>
+    <string name="import_error_choose_another">Escolher outro arquivo</string>
+    <string name="import_error_generic_title">Não foi possível abrir este arquivo</string>
+    <string name="import_wrong_password_title">Senha incorreta</string>
+    <string name="import_wrong_password_line">Digite a senha com que este arquivo foi criado.</string>
+    <string name="import_wrong_password_or_key">Senha incorreta, ou este arquivo também precisa de um arquivo de chave</string>
+    <string name="import_review">Revisar</string>
+    <plurals name="import_result_entries">
+        <item quantity="one">%1$d item importado</item>
+        <item quantity="other">%1$d itens importados</item>
+    </plurals>
+    <plurals name="import_health_weak">
+        <item quantity="one">%1$d senha fraca</item>
+        <item quantity="other">%1$d senhas fracas</item>
+    </plurals>
+    <plurals name="import_health_reused">
+        <item quantity="one">%1$d senha repetida</item>
+        <item quantity="other">%1$d senhas repetidas</item>
+    </plurals>
 </resources>

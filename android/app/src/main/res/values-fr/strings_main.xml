@@ -4,6 +4,7 @@
 
     <string name="start_subtitle">Vos mots de passe restent chiffrés sur vos propres appareils et se synchronisent directement entre eux</string>
     <string name="start_create">Créer un coffre-fort</string>
+    <string name="start_import">Vous venez d’un autre gestionnaire de mots de passe ?</string>
     <string name="start_join">J\'utilise déjà Tessera sur un autre appareil</string>
     <string name="start_restore">Restaurer une sauvegarde</string>
     <string name="start_device_name">Nom de ce téléphone</string>

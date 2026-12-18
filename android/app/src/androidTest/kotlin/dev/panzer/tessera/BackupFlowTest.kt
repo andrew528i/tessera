@@ -290,7 +290,7 @@ class BackupFlowTest {
         waitFor("importDeleteYes")
         compose.onNodeWithTag("importDeleteYes").performClick()
         waitFor("importDone")
-        waitForText("1 entry added")
+        waitForText("1 entry imported")
         compose.onNodeWithTag("importDone").performScrollTo().performClick()
         waitFor("entry:Imported login")
         val importedActivity = runBlocking { app.vault.activity().first() }
@@ -386,6 +386,8 @@ class BackupFlowTest {
         importXml()
         waitFor("importRow:uuid:AAECAwQFBgcICQoLDA0ODw==")
         waitFor("sectionToggle:recycle")
+        waitForText("2 logins")
+        waitForText("Deselect all")
         assertFalse("the recycle section starts collapsed", compose.exists("importRow:uuid:AQEBAQEBAQEBAQEBAQEBAQ=="))
         compose.onNodeWithTag("sectionToggle:recycle").performSemanticsAction(SemanticsActions.OnClick)
         waitFor("importRow:uuid:AQEBAQEBAQEBAQEBAQEBAQ==")

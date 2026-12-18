@@ -274,7 +274,6 @@
     <string name="import_wrong_source_onepassword">Scegli un export 1Password (.1pux, .csv o .1pif)</string>
     <string name="import_password_label">Password del file</string>
     <string name="import_key_file">Scegli file di chiave</string>
-    <string name="import_key_file_none">Nessun file di chiave</string>
     <string name="import_key_file_chosen">File di chiave: %1$s</string>
     <string name="import_continue">Continua</string>
     <string name="import_loading">Lettura del file...</string>
@@ -283,7 +282,7 @@
     <string name="import_preview_title">Controlla cosa verrà importato</string>
     <string name="import_skipped_title">Saltati</string>
     <string name="import_skipped_recycle">nel cestino</string>
-    <string name="import_skipped_passkey">non è stato possibile convertire la chiave della passkey</string>
+    <string name="import_skipped_passkey">non è stato possibile convertire la chiave d’accesso</string>
     <string name="import_warnings_title">Non verrà importato</string>
     <string name="import_warning_expired">scaduto</string>
     <string name="import_warning_totp">codice monouso salvato come campo personalizzato</string>
@@ -299,11 +298,9 @@
     <string name="import_place_none">Nessun gruppo</string>
     <string name="import_confirm">Importa</string>
     <string name="import_importing">Importazione...</string>
-    <string name="import_summary_title">Importato</string>
     <string name="import_renamed">%1$d rinominati</string>
     <string name="import_skipped">%1$d saltati</string>
     <string name="import_nothing">Il file non contiene nulla di nuovo</string>
-    <string name="import_open_group">Apri gruppo</string>
     <string name="import_open_health">Apri il controllo password</string>
     <string name="import_done">Fatto</string>
     <string name="import_delete_title">Questo file non è crittografato</string>
@@ -337,8 +334,8 @@
         <item quantity="other">%1$d chiavi SSH</item>
     </plurals>
     <plurals name="import_count_passkeys">
-        <item quantity="one">%1$d passkey</item>
-        <item quantity="other">%1$d passkey</item>
+        <item quantity="one">%1$d chiave d’accesso</item>
+        <item quantity="other">%1$d chiavi d’accesso</item>
     </plurals>
     <plurals name="import_added">
         <item quantity="one">%1$d voce aggiunta</item>
@@ -377,7 +374,7 @@
     <string name="import_conflict_group">in %1$s</string>
     <string name="import_changed_fields">Modificato: %1$s</string>
     <string name="import_select_all">Seleziona tutto</string>
-    <string name="import_select_none">Nessuno</string>
+    <string name="import_select_none">Deseleziona tutto</string>
     <plurals name="import_button">
         <item quantity="one">Importa %1$d voce</item>
         <item quantity="other">Importa %1$d voci</item>
@@ -394,7 +391,7 @@
     <string name="import_wrong_source_bitwarden">Scegli un export Bitwarden (.json o .csv)</string>
     <string name="import_file_password_needed">Inserisci la password per questo file</string>
     <string name="import_warning_favorites">I preferiti non vengono importati</string>
-    <string name="import_warning_passkeys">Viene importata solo una passkey di questa voce</string>
+    <string name="import_warning_passkeys">Viene importata solo una chiave d’accesso di questa voce</string>
     <string name="journal_filter_imports">Importazioni</string>
     <string name="journal_filter_technical">Tecnico</string>
     <string name="journal_event_sync_failed">Sincronizzazione con gli altri dispositivi non riuscita</string>
@@ -409,4 +406,34 @@
     <string name="activity_undo_inbox_none">Non cambierà nulla: il login ha già questa password</string>
     <string name="import_warning_too_large">La voce è troppo grande per essere importata</string>
     <string name="import_skipped_too_large">la voce è troppo grande</string>
+    <string name="import_error_unsupported_title">Questo file non è supportato</string>
+    <string name="import_error_unsupported_line">Scegli un file esportato da una delle app precedenti</string>
+    <string name="import_error_restricted_title">Questo file si apre solo in Bitwarden</string>
+    <string name="import_error_restricted_line">Esportalo di nuovo e scegli JSON «Protetto da password»</string>
+    <string name="import_error_restricted_step1">Apri Bitwarden → Strumenti → Esporta cassaforte</string>
+    <string name="import_error_restricted_step2">Scegli Formato file: JSON e «Protetto da password»</string>
+    <string name="import_error_restricted_step3">Inserisci una password del file ed esporta</string>
+    <string name="import_how">Come?</string>
+    <string name="import_error_damaged_title">Questo file è danneggiato</string>
+    <string name="import_error_damaged_line">Non è stato possibile leggerlo. Esportalo di nuovo dall’app che lo ha creato.</string>
+    <string name="import_error_empty_title">Niente da importare</string>
+    <string name="import_error_empty_line">Questo file non contiene elementi. Esportalo di nuovo dall’app che lo ha creato.</string>
+    <string name="import_error_choose_another">Scegli un altro file</string>
+    <string name="import_error_generic_title">Impossibile aprire questo file</string>
+    <string name="import_wrong_password_title">Password errata</string>
+    <string name="import_wrong_password_line">Inserisci la password con cui è stato creato questo file.</string>
+    <string name="import_wrong_password_or_key">Password errata o questo file richiede anche un file di chiave</string>
+    <string name="import_review">Controlla</string>
+    <plurals name="import_result_entries">
+        <item quantity="one">%1$d elemento importato</item>
+        <item quantity="other">%1$d elementi importati</item>
+    </plurals>
+    <plurals name="import_health_weak">
+        <item quantity="one">%1$d password debole</item>
+        <item quantity="other">%1$d password deboli</item>
+    </plurals>
+    <plurals name="import_health_reused">
+        <item quantity="one">%1$d password riutilizzata</item>
+        <item quantity="other">%1$d password riutilizzate</item>
+    </plurals>
 </resources>

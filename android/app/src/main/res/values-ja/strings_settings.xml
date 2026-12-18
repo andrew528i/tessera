@@ -250,7 +250,6 @@
     <string name="import_wrong_source_onepassword">1Passwordのエクスポートを選択してください（.1pux、.csv、.1pif）</string>
     <string name="import_password_label">ファイルのパスワード</string>
     <string name="import_key_file">キーファイルを選択</string>
-    <string name="import_key_file_none">キーファイルなし</string>
     <string name="import_key_file_chosen">キーファイル：%1$s</string>
     <string name="import_continue">続ける</string>
     <string name="import_loading">ファイルを読み込んでいます...</string>
@@ -275,11 +274,9 @@
     <string name="import_place_none">グループなし</string>
     <string name="import_confirm">インポート</string>
     <string name="import_importing">インポート中...</string>
-    <string name="import_summary_title">インポートしました</string>
     <string name="import_renamed">%1$d件の名前を変更</string>
     <string name="import_skipped">%1$d件をスキップ</string>
     <string name="import_nothing">ファイルに新しい内容はありません</string>
-    <string name="import_open_group">グループを開く</string>
     <string name="import_open_health">パスワードチェックを開く</string>
     <string name="import_done">完了</string>
     <string name="import_delete_title">このファイルは暗号化されていません</string>
@@ -350,7 +347,7 @@
     <string name="import_conflict_group">%1$s内</string>
     <string name="import_changed_fields">変更: %1$s</string>
     <string name="import_select_all">すべて選択</string>
-    <string name="import_select_none">なし</string>
+    <string name="import_select_none">すべて選択解除</string>
     <plurals name="import_button">
         <item quantity="other">%1$d件をインポート</item>
     </plurals>
@@ -381,4 +378,34 @@
     <string name="activity_undo_inbox_none">変更はありません。ログインにはすでにこのパスワードがあります</string>
     <string name="import_warning_too_large">エントリが大きすぎてインポートできません</string>
     <string name="import_skipped_too_large">エントリが大きすぎます</string>
+    <string name="import_error_unsupported_title">このファイルには対応していません</string>
+    <string name="import_error_unsupported_line">上に表示されたアプリからエクスポートしたファイルを選択してください</string>
+    <string name="import_error_restricted_title">このファイルは Bitwarden でのみ開けます</string>
+    <string name="import_error_restricted_line">もう一度エクスポートし、「パスワード保護」JSON を選んでください</string>
+    <string name="import_error_restricted_step1">Bitwarden を開く → ツール → 保管庫をエクスポート</string>
+    <string name="import_error_restricted_step2">ファイル形式で JSON と「パスワード保護」を選ぶ</string>
+    <string name="import_error_restricted_step3">ファイルのパスワードを入力してエクスポート</string>
+    <string name="import_how">方法</string>
+    <string name="import_error_damaged_title">このファイルは破損しています</string>
+    <string name="import_error_damaged_line">読み取れませんでした。作成したアプリからもう一度エクスポートしてください。</string>
+    <string name="import_error_empty_title">インポートするものがありません</string>
+    <string name="import_error_empty_line">このファイルには項目がありません。作成したアプリからもう一度エクスポートしてください。</string>
+    <string name="import_error_choose_another">別のファイルを選ぶ</string>
+    <string name="import_error_generic_title">このファイルを開けませんでした</string>
+    <string name="import_wrong_password_title">パスワードが違います</string>
+    <string name="import_wrong_password_line">このファイルを作成したときのパスワードを入力してください。</string>
+    <string name="import_wrong_password_or_key">パスワードが違うか、このファイルにはキーファイルも必要です</string>
+    <string name="import_review">確認する</string>
+    <plurals name="import_result_entries">
+        <item quantity="one">%1$d 件の項目をインポートしました</item>
+        <item quantity="other">%1$d 件の項目をインポートしました</item>
+    </plurals>
+    <plurals name="import_health_weak">
+        <item quantity="one">弱いパスワード %1$d 件</item>
+        <item quantity="other">弱いパスワード %1$d 件</item>
+    </plurals>
+    <plurals name="import_health_reused">
+        <item quantity="one">使い回されたパスワード %1$d 件</item>
+        <item quantity="other">使い回されたパスワード %1$d 件</item>
+    </plurals>
 </resources>

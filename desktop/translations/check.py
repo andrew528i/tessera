@@ -10,8 +10,9 @@ IGNORE_LITERALS = {'Tessera', 'PIN', 'CVV', 'SMS', 'MM/YY', 'X', '', ' '}
 IDENTICAL_ALLOWED = {
     '-----BEGIN OPENSSH PRIVATE KEY-----', '1 minute', '15 minutes', '2 minutes', 'App', 'Apps', 'Backup',
     'CVV', 'Computer', 'Ctrl+L', 'Details', 'General', 'Hotkeys', 'Journal',
-    'Journal (Ctrl+Shift+A)', 'KeePassXC', 'Login', 'MM/YY', 'Name', 'Note', 'Notes', 'PIN',
+    'Journal (Ctrl+Shift+A)', 'KeePassXC', '1Password', 'Bitwarden', 'Login', 'MM/YY', 'Name', 'Note', 'Notes', 'PIN',
     'Passkey', 'Passphrase', 'Password', 'SMS', 'Secret', '%1 s', 'Super+P', 'TOTP', 'Tessera', 'Visible',
+    '1 login', '%1 logins', '1 note', '%1 notes', '1 passkey', '%1 passkeys',
     'Website', 'Websites', 'ssh-ed25519 AAAA…', 'tesserad: {error}', '{}: {error}',
 }
 CYRILLIC_TESSERA = re.compile(r'[Тт][её][сс][её][рp]', re.IGNORECASE)
@@ -22,7 +23,7 @@ LATIN_WORD = re.compile(r'[A-Za-z\u00C0-\u024F]+')
 def product_problems(lang, src, text):
     problems = []
     # The configuration option and binary name are technical identifiers, not the product name.
-    scan = re.sub(r'(?i)services\.tessera\.listen|tessera-desktop', '', text)
+    scan = re.sub(r'(?i)services\.tessera\.listen|tessera-desktop|\.tessera\b', '', text)
     if 'Т' in scan or 'т' in scan:
         if CYRILLIC_TESSERA.search(scan):
             problems.append(f'{lang}.ts: transliterated product name in translation of {src!r}: {text!r}')

@@ -4,6 +4,7 @@
 
     <string name="start_subtitle">Your passwords live encrypted on your own devices and sync between them directly</string>
     <string name="start_create">Create a new vault</string>
+    <string name="start_import">Moving from another password manager?</string>
     <string name="start_join">I already use Tessera on another device</string>
     <string name="start_restore">Restore from a backup</string>
     <string name="start_device_name">Name of this phone</string>

@@ -14,7 +14,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tessera_api::{
     ActivityView, AppView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
-    GeneratedView, GroupView, HealthView, ImportChoices, ImportPreviewView, ImportReport, InviteView, ItemView, ListenView, Moved, MoveRef,
+    GeneratedView, GroupView, HealthView, ImportChoices, ImportPreviewView, InviteView, ItemView, ListenView, Moved, MoveRef,
     Placement, Request, Response, Revealed, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView,
 };
 use tessera_core::format::{masked_value, shown_value};
@@ -66,7 +66,7 @@ pub enum Failure {
     Locked(String),
     Conflict(String),
     Duplicate { message: String, path: String },
-    Message(String),
+    Message { message: String, raw: String },
 }
 
 impl Failure {
@@ -76,22 +76,47 @@ impl Failure {
 
     pub fn message(&self) -> &str {
         match self {
-            Failure::Locked(message) | Failure::Conflict(message) | Failure::Message(message) => message,
+            Failure::Locked(message) | Failure::Conflict(message) => message,
+            Failure::Message { message, .. } => message,
             Failure::Duplicate { message, .. } => message,
+        }
+    }
+
+    pub fn raw(&self) -> &str {
+        match self {
+            Failure::Message { raw, .. } => raw,
+            other => other.message(),
+        }
+    }
+
+    pub fn import_kind(&self) -> &'static str {
+        let raw = self.raw();
+        if raw.contains("account-restricted") {
+            "restricted"
+        } else if raw.contains("wrong password") || raw.contains("needs the password") || raw.contains("needs the key file") {
+            "wrong-password"
+        } else if raw.contains("not a readable") || raw.contains("damaged") || raw.contains("corrupt") {
+            "damaged"
+        } else if raw.contains("holds nothing") || raw.contains("no entries") {
+            "empty"
+        } else if (raw.contains("is not a") && raw.contains("export")) || raw.contains("the file path") || raw.contains("is not a file") || raw.contains("cannot read") {
+            "unsupported"
+        } else {
+            "generic"
         }
     }
 }
 
 impl From<&str> for Failure {
     fn from(message: &str) -> Self {
-        Failure::Message(crate::native::tr(message))
+        Failure::Message { message: crate::native::tr(message), raw: message.to_owned() }
     }
 }
 
 impl From<String> for Failure {
-    fn from(message: String) -> Self {
-        let translated = crate::native::tr(&message);
-        Failure::Message(translated)
+    fn from(raw: String) -> Self {
+        let message = crate::native::tr(&raw);
+        Failure::Message { message, raw }
     }
 }
 
@@ -631,7 +656,10 @@ impl Client {
         let reply = tessera_api::read_line(&mut reader).map_err(|_| Failure::from("The Tessera daemon did not answer"))?;
         match serde_json::from_slice::<Response>(&reply) {
             Ok(Response::Ok(value)) => serde_json::from_value(value).map_err(|_| Failure::from("The Tessera daemon sent an unreadable reply")),
-            Ok(Response::Error(error)) => Err(Failure::Message(if error.message.is_empty() { "Tessera request failed".into() } else { error.message })),
+            Ok(Response::Error(error)) => {
+                let raw = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
+                Err(Failure::Message { message: crate::native::tr(&raw), raw })
+            }
             Err(_) => Err(Failure::from("The Tessera daemon sent an unreadable reply")),
         }
     }
@@ -654,13 +682,6 @@ impl Client {
 
     pub fn pair(&self, link: &str, name: &str) -> Outcome<()> {
         self.alone::<Value>(&Request::Pair { link: Zeroizing::new(link.to_owned()), name: name.to_owned() }, REQUEST_TIMEOUT).map(drop)
-    }
-
-    pub fn restore_backup(&self, data: &str, password: &str, name: &str) -> Outcome<ImportReport> {
-        self.alone(
-            &Request::RestoreBackup { data: Zeroizing::new(data.to_owned()), password: Zeroizing::new(password.to_owned()), name: name.to_owned() },
-            REQUEST_TIMEOUT,
-        )
     }
 
     pub fn sync_now(&self) -> Outcome<SyncReport> {
@@ -816,7 +837,7 @@ impl Client {
                 }),
                 _ => {
                     let message = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
-                    Err(Failure::Message(crate::native::tr(&message)))
+                    Err(Failure::Message { message: crate::native::tr(&message), raw: message })
                 }
             },
         }
@@ -848,7 +869,7 @@ impl Client {
     fn reveal(&self, session: &mut Session, path: &str, field: &str) -> Outcome<Secret> {
         match self.call::<Revealed>(session, &Request::Reveal { id: id(path)?, field: field.to_owned(), version: None }, REQUEST_TIMEOUT) {
             Ok(revealed) => Ok(revealed.value),
-            Err(Failure::Message(message)) if message == "no such item" => Ok(Zeroizing::new(String::new())),
+            Err(Failure::Message { raw, .. }) if raw == "no such item" => Ok(Zeroizing::new(String::new())),
             Err(failure) => Err(failure),
         }
     }

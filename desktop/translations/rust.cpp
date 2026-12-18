@@ -145,3 +145,4 @@ QT_TRANSLATE_NOOP("rust", "Window changed. Auto-Type stopped; nothing was copied
 QT_TRANSLATE_NOOP("rust", "in the selected area")
 QT_TRANSLATE_NOOP("rust", "just now")
 QT_TRANSLATE_NOOP("rust", "on the screen")
+QT_TRANSLATE_NOOP("rust", "wrong password")

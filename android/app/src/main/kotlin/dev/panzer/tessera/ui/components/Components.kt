@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -196,15 +199,17 @@ fun PrimaryButton(
     enabled: Boolean = true,
     busy: Boolean = false,
     tag: String = "",
+    fill: Boolean = true,
 ) {
     val shape = MaterialTheme.shapes.small
     Box(
         modifier = modifier
-            .fillMaxWidth()
+            .then(if (fill) Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max).widthIn(min = 120.dp))
             .heightIn(min = 52.dp)
             .clip(shape)
             .background(if (enabled) Palette.accent else Palette.raised)
             .clickable(enabled = enabled && !busy, onClick = onClick)
+            .then(if (fill) Modifier else Modifier.padding(horizontal = 24.dp))
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
@@ -217,15 +222,16 @@ fun PrimaryButton(
 }
 
 @Composable
-fun OutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "") {
+fun OutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "", fill: Boolean = true) {
     val shape = MaterialTheme.shapes.small
     Box(
         modifier = modifier
-            .fillMaxWidth()
+            .then(if (fill) Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max).widthIn(min = 120.dp))
             .heightIn(min = 52.dp)
             .clip(shape)
             .border(1.dp, color, shape)
             .clickable(onClick = onClick)
+            .then(if (fill) Modifier else Modifier.padding(horizontal = 24.dp))
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
@@ -234,12 +240,12 @@ fun OutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modif
 }
 
 @Composable
-fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "") {
+fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "", flush: Boolean = false) {
     Box(
         modifier = modifier
             .clip(MaterialTheme.shapes.small)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .padding(horizontal = if (flush) 0.dp else 14.dp, vertical = 12.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
@@ -273,7 +279,7 @@ fun TesseraTextField(
     val current = if (editing.text == value) editing else TextFieldValue(value, TextRange(if (focused) value.length else 0))
     Column(modifier = modifier.fillMaxWidth()) {
         if (label.isNotEmpty()) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.padding(bottom = 6.dp))
         }
         Row(
             modifier = Modifier

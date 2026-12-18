@@ -274,7 +274,6 @@
     <string name="import_wrong_source_onepassword">Choisissez un export 1Password (.1pux, .csv ou .1pif)</string>
     <string name="import_password_label">Mot de passe du fichier</string>
     <string name="import_key_file">Choisir le fichier de clé</string>
-    <string name="import_key_file_none">Aucun fichier de clé</string>
     <string name="import_key_file_chosen">Fichier de clé : %1$s</string>
     <string name="import_continue">Continuer</string>
     <string name="import_loading">Lecture du fichier...</string>
@@ -283,7 +282,7 @@
     <string name="import_preview_title">Vérifiez ce qui sera importé</string>
     <string name="import_skipped_title">Ignorés</string>
     <string name="import_skipped_recycle">dans la corbeille</string>
-    <string name="import_skipped_passkey">la clé de passkey n’a pas pu être convertie</string>
+    <string name="import_skipped_passkey">la clé d’accès n’a pas pu être convertie</string>
     <string name="import_warnings_title">Ne sera pas importé</string>
     <string name="import_warning_expired">expiré</string>
     <string name="import_warning_totp">code à usage unique conservé comme champ personnalisé</string>
@@ -299,11 +298,9 @@
     <string name="import_place_none">Aucun groupe</string>
     <string name="import_confirm">Importer</string>
     <string name="import_importing">Importation...</string>
-    <string name="import_summary_title">Importé</string>
     <string name="import_renamed">%1$d renommés</string>
     <string name="import_skipped">%1$d ignorés</string>
     <string name="import_nothing">Le fichier ne contient rien de nouveau</string>
-    <string name="import_open_group">Ouvrir le groupe</string>
     <string name="import_open_health">Ouvrir la vérification des mots de passe</string>
     <string name="import_done">Terminé</string>
     <string name="import_delete_title">Ce fichier n’est pas chiffré</string>
@@ -337,8 +334,8 @@
         <item quantity="other">%1$d clés SSH</item>
     </plurals>
     <plurals name="import_count_passkeys">
-        <item quantity="one">%1$d passkey</item>
-        <item quantity="other">%1$d passkeys</item>
+        <item quantity="one">%1$d clé d’accès</item>
+        <item quantity="other">%1$d clés d’accès</item>
     </plurals>
     <plurals name="import_added">
         <item quantity="one">%1$d entrée ajoutée</item>
@@ -377,7 +374,7 @@
     <string name="import_conflict_group">dans %1$s</string>
     <string name="import_changed_fields">Modifié : %1$s</string>
     <string name="import_select_all">Tout sélectionner</string>
-    <string name="import_select_none">Aucun</string>
+    <string name="import_select_none">Tout désélectionner</string>
     <plurals name="import_button">
         <item quantity="one">Importer %1$d entrée</item>
         <item quantity="other">Importer %1$d entrées</item>
@@ -409,4 +406,34 @@
     <string name="activity_undo_inbox_none">Rien ne changera : l’identifiant a déjà ce mot de passe</string>
     <string name="import_warning_too_large">L’entrée est trop volumineuse pour être importée</string>
     <string name="import_skipped_too_large">l’entrée est trop volumineuse</string>
+    <string name="import_error_unsupported_title">Ce fichier n’est pas pris en charge</string>
+    <string name="import_error_unsupported_line">Choisissez un fichier exporté depuis l’une des applications ci-dessus</string>
+    <string name="import_error_restricted_title">Ce fichier ne s’ouvre que dans Bitwarden</string>
+    <string name="import_error_restricted_line">Exportez-le à nouveau et choisissez le JSON « Protégé par mot de passe »</string>
+    <string name="import_error_restricted_step1">Ouvrez Bitwarden → Outils → Exporter le coffre</string>
+    <string name="import_error_restricted_step2">Choisissez Format de fichier : JSON et « Protégé par mot de passe »</string>
+    <string name="import_error_restricted_step3">Saisissez un mot de passe de fichier et exportez</string>
+    <string name="import_how">Comment ?</string>
+    <string name="import_error_damaged_title">Ce fichier est endommagé</string>
+    <string name="import_error_damaged_line">Il n’a pas pu être lu. Exportez-le à nouveau depuis l’application qui l’a créé.</string>
+    <string name="import_error_empty_title">Rien à importer</string>
+    <string name="import_error_empty_line">Ce fichier ne contient aucune entrée. Exportez-le à nouveau depuis l’application qui l’a créé.</string>
+    <string name="import_error_choose_another">Choisir un autre fichier</string>
+    <string name="import_error_generic_title">Impossible d’ouvrir ce fichier</string>
+    <string name="import_wrong_password_title">Mot de passe incorrect</string>
+    <string name="import_wrong_password_line">Saisissez le mot de passe utilisé pour créer ce fichier.</string>
+    <string name="import_wrong_password_or_key">Mot de passe incorrect, ou ce fichier a aussi besoin d’un fichier de clé</string>
+    <string name="import_review">Vérifier</string>
+    <plurals name="import_result_entries">
+        <item quantity="one">%1$d entrée importée</item>
+        <item quantity="other">%1$d entrées importées</item>
+    </plurals>
+    <plurals name="import_health_weak">
+        <item quantity="one">%1$d mot de passe faible</item>
+        <item quantity="other">%1$d mots de passe faibles</item>
+    </plurals>
+    <plurals name="import_health_reused">
+        <item quantity="one">%1$d mot de passe réutilisé</item>
+        <item quantity="other">%1$d mots de passe réutilisés</item>
+    </plurals>
 </resources>

@@ -78,6 +78,9 @@ pub struct ImportReport {
     pub skipped_recycle: usize,
     pub duplicates: usize,
     pub renamed: usize,
+    pub groups: usize,
+    pub weak: usize,
+    pub reused: usize,
     pub skipped: Vec<import::Skipped>,
 }
 
@@ -856,6 +859,8 @@ impl Vault {
         let mut skipped = parsed.skipped.clone();
         let mut created_groups: Vec<Id> = Vec::new();
         let mut created_entries: Vec<Id> = Vec::new();
+        let mut used_groups: BTreeSet<Id> = BTreeSet::new();
+        let mut imported_entries: BTreeSet<Id> = BTreeSet::new();
         let mut restores: Vec<(Id, Stamp)> = Vec::new();
         let mut added = 0usize;
         let mut replaced = 0usize;
@@ -912,6 +917,7 @@ impl Vault {
                             item.format = crate::format::CURRENT;
                             if let Some(group) = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)? {
                                 item.set(field::GROUP, Some(group.to_string()), false, batch.stamp);
+                                used_groups.insert(group);
                             } else if !matches!(placement, Placement::KeepFolders) || draft.group.is_none() {
                                 item.set(field::GROUP, None, false, batch.stamp);
                             }
@@ -922,6 +928,7 @@ impl Vault {
                             batch.save(item)?;
                             added += 1;
                             created_entries.push(id);
+                            imported_entries.insert(id);
                         } else {
                             let changes = normalize(&draft.changes)?;
                             let mut item = Item::new(Id::random()?, draft.kind, batch.stamp);
@@ -930,6 +937,9 @@ impl Vault {
                                 rename_entry(&mut item, &taken, source, batch.stamp)?;
                             }
                             let group = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)?;
+                            if let Some(group) = group {
+                                used_groups.insert(group);
+                            }
                             item.set(field::GROUP, group.map(|id| id.to_string()), false, batch.stamp);
                             let id = item.id;
                             taken.push((identity(&item), id));
@@ -937,6 +947,7 @@ impl Vault {
                             batch.save(item)?;
                             added += 1;
                             created_entries.push(id);
+                            imported_entries.insert(id);
                         }
                     }
                     RowStatus::Copy => {
@@ -945,6 +956,9 @@ impl Vault {
                         apply(&mut item, &changes, batch.stamp);
                         rename_entry(&mut item, &taken, source, batch.stamp)?;
                         let group = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)?;
+                        if let Some(group) = group {
+                            used_groups.insert(group);
+                        }
                         item.set(field::GROUP, group.map(|id| id.to_string()), false, batch.stamp);
                         let id = item.id;
                         taken.push((identity(&item), id));
@@ -952,6 +966,7 @@ impl Vault {
                         batch.save(item)?;
                         copied += 1;
                         created_entries.push(id);
+                        imported_entries.insert(id);
                     }
                     RowStatus::Conflict { existing_id, .. } => {
                         let choice = choices.conflicts.get(&row.key).copied().unwrap_or(choices.default_conflict);
@@ -960,6 +975,7 @@ impl Vault {
                             ConflictChoice::Replace => {
                                 replace_entry(batch, *existing_id, &fields, &mut restores)?;
                                 replaced += 1;
+                                imported_entries.insert(*existing_id);
                                 present.insert(digest);
                             }
                             ConflictChoice::KeepBoth => {
@@ -968,6 +984,9 @@ impl Vault {
                                 apply(&mut item, &changes, batch.stamp);
                                 rename_entry(&mut item, &taken, source, batch.stamp)?;
                                 let group = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)?;
+                                if let Some(group) = group {
+                                    used_groups.insert(group);
+                                }
                                 item.set(field::GROUP, group.map(|id| id.to_string()), false, batch.stamp);
                                 let id = item.id;
                                 taken.push((identity(&item), id));
@@ -975,6 +994,7 @@ impl Vault {
                                 batch.save(item)?;
                                 copied += 1;
                                 created_entries.push(id);
+                                imported_entries.insert(id);
                             }
                         }
                     }
@@ -982,6 +1002,7 @@ impl Vault {
                         let Some(original) = backup_item else {
                             replace_entry(batch, *existing_id, &fields, &mut restores)?;
                             replaced += 1;
+                            imported_entries.insert(*existing_id);
                             continue;
                         };
                         let current = batch.load(*existing_id)?;
@@ -1003,6 +1024,7 @@ impl Vault {
                         incoming.id = *existing_id;
                         batch.save(merged)?;
                         updated += 1;
+                        imported_entries.insert(*existing_id);
                         present.insert(digest);
                     }
                 }
@@ -1020,6 +1042,9 @@ impl Vault {
         })?;
         let duplicates = skipped_copies;
         let renamed = copied;
+        let health = self.health()?;
+        let weak = health.weak.iter().filter(|entry| imported_entries.contains(&entry.id)).count();
+        let reused = health.reused.iter().flatten().filter(|entry| imported_entries.contains(&entry.id)).count();
         Ok(ImportReport {
             activity: activity_id,
             added,
@@ -1031,6 +1056,9 @@ impl Vault {
             skipped_recycle,
             duplicates,
             renamed,
+            groups: used_groups.len(),
+            weak,
+            reused,
             skipped: std::mem::take(&mut skipped),
         })
     }

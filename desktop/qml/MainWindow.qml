@@ -29,7 +29,7 @@ Window {
     property var detailsEntry: ({})
     property var detailsFields: []
     property var detailsAttachments: []
-    property bool detailsLoading: true
+    property bool detailsLoading: false
     property bool detailsLoaded: false
     property var detailsTotp: ""
     property double detailsExpires: 0
@@ -57,7 +57,21 @@ Window {
     property bool messageError: false
     property double messageUntil: 0
     property string welcomeMode: "choices"
+    property bool welcomeImport: false
     property var welcomeError: ""
+    onSelectedPathChanged: {
+        if (selectedPath.length === 0) {
+            detailsEntry = ({})
+            detailsFields = []
+            detailsAttachments = []
+            detailsTotp = ""
+            detailsExpires = 0
+            detailsLoading = false
+            detailsLoaded = false
+            detailsTab = "details"
+            historyVersions = []
+        }
+    }
     property string dialogName: ""
     property string renameDeviceFingerprint: ""
     property bool renameDeviceOpen: false
@@ -123,6 +137,7 @@ Window {
         function onSettingsChanged() { main.reloadSettings() }
         function onStatusChanged() { main.reloadStatus() }
         function onWebsiteIconReady(site, icon, quality) { main.setWebsiteIcon(site, icon, quality) }
+        function onImportOnboarding() { main.section = "importExport"; importExportView.startOnboarding() }
     }
 
     Component.onCompleted: {
@@ -209,6 +224,12 @@ Window {
 
     function setImportReport(report) {
         importExportView.setReport(report)
+    }
+
+    function importFailed(message, kind) {
+        wizardBusy = false
+        lastError = ""
+        importExportView.openFailed(message, kind)
     }
 
     function exportFinished(message) {
@@ -723,9 +744,6 @@ Window {
 
 
 
-    property string restoreData: ""
-    property string restoreFileName: ""
-
     function copy(text, label) {
         api.copyValue(text, label || qsTr("Copied"), Date.now() / 1000 + 15, true)
         showMessage(label || qsTr("Copied"), false)
@@ -824,7 +842,7 @@ Window {
         Rectangle {
             id: sidebar
             objectName: "sidebar"
-            visible: main.status.known && !!main.status.vault
+            visible: main.status.known && !!main.status.vault && !(main.section === "importExport" && importExportView.onboarding)
             Layout.preferredWidth: main.width < 980 ? 144 : 228
             Layout.minimumWidth: main.width < 980 ? 144 : 228
             Layout.maximumWidth: 228
@@ -1051,17 +1069,23 @@ Window {
                         visible: main.section === "importExport"
                         ImportExport {
                             id: importExportView
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            height: implicitHeight
                             objectName: "mainImportExport"
+                            width: importExportView.onboarding ? Math.min(importExportView.columnWidth, parent.width - 32) : parent.width
+                            height: implicitHeight
+                            x: importExportView.onboarding ? Math.round((parent.width - width) / 2) : 0
+                            y: importExportView.onboarding ? Math.max(0, Math.round((parent.height - height) / 2)) : 0
                             busy: false
                             onCloseRequested: main.selectSection("passwords")
                             onNotify: message => main.showMessage(message, false)
                             onPreviewRequested: (path, password, keyFile) => main.api.previewImport(path, password, keyFile)
                             onImportRequested: (path, password, keyFile, placement, group) => main.api.importFile(path, password, keyFile, placement, group)
                             onExportRequested: (password, path) => main.api.exportFile(password, path)
+                            onHealthRequested: {
+                                if (importExportView.onboarding) {
+                                    importExportView.finishOnboarding()
+                                }
+                                main.selectSection("health")
+                            }
                         }
                     }
 
@@ -1141,52 +1165,65 @@ Window {
     component WelcomePanel: Item {
         id: welcomeRoot
         function goto(mode) { main.welcomeMode = mode; main.wizardError = "" }
-        function submitCreate() { main.api.initVault(createPassword.field.text, createRepeat.field.text, createName.field.text) }
+        function submitCreate() { main.api.initVault(createPassword.field.text, createRepeat.field.text, createName.field.text, main.welcomeImport) }
         function submitJoin() { main.api.joinVault(joinLink.field.text, joinPassword.field.text, joinName.field.text) }
-        function submitRestore() { main.api.restoreVault(main.restoreData, restorePassword.field.text, restoreRepeat.field.text, restoreName.field.text) }
         ColumnLayout {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.topMargin: 8
-            width: Math.min(460, parent.width)
+            objectName: "welcomeChoices"
+            anchors.centerIn: parent
+            width: Math.min(600, parent.width)
             spacing: 10
             visible: main.welcomeMode === "choices"
+            Mark {
+                objectName: "welcomeMark"
+                Layout.alignment: Qt.AlignHCenter
+                size: 56
+            }
             Label {
-                text: qsTr("Welcome to Tessera")
+                objectName: "welcomeTitle"
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("Tessera")
                 color: theme.windowText
-                font.pixelSize: 22
+                font.pixelSize: 28
                 font.weight: Font.DemiBold
             }
             Label {
-                text: qsTr("This computer has no vault yet. Choose how to start.")
+                objectName: "welcomeSubtitle"
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: qsTr("Your passwords live encrypted on your own devices and sync between them directly")
                 color: theme.placeholderText
                 font.pixelSize: 13
             }
+            Item { Layout.preferredHeight: 10 }
             OverlayButton {
                 objectName: "welcomeCreateButton"
                 variant: "primary"
-                Layout.alignment: Qt.AlignLeft
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: 260
+                Layout.preferredHeight: 36
                 text: qsTr("Create a new vault")
-                onClicked: parent.parent.goto("create")
+                onClicked: { main.welcomeImport = false; parent.parent.goto("create") }
+            }
+            OverlayButton {
+                objectName: "welcomeImportButton"
+                variant: "quiet"
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("Moving from another password manager?")
+                onClicked: { main.welcomeImport = true; parent.parent.goto("create") }
             }
             OverlayButton {
                 objectName: "welcomeJoinButton"
-                Layout.alignment: Qt.AlignLeft
-                text: qsTr("Join your vault from another device")
-                onClicked: parent.parent.goto("join")
-            }
-            OverlayButton {
-                objectName: "welcomeRestoreButton"
-                Layout.alignment: Qt.AlignLeft
-                text: qsTr("Restore from a backup file")
-                onClicked: parent.parent.goto("restore")
+                variant: "quiet"
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("I already use Tessera on another device")
+                onClicked: { main.welcomeImport = false; parent.parent.goto("join") }
             }
         }
         ColumnLayout {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.topMargin: 8
-            width: Math.min(440, parent.width)
+            objectName: "welcomeCreate"
+            anchors.centerIn: parent
+            width: Math.min(420, parent.width)
             spacing: 10
             visible: main.welcomeMode === "create"
             Label { text: qsTr("Create a new vault"); color: theme.windowText; font.pixelSize: 18; font.weight: Font.DemiBold }
@@ -1201,10 +1238,9 @@ Window {
             }
         }
         ColumnLayout {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.topMargin: 8
-            width: Math.min(460, parent.width)
+            objectName: "welcomeJoin"
+            anchors.centerIn: parent
+            width: Math.min(420, parent.width)
             spacing: 10
             visible: main.welcomeMode === "join"
             Label { text: qsTr("Join your vault from another device"); color: theme.windowText; font.pixelSize: 18; font.weight: Font.DemiBold }
@@ -1222,40 +1258,6 @@ Window {
             RowLayout {
                 spacing: 8
                 OverlayButton { objectName: "joinSubmit"; variant: "primary"; text: main.wizardBusy ? qsTr("Joining…") : qsTr("Join the vault"); enabled: !main.wizardBusy; onClicked: welcomeRoot.submitJoin() }
-                OverlayButton { text: qsTr("Back"); onClicked: main.welcomeMode = "choices" }
-            }
-        }
-        ColumnLayout {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.topMargin: 8
-            width: Math.min(440, parent.width)
-            spacing: 10
-            visible: main.welcomeMode === "restore"
-            Label { text: qsTr("Restore from a backup file"); color: theme.windowText; font.pixelSize: 18; font.weight: Font.DemiBold }
-            RowLayout {
-                spacing: 8
-                Label { Layout.fillWidth: true; text: main.restoreFileName.length > 0 ? main.restoreFileName : qsTr("No file chosen"); color: theme.placeholderText; font.pixelSize: 12; elide: Text.ElideMiddle }
-                OverlayButton {
-                    objectName: "restoreChoose"
-                    text: qsTr("Choose file…")
-                    onClicked: restoreDialog.open()
-                }
-            }
-            FileDialog {
-                id: restoreDialog
-                title: qsTr("Choose a Tessera backup")
-                fileMode: FileDialog.OpenFile
-                nameFilters: ["Tessera backup (*.tessera)", "All files (*)"]
-                onAccepted: main.loadBackupFile(selectedFile)
-            }
-            LabeledField { id: restorePassword; objectName: "restorePassword"; label: qsTr("Backup password"); secret: true }
-            LabeledField { id: restoreRepeat; objectName: "restoreRepeat"; label: qsTr("Repeat the password"); secret: true }
-            LabeledField { id: restoreName; objectName: "restoreName"; label: qsTr("Device name") }
-            Label { visible: main.wizardError.length > 0; text: main.wizardError; color: theme.danger; font.pixelSize: 12 }
-            RowLayout {
-                spacing: 8
-                OverlayButton { objectName: "restoreSubmit"; variant: "primary"; text: main.wizardBusy ? qsTr("Restoring…") : qsTr("Restore the vault"); enabled: !main.wizardBusy && main.restoreData.length > 0; onClicked: welcomeRoot.submitRestore() }
                 OverlayButton { text: qsTr("Back"); onClicked: main.welcomeMode = "choices" }
             }
         }
@@ -1681,8 +1683,10 @@ Window {
                     visible: !main.editing && !main.creatingEntry
 
                     RowLayout {
+                        objectName: "detailsTabs"
                         Layout.fillWidth: true
                         spacing: 6
+                        visible: main.selectedPath.length > 0
                         OverlayButton { objectName: "detailsTab"; variant: main.detailsTab === "details" ? "primary" : "quiet"; fontSize: 12; text: qsTr("Details"); enabled: main.selectedPath.length > 0; onClicked: main.detailsTab = "details" }
                         OverlayButton { objectName: "historyTab"; variant: main.detailsTab === "history" ? "primary" : "quiet"; fontSize: 12; text: qsTr("History"); enabled: main.selectedPath.length > 0; onClicked: main.openHistory() }
                         Item { Layout.fillWidth: true }
@@ -1691,7 +1695,7 @@ Window {
                     EntryDetails {
                         id: detailsPanel
                         objectName: "mainDetails"
-                        visible: main.detailsTab === "details"
+                        visible: main.detailsTab === "details" && main.selectedPath.length > 0
                         Layout.fillWidth: true
                         Layout.fillHeight: false
                         embedded: true
@@ -1720,13 +1724,13 @@ Window {
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        visible: main.detailsTab === "details"
+                        visible: main.detailsTab === "details" && main.selectedPath.length > 0
                     }
 
                     ListView {
                         id: historyList
                         objectName: "historyList"
-                        visible: main.detailsTab === "history"
+                        visible: main.detailsTab === "history" && main.selectedPath.length > 0
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
@@ -1772,14 +1776,15 @@ Window {
                         }
                     }
                     Label {
-                        visible: main.detailsTab === "history" && main.historyVersions.length === 0
+                        visible: main.detailsTab === "history" && main.selectedPath.length > 0 && main.historyVersions.length === 0
                         Layout.fillWidth: true
                         text: qsTr("No older versions yet")
                         color: theme.placeholderText
                         font.pixelSize: 12
                     }
                     Label {
-                        visible: main.detailsTab === "details" && main.selectedPath.length === 0
+                        objectName: "detailsEmpty"
+                        visible: main.selectedPath.length === 0
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         horizontalAlignment: Text.AlignHCenter
@@ -3029,21 +3034,5 @@ Window {
             }
         }
         onClosed: main.duplicateOpen = false
-    }
-
-    function loadBackupFile(url) {
-        const path = String(url).replace(/^file:\/\//, "")
-        const request = new XMLHttpRequest()
-        request.open("GET", url, false)
-        try {
-            request.send()
-            if (request.status === 0 || request.status === 200) {
-                restoreData = Qt.btoa(request.responseText)
-                restoreFileName = path.split("/").pop()
-                wizardError = ""
-            }
-        } catch (error) {
-            wizardError = qsTr("The file could not be read.")
-        }
     }
 }

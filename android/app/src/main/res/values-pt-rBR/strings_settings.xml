@@ -52,14 +52,17 @@
     <string name="settings_biometric_missing">Configure nas configurações do Android</string>
     <string name="settings_biometric_turn_on">Ativar desbloqueio biométrico</string>
     <string name="settings_block_screenshots">Bloquear capturas de tela</string>
-    <string name="settings_auto_lock">Bloqueio automático</string>
-    <string name="settings_auto_lock_value">%1$d min</string>
-    <string name="settings_auto_lock_after">Bloquear automaticamente após</string>
-    <plurals name="settings_auto_lock_choice">
-        <item quantity="one">%1$d minuto</item>
-        <item quantity="many">%1$d minutos</item>
-        <item quantity="other">%1$d minutos</item>
+    <plurals name="settings_lock_minutes">
+        <item quantity="one">Após %1$d minuto</item>
+        <item quantity="many">Após %1$d minutos</item>
+        <item quantity="other">Após %1$d minutos</item>
     </plurals>
+    <string name="settings_lock_after">Bloquear Tessera</string>
+    <string name="settings_lock_subtitle">Até lá, as sugestões são preenchidas sem perguntar</string>
+    <string name="settings_lock_leave">Ao sair do Tessera</string>
+    <string name="settings_lock_screen_off">Ao desligar a tela</string>
+    <string name="settings_lock_restart">Somente quando o telefone reinicia</string>
+    <string name="settings_lock_hour">Após 1 hora</string>
     <string name="settings_change_password">Alterar senha mestra</string>
     <string name="settings_change_password_subtitle">Altera em todos os dispositivos</string>
     <string name="settings_lock_now">Bloquear agora</string>

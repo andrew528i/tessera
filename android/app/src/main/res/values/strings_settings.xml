@@ -50,13 +50,16 @@
     <string name="settings_biometric_missing">Set up in Android settings</string>
     <string name="settings_biometric_turn_on">Turn on biometric unlock</string>
     <string name="settings_block_screenshots">Block screenshots</string>
-    <string name="settings_auto_lock">Auto-lock</string>
-    <string name="settings_auto_lock_value">%1$d min</string>
-    <string name="settings_auto_lock_after">Auto-lock after</string>
-    <plurals name="settings_auto_lock_choice">
-        <item quantity="one">%1$d minute</item>
-        <item quantity="other">%1$d minutes</item>
+    <plurals name="settings_lock_minutes">
+        <item quantity="one">After %1$d minute</item>
+        <item quantity="other">After %1$d minutes</item>
     </plurals>
+    <string name="settings_lock_after">Lock Tessera</string>
+    <string name="settings_lock_subtitle">Until then, suggestions fill without asking</string>
+    <string name="settings_lock_leave">When I leave Tessera</string>
+    <string name="settings_lock_screen_off">When the screen turns off</string>
+    <string name="settings_lock_restart">Only when the phone restarts</string>
+    <string name="settings_lock_hour">After 1 hour</string>
     <string name="settings_change_password">Change master password</string>
     <string name="settings_change_password_subtitle">Changes it on every device</string>
     <string name="settings_lock_now">Lock now</string>

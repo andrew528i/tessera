@@ -12,8 +12,14 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import uniffi.tessera.LockAfter
 import uniffi.tessera.Style
 import uniffi.tessera.generatorLength
+import uniffi.tessera.lockAfterChoose
+import uniffi.tessera.lockAfterDefault
+import uniffi.tessera.lockAfterKey
+import uniffi.tessera.lockAfterMinutes
+import uniffi.tessera.lockChoices
 import uniffi.tessera.signupStyle
 
 private val Context.store by preferencesDataStore("settings")
@@ -23,7 +29,7 @@ data class AppSettings(
     val secureScreen: Boolean = true,
     val backgroundSync: Boolean = true,
     val lastSync: Long = 0,
-    val autoLockMinutes: Int = DEFAULT_AUTO_LOCK,
+    val lockAfter: LockAfter = DEFAULT_LOCK_AFTER,
     val websiteIcons: Boolean = true,
     val pushToken: String = "",
     val pushTried: Long = 0,
@@ -37,6 +43,15 @@ data class AppSettings(
     val saveGroup: String = "",
 )
 
+val LockAfter.key: String get() = lockAfterKey(this)
+val LockAfter.minutes: Int? get() = lockAfterMinutes(this)?.toInt()
+
+val LOCK_CHOICES = lockChoices()
+val DEFAULT_LOCK_AFTER = lockAfterDefault()
+
+internal fun lockAfterOf(stored: String?, legacyMinutes: Int?): LockAfter =
+    lockAfterChoose(stored, legacyMinutes?.toUInt())
+
 const val SETUP_VERSION = 2
 
 object Prompts {
@@ -45,9 +60,6 @@ object Prompts {
     const val SMS = "sms"
     const val NOTIFICATIONS = "notifications"
 }
-
-const val DEFAULT_AUTO_LOCK = 3
-val AUTO_LOCK_CHOICES = listOf(1, 3, 5, 15)
 
 fun AppSettings.generator(): Pair<Style, Int> {
     val style = Style.entries.firstOrNull { it.name == generatorStyle } ?: Style.STRONG
@@ -67,6 +79,7 @@ class Settings(private val context: Context) {
         val backgroundSync = booleanPreferencesKey("background_sync")
         val lastSync = longPreferencesKey("last_sync")
         val autoLock = intPreferencesKey("auto_lock_minutes")
+        val lockAfter = stringPreferencesKey("lock_after")
         val websiteIcons = booleanPreferencesKey("website_icons")
         val pushToken = stringPreferencesKey("push_token")
         val pushTried = longPreferencesKey("push_tried")
@@ -89,7 +102,7 @@ class Settings(private val context: Context) {
         secureScreen = stored[Keys.secureScreen] ?: !debuggable,
         backgroundSync = stored[Keys.backgroundSync] ?: true,
         lastSync = stored[Keys.lastSync] ?: 0,
-        autoLockMinutes = stored[Keys.autoLock]?.takeIf { it in AUTO_LOCK_CHOICES } ?: DEFAULT_AUTO_LOCK,
+        lockAfter = lockAfterOf(stored[Keys.lockAfter], stored[Keys.autoLock]),
         websiteIcons = stored[Keys.websiteIcons] ?: true,
         pushToken = stored[Keys.pushToken].orEmpty(),
         pushTried = stored[Keys.pushTried] ?: 0,
@@ -111,7 +124,10 @@ class Settings(private val context: Context) {
 
     suspend fun setLastSync(value: Long) = context.store.edit { it[Keys.lastSync] = value }
 
-    suspend fun setAutoLock(minutes: Int) = context.store.edit { it[Keys.autoLock] = minutes }
+    suspend fun setLockAfter(value: LockAfter) = context.store.edit {
+        it[Keys.lockAfter] = value.key
+        it.remove(Keys.autoLock)
+    }
 
     suspend fun setGenerator(style: Style, length: Int) = context.store.edit {
         it[Keys.generatorStyle] = style.name

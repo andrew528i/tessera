@@ -54,15 +54,18 @@
     <string name="settings_biometric_missing">Настройте в настройках Android</string>
     <string name="settings_biometric_turn_on">Включить разблокировку по биометрии</string>
     <string name="settings_block_screenshots">Запретить скриншоты</string>
-    <string name="settings_auto_lock">Автоблокировка</string>
-    <string name="settings_auto_lock_value">%1$d мин</string>
-    <string name="settings_auto_lock_after">Блокировать через</string>
-    <plurals name="settings_auto_lock_choice">
-        <item quantity="one">%1$d минуту</item>
-        <item quantity="few">%1$d минуты</item>
-        <item quantity="many">%1$d минут</item>
-        <item quantity="other">%1$d минуты</item>
+    <plurals name="settings_lock_minutes">
+        <item quantity="one">Через %1$d минуту</item>
+        <item quantity="few">Через %1$d минуты</item>
+        <item quantity="many">Через %1$d минут</item>
+        <item quantity="other">Через %1$d минуты</item>
     </plurals>
+    <string name="settings_lock_after">Блокировка Tessera</string>
+    <string name="settings_lock_subtitle">Пока не заблокирована, пароли подставляются без проверки</string>
+    <string name="settings_lock_leave">При выходе из Tessera</string>
+    <string name="settings_lock_screen_off">При выключении экрана</string>
+    <string name="settings_lock_restart">Только после перезагрузки телефона</string>
+    <string name="settings_lock_hour">Через 1 час</string>
     <string name="settings_change_password">Изменить мастер-пароль</string>
     <string name="settings_change_password_subtitle">Он изменится на всех устройствах</string>
     <string name="settings_lock_now">Заблокировать сейчас</string>

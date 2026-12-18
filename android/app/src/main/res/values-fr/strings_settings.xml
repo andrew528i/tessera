@@ -52,14 +52,17 @@
     <string name="settings_biometric_missing">À configurer dans les paramètres Android</string>
     <string name="settings_biometric_turn_on">Activer le déverrouillage biométrique</string>
     <string name="settings_block_screenshots">Bloquer les captures d\'écran</string>
-    <string name="settings_auto_lock">Verrouillage automatique</string>
-    <string name="settings_auto_lock_value">%1$d min</string>
-    <string name="settings_auto_lock_after">Verrouiller automatiquement après</string>
-    <plurals name="settings_auto_lock_choice">
-        <item quantity="one">%1$d minute</item>
-        <item quantity="many">%1$d minutes</item>
-        <item quantity="other">%1$d minutes</item>
+    <plurals name="settings_lock_minutes">
+        <item quantity="one">Après %1$d minute</item>
+        <item quantity="many">Après %1$d minutes</item>
+        <item quantity="other">Après %1$d minutes</item>
     </plurals>
+    <string name="settings_lock_after">Verrouiller Tessera</string>
+    <string name="settings_lock_subtitle">D\'ici là, les suggestions se remplissent sans demander</string>
+    <string name="settings_lock_leave">En quittant Tessera</string>
+    <string name="settings_lock_screen_off">Quand l\'écran s\'éteint</string>
+    <string name="settings_lock_restart">Uniquement au redémarrage du téléphone</string>
+    <string name="settings_lock_hour">Après 1 heure</string>
     <string name="settings_change_password">Modifier le mot de passe principal</string>
     <string name="settings_change_password_subtitle">Le modifie sur tous les appareils</string>
     <string name="settings_lock_now">Verrouiller maintenant</string>

@@ -50,13 +50,16 @@
     <string name="settings_biometric_missing">In den Android-Einstellungen einrichten</string>
     <string name="settings_biometric_turn_on">Biometrisches Entsperren aktivieren</string>
     <string name="settings_block_screenshots">Screenshots blockieren</string>
-    <string name="settings_auto_lock">Automatisch sperren</string>
-    <string name="settings_auto_lock_value">%1$d Min.</string>
-    <string name="settings_auto_lock_after">Automatisch sperren nach</string>
-    <plurals name="settings_auto_lock_choice">
-        <item quantity="one">%1$d Minute</item>
-        <item quantity="other">%1$d Minuten</item>
+    <plurals name="settings_lock_minutes">
+        <item quantity="one">Nach %1$d Minute</item>
+        <item quantity="other">Nach %1$d Minuten</item>
     </plurals>
+    <string name="settings_lock_after">Tessera sperren</string>
+    <string name="settings_lock_subtitle">Bis dahin werden Vorschläge ohne Nachfrage ausgefüllt</string>
+    <string name="settings_lock_leave">Beim Verlassen von Tessera</string>
+    <string name="settings_lock_screen_off">Beim Ausschalten des Bildschirms</string>
+    <string name="settings_lock_restart">Nur nach einem Neustart des Telefons</string>
+    <string name="settings_lock_hour">Nach 1 Stunde</string>
     <string name="settings_change_password">Master-Passwort ändern</string>
     <string name="settings_change_password_subtitle">Ändert es auf allen Geräten</string>
     <string name="settings_lock_now">Jetzt sperren</string>

@@ -52,14 +52,17 @@
     <string name="settings_biometric_missing">Imposta nelle impostazioni di Android</string>
     <string name="settings_biometric_turn_on">Attiva lo sblocco biometrico</string>
     <string name="settings_block_screenshots">Blocca screenshot</string>
-    <string name="settings_auto_lock">Blocco automatico</string>
-    <string name="settings_auto_lock_value">%1$d min</string>
-    <string name="settings_auto_lock_after">Blocco automatico dopo</string>
-    <plurals name="settings_auto_lock_choice">
-        <item quantity="one">%1$d minuto</item>
-        <item quantity="many">%1$d minuti</item>
-        <item quantity="other">%1$d minuti</item>
+    <plurals name="settings_lock_minutes">
+        <item quantity="one">Dopo %1$d minuto</item>
+        <item quantity="many">Dopo %1$d minuti</item>
+        <item quantity="other">Dopo %1$d minuti</item>
     </plurals>
+    <string name="settings_lock_after">Blocca Tessera</string>
+    <string name="settings_lock_subtitle">Fino ad allora i suggerimenti si compilano senza chiedere</string>
+    <string name="settings_lock_leave">Uscendo da Tessera</string>
+    <string name="settings_lock_screen_off">Allo spegnimento dello schermo</string>
+    <string name="settings_lock_restart">Solo al riavvio del telefono</string>
+    <string name="settings_lock_hour">Dopo 1 ora</string>
     <string name="settings_change_password">Cambia password principale</string>
     <string name="settings_change_password_subtitle">La cambia su ogni dispositivo</string>
     <string name="settings_lock_now">Blocca ora</string>

@@ -514,7 +514,7 @@ fun IconAction(icon: ImageVector, description: String, onClick: () -> Unit, tint
 }
 
 @Composable
-fun SettingRow(title: String, subtitle: String?, onClick: (() -> Unit)?, trailing: @Composable (() -> Unit)? = null, tag: String = "", color: Color = Palette.text, leading: @Composable (() -> Unit)? = null) {
+fun SettingRow(title: String, subtitle: String?, onClick: (() -> Unit)?, trailing: @Composable (() -> Unit)? = null, tag: String = "", color: Color = Palette.text, leading: @Composable (() -> Unit)? = null, subtitleFullWidth: Boolean = false) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -529,16 +529,30 @@ fun SettingRow(title: String, subtitle: String?, onClick: (() -> Unit)?, trailin
             leading()
             Spacer(Modifier.width(12.dp))
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = color)
-            if (subtitle != null) {
-                Spacer(Modifier.height(2.dp))
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+        if (subtitleFullWidth && trailing != null) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, style = MaterialTheme.typography.bodyLarge, color = color, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(12.dp))
+                    trailing()
+                }
+                if (subtitle != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                }
             }
-        }
-        if (trailing != null) {
-            Spacer(Modifier.width(12.dp))
-            trailing()
+        } else {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, color = color)
+                if (subtitle != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                }
+            }
+            if (trailing != null) {
+                Spacer(Modifier.width(12.dp))
+                trailing()
+            }
         }
     }
 }

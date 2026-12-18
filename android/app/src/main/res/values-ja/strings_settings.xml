@@ -48,12 +48,15 @@
     <string name="settings_biometric_missing">Androidの設定で設定してください</string>
     <string name="settings_biometric_turn_on">生体認証でのロック解除をオンにする</string>
     <string name="settings_block_screenshots">スクリーンショットをブロック</string>
-    <string name="settings_auto_lock">自動ロック</string>
-    <string name="settings_auto_lock_value">%1$d 分</string>
-    <string name="settings_auto_lock_after">自動ロックまでの時間</string>
-    <plurals name="settings_auto_lock_choice">
-        <item quantity="other">%1$d 分</item>
+    <plurals name="settings_lock_minutes">
+        <item quantity="other">%1$d 分後</item>
     </plurals>
+    <string name="settings_lock_after">Tessera をロック</string>
+    <string name="settings_lock_subtitle">それまでは確認なしで候補が入力されます</string>
+    <string name="settings_lock_leave">Tessera を離れたとき</string>
+    <string name="settings_lock_screen_off">画面が消えたとき</string>
+    <string name="settings_lock_restart">スマートフォンの再起動時のみ</string>
+    <string name="settings_lock_hour">1 時間後</string>
     <string name="settings_change_password">マスターパスワードを変更</string>
     <string name="settings_change_password_subtitle">すべてのデバイスで変更されます</string>
     <string name="settings_lock_now">今すぐロック</string>

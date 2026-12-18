@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
@@ -67,14 +68,18 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
-import dev.panzer.tessera.data.AUTO_LOCK_CHOICES
+import dev.panzer.tessera.data.LOCK_CHOICES
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Biometric
+import dev.panzer.tessera.data.key
+import dev.panzer.tessera.data.minutes
+import uniffi.tessera.LockAfter
 import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.data.generator
@@ -295,6 +300,15 @@ fun SettingsScreen(
                 Panel {
                     Column {
                         SettingRow(
+                            title = stringResource(R.string.settings_lock_after),
+                            subtitle = stringResource(R.string.settings_lock_subtitle),
+                            onClick = { pickingLock = true },
+                            trailing = { Text(lockChoice(settings.lockAfter), color = Palette.accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 12.dp)) },
+                            tag = "autoLock",
+                            subtitleFullWidth = true,
+                        )
+                        Divider()
+                        SettingRow(
                             title = stringResource(R.string.settings_permissions_section),
                             subtitle = if (grants.notAllowed == 0) {
                                 stringResource(R.string.permissions_all_allowed)
@@ -343,14 +357,6 @@ fun SettingsScreen(
                             subtitle = null,
                             onClick = null,
                             trailing = { Toggle(settings.secureScreen, { scope.launch(Dispatchers.Main.immediate) { app.settings.setSecureScreen(it) } }, tag = "secureToggle") },
-                        )
-                        Divider()
-                        SettingRow(
-                            title = stringResource(R.string.settings_auto_lock),
-                            subtitle = null,
-                            onClick = { pickingLock = true },
-                            trailing = { Text(stringResource(R.string.settings_auto_lock_value, settings.autoLockMinutes), color = Palette.accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 12.dp)) },
-                            tag = "autoLock",
                         )
                         Divider()
                         SettingRow(stringResource(R.string.settings_change_password), stringResource(R.string.settings_change_password_subtitle), onClick = { changing = true }, tag = "changePassword")
@@ -414,27 +420,28 @@ fun SettingsScreen(
         Ungated {
             AlertDialog(
                 onDismissRequest = { pickingLock = false },
-                modifier = Modifier.veiled(),
+                modifier = Modifier.veiled().widthIn(max = 380.dp).fillMaxWidth(0.96f),
+                properties = DialogProperties(usePlatformDefaultWidth = false),
                 containerColor = Palette.surface,
-                title = { Text(stringResource(R.string.settings_auto_lock_after)) },
+                title = { Text(stringResource(R.string.settings_lock_after)) },
                 text = {
                     Column {
-                        AUTO_LOCK_CHOICES.forEach { minutes ->
+                        LOCK_CHOICES.forEach { choice ->
                             Row(
                                 Modifier
                                     .fillMaxWidth()
                                     .clip(MaterialTheme.shapes.small)
-                                    .selectable(selected = settings.autoLockMinutes == minutes, role = Role.RadioButton) {
+                                    .selectable(selected = settings.lockAfter == choice, role = Role.RadioButton) {
                                         pickingLock = false
-                                        scope.launch(Dispatchers.Main.immediate) { app.settings.setAutoLock(minutes) }
+                                        scope.launch(Dispatchers.Main.immediate) { app.settings.setLockAfter(choice) }
                                     }
                                     .padding(vertical = 10.dp)
-                                    .testTag("autoLock:$minutes"),
+                                    .testTag("autoLock:${choice.key}"),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                RadioButton(selected = settings.autoLockMinutes == minutes, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = Palette.accent))
+                                RadioButton(selected = settings.lockAfter == choice, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = Palette.accent))
                                 Spacer(Modifier.width(12.dp))
-                                Text(pluralStringResource(R.plurals.settings_auto_lock_choice, minutes, minutes), color = Palette.text)
+                                Text(lockChoice(choice), color = Palette.text)
                             }
                         }
                     }
@@ -905,3 +912,15 @@ private fun HealthPanel(ids: List<String>, entries: List<Entry>, kind: String, o
 }
 
 private const val TRASH_DAYS = 30L
+
+@Composable
+private fun lockChoice(mode: LockAfter): String = when (mode) {
+    LockAfter.LEAVE -> stringResource(R.string.settings_lock_leave)
+    LockAfter.SCREEN_OFF -> stringResource(R.string.settings_lock_screen_off)
+    LockAfter.RESTART -> stringResource(R.string.settings_lock_restart)
+    LockAfter.ONE_HOUR -> stringResource(R.string.settings_lock_hour)
+    else -> {
+        val minutes = mode.minutes ?: 3
+        pluralStringResource(R.plurals.settings_lock_minutes, minutes, minutes)
+    }
+}

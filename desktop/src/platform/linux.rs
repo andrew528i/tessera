@@ -17,7 +17,7 @@ use zbus::{Connection, MatchRule, MessageStream};
 use zeroize::Zeroizing;
 
 use super::Event;
-use super::keys::{SHIFT, keysym};
+use super::keys::{keysym, supported};
 
 const SERVICE: &str = "dev.panzer.tessera.Desktop";
 const PATH: &str = "/Desktop";
@@ -361,6 +361,9 @@ where
     Press: Fn(i32, KeyState) -> Pressed,
     Pressed: Future<Output = Result<(), String>>,
 {
+    if text.chars().any(|character| !supported(character)) {
+        return Err(crate::native::tr("Auto-Type cannot type this value. Copy it instead."));
+    }
     for character in text.chars() {
         if !live() {
             return Ok(());
@@ -368,15 +371,9 @@ where
         if !allowed() {
             return Err(crate::native::tr("Window changed during Auto-Type. Typing stopped."));
         }
-        let (symbol, shifted) = keysym(character);
-        if shifted {
-            press(SHIFT, KeyState::Pressed).await?;
-        }
+        let symbol = keysym(character);
         press(symbol, KeyState::Pressed).await?;
         press(symbol, KeyState::Released).await?;
-        if shifted {
-            press(SHIFT, KeyState::Released).await?;
-        }
         async_io::Timer::after(pause).await;
     }
     Ok(())
@@ -437,10 +434,22 @@ mod tests {
     }
 
     #[test]
-    fn every_character_is_pressed_and_released_with_shift_where_needed() {
-        let (result, pressed) = typed("aA", || true, || true);
+    fn every_character_is_pressed_as_its_own_keysym_without_shift() {
+        let (result, pressed) = typed("@\"#$&:<>?Aaz\u{044f}", || true, || true);
         assert_eq!(result, Ok(()));
-        assert_eq!(pressed, [('a' as i32, true), ('a' as i32, false), (SHIFT, true), ('a' as i32, true), ('a' as i32, false), (SHIFT, false)]);
+        let expected: Vec<(i32, bool)> = "@\"#$&:<>?Aaz\u{044f}".chars().flat_map(|character| [(keysym(character), true), (keysym(character), false)]).collect();
+        assert_eq!(pressed, expected);
+        assert_eq!(pressed.iter().map(|(symbol, _)| *symbol).collect::<Vec<_>>(), [
+            0x40, 0x40, 0x22, 0x22, 0x23, 0x23, 0x24, 0x24, 0x26, 0x26, 0x3A, 0x3A, 0x3C, 0x3C, 0x3E, 0x3E, 0x3F, 0x3F, 0x41, 0x41, 0x61, 0x61, 0x7A, 0x7A,
+            0x0100_044F, 0x0100_044F
+        ]);
+    }
+
+    #[test]
+    fn an_untypeable_control_character_stops_before_anything_is_pressed() {
+        let (result, pressed) = typed("ab\u{0007}c", || true, || true);
+        assert_eq!(result, Err("Auto-Type cannot type this value. Copy it instead.".to_owned()));
+        assert!(pressed.is_empty());
     }
 
     #[test]

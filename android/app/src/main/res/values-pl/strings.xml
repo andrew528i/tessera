@@ -93,4 +93,5 @@
     <string name="core_import_bitwarden_kdf">Ustawienia KDF Bitwarden w tym pliku nie są obsługiwane</string>
     <string name="core_entry_limit">Wpisy mogą mieć maksymalnie 1 MiB</string>
     <string name="core_field_limit">Pola mogą mieć maksymalnie 64 KB</string>
+    <string name="core_import_firefox_primary_password">Ten profil Firefox ma hasło główne. Zamiast tego wyeksportuj dane logowania z Firefoksa do pliku</string>
 </resources>

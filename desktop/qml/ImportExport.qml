@@ -12,11 +12,20 @@ ColumnLayout {
     property string source: ""
     property string filePath: ""
     property string fileName: ""
+    property var profiles: []
     property string keyFilePath: ""
+    property string sourceHelpKey: ""
     property string password: ""
     property string exportPath: ""
     property string groupName: "KeePassXC"
     property string placement: "folders"
+    property var sources: []
+    property bool browsersExpanded: false
+    property var installedSources: sources.filter(function (entry) { return entry && entry.installed === true })
+    property var otherSources: sources.filter(function (entry) { return !entry || entry.installed !== true })
+    property var toolSources: otherSources.filter(function (entry) { return !entry || !browserOf(entry.id) })
+    property var hiddenBrowserSources: otherSources.filter(function (entry) { return entry && browserOf(entry.id) !== "" })
+    property real maxHeight: 100000
     property string issueTitle: ""
     property string issueLine: ""
     property string summaryText: ""
@@ -135,6 +144,85 @@ ColumnLayout {
         }
     }
 
+    component SourceTile: Rectangle {
+        id: tile
+        property string title: ""
+        property string source: ""
+        width: 32
+        height: 32
+        radius: Math.round(width * 0.28)
+        clip: true
+        color: palette.midlight
+        readonly property bool hasImage: tileImage.status === Image.Ready
+
+        Image {
+            id: tileImage
+            anchors.centerIn: parent
+            width: 20
+            height: 20
+            source: tile.source
+            sourceSize.width: 64
+            sourceSize.height: 64
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            mipmap: true
+            asynchronous: true
+            visible: tile.hasImage
+        }
+
+        Label {
+            anchors.centerIn: parent
+            visible: !tile.hasImage
+            text: (tile.title.trim().charAt(0) || "?").toUpperCase()
+            color: palette.windowText
+            font.pixelSize: 12
+            font.weight: Font.DemiBold
+        }
+    }
+
+    component SourceRow: Button {
+        id: sourceRow
+        property var source: null
+        property string sourceId: source ? source.id : ""
+        property string sourceLogo: source && source.logo ? source.logo : ""
+        property string sourceIconPath: source && source.icon ? source.icon : ""
+        objectName: importExport.sourceObjectName(sourceId)
+        Layout.fillWidth: true
+        implicitHeight: 44
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+        Accessible.role: Accessible.Button
+        Accessible.name: text
+        background: Rectangle {
+            color: sourceRow.activeFocus ? palette.selection : sourceRow.hovered ? palette.midlight : "transparent"
+        }
+        contentItem: Item {
+            implicitHeight: 44
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
+                spacing: 10
+                SourceTile {
+                    Layout.alignment: Qt.AlignVCenter
+                    title: sourceRow.text
+                    source: importExport.sourceIcon(sourceRow.sourceId, sourceRow.sourceLogo, sourceRow.sourceIconPath)
+                }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    text: sourceRow.text
+                    color: palette.windowText
+                    font.pixelSize: 13
+                    elide: Text.ElideRight
+                }
+            }
+        }
+        ToolTip.text: text
+        ToolTip.delay: 500
+    }
+
     function clearIssue() {
         issueTitle = ""
         issueLine = ""
@@ -160,6 +248,8 @@ ColumnLayout {
             } else {
                 reset()
             }
+        } else if (stage === "profile") {
+            stage = "source"
         } else if (stage === "pick") {
             stage = "source"
         } else if (stage === "credentials") {
@@ -177,11 +267,14 @@ ColumnLayout {
         source = ""
         filePath = ""
         fileName = ""
+        profiles = []
         keyFilePath = ""
+        sourceHelpKey = ""
         password = ""
         exportPath = ""
         groupName = "KeePassXC"
         placement = "folders"
+        browsersExpanded = false
         preview = ({})
         report = ({})
         summaryText = ""
@@ -208,20 +301,151 @@ ColumnLayout {
         closeRequested()
     }
 
-    function sourceDefaultGroup(kind) {
-        if (kind === "keepass") return "KeePassXC"
-        if (kind === "onepassword") return "1Password"
-        if (kind === "bitwarden") return "Bitwarden"
-        return ""
+    function browserOf(id) {
+        const base = String(id || "").replace(/-device$/, "")
+        const browsers = ["chrome", "chromium", "firefox", "librewolf", "brave", "vivaldi", "edge", "opera", "samsung-internet", "duckduckgo", "vanadium"]
+        return browsers.indexOf(base) >= 0 ? base : ""
     }
 
-    function sourceIcon(kind) {
-        const name = kind === "keepass" ? "keepassxc"
-            : kind === "onepassword" || kind === "1password" ? "onepassword"
-            : kind === "bitwarden" ? "bitwarden"
-            : kind === "keepassxc" ? "keepassxc"
-            : "tessera"
-        return Qt.resolvedUrl("icons/" + name + ".png")
+    function browserTitle(key) {
+        switch (key) {
+        case "chrome": return qsTr("Chrome")
+        case "chromium": return qsTr("Chromium")
+        case "firefox": return qsTr("Firefox")
+        case "librewolf": return qsTr("LibreWolf")
+        case "brave": return qsTr("Brave")
+        case "vivaldi": return qsTr("Vivaldi")
+        case "edge": return qsTr("Edge")
+        case "opera": return qsTr("Opera")
+        case "samsung-internet": return qsTr("Samsung Internet")
+        case "duckduckgo": return qsTr("DuckDuckGo")
+        case "vanadium": return qsTr("Vanadium")
+        default: return key
+        }
+    }
+
+    function sourceTitle(id) {
+        switch (id) {
+        case "keepass": case "keepassxc": return qsTr("KeePassXC")
+        case "1password": case "onepassword": return qsTr("1Password")
+        case "bitwarden": return qsTr("Bitwarden")
+        case "apple": return qsTr("Apple Passwords")
+        default:
+            const base = browserOf(id)
+            return base ? browserTitle(base) : qsTr("Tessera backup")
+        }
+    }
+
+    function sourceLogo(id) {
+        switch (id) {
+        case "keepass": case "keepassxc": return "keepassxc"
+        case "1password": case "onepassword": return "1password"
+        case "bitwarden": return "bitwarden"
+        case "apple": return "apple"
+        case "tessera": return "tessera"
+        default:
+            const base = browserOf(id)
+            return base || "tessera"
+        }
+    }
+
+    function sourceIcon(id, logo, installedIcon) {
+        if (installedIcon) {
+            return installedIcon.startsWith("file:") ? installedIcon : "file://" + installedIcon
+        }
+        const key = logo || sourceLogo(id)
+        return Qt.resolvedUrl("icons/source-" + key + ".svg")
+    }
+
+    function fileIcon(id) {
+        const entry = (importExport.sources || []).find(function (item) { return item && item.id === id })
+        return importExport.sourceIcon(id, entry && entry.logo, entry && entry.icon)
+    }
+
+    function helpKeyForId(id) {
+        switch (id) {
+        case "keepass": case "keepassxc": return "import_source_keepassxc_subtitle"
+        case "1password": case "onepassword": return "import_source_onepassword_subtitle"
+        case "bitwarden": return "import_source_bitwarden_subtitle"
+        case "apple": return "import_source_apple_subtitle"
+        case "tessera": return "import_source_tessera_subtitle"
+        case "firefox-device": return "import_source_firefox_device_subtitle"
+        case "librewolf-device": return "import_source_librewolf_device_subtitle"
+        default:
+            const base = browserOf(id)
+            return base ? "import_source_" + base.replace("-", "_") + "_subtitle" : "import_source_tessera_subtitle"
+        }
+    }
+
+    function sourceHelpText(key) {
+        switch (key) {
+        case "import_source_tessera_subtitle": return qsTr("Settings → Export")
+        case "import_source_keepassxc_subtitle": return qsTr("KeePassXC → Export, or pick a database")
+        case "import_source_onepassword_subtitle": return qsTr("1Password → File → Export")
+        case "import_source_bitwarden_subtitle": return qsTr("Bitwarden → Settings → Export vault")
+        case "import_source_chrome_subtitle": return qsTr("Chrome → Password Manager → Export")
+        case "import_source_chromium_subtitle": return qsTr("Chromium → Password Manager → Export")
+        case "import_source_firefox_subtitle": return qsTr("Firefox → Logins → Export")
+        case "import_source_librewolf_subtitle": return qsTr("LibreWolf → Passwords → Export")
+        case "import_source_brave_subtitle": return qsTr("Brave → Settings → Passwords → Export")
+        case "import_source_vivaldi_subtitle": return qsTr("Vivaldi → Settings → Privacy → Passwords → Export")
+        case "import_source_edge_subtitle": return qsTr("Edge → Settings → Passwords → Export")
+        case "import_source_opera_subtitle": return qsTr("Opera → Settings → Passwords → Export")
+        case "import_source_samsung_internet_subtitle": return qsTr("Samsung Internet → Settings → Privacy → Passwords → Export")
+        case "import_source_duckduckgo_subtitle": return qsTr("DuckDuckGo → Settings → Passwords → Export")
+        case "import_source_vanadium_subtitle": return qsTr("Vanadium → Settings → Password Manager → Export")
+        case "import_source_apple_subtitle": return qsTr("On iPhone: Settings → Apps → Safari → Export")
+        case "import_source_firefox_device_subtitle": return qsTr("Reads saved logins from Firefox on this computer")
+        case "import_source_librewolf_device_subtitle": return qsTr("Reads saved logins from LibreWolf on this computer")
+        default: return ""
+        }
+    }
+
+    function sourceObjectName(id) {
+        switch (id) {
+        case "keepassxc": return "importSourceKeepass"
+        case "1password": case "onepassword": return "importSourceOnepassword"
+        case "bitwarden": return "importSourceBitwarden"
+        case "apple": return "importSourceApple"
+        default: {
+            const camel = String(id || "tessera").split("-").map(function (word) {
+                return word.charAt(0).toUpperCase() + word.slice(1)
+            }).join("")
+            return "importSource" + camel
+        }
+        }
+    }
+
+    function pickLabel(kind) {
+        switch (kind) {
+        case "keepass": return qsTr("Pick a KeePassXC export or database")
+        case "1password": case "onepassword": return qsTr("Pick a 1Password export")
+        case "bitwarden": return qsTr("Pick a Bitwarden export")
+        case "apple": return qsTr("Pick an Apple Passwords export")
+        case "firefox-device": return browserTitle(browserOf(kind))
+        case "librewolf-device": return browserTitle(browserOf(kind))
+        default:
+            if (browserOf(kind)) return qsTr("Pick a %1 export").arg(browserTitle(browserOf(kind)))
+            return qsTr("Pick a Tessera backup file")
+        }
+    }
+
+    function groupFor(id) {
+        switch (id) {
+        case "keepass": case "keepassxc": return "KeePassXC"
+        case "1password": case "onepassword": return "1Password"
+        case "bitwarden": return "Bitwarden"
+        case "apple": return "Apple Passwords"
+        case "chrome": case "chrome-device": return "Chrome"
+        case "firefox": case "firefox-device": return "Firefox"
+        default:
+            const base = browserOf(id)
+            return base ? browserTitle(base) : ""
+        }
+    }
+
+    function passwordlessSource() {
+        return !["keepass", "keepassxc", "1password", "onepassword", "bitwarden", "tessera"].includes(source)
     }
 
     function localPath(url) {
@@ -294,19 +518,57 @@ ColumnLayout {
         }
     }
 
-    function startImport(kind) {
-        source = kind
+    function startImport(kind, helpKey) {
+        source = kind === "keepassxc" ? "keepass" : kind
         filePath = ""
         fileName = ""
+        profiles = []
         keyFilePath = ""
+        sourceHelpKey = helpKey || helpKeyForId(source)
         password = ""
         preview = ({})
         report = ({})
         clearIssue()
         keyHint = false
-        groupName = importExport.sourceDefaultGroup(kind)
+        groupName = groupFor(kind)
         placement = "folders"
         stage = "pick"
+    }
+
+    function pickSource(item) {
+        if ((item.id === "firefox-device" || item.id === "librewolf-device") && item.path) {
+            source = item.id
+            filePath = item.path
+            fileName = ""
+            profiles = item.profiles || []
+            keyFilePath = ""
+            sourceHelpKey = item.helpKey || helpKeyForId(item.id)
+            password = ""
+            preview = ({})
+            report = ({})
+            clearIssue()
+            keyHint = false
+            placement = "folders"
+            groupName = groupFor(item.id)
+            if (profiles.length > 1) {
+                stage = "profile"
+                return
+            }
+            stage = "pick"
+            requestPreview()
+            return
+        }
+        startImport(item.id, item.helpKey)
+    }
+
+    function chooseProfile(profile) {
+        if (!profile || !profile.path) {
+            return
+        }
+        filePath = profile.path
+        fileName = ""
+        stage = "pick"
+        requestPreview()
     }
 
     function pickFile(path) {
@@ -316,7 +578,11 @@ ColumnLayout {
         password = ""
         keyHint = false
         clearIssue()
-        stage = "credentials"
+        if (passwordlessSource()) {
+            requestPreview()
+        } else {
+            stage = "credentials"
+        }
     }
 
     function pickKeyFile(path) {
@@ -556,48 +822,226 @@ ColumnLayout {
             color: palette.windowText
             font.pixelSize: 13
         }
-        OverlayButton {
-            objectName: "importSourceTessera"
+        ScrollView {
+            id: sourceScroll
             Layout.fillWidth: true
-            icon.source: importExport.sourceIcon("tessera")
-            iconSize: 22
-            text: qsTr("Tessera backup")
-            enabled: !importExport.busy
-            onClicked: importExport.startImport("tessera")
+            Layout.preferredHeight: Math.min(sourcePanel.implicitHeight, Math.max(64, importExport.maxHeight - 56))
+            clip: true
+            contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ColumnLayout {
+                width: sourceScroll.availableWidth
+                spacing: 0
+                Rectangle {
+                    id: sourcePanel
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 600
+                    Layout.alignment: Qt.AlignLeft
+                    implicitHeight: panelColumn.implicitHeight
+                    radius: 8
+                    color: palette.base
+                    border.width: 1
+                    border.color: palette.mid
+                    clip: true
+                    ColumnLayout {
+                        id: panelColumn
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        spacing: 0
+                        Label {
+                            visible: importExport.installedSources.length > 0
+                            Layout.leftMargin: 12
+                            Layout.topMargin: 8
+                            Layout.bottomMargin: 4
+                            text: qsTr("Installed on this computer")
+                            color: palette.placeholderText
+                            font.pixelSize: 11
+                        }
+                        Repeater {
+                            model: importExport.installedSources
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Rectangle {
+                                    visible: index > 0
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 12
+                                    Layout.rightMargin: 12
+                                    height: 1
+                                    color: palette.mid
+                                }
+                                SourceRow {
+                                    source: modelData
+                                    text: importExport.sourceTitle(modelData.id)
+                                    enabled: !importExport.busy
+                                    onClicked: importExport.pickSource(modelData)
+                                }
+                            }
+                        }
+                        Label {
+                            visible: importExport.installedSources.length > 0
+                            Layout.leftMargin: 12
+                            Layout.topMargin: 8
+                            Layout.bottomMargin: 4
+                            text: qsTr("Other")
+                            color: palette.placeholderText
+                            font.pixelSize: 11
+                        }
+                        Repeater {
+                            model: importExport.toolSources
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Rectangle {
+                                    visible: index > 0
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 12
+                                    Layout.rightMargin: 12
+                                    height: 1
+                                    color: palette.mid
+                                }
+                                SourceRow {
+                                    source: modelData
+                                    text: importExport.sourceTitle(modelData.id)
+                                    enabled: !importExport.busy
+                                    onClicked: importExport.pickSource(modelData)
+                                }
+                            }
+                        }
+                        ColumnLayout {
+                            visible: importExport.hiddenBrowserSources.length > 0
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Rectangle {
+                                visible: importExport.toolSources.length > 0
+                                Layout.fillWidth: true
+                                Layout.leftMargin: 12
+                                Layout.rightMargin: 12
+                                height: 1
+                                color: palette.mid
+                            }
+                            Button {
+                                id: otherBrowsersButton
+                                objectName: "importOtherBrowsers"
+                                Layout.fillWidth: true
+                                implicitHeight: 44
+                                padding: 0
+                                hoverEnabled: true
+                                focusPolicy: Qt.StrongFocus
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Other browsers")
+                                text: qsTr("Other browsers")
+                                background: Rectangle {
+                                    color: otherBrowsersButton.activeFocus ? palette.selection : otherBrowsersButton.hovered ? palette.midlight : "transparent"
+                                }
+                                contentItem: Item {
+                                    implicitHeight: 44
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 12
+                                        anchors.rightMargin: 12
+                                        spacing: 10
+                                        SourceTile {
+                                            Layout.alignment: Qt.AlignVCenter
+                                            title: otherBrowsersButton.text
+                                            source: Qt.resolvedUrl("icons/source-browser.svg")
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            Layout.alignment: Qt.AlignVCenter
+                                            text: otherBrowsersButton.text
+                                            color: palette.windowText
+                                            font.pixelSize: 13
+                                        }
+                                        Label {
+                                            Layout.alignment: Qt.AlignVCenter
+                                            text: "›"
+                                            color: palette.placeholderText
+                                            font.pixelSize: 17
+                                            rotation: importExport.browsersExpanded ? 90 : 0
+                                        }
+                                    }
+                                }
+                                onClicked: importExport.browsersExpanded = !importExport.browsersExpanded
+                                ToolTip.text: qsTr("Other browsers")
+                                ToolTip.delay: 500
+                            }
+                        }
+                        Repeater {
+                            model: importExport.hiddenBrowserSources
+                            ColumnLayout {
+                                visible: importExport.browsersExpanded
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 12
+                                    Layout.rightMargin: 12
+                                    height: 1
+                                    color: palette.mid
+                                }
+                                SourceRow {
+                                    source: modelData
+                                    text: importExport.sourceTitle(modelData.id)
+                                    enabled: !importExport.busy
+                                    onClicked: importExport.pickSource(modelData)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
-        OverlayButton {
-            objectName: "importSourceKeepass"
-            Layout.fillWidth: true
-            icon.source: importExport.sourceIcon("keepass")
-            iconSize: 22
-            text: qsTr("KeePassXC")
-            enabled: !importExport.busy
-            onClicked: importExport.startImport("keepass")
+    }
+
+    ColumnLayout {
+        visible: importExport.stage === "profile"
+        Layout.fillWidth: true
+        spacing: 8
+        Label {
+            text: importExport.sourceTitle(importExport.source)
+            color: palette.windowText
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
         }
-        OverlayButton {
-            objectName: "importSourceOnepassword"
+        Label {
             Layout.fillWidth: true
-            icon.source: importExport.sourceIcon("onepassword")
-            iconSize: 22
-            text: qsTr("1Password")
-            enabled: !importExport.busy
-            onClicked: importExport.startImport("onepassword")
+            wrapMode: Text.WordWrap
+            text: qsTr("Choose a profile")
+            color: palette.placeholderText
+            font.pixelSize: 11
         }
-        OverlayButton {
-            objectName: "importSourceBitwarden"
+        ScrollView {
             Layout.fillWidth: true
-            icon.source: importExport.sourceIcon("bitwarden")
-            iconSize: 22
-            text: qsTr("Bitwarden")
-            enabled: !importExport.busy
-            onClicked: importExport.startImport("bitwarden")
+            Layout.preferredHeight: Math.min(profileButtons.implicitHeight, Math.max(64, importExport.maxHeight - 168))
+            clip: true
+            contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ColumnLayout {
+                id: profileButtons
+                width: parent.width
+                spacing: 8
+                Repeater {
+                    model: importExport.profiles
+                    OverlayButton {
+                        objectName: "importProfile_" + index
+                        Layout.fillWidth: true
+                        text: modelData.name
+                        enabled: !importExport.busy
+                        onClicked: importExport.chooseProfile(modelData)
+                    }
+                }
+            }
         }
     }
 
     ColumnLayout {
         visible: importExport.stage === "pick"
         Layout.fillWidth: true
-        spacing: 10
+        spacing: 8
         IssueBlock {
             prefix: "importPick"
             visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
@@ -617,35 +1061,38 @@ ColumnLayout {
             enabled: !importExport.busy
             onClicked: importFileDialog.open()
         }
-        RowLayout {
+        Label {
+            objectName: "importPickLabel"
             visible: importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
-            spacing: 10
-            Image {
-                objectName: "importPickIcon"
-                source: importExport.sourceIcon(importExport.source)
-                sourceSize.width: 24
-                sourceSize.height: 24
-                Layout.preferredWidth: 24
-                Layout.preferredHeight: 24
-                fillMode: Image.PreserveAspectFit
-                smooth: true
-            }
-            Label {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: importExport.source === "keepass" ? qsTr("Pick a KeePassXC export or database")
-                    : importExport.source === "onepassword" ? qsTr("Pick a 1Password export")
-                    : importExport.source === "bitwarden" ? qsTr("Pick a Bitwarden export")
-                    : qsTr("Pick a Tessera backup file")
-                color: palette.windowText
-                font.pixelSize: 13
-            }
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: importExport.pickLabel(importExport.source)
+            color: palette.windowText
+            font.pixelSize: 13
+        }
+        Label {
+            objectName: "importSourceHint"
+            visible: importExport.issueTitle.length === 0 && importExport.issueLine.length === 0 && importExport.sourceHelpText(importExport.sourceHelpKey).length > 0 && importExport.browserOf(importExport.source) !== ""
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: importExport.sourceHelpText(importExport.sourceHelpKey)
+            color: palette.placeholderText
+            font.pixelSize: 11
+        }
+        Label {
+            objectName: "importDeviceHint"
+            visible: importExport.issueTitle.length === 0 && importExport.issueLine.length === 0 && importExport.source.endsWith("-device") && !["firefox-device", "librewolf-device"].includes(importExport.source)
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTr("%1 keeps your passwords locked on this computer. Export them to a file in %1, then choose it here.").arg(importExport.sourceTitle(importExport.source))
+            color: palette.placeholderText
+            font.pixelSize: 11
         }
         RowLayout {
             visible: importExport.fileName !== "" && importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
             spacing: 10
             Image {
-                source: importExport.sourceIcon(importExport.source)
+                source: importExport.fileIcon(importExport.source)
                 sourceSize.width: 26
                 sourceSize.height: 26
                 Layout.preferredWidth: 26
@@ -684,7 +1131,7 @@ ColumnLayout {
             spacing: 10
             Image {
                 objectName: "importFileNameIcon"
-                source: importExport.sourceIcon(importExport.source)
+                source: importExport.fileIcon(importExport.source)
                 sourceSize.width: 26
                 sourceSize.height: 26
                 Layout.preferredWidth: 26
@@ -977,10 +1424,7 @@ ColumnLayout {
 
     FileDialog {
         id: importFileDialog
-        title: importExport.source === "keepass" ? qsTr("KeePassXC file")
-            : importExport.source === "onepassword" ? qsTr("1Password export")
-            : importExport.source === "bitwarden" ? qsTr("Bitwarden export")
-            : qsTr("Tessera backup")
+        title: importExport.sourceTitle(importExport.source)
         fileMode: FileDialog.OpenFile
         onAccepted: importExport.pickFile(importExport.localPath(selectedFile))
     }

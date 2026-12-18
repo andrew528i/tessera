@@ -378,6 +378,9 @@ pub enum ImportFormat {
     BitwardenCsv,
     BitwardenEncryptedJson,
     BitwardenRestrictedJson,
+    ChromeCsv,
+    FirefoxCsv,
+    AppleCsv,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -389,22 +392,26 @@ pub enum ImportSourceOrigin {
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct ImportSourceInfo {
     pub id: String,
+    pub logo: String,
     pub title_key: String,
     pub help_key: String,
     pub formats: Vec<ImportFormat>,
     pub origin: ImportSourceOrigin,
+    pub installed: bool,
 }
 
-fn source_info(info: &core_import::SourceInfo) -> ImportSourceInfo {
+fn source_entry(entry: &core_import::SourceEntry) -> ImportSourceInfo {
     ImportSourceInfo {
-        id: info.source.key().to_owned(),
-        title_key: info.title_key.to_owned(),
-        help_key: info.help_key.to_owned(),
-        formats: info.formats.iter().copied().map(ImportFormat::of).collect(),
-        origin: match info.origin {
+        id: entry.id.to_owned(),
+        logo: entry.logo.to_owned(),
+        title_key: entry.title_key.to_owned(),
+        help_key: entry.help_key.to_owned(),
+        formats: entry.formats.iter().copied().map(ImportFormat::of).collect(),
+        origin: match entry.origin {
             core_import::SourceOrigin::File => ImportSourceOrigin::File,
             core_import::SourceOrigin::FoundOnDevice => ImportSourceOrigin::FoundOnDevice,
         },
+        installed: entry.installed,
     }
 }
 
@@ -424,6 +431,9 @@ impl ImportFormat {
             core_import::Format::BitwardenCsv => Self::BitwardenCsv,
             core_import::Format::BitwardenEncryptedJson => Self::BitwardenEncryptedJson,
             core_import::Format::BitwardenRestrictedJson => Self::BitwardenRestrictedJson,
+            core_import::Format::ChromeCsv => Self::ChromeCsv,
+            core_import::Format::FirefoxCsv => Self::FirefoxCsv,
+            core_import::Format::AppleCsv => Self::AppleCsv,
         }
     }
 
@@ -442,6 +452,9 @@ impl ImportFormat {
             Self::BitwardenCsv => core_import::Format::BitwardenCsv,
             Self::BitwardenEncryptedJson => core_import::Format::BitwardenEncryptedJson,
             Self::BitwardenRestrictedJson => core_import::Format::BitwardenRestrictedJson,
+            Self::ChromeCsv => core_import::Format::ChromeCsv,
+            Self::FirefoxCsv => core_import::Format::FirefoxCsv,
+            Self::AppleCsv => core_import::Format::AppleCsv,
         }
     }
 
@@ -450,6 +463,9 @@ impl ImportFormat {
             Self::TesseraBackup => "tessera",
             Self::OnePux | Self::OnePasswordCsv | Self::OnePif => "1password",
             Self::BitwardenJson | Self::BitwardenCsv | Self::BitwardenEncryptedJson | Self::BitwardenRestrictedJson => "bitwarden",
+            Self::ChromeCsv => "chrome",
+            Self::FirefoxCsv => "firefox",
+            Self::AppleCsv => "apple",
             _ => "keepassxc",
         }
     }
@@ -940,8 +956,19 @@ impl Tessera {
         format.source().to_owned()
     }
 
-    pub fn import_sources(&self) -> Vec<ImportSourceInfo> {
-        core_import::known_sources().iter().map(source_info).collect()
+    pub fn import_sources(&self, detected_browsers: Vec<String>) -> Vec<ImportSourceInfo> {
+        let detected: Vec<core_import::DetectedBrowser> = detected_browsers
+            .iter()
+            .filter_map(|key| {
+                core_import::Browser::from_key(key).map(|browser| core_import::DetectedBrowser {
+                    browser,
+                    profile: None,
+                    profiles: Vec::new(),
+                    icon: None,
+                })
+            })
+            .collect();
+        core_import::available_sources(core_import::Platform::Android, &detected).iter().map(source_entry).collect()
     }
 
     pub fn needs_password(&self, format: ImportFormat) -> bool {
@@ -2207,8 +2234,59 @@ mod tests {
         let directory = tempfile::TempDir::new().unwrap();
         let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
         tessera.found("correct horse battery", "Pixel", kdf()).unwrap();
-        let sources = tessera.import_sources();
-        assert_eq!(sources.iter().map(|source| source.id.as_str()).collect::<Vec<_>>(), ["tessera", "keepassxc", "1password", "bitwarden"]);
+        let sources = tessera.import_sources(vec![]);
+        assert_eq!(
+            sources.iter().map(|source| source.id.as_str()).collect::<Vec<_>>(),
+            [
+                "tessera",
+                "bitwarden",
+                "1password",
+                "keepassxc",
+                "apple",
+                "chrome",
+                "firefox",
+                "brave",
+                "samsung-internet",
+                "edge",
+                "opera",
+                "vivaldi",
+                "duckduckgo",
+                "vanadium"
+            ]
+        );
+        assert!(sources.iter().all(|source| !source.installed && !source.logo.is_empty()));
+        let installed = tessera.import_sources(vec!["brave".into(), "chrome".into()]);
+        assert_eq!(
+            installed.iter().map(|source| source.id.as_str()).collect::<Vec<_>>(),
+            [
+                "chrome",
+                "brave",
+                "tessera",
+                "bitwarden",
+                "1password",
+                "keepassxc",
+                "apple",
+                "firefox",
+                "samsung-internet",
+                "edge",
+                "opera",
+                "vivaldi",
+                "duckduckgo",
+                "vanadium"
+            ]
+        );
+        let brave = installed.iter().find(|source| source.id == "brave").unwrap();
+        assert!(brave.installed);
+        assert_eq!(brave.logo, "brave");
+        assert_eq!(brave.title_key, "import_source_brave");
+        assert_eq!(brave.help_key, "import_source_brave_subtitle");
+        assert_eq!(brave.origin, ImportSourceOrigin::File);
+        let chrome = sources.iter().find(|source| source.id == "chrome").unwrap();
+        assert_eq!(chrome.origin, ImportSourceOrigin::File);
+        assert!(chrome.formats.contains(&ImportFormat::ChromeCsv));
+        let apple = sources.iter().find(|source| source.id == "apple").unwrap();
+        assert_eq!(apple.title_key, "import_source_apple");
+        assert!(apple.formats.contains(&ImportFormat::AppleCsv));
         let bitwarden = sources.iter().find(|source| source.id == "bitwarden").unwrap();
         assert_eq!(bitwarden.title_key, "import_source_bitwarden");
         assert_eq!(bitwarden.help_key, "import_source_bitwarden_subtitle");
@@ -2245,6 +2323,35 @@ mod tests {
         };
         assert!(message.contains("account-restricted"), "{message}");
         assert_eq!(tessera.activity().unwrap()[0].format, "bitwarden json");
+    }
+
+    #[test]
+    fn browser_exports_detect_and_import_through_the_ffi() {
+        let kdf = || KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera.found("correct horse battery", "Pixel", kdf()).unwrap();
+        let chrome = include_bytes!("../../core/tests/fixtures/chrome.csv");
+        let firefox = include_bytes!("../../core/tests/fixtures/firefox.csv");
+        let apple = include_bytes!("../../core/tests/fixtures/apple.csv");
+        assert_eq!(tessera.detect_format("renamed.bin".into(), chrome.to_vec()), Some(ImportFormat::ChromeCsv));
+        assert_eq!(tessera.detect_format("renamed.bin".into(), firefox.to_vec()), Some(ImportFormat::FirefoxCsv));
+        assert_eq!(tessera.detect_format("renamed.bin".into(), apple.to_vec()), Some(ImportFormat::AppleCsv));
+        assert_eq!(tessera.import_source(ImportFormat::ChromeCsv), "chrome");
+        assert_eq!(tessera.import_source(ImportFormat::FirefoxCsv), "firefox");
+        assert_eq!(tessera.import_source(ImportFormat::AppleCsv), "apple");
+        assert!(!tessera.needs_password(ImportFormat::ChromeCsv));
+        assert!(!tessera.needs_password(ImportFormat::FirefoxCsv));
+        assert!(!tessera.needs_password(ImportFormat::AppleCsv));
+        let preview = tessera.preview_import(ImportFormat::ChromeCsv, chrome.to_vec(), None, None).unwrap();
+        assert_eq!((preview.format, preview.source.as_str(), preview.total), (ImportFormat::ChromeCsv, "chrome", 6));
+        let imported = tessera
+            .import_file(ImportFormat::ChromeCsv, chrome.to_vec(), None, None, Placement::Group, Some("Chrome".into()), ImportChoices::default())
+            .unwrap();
+        assert_eq!(imported.added, 6);
+        assert_eq!(tessera.activity().unwrap()[0].format, "chrome csv");
+        let apple_preview = tessera.preview_import(ImportFormat::AppleCsv, apple.to_vec(), None, None).unwrap();
+        assert!(apple_preview.warnings.iter().any(|warning| warning.kind == "totp"));
     }
 
     #[test]

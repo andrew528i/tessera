@@ -93,6 +93,7 @@ Window {
     property string duplicateMessage: ""
     property bool wizardBusy: false
     property string pendingImportPath: ""
+    property var importSources: []
     readonly property string ungrouped: "\u0000general"
     readonly property color errorColor: theme.danger
     readonly property var languages: [["system", qsTr("System default")], ["en", "English"], ["de", "Deutsch"], ["es", "Español"], ["fr", "Français"], ["it", "Italiano"], ["ja", "日本語"], ["pl", "Polski"], ["pt_BR", "Português (Brasil)"], ["ru", "Русский"]]
@@ -186,7 +187,15 @@ Window {
             return
         }
         status = JSON.parse(api.statusJson())
+        reloadSources()
         openPendingImport()
+    }
+
+    function reloadSources() {
+        if (!api || !api.importSources) {
+            return
+        }
+        importSources = JSON.parse(api.importSources())
     }
 
     function openSection(name) {
@@ -205,6 +214,8 @@ Window {
             api.loadActivity()
         } else if (name === "settings") {
             api.loadListen()
+        } else if (name === "importExport") {
+            reloadSources()
         } else if (name === "passwords") {
             refreshDevicesIfJoining()
         }
@@ -1069,12 +1080,17 @@ Window {
                         visible: main.section === "importExport"
                         ImportExport {
                             id: importExportView
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            maxHeight: parent.height
                             objectName: "mainImportExport"
                             width: importExportView.onboarding ? Math.min(importExportView.columnWidth, parent.width - 32) : parent.width
                             height: implicitHeight
                             x: importExportView.onboarding ? Math.round((parent.width - width) / 2) : 0
                             y: importExportView.onboarding ? Math.max(0, Math.round((parent.height - height) / 2)) : 0
                             busy: false
+                            sources: main.importSources
                             onCloseRequested: main.selectSection("passwords")
                             onNotify: message => main.showMessage(message, false)
                             onPreviewRequested: (path, password, keyFile) => main.api.previewImport(path, password, keyFile)

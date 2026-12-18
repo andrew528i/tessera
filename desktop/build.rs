@@ -33,10 +33,27 @@ fn main() {
         "qml/icons/keepassxc.png",
         "qml/icons/onepassword.png",
         "qml/icons/bitwarden.png",
+        "qml/icons/source-tessera.svg",
+        "qml/icons/source-keepassxc.svg",
+        "qml/icons/source-1password.svg",
+        "qml/icons/source-bitwarden.svg",
+        "qml/icons/source-apple.svg",
+        "qml/icons/source-chrome.svg",
+        "qml/icons/source-chromium.svg",
+        "qml/icons/source-firefox.svg",
+        "qml/icons/source-librewolf.svg",
+        "qml/icons/source-brave.svg",
+        "qml/icons/source-vivaldi.svg",
+        "qml/icons/source-edge.svg",
+        "qml/icons/source-opera.svg",
+        "qml/icons/source-samsung-internet.svg",
+        "qml/icons/source-duckduckgo.svg",
+        "qml/icons/source-vanadium.svg",
+        "qml/icons/source-browser.svg",
     ]
-    .into_iter()
-    .map(|file| QResourceFile::new(root.join(file)).alias(file))
-    .collect();
+        .into_iter()
+        .map(|file| QResourceFile::new(root.join(file)).alias(file))
+        .collect();
     for language in ["de", "en", "es", "fr", "it", "ja", "pl", "pt_BR", "ru"] {
         let name = format!("translations/{language}.qm");
         println!("cargo::rerun-if-changed={name}");

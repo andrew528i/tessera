@@ -106,6 +106,7 @@ Item {
         id: overlay
         sshKeys: backend.sshKeys
         generatorLengths: JSON.parse(backend.generatorLengths)
+        importSources: JSON.parse(backend.importSources())
         searchEntries: (candidates, query) => JSON.parse(backend.searchEntries(JSON.stringify(candidates), query))
         typedValue: (name, text) => backend.typedValue(name, text)
         typedShown: (name, value) => backend.typedShown(name, value)

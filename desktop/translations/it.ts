@@ -987,454 +987,625 @@
 <context>
     <name>ImportExport</name>
     <message>
-        <location filename="../qml/ImportExport.qml" line="512"/>
+        <location filename="../qml/ImportExport.qml" line="778"/>
         <source>Import and export</source>
         <translation>Importa ed esporta</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="506"/>
-        <location filename="../qml/ImportExport.qml" line="507"/>
+        <location filename="../qml/ImportExport.qml" line="772"/>
+        <location filename="../qml/ImportExport.qml" line="773"/>
         <source>Back</source>
         <translation>Indietro</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="82"/>
+        <location filename="../qml/ImportExport.qml" line="91"/>
         <source>How?</source>
         <translation>Come?</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="239"/>
+        <location filename="../qml/ImportExport.qml" line="312"/>
+        <source>Chrome</source>
+        <translation>Chrome</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="313"/>
+        <source>Chromium</source>
+        <translation>Chromium</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="314"/>
+        <source>Firefox</source>
+        <translation>Firefox</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="315"/>
+        <source>LibreWolf</source>
+        <translation>LibreWolf</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="316"/>
+        <source>Brave</source>
+        <translation>Brave</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="317"/>
+        <source>Vivaldi</source>
+        <translation>Vivaldi</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="318"/>
+        <source>Edge</source>
+        <translation>Edge</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="319"/>
+        <source>Opera</source>
+        <translation>Opera</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="320"/>
+        <source>Samsung Internet</source>
+        <translation>Samsung Internet</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="321"/>
+        <source>DuckDuckGo</source>
+        <translation>DuckDuckGo</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="322"/>
+        <source>Vanadium</source>
+        <translation>Vanadium</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="332"/>
+        <source>Apple Passwords</source>
+        <translation>Password Apple</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="382"/>
+        <source>Settings → Export</source>
+        <translation>Impostazioni → Esporta</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="383"/>
+        <source>KeePassXC → Export, or pick a database</source>
+        <translation>KeePassXC → Esporta o scegli il database</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="384"/>
+        <source>1Password → File → Export</source>
+        <translation>1Password → File → Esporta</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="385"/>
+        <source>Bitwarden → Settings → Export vault</source>
+        <translation>Bitwarden → Impostazioni → Esporta cassaforte</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="386"/>
+        <source>Chrome → Password Manager → Export</source>
+        <translation>Chrome → Gestione password → Esporta</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="387"/>
+        <source>Chromium → Password Manager → Export</source>
+        <translation>Chromium → Gestione password → Esporta</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="388"/>
+        <source>Firefox → Logins → Export</source>
+        <translation>Firefox → Accessi → Esporta</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="389"/>
+        <source>LibreWolf → Passwords → Export</source>
+        <translation>LibreWolf → Password → Esporta</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="390"/>
+        <source>Brave → Settings → Passwords → Export</source>
+        <translation>Brave → Impostazioni → Password → Esporta</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="391"/>
+        <source>Vivaldi → Settings → Privacy → Passwords → Export</source>
+        <translation>Vivaldi → Impostazioni → Privacy → Password → Esporta</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="392"/>
+        <source>Edge → Settings → Passwords → Export</source>
+        <translation>Edge → Impostazioni → Password → Esporta</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="393"/>
+        <source>Opera → Settings → Passwords → Export</source>
+        <translation>Opera → Impostazioni → Password → Esporta</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="394"/>
+        <source>Samsung Internet → Settings → Privacy → Passwords → Export</source>
+        <translation>Samsung Internet → Impostazioni → Privacy → Password → Esporta</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="395"/>
+        <source>DuckDuckGo → Settings → Passwords → Export</source>
+        <translation>DuckDuckGo → Impostazioni → Password → Esporta</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="396"/>
+        <source>Vanadium → Settings → Password Manager → Export</source>
+        <translation>Vanadium → Impostazioni → Gestione password → Esporta</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="397"/>
+        <source>On iPhone: Settings → Apps → Safari → Export</source>
+        <translation>iPhone: Impostazioni → App → Safari → Esporta</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="398"/>
+        <source>Reads saved logins from Firefox on this computer</source>
+        <translation>Legge gli accessi salvati in Firefox su questo computer</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="399"/>
+        <source>Reads saved logins from LibreWolf on this computer</source>
+        <translation>Legge gli accessi salvati in LibreWolf su questo computer</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="424"/>
+        <source>Pick an Apple Passwords export</source>
+        <translation>Scegli un file di esportazione Password Apple</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="428"/>
+        <source>Pick a %1 export</source>
+        <translation>Scegli un file di esportazione %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="463"/>
         <source>Open Bitwarden → Tools → Export vault</source>
         <translation>Apri Bitwarden → Strumenti → Esporta cassaforte</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="240"/>
+        <location filename="../qml/ImportExport.qml" line="464"/>
         <source>Choose File format: JSON and “Password protected”</source>
         <translation>Scegli Formato file: JSON e «Protetto da password»</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="241"/>
+        <location filename="../qml/ImportExport.qml" line="465"/>
         <source>Enter a file password and export</source>
         <translation>Inserisci una password del file ed esporta</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="247"/>
+        <location filename="../qml/ImportExport.qml" line="471"/>
         <source>This file opens only in Bitwarden</source>
         <translation>Questo file si apre solo in Bitwarden</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="247"/>
+        <location filename="../qml/ImportExport.qml" line="471"/>
         <source>Export again and choose “Password protected” JSON</source>
         <translation>Esportalo di nuovo e scegli JSON «Protetto da password»</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="253"/>
+        <location filename="../qml/ImportExport.qml" line="477"/>
         <source>This file is not supported</source>
         <translation>Questo file non è supportato</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="253"/>
+        <location filename="../qml/ImportExport.qml" line="477"/>
         <source>Choose a file exported from one of the apps above</source>
         <translation>Scegli un file esportato da una delle app precedenti</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="259"/>
+        <location filename="../qml/ImportExport.qml" line="483"/>
         <source>This file is damaged</source>
         <translation>Questo file è danneggiato</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="259"/>
-        <location filename="../qml/ImportExport.qml" line="291"/>
+        <location filename="../qml/ImportExport.qml" line="483"/>
+        <location filename="../qml/ImportExport.qml" line="515"/>
         <source>It could not be read. Export it again from the app that made it.</source>
         <translation>Non è stato possibile leggerlo. Esportalo di nuovo dall’app che lo ha creato.</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="265"/>
-        <location filename="../qml/ImportExport.qml" line="359"/>
+        <location filename="../qml/ImportExport.qml" line="489"/>
+        <location filename="../qml/ImportExport.qml" line="625"/>
         <source>Nothing to import</source>
         <translation>Niente da importare</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="265"/>
-        <location filename="../qml/ImportExport.qml" line="359"/>
+        <location filename="../qml/ImportExport.qml" line="489"/>
+        <location filename="../qml/ImportExport.qml" line="625"/>
         <source>This file has no entries. Export it again from the app that made it.</source>
         <translation>Questo file non contiene elementi. Esportalo di nuovo dall’app che lo ha creato.</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="272"/>
-        <location filename="../qml/ImportExport.qml" line="282"/>
+        <location filename="../qml/ImportExport.qml" line="496"/>
+        <location filename="../qml/ImportExport.qml" line="506"/>
         <source>Wrong password, or this file also needs a key file</source>
         <translation>Password errata o questo file richiede anche un file di chiave</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="275"/>
+        <location filename="../qml/ImportExport.qml" line="499"/>
         <source>Wrong password</source>
         <translation>Password errata</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="275"/>
-        <location filename="../qml/ImportExport.qml" line="288"/>
+        <location filename="../qml/ImportExport.qml" line="499"/>
+        <location filename="../qml/ImportExport.qml" line="512"/>
         <source>Enter the password this file was made with.</source>
         <translation>Inserisci la password con cui è stato creato questo file.</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="288"/>
-        <location filename="../qml/ImportExport.qml" line="291"/>
+        <location filename="../qml/ImportExport.qml" line="512"/>
+        <location filename="../qml/ImportExport.qml" line="515"/>
         <source>Could not open this file</source>
         <translation>Impossibile aprire questo file</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="337"/>
+        <location filename="../qml/ImportExport.qml" line="603"/>
         <source>Enter the password the backup was made with</source>
         <translation>Inserisci la password con cui è stato creato il backup</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="349"/>
+        <location filename="../qml/ImportExport.qml" line="615"/>
         <source>1 login</source>
         <translation>1 accesso</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="349"/>
+        <location filename="../qml/ImportExport.qml" line="615"/>
         <source>%1 logins</source>
         <translation>%1 accessi</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="350"/>
+        <location filename="../qml/ImportExport.qml" line="616"/>
         <source>1 note</source>
         <translation>1 nota</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="350"/>
+        <location filename="../qml/ImportExport.qml" line="616"/>
         <source>%1 notes</source>
         <translation>%1 note</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="351"/>
+        <location filename="../qml/ImportExport.qml" line="617"/>
         <source>1 card</source>
         <translation>1 carta</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="351"/>
+        <location filename="../qml/ImportExport.qml" line="617"/>
         <source>%1 cards</source>
         <translation>%1 carte</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="352"/>
+        <location filename="../qml/ImportExport.qml" line="618"/>
         <source>1 SSH key</source>
         <translation>1 chiave SSH</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="352"/>
+        <location filename="../qml/ImportExport.qml" line="618"/>
         <source>%1 SSH keys</source>
         <translation>%1 chiavi SSH</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="353"/>
+        <location filename="../qml/ImportExport.qml" line="619"/>
         <source>1 passkey</source>
         <translation>1 chiave d’accesso</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="353"/>
+        <location filename="../qml/ImportExport.qml" line="619"/>
         <source>%1 passkeys</source>
         <translation>%1 chiavi d’accesso</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="408"/>
+        <location filename="../qml/ImportExport.qml" line="674"/>
         <source>1 entry imported</source>
         <translation>1 elemento importato</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="408"/>
+        <location filename="../qml/ImportExport.qml" line="674"/>
         <source>%1 entries imported</source>
         <translation>%1 elementi importati</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="414"/>
+        <location filename="../qml/ImportExport.qml" line="680"/>
         <source>1 group</source>
         <translation>1 gruppo</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="414"/>
+        <location filename="../qml/ImportExport.qml" line="680"/>
         <source>%1 groups</source>
         <translation>%1 gruppi</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="421"/>
+        <location filename="../qml/ImportExport.qml" line="687"/>
         <source>1 weak password</source>
         <translation>1 password debole</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="421"/>
+        <location filename="../qml/ImportExport.qml" line="687"/>
         <source>%1 weak passwords</source>
         <translation>%1 password deboli</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="422"/>
+        <location filename="../qml/ImportExport.qml" line="688"/>
         <source>1 reused password</source>
         <translation>1 password riutilizzata</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="422"/>
+        <location filename="../qml/ImportExport.qml" line="688"/>
         <source>%1 reused passwords</source>
         <translation>%1 password riutilizzate</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="530"/>
+        <location filename="../qml/ImportExport.qml" line="796"/>
         <source>Import from a file…</source>
         <translation>Importa…</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="537"/>
+        <location filename="../qml/ImportExport.qml" line="803"/>
         <source>Export…</source>
         <translation>Esporta…</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="544"/>
+        <location filename="../qml/ImportExport.qml" line="810"/>
         <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
         <translation>Cifrato con la tua password principale. Tutto nella cassaforte viene conservato, inclusi allegati e versioni precedenti.</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="555"/>
+        <location filename="../qml/ImportExport.qml" line="821"/>
         <source>Where do your passwords come from?</source>
         <translation>Da dove vengono le tue password?</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="564"/>
-        <location filename="../qml/ImportExport.qml" line="983"/>
+        <location filename="../qml/ImportExport.qml" line="335"/>
         <source>Tessera backup</source>
         <translation>Backup Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="573"/>
+        <location filename="../qml/ImportExport.qml" line="329"/>
         <source>KeePassXC</source>
         <translation>KeePassXC</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="582"/>
+        <location filename="../qml/ImportExport.qml" line="330"/>
         <source>1Password</source>
         <translation>1Password</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="591"/>
+        <location filename="../qml/ImportExport.qml" line="331"/>
         <source>Bitwarden</source>
         <translation>Bitwarden</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="616"/>
-        <location filename="../qml/ImportExport.qml" line="672"/>
+        <location filename="../qml/ImportExport.qml" line="1060"/>
+        <location filename="../qml/ImportExport.qml" line="1119"/>
         <source>Choose another file</source>
         <translation>Scegli un altro file</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="636"/>
+        <location filename="../qml/ImportExport.qml" line="421"/>
         <source>Pick a KeePassXC export or database</source>
         <translation>Scegli un export o database KeePassXC</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="637"/>
+        <location filename="../qml/ImportExport.qml" line="422"/>
         <source>Pick a 1Password export</source>
         <translation>Scegli un export 1Password</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="638"/>
+        <location filename="../qml/ImportExport.qml" line="423"/>
         <source>Pick a Bitwarden export</source>
         <translation>Scegli un export Bitwarden</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="639"/>
+        <location filename="../qml/ImportExport.qml" line="429"/>
         <source>Pick a Tessera backup file</source>
         <translation>Scegli un file di backup Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="931"/>
+        <location filename="../qml/ImportExport.qml" line="1378"/>
         <source>Review</source>
         <translation>Controlla</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="672"/>
+        <location filename="../qml/ImportExport.qml" line="1119"/>
         <source>Choose file…</source>
         <translation>Scegli file…</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="707"/>
+        <location filename="../qml/ImportExport.qml" line="1154"/>
         <source>Password for the file</source>
         <translation>Password del file</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="782"/>
+        <location filename="../qml/ImportExport.qml" line="1229"/>
         <source>Preview</source>
         <translation>Anteprima</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="793"/>
+        <location filename="../qml/ImportExport.qml" line="1240"/>
         <source>Check what will be imported</source>
         <translation>Controlla cosa verrà importato</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="804"/>
+        <location filename="../qml/ImportExport.qml" line="1251"/>
         <source>The file holds nothing to import</source>
         <translation>Il file non contiene nulla di nuovo</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="442"/>
+        <location filename="../qml/ImportExport.qml" line="708"/>
         <source>in the KeePassXC recycle bin</source>
         <translation>nel cestino KeePassXC</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="442"/>
+        <location filename="../qml/ImportExport.qml" line="708"/>
         <source>the passkey key could not be converted</source>
         <translation>non è stato possibile convertire la chiave della passkey</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="446"/>
+        <location filename="../qml/ImportExport.qml" line="712"/>
         <source>Expired</source>
         <translation>scaduto</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="446"/>
+        <location filename="../qml/ImportExport.qml" line="712"/>
         <source>One-time code kept as a custom field</source>
         <translation>codice monouso salvato come campo personalizzato</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="446"/>
+        <location filename="../qml/ImportExport.qml" line="712"/>
         <source>Tags are not imported</source>
         <translation>I tag non vengono importati</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="446"/>
+        <location filename="../qml/ImportExport.qml" line="712"/>
         <source>Earlier versions are not imported</source>
         <translation>Le versioni precedenti non vengono importate</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="446"/>
+        <location filename="../qml/ImportExport.qml" line="712"/>
         <source>Attachments are not imported</source>
         <translation>Gli allegati non vengono importati</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="446"/>
+        <location filename="../qml/ImportExport.qml" line="712"/>
         <source>The icon is not imported</source>
         <translation>L&apos;icona non viene importata</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="446"/>
+        <location filename="../qml/ImportExport.qml" line="712"/>
         <source>Favourites are not imported</source>
         <translation>I preferiti non vengono importati</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="446"/>
+        <location filename="../qml/ImportExport.qml" line="712"/>
         <source>Only one passkey of this entry is imported</source>
         <translation>Viene importata solo una passkey di questa voce</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="752"/>
+        <location filename="../qml/ImportExport.qml" line="858"/>
+        <source>Installed on this computer</source>
+        <translation>Installati su questo computer</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="888"/>
+        <source>Other</source>
+        <translation>Altri</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="934"/>
+        <location filename="../qml/ImportExport.qml" line="935"/>
+        <location filename="../qml/ImportExport.qml" line="968"/>
+        <source>Other browsers</source>
+        <translation>Altri browser</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1012"/>
+        <source>Choose a profile</source>
+        <translation>Scegli un profilo</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1087"/>
+        <source>%1 keeps your passwords locked on this computer. Export them to a file in %1, then choose it here.</source>
+        <translation>%1 mantiene le tue password bloccate su questo computer. Esportale in un file da %1 e sceglilo qui.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1199"/>
         <source>Key file: %1</source>
         <translation>File di chiave: %1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="761"/>
+        <location filename="../qml/ImportExport.qml" line="1208"/>
         <source>Remove</source>
         <translation>Rimuovi</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="773"/>
+        <location filename="../qml/ImportExport.qml" line="1220"/>
         <source>Choose key file</source>
         <translation>Scegli file di chiave</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="782"/>
-        <location filename="../qml/ImportExport.qml" line="838"/>
+        <location filename="../qml/ImportExport.qml" line="1229"/>
+        <location filename="../qml/ImportExport.qml" line="1285"/>
         <source>Continue</source>
         <translation>Continua</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="808"/>
+        <location filename="../qml/ImportExport.qml" line="1255"/>
         <source>Already in Tessera</source>
         <translation>Già in Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="816"/>
+        <location filename="../qml/ImportExport.qml" line="1263"/>
         <source>From the recycle bin</source>
         <translation>Dal cestino</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="849"/>
+        <location filename="../qml/ImportExport.qml" line="1296"/>
         <source>Where should the entries go?</source>
         <translation>Dove devono andare le voci?</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="856"/>
+        <location filename="../qml/ImportExport.qml" line="1303"/>
         <source>Keep folders as groups</source>
         <translation>Mantieni le cartelle come gruppi</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="863"/>
+        <location filename="../qml/ImportExport.qml" line="1310"/>
         <source>Put everything in one group</source>
         <translation>Metti tutto in un gruppo</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="877"/>
+        <location filename="../qml/ImportExport.qml" line="1324"/>
         <source>No group</source>
         <translation>Nessun gruppo</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="886"/>
+        <location filename="../qml/ImportExport.qml" line="1333"/>
         <source>Import</source>
         <translation>Importa</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="407"/>
+        <location filename="../qml/ImportExport.qml" line="673"/>
         <source>The file holds nothing new</source>
         <translation>Il file non contiene nulla di nuovo</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="940"/>
+        <location filename="../qml/ImportExport.qml" line="1387"/>
         <source>Done</source>
         <translation>Fatto</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="956"/>
+        <location filename="../qml/ImportExport.qml" line="1403"/>
         <source>Master password</source>
         <translation>Password principale</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="972"/>
+        <location filename="../qml/ImportExport.qml" line="1419"/>
         <source>Choose file and export…</source>
         <translation>Esporta in un file…</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="980"/>
-        <source>KeePassXC file</source>
-        <translation>File KeePassXC</translation>
-    </message>
-    <message>
-        <location filename="../qml/ImportExport.qml" line="981"/>
-        <source>1Password export</source>
-        <translation>Export 1Password</translation>
-    </message>
-    <message>
-        <location filename="../qml/ImportExport.qml" line="982"/>
-        <source>Bitwarden export</source>
-        <translation>Export Bitwarden</translation>
-    </message>
-    <message>
-        <location filename="../qml/ImportExport.qml" line="990"/>
+        <location filename="../qml/ImportExport.qml" line="1434"/>
         <source>Key file</source>
         <translation>Fascicolo chiave</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="950"/>
-        <location filename="../qml/ImportExport.qml" line="997"/>
+        <location filename="../qml/ImportExport.qml" line="1397"/>
+        <location filename="../qml/ImportExport.qml" line="1441"/>
         <source>Export</source>
         <translation>Esporta</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="442"/>
-        <location filename="../qml/ImportExport.qml" line="446"/>
+        <location filename="../qml/ImportExport.qml" line="708"/>
+        <location filename="../qml/ImportExport.qml" line="712"/>
         <source>too large</source>
         <translation>troppo grande</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="830"/>
+        <location filename="../qml/ImportExport.qml" line="1277"/>
         <source>“%1”: %2</source>
         <translation>«%1»: %2</translation>
     </message>
@@ -1442,12 +1613,12 @@
 <context>
     <name>ImportTitle</name>
     <message>
-        <location filename="../qml/ImportExport.qml" line="514"/>
+        <location filename="../qml/ImportExport.qml" line="780"/>
         <source>Export</source>
         <translation>Esportazione</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="515"/>
+        <location filename="../qml/ImportExport.qml" line="781"/>
         <source>Import</source>
         <translation>Importa</translation>
     </message>
@@ -1574,899 +1745,899 @@
     <name>MainWindow</name>
     <message>
         <location filename="../qml/MainWindow.qml" line="17"/>
-        <location filename="../qml/MainWindow.qml" line="859"/>
-        <location filename="../qml/MainWindow.qml" line="1184"/>
+        <location filename="../qml/MainWindow.qml" line="870"/>
+        <location filename="../qml/MainWindow.qml" line="1200"/>
         <source>Tessera</source>
         <translation>Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="98"/>
-        <location filename="../qml/MainWindow.qml" line="724"/>
-        <location filename="../qml/MainWindow.qml" line="2736"/>
+        <location filename="../qml/MainWindow.qml" line="99"/>
+        <location filename="../qml/MainWindow.qml" line="735"/>
+        <location filename="../qml/MainWindow.qml" line="2752"/>
         <source>System default</source>
         <translation>Predefinito del sistema</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="99"/>
+        <location filename="../qml/MainWindow.qml" line="100"/>
         <source>15 minutes</source>
         <translation>15 minuti</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="99"/>
+        <location filename="../qml/MainWindow.qml" line="100"/>
         <source>1 hour</source>
         <translation>1 ora</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="99"/>
+        <location filename="../qml/MainWindow.qml" line="100"/>
         <source>4 hours</source>
         <translation>4 ore</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="99"/>
+        <location filename="../qml/MainWindow.qml" line="100"/>
         <source>24 hours</source>
         <translation>24 ore</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="99"/>
+        <location filename="../qml/MainWindow.qml" line="100"/>
         <source>Never</source>
         <translation>Mai</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="100"/>
+        <location filename="../qml/MainWindow.qml" line="101"/>
         <source>15 seconds</source>
         <translation>15 secondi</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="100"/>
+        <location filename="../qml/MainWindow.qml" line="101"/>
         <source>30 seconds</source>
         <translation>30 secondi</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="100"/>
+        <location filename="../qml/MainWindow.qml" line="101"/>
         <source>1 minute</source>
         <translation>1 minuto</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="100"/>
+        <location filename="../qml/MainWindow.qml" line="101"/>
         <source>2 minutes</source>
         <translation>2 minuti</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="101"/>
+        <location filename="../qml/MainWindow.qml" line="102"/>
         <source>Strong</source>
         <translation>Forte</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="101"/>
+        <location filename="../qml/MainWindow.qml" line="102"/>
         <source>Words</source>
         <translation>Parole</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="101"/>
+        <location filename="../qml/MainWindow.qml" line="102"/>
         <source>PIN</source>
         <translation>PIN</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="101"/>
+        <location filename="../qml/MainWindow.qml" line="102"/>
         <source>Letters</source>
         <translation>Lettere</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="101"/>
+        <location filename="../qml/MainWindow.qml" line="102"/>
         <source>Symbols</source>
         <translation>Simboli</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="103"/>
-        <location filename="../qml/MainWindow.qml" line="1480"/>
-        <location filename="../qml/MainWindow.qml" line="2692"/>
+        <location filename="../qml/MainWindow.qml" line="104"/>
+        <location filename="../qml/MainWindow.qml" line="1496"/>
+        <location filename="../qml/MainWindow.qml" line="2708"/>
         <source>Passwords</source>
         <translation>Password</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="103"/>
-        <location filename="../qml/MainWindow.qml" line="1861"/>
+        <location filename="../qml/MainWindow.qml" line="104"/>
+        <location filename="../qml/MainWindow.qml" line="1877"/>
         <source>Devices</source>
         <translation>Dispositivi</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="103"/>
-        <location filename="../qml/MainWindow.qml" line="2149"/>
+        <location filename="../qml/MainWindow.qml" line="104"/>
+        <location filename="../qml/MainWindow.qml" line="2165"/>
         <source>Trash</source>
         <translation>Cestino</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="103"/>
+        <location filename="../qml/MainWindow.qml" line="104"/>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="103"/>
-        <location filename="../qml/MainWindow.qml" line="2235"/>
+        <location filename="../qml/MainWindow.qml" line="104"/>
+        <location filename="../qml/MainWindow.qml" line="2251"/>
         <source>Password check</source>
         <translation>Controllo password</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="103"/>
+        <location filename="../qml/MainWindow.qml" line="104"/>
         <source>Journal</source>
         <translation>Registro</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="103"/>
-        <location filename="../qml/MainWindow.qml" line="2726"/>
+        <location filename="../qml/MainWindow.qml" line="104"/>
+        <location filename="../qml/MainWindow.qml" line="2742"/>
         <source>Import and export</source>
         <translation>Importa ed esporta</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="164"/>
+        <location filename="../qml/MainWindow.qml" line="165"/>
         <source>Tessera keeps running in the background. Open it with the shortcut or from the application menu.</source>
         <translation>Tessera continua a correre in sottofondo. Aprilo con il collegamento o dal menu dell&apos;applicazione.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="549"/>
+        <location filename="../qml/MainWindow.qml" line="560"/>
         <source>New group</source>
         <translation>Nuovo gruppo</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="559"/>
+        <location filename="../qml/MainWindow.qml" line="570"/>
         <source>Rename group</source>
         <translation>Rinomina gruppo</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="663"/>
+        <location filename="../qml/MainWindow.qml" line="674"/>
         <source>%1 joined the vault and is syncing now.</source>
         <translation>%1 è entrato nella cassaforte e ora si sta sincronizzando.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="748"/>
-        <location filename="../qml/MainWindow.qml" line="749"/>
-        <location filename="../qml/MainWindow.qml" line="2128"/>
+        <location filename="../qml/MainWindow.qml" line="759"/>
+        <location filename="../qml/MainWindow.qml" line="760"/>
+        <location filename="../qml/MainWindow.qml" line="2144"/>
         <source>Copied</source>
         <translation>Copiata</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="936"/>
+        <location filename="../qml/MainWindow.qml" line="947"/>
         <source>Lock</source>
         <translation>Blocca</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="936"/>
+        <location filename="../qml/MainWindow.qml" line="947"/>
         <source>Unlock…</source>
         <translation>Sblocca…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="939"/>
+        <location filename="../qml/MainWindow.qml" line="950"/>
         <source>Ctrl+L</source>
         <translation>CTRL+L</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="944"/>
-        <location filename="../qml/MainWindow.qml" line="2807"/>
+        <location filename="../qml/MainWindow.qml" line="955"/>
+        <location filename="../qml/MainWindow.qml" line="2823"/>
         <source>Syncing…</source>
         <translation>Sincronizzazione…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="944"/>
+        <location filename="../qml/MainWindow.qml" line="955"/>
         <source>Sync now</source>
         <translation>Sincronizza ora</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="987"/>
+        <location filename="../qml/MainWindow.qml" line="998"/>
         <source>Undo</source>
         <translation>Annulla</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1205"/>
-        <location filename="../qml/MainWindow.qml" line="1229"/>
+        <location filename="../qml/MainWindow.qml" line="1221"/>
+        <location filename="../qml/MainWindow.qml" line="1245"/>
         <source>Create a new vault</source>
         <translation>Crea una nuova cassaforte</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1246"/>
+        <location filename="../qml/MainWindow.qml" line="1262"/>
         <source>Join your vault from another device</source>
         <translation>Uso già Tessera su un altro dispositivo</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1230"/>
+        <location filename="../qml/MainWindow.qml" line="1246"/>
         <source>Master password (at least 8 characters)</source>
         <translation>Password principale (almeno 8 caratteri)</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1231"/>
+        <location filename="../qml/MainWindow.qml" line="1247"/>
         <source>Repeat the password</source>
         <translation>Ripeti la password</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1232"/>
-        <location filename="../qml/MainWindow.qml" line="1256"/>
-        <location filename="../qml/MainWindow.qml" line="1944"/>
+        <location filename="../qml/MainWindow.qml" line="1248"/>
+        <location filename="../qml/MainWindow.qml" line="1272"/>
+        <location filename="../qml/MainWindow.qml" line="1960"/>
         <source>Device name</source>
         <translation>Nome</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1236"/>
+        <location filename="../qml/MainWindow.qml" line="1252"/>
         <source>Creating…</source>
         <translation>Creazione…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1236"/>
+        <location filename="../qml/MainWindow.qml" line="1252"/>
         <source>Create vault</source>
         <translation>Crea la cassaforte</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1237"/>
-        <location filename="../qml/MainWindow.qml" line="1261"/>
+        <location filename="../qml/MainWindow.qml" line="1253"/>
+        <location filename="../qml/MainWindow.qml" line="1277"/>
         <source>Back</source>
         <translation>Indietro</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1252"/>
+        <location filename="../qml/MainWindow.qml" line="1268"/>
         <source>On your phone open Settings → Devices → Add device. On another computer open Devices → Add device. Copy the pairing link and paste it here.</source>
         <translation>Sul telefono apri Impostazioni → Dispositivi → Aggiungi dispositivo. Su un altro computer apri Dispositivi → Aggiungi dispositivo. Copia il link di abbinamento e incollalo qui.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1254"/>
+        <location filename="../qml/MainWindow.qml" line="1270"/>
         <source>Pairing link</source>
         <translation>Link di associazione</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1255"/>
-        <location filename="../qml/MainWindow.qml" line="1274"/>
+        <location filename="../qml/MainWindow.qml" line="1271"/>
+        <location filename="../qml/MainWindow.qml" line="1290"/>
         <source>Master password</source>
         <translation>Password principale</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1260"/>
+        <location filename="../qml/MainWindow.qml" line="1276"/>
         <source>Joining…</source>
         <translation>Partecipazione…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1260"/>
+        <location filename="../qml/MainWindow.qml" line="1276"/>
         <source>Join the vault</source>
         <translation>Unisciti al caveau</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1273"/>
+        <location filename="../qml/MainWindow.qml" line="1289"/>
         <source>Unlock Tessera</source>
         <translation>Sblocca Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1280"/>
+        <location filename="../qml/MainWindow.qml" line="1296"/>
         <source>Unlock</source>
         <translation>Sblocca</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1362"/>
+        <location filename="../qml/MainWindow.qml" line="1378"/>
         <source>Finish setting up</source>
         <translation>Completa la configurazione</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1363"/>
+        <location filename="../qml/MainWindow.qml" line="1379"/>
         <source>Open Tessera with %1 from anywhere.</source>
         <translation>Apri Tessera con %1 da qualsiasi luogo.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1368"/>
+        <location filename="../qml/MainWindow.qml" line="1384"/>
         <source>Use %1</source>
         <translation>Usa %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1369"/>
-        <location filename="../qml/MainWindow.qml" line="2601"/>
+        <location filename="../qml/MainWindow.qml" line="1385"/>
+        <location filename="../qml/MainWindow.qml" line="2617"/>
         <source>Start at login</source>
         <translation>Inizia al login</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1370"/>
+        <location filename="../qml/MainWindow.qml" line="1386"/>
         <source>Dismiss</source>
         <translation>Ignora</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1391"/>
-        <location filename="../qml/MainWindow.qml" line="2957"/>
+        <location filename="../qml/MainWindow.qml" line="1407"/>
+        <location filename="../qml/MainWindow.qml" line="2973"/>
         <source>Recover changes</source>
         <translation>Recupera modifiche</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1395"/>
+        <location filename="../qml/MainWindow.qml" line="1411"/>
         <source>The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password.</source>
         <translation>La password principale è stata modificata su due dispositivi contemporaneamente. Alcune modifiche su questo computer sono state salvate con l&apos;altra password.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1399"/>
+        <location filename="../qml/MainWindow.qml" line="1415"/>
         <source>Recover changes…</source>
         <translation>Recupera…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1407"/>
-        <location filename="../qml/MainWindow.qml" line="2853"/>
+        <location filename="../qml/MainWindow.qml" line="1423"/>
+        <location filename="../qml/MainWindow.qml" line="2869"/>
         <source>Search</source>
         <translation>Cerca</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1440"/>
+        <location filename="../qml/MainWindow.qml" line="1456"/>
         <source>New entry (Ctrl+N)</source>
         <translation>Nuovo elemento (Ctrl+N)</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1451"/>
+        <location filename="../qml/MainWindow.qml" line="1467"/>
         <source>Group menu</source>
         <translation>Menù di gruppo</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1458"/>
-        <location filename="../qml/MainWindow.qml" line="1658"/>
+        <location filename="../qml/MainWindow.qml" line="1474"/>
+        <location filename="../qml/MainWindow.qml" line="1674"/>
         <source>New entry here</source>
         <translation>Nuovo elemento qui</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1459"/>
-        <location filename="../qml/MainWindow.qml" line="1653"/>
+        <location filename="../qml/MainWindow.qml" line="1475"/>
+        <location filename="../qml/MainWindow.qml" line="1669"/>
         <source>Choose entries…</source>
         <translation>Scegli elementi…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1460"/>
-        <location filename="../qml/MainWindow.qml" line="1919"/>
+        <location filename="../qml/MainWindow.qml" line="1476"/>
+        <location filename="../qml/MainWindow.qml" line="1935"/>
         <source>Rename</source>
         <translation>Rinomina</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1461"/>
-        <location filename="../qml/MainWindow.qml" line="1622"/>
+        <location filename="../qml/MainWindow.qml" line="1477"/>
+        <location filename="../qml/MainWindow.qml" line="1638"/>
         <source>New group…</source>
         <translation>Nuovo gruppo…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1463"/>
+        <location filename="../qml/MainWindow.qml" line="1479"/>
         <source>Move up</source>
         <translation>Vai su</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1464"/>
+        <location filename="../qml/MainWindow.qml" line="1480"/>
         <source>Move down</source>
         <translation>Spostati giù</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1466"/>
+        <location filename="../qml/MainWindow.qml" line="1482"/>
         <source>Delete group</source>
         <translation>Elimina gruppo</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1615"/>
+        <location filename="../qml/MainWindow.qml" line="1631"/>
         <source>Edit</source>
         <translation>Modifica</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1616"/>
+        <location filename="../qml/MainWindow.qml" line="1632"/>
         <source>Move to group</source>
         <translation>Passa al gruppo</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1623"/>
-        <location filename="../qml/MainWindow.qml" line="2506"/>
+        <location filename="../qml/MainWindow.qml" line="1639"/>
+        <location filename="../qml/MainWindow.qml" line="2522"/>
         <source>General</source>
         <translation>Generale</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1625"/>
+        <location filename="../qml/MainWindow.qml" line="1641"/>
         <source>Move to trash</source>
         <translation>Sposta nel cestino</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1642"/>
+        <location filename="../qml/MainWindow.qml" line="1658"/>
         <source>No entries yet</source>
         <translation>Ancora nessuna password</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1642"/>
+        <location filename="../qml/MainWindow.qml" line="1658"/>
         <source>Nothing here yet</source>
         <translation>Ancora niente qui</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1642"/>
+        <location filename="../qml/MainWindow.qml" line="1658"/>
         <source>No matches</source>
         <translation>Nessun risultato</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1690"/>
+        <location filename="../qml/MainWindow.qml" line="1706"/>
         <source>Details</source>
         <translation>Dettagli</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1691"/>
+        <location filename="../qml/MainWindow.qml" line="1707"/>
         <source>History</source>
         <translation>Cronologia</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1823"/>
+        <location filename="../qml/MainWindow.qml" line="1839"/>
         <source>Restore this version</source>
         <translation>Ripristina questa versione</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1781"/>
+        <location filename="../qml/MainWindow.qml" line="1797"/>
         <source>No older versions yet</source>
         <translation>Nessuna versione precedente ancora</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1792"/>
+        <location filename="../qml/MainWindow.qml" line="1808"/>
         <source>Select an entry to see its details</source>
         <translation>Seleziona una voce per visualizzarne i dettagli</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1830"/>
+        <location filename="../qml/MainWindow.qml" line="1846"/>
         <source>Restore this version? The current values stay in the history.</source>
         <translation>Ripristinare questa versione? I valori attuali rimangono nella cronologia.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1848"/>
+        <location filename="../qml/MainWindow.qml" line="1864"/>
         <source>Group name</source>
         <translation>Nome del gruppo</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1862"/>
-        <location filename="../qml/MainWindow.qml" line="2003"/>
+        <location filename="../qml/MainWindow.qml" line="1878"/>
+        <location filename="../qml/MainWindow.qml" line="2019"/>
         <source>Add a device</source>
         <translation>Aggiungi un dispositivo</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1905"/>
+        <location filename="../qml/MainWindow.qml" line="1921"/>
         <source>This computer</source>
         <translation>Questo computer</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1913"/>
+        <location filename="../qml/MainWindow.qml" line="1929"/>
         <source>online now</source>
         <translation>Online ora</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1911"/>
+        <location filename="../qml/MainWindow.qml" line="1927"/>
         <source>Phone</source>
         <translation>Telefono</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1911"/>
+        <location filename="../qml/MainWindow.qml" line="1927"/>
         <source>Computer</source>
         <translation>Calcolatore</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1914"/>
+        <location filename="../qml/MainWindow.qml" line="1930"/>
         <source>last seen %1</source>
         <translation>Ultima sincronizzazione: %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1920"/>
-        <location filename="../qml/MainWindow.qml" line="2550"/>
+        <location filename="../qml/MainWindow.qml" line="1936"/>
+        <location filename="../qml/MainWindow.qml" line="2566"/>
         <source>Remove</source>
         <translation>Rimuovi</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1928"/>
+        <location filename="../qml/MainWindow.qml" line="1944"/>
         <source>No devices yet</source>
         <translation>Nessun dispositivo ancora</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1939"/>
+        <location filename="../qml/MainWindow.qml" line="1955"/>
         <source>Rename device</source>
         <translation>Rinomina dispositivo</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1953"/>
+        <location filename="../qml/MainWindow.qml" line="1969"/>
         <source>Remove this device?</source>
         <translation>Rimuovere questo dispositivo?</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1963"/>
+        <location filename="../qml/MainWindow.qml" line="1979"/>
         <source>The device loses access to the vault and will not receive new changes.</source>
         <translation>Il dispositivo perde l&apos;accesso al vault e non riceverà nuove modifiche.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1970"/>
+        <location filename="../qml/MainWindow.qml" line="1986"/>
         <source>If the device was lost or stolen, change the master password afterwards.</source>
         <translation>Se il dispositivo è stato smarrito o rubato, modificare successivamente la password principale.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1974"/>
-        <location filename="../qml/MainWindow.qml" line="2668"/>
-        <location filename="../qml/MainWindow.qml" line="2937"/>
+        <location filename="../qml/MainWindow.qml" line="1990"/>
+        <location filename="../qml/MainWindow.qml" line="2684"/>
+        <location filename="../qml/MainWindow.qml" line="2953"/>
         <source>Change master password</source>
         <translation>Cambia password principale</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2011"/>
+        <location filename="../qml/MainWindow.qml" line="2027"/>
         <source>Other devices can reach this computer only while it accepts connections.</source>
         <translation>Altri dispositivi possono raggiungere questo computer solo mentre accetta connessioni.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2018"/>
-        <location filename="../qml/MainWindow.qml" line="2026"/>
-        <location filename="../qml/MainWindow.qml" line="2514"/>
+        <location filename="../qml/MainWindow.qml" line="2034"/>
+        <location filename="../qml/MainWindow.qml" line="2042"/>
+        <location filename="../qml/MainWindow.qml" line="2530"/>
         <source>Set by your system configuration</source>
         <translation>Impostato dalla configurazione del sistema</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2018"/>
+        <location filename="../qml/MainWindow.qml" line="2034"/>
         <source>Let other devices connect</source>
         <translation>Consenti agli altri dispositivi di connettersi</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2030"/>
+        <location filename="../qml/MainWindow.qml" line="2046"/>
         <source>Device name (optional)</source>
         <translation>Nome del nuovo dispositivo, facoltativo</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2036"/>
+        <location filename="../qml/MainWindow.qml" line="2052"/>
         <source>Show code</source>
         <translation>Mostra il codice</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2084"/>
+        <location filename="../qml/MainWindow.qml" line="2100"/>
         <source>Scan it in Tessera on the other phone. On a computer run this while Tessera stays open here:</source>
         <translation>Scansionalo in Tessera sull&apos;altro telefono. Su un computer esegui questo comando mentre Tessera resta aperto qui:</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2120"/>
+        <location filename="../qml/MainWindow.qml" line="2136"/>
         <source>Works once, %1:%2 left</source>
         <translation>Valido una volta, mancano %1:%2</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2127"/>
+        <location filename="../qml/MainWindow.qml" line="2143"/>
         <source>Copy command</source>
         <translation>Copia comando</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2130"/>
-        <location filename="../qml/MainWindow.qml" line="2135"/>
-        <location filename="../qml/MainWindow.qml" line="2564"/>
-        <location filename="../qml/MainWindow.qml" line="2885"/>
+        <location filename="../qml/MainWindow.qml" line="2146"/>
+        <location filename="../qml/MainWindow.qml" line="2151"/>
+        <location filename="../qml/MainWindow.qml" line="2580"/>
+        <location filename="../qml/MainWindow.qml" line="2901"/>
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2150"/>
+        <location filename="../qml/MainWindow.qml" line="2166"/>
         <source>Empty trash</source>
         <translation>Svuota cestino</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1772"/>
-        <location filename="../qml/MainWindow.qml" line="2184"/>
+        <location filename="../qml/MainWindow.qml" line="1788"/>
+        <location filename="../qml/MainWindow.qml" line="2200"/>
         <source>Restore</source>
         <translation>Ripristina</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1194"/>
+        <location filename="../qml/MainWindow.qml" line="1210"/>
         <source>Your passwords live encrypted on your own devices and sync between them directly</source>
         <translation>Le tue password restano cifrate sui tuoi dispositivi e si sincronizzano direttamente tra loro</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1212"/>
+        <location filename="../qml/MainWindow.qml" line="1228"/>
         <source>Moving from another password manager?</source>
         <translation>Passi da un altro gestore di password?</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1219"/>
+        <location filename="../qml/MainWindow.qml" line="1235"/>
         <source>I already use Tessera on another device</source>
         <translation>Uso già Tessera su un altro dispositivo</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2152"/>
+        <location filename="../qml/MainWindow.qml" line="2168"/>
         <source>Items stay in the trash for 30 days</source>
         <translation>Gli elementi restano nel cestino per 30 giorni</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2182"/>
+        <location filename="../qml/MainWindow.qml" line="2198"/>
         <source>Deleted %1</source>
         <translation>Eliminato %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2185"/>
+        <location filename="../qml/MainWindow.qml" line="2201"/>
         <source>Delete forever</source>
         <translation>Elimina definitivamente</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2196"/>
+        <location filename="../qml/MainWindow.qml" line="2212"/>
         <source>The trash is empty</source>
         <translation>Il cestino è vuoto</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2206"/>
+        <location filename="../qml/MainWindow.qml" line="2222"/>
         <source>Empty the trash?</source>
         <translation>Svuotare il cestino?</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2211"/>
+        <location filename="../qml/MainWindow.qml" line="2227"/>
         <source>Everything in the trash is deleted forever.</source>
         <translation>Tutto nel cestino viene eliminato per sempre.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2220"/>
+        <location filename="../qml/MainWindow.qml" line="2236"/>
         <source>Delete forever?</source>
         <translation>Elimina definitivamente?</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2225"/>
+        <location filename="../qml/MainWindow.qml" line="2241"/>
         <source>This entry cannot be restored.</source>
         <translation>Questa voce non può essere ripristinata.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2240"/>
+        <location filename="../qml/MainWindow.qml" line="2256"/>
         <source>All your passwords look good</source>
         <translation>Nessuna password riutilizzata o debole. Tutto a posto.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2253"/>
+        <location filename="../qml/MainWindow.qml" line="2269"/>
         <source>Reused passwords</source>
         <translation>Password riutilizzate</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2281"/>
+        <location filename="../qml/MainWindow.qml" line="2297"/>
         <source>Weak passwords</source>
         <translation>Password deboli</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2317"/>
+        <location filename="../qml/MainWindow.qml" line="2333"/>
         <source>On or off</source>
         <translation>Acceso o spento</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2509"/>
+        <location filename="../qml/MainWindow.qml" line="2525"/>
         <source>Open Tessera with</source>
         <translation>Apri Tessera con</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2514"/>
+        <location filename="../qml/MainWindow.qml" line="2530"/>
         <source>Press the keys, Enter to keep, Esc to cancel</source>
         <translation>Premere i tasti Invio per mantenere, Esc per annullare</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2514"/>
+        <location filename="../qml/MainWindow.qml" line="2530"/>
         <source>No shortcut</source>
         <translation>Nessuna scorciatoia</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2526"/>
+        <location filename="../qml/MainWindow.qml" line="2542"/>
         <source>Change</source>
         <translation>Cambia</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2557"/>
+        <location filename="../qml/MainWindow.qml" line="2573"/>
         <source>Desktop shortcut settings</source>
         <translation>Impostazioni dei collegamenti sul desktop</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2580"/>
+        <location filename="../qml/MainWindow.qml" line="2596"/>
         <source>No global shortcut service here. Bind a key to this command in your desktop settings:</source>
         <translation>Nessun servizio di scelta rapida globale qui. Associa una chiave a questo comando nelle impostazioni del desktop:</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2595"/>
+        <location filename="../qml/MainWindow.qml" line="2611"/>
         <source>Copy</source>
         <translation>Copia</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2596"/>
+        <location filename="../qml/MainWindow.qml" line="2612"/>
         <source>Command copied</source>
         <translation>Comando copiato</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2601"/>
+        <location filename="../qml/MainWindow.qml" line="2617"/>
         <source>Start at login: set by your system configuration</source>
         <translation>Inizia all&apos;accesso: impostato dalla configurazione del sistema</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2613"/>
+        <location filename="../qml/MainWindow.qml" line="2629"/>
         <source>Show icon in the tray</source>
         <translation>Mostra l&apos;icona nella barra delle applicazioni</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2625"/>
+        <location filename="../qml/MainWindow.qml" line="2641"/>
         <source>Language</source>
         <translation>Lingua</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2633"/>
+        <location filename="../qml/MainWindow.qml" line="2649"/>
         <source>Quit Tessera</source>
         <translation>Esci da Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2638"/>
+        <location filename="../qml/MainWindow.qml" line="2654"/>
         <source>Security</source>
         <translation>Sicurezza</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2641"/>
+        <location filename="../qml/MainWindow.qml" line="2657"/>
         <source>Lock after</source>
         <translation>Blocco automatico dopo</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2649"/>
+        <location filename="../qml/MainWindow.qml" line="2665"/>
         <source>Lock when the screen locks or the computer sleeps</source>
         <translation>Blocca quando lo schermo si blocca o il computer entra in modalità di sospensione</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2659"/>
+        <location filename="../qml/MainWindow.qml" line="2675"/>
         <source>Clear copied passwords after</source>
         <translation>Cancella le password copiate dopo</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2673"/>
+        <location filename="../qml/MainWindow.qml" line="2689"/>
         <source>Sync and devices</source>
         <translation>Sincronizzazione e dispositivi</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2681"/>
+        <location filename="../qml/MainWindow.qml" line="2697"/>
         <source>Let other devices connect to this computer: set by your system configuration</source>
         <translation>Consenti ad altri dispositivi di connettersi a questo computer: impostato dalla configurazione del sistema</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2681"/>
+        <location filename="../qml/MainWindow.qml" line="2697"/>
         <source>Let other devices connect to this computer</source>
         <translation>Consenti ad altri dispositivi di connettersi a questo computer</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2695"/>
+        <location filename="../qml/MainWindow.qml" line="2711"/>
         <source>Generator style</source>
         <translation>Stile generatore</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2703"/>
+        <location filename="../qml/MainWindow.qml" line="2719"/>
         <source>Length</source>
         <translation>Lunghezza</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2712"/>
+        <location filename="../qml/MainWindow.qml" line="2728"/>
         <source>Website icons</source>
         <translation>Icone dei siti web</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2722"/>
+        <location filename="../qml/MainWindow.qml" line="2738"/>
         <source>Backup</source>
         <translation>Backup</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2785"/>
+        <location filename="../qml/MainWindow.qml" line="2801"/>
         <source>No vault on this computer</source>
         <translation>Questo dispositivo non ha ancora una cassaforte</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2788"/>
+        <location filename="../qml/MainWindow.qml" line="2804"/>
         <source>Locked</source>
         <translation>Bloccato</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2791"/>
+        <location filename="../qml/MainWindow.qml" line="2807"/>
         <source>Sync failed - %1</source>
         <translation>Sincronizzazione non riuscita: %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2794"/>
+        <location filename="../qml/MainWindow.qml" line="2810"/>
         <source>Recovery needed</source>
         <translation>Necessario il recupero</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2810"/>
+        <location filename="../qml/MainWindow.qml" line="2826"/>
         <source>Last sync failed - %1</source>
         <translation>Ultima sincronizzazione non riuscita: %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2813"/>
+        <location filename="../qml/MainWindow.qml" line="2829"/>
         <source>Last synced %1</source>
         <translation>Ultima sincronizzazione: %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2802"/>
-        <location filename="../qml/MainWindow.qml" line="2815"/>
+        <location filename="../qml/MainWindow.qml" line="2818"/>
+        <location filename="../qml/MainWindow.qml" line="2831"/>
         <source>Not synced yet</source>
         <translation>Non ancora sincronizzato</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2832"/>
+        <location filename="../qml/MainWindow.qml" line="2848"/>
         <source>Choose entries for %1</source>
         <translation>Scegli le voci per %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2910"/>
+        <location filename="../qml/MainWindow.qml" line="2926"/>
         <source>In this group</source>
         <translation>In questo gruppo</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2912"/>
+        <location filename="../qml/MainWindow.qml" line="2928"/>
         <source>No entries in this group yet</source>
         <translation>Ancora niente qui</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2917"/>
+        <location filename="../qml/MainWindow.qml" line="2933"/>
         <source>Other entries</source>
         <translation>Altri elementi</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2931"/>
+        <location filename="../qml/MainWindow.qml" line="2947"/>
         <source>Save · +%1 −%2</source>
         <translation>Salva · +%1 −%2</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2944"/>
+        <location filename="../qml/MainWindow.qml" line="2960"/>
         <source>Current password</source>
         <translation>Password attuale</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2945"/>
+        <location filename="../qml/MainWindow.qml" line="2961"/>
         <source>New password (at least 8 characters)</source>
         <translation>Nuova password (almeno 8 caratteri)</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2946"/>
+        <location filename="../qml/MainWindow.qml" line="2962"/>
         <source>Repeat the new password</source>
         <translation>Ripeti la nuova password</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2967"/>
+        <location filename="../qml/MainWindow.qml" line="2983"/>
         <source>The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password. Enter it once to bring them back.</source>
         <translation>La password principale è stata modificata su due dispositivi contemporaneamente. Alcune modifiche su questo computer sono state salvate con l&apos;altra password. Inseriscilo una volta per riportarli indietro.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2971"/>
+        <location filename="../qml/MainWindow.qml" line="2987"/>
         <source>The other master password</source>
         <translation>L&apos;altra password principale</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2976"/>
+        <location filename="../qml/MainWindow.qml" line="2992"/>
         <source>Later</source>
         <translation>Più tardi</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2977"/>
+        <location filename="../qml/MainWindow.qml" line="2993"/>
         <source>Recover</source>
         <translation>Recupera</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="3015"/>
+        <location filename="../qml/MainWindow.qml" line="3031"/>
         <source>This entry already exists</source>
         <translation>Questo elemento esiste già</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="3025"/>
+        <location filename="../qml/MainWindow.qml" line="3041"/>
         <source>An entry with these values already exists in the vault.</source>
         <translation>Questo elemento esiste già</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="3032"/>
+        <location filename="../qml/MainWindow.qml" line="3048"/>
         <source>Keep editing</source>
         <translation>Continua a modificare</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="3033"/>
+        <location filename="../qml/MainWindow.qml" line="3049"/>
         <source>Open saved</source>
         <translation>Apri quello salvato</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2797"/>
+        <location filename="../qml/MainWindow.qml" line="2813"/>
         <location filename="../qml/tests/tst_narrow.qml" line="150"/>
         <source>Synced · Update ›</source>
         <translation>Allineato · Aggiorna ›</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2987"/>
+        <location filename="../qml/MainWindow.qml" line="3003"/>
         <source>Update Tessera</source>
         <translation>Aggiorna Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2998"/>
+        <location filename="../qml/MainWindow.qml" line="3014"/>
         <source>Another device has a newer version, so some things are hidden here.</source>
         <translation>Un altro dispositivo ha una versione più recente, quindi alcune cose sono nascoste qui.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="2800"/>
+        <location filename="../qml/MainWindow.qml" line="2816"/>
         <source>Synced · %1</source>
         <translation>Allineato · %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="3006"/>
+        <location filename="../qml/MainWindow.qml" line="3022"/>
         <source>Update</source>
         <translation>Aggiorna</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="3005"/>
+        <location filename="../qml/MainWindow.qml" line="3021"/>
         <source>Not now</source>
         <translation>Non ora</translation>
     </message>
@@ -2484,520 +2655,520 @@
         <translation>Tutto</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="163"/>
-        <location filename="../qml/Overlay.qml" line="196"/>
+        <location filename="../qml/Overlay.qml" line="164"/>
+        <location filename="../qml/Overlay.qml" line="197"/>
         <source>Hotkeys</source>
         <translation>Tasti di scelta rapida</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="164"/>
-        <location filename="../qml/Overlay.qml" line="197"/>
+        <location filename="../qml/Overlay.qml" line="165"/>
+        <location filename="../qml/Overlay.qml" line="198"/>
         <source>Lock session</source>
         <translation>Blocca</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="168"/>
-        <location filename="../qml/Overlay.qml" line="254"/>
+        <location filename="../qml/Overlay.qml" line="169"/>
+        <location filename="../qml/Overlay.qml" line="255"/>
         <source>Edit</source>
         <translation>Modifica</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="169"/>
-        <location filename="../qml/Overlay.qml" line="252"/>
+        <location filename="../qml/Overlay.qml" line="170"/>
+        <location filename="../qml/Overlay.qml" line="253"/>
         <source>Open URL</source>
         <translation>Apri l&apos;URL</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="170"/>
+        <location filename="../qml/Overlay.qml" line="171"/>
         <source>Type password</source>
         <translation>Digita la password</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="170"/>
+        <location filename="../qml/Overlay.qml" line="171"/>
         <source>Copy %1</source>
         <translation>Copia %1</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="170"/>
+        <location filename="../qml/Overlay.qml" line="171"/>
         <source>value</source>
         <translation>valore</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="172"/>
+        <location filename="../qml/Overlay.qml" line="173"/>
         <source>Type number, expiry, CVV, holder, PIN</source>
         <translation>Digitare numero, scadenza, CVV, intestatario, PIN</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="173"/>
+        <location filename="../qml/Overlay.qml" line="174"/>
         <source>Copy them instead</source>
         <translation>Copiali invece</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="175"/>
+        <location filename="../qml/Overlay.qml" line="176"/>
         <source>Type username</source>
         <translation>Digita il nome utente</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="176"/>
+        <location filename="../qml/Overlay.qml" line="177"/>
         <source>Type TOTP</source>
         <translation>Digitare TOTP</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="178"/>
+        <location filename="../qml/Overlay.qml" line="179"/>
         <source>Copy secret</source>
         <translation>Copia segreto</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="179"/>
+        <location filename="../qml/Overlay.qml" line="180"/>
         <source>Copy TOTP</source>
         <translation>Copia TOTP</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="180"/>
-        <location filename="../qml/Overlay.qml" line="204"/>
+        <location filename="../qml/Overlay.qml" line="181"/>
+        <location filename="../qml/Overlay.qml" line="205"/>
         <source>Delete</source>
         <translation>Elimina</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="181"/>
+        <location filename="../qml/Overlay.qml" line="182"/>
         <source>Scroll</source>
         <translation>Scorri</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="182"/>
-        <location filename="../qml/Overlay.qml" line="205"/>
-        <location filename="../qml/Overlay.qml" line="216"/>
-        <location filename="../qml/Overlay.qml" line="221"/>
-        <location filename="../qml/Overlay.qml" line="226"/>
+        <location filename="../qml/Overlay.qml" line="183"/>
+        <location filename="../qml/Overlay.qml" line="206"/>
+        <location filename="../qml/Overlay.qml" line="217"/>
+        <location filename="../qml/Overlay.qml" line="222"/>
+        <location filename="../qml/Overlay.qml" line="227"/>
         <source>Back</source>
         <translation>Indietro</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="188"/>
+        <location filename="../qml/Overlay.qml" line="189"/>
         <source>Save</source>
         <translation>Salva</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="190"/>
-        <location filename="../qml/Overlay.qml" line="212"/>
-        <location filename="../qml/Overlay.qml" line="1460"/>
+        <location filename="../qml/Overlay.qml" line="191"/>
+        <location filename="../qml/Overlay.qml" line="213"/>
+        <location filename="../qml/Overlay.qml" line="1463"/>
         <source>Generate</source>
         <translation>Genera</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="192"/>
+        <location filename="../qml/Overlay.qml" line="193"/>
         <source>Entry type</source>
         <translation>Tipo di voce</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="194"/>
+        <location filename="../qml/Overlay.qml" line="195"/>
         <source>Discard</source>
         <translation>Ignora</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="195"/>
+        <location filename="../qml/Overlay.qml" line="196"/>
         <source>Keep draft</source>
         <translation>Continua a modificare</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="202"/>
+        <location filename="../qml/Overlay.qml" line="203"/>
         <source>New group</source>
         <translation>Nuovo gruppo</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="203"/>
+        <location filename="../qml/Overlay.qml" line="204"/>
         <source>Rename</source>
         <translation>Rinomina</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="210"/>
-        <location filename="../qml/Overlay.qml" line="1699"/>
+        <location filename="../qml/Overlay.qml" line="211"/>
+        <location filename="../qml/Overlay.qml" line="1702"/>
         <source>Type</source>
         <translation>Digitare</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="211"/>
-        <location filename="../qml/Overlay.qml" line="1708"/>
+        <location filename="../qml/Overlay.qml" line="212"/>
+        <location filename="../qml/Overlay.qml" line="1711"/>
         <source>Copy</source>
         <translation>Copia</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="213"/>
+        <location filename="../qml/Overlay.qml" line="214"/>
         <source>Generator settings</source>
         <translation>Impostazioni del generatore</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="214"/>
+        <location filename="../qml/Overlay.qml" line="215"/>
         <source>Save as login</source>
         <translation>Salva come login</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="215"/>
+        <location filename="../qml/Overlay.qml" line="216"/>
         <source>Forget</source>
         <translation>Dimentica</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="231"/>
+        <location filename="../qml/Overlay.qml" line="232"/>
         <source>Unlock</source>
         <translation>Sblocca</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="232"/>
+        <location filename="../qml/Overlay.qml" line="233"/>
         <source>Show / hide</source>
         <translation>Mostra/nascondi</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="233"/>
-        <location filename="../qml/Overlay.qml" line="262"/>
+        <location filename="../qml/Overlay.qml" line="234"/>
+        <location filename="../qml/Overlay.qml" line="263"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="237"/>
+        <location filename="../qml/Overlay.qml" line="238"/>
         <source>Open</source>
         <translation>Apri</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="239"/>
+        <location filename="../qml/Overlay.qml" line="240"/>
         <source>Card number</source>
         <translation>Numero della carta</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="240"/>
+        <location filename="../qml/Overlay.qml" line="241"/>
         <source>Expiry</source>
         <translation>Scadenza</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="241"/>
+        <location filename="../qml/Overlay.qml" line="242"/>
         <source>CVV</source>
         <translation>CVV</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="242"/>
+        <location filename="../qml/Overlay.qml" line="243"/>
         <source>Card holder</source>
         <translation>Titolare</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="243"/>
+        <location filename="../qml/Overlay.qml" line="244"/>
         <source>PIN</source>
         <translation>PIN</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="244"/>
-        <location filename="../qml/Overlay.qml" line="249"/>
+        <location filename="../qml/Overlay.qml" line="245"/>
+        <location filename="../qml/Overlay.qml" line="250"/>
         <source>Copy instead</source>
         <translation>Copia invece</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="246"/>
+        <location filename="../qml/Overlay.qml" line="247"/>
         <source>Username</source>
         <translation>Nome utente</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="247"/>
+        <location filename="../qml/Overlay.qml" line="248"/>
         <source>Password</source>
         <translation>Password</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="248"/>
+        <location filename="../qml/Overlay.qml" line="249"/>
         <source>TOTP</source>
         <translation>TOT</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="251"/>
+        <location filename="../qml/Overlay.qml" line="252"/>
         <source>SMS code</source>
         <translation>Codice dall&apos;SMS</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="253"/>
+        <location filename="../qml/Overlay.qml" line="254"/>
         <source>New entry</source>
         <translation>Nuovo elemento</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="255"/>
+        <location filename="../qml/Overlay.qml" line="256"/>
         <source>Details</source>
         <translation>Dettagli</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="256"/>
+        <location filename="../qml/Overlay.qml" line="257"/>
         <source>Next group</source>
         <translation>Gruppo successivo</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="257"/>
+        <location filename="../qml/Overlay.qml" line="258"/>
         <source>Page</source>
         <translation>Pagina</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="258"/>
+        <location filename="../qml/Overlay.qml" line="259"/>
         <source>Manage groups</source>
         <translation>Gruppi</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="259"/>
+        <location filename="../qml/Overlay.qml" line="260"/>
         <source>Import and export</source>
         <translation>Importa ed esporta</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="260"/>
+        <location filename="../qml/Overlay.qml" line="261"/>
         <source>Journal</source>
         <translation>Registro</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1480"/>
-        <location filename="../qml/Overlay.qml" line="1482"/>
+        <location filename="../qml/Overlay.qml" line="1483"/>
+        <location filename="../qml/Overlay.qml" line="1485"/>
         <source>More actions</source>
         <translation>Altre azioni</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1490"/>
+        <location filename="../qml/Overlay.qml" line="1493"/>
         <source>Journal (Ctrl+Shift+A)</source>
         <translation>Registro (Ctrl+Shift+A)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="261"/>
+        <location filename="../qml/Overlay.qml" line="262"/>
         <source>Generated passwords</source>
         <translation>Password generate</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="399"/>
+        <location filename="../qml/Overlay.qml" line="400"/>
         <source>%1 match in All groups</source>
         <translation>%1 corrisponde in tutti i gruppi</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="399"/>
+        <location filename="../qml/Overlay.qml" line="400"/>
         <source>%1 matches in All groups</source>
         <translation>%1 corrisponde a Tutti i gruppi</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="399"/>
+        <location filename="../qml/Overlay.qml" line="400"/>
         <source>Nothing in the other groups either</source>
         <translation>Niente nemmeno negli altri gruppi</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="496"/>
-        <location filename="../qml/Overlay.qml" line="592"/>
+        <location filename="../qml/Overlay.qml" line="497"/>
+        <location filename="../qml/Overlay.qml" line="593"/>
         <source>QR scanned. Select an entry and press Enter to add or replace its TOTP.</source>
         <translation>QR scansionato. Seleziona una voce e premi Invio per aggiungere o sostituire il suo TOTP.</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="622"/>
+        <location filename="../qml/Overlay.qml" line="623"/>
         <source>No SMS code in the last 5 minutes</source>
         <translation>Nessun codice SMS negli ultimi 5 minuti</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="762"/>
+        <location filename="../qml/Overlay.qml" line="763"/>
         <source>This entry has no TOTP</source>
         <translation>Questa voce non ha TOTP</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="762"/>
+        <location filename="../qml/Overlay.qml" line="763"/>
         <source>This entry has no %1</source>
         <translation>Questa voce non ha %1</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="780"/>
+        <location filename="../qml/Overlay.qml" line="781"/>
         <source>This entry has no URL</source>
         <translation>Questa voce non ha URL</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1011"/>
+        <location filename="../qml/Overlay.qml" line="1012"/>
         <source>Title is required</source>
         <translation>Il titolo è obbligatorio</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1013"/>
+        <location filename="../qml/Overlay.qml" line="1014"/>
         <source>Group names cannot contain /</source>
         <translation>I nomi dei gruppi non possono contenere /</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1016"/>
+        <location filename="../qml/Overlay.qml" line="1017"/>
         <source>Only otpauth://totp URIs are supported</source>
         <translation>Sono supportati solo i codici TOTP basati sul tempo</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1076"/>
+        <location filename="../qml/Overlay.qml" line="1077"/>
         <source>Press Ctrl+W again to throw this draft away</source>
         <translation>Premi di nuovo Ctrl+W per eliminare questa bozza</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1081"/>
+        <location filename="../qml/Overlay.qml" line="1082"/>
         <source>Draft discarded</source>
         <translation>Bozza scartata</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1163"/>
+        <location filename="../qml/Overlay.qml" line="1164"/>
         <source>Entry saved</source>
         <translation>Voce salvata</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1454"/>
+        <location filename="../qml/Overlay.qml" line="1457"/>
         <source>New entry (Ctrl+N)</source>
         <translation>Nuovo elemento (Ctrl+N)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1466"/>
+        <location filename="../qml/Overlay.qml" line="1469"/>
         <source>Generated passwords (Ctrl+P)</source>
         <translation>Password generate (Ctrl+P)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1488"/>
+        <location filename="../qml/Overlay.qml" line="1491"/>
         <source>Groups (Ctrl+G)</source>
         <translation>Gruppi (Ctrl+G)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1489"/>
+        <location filename="../qml/Overlay.qml" line="1492"/>
         <source>Import and export (Ctrl+I)</source>
         <translation>Importa ed esporta (Ctrl+I)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1502"/>
+        <location filename="../qml/Overlay.qml" line="1505"/>
         <source>Shortcuts</source>
         <translation>Scorciatoie</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1504"/>
+        <location filename="../qml/Overlay.qml" line="1507"/>
         <source>Shortcuts (F1)</source>
         <translation>Scorciatoie (F1)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1510"/>
-        <location filename="../qml/Overlay.qml" line="1516"/>
+        <location filename="../qml/Overlay.qml" line="1513"/>
+        <location filename="../qml/Overlay.qml" line="1519"/>
         <source>Lock</source>
         <translation>Blocca</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1518"/>
+        <location filename="../qml/Overlay.qml" line="1521"/>
         <source>Lock now (Ctrl+L)</source>
         <translation>Blocca ora (Ctrl+L)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1554"/>
+        <location filename="../qml/Overlay.qml" line="1557"/>
         <source>This computer has no vault yet</source>
         <translation>Questo computer non dispone ancora di un vault</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1569"/>
+        <location filename="../qml/Overlay.qml" line="1572"/>
         <source>Set up Tessera</source>
         <translation>Configura Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1599"/>
+        <location filename="../qml/Overlay.qml" line="1602"/>
         <source>Master password</source>
         <translation>Password principale</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1633"/>
+        <location filename="../qml/Overlay.qml" line="1636"/>
         <source>Hide</source>
         <translation>Nascondi</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1633"/>
+        <location filename="../qml/Overlay.qml" line="1636"/>
         <source>Show</source>
         <translation>Mostra</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1675"/>
+        <location filename="../qml/Overlay.qml" line="1678"/>
         <source>SMS</source>
         <translation>SMS</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1692"/>
+        <location filename="../qml/Overlay.qml" line="1695"/>
         <source>%1  ·  %2</source>
         <translation>%1 · %2</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1692"/>
+        <location filename="../qml/Overlay.qml" line="1695"/>
         <source>just now</source>
         <translation>adesso</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1692"/>
+        <location filename="../qml/Overlay.qml" line="1695"/>
         <source>%1 min ago</source>
         <translation>%1 minuti fa</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1704"/>
+        <location filename="../qml/Overlay.qml" line="1707"/>
         <source>Type the code (Ctrl+0)</source>
         <translation>Digita il codice (Ctrl+0)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1713"/>
+        <location filename="../qml/Overlay.qml" line="1716"/>
         <source>Copy the code (Ctrl+Alt+0)</source>
         <translation>Copia il codice (Ctrl+Alt+0)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1797"/>
+        <location filename="../qml/Overlay.qml" line="1800"/>
         <source>Untitled</source>
         <translation>Senza titolo</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1879"/>
+        <location filename="../qml/Overlay.qml" line="1882"/>
         <source>No entries yet</source>
         <translation>Ancora nessuna password</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1880"/>
+        <location filename="../qml/Overlay.qml" line="1883"/>
         <source>No matching entries</source>
         <translation>Nessun risultato</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1881"/>
+        <location filename="../qml/Overlay.qml" line="1884"/>
         <source>Nothing in this group yet</source>
         <translation>Ancora niente qui</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1887"/>
+        <location filename="../qml/Overlay.qml" line="1890"/>
         <source>Ctrl+N adds the first one</source>
         <translation>Ctrl+N aggiunge il primo</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1889"/>
+        <location filename="../qml/Overlay.qml" line="1892"/>
         <source>Try another search</source>
         <translation>Prova un&apos;altra ricerca</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1890"/>
+        <location filename="../qml/Overlay.qml" line="1893"/>
         <source>Ctrl+N adds one here</source>
         <translation>Ctrl+N ne aggiunge uno qui</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1913"/>
+        <location filename="../qml/Overlay.qml" line="1916"/>
         <source>Loading…</source>
         <translation>Caricamento…</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1949"/>
+        <location filename="../qml/Overlay.qml" line="1952"/>
         <source>Undo</source>
         <translation>Annulla</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2047"/>
+        <location filename="../qml/Overlay.qml" line="2050"/>
         <source>Unlocking…</source>
         <translation>Sblocco…</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2047"/>
+        <location filename="../qml/Overlay.qml" line="2050"/>
         <source>Unlock Tessera</source>
         <translation>Sblocca Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2142"/>
+        <location filename="../qml/Overlay.qml" line="2145"/>
         <source>This entry already exists</source>
         <translation>Questo elemento esiste già</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2152"/>
+        <location filename="../qml/Overlay.qml" line="2155"/>
         <source>An entry with these values already exists in the vault.</source>
         <translation>Questo elemento esiste già</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2159"/>
+        <location filename="../qml/Overlay.qml" line="2162"/>
         <source>Keep editing</source>
         <translation>Continua a modificare</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2160"/>
+        <location filename="../qml/Overlay.qml" line="2163"/>
         <source>Open saved</source>
         <translation>Apri quello salvato</translation>
     </message>
@@ -3956,6 +4127,11 @@
         <location filename="daemon.cpp" line="46"/>
         <source>unreadable request: {error}</source>
         <translation>richiesta illeggibile: {error}</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="51"/>
+        <source>this Firefox profile has a primary password; export the logins from Firefox to a file</source>
+        <translation>Questo profilo Firefox ha una password principale. Esporta invece gli accessi da Firefox in un file</translation>
     </message>
     <message>
         <location filename="rust.cpp" line="148"/>

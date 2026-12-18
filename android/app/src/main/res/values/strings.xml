@@ -94,4 +94,5 @@
     <string name="core_import_bitwarden_kdf">The Bitwarden KDF settings in this file are not supported</string>
     <string name="core_entry_limit">Entries are limited to 1 MiB</string>
     <string name="core_field_limit">Fields are limited to 64 KB</string>
+    <string name="core_import_firefox_primary_password">This Firefox profile has a primary password. Export the logins from Firefox to a file instead</string>
 </resources>

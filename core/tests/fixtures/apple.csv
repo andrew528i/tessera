@@ -1,0 +1,8 @@
+Title,URL,Username,Password,Notes,OTPAuth
+GitHub,https://github.com/,octocat,correct-horse-battery,Personal account,otpauth://totp?secret=JBSWY3DPEHPK3PXP&algorithm=SHA1&digits=6&period=30
+Почта,https://mail.example.ru/,Иван,пароль-пример,"заметка
+вторая строка",
+Bank,https://bank.example.com/login,josé@example.com,Clave-ünicá,"con comillas ""dobles""",otpauth://totp?secret=GEZDGNBVGY3TQOJQ&algorithm=SHA256&digits=8&period=60
+Broken code,https://broken.example/,user,secret,note with bad code,otpauth://hotp/Example:user?secret=JBSWY3DPEHPK3PXP&counter=1
+No website,,phone-user,1234,,otpauth://totp?secret=JBSWY3DPEHPK3PXP
+No password,https://nopass.example/,someone,,

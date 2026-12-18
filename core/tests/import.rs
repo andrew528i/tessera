@@ -38,6 +38,12 @@ const BW_ENCRYPTED_PBKDF2: &[u8] = include_bytes!("fixtures/bitwarden-encrypted-
 const BW_ENCRYPTED_ARGON2: &[u8] = include_bytes!("fixtures/bitwarden-encrypted-argon2.json");
 const BW_RESTRICTED: &[u8] = include_bytes!("fixtures/bitwarden-restricted.json");
 const BW_LARGE: &[u8] = include_bytes!("fixtures/bitwarden-large.json");
+const CHROME_CSV: &[u8] = include_bytes!("fixtures/chrome.csv");
+const CHROME_LARGE: &[u8] = include_bytes!("fixtures/chrome-large.csv");
+const FIREFOX_CSV: &[u8] = include_bytes!("fixtures/firefox.csv");
+const APPLE_CSV: &[u8] = include_bytes!("fixtures/apple.csv");
+const APPLE_LEGACY: &[u8] = include_bytes!("fixtures/apple-legacy.csv");
+const APPLE_ZIP: &[u8] = include_bytes!("fixtures/apple-safari.zip");
 
 fn unlock<'a>(password: Option<&'a [u8]>, key_file: Option<&'a [u8]>) -> Unlock<'a> {
     Unlock { password, key_file }
@@ -399,7 +405,18 @@ fn wrong_passwords_missing_secrets_and_broken_files_are_reported() {
     assert!(matches!(import::read(Format::Kdbx, KDBX, None), Err(Error::Invalid(_))));
     assert!(matches!(import::read(Format::Kdbx, KDBX, Some(&unlock(None, None))), Err(Error::Invalid(_))));
     assert!(matches!(import::read(Format::Kdbx, &KDBX[..KDBX.len() / 2], Some(&probe())), Err(Error::Corrupt | Error::Invalid(_))));
-    for format in [Format::KeePassXml, Format::KeePassCsv, Format::KeePassHtml, Format::Passkey, Format::OnePassword1pux, Format::OnePasswordCsv, Format::OnePassword1pif] {
+    for format in [
+        Format::KeePassXml,
+        Format::KeePassCsv,
+        Format::KeePassHtml,
+        Format::Passkey,
+        Format::OnePassword1pux,
+        Format::OnePasswordCsv,
+        Format::OnePassword1pif,
+        Format::ChromeCsv,
+        Format::FirefoxCsv,
+        Format::AppleCsv,
+    ] {
         assert!(import::read(format, b"definitely not that kind of file", None).is_err(), "{format:?}");
         assert!(import::read(format, &[0xff, 0xfe, 0x00, 0x01], None).is_err(), "{format:?}");
     }
@@ -431,6 +448,9 @@ proptest! {
             Format::OnePassword1pux,
             Format::OnePasswordCsv,
             Format::OnePassword1pif,
+            Format::ChromeCsv,
+            Format::FirefoxCsv,
+            Format::AppleCsv,
         ];
         let _ = import::detect("file.bin", &data);
         for format in formats {
@@ -703,6 +723,9 @@ fn fixture_files() -> Vec<(Format, Vec<u8>, Option<Vec<u8>>)> {
         (Format::OnePassword1pux, OP_PUX.to_vec(), None),
         (Format::OnePasswordCsv, OP_CSV.to_vec(), None),
         (Format::OnePassword1pif, OP_PIF.to_vec(), None),
+        (Format::ChromeCsv, CHROME_CSV.to_vec(), None),
+        (Format::FirefoxCsv, FIREFOX_CSV.to_vec(), None),
+        (Format::AppleCsv, APPLE_CSV.to_vec(), None),
     ]
 }
 
@@ -1786,4 +1809,394 @@ fn preview_of_ten_thousand_entries_is_fast() {
     assert_eq!(preview.rows.len(), import::MAX_ENTRIES);
     assert!(preview.rows.iter().all(|row| matches!(row.status, RowStatus::New) && row.checked_by_default));
     assert!(elapsed.as_secs() < 10, "preview took {elapsed:?}");
+}
+
+#[test]
+fn browser_exports_are_detected_by_content_and_listed_as_sources() {
+    assert_eq!(import::detect("anything", CHROME_CSV), Some(Format::ChromeCsv));
+    assert_eq!(import::detect("renamed.bin", CHROME_CSV), Some(Format::ChromeCsv));
+    assert_eq!(import::detect("anything", FIREFOX_CSV), Some(Format::FirefoxCsv));
+    assert_eq!(import::detect("renamed.bin", FIREFOX_CSV), Some(Format::FirefoxCsv));
+    assert_eq!(import::detect("anything", APPLE_CSV), Some(Format::AppleCsv));
+    assert_eq!(import::detect("anything", APPLE_LEGACY), Some(Format::AppleCsv));
+    assert_eq!(import::detect("anything", APPLE_ZIP), Some(Format::AppleCsv));
+    assert_eq!(import::detect("renamed.bin", APPLE_ZIP), Some(Format::AppleCsv));
+    assert_eq!(import::detect("anything", b"name,url,username,password\nsite,https://site.example/,u,p\n"), Some(Format::ChromeCsv));
+    for format in [Format::ChromeCsv, Format::FirefoxCsv, Format::AppleCsv] {
+        assert!(!import::needs_password(format));
+    }
+    assert_eq!(Format::ChromeCsv.source(), import::Source::Chrome);
+    assert_eq!(Format::FirefoxCsv.source(), import::Source::Firefox);
+    assert_eq!(Format::AppleCsv.source(), import::Source::Apple);
+    assert_eq!(Format::ChromeCsv.source().name(), "Chrome");
+    assert_eq!(Format::FirefoxCsv.source().name(), "Firefox");
+    assert_eq!(Format::AppleCsv.source().name(), "Apple Passwords");
+    assert_eq!(Format::ChromeCsv.name(), "chrome csv");
+    assert_eq!(Format::FirefoxCsv.name(), "firefox csv");
+    assert_eq!(Format::AppleCsv.name(), "apple passwords csv");
+    let sources = import::known_sources();
+    let chrome = import::source_info(import::Source::Chrome).unwrap();
+    assert_eq!((chrome.title_key, chrome.help_key, chrome.origin), ("import_source_chrome", "import_source_chrome_subtitle", import::SourceOrigin::File));
+    assert!(import::source_accepts(import::Source::Chrome, Format::ChromeCsv));
+    assert!(import::source_accepts(import::Source::Firefox, Format::FirefoxCsv));
+    assert!(import::source_accepts(import::Source::Apple, Format::AppleCsv));
+    assert!(sources.iter().any(|info| info.source == import::Source::FirefoxDevice && info.origin == import::SourceOrigin::FoundOnDevice));
+    assert!(sources.iter().any(|info| info.source == import::Source::ChromeDevice && info.origin == import::SourceOrigin::FoundOnDevice));
+}
+
+#[test]
+fn chrome_csv_keeps_notes_title_fallback_and_unicode() {
+    let parsed = import::read(Format::ChromeCsv, CHROME_CSV, None).unwrap();
+    assert_eq!(parsed.format, Format::ChromeCsv);
+    assert_eq!(parsed.drafts.len(), 6);
+    assert_eq!(parsed.warnings, []);
+    let github = titled(&parsed, "GitHub");
+    assert_eq!(value(github, field::USERNAME).as_deref(), Some("octocat"));
+    assert_eq!(value(github, field::PASSWORD).as_deref(), Some("correct-horse-battery"));
+    assert_eq!(protected(github, field::PASSWORD), Some(true));
+    assert_eq!(value(github, field::URLS).as_deref(), Some("https://github.com/login"));
+    assert_eq!(value(github, field::NOTES).as_deref(), Some("Personal account, 2FA on phone"));
+    let unicode = titled(&parsed, "Почта");
+    assert_eq!(value(unicode, field::USERNAME).as_deref(), Some("Иван"));
+    assert_eq!(value(unicode, field::PASSWORD).as_deref(), Some("пароль-пример"));
+    assert_eq!(value(unicode, field::NOTES).as_deref(), Some("заметка\nвторая строка"));
+    let untitled = titled(&parsed, "no-title.example");
+    assert_eq!(value(untitled, field::USERNAME).as_deref(), Some("someone"));
+    assert_eq!(value(untitled, field::PASSWORD).as_deref(), Some("secret-from-note"));
+    assert_eq!(value(untitled, field::NOTES), None);
+    let empty = titled(&parsed, "Empty password");
+    assert_eq!(value(empty, field::PASSWORD), None);
+    let quoted = titled(&parsed, "Quoted \"site\"");
+    assert_eq!(value(quoted, field::PASSWORD).as_deref(), Some("pa\"ss"));
+    assert_eq!(value(quoted, field::NOTES).as_deref(), Some("note with \"quotes\" too"));
+    let keys: std::collections::BTreeSet<&str> = parsed.drafts.iter().map(|draft| draft.key.as_str()).collect();
+    assert_eq!(keys.len(), parsed.drafts.len());
+}
+
+#[test]
+fn firefox_csv_maps_origins_credentials_and_quoted_fields() {
+    let parsed = import::read(Format::FirefoxCsv, FIREFOX_CSV, None).unwrap();
+    assert_eq!(parsed.format, Format::FirefoxCsv);
+    assert_eq!(parsed.drafts.len(), 5);
+    assert_eq!(parsed.warnings, []);
+    let github = titled(&parsed, "github.com");
+    assert_eq!(value(github, field::USERNAME).as_deref(), Some("octocat"));
+    assert_eq!(value(github, field::PASSWORD).as_deref(), Some("correct-horse-battery"));
+    assert_eq!(value(github, field::URLS).as_deref(), Some("https://github.com"));
+    assert_eq!(github.key, "firefox:{8c3f2a71-5d4e-4b9a-a0c6-2e7f19b4d8a3}");
+    let router = titled(&parsed, "router.local");
+    assert_eq!(value(router, field::URLS).as_deref(), Some("http://router.local"));
+    let bank = titled(&parsed, "bank.example.ru");
+    assert_eq!(value(bank, field::USERNAME).as_deref(), Some("Иван Петров"));
+    assert_eq!(value(bank, field::PASSWORD).as_deref(), Some("пароль \"с кавычками\""));
+    let empty_user = titled(&parsed, "empty-user.example");
+    assert_eq!(value(empty_user, field::USERNAME), None);
+    assert_eq!(value(empty_user, field::PASSWORD).as_deref(), Some("secret-empty-user"));
+    let no_password = titled(&parsed, "no-password.example");
+    assert_eq!(value(no_password, field::USERNAME).as_deref(), Some("user-without-password"));
+    assert_eq!(value(no_password, field::PASSWORD), None);
+    let keys: std::collections::BTreeSet<&str> = parsed.drafts.iter().map(|draft| draft.key.as_str()).collect();
+    assert_eq!(keys.len(), parsed.drafts.len());
+}
+
+#[test]
+fn apple_csv_legacy_and_safari_zip_keep_notes_and_totp() {
+    let parsed = import::read(Format::AppleCsv, APPLE_CSV, None).unwrap();
+    assert_eq!(parsed.format, Format::AppleCsv);
+    assert_eq!(parsed.drafts.len(), 6);
+    let github = titled(&parsed, "GitHub");
+    assert_eq!(value(github, field::USERNAME).as_deref(), Some("octocat"));
+    assert_eq!(value(github, field::PASSWORD).as_deref(), Some("correct-horse-battery"));
+    assert_eq!(value(github, field::NOTES).as_deref(), Some("Personal account"));
+    let totp = value(github, field::TOTP).unwrap();
+    assert!(totp.starts_with("otpauth://totp/") && totp.contains("JBSWY3DPEHPK3PXP"), "{totp}");
+    let unicode = titled(&parsed, "Почта");
+    assert_eq!(value(unicode, field::NOTES).as_deref(), Some("заметка\nвторая строка"));
+    let bank = titled(&parsed, "Bank");
+    let bank_totp = value(bank, field::TOTP).unwrap();
+    assert!(bank_totp.contains("GEZDGNBVGY3TQOJQ") && bank_totp.contains("SHA256") && bank_totp.contains("digits=8") && bank_totp.contains("period=60"), "{bank_totp}");
+    let broken = titled(&parsed, "Broken code");
+    assert_eq!(value(broken, field::TOTP), None);
+    assert_eq!(value(broken, "custom.TOTP").as_deref(), Some("otpauth://hotp/Example:user?secret=JBSWY3DPEHPK3PXP&counter=1"));
+    assert_eq!(protected(broken, "custom.TOTP"), Some(true));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Totp(title) if title == "Broken code")));
+    let no_site = titled(&parsed, "No website");
+    assert_eq!(value(no_site, field::URLS), None);
+    assert_eq!(value(no_site, field::USERNAME).as_deref(), Some("phone-user"));
+    let no_password = titled(&parsed, "No password");
+    assert_eq!(value(no_password, field::PASSWORD), None);
+
+    let legacy = import::read(Format::AppleCsv, APPLE_LEGACY, None).unwrap();
+    assert_eq!(legacy.drafts.len(), 2);
+    assert_eq!(value(titled(&legacy, "Zürich"), field::PASSWORD).as_deref(), Some("pässwörd"));
+    assert_eq!(value(titled(&legacy, "Zürich"), field::URLS).as_deref(), Some("https://zuerich.example/"));
+
+    let zipped = import::read(Format::AppleCsv, APPLE_ZIP, None).unwrap();
+    assert_eq!(zipped.drafts.len(), 2);
+    assert_eq!(value(titled(&zipped, "GitHub"), field::PASSWORD).as_deref(), Some("correct-horse-battery"));
+    assert!(import::read(Format::AppleCsv, b"PK\x03\x04broken", None).is_err());
+}
+
+#[test]
+fn firefox_profile_decrypts_aes_and_3des_logins_and_reports_a_primary_password() {
+    let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let parsed = import::read_firefox_profile(&fixture.join("firefox-profile"), None).unwrap();
+    assert_eq!(parsed.format, Format::FirefoxCsv);
+    assert_eq!(parsed.drafts.len(), 5);
+    let github = titled(&parsed, "github.com");
+    assert_eq!(value(github, field::USERNAME).as_deref(), Some("octocat"));
+    assert_eq!(value(github, field::PASSWORD).as_deref(), Some("correct-horse-battery"));
+    assert_eq!(github.key, "firefox:{8c3f2a71-5d4e-4b9a-a0c6-2e7f19b4d8a3}");
+    let router = titled(&parsed, "router.local");
+    assert_eq!(value(router, field::URLS).as_deref(), Some("http://router.local"));
+    let bank = titled(&parsed, "bank.example.ru");
+    assert_eq!(value(bank, field::USERNAME).as_deref(), Some("Иван Петров"));
+    assert_eq!(value(bank, field::PASSWORD).as_deref(), Some("пароль \"с кавычками\""));
+    assert_eq!(value(titled(&parsed, "empty-user.example"), field::USERNAME), None);
+    assert_eq!(value(titled(&parsed, "no-password.example"), field::PASSWORD), None);
+
+    let locked = fixture.join("firefox-profile-locked");
+    let refused = import::read_firefox_profile(&locked, None).err().unwrap();
+    assert!(refused.to_string().contains("primary password"), "{refused}");
+    assert!(matches!(import::read_firefox_profile(&locked, Some(b"wrong")), Err(Error::WrongPassword)));
+    let opened = import::read_firefox_profile(&locked, Some(b"primary-secret")).unwrap();
+    assert_eq!(opened.drafts.len(), 5);
+    assert_eq!(value(titled(&opened, "github.com"), field::PASSWORD).as_deref(), Some("correct-horse-battery"));
+}
+
+fn firefox_profile_fixture(directory: &std::path::Path) {
+    std::fs::create_dir_all(directory).unwrap();
+    let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/firefox-profile");
+    for name in ["key4.db", "logins.json"] {
+        std::fs::copy(fixture.join(name), directory.join(name)).unwrap();
+    }
+}
+
+fn chrome_profile_fixture(directory: &std::path::Path) {
+    std::fs::create_dir_all(directory).unwrap();
+    std::fs::write(directory.join("Login Data"), b"").unwrap();
+}
+
+#[test]
+fn desktop_detection_finds_profiles_in_standard_flatpak_snap_and_nix_locations() {
+    let home = TempDir::new().unwrap();
+    let root = home.path();
+    let firefox = root.join(".mozilla/firefox");
+    let first = firefox.join("aaa.default-release");
+    let second = firefox.join("zzz.default");
+    firefox_profile_fixture(&first);
+    firefox_profile_fixture(&second);
+    std::fs::write(
+        firefox.join("profiles.ini"),
+        format!("[Profile0]\nName=Other\nIsRelative=1\nPath={}\n\n[Profile1]\nName=Default\nIsRelative=1\nPath={}\nDefault=1\n", second.file_name().unwrap().to_string_lossy(), first.file_name().unwrap().to_string_lossy()),
+    )
+    .unwrap();
+    let librewolf = root.join(".var/app/io.gitlab.librewolf-community/.librewolf/abc.default-release");
+    firefox_profile_fixture(&librewolf);
+    let chromium = root.join("snap/chromium/common/chromium/Default");
+    chrome_profile_fixture(&chromium);
+    let brave = root.join(".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser/Default");
+    chrome_profile_fixture(&brave);
+    let edge = root.join(".config/microsoft-edge/Default");
+    chrome_profile_fixture(&edge);
+    let vivaldi = root.join(".config/vivaldi/Default");
+    chrome_profile_fixture(&vivaldi);
+    let opera = root.join(".var/app/com.opera.Opera/config/opera/Default");
+    chrome_profile_fixture(&opera);
+    std::fs::create_dir_all(root.join(".nix-profile/bin")).unwrap();
+    std::fs::write(root.join(".nix-profile/bin/google-chrome"), b"").unwrap();
+
+    let found = import::desktop_browsers_in(root);
+    let order: Vec<import::Browser> = found.iter().map(|entry| entry.browser).collect();
+    assert_eq!(
+        order,
+        [
+            import::Browser::Firefox,
+            import::Browser::LibreWolf,
+            import::Browser::Chrome,
+            import::Browser::Chromium,
+            import::Browser::Brave,
+            import::Browser::Vivaldi,
+            import::Browser::Edge,
+            import::Browser::Opera,
+        ]
+    );
+    assert_eq!(found[0].profile.as_deref().map(std::path::Path::new), Some(first.as_path()));
+    assert_eq!(found[0].profiles.len(), 2);
+    assert_eq!(found[0].profiles[0].name, "Default");
+    assert_eq!(std::path::Path::new(&found[0].profiles[0].path), first.as_path());
+    assert_eq!(found[0].profiles[1].name, "Other");
+    assert_eq!(found[1].profile.as_deref().map(std::path::Path::new), Some(librewolf.as_path()));
+    assert_eq!(found[2].profile, None);
+    assert_eq!(found[3].profile.as_deref().map(std::path::Path::new), Some(chromium.as_path()));
+    assert_eq!(found[4].profile.as_deref().map(std::path::Path::new), Some(brave.as_path()));
+    assert_eq!(found[5].profile.as_deref().map(std::path::Path::new), Some(vivaldi.as_path()));
+    assert_eq!(found[6].profile.as_deref().map(std::path::Path::new), Some(edge.as_path()));
+    assert_eq!(found[7].profile.as_deref().map(std::path::Path::new), Some(opera.as_path()));
+
+    let entries = import::available_sources(import::Platform::Desktop, &found);
+    let ids: Vec<&str> = entries.iter().map(|entry| entry.id).collect();
+    assert_eq!(
+        &ids[..8],
+        ["firefox-device", "librewolf-device", "chrome-device", "chromium-device", "brave-device", "vivaldi-device", "edge-device", "opera-device"]
+    );
+    assert_eq!(entries[0].origin, import::SourceOrigin::FoundOnDevice);
+    assert_eq!(entries[0].path, first.to_string_lossy());
+    assert_eq!(entries[0].profiles.len(), 2);
+    assert_eq!(entries[1].origin, import::SourceOrigin::FoundOnDevice);
+    assert_eq!(entries[2].origin, import::SourceOrigin::File);
+    assert!(entries[..8].iter().all(|entry| entry.installed));
+    assert_eq!(entries[0].title_key, "import_source_firefox");
+    assert_eq!(entries[2].title_key, "import_source_chrome");
+    assert_eq!(entries[3].title_key, "import_source_chromium");
+    assert!(entries[8..].iter().all(|entry| !entry.installed));
+    assert_eq!(ids[8], "tessera");
+    assert!(!ids.contains(&"firefox"));
+    assert!(!ids.contains(&"chrome"));
+    assert!(ids.contains(&"apple"));
+    let unique: std::collections::BTreeSet<&str> = ids.iter().copied().collect();
+    assert_eq!(unique.len(), entries.len());
+    assert!(entries.iter().all(|entry| !entry.logo.is_empty()));
+    assert_eq!(entries[8].logo, "tessera");
+    assert_eq!(entries.last().unwrap().logo, "apple");
+    assert!(import::desktop_browsers_in(&TempDir::new().unwrap().path().join("empty")).is_empty());
+}
+
+#[test]
+fn installed_browser_sources_come_first_on_android_and_firefox_falls_back_to_file_without_a_profile() {
+    let home = TempDir::new().unwrap();
+    firefox_profile_fixture(&home.path().join(".mozilla/firefox/abc.default"));
+    std::fs::create_dir_all(home.path().join(".mozilla/firefox")).unwrap();
+    // A profile directory without key4.db/logins.json still marks Firefox installed, but it is guided to a file export.
+    let profile = home.path().join(".mozilla/firefox/abc.default");
+    std::fs::remove_file(profile.join("key4.db")).unwrap();
+    let found = import::desktop_browsers_in(home.path());
+    assert_eq!(found.len(), 1);
+    let entries = import::available_sources(import::Platform::Desktop, &found);
+    assert_eq!(entries[0].id, "firefox");
+    assert!(entries[0].installed);
+    assert_eq!(entries[0].origin, import::SourceOrigin::File);
+    assert_eq!(entries[0].help_key, "import_source_firefox_subtitle");
+
+    let detected = [
+        import::DetectedBrowser { browser: import::Browser::Vanadium, profile: None, profiles: Vec::new(), icon: None },
+        import::DetectedBrowser { browser: import::Browser::Firefox, profile: None, profiles: Vec::new(), icon: None },
+        import::DetectedBrowser { browser: import::Browser::Chrome, profile: None, profiles: Vec::new(), icon: None },
+        import::DetectedBrowser { browser: import::Browser::Brave, profile: None, profiles: Vec::new(), icon: None },
+    ];
+    let android = import::available_sources(import::Platform::Android, &detected);
+    let ids: Vec<&str> = android.iter().map(|entry| entry.id).collect();
+    assert_eq!(
+        ids,
+        [
+            "chrome",
+            "firefox",
+            "brave",
+            "vanadium",
+            "tessera",
+            "bitwarden",
+            "1password",
+            "keepassxc",
+            "apple",
+            "samsung-internet",
+            "edge",
+            "opera",
+            "vivaldi",
+            "duckduckgo"
+        ]
+    );
+    assert!(android[..4].iter().all(|entry| entry.installed));
+    assert!(android[4..].iter().all(|entry| !entry.installed));
+    assert_eq!(android[0].title_key, "import_source_chrome");
+    assert_eq!(android[0].help_key, "import_source_chrome_subtitle");
+    assert_eq!(android[2].title_key, "import_source_brave");
+    assert_eq!(android[2].help_key, "import_source_brave_subtitle");
+    assert!(android.iter().all(|entry| !entry.logo.is_empty()));
+    let unique: std::collections::BTreeSet<&str> = ids.iter().copied().collect();
+    assert_eq!(unique.len(), android.len());
+}
+
+#[test]
+fn desktop_detection_keeps_one_row_per_browser_with_compact_profile_choices_and_icons() {
+    let home = TempDir::new().unwrap();
+    let root = home.path();
+    let native = root.join(".mozilla/firefox");
+    let default = native.join("aaa.default-release");
+    let work = native.join("bbb.work");
+    firefox_profile_fixture(&default);
+    firefox_profile_fixture(&work);
+    let flatpak = root.join(".var/app/org.mozilla.firefox/.mozilla/firefox/ccc.default-release");
+    firefox_profile_fixture(&flatpak);
+    std::fs::write(
+        native.join("profiles.ini"),
+        format!(
+            "[Profile0]\nName=Work\nIsRelative=1\nPath={}\n\n[Profile1]\nName=Default\nIsRelative=1\nPath={}\nDefault=1\n",
+            work.file_name().unwrap().to_string_lossy(),
+            default.file_name().unwrap().to_string_lossy()
+        ),
+    )
+    .unwrap();
+    // Native and Flatpak installs of Brave are one product with one top-level source.
+    chrome_profile_fixture(&root.join(".config/BraveSoftware/Brave-Browser/Default"));
+    chrome_profile_fixture(&root.join(".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser/Default"));
+    // The installed icon theme is preferred over the bundled fallback.
+    let applications = root.join(".local/share/applications");
+    std::fs::create_dir_all(&applications).unwrap();
+    std::fs::write(applications.join("brave-browser.desktop"), "[Desktop Entry]\nName=Brave\nIcon=brave-browser\n").unwrap();
+    let icons = root.join(".local/share/icons/hicolor/scalable/apps");
+    std::fs::create_dir_all(&icons).unwrap();
+    let icon_path = icons.join("brave-browser.svg");
+    std::fs::write(&icon_path, "<svg xmlns=\"http://www.w3.org/2000/svg\"/>").unwrap();
+
+    let found = import::desktop_browsers_in(root);
+    let firefox: Vec<&import::DetectedBrowser> = found.iter().filter(|entry| entry.browser == import::Browser::Firefox).collect();
+    assert_eq!(firefox.len(), 1);
+    assert_eq!(firefox[0].profiles.len(), 3);
+    assert_eq!(firefox[0].profiles[0].name, "Default");
+    assert_eq!(std::path::Path::new(&firefox[0].profiles[0].path), default.as_path());
+    let names: std::collections::BTreeSet<&str> = firefox[0].profiles.iter().map(|profile| profile.name.as_str()).collect();
+    assert_eq!(names, ["Default", "Work", "ccc.default-release"].into_iter().collect());
+    let brave: Vec<&import::DetectedBrowser> = found.iter().filter(|entry| entry.browser == import::Browser::Brave).collect();
+    assert_eq!(brave.len(), 1);
+    assert_eq!(brave[0].icon.as_deref().map(std::path::Path::new), Some(icon_path.as_path()));
+
+    let entries = import::available_sources(import::Platform::Desktop, &found);
+    let ids: Vec<&str> = entries.iter().map(|entry| entry.id).collect();
+    assert_eq!(ids.iter().filter(|id| **id == "firefox-device").count(), 1);
+    assert_eq!(ids.iter().filter(|id| **id == "brave-device").count(), 1);
+    assert!(!ids.iter().any(|id| *id == "firefox" || *id == "brave"));
+    let unique: std::collections::BTreeSet<&str> = ids.iter().copied().collect();
+    assert_eq!(unique.len(), entries.len());
+    assert!(entries[..found.len()].iter().all(|entry| entry.installed));
+    assert_eq!(entries[0].profiles.len(), 3);
+    let brave_entry = entries.iter().find(|entry| entry.id == "brave-device").unwrap();
+    assert_eq!(brave_entry.icon.as_deref().map(std::path::Path::new), Some(icon_path.as_path()));
+
+    // Without a Default flag, the most recently used login database is chosen first.
+    let recent = TempDir::new().unwrap();
+    let base = recent.path().join(".mozilla/firefox");
+    let older = base.join("older.default-release");
+    let newer = base.join("newer.work");
+    firefox_profile_fixture(&older);
+    firefox_profile_fixture(&newer);
+    let old_time = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    std::fs::OpenOptions::new().write(true).open(older.join("logins.json")).unwrap().set_modified(old_time).unwrap();
+    let detected = import::desktop_browsers_in(recent.path());
+    assert_eq!(detected.len(), 1);
+    assert_eq!(std::path::Path::new(&detected[0].profiles[0].path), newer.as_path());
+}
+
+#[test]
+fn chrome_large_export_is_fast_and_keeps_all_entries() {
+    let started = std::time::Instant::now();
+    let large = import::read(Format::ChromeCsv, CHROME_LARGE, None).unwrap();
+    assert_eq!(large.drafts.len(), import::MAX_ENTRIES);
+    let keys: std::collections::BTreeSet<&str> = large.drafts.iter().map(|draft| draft.key.as_str()).collect();
+    assert_eq!(keys.len(), import::MAX_ENTRIES);
+    let (_dir, mut vault) = new_vault();
+    let preview = vault.import_preview(&large).unwrap();
+    assert_eq!(preview.rows.len(), import::MAX_ENTRIES);
+    assert!(preview.rows.iter().all(|row| row.status == RowStatus::New && row.checked_by_default));
+    let elapsed = started.elapsed();
+    assert!(elapsed.as_secs() < 10, "Chrome large export took {elapsed:?}");
 }

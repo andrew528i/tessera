@@ -1,0 +1,6 @@
+"url","username","password","httpRealm","formActionOrigin","guid","timeCreated","timeLastUsed","timePasswordChanged"
+"https://github.com","octocat","correct-horse-battery","","https://github.com","{8c3f2a71-5d4e-4b9a-a0c6-2e7f19b4d8a3}","1757721600000","1789257600000","1757721600000"
+"http://router.local","admin","hunter2-example","Router admin","","{f1a94c02-7b3d-4e58-9d21-6ac0b8e5f374}","1757721600000","1789257600000","1757721600000"
+"https://bank.example.ru","Иван Петров","пароль ""с кавычками""","","https://bank.example.ru/signin","{11111111-2222-4333-8444-555555555555}","1757721600000","1789257600000","1757721600000"
+"https://empty-user.example","","secret-empty-user","","https://empty-user.example","{aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee}","1757721600000","1789257600000","1757721600000"
+"https://no-password.example","user-without-password","","","https://no-password.example","{99999999-8888-4777-8666-555555555555}","1757721600000","1789257600000","1757721600000"

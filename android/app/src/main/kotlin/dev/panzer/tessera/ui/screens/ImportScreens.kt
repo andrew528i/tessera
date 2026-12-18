@@ -24,7 +24,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -63,6 +72,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.data.BrowserDetection
+import dev.panzer.tessera.data.SourceLogos
+import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.Pill
@@ -100,21 +112,126 @@ fun sourceTitleKey(key: String): Int = when (key) {
     "import_source_keepassxc" -> R.string.import_source_keepassxc
     "import_source_onepassword" -> R.string.import_source_onepassword
     "import_source_bitwarden" -> R.string.import_source_bitwarden
+    "import_source_chrome" -> R.string.import_source_chrome
+    "import_source_chromium" -> R.string.import_source_chromium
+    "import_source_firefox" -> R.string.import_source_firefox
+    "import_source_librewolf" -> R.string.import_source_librewolf
+    "import_source_brave" -> R.string.import_source_brave
+    "import_source_vivaldi" -> R.string.import_source_vivaldi
+    "import_source_edge" -> R.string.import_source_edge
+    "import_source_opera" -> R.string.import_source_opera
+    "import_source_samsung_internet" -> R.string.import_source_samsung_internet
+    "import_source_duckduckgo" -> R.string.import_source_duckduckgo
+    "import_source_vanadium" -> R.string.import_source_vanadium
+    "import_source_apple" -> R.string.import_source_apple
     else -> R.string.import_source_tessera
+}
+
+fun sourceHelpKey(key: String): Int = when (key) {
+    "import_source_keepassxc_subtitle" -> R.string.import_source_keepassxc_subtitle
+    "import_source_onepassword_subtitle" -> R.string.import_source_onepassword_subtitle
+    "import_source_bitwarden_subtitle" -> R.string.import_source_bitwarden_subtitle
+    "import_source_chrome_subtitle" -> R.string.import_source_chrome_subtitle
+    "import_source_chromium_subtitle" -> R.string.import_source_chromium_subtitle
+    "import_source_firefox_subtitle" -> R.string.import_source_firefox_subtitle
+    "import_source_librewolf_subtitle" -> R.string.import_source_librewolf_subtitle
+    "import_source_brave_subtitle" -> R.string.import_source_brave_subtitle
+    "import_source_vivaldi_subtitle" -> R.string.import_source_vivaldi_subtitle
+    "import_source_edge_subtitle" -> R.string.import_source_edge_subtitle
+    "import_source_opera_subtitle" -> R.string.import_source_opera_subtitle
+    "import_source_samsung_internet_subtitle" -> R.string.import_source_samsung_internet_subtitle
+    "import_source_duckduckgo_subtitle" -> R.string.import_source_duckduckgo_subtitle
+    "import_source_vanadium_subtitle" -> R.string.import_source_vanadium_subtitle
+    "import_source_apple_subtitle" -> R.string.import_source_apple_subtitle
+    else -> R.string.import_source_tessera_subtitle
 }
 
 fun sourcePickKey(id: String): Int = when (id) {
     "keepassxc" -> R.string.import_pick_keepassxc
     "1password", "onepassword" -> R.string.import_pick_onepassword
     "bitwarden" -> R.string.import_pick_bitwarden
-    else -> R.string.import_pick_tessera
+    "chrome" -> R.string.import_pick_chrome
+    "firefox" -> R.string.import_pick_firefox
+    "apple" -> R.string.import_pick_apple
+    else -> if (BrowserDetection.isBrowserId(id)) R.string.import_pick_browser else R.string.import_pick_tessera
 }
 
 fun sourceWrongKey(id: String): Int = when (id) {
     "keepassxc" -> R.string.import_wrong_source_keepassxc
     "1password", "onepassword" -> R.string.import_wrong_source_onepassword
     "bitwarden" -> R.string.import_wrong_source_bitwarden
-    else -> R.string.import_wrong_source_tessera
+    "chrome" -> R.string.import_wrong_source_chrome
+    "firefox" -> R.string.import_wrong_source_firefox
+    "apple" -> R.string.import_wrong_source_apple
+    else -> if (BrowserDetection.isBrowserId(id)) R.string.import_wrong_source_browser else R.string.import_wrong_source_tessera
+}
+
+fun browserKeyOf(id: String): String = id.removeSuffix("-device").takeIf { BrowserDetection.isBrowserId(it) }.orEmpty()
+
+fun browserTitle(id: String): String = when (browserKeyOf(id)) {
+    "chrome" -> "Chrome"
+    "chromium" -> "Chromium"
+    "firefox" -> "Firefox"
+    "librewolf" -> "LibreWolf"
+    "brave" -> "Brave"
+    "vivaldi" -> "Vivaldi"
+    "edge" -> "Edge"
+    "opera" -> "Opera"
+    "samsung-internet" -> "Samsung Internet"
+    "duckduckgo" -> "DuckDuckGo"
+    "vanadium" -> "Vanadium"
+    else -> ""
+}
+
+@Composable
+private fun SourceTile(tag: String, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .size(32.dp)
+            .clip(RoundedCornerShape(32.dp * 0.28f))
+            .background(Palette.raised)
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun ImportSourceLogo(info: uniffi.tessera.ImportSourceInfo) {
+    val context = LocalContext.current
+    val title = stringResource(sourceTitleKey(info.titleKey))
+    val browserId = browserKeyOf(info.id)
+    var appIcon by remember(info.id, info.installed) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(info.id, info.installed) {
+        if (info.installed && browserId.isNotEmpty()) {
+            BrowserDetection.installedPackage(context, browserId)?.let { packageName ->
+                appIcon = WebsiteIcons.appIcon(context, packageName)
+            }
+        }
+    }
+    val tag = sourceTag(info.id)
+    SourceTile("sourceTile_$tag") {
+        val found = appIcon
+        if (found != null) {
+            Image(
+                bitmap = found,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(RoundedCornerShape(20.dp * 0.28f))
+                    .testTag("sourceAppIcon_$tag"),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            val icon = SourceLogos.icon(info.logo)
+            if (icon != null) {
+                Image(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
+            } else {
+                Text(title.trim().firstOrNull()?.uppercase() ?: "?", color = Palette.text)
+            }
+        }
+    }
 }
 
 fun sourceTag(id: String): String = when (id) {
@@ -122,6 +239,18 @@ fun sourceTag(id: String): String = when (id) {
     "keepassxc" -> "Keepassxc"
     "1password", "onepassword" -> "Onepassword"
     "bitwarden" -> "Bitwarden"
+    "chrome" -> "Chrome"
+    "firefox" -> "Firefox"
+    "apple" -> "Apple"
+    "brave" -> "Brave"
+    "vivaldi" -> "Vivaldi"
+    "edge" -> "Edge"
+    "opera" -> "Opera"
+    "samsung-internet" -> "SamsungInternet"
+    "duckduckgo" -> "DuckDuckGo"
+    "vanadium" -> "Vanadium"
+    "chromium" -> "Chromium"
+    "librewolf" -> "LibreWolf"
     else -> id.replaceFirstChar { it.uppercase() }
 }
 
@@ -129,7 +258,93 @@ fun sourceGroupName(id: String): String = when (id) {
     "keepassxc" -> "KeePassXC"
     "1password", "onepassword" -> "1Password"
     "bitwarden" -> "Bitwarden"
-    else -> "KeePassXC"
+    "apple" -> "Apple Passwords"
+    else -> browserTitle(id).ifEmpty { if (id == "tessera") "" else "KeePassXC" }
+}
+
+@Composable
+private fun ImportSourcePanel(
+    sources: List<uniffi.tessera.ImportSourceInfo>,
+    tagPrefix: String = "source",
+    onPick: (uniffi.tessera.ImportSourceInfo) -> Unit,
+) {
+    val installed = sources.filter { it.installed }
+    val other = sources.filter { !it.installed }
+    val tools = other.filter { !BrowserDetection.isBrowserId(browserKeyOf(it.id)) }
+    val browsers = other.filter { BrowserDetection.isBrowserId(browserKeyOf(it.id)) }
+    var browsersExpanded by remember(sources) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (installed.isNotEmpty()) {
+            Text(stringResource(R.string.import_source_installed), style = MaterialTheme.typography.labelLarge, color = Palette.muted)
+            Panel {
+                Column {
+                    installed.forEachIndexed { index, info ->
+                        if (index > 0) Divider()
+                        SettingRow(
+                            stringResource(sourceTitleKey(info.titleKey)),
+                            null,
+                            onClick = { onPick(info) },
+                            tag = "$tagPrefix${sourceTag(info.id)}",
+                            leading = { ImportSourceLogo(info) },
+                        )
+                    }
+                }
+            }
+            Text(stringResource(R.string.import_source_other), style = MaterialTheme.typography.labelLarge, color = Palette.muted)
+        }
+        Panel {
+            Column {
+                tools.forEachIndexed { index, info ->
+                    if (index > 0) Divider()
+                    SettingRow(
+                        stringResource(sourceTitleKey(info.titleKey)),
+                        null,
+                        onClick = { onPick(info) },
+                        tag = "$tagPrefix${sourceTag(info.id)}",
+                        leading = { ImportSourceLogo(info) },
+                    )
+                }
+                if (browsers.isNotEmpty()) {
+                    if (tools.isNotEmpty()) Divider()
+                    SettingRow(
+                        stringResource(R.string.import_source_other_browsers),
+                        null,
+                        onClick = { browsersExpanded = !browsersExpanded },
+                        tag = "${tagPrefix}OtherBrowsers",
+                        leading = {
+                            SourceTile("sourceTile_OtherBrowsers") {
+                                Image(
+                                    painterResource(R.drawable.ic_source_browser),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        },
+                        trailing = {
+                            Text(
+                                "›",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Palette.muted,
+                                modifier = Modifier.rotate(if (browsersExpanded) 90f else 0f),
+                            )
+                        },
+                    )
+                    if (browsersExpanded) {
+                        browsers.forEach { info ->
+                            Divider()
+                            SettingRow(
+                                stringResource(sourceTitleKey(info.titleKey)),
+                                null,
+                                onClick = { onPick(info) },
+                                tag = "$tagPrefix${sourceTag(info.id)}",
+                                leading = { ImportSourceLogo(info) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 fun sourceIcon(id: String): Int = when (id) {
@@ -261,7 +476,7 @@ fun ImportFlowScreen(
     val resources = LocalResources.current
     val app = TesseraApplication.of(context)
     val scope = rememberCoroutineScope()
-    val sources = remember { app.vault.importSources() }
+    val sources = remember { app.vault.importSources(BrowserDetection.installedIds(context)) }
     var source by remember { mutableStateOf(initialSource) }
     var step by remember { mutableStateOf(if (initialSource == null && initialFile == null) ImportStep.Source else ImportStep.Pick) }
     var file by remember { mutableStateOf<PickedFile?>(null) }
@@ -509,26 +724,26 @@ fun ImportFlowScreen(
                 when (step) {
                     ImportStep.Source -> {
                         Text(stringResource(R.string.import_source_title), style = MaterialTheme.typography.titleMedium, color = Palette.text)
-                        Panel {
-                            Column {
-                                val fileSources = sources.filter { it.origin == uniffi.tessera.ImportSourceOrigin.FILE }
-                                fileSources.forEachIndexed { index, info ->
-                                    if (index > 0) Divider()
-                                    SettingRow(
-                                        stringResource(sourceTitleKey(info.titleKey)),
-                                        null,
-                                        onClick = {
-                                            source = info.id
-                                            step = ImportStep.Pick
-                                        },
-                                        tag = "source${sourceTag(info.id)}",
-                                        leading = { Image(painterResource(sourceIcon(info.id)), contentDescription = null, modifier = Modifier.size(28.dp)) },
-                                    )
-                                }
-                            }
+                        ImportSourcePanel(sources = sources) { info ->
+                            source = info.id
+                            step = ImportStep.Pick
                         }
                     }
                     ImportStep.Pick -> {
+                        val chosenSource = source
+                        Text(
+                            if (chosenSource == null) stringResource(R.string.import_pick_tessera) else stringResource(sourcePickKey(chosenSource)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Palette.muted,
+                        )
+                        sources.firstOrNull { it.id == chosenSource }?.let { info ->
+                            Text(
+                                stringResource(sourceHelpKey(info.helpKey)),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Palette.muted,
+                                modifier = Modifier.testTag("importSourceHint"),
+                            )
+                        }
                         val chosen = file
                         val current = issue
                         if (current != null) {
@@ -989,7 +1204,7 @@ fun BringPasswordsScreen(activity: androidx.fragment.app.FragmentActivity, onFin
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by app.settings.values.collectAsStateWithLifecycle<AppSettings?>(null)
-    val sources = remember { app.vault.importSources() }
+    val sources = remember { app.vault.importSources(BrowserDetection.installedIds(context)) }
 
     fun finish(groupId: String? = null) {
         scope.launch(Dispatchers.Main.immediate) {
@@ -1013,21 +1228,7 @@ fun BringPasswordsScreen(activity: androidx.fragment.app.FragmentActivity, onFin
         ) {
             Brand(stringResource(R.string.bring_title))
             Text(stringResource(R.string.bring_text), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-            Panel {
-                Column {
-                    val fileSources = sources.filter { it.origin == uniffi.tessera.ImportSourceOrigin.FILE }
-                    fileSources.forEachIndexed { index, info ->
-                        if (index > 0) Divider()
-                        SettingRow(
-                            stringResource(sourceTitleKey(info.titleKey)),
-                            null,
-                            onClick = { source = info.id },
-                            tag = "bring${sourceTag(info.id)}",
-                            leading = { Image(painterResource(sourceIcon(info.id)), contentDescription = null, modifier = Modifier.size(28.dp)) },
-                        )
-                    }
-                }
-            }
+            ImportSourcePanel(sources = sources, tagPrefix = "bring") { info -> source = info.id }
             QuietButton(stringResource(R.string.import_source_skip), onClick = { finish() }, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "bringSkip")
         }
     } else {

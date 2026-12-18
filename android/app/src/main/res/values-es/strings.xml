@@ -93,4 +93,5 @@
     <string name="core_import_bitwarden_kdf">La configuración KDF de Bitwarden en este archivo no es compatible</string>
     <string name="core_entry_limit">Las entradas pueden ocupar como máximo 1 MiB</string>
     <string name="core_field_limit">Los campos pueden ocupar como máximo 64 KB</string>
+    <string name="core_import_firefox_primary_password">Este perfil de Firefox tiene una contraseña principal. Exporta los inicios de sesión de Firefox a un archivo</string>
 </resources>

@@ -261,6 +261,9 @@ pub mod qobject {
         #[cxx_name = "statusJson"]
         fn status_json(self: &Backend) -> QString;
         #[qinvokable]
+        #[cxx_name = "importSources"]
+        fn import_sources(self: &Backend) -> QString;
+        #[qinvokable]
         #[cxx_name = "loadPhrases"]
         fn load_phrases(self: Pin<&mut Backend>, phrases: &QString);
         #[qinvokable]
@@ -961,6 +964,34 @@ impl qobject::Backend {
             "now": (controller::epoch() * 1000.0) as u64,
         });
         QString::from(&value.to_string())
+    }
+
+    pub fn import_sources(&self) -> QString {
+        let detected = tessera_core::import::local_browsers();
+        let entries = tessera_core::import::available_sources(tessera_core::import::Platform::Desktop, &detected);
+        let sources: Vec<Value> = entries
+            .into_iter()
+            .map(|entry| {
+                serde_json::json!({
+                    "id": entry.id,
+                    "logo": entry.logo,
+                    "origin": match entry.origin {
+                        tessera_core::import::SourceOrigin::File => "file",
+                        tessera_core::import::SourceOrigin::FoundOnDevice => "device",
+                    },
+                    "path": entry.path,
+                    "installed": entry.installed,
+                    "titleKey": entry.title_key,
+                    "helpKey": entry.help_key,
+                    "icon": entry.icon,
+                    "profiles": entry.profiles.iter().map(|profile| serde_json::json!({
+                        "name": profile.name,
+                        "path": profile.path,
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        QString::from(&Value::Array(sources).to_string())
     }
 
     pub fn load_phrases(mut self: Pin<&mut Self>, phrases: &QString) {

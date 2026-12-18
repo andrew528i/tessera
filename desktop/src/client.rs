@@ -1573,6 +1573,17 @@ mod tests {
         assert_eq!(preview.source, "1password");
         assert_eq!(preview.total, 28);
 
+        let chrome = fixtures.join("chrome.csv");
+        let preview = vault.client.preview_import(chrome.to_str().unwrap(), "", "").unwrap();
+        assert_eq!((preview.format, preview.source.as_str(), preview.total), (tessera_api::ImportFormat::ChromeCsv, "chrome", 6));
+        let profile = fixtures.join("firefox-profile");
+        let preview = vault.client.preview_import(profile.to_str().unwrap(), "", "").unwrap();
+        assert_eq!((preview.format, preview.source.as_str(), preview.total), (tessera_api::ImportFormat::FirefoxCsv, "firefox", 5));
+        let apple = fixtures.join("apple.csv");
+        let preview = vault.client.preview_import(apple.to_str().unwrap(), "", "").unwrap();
+        assert_eq!((preview.format, preview.source.as_str(), preview.total), (tessera_api::ImportFormat::AppleCsv, "apple", 6));
+        assert!(preview.warnings.iter().any(|warning| warning.kind == "totp"));
+
         let placement = Placement::Group { name: "KeePassXC".into() };
         let report = vault.client.import_file(xml, "", "", placement.clone()).unwrap();
         assert_eq!(report.added, importable);

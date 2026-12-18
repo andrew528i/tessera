@@ -1,0 +1,8 @@
+name,url,username,password,note
+GitHub,https://github.com/login,octocat,correct-horse-battery,"Personal account, 2FA on phone"
+Почта,https://mail.example.ru/login,Иван,пароль-пример,"заметка
+вторая строка"
+Router,http://192.168.1.1/,admin,hunter2-example,
+,https://no-title.example/login,someone,secret-from-note,
+Empty password,https://empty.example/,user-only,,
+"Quoted ""site""",https://quotes.example/login,trader,"pa""ss","note with ""quotes"" too"

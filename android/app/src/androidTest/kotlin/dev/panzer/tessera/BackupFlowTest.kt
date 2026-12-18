@@ -133,8 +133,8 @@ class BackupFlowTest {
         return uri
     }
 
-    private fun writeDownload(name: String, content: String) {
-        writeDownloadBytes(name, content.toByteArray())
+    private fun writeDownload(name: String, content: String, mime: String = "application/xml") {
+        writeDownloadBytes(name, content.toByteArray(), mime)
     }
 
     private fun closed() {
@@ -165,6 +165,8 @@ class BackupFlowTest {
         device.executeShellCommand("find /sdcard/Documents -name tessera-*.tessera -delete")
         device.executeShellCommand("content delete --uri content://media/external/downloads --where _display_name='keepass-import.xml'")
         device.executeShellCommand("find /sdcard/Download -name keepass-import.xml -delete")
+        device.executeShellCommand("content delete --uri content://media/external/downloads --where _display_name='chrome-import.csv'")
+        device.executeShellCommand("find /sdcard/Download -name chrome-import.csv -delete")
     }
 
     @Test
@@ -302,6 +304,35 @@ class BackupFlowTest {
         compose.onNodeWithTag("undoConfirm").performClick()
         waitFor("undone:${importedActivity.id}")
         assertFalse("the undone entry goes to the trash", app.vault.entries.value.any { it.title == "Imported login" })
+    }
+
+    @Test
+    fun aChromeExportImportsWithItsSource() {
+        val password = arguments.getString("password") ?: "correct horse battery"
+        startReviewVault(password)
+        val name = "chrome-import.csv"
+        writeDownload(name, "name,url,username,password,note\nBrowser Site,https://browser.example/login,alice,secret-from-browser,Imported note\n", "text/csv")
+        openSettingsRow("importBackup")
+        waitFor("sourceOtherBrowsers")
+        compose.onNodeWithTag("sourceOtherBrowsers").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("sourceChrome")
+        compose.onNodeWithTag("sourceChrome").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("importChooseFile")
+        compose.onNodeWithTag("importChooseFile").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        pickFile(name)
+        waitFor("importNext")
+        waitForText("Browser Site")
+        compose.onNodeWithTag("importNext").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("importConfirm")
+        compose.onNodeWithTag("importConfirm").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("importDeleteYes")
+        compose.onNodeWithTag("importDeleteYes").performClick()
+        waitFor("importDone")
+        compose.onNodeWithTag("importDone").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("entry:Browser Site")
+        val entry = app.vault.entries.value.single { it.title == "Browser Site" }
+        assertEquals("Chrome", entry.groupName)
+        assertEquals("alice", entry.username)
     }
 
     private fun startReviewVault(password: String, setup: suspend () -> Unit = {}) {

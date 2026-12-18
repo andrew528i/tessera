@@ -2,6 +2,8 @@ package dev.panzer.tessera.data
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.LruCache
@@ -9,7 +11,6 @@ import android.webkit.WebSettings
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.drawable.toBitmap
 import java.io.File
 import java.nio.ByteBuffer
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,24 @@ object WebsiteIcons {
         val key = "androidapp://$packageName"
         memory.get(key)?.let { return it.asImageBitmap() }
         val bitmap = withContext(Dispatchers.IO) {
-            runCatching { context.packageManager.getApplicationIcon(packageName).toBitmap(APP_ICON, APP_ICON) }.getOrNull()
+            runCatching {
+                val drawable = context.packageManager.getApplicationIcon(packageName)
+                val output = createBitmap(APP_ICON, APP_ICON, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(output)
+                if (drawable is AdaptiveIconDrawable) {
+                    // The adaptive background is a launcher plate; the foreground is the
+                    // product mark. Crop its 108dp safe-zone frame to the visible 72dp
+                    // centre and compose it on the source's shared dark tile.
+                    val layer = drawable.foreground ?: drawable
+                    val over = APP_ICON / 4f
+                    layer.setBounds(-over.toInt(), -over.toInt(), APP_ICON + over.toInt(), APP_ICON + over.toInt())
+                    layer.draw(canvas)
+                } else {
+                    drawable.setBounds(0, 0, APP_ICON, APP_ICON)
+                    drawable.draw(canvas)
+                }
+                output
+            }.getOrNull()
         } ?: return null
         memory.put(key, bitmap)
         return bitmap.asImageBitmap()

@@ -98,6 +98,9 @@ pub enum ImportFormat {
     BitwardenCsv,
     BitwardenEncryptedJson,
     BitwardenRestrictedJson,
+    ChromeCsv,
+    FirefoxCsv,
+    AppleCsv,
 }
 
 impl ImportFormat {
@@ -117,6 +120,9 @@ impl ImportFormat {
             Core::BitwardenCsv => Self::BitwardenCsv,
             Core::BitwardenEncryptedJson => Self::BitwardenEncryptedJson,
             Core::BitwardenRestrictedJson => Self::BitwardenRestrictedJson,
+            Core::ChromeCsv => Self::ChromeCsv,
+            Core::FirefoxCsv => Self::FirefoxCsv,
+            Core::AppleCsv => Self::AppleCsv,
         }
     }
 }
@@ -294,7 +300,7 @@ impl ImportPreviewView {
         let count = |kind: Kind| parsed.drafts.iter().filter(|draft| draft.kind == kind).count();
         Self {
             format: ImportFormat::of(parsed.format),
-            source: parsed.format.source().name().to_ascii_lowercase(),
+            source: parsed.format.source().key().to_owned(),
             needs_password: tessera_core::import::needs_password(parsed.format),
             logins: count(Kind::Login),
             notes: count(Kind::Note),

@@ -551,6 +551,14 @@ fn import_paths_fail_clearly_for_missing_directories_and_large_files() {
         })
         .unwrap_err();
     assert!(key_error.message.contains("cannot read"), "{}", key_error.message);
+    let profile = std::fs::canonicalize(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/firefox-profile"))
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let preview: tessera_api::ImportPreviewView = client
+        .call(&Request::ImportPreview { path: profile, password: None, key_file: None })
+        .unwrap();
+    assert_eq!((preview.format, preview.source.as_str(), preview.total), (tessera_api::ImportFormat::FirefoxCsv, "firefox", 5));
 }
 
 #[test]

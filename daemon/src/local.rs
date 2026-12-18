@@ -675,6 +675,16 @@ fn read_input(path: &str) -> Result<Vec<u8>, ApiError> {
 }
 
 fn read_import(path: &str, password: Option<&str>, key_file: Option<&str>) -> Result<import::Parsed, ApiError> {
+    let absolute = Path::new(path);
+    if !absolute.is_absolute() {
+        return Err(ApiError::new(ErrorCode::Invalid, "the file path must be absolute"));
+    }
+    if absolute.is_dir() {
+        if absolute.join("logins.json").is_file() && absolute.join("key4.db").is_file() {
+            return import::read_firefox_profile(absolute, password.map(str::as_bytes)).map_err(ApiError::from);
+        }
+        return Err(ApiError::new(ErrorCode::Invalid, format!("{path} is not a file")));
+    }
     let bytes = read_input(path)?;
     let file_name = Path::new(path)
         .file_name()
@@ -682,7 +692,11 @@ fn read_import(path: &str, password: Option<&str>, key_file: Option<&str>) -> Re
         .unwrap_or_default();
     let format = import::detect(&file_name, &bytes)
         .ok_or_else(|| {
-            let names: Vec<&str> = tessera_core::import::known_sources().iter().map(|info| info.source.name()).collect();
+            let names: Vec<&str> = tessera_core::import::known_sources()
+                .iter()
+                .filter(|info| matches!(info.origin, tessera_core::import::SourceOrigin::File))
+                .map(|info| info.source.name())
+                .collect();
             ApiError::new(ErrorCode::Invalid, format!("this file is not a {} export", names.join(", ")))
         })?;
     let key = match key_file {

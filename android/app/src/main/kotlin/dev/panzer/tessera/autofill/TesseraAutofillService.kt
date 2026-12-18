@@ -180,12 +180,6 @@ class TesseraAutofillService : AutofillService() {
         val generating = form.passwords.isNotEmpty() && !(form.usernames.isEmpty() && form.numeric)
         val newFields = form.copy(usernames = emptyList(), codes = emptyList(), passwords = form.fresh.ifEmpty { form.passwords })
         val generator = generating && form.signup
-        val recent = if (generator) withContext(Dispatchers.IO) { app.generated.recent(form.target.domain, form.target.packageName) } else null
-        recent?.let { kept ->
-            builder.addDataset(
-                AutofillActivity.authenticated(this, inline.next(getString(R.string.autofill_password_made, ago(this, kept.created, System.currentTimeMillis())), kept.username ?: getString(R.string.autofill_generated_by)), newFields, AutofillActivity.Mode.Recent, kept.id),
-            )
-        }
         val strong = {
             AutofillActivity.authenticated(this, inline.next(getString(R.string.autofill_strong_password), getString(R.string.autofill_creates_and_saves)), newFields.copy(usernames = form.usernames), AutofillActivity.Mode.Generate, null, shownOn = newFields, changing = form.changing)
         }
@@ -193,10 +187,10 @@ class TesseraAutofillService : AutofillService() {
         val known = if (unlocked) vault.entries.value else withContext(Dispatchers.IO) { app.index.load() + app.locked.entries() }
         val matches = if (form.signup && !form.changing) emptyList() else candidates(known, form, earlier)
         val filling = form.copy(passwords = form.stored)
-        val legacyGenerator = generating && (form.signup || (matches.isEmpty() && recent == null))
+        val legacyGenerator = generating && (form.signup || matches.isEmpty())
         Diagnostics.log(
             "autofill",
-            "offered target=${form.target.domain ?: form.target.packageName} generator=$generator matches=${matches.size} recent=${recent != null} local=${form.local} emailCode=${form.emailCode} changing=${form.changing}",
+            "offered target=${form.target.domain ?: form.target.packageName} generator=$generator matches=${matches.size} recent=false local=${form.local} emailCode=${form.emailCode} changing=${form.changing}",
         )
         if (matches.isEmpty()) {
             if (form.signup) Diagnostics.log("autofill", "a new-password form for ${form.target.domain ?: form.target.packageName}, offering only a new password")

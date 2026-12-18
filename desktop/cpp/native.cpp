@@ -72,23 +72,20 @@ QIcon trayIcon(int state)
         painter.setFont(font);
         painter.drawText(QRectF(4, 4, 56, 56), Qt::AlignCenter, QStringLiteral("T"));
     }
+    if (state != 2) {
+        return theme.isNull() ? QIcon(source) : theme;
+    }
     QPixmap picture(source.size());
+    picture.setDevicePixelRatio(source.devicePixelRatio());
     picture.fill(Qt::transparent);
     QPainter painter(&picture);
     painter.setRenderHint(QPainter::Antialiasing);
-    if (state == 0) {
-        painter.setOpacity(0.45);
-        painter.drawPixmap(0, 0, source);
-    } else {
-        painter.drawPixmap(0, 0, source);
-    }
-    if (state == 2) {
-        painter.setOpacity(1.0);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor(QStringLiteral("#f5b544")));
-        const int side = picture.width() / 3;
-        painter.drawEllipse(QRectF(picture.width() - side - 2, picture.height() - side - 2, side, side));
-    }
+    painter.drawPixmap(0, 0, source);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(QStringLiteral("#f5b544")));
+    const QSizeF size = picture.deviceIndependentSize();
+    const qreal side = size.width() / 3;
+    painter.drawEllipse(QRectF(size.width() - side - 2, size.height() - side - 2, side, side));
     return QIcon(picture);
 }
 
@@ -130,6 +127,8 @@ void prepareApplication()
         new QApplication(argc, argv);
     }
     QCoreApplication::setApplicationName(QStringLiteral("tessera-desktop"));
+    QCoreApplication::setOrganizationName(QStringLiteral("tessera-desktop"));
+    QCoreApplication::setOrganizationDomain(QStringLiteral("panzer.dev"));
     QApplication::setApplicationDisplayName(QStringLiteral("Tessera"));
     QGuiApplication::setDesktopFileName(QStringLiteral("dev.panzer.tessera.Desktop"));
     QApplication::setQuitOnLastWindowClosed(false);
@@ -150,10 +149,11 @@ void trayShow(const QString& labels, const QString& tooltip, int iconState)
     if (!tray) {
         tray = new QSystemTrayIcon;
         tray->connect(tray, &QSystemTrayIcon::activated, trayClicked);
+        trayMenu = new QMenu;
+        trayMenu->setToolTipsVisible(false);
+        tray->setContextMenu(trayMenu);
     }
-    delete trayMenu;
-    trayMenu = new QMenu;
-    trayMenu->setToolTipsVisible(false);
+    trayMenu->clear();
     static const char* ids[] = {"status", "open", "generate", "sync", "lock", "devices", "settings", "quit"};
     const QStringList lines = labels.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
     for (int index = 0; index < lines.size() && index < 8; ++index) {
@@ -169,7 +169,6 @@ void trayShow(const QString& labels, const QString& tooltip, int iconState)
         }
         tray->connect(action, &QAction::triggered, tray, [id] { tessera::tray_action(id); });
     }
-    tray->setContextMenu(trayMenu);
     tray->setIcon(trayIcon(iconState));
     tray->setToolTip(tooltip);
     tray->show();

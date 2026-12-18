@@ -65,6 +65,7 @@ fn run(open: bool, file: Option<String>) -> ExitCode {
         *backend::OPEN_FILE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(path);
     }
     backend::OPEN_AT_START.store(open, Ordering::SeqCst);
+    platform::register_app();
     native::ffi::prepare_application();
     native::apply_language(&crate::settings::load(&crate::settings::config_dir()).language);
     let mut engine = QQmlApplicationEngine::new();
@@ -85,6 +86,7 @@ fn run(open: bool, file: Option<String>) -> ExitCode {
 }
 
 fn scan() -> ExitCode {
+    platform::register_app();
     let uri = match qr::scan(true) {
         Ok(Some(uri)) => uri,
         Ok(None) => return ExitCode::SUCCESS,

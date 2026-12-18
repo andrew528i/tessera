@@ -32,6 +32,16 @@ const SCREEN_LOCKS: [&str; 3] = ["org.freedesktop.ScreenSaver", "org.kde.screens
 
 type Sink = Arc<dyn Fn(Event) + Send + Sync>;
 
+pub fn register_app() {
+    let registered = future::block_on(async {
+        let app = ashpd::AppID::try_from(SERVICE).map_err(|error| error.to_string())?;
+        ashpd::register_host_app(app).await.map_err(|error| error.to_string())
+    });
+    if let Err(error) = registered {
+        eprintln!("The desktop portal cannot tell Tessera apart from other apps: {error}");
+    }
+}
+
 pub fn running() -> bool {
     future::block_on(async { owned(&Connection::session().await?).await }).unwrap_or(false)
 }

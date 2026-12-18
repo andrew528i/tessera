@@ -34,6 +34,7 @@ import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.ui.MainActivity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -42,6 +43,7 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
+import dev.panzer.tessera.data.Stage
 
 @RunWith(AndroidJUnit4::class)
 class VaultFlowTest {
@@ -53,6 +55,22 @@ class VaultFlowTest {
     val rules: RuleChain = RuleChain.outerRule(service).around(compose)
 
     private val arguments = InstrumentationRegistry.getArguments()
+    private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TesseraApplication
+    private var initial: Set<String>? = null
+
+    @After
+    fun cleanup() {
+        val password = arguments.getString("password") ?: return
+        val kept = initial ?: return
+        runBlocking {
+            if (app.vault.stage.value == Stage.Locked) {
+                app.vault.unlock(password)
+                app.vault.enter()
+            }
+            app.vault.reload()
+            (app.vault.entries.value.map { it.id } + app.vault.trashed().map { it.id }).filter { it !in kept }.forEach { id -> runCatching { app.vault.purge(id) } }
+        }
+    }
 
     private fun SemanticsNodeInteractionsProvider.exists(tag: String) =
         onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -81,7 +99,6 @@ class VaultFlowTest {
         val password = arguments.getString("password")
         assumeTrue("needs a test hub, run make check", link != null && password != null)
 
-        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TesseraApplication
         compose.runOnUiThread { app.vault.lock() }
         compose.waitUntil(30_000) { compose.exists("joinVault") || compose.exists("link") || compose.exists("password") }
         if (compose.exists("joinVault")) {
@@ -118,6 +135,7 @@ class VaultFlowTest {
         }
         compose.onNodeWithTag("setupDone").performScrollTo().performClick()
         waitFor("entries")
+        initial = runBlocking { app.vault.entries.value.map { it.id }.toSet() }
         compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("entry:GitHub"))
         compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("entry:Proton"))
         compose.onNodeWithTag("entry:Proton").assertIsDisplayed()
@@ -261,7 +279,9 @@ class VaultFlowTest {
         waitFor("confirmTrash")
         compose.onNodeWithTag("confirmTrash").performClick()
         waitGone("entry:Device test")
-        compose.waitUntil(20_000) { compose.onAllNodes(hasText("Undo")).fetchSemanticsNodes().isEmpty() }
+        waitFor("entries")
+        compose.waitUntil(15_000) { compose.onAllNodes(hasText("Undo")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000) { compose.onAllNodes(hasText("Undo")).fetchSemanticsNodes().isEmpty() }
 
         compose.onNodeWithTag("settings").performClick()
         waitFor("trashList")

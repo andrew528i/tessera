@@ -79,9 +79,8 @@ class AutofillSaveTest {
     private fun offerSave() {
         device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)
             ?: error("the save prompt did not appear")
-        device.waitForIdle(1_000)
-        Thread.sleep(300)
-        val button = device.findObject(By.res("android", "autofill_save_yes"))
+        device.waitForIdle(2_000)
+        val button = device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 5_000)
             ?: error("the save prompt went away")
         button.click()
     }
@@ -142,7 +141,14 @@ class AutofillSaveTest {
 
     @After
     fun restore() {
-        runBlocking { app.vault.groups.value.filter { it.name in setOf("AutofillWork", "AutofillHome", "AutofillPersonal", "AutofillFriends") }.forEach { runCatching { app.vault.deleteGroup(it.id) } } }
+        runBlocking {
+            val password = arguments.getString("password")
+            if (password != null && app.vault.stage.value == Stage.Locked) {
+                app.vault.unlock(password)
+                app.vault.enter()
+            }
+            app.vault.groups.value.filter { it.name in setOf("AutofillWork", "AutofillHome", "AutofillPersonal", "AutofillFriends") }.forEach { runCatching { app.vault.deleteGroup(it.id) } }
+        }
         RecentLogins.forget(Target(null, target))
         shell("settings delete secure autofill_service")
         if (keyboard.isNotEmpty()) shell("ime set $keyboard")
@@ -466,15 +472,19 @@ class AutofillSaveTest {
 
     @Test
     fun aStrongPasswordIsFilledWithoutUnlockingTheVault() {
-        app.vault.lock()
+        runBlocking { app.vault.lock() }
+        waitFor("the vault locks") { app.vault.stage.value == Stage.Locked }
         form("username,password,confirm")
         field("Password").click()
         pick("Strong password").click()
+        val lockedNote = app.getString(R.string.autofill_sheet_locked)
+        pick(lockedNote)
         device.pressBack()
+        waitFor("the save sheet closes") { device.findObject(By.text(lockedNote)) == null }
         val made = filledPassword("/")
         filled("/$made///$made")
         assertEquals("the vault stays locked while the password is generated", Stage.Locked, app.vault.stage.value)
-        assertTrue("the generated password is kept in the history", app.generated.load().any { it.password == made })
+        waitFor("the generated password is kept in the history") { app.generated.load().any { it.password == made } }
     }
 
     @Test

@@ -471,6 +471,39 @@ TestCase {
         compare(fake.last("recover"), ["recover", "other-secret"])
     }
 
+    function test_newer_format_status_asks_to_update_and_hides_when_gone() {
+        fake.info.newerFormat = true
+        main.reloadStatus()
+        settle()
+        const status = named("statusLine")
+        compare(status.text, "Synced · Update ›")
+        verify(named("newerFormatBanner") === null)
+        mouseClick(status, status.width / 2, status.height / 2)
+        settle()
+        verify(main.newerFormatOpen)
+        compare(named("newerFormatHelp").text, "Another device has a newer version, so some things are hidden here.")
+        verify(named("newerFormatLater") !== null)
+        verify(named("newerFormatUpdate") !== null)
+        press("newerFormatLater")
+        settle()
+        verify(!main.newerFormatOpen)
+        compare(fake.count("openUrl"), 0)
+        mouseClick(status, status.width / 2, status.height / 2)
+        settle()
+        verify(main.newerFormatOpen)
+        press("newerFormatUpdate")
+        settle()
+        compare(fake.last("openUrl"), ["openUrl", "https://andrew528i.github.io/tessera/"])
+        verify(!main.newerFormatOpen)
+        fake.info.newerFormat = false
+        main.reloadStatus()
+        settle()
+        verify(status.text.indexOf("Update") < 0)
+        mouseClick(status, status.width / 2, status.height / 2)
+        settle()
+        verify(!main.newerFormatOpen, "the status line only opens the help when an update is needed")
+    }
+
     function test_duplicate_dialog_opens_the_saved_entry_or_keeps_editing() {
         settle()
         main.showDuplicate("/Work/GitHub", "This entry already exists. Open it from the list to change it.")

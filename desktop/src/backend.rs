@@ -951,6 +951,7 @@ impl qobject::Backend {
             "lastSync": status.and_then(|status| status.last_sync).unwrap_or(0),
             "syncError": status.and_then(|status| status.sync_error.clone()).unwrap_or_default(),
             "recovery": status.is_some_and(|status| status.recovery),
+            "newerFormat": status.is_some_and(|status| status.newer_format),
             "syncing": controller.syncing,
             "now": (controller::epoch() * 1000.0) as u64,
         });

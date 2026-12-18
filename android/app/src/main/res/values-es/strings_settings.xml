@@ -407,4 +407,6 @@
     <string name="activity_undo_inbox_trashed">El inicio de sesión irá a la papelera. Se puede restaurar durante 30 días</string>
     <string name="activity_undo_inbox_restored">El inicio de sesión volverá a su versión anterior</string>
     <string name="activity_undo_inbox_none">No cambiará nada: el inicio de sesión ya tiene esta contraseña</string>
+    <string name="import_warning_too_large">La entrada es demasiado grande para importarla</string>
+    <string name="import_skipped_too_large">la entrada es demasiado grande</string>
 </resources>

@@ -94,7 +94,7 @@ pub fn applied_to(applied: Applied) -> pb::Applied {
 }
 
 pub fn applied_from(applied: pb::Applied) -> Applied {
-    Applied { versions: applied.versions as usize, blobs: applied.blobs as usize }
+    Applied { versions: applied.versions as usize, blobs: applied.blobs as usize, rejected: Vec::new() }
 }
 
 pub fn chunks(blob: &Blob) -> Vec<pb::BlobChunk> {
@@ -146,6 +146,7 @@ impl Assembler {
 pub fn status(error: Error) -> Status {
     match error {
         Error::Invalid(message) => Status::invalid_argument(message),
+        Error::Newer => Status::invalid_argument("the data comes from a newer Tessera"),
         Error::NotFound => Status::not_found("not found"),
         Error::Duplicate { .. } => Status::already_exists("the entry already exists"),
         Error::Corrupt => Status::data_loss("the data is damaged"),

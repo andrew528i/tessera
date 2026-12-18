@@ -160,6 +160,10 @@ pub fn looks_like(blob: &[u8]) -> bool {
         .unwrap_or(false)
 }
 
+pub fn newer(blob: &[u8]) -> bool {
+    crate::format::version_of(blob).is_some_and(|version| version > FORMAT)
+}
+
 pub fn parse(blob: &[u8]) -> Result<Envelope> {
     let envelope: Envelope = serde_json::from_slice(blob).map_err(|_| invalid("the saved login is malformed"))?;
     if envelope.body.magic != MAGIC || envelope.body.format != FORMAT {

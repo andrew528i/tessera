@@ -1239,6 +1239,16 @@
         <source>Export</source>
         <translation>エクスポート</translation>
     </message>
+    <message>
+        <location filename="../../qml/ImportExport.qml"/>
+        <source>too large</source>
+        <translation>大きすぎます</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>“%1”: %2</source>
+        <translation>「%1」: %2</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -2274,6 +2284,46 @@
         <location filename="../qml/MainWindow.qml" line="2968"/>
         <source>The file could not be read.</source>
         <translation>ファイルを読み込めませんでした</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2790"/>
+        <source>Synced · Update ›</source>
+        <translation>同期済み · 更新 ›</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2980"/>
+        <source>Update Tessera</source>
+        <translation>Tessera を更新</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2991"/>
+        <source>Another device has a newer version, so some things are hidden here.</source>
+        <translation>別のデバイスに新しいバージョンがあるため、ここでは一部の項目が非表示です。</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2998"/>
+        <source>Close</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Synced · %1</source>
+        <translation>同期済み · %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Synced</source>
+        <translation>同期済み</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Update</source>
+        <translation>更新</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Not now</source>
+        <translation>後で</translation>
     </message>
 </context>
 <context>
@@ -3776,6 +3826,16 @@
         <location filename="daemon.cpp" line="48"/>
         <source>{}: {error}</source>
         <translation>{}: {error}</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp"/>
+        <source>fields are limited to 64 KB</source>
+        <translation>フィールドは 64 KB までです</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp"/>
+        <source>entries are limited to 1 MiB</source>
+        <translation>エントリは 1 MiB までです</translation>
     </message>
 </context>
 </TS>

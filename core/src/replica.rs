@@ -9,7 +9,7 @@ use crate::clock::{Clock, Stamp};
 use crate::error::{Error, Result, invalid};
 use crate::id::Id;
 use crate::keys::Header;
-use crate::protocol::{Blob, BlobState, MAX_BLOB, MAX_RECORD, MAX_SIBLINGS, MAX_STATEMENTS, PAGE, PAGE_BYTES, Page, Version};
+use crate::protocol::{Blob, BlobState, MAX_BATCH, MAX_BLOB, MAX_RECORD, MAX_SIBLINGS, MAX_STATEMENTS, PAGE, Page, Version};
 use crate::vector::{MAX_DEVICES, Relation, Vector};
 
 const SCHEMA: &str = "
@@ -74,10 +74,11 @@ pub(crate) struct BlobRow {
     pub deleted: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Applied {
     pub versions: usize,
     pub blobs: usize,
+    pub rejected: Vec<String>,
 }
 
 pub(crate) fn open(path: &Path) -> Result<Connection> {
@@ -423,7 +424,7 @@ pub(crate) fn page(db: &Connection, since: u64, peer: &str) -> Result<Page> {
     let mut bytes = 0;
     for (index, (seq, version, state)) in changes.into_iter().enumerate() {
         let size = version.as_ref().map_or(0, |version| version.blob.len());
-        if index == PAGE || (index > 0 && bytes + size > PAGE_BYTES) {
+        if index == PAGE || (index > 0 && bytes + size > MAX_BATCH) {
             page.more = true;
             return Ok(page);
         }
@@ -436,19 +437,34 @@ pub(crate) fn page(db: &Connection, since: u64, peer: &str) -> Result<Page> {
     Ok(page)
 }
 
+pub(crate) fn check_page(page: &Page) -> Result<()> {
+    let too_many = page.versions.len().saturating_add(page.blobs.len()) > PAGE;
+    let bytes = page
+        .versions
+        .iter()
+        .try_fold(0usize, |total, version| total.checked_add(version.blob.len()))
+        .ok_or_else(|| invalid("an oversized sync batch was offered"))?;
+    if too_many || bytes > MAX_BATCH {
+        return Err(invalid("an oversized sync batch was offered"));
+    }
+    Ok(())
+}
+
 pub(crate) fn apply_page(db: &Connection, page: &Page, source: &str) -> Result<Applied> {
     let mut applied = Applied::default();
     for version in &page.versions {
         match store_version(db, version, Some(source)) {
             Ok(true) => applied.versions += 1,
-            Ok(false) | Err(Error::Invalid(_)) => {}
+            Ok(false) => {}
+            Err(Error::Invalid(message)) => applied.rejected.push(message),
             Err(error) => return Err(error),
         }
     }
     for state in &page.blobs {
         match store_blob_state(db, state, Some(source)) {
             Ok(true) => applied.blobs += 1,
-            Ok(false) | Err(Error::Invalid(_)) => {}
+            Ok(false) => {}
+            Err(Error::Invalid(message)) => applied.rejected.push(message),
             Err(error) => return Err(error),
         }
     }
@@ -570,7 +586,12 @@ pub(crate) fn collect_statements(db: &Connection) -> Result<()> {
     }
     let statements = statements(db)?;
     let keep = crate::members::Members::compute(header.as_ref(), &statements).keep;
-    let stale = statements.iter().map(|statement| hash(statement)).filter(|digest| !keep.contains(digest)).collect();
+    let stale = statements
+        .iter()
+        .filter(|statement| crate::members::version(statement).is_none_or(|version| version <= crate::format::CURRENT))
+        .map(|statement| hash(statement))
+        .filter(|digest| !keep.contains(digest))
+        .collect();
     remove_statements(db, &stale)
 }
 
@@ -662,6 +683,35 @@ mod tests {
         assert_eq!(number(&db, "schema").unwrap(), SCHEMA_VERSION);
         assert!(has_table(&db, "authored").unwrap());
         assert_eq!(blobs_of(&db, 1), [b"kept".to_vec()]);
+    }
+
+    #[test]
+    fn oversized_rows_and_whole_batches_are_refused_without_losing_the_rest() {
+        let (_directory, db) = db();
+        let huge = Version { id: Id([7; 16]), vector: vector(&[(1, 1)]), epoch: 1, blob: vec![1; MAX_RECORD + 1] };
+        let fine = version(8, &[(1, 1)], b"fine");
+        let page = Page { versions: vec![huge, fine], blobs: Vec::new(), next: 1, more: false };
+        assert!(check_page(&page).is_ok());
+        let applied = apply_page(&db, &page, "peer").unwrap();
+        assert_eq!(applied.versions, 1, "the valid row still lands");
+        assert_eq!(applied.rejected.len(), 1, "the huge row is reported as rejected");
+        assert_eq!(blobs_of(&db, 8), [b"fine".to_vec()]);
+        assert!(blobs_of(&db, 7).is_empty());
+
+        let many = Page {
+            versions: (0..PAGE + 1).map(|index| version((index % 250) as u8, &[((index / 250) as u8 + 1, 1)], b"x")).collect(),
+            blobs: Vec::new(),
+            next: 1,
+            more: false,
+        };
+        assert!(matches!(check_page(&many), Err(Error::Invalid(message)) if message.contains("batch")));
+        let big = Page {
+            versions: (0..3).map(|_| Version { id: Id([9; 16]), vector: vector(&[(1, 1)]), epoch: 1, blob: vec![0; MAX_RECORD] }).collect(),
+            blobs: Vec::new(),
+            next: 1,
+            more: false,
+        };
+        assert!(matches!(check_page(&big), Err(Error::Invalid(message)) if message.contains("batch")));
     }
 
     #[test]

@@ -125,4 +125,9 @@
         <item quantity="one">Добавлен %1$d логин, сохранённый при блокировке</item>
         <item quantity="other">Добавлено %1$d логинов, сохранённых при блокировке</item>
     </plurals>
+    <string name="sync_newer_format">Готово · Обновить ›</string>
+    <string name="newer_format_title">Обновить Tessera</string>
+    <string name="newer_format_text">На другом устройстве более новая версия, поэтому некоторые вещи здесь скрыты.</string>
+    <string name="newer_format_update">Обновить</string>
+    <string name="newer_format_later">Не сейчас</string>
 </resources>

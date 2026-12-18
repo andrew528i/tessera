@@ -1239,6 +1239,16 @@
         <source>Export</source>
         <translation>Exporter</translation>
     </message>
+    <message>
+        <location filename="../../qml/ImportExport.qml"/>
+        <source>too large</source>
+        <translation>trop volumineuse</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>“%1”: %2</source>
+        <translation>« %1 » : %2</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -2274,6 +2284,46 @@
         <location filename="../qml/MainWindow.qml" line="2968"/>
         <source>The file could not be read.</source>
         <translation>Impossible de lire le fichier</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2790"/>
+        <source>Synced · Update ›</source>
+        <translation>À jour · Mettre à jour ›</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2980"/>
+        <source>Update Tessera</source>
+        <translation>Mettre Tessera à jour</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2991"/>
+        <source>Another device has a newer version, so some things are hidden here.</source>
+        <translation>Un autre appareil a une version plus récente, certains éléments sont donc masqués ici.</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2998"/>
+        <source>Close</source>
+        <translation>Fermer</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Synced · %1</source>
+        <translation>À jour · %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Synced</source>
+        <translation>À jour</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Update</source>
+        <translation>Mettre à jour</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Not now</source>
+        <translation>Pas maintenant</translation>
     </message>
 </context>
 <context>
@@ -3776,6 +3826,16 @@
         <location filename="daemon.cpp" line="48"/>
         <source>{}: {error}</source>
         <translation>{}&#xa0;: {error}</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp"/>
+        <source>fields are limited to 64 KB</source>
+        <translation>Les champs sont limités à 64 Ko</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp"/>
+        <source>entries are limited to 1 MiB</source>
+        <translation>Les entrées sont limitées à 1 MiB</translation>
     </message>
 </context>
 </TS>

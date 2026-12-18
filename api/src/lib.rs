@@ -332,6 +332,7 @@ pub fn skipped_reason(reason: tessera_core::import::SkipReason) -> String {
     match reason {
         tessera_core::import::SkipReason::RecycleBin => "recycle-bin".to_owned(),
         tessera_core::import::SkipReason::Passkey => "passkey".to_owned(),
+        tessera_core::import::SkipReason::TooLarge => "too-large".to_owned(),
     }
 }
 
@@ -341,6 +342,7 @@ pub fn warning_view(warning: &tessera_core::import::Warning) -> WarningView {
         Warning::Expired(title) => WarningView { kind: "expired".to_owned(), title: title.clone() },
         Warning::Totp(title) => WarningView { kind: "totp".to_owned(), title: title.clone() },
         Warning::Lost { title, what } => WarningView { kind: lost_kind(*what).to_owned(), title: title.clone() },
+        Warning::TooLarge(title) => WarningView { kind: "too-large".to_owned(), title: title.clone() },
     }
 }
 
@@ -648,6 +650,8 @@ pub struct Status {
     pub last_sync: Option<u64>,
     pub sync_error: Option<String>,
     pub recovery: bool,
+    #[serde(default)]
+    pub newer_format: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -712,6 +716,7 @@ impl From<tessera_core::Error> for ApiError {
             Error::NotFound => ErrorCode::NotFound,
             Error::Duplicate { id } => ErrorCode::Duplicate { id: *id },
             Error::Invalid(_) => ErrorCode::Invalid,
+            Error::Newer => ErrorCode::Invalid,
             Error::Network(_) => ErrorCode::Network,
             Error::Corrupt => ErrorCode::Corrupt,
             Error::Crypto | Error::Storage(_) => ErrorCode::Internal,

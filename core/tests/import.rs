@@ -64,6 +64,62 @@ fn titled<'a>(parsed: &'a Parsed, title: &str) -> &'a Draft {
 }
 
 #[test]
+fn a_huge_entry_gets_a_warning_and_does_not_stop_the_rest_of_the_import() {
+    let huge_notes = "x".repeat(tessera_core::protocol::MAX_FIELD + 1);
+    let document = serde_json::json!({
+        "encrypted": false,
+        "folders": [],
+        "items": [
+            { "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "type": 2, "name": "Huge note", "notes": huge_notes, "secureNote": { "type": 0 } },
+            { "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "type": 1, "name": "Small login", "notes": "", "login": { "username": "me", "password": "pw", "uris": [] } }
+        ]
+    });
+    let bytes = serde_json::to_vec(&document).unwrap();
+    let parsed = import::read(Format::BitwardenJson, &bytes, None).unwrap();
+    let huge = titled(&parsed, "Huge note");
+    assert!(huge.warnings.iter().any(|warning| matches!(warning, Warning::TooLarge(title) if title == "Huge note")));
+    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::TooLarge(_))));
+    assert!(titled(&parsed, "Small login").warnings.is_empty());
+    let (_dir, mut vault) = new_vault();
+    let preview = vault.import_preview(&parsed).unwrap();
+    let row = preview.rows.iter().find(|row| row.title == "Huge note").unwrap();
+    assert!(!row.checked_by_default && row.warnings.iter().any(|warning| matches!(warning, Warning::TooLarge(_))));
+    let report = vault.import_drafts(&parsed, &Placement::KeepFolders, "phone", NOW).unwrap();
+    assert_eq!(report.added, 1);
+    assert_eq!(titles(&mut vault), ["Small login"]);
+    let (_second_dir, mut second) = new_vault();
+    let choices = ImportChoices { keys: Some(vec![row.key.clone(), preview.rows.iter().find(|row| row.title == "Small login").unwrap().key.clone()]), ..ImportChoices::default() };
+    let report = second.import_choices(&parsed, &Placement::KeepFolders, "phone", NOW, &choices).unwrap();
+    assert_eq!(report.added, 1, "the small login is still added");
+    assert_eq!(titles(&mut second), ["Small login"]);
+    assert!(report.skipped.iter().any(|skipped| skipped.title == "Huge note" && skipped.reason == import::SkipReason::TooLarge));
+}
+
+#[test]
+fn a_backup_with_an_oversize_entry_skips_it_without_failing_the_rest() {
+    let stamp = tessera_core::clock::Stamp { millis: 1, counter: 0, device: Id([1; 16]) };
+    let mut huge = tessera_core::Item::new(Id::random().unwrap(), Kind::Note, stamp);
+    huge.set(field::TITLE, Some("Huge".into()), false, stamp);
+    huge.set(field::NOTES, Some("x".repeat(tessera_core::protocol::MAX_FIELD + 1)), false, stamp);
+    let mut small = tessera_core::Item::new(Id::random().unwrap(), Kind::Note, stamp);
+    small.set(field::TITLE, Some("Small".into()), false, stamp);
+    small.set(field::NOTES, Some("ok".into()), false, stamp);
+    let backup = backup::Backup { items: vec![huge, small], files: Vec::new() };
+    let sealed = backup::seal(&backup, VAULT_WORD, kdf(), NOW).unwrap();
+    let parsed = import::read(Format::TesseraBackup, &sealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+    assert!(titled(&parsed, "Huge").warnings.iter().any(|warning| matches!(warning, Warning::TooLarge(title) if title == "Huge")));
+    assert!(titled(&parsed, "Small").warnings.is_empty());
+    let (_dir, mut vault) = new_vault();
+    let report = vault.import_drafts(&parsed, &Placement::KeepFolders, "phone", NOW).unwrap();
+    assert_eq!(report.added, 1);
+    assert_eq!(titles(&mut vault), ["Small"]);
+    let (_other, mut restored) = new_vault();
+    let imported = restored.import(&backup).unwrap();
+    assert_eq!((imported.added, imported.skipped), (1, 1), "a direct backup import skips only the oversized entry");
+    assert_eq!(titles(&mut restored), ["Small"]);
+}
+
+#[test]
 fn format_detection_reads_magic_headers_and_falls_back_to_the_extension() {
     assert_eq!(import::detect("anything", KDBX), Some(Format::Kdbx));
     assert_eq!(import::detect("anything", XML), Some(Format::KeePassXml));

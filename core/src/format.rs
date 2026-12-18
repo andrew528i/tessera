@@ -1,8 +1,44 @@
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+use serde::Deserialize;
 use zeroize::Zeroizing;
 
+use crate::error::{Error, Result, invalid};
 use crate::item::{Item, field};
+use crate::protocol::{MAX_ENTRY, MAX_FIELD};
+
+pub const CURRENT: u32 = 1;
+
+pub fn default_version() -> u32 {
+    CURRENT
+}
+
+#[derive(Deserialize)]
+struct Versioned {
+    #[serde(default = "default_version")]
+    format: u32,
+}
+
+pub fn version_of(bytes: &[u8]) -> Option<u32> {
+    serde_json::from_slice::<Versioned>(bytes).ok().map(|versioned| versioned.format)
+}
+
+pub fn check_item(item: &Item) -> Result<()> {
+    let too_long = item
+        .fields
+        .values()
+        .filter_map(|field| field.value.as_ref())
+        .chain(item.history.iter().flat_map(|version| version.fields.values().map(|value| &value.value)))
+        .any(|value| value.len() > MAX_FIELD);
+    if too_long {
+        return Err(invalid("fields are limited to 64 KB"));
+    }
+    let plain = serde_json::to_vec(item).map_err(|_| Error::Corrupt)?;
+    if plain.len() > MAX_ENTRY {
+        return Err(invalid("entries are limited to 1 MiB"));
+    }
+    Ok(())
+}
 
 const HIDDEN: &str = "••••••••••";
 const WIFI_SPECIAL: [char; 5] = ['\\', ';', ',', ':', '"'];
@@ -459,5 +495,25 @@ mod tests {
         assert_eq!(wifi_payload("Home", "secret").as_str(), "WIFI:T:WPA;S:Home;P:secret;;");
         assert_eq!(wifi_payload(r#"My "Cafe"; 2,4:GHz"#, r"a\b;c").as_str(), r#"WIFI:T:WPA;S:My \"Cafe\"\; 2\,4\:GHz;P:a\\b\;c;;"#);
         assert_eq!(wifi_payload("Guest", "").as_str(), "WIFI:T:nopass;S:Guest;;");
+    }
+
+    #[test]
+    fn format_versions_default_for_older_data_and_size_limits_fit_whole_entries() {
+        assert_eq!(version_of(br#"{"format":1,"id":"x"}"#), Some(1));
+        assert_eq!(version_of(br#"{"id":"x"}"#), Some(1), "older rows have no format field");
+        assert_eq!(version_of(br#"{"format":2}"#), Some(2));
+        assert_eq!(version_of(b"not json"), None);
+        let stamp = crate::clock::Stamp { millis: 1, counter: 0, device: crate::Id([1; 16]) };
+        let mut item = Item::new(crate::Id([2; 16]), crate::item::Kind::Note, stamp);
+        item.set(field::NOTES, Some("x".repeat(MAX_FIELD)), false, stamp);
+        assert!(super::check_item(&item).is_ok(), "a field at the limit fits");
+        let later = crate::clock::Stamp { millis: 2, counter: 0, device: crate::Id([1; 16]) };
+        item.set(field::NOTES, Some("x".repeat(MAX_FIELD + 1)), false, later);
+        assert!(matches!(super::check_item(&item), Err(Error::Invalid(message)) if message == "fields are limited to 64 KB"));
+        let mut crowded = Item::new(crate::Id([3; 16]), crate::item::Kind::Note, stamp);
+        for index in 0..20 {
+            crowded.set(&format!("custom.field{index}"), Some("x".repeat(MAX_FIELD - 1024)), false, stamp);
+        }
+        assert!(matches!(super::check_item(&crowded), Err(Error::Invalid(message)) if message == "entries are limited to 1 MiB"));
     }
 }

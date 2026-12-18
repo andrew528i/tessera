@@ -83,6 +83,31 @@ OverlayTestCase {
         compare(importPreviewRequests[1], ["/tmp/base.kdbx", "", "/tmp/base.key"])
     }
 
+    function test_skipped_and_warning_items_appear_once_in_one_format() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        view.setPreview({
+            "format": "bitwarden-json",
+            "source": "bitwarden",
+            "needsPassword": false,
+            "logins": 2,
+            "notes": 1,
+            "cards": 0,
+            "ssh": 0,
+            "passkeys": 0,
+            "total": 3,
+            "skipped": [{ "title": "Old bank note", "reason": "too-large" }],
+            "warnings": [{ "kind": "too-large", "title": "Old bank note" }]
+        })
+        settle()
+        const notices = view.importNotices()
+        compare(notices.length, 1)
+        compare(notices[0].title, "Old bank note")
+        compare(notices[0].reason, "too large")
+        compare(child("importPreviewNotice").text, "“Old bank note”: too large")
+    }
+
     function test_export_asks_for_the_password_then_saves_a_backup() {
         root.showImportExport()
         settle()

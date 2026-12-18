@@ -3,14 +3,17 @@ use crate::id::Id;
 use crate::keys::Header;
 use crate::vector::Vector;
 
+pub const MAX_FIELD: usize = 64 * 1024;
+pub const MAX_ENTRY: usize = 1024 * 1024;
 pub const MAX_RECORD: usize = 4 * 1024 * 1024;
 pub const MAX_ATTACHMENT: usize = 10 * 1024 * 1024;
 pub const MAX_DEVICE_NAME: usize = 64;
 pub const MAX_BLOB: usize = MAX_ATTACHMENT + SEAL_OVERHEAD;
+pub const MAX_STATEMENT: usize = 16 * 1024;
 pub const MAX_SIBLINGS: usize = 32;
 pub const MAX_STATEMENTS: usize = 4096;
 pub const PAGE: usize = 500;
-pub const PAGE_BYTES: usize = 8 * 1024 * 1024;
+pub const MAX_BATCH: usize = 8 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Version {

@@ -133,6 +133,34 @@ ColumnLayout {
         stage = "credentials"
     }
 
+    function skipReasonText(reason) {
+        return reason === "recycle-bin" ? qsTr("in the KeePassXC recycle bin") : reason === "passkey" ? qsTr("the passkey key could not be converted") : reason === "too-large" ? qsTr("too large") : reason
+    }
+
+    function warningReasonText(kind) {
+        return kind === "expired" ? qsTr("Expired") : kind === "totp" ? qsTr("One-time code kept as a custom field") : kind === "lost-tags" ? qsTr("Tags are not imported") : kind === "lost-history" ? qsTr("Earlier versions are not imported") : kind === "lost-attachments" ? qsTr("Attachments are not imported") : kind === "lost-icons" ? qsTr("The icon is not imported") : kind === "lost-favorites" ? qsTr("Favourites are not imported") : kind === "lost-passkeys" ? qsTr("Only one passkey of this entry is imported") : kind === "too-large" ? qsTr("too large") : kind
+    }
+
+    function importNotices() {
+        const items = []
+        const seen = {}
+        const add = (title, reason) => {
+            const key = (title || "") + "\u0000" + reason
+            if (seen[key]) {
+                return
+            }
+            seen[key] = true
+            items.push({ "title": title || "", "reason": reason })
+        }
+        for (const item of preview.skipped || []) {
+            add(item.title, skipReasonText(item.reason))
+        }
+        for (const item of preview.warnings || []) {
+            add(item.title, warningReasonText(item.kind))
+        }
+        return items
+    }
+
     function exportDefaultName() {
         const now = new Date()
         const pad = value => String(value).padStart(2, "0")
@@ -347,23 +375,14 @@ ColumnLayout {
                 : qsTr("The file holds nothing to import")
         }
         Repeater {
-            model: importExport.preview.skipped || []
+            model: importExport.importNotices()
             Label {
+                objectName: "importPreviewNotice"
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: palette.placeholderText
                 font.pixelSize: 11
-                text: qsTr("Skipped \"%1\": %2").arg(modelData.title).arg(modelData.reason === "recycle-bin" ? qsTr("in the KeePassXC recycle bin") : modelData.reason === "passkey" ? qsTr("the passkey key could not be converted") : modelData.reason)
-            }
-        }
-        Repeater {
-            model: importExport.preview.warnings || []
-            Label {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                color: palette.placeholderText
-                font.pixelSize: 11
-                text: (modelData.kind === "expired" ? qsTr("Expired") : modelData.kind === "totp" ? qsTr("One-time code kept as a custom field") : modelData.kind === "lost-tags" ? qsTr("Tags are not imported") : modelData.kind === "lost-history" ? qsTr("Earlier versions are not imported") : modelData.kind === "lost-attachments" ? qsTr("Attachments are not imported") : modelData.kind === "lost-icons" ? qsTr("The icon is not imported") : modelData.kind === "lost-favorites" ? qsTr("Favourites are not imported") : modelData.kind === "lost-passkeys" ? qsTr("Only one passkey of this entry is imported") : modelData.kind) + ": " + modelData.title
+                text: qsTr("“%1”: %2").arg(modelData.title).arg(modelData.reason)
             }
         }
         RowLayout {
@@ -470,7 +489,7 @@ ColumnLayout {
                 wrapMode: Text.WordWrap
                 color: palette.placeholderText
                 font.pixelSize: 11
-                text: qsTr("%1: %2").arg(modelData.title).arg(modelData.reason === "passkey" ? qsTr("the passkey key could not be converted") : modelData.reason)
+                text: qsTr("“%1”: %2").arg(modelData.title).arg(importExport.skipReasonText(modelData.reason))
             }
         }
         OverlayButton {

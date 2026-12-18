@@ -1,4 +1,6 @@
 // User-facing messages from core, api and daemon that the desktop translates when they arrive.
+QT_TRANSLATE_NOOP("rust", "fields are limited to 64 KB")
+QT_TRANSLATE_NOOP("rust", "entries are limited to 1 MiB")
 QT_TRANSLATE_NOOP("rust", "Device")
 QT_TRANSLATE_NOOP("rust", "another device is already called {}")
 QT_TRANSLATE_NOOP("rust", "cannot listen on port {}: {error}")

@@ -120,4 +120,9 @@
         <item quantity="one">Ajout de %1$d identifiant enregistré pendant que Tessera était verrouillée</item>
         <item quantity="other">Ajout de %1$d identifiants enregistrés pendant que Tessera était verrouillée</item>
     </plurals>
+    <string name="sync_newer_format">À jour · Mettre à jour ›</string>
+    <string name="newer_format_title">Mettre Tessera à jour</string>
+    <string name="newer_format_text">Un autre appareil a une version plus récente, certains éléments sont donc masqués ici.</string>
+    <string name="newer_format_update">Mettre à jour</string>
+    <string name="newer_format_later">Pas maintenant</string>
 </resources>

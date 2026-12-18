@@ -407,4 +407,6 @@
     <string name="activity_undo_inbox_trashed">O login irá para a lixeira. Pode ser restaurado por 30 dias</string>
     <string name="activity_undo_inbox_restored">O login voltará à versão anterior</string>
     <string name="activity_undo_inbox_none">Nada mudará: o login já tem esta senha</string>
+    <string name="import_warning_too_large">A entrada é grande demais para importar</string>
+    <string name="import_skipped_too_large">a entrada é grande demais</string>
 </resources>

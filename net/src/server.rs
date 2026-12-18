@@ -128,6 +128,13 @@ impl PeerService {
     fn changed(&self, peer: &str) {
         let _ = self.events.send(Event::Changed { peer: peer.to_owned() });
     }
+
+    async fn note(&self, message: String) {
+        let _ = self.blocking(move |replica| {
+            replica.note("sync", &message);
+            Ok(())
+        }).await;
+    }
 }
 
 fn invalid(error: Error) -> Status {
@@ -197,9 +204,18 @@ impl PeerApi for PeerService {
             if blob.is_some() {
                 return Err(Status::invalid_argument("one file per upload"));
             }
-            blob = assembler.add(chunk).map_err(invalid)?;
+            blob = match assembler.add(chunk) {
+                Ok(next) => next,
+                Err(error) => {
+                    self.note(format!("rejected a file from {peer}: {error}")).await;
+                    return Err(invalid(error));
+                }
+            };
         }
-        assembler.finish().map_err(invalid)?;
+        if let Err(error) = assembler.finish() {
+            self.note(format!("rejected a file from {peer}: {error}")).await;
+            return Err(invalid(error));
+        }
         let blob = blob.ok_or_else(|| Status::invalid_argument("the upload holds no file"))?;
         if self.blocking(move |replica| replica.accept_blob(&blob)).await? {
             self.changed(&peer);

@@ -407,4 +407,6 @@
     <string name="activity_undo_inbox_trashed">L’identifiant sera déplacé dans la corbeille. Il peut être restauré pendant 30 jours</string>
     <string name="activity_undo_inbox_restored">L’identifiant reviendra à sa version précédente</string>
     <string name="activity_undo_inbox_none">Rien ne changera : l’identifiant a déjà ce mot de passe</string>
+    <string name="import_warning_too_large">L’entrée est trop volumineuse pour être importée</string>
+    <string name="import_skipped_too_large">l’entrée est trop volumineuse</string>
 </resources>

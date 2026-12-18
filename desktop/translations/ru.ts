@@ -1085,7 +1085,7 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="356"/>
         <source>Skipped &quot;%1&quot;: %2</source>
-        <translation>Пропущен «%1»: %2.</translation>
+        <translation>Пропущено «%1»: %2.</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="356"/>
@@ -1238,6 +1238,16 @@
         <location filename="../qml/ImportExport.qml" line="540"/>
         <source>Export</source>
         <translation>Экспортировать</translation>
+    </message>
+    <message>
+        <location filename="../../qml/ImportExport.qml"/>
+        <source>too large</source>
+        <translation>слишком большая</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>“%1”: %2</source>
+        <translation>«%1»: %2</translation>
     </message>
 </context>
 <context>
@@ -2274,6 +2284,46 @@
         <location filename="../qml/MainWindow.qml" line="2968"/>
         <source>The file could not be read.</source>
         <translation>Не удалось прочитать файл</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2790"/>
+        <source>Synced · Update ›</source>
+        <translation>Готово · Обновить ›</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2980"/>
+        <source>Update Tessera</source>
+        <translation>Обновить Tessera</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2991"/>
+        <source>Another device has a newer version, so some things are hidden here.</source>
+        <translation>На другом устройстве более новая версия, поэтому некоторые вещи здесь скрыты.</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="2998"/>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Synced · %1</source>
+        <translation>Готово · %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Synced</source>
+        <translation>Готово</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Update</source>
+        <translation>Обновить</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Not now</source>
+        <translation>Не сейчас</translation>
     </message>
 </context>
 <context>
@@ -3776,6 +3826,16 @@
         <location filename="daemon.cpp" line="48"/>
         <source>{}: {error}</source>
         <translation>{}: {error}</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp"/>
+        <source>fields are limited to 64 KB</source>
+        <translation>Поля ограничены 64 KB</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp"/>
+        <source>entries are limited to 1 MiB</source>
+        <translation>Записи ограничены 1 MiB</translation>
     </message>
 </context>
 </TS>

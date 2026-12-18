@@ -8,6 +8,8 @@ pub enum Error {
     Rekeyed,
     #[error("the vault data is damaged")]
     Corrupt,
+    #[error("the data comes from a newer Tessera")]
+    Newer,
     #[error("no such item")]
     NotFound,
     #[error("this entry already exists")]

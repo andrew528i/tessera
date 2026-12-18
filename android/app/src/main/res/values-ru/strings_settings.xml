@@ -427,4 +427,6 @@
     <string name="activity_undo_inbox_trashed">Логин переместится в корзину. Его можно восстановить в течение 30 дней</string>
     <string name="activity_undo_inbox_restored">Логин вернётся к предыдущей версии</string>
     <string name="activity_undo_inbox_none">Ничего не изменится: у логина уже есть этот пароль</string>
+    <string name="import_warning_too_large">Запись слишком большая для импорта</string>
+    <string name="import_skipped_too_large">запись слишком большая</string>
 </resources>

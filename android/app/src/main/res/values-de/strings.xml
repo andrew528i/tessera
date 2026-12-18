@@ -91,4 +91,6 @@
     <string name="core_import_not_conflict">Eintrag %1$s ist kein Konflikt</string>
     <string name="core_import_bitwarden_restricted">Dieser Bitwarden-Export ist kontogeschützt und kann nur vom erstellen Bitwarden-Konto geöffnet werden. Exportiere ihn erneut aus Bitwarden als unverschlüsseltes JSON oder als passwortgeschütztes JSON</string>
     <string name="core_import_bitwarden_kdf">Die Bitwarden-KDF-Einstellungen in dieser Datei werden nicht unterstützt</string>
+    <string name="core_entry_limit">Einträge dürfen höchstens 1 MiB groß sein</string>
+    <string name="core_field_limit">Felder dürfen höchstens 64 KB groß sein</string>
 </resources>

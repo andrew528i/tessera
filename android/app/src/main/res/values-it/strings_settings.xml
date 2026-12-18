@@ -407,4 +407,6 @@
     <string name="activity_undo_inbox_trashed">Il login andrà nel cestino. Può essere ripristinato per 30 giorni</string>
     <string name="activity_undo_inbox_restored">Il login tornerà alla versione precedente</string>
     <string name="activity_undo_inbox_none">Non cambierà nulla: il login ha già questa password</string>
+    <string name="import_warning_too_large">La voce è troppo grande per essere importata</string>
+    <string name="import_skipped_too_large">la voce è troppo grande</string>
 </resources>

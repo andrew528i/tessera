@@ -91,4 +91,6 @@
     <string name="core_import_not_conflict">L\'entrée %1$s n\'est pas un conflit</string>
     <string name="core_import_bitwarden_restricted">Cet export Bitwarden est restreint au compte et ne peut être ouvert que par le compte Bitwarden qui l’a créé. Exportez-le à nouveau depuis Bitwarden en JSON non chiffré ou en JSON protégé par mot de passe</string>
     <string name="core_import_bitwarden_kdf">Les paramètres KDF Bitwarden de ce fichier ne sont pas pris en charge</string>
+    <string name="core_entry_limit">Les entrées sont limitées à 1 MiB</string>
+    <string name="core_field_limit">Les champs sont limités à 64 Ko</string>
 </resources>

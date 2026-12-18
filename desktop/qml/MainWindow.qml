@@ -72,6 +72,8 @@ Window {
     property string lastError: ""
     property bool recoverOpen: false
     property string recoverError: ""
+    property bool newerFormatOpen: false
+    readonly property string updateUrl: "https://andrew528i.github.io/tessera/"
     property bool duplicateOpen: false
     property string duplicatePath: ""
     property string duplicateMessage: ""
@@ -883,14 +885,26 @@ Window {
                     color: theme.mid
                 }
 
-                Label {
-                    objectName: "statusLine"
+                Item {
                     Layout.fillWidth: true
-                    text: main.statusLine()
-                    color: main.status.syncError ? theme.danger : theme.placeholderText
-                    font.pixelSize: 11
-                    wrapMode: Text.WordWrap
-                    elide: Text.ElideRight
+                    Layout.preferredHeight: statusLabel.implicitHeight
+                    Label {
+                        id: statusLabel
+                        objectName: "statusLine"
+                        width: parent.width
+                        text: main.statusLine()
+                        color: main.status.syncError ? theme.danger : main.status.newerFormat === true && main.status.unlocked === true ? theme.warning : theme.placeholderText
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: main.status.newerFormat === true && main.status.unlocked === true
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        Accessible.role: Accessible.Link
+                        Accessible.name: statusLabel.text
+                        onClicked: main.newerFormatOpen = true
+                    }
                 }
 
                 GridLayout {
@@ -2773,10 +2787,13 @@ Window {
         if (status.recovery) {
             return qsTr("Recovery needed")
         }
-        if (status.lastSync) {
-            return qsTr("Unlocked · synced %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))
+        if (status.newerFormat === true) {
+            return qsTr("Synced · Update ›")
         }
-        return qsTr("Unlocked · not synced yet")
+        if (status.lastSync) {
+            return qsTr("Synced · %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))
+        }
+        return qsTr("Not synced yet")
     }
 
     function statusSummary() {
@@ -2955,6 +2972,35 @@ Window {
             }
         }
         onClosed: { main.recoverOpen = false; recoverPassword.text = ""; main.recoverError = "" }
+    }
+
+    Dialog {
+        id: newerFormatDialog
+        objectName: "newerFormatDialog"
+        visible: main.newerFormatOpen
+        title: qsTr("Update Tessera")
+        modal: true
+        x: Math.round((main.width - width) / 2)
+        y: Math.round((main.height - height) / 2)
+        width: 380
+        contentItem: ColumnLayout {
+            spacing: 10
+            Label {
+                objectName: "newerFormatHelp"
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Another device has a newer version, so some things are hidden here.")
+                color: theme.windowText
+                font.pixelSize: 12
+            }
+            RowLayout {
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                OverlayButton { objectName: "newerFormatLater"; text: qsTr("Not now"); onClicked: main.newerFormatOpen = false }
+                OverlayButton { objectName: "newerFormatUpdate"; variant: "primary"; text: qsTr("Update"); onClicked: { main.newerFormatOpen = false; main.api.openUrl(main.updateUrl) } }
+            }
+        }
+        onClosed: main.newerFormatOpen = false
     }
 
     Dialog {

@@ -36,6 +36,7 @@ QtObject {
         "lastSync": 1999950000000,
         "syncError": "",
         "recovery": false,
+        "newerFormat": false,
         "syncing": false,
         "now": 2000000000000
     })

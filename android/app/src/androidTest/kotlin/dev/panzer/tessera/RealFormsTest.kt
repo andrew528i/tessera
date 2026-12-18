@@ -295,4 +295,25 @@ class RealFormsTest {
         assertTrue(decided(segment), decided(segment).contains("passwords=2 fresh=2"))
         device.pressBack()
     }
+
+    @Test
+    fun aSignUpFormOffersOneGeneratorAfterAnEarlierGeneratedPassword() {
+        val spec = "t:real_create_account|f:hint=Email,input=email,hints=email|f:hint=Password,input=password,hints=new-password"
+        val first = launch(spec)
+        field(1)
+        val before = fresh(first)
+        assertTrue(offered(before), offered(before).contains("generator=true"))
+        val strong = device.wait(Until.findObject(By.text("Strong password")), 15_000) ?: error("no Strong password chip")
+        strong.click()
+        waitJournal("the generated password is remembered") { text -> text.substring(first.coerceAtMost(text.length)).contains("saved the generated password") }
+        val close = device.wait(Until.findObject(By.text("Not now")), 3_000)
+        if (close != null) close.click() else device.pressBack()
+        device.pressBack()
+        val second = launch(spec)
+        field(1)
+        val after = fresh(second)
+        assertTrue(offered(after), offered(after).contains("generator=true"))
+        assertTrue(offered(after), offered(after).contains("recent=false"))
+        device.pressBack()
+    }
 }

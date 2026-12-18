@@ -3,6 +3,7 @@ package dev.panzer.tessera
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -35,6 +36,25 @@ class AutofillSaveTest {
 
     private fun shell(command: String) = device.executeShellCommand(command)
 
+    private fun onScreen(bounds: android.graphics.Rect?): Boolean =
+        bounds != null && bounds.width() > 0 && bounds.height() > 0 && bounds.centerX() >= 0 && bounds.centerY() >= 0 && bounds.centerX() < device.displayWidth && bounds.centerY() < device.displayHeight
+
+    private fun visibleTexts(): String =
+        device.findObjects(By.textContains("")).mapNotNull { runCatching { it.text }.getOrNull() }.filter { it.isNotEmpty() }.joinToString(", ")
+
+    private fun stable(selector: BySelector, what: String): UiObject2 {
+        val deadline = System.currentTimeMillis() + 15_000
+        var last: android.graphics.Rect? = null
+        while (true) {
+            val node = device.findObject(selector)
+            val bounds = node?.visibleBounds
+            if (node != null && onScreen(bounds) && bounds == last) return node
+            last = if (onScreen(bounds)) bounds else null
+            if (System.currentTimeMillis() >= deadline) assertTrue("$what, visible: " + visibleTexts(), false)
+            Thread.sleep(100)
+        }
+    }
+
     private fun form(fields: String = "username,password", next: String? = null) {
         device.wait(Until.findObject(By.text("No thanks")), 1_500)?.click()
         shell("am start -W -f 0x10008000 -n ${InstrumentationRegistry.getInstrumentation().context.packageName}/dev.panzer.tessera.LoginFormActivity --es fields $fields" + (next?.let { " --es next $it" } ?: ""))
@@ -42,13 +62,9 @@ class AutofillSaveTest {
             ?: error("the login form did not open, ${device.currentPackageName} shows: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
     }
 
-    private fun field(hint: String): UiObject2 =
-        device.wait(Until.findObject(By.hint(hint)), 15_000)
-            ?: error("no \"$hint\" field, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+    private fun field(hint: String): UiObject2 = stable(By.hint(hint), "no \"$hint\" field")
 
-    private fun pick(text: String): UiObject2 =
-        device.wait(Until.findObject(By.text(text)), 15_000)
-            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+    private fun pick(text: String): UiObject2 = stable(By.text(text), "no \"$text\" on screen")
 
     private fun filled(expected: String) {
         device.wait(Until.findObject(By.text("filled: $expected")), 10_000) ?: error("the form does not show $expected")
@@ -59,10 +75,14 @@ class AutofillSaveTest {
 
     private fun primaryButton(): UiObject2 {
         val deadline = System.currentTimeMillis() + 15_000
+        var last: android.graphics.Rect? = null
         while (true) {
-            device.findObject(By.text("Save").pkg(app.packageName))?.let { return it }
-            device.findObject(By.text("Update").pkg(app.packageName))?.let { return it }
-            assertTrue("the Tessera save confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() }, System.currentTimeMillis() < deadline)
+            val node = device.findObject(By.text("Save").pkg(app.packageName))
+                ?: device.findObject(By.text("Update").pkg(app.packageName))
+            val bounds = node?.visibleBounds
+            if (node != null && onScreen(bounds) && bounds == last) return node
+            last = if (onScreen(bounds)) bounds else null
+            if (System.currentTimeMillis() >= deadline) assertTrue("the Tessera save confirmation did not appear, visible: " + visibleTexts(), false)
             Thread.sleep(100)
         }
     }
@@ -77,12 +97,14 @@ class AutofillSaveTest {
     }
 
     private fun offerSave() {
-        device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)
-            ?: error("the save prompt did not appear")
-        device.waitForIdle(2_000)
-        val button = device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 5_000)
-            ?: error("the save prompt went away")
-        button.click()
+        stable(By.res("android", "autofill_save_yes"), "the save prompt did not appear").click()
+    }
+
+    private fun closeSheet() {
+        if (device.wait(Until.hasObject(By.text("Save").pkg(app.packageName)), 300)) {
+            device.pressBack()
+            device.wait(Until.gone(By.pkg(app.packageName)), 5_000)
+        }
     }
 
     private fun destination(expected: String) {
@@ -132,6 +154,8 @@ class AutofillSaveTest {
                 app.vault.enter()
             }
         }
+        app.vault.ungate()
+        closeSheet()
         RecentLogins.forget(Target(null, target))
         shell("settings put secure autofill_service ${app.packageName}/dev.panzer.tessera.autofill.TesseraAutofillService")
         keyboard = shell("settings get secure default_input_method").trim()
@@ -149,6 +173,7 @@ class AutofillSaveTest {
             }
             app.vault.groups.value.filter { it.name in setOf("AutofillWork", "AutofillHome", "AutofillPersonal", "AutofillFriends") }.forEach { runCatching { app.vault.deleteGroup(it.id) } }
         }
+        closeSheet()
         RecentLogins.forget(Target(null, target))
         shell("settings delete secure autofill_service")
         if (keyboard.isNotEmpty()) shell("ime set $keyboard")
@@ -391,15 +416,14 @@ class AutofillSaveTest {
         type("Password", "keeper-pass-1")
         pick("Sign in").click()
         offerSave()
-        val row = device.findObjects(By.textContains("New login")).maxByOrNull { it.visibleBounds.centerY() } ?: error("no destination row")
+        val row = stable(By.textContains("New login"), "no destination row")
         val rowText = row.text
         row.click()
         val doneText = app.getString(R.string.setup_done)
-        val done = device.wait(Until.findObject(By.text(doneText).pkg(app.packageName)), 5_000)
-        assertTrue("the open picker offers Done", done != null)
+        val done = stable(By.text(doneText).pkg(app.packageName), "the open picker offers Done")
         val primary = primaryButton()
         assertTrue("the primary action stays reachable", primary.text == "Save" || primary.text == "Update")
-        done!!.click()
+        done.click()
         waitFor("Done closes the picker") { device.findObject(By.text(doneText).pkg(app.packageName)) == null }
         assertTrue("the destination row is back", device.findObject(By.text(rowText).pkg(app.packageName)) != null)
         device.pressBack()
@@ -426,12 +450,22 @@ class AutofillSaveTest {
     }
 
     private fun groupName(name: String) {
-        val field = device.wait(Until.findObject(By.desc(app.getString(R.string.settings_group_name))), 15_000)
-            ?: device.wait(Until.findObject(By.clazz("android.widget.EditText").pkg(app.packageName)), 15_000)
-            ?: error("no group name field")
-        field.click()
-        shell("input text $name")
-        shell("input keyevent 66")
+        val deadline = System.currentTimeMillis() + 15_000
+        var last: android.graphics.Rect? = null
+        while (true) {
+            val node = device.findObject(By.desc(app.getString(R.string.settings_group_name)))
+                ?: device.findObject(By.clazz("android.widget.EditText").pkg(app.packageName))
+            val bounds = node?.visibleBounds
+            if (node != null && onScreen(bounds) && bounds == last) {
+                node.click()
+                shell("input text $name")
+                shell("input keyevent 66")
+                return
+            }
+            last = if (onScreen(bounds)) bounds else null
+            if (System.currentTimeMillis() >= deadline) assertTrue("no group name field, visible: " + visibleTexts(), false)
+            Thread.sleep(100)
+        }
     }
 
     private fun customGroup(name: String) {

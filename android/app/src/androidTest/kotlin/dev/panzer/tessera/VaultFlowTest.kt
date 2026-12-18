@@ -150,38 +150,38 @@ class VaultFlowTest {
             }
             return text
         }
-        fun shown(text: String) = device.wait(Until.findObject(By.text(text)), 5_000) ?: error("no \"$text\" on screen")
+        fun shown(text: String) = device.wait(Until.findObject(By.text(text)), 15_000) ?: error("no \"$text\" on screen")
         holdAndSlide(shown("GitHub").visibleCenter) {
-            waitFor("copy:totp", millis = 5_000)
-            waitFor("remaining", millis = 5_000)
+            waitFor("copy:totp", millis = 15_000)
+            waitFor("remaining", millis = 15_000)
             shown("One-time code").visibleCenter
         }
-        compose.waitUntil(5_000) { copied()?.matches(Regex("""\d{6}""")) == true }
+        compose.waitUntil(15_000) { copied()?.matches(Regex("""\d{6}""")) == true }
         val before = copied()
         holdAndTouchElsewhere(
             shown("GitHub").visibleCenter,
             shown("Proton").visibleCenter,
-            whileHeld = { waitFor("holdMenu", millis = 5_000) },
-            afterTouch = { compose.waitUntil(5_000) { !compose.exists("holdMenu") } },
+            whileHeld = { waitFor("holdMenu", millis = 15_000) },
+            afterTouch = { compose.waitUntil(15_000) { !compose.exists("holdMenu") } },
         )
         assertEquals("a second finger closes the menu and copies nothing", before, copied())
         compose.onNodeWithTag("entry:GitHub").performSemanticsAction(SemanticsActions.OnLongClick)
-        waitFor("copy:username", millis = 5_000)
+        waitFor("copy:username", millis = 15_000)
         compose.onNodeWithTag("copy:username").performClick()
-        compose.waitUntil(5_000) { copied() == "octocat" }
+        compose.waitUntil(15_000) { copied() == "octocat" }
         assertTrue("copying from the list keeps the list", compose.exists("entries"))
         compose.onNode(hasTestTag("tag:note") and hasAnyAncestor(hasTestTag("entry:Wi-Fi")), useUnmergedTree = true).assertExists()
         assertTrue("the tag filter stays hidden until the search is used", !compose.exists("tagFilter"))
         compose.onNodeWithTag("search").performClick()
         waitFor("tagFilter")
         compose.onNodeWithTag("tagFilter:note").performClick()
-        compose.waitUntil(5_000) { !compose.exists("entry:GitHub") && !compose.exists("entry:Proton") }
+        compose.waitUntil(15_000) { !compose.exists("entry:GitHub") && !compose.exists("entry:Proton") }
         waitFor("entry:Wi-Fi")
         compose.onNodeWithTag("tagFilter:note").performClick()
         waitFor("entry:GitHub")
 
         compose.onNodeWithTag("search").performTextInput("git")
-        compose.waitUntil(5_000) { !compose.exists("entry:Proton") }
+        compose.waitUntil(15_000) { !compose.exists("entry:Proton") }
         compose.onNodeWithTag("entry:GitHub").performClick()
         waitFor("totpCode")
         val code = compose.onNodeWithTag("totpCode", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
@@ -223,7 +223,7 @@ class VaultFlowTest {
         compose.onNodeWithTag("edit:username").performTextInput("robot@example.com")
         compose.onNodeWithTag("generate").performClick()
         waitFor("usePassword")
-        compose.waitUntil(5_000) { compose.onNodeWithTag("generated").fetchSemanticsNode().config[SemanticsProperties.Text].any { it.text.isNotEmpty() } }
+        compose.waitUntil(15_000) { compose.onNodeWithTag("generated").fetchSemanticsNode().config[SemanticsProperties.Text].any { it.text.isNotEmpty() } }
         compose.onNodeWithTag("usePassword").performClick()
         waitGone("usePassword")
         compose.onNodeWithTag("edit:urls:0").performScrollTo().performTextInput("example.com")

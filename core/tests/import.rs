@@ -319,7 +319,8 @@ fn a_passkey_file_becomes_a_login_with_a_passkey() {
 
 #[test]
 fn first_start_keeps_each_sources_folders_as_groups_and_leaves_unfiled_entries_in_general() {
-    let cases: Vec<(Format, &[u8], Option<&[u8]>, &str, &str, &[&str])> = vec![
+    type RowCase<'a> = (Format, &'a [u8], Option<&'a [u8]>, &'a str, &'a str, &'a [&'a str]);
+    let cases: Vec<RowCase> = vec![
         (Format::Kdbx, KDBX, Some(WORD), "Server", "Work / Servers", &["Work", "Work / Servers"]),
         (Format::KeePassXml, XML, None, "Server", "Work / Servers", &["Work", "Work / Servers"]),
         (Format::KeePassCsv, CSV, None, "Server", "Work / Servers", &["Work", "Work / Servers"]),
@@ -343,10 +344,10 @@ fn first_start_keeps_each_sources_folders_as_groups_and_leaves_unfiled_entries_i
             .entries()
             .unwrap()
             .into_iter()
-            .find(|entry| entry.value(field::TITLE).as_deref() == Some(title))
+            .find(|entry| entry.value(field::TITLE) == Some(title))
             .and_then(|entry| entry.group());
         assert_eq!(entry_group, server_group, "{format:?} {title} keeps {nested}");
-        let unfiled = vault.entries().unwrap().into_iter().find(|entry| entry.value(field::TITLE).as_deref() == Some("Bare login"));
+        let unfiled = vault.entries().unwrap().into_iter().find(|entry| entry.value(field::TITLE) == Some("Bare login"));
         if let Some(entry) = unfiled {
             assert_eq!(entry.group(), None, "{format:?} unfiled entries stay in General");
         }

@@ -131,7 +131,7 @@ fn future_data(desk: &mut Device) -> Future {
         "signature": base64_of(b"future")
     }))
     .unwrap();
-    assert_eq!(replica.accept_statements("setup", None, &[statement.clone()]).unwrap(), 1);
+    assert_eq!(replica.accept_statements("setup", None, std::slice::from_ref(&statement)).unwrap(), 1);
     Future { id, blob, statement }
 }
 

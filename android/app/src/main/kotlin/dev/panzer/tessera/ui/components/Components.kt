@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,6 +59,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -179,15 +178,27 @@ internal fun normalizeIcon(source: ImageBitmap): ImageBitmap {
 }
 
 @Composable
-fun Tile(title: String, icon: ImageBitmap?, size: Dp, modifier: Modifier = Modifier) {
+fun Tile(
+    title: String,
+    icon: ImageBitmap?,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    logo: Boolean = false,
+    painter: Painter? = null,
+    iconTag: String = "tileIcon",
+) {
     val shape = RoundedCornerShape(size * 0.28f)
     val base = modifier.size(size).clip(shape)
+    val image = if (logo) Modifier.size(size * 0.625f) else Modifier.fillMaxSize()
+    val scale = if (logo) ContentScale.Fit else ContentScale.Crop
     Box(
-        modifier = base.background(if (icon != null) Palette.logoTile else Palette.tile(title)),
+        modifier = base.background(if (icon != null || painter != null) Palette.logoTile else Palette.tile(title)),
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null) {
-            Image(icon, contentDescription = null, modifier = Modifier.fillMaxSize().testTag("tileIcon"), contentScale = ContentScale.Crop)
+            Image(icon, contentDescription = null, modifier = image.testTag(iconTag), contentScale = scale)
+        } else if (painter != null) {
+            Image(painter, contentDescription = null, modifier = image.testTag(iconTag), contentScale = scale)
         } else {
             Text(
                 text = title.trim().firstOrNull()?.uppercase() ?: "?",

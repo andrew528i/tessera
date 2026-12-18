@@ -23,13 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -40,7 +36,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -50,7 +45,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -65,13 +59,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -97,6 +88,7 @@ import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.SelectableRow
 import dev.panzer.tessera.ui.components.SettingRow
 import dev.panzer.tessera.ui.components.TesseraTextField
+import dev.panzer.tessera.ui.components.Tile
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.data.AppSettings
@@ -193,20 +185,6 @@ fun browserTitle(id: String): String = when (browserKeyOf(id)) {
 }
 
 @Composable
-private fun SourceTile(tag: String, content: @Composable () -> Unit) {
-    Box(
-        Modifier
-            .size(32.dp)
-            .clip(RoundedCornerShape(32.dp * 0.28f))
-            .background(Palette.raised)
-            .testTag(tag),
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
-    }
-}
-
-@Composable
 private fun ImportSourceLogo(info: uniffi.tessera.ImportSourceInfo) {
     val context = LocalContext.current
     val title = stringResource(sourceTitleKey(info.titleKey))
@@ -220,27 +198,17 @@ private fun ImportSourceLogo(info: uniffi.tessera.ImportSourceInfo) {
         }
     }
     val tag = sourceTag(info.id)
-    SourceTile("sourceTile_$tag") {
-        val found = appIcon
-        if (found != null) {
-            Image(
-                bitmap = found,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(RoundedCornerShape(20.dp * 0.28f))
-                    .testTag("sourceAppIcon_$tag"),
-                contentScale = ContentScale.Crop,
-            )
-        } else {
-            val icon = SourceLogos.icon(info.logo)
-            if (icon != null) {
-                Image(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
-            } else {
-                Text(title.trim().firstOrNull()?.uppercase() ?: "?", color = Palette.text)
-            }
-        }
-    }
+    val found = appIcon
+    val icon = SourceLogos.icon(info.logo)
+    Tile(
+        title = title,
+        icon = found,
+        size = 32.dp,
+        modifier = Modifier.testTag("sourceTile_$tag"),
+        logo = true,
+        painter = if (found == null && icon != null) painterResource(icon) else null,
+        iconTag = if (found != null) "sourceAppIcon_$tag" else "tileIcon",
+    )
 }
 
 fun sourceTag(id: String): String = when (id) {
@@ -321,13 +289,14 @@ private fun ImportSourcePanel(
                         onClick = { browsersExpanded = !browsersExpanded },
                         tag = "${tagPrefix}OtherBrowsers",
                         leading = {
-                            SourceTile("sourceTile_OtherBrowsers") {
-                                Image(
-                                    painterResource(R.drawable.ic_source_browser),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                            Tile(
+                                title = stringResource(R.string.import_source_other_browsers),
+                                icon = null,
+                                size = 32.dp,
+                                modifier = Modifier.testTag("sourceTile_OtherBrowsers"),
+                                logo = true,
+                                painter = painterResource(R.drawable.ic_source_browser),
+                            )
                         },
                         trailing = {
                             Text(

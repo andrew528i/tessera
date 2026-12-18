@@ -681,6 +681,9 @@ class VaultListTest {
         compose.waitUntil(15_000) {
             compose.onAllNodes(hasTestTag("syncStatus") and hasText(app.getString(R.string.sync_newer_format)), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
         }
+    }
+
+    @Test
     fun theOneTimeCodeIsThereWithTheEntryOnTheFirstFrame() {
         runBlocking {
             app.vault.create(

@@ -2,6 +2,7 @@ use aws_lc_rs::hmac;
 use zeroize::Zeroizing;
 
 use crate::error::{Result, invalid};
+use crate::id::Id;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Algorithm {
@@ -274,6 +275,88 @@ impl Totp {
 
 pub fn normalize(text: &str) -> Result<String> {
     Ok(Totp::parse(text)?.uri())
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub id: Id,
+    pub title: String,
+    pub username: Option<String>,
+    pub urls: Vec<String>,
+    pub has_totp: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Destination {
+    Existing { id: Id, title: String, username: Option<String>, replace: bool },
+    New { title: String, username: Option<String> },
+}
+
+impl Destination {
+    pub fn title(&self) -> &str {
+        match self {
+            Self::Existing { title, .. } | Self::New { title, .. } => title,
+        }
+    }
+}
+
+fn folded(text: &str) -> String {
+    text.chars().filter(|character| character.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+fn issuer_matches(issuer: &str, entry: &Entry) -> bool {
+    let wanted = folded(issuer);
+    if wanted.is_empty() {
+        return false;
+    }
+    if folded(&entry.title) == wanted {
+        return true;
+    }
+    entry.urls.iter().any(|url| {
+        let host = crate::site::host(url);
+        if host.is_empty() {
+            return false;
+        }
+        let base = crate::site::base(&host);
+        folded(&host) == wanted || folded(&base) == wanted || folded(base.split('.').next().unwrap_or("")) == wanted
+    })
+}
+
+fn account_matches(account: Option<&str>, username: Option<&str>) -> bool {
+    let account = account.map(str::trim).filter(|account| !account.is_empty());
+    let username = username.map(str::trim).filter(|username| !username.is_empty());
+    match (account, username) {
+        (Some(account), Some(username)) => account.eq_ignore_ascii_case(username),
+        (None, None) => true,
+        _ => false,
+    }
+}
+
+pub fn destination(totp: &Totp, entries: &[Entry]) -> Destination {
+    let issuer = totp.issuer.as_deref().map(str::trim).filter(|issuer| !issuer.is_empty());
+    let account = totp.account.as_deref().map(str::trim).filter(|account| !account.is_empty());
+    let mut matched: Vec<&Entry> = entries
+        .iter()
+        .filter(|entry| account_matches(account, entry.username.as_deref()))
+        .filter(|entry| issuer.map_or(true, |issuer| issuer_matches(issuer, entry)))
+        .collect();
+    if issuer.is_none() && matched.len() > 1 {
+        matched.clear();
+    }
+    matched.sort_by_key(|entry| {
+        let exact = issuer.is_some_and(|issuer| folded(&entry.title) == folded(issuer));
+        (u8::from(!exact), entry.title.to_lowercase(), entry.id.to_string())
+    });
+    if let Some(entry) = matched.first() {
+        return Destination::Existing {
+            id: entry.id,
+            title: entry.title.clone(),
+            username: entry.username.clone(),
+            replace: entry.has_totp,
+        };
+    }
+    let title = issuer.or(account).unwrap_or("TOTP");
+    Destination::New { title: title.to_owned(), username: account.map(str::to_owned) }
 }
 
 const ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -560,6 +643,58 @@ mod tests {
         let link = format!("otpauth-migration://offline?data={}", percent_encode(&base64::engine::general_purpose::STANDARD.encode(&two)));
         assert!(Totp::parse(&link).unwrap_err().to_string().contains("2 accounts"));
         assert!(Totp::parse("otpauth-migration://offline?data=%%%").is_err());
+    }
+
+    #[test]
+    fn a_scanned_code_goes_to_the_matching_login_or_a_named_new_entry() {
+        let entry = |id: u8, title: &str, username: Option<&str>, urls: &[&str], has_totp: bool| Entry {
+            id: Id([id; 16]),
+            title: title.to_owned(),
+            username: username.map(str::to_owned),
+            urls: urls.iter().map(|url| url.to_string()).collect(),
+            has_totp,
+        };
+        let entries = vec![
+            entry(1, "Google", Some("work@example.com"), &["https://accounts.google.com"], true),
+            entry(2, "Google", Some("home@example.com"), &["https://accounts.google.com"], false),
+            entry(3, "GitHub", Some("octocat"), &["https://github.com"], false),
+        ];
+        let code = |issuer: Option<&str>, account: Option<&str>| {
+            let mut totp = Totp::new(SECRET).unwrap();
+            totp.issuer = issuer.map(str::to_owned);
+            totp.account = account.map(str::to_owned);
+            totp
+        };
+        assert_eq!(
+            destination(&code(Some("Google"), Some("work@example.com")), &entries),
+            Destination::Existing { id: Id([1; 16]), title: "Google".into(), username: Some("work@example.com".into()), replace: true }
+        );
+        assert_eq!(
+            destination(&code(Some("github"), Some("OCTOCAT")), &entries),
+            Destination::Existing { id: Id([3; 16]), title: "GitHub".into(), username: Some("octocat".into()), replace: false }
+        );
+        assert_eq!(
+            destination(&code(Some("Google"), Some("other@example.com")), &entries),
+            Destination::New { title: "Google".into(), username: Some("other@example.com".into()) }
+        );
+        assert_eq!(
+            destination(&code(Some("ACME Co"), Some("alice")), &entries),
+            Destination::New { title: "ACME Co".into(), username: Some("alice".into()) }
+        );
+        assert_eq!(destination(&code(None, Some("only@example.com")), &entries), Destination::New { title: "only@example.com".into(), username: Some("only@example.com".into()) });
+        assert_eq!(destination(&code(None, None), &entries), Destination::New { title: "TOTP".into(), username: None });
+        assert!(entries.iter().all(|entry| entry.title != "Imported TOTP"));
+        let linked = vec![entry(4, "Google Cloud", Some("work@example.com"), &["https://cloud.google.com"], false)];
+        assert_eq!(
+            destination(&code(Some("Google"), Some("work@example.com")), &linked),
+            Destination::Existing { id: Id([4; 16]), title: "Google Cloud".into(), username: Some("work@example.com".into()), replace: false }
+        );
+        let names = vec![entry(5, "Work Mail", Some("same@example.com"), &["https://mail.example.com"], false), entry(6, "Shop", Some("same@example.com"), &["https://shop.example.com"], false)];
+        assert_eq!(
+            destination(&code(None, Some("same@example.com")), &names),
+            Destination::New { title: "same@example.com".into(), username: Some("same@example.com".into()) },
+            "an issuer-less code is not guessed between two logins"
+        );
     }
 
     #[test]

@@ -675,6 +675,54 @@ TestCase {
         verify(!main.newerFormatOpen, "the status line only opens the help when an update is needed")
     }
 
+    function test_a_scanned_code_offer_asks_with_the_entry_and_accounts() {
+        main.showTotpOffer({
+            "uri": "otpauth://totp/Google:new%40example.com?secret=KRSXG5DSMRVXIZLT&issuer=Google",
+            "existing": false, "replace": false, "title": "Google",
+            "username": "new@example.com", "oldAccount": "", "newAccount": "new@example.com"
+        })
+        settle()
+        let dialog = findChild(main, "totpOfferDialog")
+        verify(dialog !== null && dialog.visible)
+        verify(dialog.title.indexOf("Google") >= 0, dialog.title)
+        compare(findChild(dialog, "totpOfferMessage").text, "new@example.com")
+        dialog.accept()
+        settle()
+        compare(fake.last("acceptTotpOffer"), ["acceptTotpOffer"])
+        main.showTotpOffer({
+            "uri": "otpauth://totp/Google:new%40example.com?secret=KRSXG5DSMRVXIZLT&issuer=Google",
+            "existing": true, "replace": true, "title": "Google",
+            "username": "work@example.com", "oldAccount": "old@example.com", "newAccount": "new@example.com"
+        })
+        settle()
+        dialog = findChild(main, "totpOfferDialog")
+        verify(dialog.visible)
+        verify(dialog.title.indexOf("new@example.com") >= 0, dialog.title)
+        verify(dialog.title.indexOf("Google") >= 0, dialog.title)
+        verify(findChild(dialog, "totpOfferMessage").text.indexOf("old@example.com") >= 0)
+        dialog.reject()
+        settle()
+        compare(fake.last("rejectTotpOffer"), ["rejectTotpOffer"])
+    }
+
+    function test_the_main_editor_takes_captured_codes_and_offers_others_again() {
+        main.selectEntry("/Work/GitHub")
+        main.startEdit()
+        settle()
+        main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "secret", "urls": "https://github.com", "totp": "" }, "snapshot")
+        settle()
+        const uri = "otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP"
+        main.setEditorTotp("/Work/GitHub", uri, false, "", "", "GitHub")
+        settle()
+        compare(named("entryTotpField").text, uri)
+        main.setEditorTotp("/Work/GitLab", "otpauth://totp/GitLab?secret=KRSXG5DSMRVXIZLT", false, "", "", "GitLab")
+        settle()
+        compare(fake.last("reofferTotp"), ["reofferTotp", "otpauth://totp/GitLab?secret=KRSXG5DSMRVXIZLT"])
+        compare(named("entryTotpField").text, uri)
+        main.cancelEditor()
+        settle()
+    }
+
     function test_duplicate_dialog_opens_the_saved_entry_or_keeps_editing() {
         settle()
         main.showDuplicate("/Work/GitHub", "This entry already exists. Open it from the list to change it.")

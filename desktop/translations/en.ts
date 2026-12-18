@@ -746,6 +746,16 @@
         <source>Save</source>
         <translation>Save</translation>
     </message>
+    <message>
+        <location filename="../qml/EntryForm.qml" line="1"/>
+        <source>Replace the code for %1 at %2?</source>
+        <translation>Replace the code for %1 at %2?</translation>
+    </message>
+    <message>
+        <location filename="../qml/EntryForm.qml" line="1"/>
+        <source>The saved code is for %1.</source>
+        <translation>The saved code is for %1.</translation>
+    </message>
 </context>
 <context>
     <name>GeneratedPasswords</name>
@@ -2645,6 +2655,16 @@
         <source>Not now</source>
         <translation>Not now</translation>
     </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="1"/>
+        <source>Save the code for %1?</source>
+        <translation>Save the code for %1?</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="1"/>
+        <source>The scanned code was not saved.</source>
+        <translation>The scanned code was not saved.</translation>
+    </message>
 </context>
 <context>
     <name>Overlay</name>
@@ -4161,6 +4181,16 @@
         <location filename="daemon.cpp" line="3"/>
         <source>entries are limited to 1 MiB</source>
         <translation>entries are limited to 1 MiB</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="1"/>
+        <source>Code saved to %1</source>
+        <translation>Code saved to %1</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="1"/>
+        <source>Saving the code…</source>
+        <translation>Saving the code…</translation>
     </message>
 </context>
 </TS>

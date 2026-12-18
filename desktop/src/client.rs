@@ -434,12 +434,59 @@ impl Client {
 
     pub fn import_totp(&self, path: &str, value: &str) -> Outcome<String> {
         let settings = totp::settings(value);
-        let normalized = totp::normalize(value, "Imported TOTP", settings.period.into(), settings.digits.into(), &settings.algorithm)?;
-        let mut session = guard(&self.session);
-        self.item(&mut session, path)?;
-        let fields = vec![FieldInput { name: "totp".into(), value: Some(Zeroizing::new(normalized.clone())), protected: true }];
-        self.call::<Value>(&mut session, &Request::Update { id: id(path)?, fields }, REQUEST_TIMEOUT)?;
+        let parsed = tessera_core::totp::Totp::parse(value).ok();
+        let fallback = parsed
+            .as_ref()
+            .and_then(|totp| totp.issuer.clone().or_else(|| totp.account.clone()))
+            .unwrap_or_else(|| "TOTP".into());
+        let normalized = totp::normalize(value, &fallback, settings.period.into(), settings.digits.into(), &settings.algorithm)?;
+        self.set_totp(path, &normalized)?;
         Ok(normalized)
+    }
+
+    pub fn set_totp(&self, path: &str, normalized: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        let id = id(path)?;
+        let _ = match self.call::<ItemView>(&mut session, &Request::Item { id }, REQUEST_TIMEOUT) {
+            Ok(item) => item,
+            Err(failure) if !failure.locked() => return Err(Failure::from("The entry no longer exists")),
+            Err(failure) => return Err(failure),
+        };
+        let fields = vec![FieldInput { name: "totp".into(), value: Some(Zeroizing::new(normalized.to_owned())), protected: true }];
+        self.call::<Value>(&mut session, &Request::Update { id, fields }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn totp_destination(
+        &self,
+        uri: &str,
+    ) -> Outcome<(tessera_core::totp::Destination, Option<String>)> {
+        let totp = tessera_core::totp::Totp::parse(uri).map_err(|error| Failure::from(error.to_string()))?;
+        let (entries, _) = self.entries()?;
+        let candidates: Vec<tessera_core::totp::Entry> = entries
+            .iter()
+            .filter_map(|entry| {
+                let id = entry["path"].as_str()?.parse::<Id>().ok()?;
+                Some(tessera_core::totp::Entry {
+                    id,
+                    title: entry["title"].as_str().unwrap_or_default().to_owned(),
+                    username: entry["username"].as_str().filter(|name| !name.is_empty()).map(str::to_owned),
+                    urls: entry["urls"].as_str().unwrap_or_default().lines().map(str::to_owned).collect(),
+                    has_totp: entry["hasTotp"].as_bool().unwrap_or(false),
+                })
+            })
+            .collect();
+        let destination = tessera_core::totp::destination(&totp, &candidates);
+        let old_account = match &destination {
+            tessera_core::totp::Destination::Existing { id, replace: true, username, .. } => {
+                let old = self.value(&id.to_string(), "totpUri")?;
+                tessera_core::totp::Totp::parse(&old)
+                    .ok()
+                    .and_then(|totp| totp.account.or(totp.issuer))
+                    .or_else(|| username.clone())
+            }
+            _ => None,
+        };
+        Ok((destination, old_account))
     }
 
     pub fn save_entry(&self, request: &Value) -> Outcome<String> {
@@ -1540,8 +1587,9 @@ mod tests {
     fn qr_import_sets_the_totp_of_an_entry() {
         let vault = Vault::new();
         let path = vault.add("Mail", "", "", "", "");
-        assert_eq!(vault.client.import_totp(&path, "jbsw y3dp ehpk 3pxp").unwrap(), "otpauth://totp/Imported%20TOTP?secret=JBSWY3DPEHPK3PXP");
+        assert_eq!(vault.client.import_totp(&path, "jbsw y3dp ehpk 3pxp").unwrap(), "otpauth://totp/TOTP?secret=JBSWY3DPEHPK3PXP");
         assert_eq!(vault.entries()[0]["hasTotp"], true);
+        assert_eq!(vault.client.import_totp(&path, "otpauth://totp/Google:me%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Google").unwrap(), "otpauth://totp/Google%3Ame%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Google");
     }
 
     #[test]

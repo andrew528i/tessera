@@ -142,7 +142,11 @@ QtObject {
     function notify(message) { record("notify", [message]) }
     function markBackgroundNotified() { record("markBackgroundNotified") }
     function exportPasskey(path, password, file) { record("exportPasskey", [path]) }
-    function captureEditorTotp() { record("captureEditorTotp") }
+    function captureEditorTotp(editor, path, site, oldTotp) { record("captureEditorTotp", [editor, path, site, oldTotp]) }
+    function noteEditor(editor, open, path) { record("noteEditor", [editor, open, path]) }
+    function acceptTotpOffer() { record("acceptTotpOffer") }
+    function rejectTotpOffer() { record("rejectTotpOffer") }
+    function reofferTotp(uri) { record("reofferTotp", [uri]) }
     function previewImport(path, password, keyFile) { record("previewImport", [path, password, keyFile]) }
     function importFile(path, password, keyFile, placement, group) { record("importFile", [path, password, keyFile, placement, group]) }
     function exportFile(password, path) {}

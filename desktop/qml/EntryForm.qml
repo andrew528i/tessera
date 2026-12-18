@@ -28,6 +28,10 @@ ColumnLayout {
     property var customFields: []
     property var protectedFields: []
     property bool newCustomHidden: false
+    property string pendingTotpUri: ""
+    property string replaceOldAccount: ""
+    property string replaceNewAccount: ""
+    property string replaceSite: ""
     property bool duplicateOpen: false
     property string duplicatePath: ""
     property string duplicateMessage: ""
@@ -51,6 +55,7 @@ ColumnLayout {
     signal generateRequested()
     signal totpCaptureRequested()
     signal edited()
+    signal totpDiscarded()
     signal cancelRequested()
     signal closeRequested()
 
@@ -394,10 +399,43 @@ ColumnLayout {
         passwordField.forceActiveFocus()
     }
 
-    function setTotp(value) {
+    function setTotp(value, replace, oldAccount, newAccount, site) {
+        if (replace) {
+            pendingTotpUri = value
+            replaceOldAccount = oldAccount || site
+            replaceNewAccount = newAccount || site
+            replaceSite = site || titleField.text.trim()
+            totpReplaceDialog.open()
+            return
+        }
+        applyTotp(value)
+    }
+
+    function applyTotp(value) {
         totpField.text = value
         syncTotpOptions()
         edited()
+    }
+
+    Dialog {
+        id: totpReplaceDialog
+        objectName: "totpReplaceDialog"
+        title: qsTr("Replace the code for %1 at %2?").arg(form.replaceNewAccount).arg(form.replaceSite)
+        modal: true
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round((parent.height - height) / 2)
+        width: 360
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        contentItem: Label {
+            objectName: "totpReplaceMessage"
+            width: 336
+            text: qsTr("The saved code is for %1.").arg(form.replaceOldAccount)
+            color: theme.windowText
+            font.pixelSize: 12
+            wrapMode: Text.WordWrap
+        }
+        onAccepted: form.applyTotp(form.pendingTotpUri)
+        onRejected: form.totpDiscarded()
     }
 
     function reset() {

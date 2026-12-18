@@ -80,7 +80,9 @@ ApplicationWindow {
     signal urlOpenRequested(string url)
     signal detailsRequested(string path, bool hasTotp, bool silent, int totpPeriod)
     signal editRequested(string path)
-    signal editorTotpCaptureRequested()
+    signal editorTotpCaptureRequested(string path, string site, string oldTotp)
+    signal totpReofferRequested(string uri)
+    signal editorStateRequested(bool open, string path)
     signal totpImportRequested(string path, string uri)
     signal entryDeleteRequested(string path)
     signal passkeyExportRequested(string path, string password, string file)
@@ -648,6 +650,7 @@ ApplicationWindow {
         if (view !== "list") {
             view = "list"
         }
+        reportEditorState()
     }
 
     // An unlock asked for keeps the editor's draft, and the save it interrupted runs again once the
@@ -832,6 +835,7 @@ ApplicationWindow {
         editorDraftAvailable = true
         entryForm.start({ "group": currentGroup === ungrouped ? "" : currentGroup, "title": placeTitle(place) }, true)
         entryForm.setPassword(password)
+        reportEditorState()
     }
 
     function showGroupManager() {
@@ -1019,6 +1023,11 @@ ApplicationWindow {
         entryForm.validationError = error
     }
 
+    function reportEditorState() {
+        const open = view === "editor"
+        editorStateRequested(open, open ? entryForm.originalPath : "")
+    }
+
     function startAdd() {
         if (loading || unlockVisible || view !== "list") {
             return
@@ -1035,6 +1044,7 @@ ApplicationWindow {
         }
         editorDraftAvailable = true
         entryForm.start({ "group": group }, true)
+        reportEditorState()
     }
 
     function startEdit(entry) {
@@ -1053,6 +1063,7 @@ ApplicationWindow {
         status = ""
         statusError = false
         entryForm.start(entry, false)
+        reportEditorState()
         loading = true
         editRequested(entry.path)
     }
@@ -1068,6 +1079,7 @@ ApplicationWindow {
             editFromDetails = false
             showDetails()
         }
+        reportEditorState()
         Qt.callLater(focusCurrentField)
     }
 
@@ -1086,6 +1098,7 @@ ApplicationWindow {
         loading = false
         if (view === "editor" && entryForm.originalPath === path) {
             entryForm.setValues(values, snapshot, protectedList || [])
+            reportEditorState()
         }
     }
 
@@ -1120,9 +1133,16 @@ ApplicationWindow {
         }
     }
 
-    function setEditorTotp(uri) {
-        if (view === "editor") {
-            entryForm.setTotp(uri)
+    function setEditorTotp(path, uri, replace, oldAccount, newAccount, site) {
+        if (arguments.length === 1) {
+            uri = path
+            path = entryForm.originalPath
+            replace = false
+        }
+        if (view === "editor" && entryForm.originalPath === path) {
+            entryForm.setTotp(uri, replace, oldAccount, newAccount, site)
+        } else {
+            totpReofferRequested(uri)
         }
     }
 
@@ -1143,10 +1163,11 @@ ApplicationWindow {
         view = "list"
         status = ""
         statusError = false
+        reportEditorState()
         Qt.callLater(focusCurrentField)
     }
 
-    function entrySaved(path) {
+    function entrySaved(path, openDetails = false) {
         savingEntry = false
         entryForm.reset()
         importExportView.reset()
@@ -1156,12 +1177,13 @@ ApplicationWindow {
             generatedForgetRequested(savingGeneratedId)
             savingGeneratedId = ""
         }
-        detailsAfterReload = editFromDetails
+        detailsAfterReload = editFromDetails || openDetails
         editFromDetails = false
         view = "list"
         search.text = ""
         pendingEntryPath = path
         notify(qsTr("Entry saved"))
+        reportEditorState()
         Qt.callLater(focusCurrentField)
     }
 
@@ -1380,7 +1402,8 @@ ApplicationWindow {
                     window.saveEntryRequested(request)
                 }
                 onGenerateRequested: window.generateRequested(generatedView.styleSpec.name, generatedView.styleLength)
-                onTotpCaptureRequested: window.editorTotpCaptureRequested()
+                onTotpCaptureRequested: window.editorTotpCaptureRequested(entryForm.originalPath, entryForm.title.trim(), entryForm.totpUri)
+                onTotpDiscarded: window.notify(qsTr("The scanned code was not saved."))
                 onCancelRequested: window.requestDiscard()
                 maxCardsHeight: Math.max(160, window.fixedHeight - 150 - (window.helpVisible ? helpGrid.implicitHeight + 10 : 0))
                 onCloseRequested: window.closeEditor()

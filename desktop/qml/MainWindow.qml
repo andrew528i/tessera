@@ -92,6 +92,7 @@ Window {
     property string duplicatePath: ""
     property string duplicateMessage: ""
     property bool wizardBusy: false
+    property var totpOffer: null
     property string pendingImportPath: ""
     property var importSources: []
     readonly property string ungrouped: "\u0000general"
@@ -369,12 +370,22 @@ Window {
         }
     }
 
+    function reportEditorState() {
+        if (!api) {
+            return
+        }
+        const open = editing || creatingEntry
+        api.noteEditor("main", open, open ? pendingEditorPath : "")
+    }
+
     function startNew(group) {
         if (!api) {
             return
         }
         creatingEntry = true
         editing = false
+        pendingEditorPath = ""
+        reportEditorState()
         api.editEntry("")
     }
 
@@ -384,23 +395,42 @@ Window {
         }
         creatingEntry = false
         editing = true
+        pendingEditorPath = selectedPath
+        reportEditorState()
         api.editEntry(selectedPath)
     }
 
     function setEditorValues(path, values, snapshot, protectedList) {
+        if (!editing && !creatingEntry) {
+            return
+        }
         pendingEditorPath = path || ""
         pendingEditorValues = values || ({})
         pendingEditorSnapshot = snapshot || ""
         pendingEditorProtected = protectedList || []
         editorValuesRequested()
+        reportEditorState()
         if (editing || creatingEntry) {
             section = "passwords"
         }
     }
 
-    function setEditorTotp(uri) {
-        pendingEditorTotp = uri || ""
-        editorTotpRequested()
+    function setEditorTotp(path, uri, replace, oldAccount, newAccount, site) {
+        if ((editing || creatingEntry) && pendingEditorPath === path) {
+            pendingEditorTotp = uri || ""
+            pendingEditorTotpReplace = !!replace
+            pendingEditorTotpOld = oldAccount || ""
+            pendingEditorTotpNew = newAccount || ""
+            pendingEditorTotpSite = site || ""
+            editorTotpRequested()
+        } else {
+            api.reofferTotp(uri)
+        }
+    }
+
+    function showTotpOffer(data) {
+        totpOffer = data
+        totpOfferDialog.open()
     }
 
     function setWebsiteIcon(site, icon, quality) {
@@ -464,6 +494,7 @@ Window {
         detailsLoading = true
         duplicateOpen = false
         main.editorResetRequested()
+        reportEditorState()
     }
 
     function handleScreen(screen, data) {
@@ -486,6 +517,7 @@ Window {
         editing = false
         creatingEntry = false
         main.editorResetRequested()
+        reportEditorState()
     }
 
     function deleteSelected() {
@@ -831,6 +863,10 @@ Window {
     property string pendingEditorSnapshot: ""
     property var pendingEditorProtected: []
     property string pendingEditorTotp: ""
+    property bool pendingEditorTotpReplace: false
+    property string pendingEditorTotpOld: ""
+    property string pendingEditorTotpNew: ""
+    property string pendingEditorTotpSite: ""
     Shortcut { sequence: "Ctrl+F"; enabled: main.visible; onActivated: { main.section = "passwords"; main.focusSearchRequested() } }
     Shortcut { sequence: "Ctrl+N"; enabled: main.visible; onActivated: main.startNew("") }
     Shortcut { sequence: "Ctrl+E"; enabled: main.visible; onActivated: main.startEdit() }
@@ -1328,7 +1364,9 @@ Window {
                     editorForm.creating = false
                 }
             }
-            function onEditorTotpRequested() { editorForm.setTotp(main.pendingEditorTotp) }
+            function onEditorTotpRequested() {
+                editorForm.setTotp(main.pendingEditorTotp, main.pendingEditorTotpReplace, main.pendingEditorTotpOld, main.pendingEditorTotpNew, main.pendingEditorTotpSite)
+            }
         }
         Shortcut {
             sequence: "Ctrl+A"
@@ -1837,7 +1875,8 @@ Window {
                     onEdited: {}
                     onSaveRequested: function(request) { main.api.saveEntry(JSON.stringify(request)) }
                     onGenerateRequested: {}
-                    onTotpCaptureRequested: main.api.captureEditorTotp()
+                    onTotpCaptureRequested: main.api.captureEditorTotp("main", editorForm.originalPath, editorForm.title.trim(), editorForm.totpUri)
+                    onTotpDiscarded: main.showMessage(qsTr("The scanned code was not saved."), false)
                     onCancelRequested: main.cancelEditor()
                     onCloseRequested: main.cancelEditor()
                 }
@@ -1861,6 +1900,46 @@ Window {
             wrapMode: Text.WordWrap
         }
         onAccepted: main.restoreVersion(version)
+    }
+
+    Dialog {
+        id: totpOfferDialog
+        objectName: "totpOfferDialog"
+        title: main.totpOffer
+            ? (main.totpOffer.replace
+                ? qsTr("Replace the code for %1 at %2?").arg(main.totpOffer.newAccount || main.totpOffer.username || "").arg(main.totpOffer.title)
+                : qsTr("Save the code for %1?").arg(main.totpOffer.title))
+            : ""
+        modal: true
+        x: Math.round((main.width - width) / 2)
+        y: Math.round((main.height - height) / 2)
+        width: 420
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        contentItem: Label {
+            objectName: "totpOfferMessage"
+            width: 396
+            visible: text.length > 0
+            text: main.totpOffer
+                ? (main.totpOffer.replace
+                    ? qsTr("The saved code is for %1.").arg(main.totpOffer.oldAccount || main.totpOffer.username || main.totpOffer.title)
+                    : (main.totpOffer.username || ""))
+                : ""
+            color: theme.windowText
+            font.pixelSize: 12
+            wrapMode: Text.WordWrap
+        }
+        onAccepted: {
+            if (main.totpOffer) {
+                main.api.acceptTotpOffer()
+            }
+            main.totpOffer = null
+        }
+        onRejected: {
+            if (main.totpOffer) {
+                main.api.rejectTotpOffer()
+            }
+            main.totpOffer = null
+        }
     }
 
     Dialog {

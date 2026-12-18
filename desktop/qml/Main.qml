@@ -89,6 +89,12 @@ Item {
         function onEntrySaved(path) {
             mainWindow.editorSaved(path)
         }
+        function onEntrySavedOpen(path) {
+            mainWindow.editorSaved(path)
+        }
+        function onTotpOfferReady(offer) {
+            mainWindow.showTotpOffer(JSON.parse(offer))
+        }
         function onMutationDone(message) {
             mainWindow.showMessage(message, false)
             mainWindow.wizardBusy = false
@@ -127,8 +133,10 @@ Item {
         onUrlOpenRequested: url => backend.openUrl(url)
         onDetailsRequested: (path, hasTotp, silent, totpPeriod) => backend.loadDetails(path, hasTotp, silent, totpPeriod)
         onEditRequested: path => backend.editEntry(path)
-        onEditorTotpCaptureRequested: backend.captureEditorTotp()
+        onEditorTotpCaptureRequested: (path, site, oldTotp) => backend.captureEditorTotp("quick", path, site, oldTotp)
         onTotpImportRequested: (path, uri) => backend.importTotpIntoEntry(path, uri)
+        onTotpReofferRequested: uri => backend.reofferTotp(uri)
+        onEditorStateRequested: (open, path) => backend.noteEditor("quick", open, path)
         onEntryDeleteRequested: path => backend.deleteEntries(JSON.stringify([path]))
         onPasskeyExportRequested: (path, password, file) => backend.exportPasskey(path, password, file)
         onGroupCreateRequested: path => backend.createGroup(path)
@@ -160,7 +168,6 @@ Item {
     Backend {
         id: backend
         windowVisible: overlay.visible
-        windowView: overlay.view
         windowStatus: overlay.status
 
         onHideRequested: overlay.hide()
@@ -179,7 +186,6 @@ Item {
         onSmsCodesReady: codes => overlay.setSmsCodes(JSON.parse(codes))
         onGeneratedReady: items => overlay.setGeneratedPasswords(JSON.parse(items))
         onFreshPasswordReady: password => overlay.setFreshPassword(password)
-        onTotpImportStarted: uri => overlay.beginTotpImport(uri)
         onDetailsReady: (path, fields, attachments, totp, validUntil) => {
             const parsedFields = JSON.parse(fields)
             overlay.setDetails(path, parsedFields, JSON.parse(attachments), totp, validUntil)
@@ -195,11 +201,15 @@ Item {
             overlay.setEditorValues(path, parsed, snapshot, protectedNames)
             mainWindow.setEditorValues(path, parsed, snapshot, protectedNames)
         }
-        onEditorTotpReady: uri => {
-            overlay.setEditorTotp(uri)
-            mainWindow.setEditorTotp(uri)
+        onEditorTotpReady: (editor, path, uri, replace, oldAccount, newAccount, site) => {
+            if (editor === "main") {
+                mainWindow.setEditorTotp(path, uri, replace, oldAccount, newAccount, site)
+            } else if (editor === "quick") {
+                overlay.setEditorTotp(path, uri, replace, oldAccount, newAccount, site)
+            }
         }
         onEntrySaved: path => overlay.entrySaved(path)
+        onEntrySavedOpen: path => overlay.entrySaved(path, true)
         onMutationDone: message => overlay.mutationFinished(message)
         onPasswordGenerated: password => overlay.generatedPassword(password)
         onWebsiteIconReady: (site, icon, quality) => overlay.setWebsiteIcon(site, icon, quality)

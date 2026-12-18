@@ -28,7 +28,6 @@ pub mod qobject {
         #[qobject]
         #[qml_element]
         #[qproperty(bool, window_visible, cxx_name = "windowVisible")]
-        #[qproperty(QString, window_view, cxx_name = "windowView")]
         #[qproperty(QString, window_status, cxx_name = "windowStatus")]
         #[qproperty(bool, main_visible, cxx_name = "mainVisible")]
         #[qproperty(QString, main_section, cxx_name = "mainSection")]
@@ -71,9 +70,6 @@ pub mod qobject {
         #[cxx_name = "freshPasswordReady"]
         fn fresh_password_ready(self: Pin<&mut Backend>, password: QString);
         #[qsignal]
-        #[cxx_name = "totpImportStarted"]
-        fn totp_import_started(self: Pin<&mut Backend>, uri: QString);
-        #[qsignal]
         #[cxx_name = "detailsReady"]
         fn details_ready(self: Pin<&mut Backend>, path: QString, fields: QString, attachments: QString, totp: QString, valid_until: f64);
         #[qsignal]
@@ -84,10 +80,25 @@ pub mod qobject {
         fn editor_values_ready(self: Pin<&mut Backend>, path: QString, values: QString, protected_list: QString, snapshot: QString);
         #[qsignal]
         #[cxx_name = "editorTotpReady"]
-        fn editor_totp_ready(self: Pin<&mut Backend>, uri: QString);
+        fn editor_totp_ready(
+            self: Pin<&mut Backend>,
+            editor: QString,
+            path: QString,
+            uri: QString,
+            replace: bool,
+            old_account: QString,
+            new_account: QString,
+            site: QString,
+        );
+        #[qsignal]
+        #[cxx_name = "totpOfferReady"]
+        fn totp_offer_ready(self: Pin<&mut Backend>, offer: QString);
         #[qsignal]
         #[cxx_name = "entrySaved"]
         fn entry_saved(self: Pin<&mut Backend>, path: QString);
+        #[qsignal]
+        #[cxx_name = "entrySavedOpen"]
+        fn entry_saved_open(self: Pin<&mut Backend>, path: QString);
         #[qsignal]
         #[cxx_name = "mutationDone"]
         fn mutation_done(self: Pin<&mut Backend>, message: QString);
@@ -184,10 +195,22 @@ pub mod qobject {
         fn edit_entry(self: Pin<&mut Backend>, path: &QString);
         #[qinvokable]
         #[cxx_name = "captureEditorTotp"]
-        fn capture_editor_totp(self: Pin<&mut Backend>);
+        fn capture_editor_totp(self: Pin<&mut Backend>, editor: &QString, path: &QString, site: &QString, old_totp: &QString);
+        #[qinvokable]
+        #[cxx_name = "noteEditor"]
+        fn note_editor(self: Pin<&mut Backend>, editor: &QString, open: bool, path: &QString);
         #[qinvokable]
         #[cxx_name = "importTotpIntoEntry"]
         fn import_totp_into_entry(self: Pin<&mut Backend>, path: &QString, uri: &QString);
+        #[qinvokable]
+        #[cxx_name = "acceptTotpOffer"]
+        fn accept_totp_offer(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "rejectTotpOffer"]
+        fn reject_totp_offer(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "reofferTotp"]
+        fn reoffer_totp(self: Pin<&mut Backend>, uri: &QString);
         #[qinvokable]
         #[cxx_name = "deleteEntry"]
         fn delete_entry(self: Pin<&mut Backend>, path: &QString);
@@ -407,7 +430,6 @@ pub static OPEN_FILE: Mutex<Option<String>> = Mutex::new(None);
 
 pub struct BackendRust {
     window_visible: bool,
-    window_view: QString,
     window_status: QString,
     main_visible: bool,
     main_section: QString,
@@ -450,7 +472,6 @@ impl Default for BackendRust {
         let events: Arc<dyn Fn(Event) + Send + Sync> = Arc::new(|_| {});
         Self {
             window_visible: false,
-            window_view: QString::default(),
             window_status: QString::default(),
             main_visible: false,
             main_section: QString::default(),
@@ -548,7 +569,7 @@ impl Backend {
     }
 
     fn drive(mut self: Pin<&mut Self>, action: impl FnOnce(&mut Controller)) {
-        let window = Window { visible: *self.window_visible(), view: self.window_view().to_string(), status: self.window_status().to_string() };
+        let window = Window { visible: *self.window_visible(), status: self.window_status().to_string() };
         let mut state = self.as_mut().rust_mut();
         state.controller.window = window;
         action(&mut state.controller);
@@ -637,7 +658,6 @@ impl Backend {
             Update::SmsCodes(codes) => self.sms_codes_ready(json(&Value::from(codes))),
             Update::Generated(items) => self.generated_ready(json(&Value::from(items))),
             Update::FreshPassword(password) => self.fresh_password_ready(text(password.as_str())),
-            Update::TotpImport(uri) => self.totp_import_started(text(&uri)),
             Update::Details { path, fields, attachments, totp, valid_until } => {
                 self.details_ready(text(&path), json(&Value::from(fields)), json(&Value::from(attachments)), text(totp.as_str()), valid_until);
             }
@@ -647,8 +667,12 @@ impl Backend {
                 let guarded = serde_json::to_value(&editable.protected).unwrap_or_default();
                 self.editor_values_ready(text(&path), json(&values), json(&guarded), text(&editable.snapshot));
             }
-            Update::EditorTotp(uri) => self.editor_totp_ready(text(&uri)),
+            Update::EditorTotp { editor, path, uri, replace, old_account, new_account, site } => {
+                self.editor_totp_ready(text(&editor), text(&path), text(&uri), replace, text(&old_account), text(&new_account), text(&site));
+            }
+            Update::TotpOffer(offer) => self.totp_offer_ready(text(&offer)),
             Update::EntrySaved(path) => self.entry_saved(text(&path)),
+            Update::EntrySavedOpen(path) => self.entry_saved_open(text(&path)),
             Update::Duplicate { path, message } => self.duplicate_entry(text(&path), text(&message)),
             Update::MutationFinished(message) => self.mutation_done(text(&crate::native::tr(&message))),
             Update::PasswordGenerated(password) => self.password_generated(text(password.as_str())),
@@ -798,13 +822,32 @@ impl qobject::Backend {
         self.drive(move |controller| controller.edit_entry(path));
     }
 
-    pub fn capture_editor_totp(self: Pin<&mut Self>) {
-        self.drive(Controller::capture_editor_totp);
+    pub fn capture_editor_totp(self: Pin<&mut Self>, editor: &QString, path: &QString, site: &QString, old_totp: &QString) {
+        let (editor, path, site, old_totp) = (editor.to_string(), path.to_string(), site.to_string(), old_totp.to_string());
+        self.drive(move |controller| controller.capture_editor_totp(editor, path, site, old_totp));
+    }
+
+    pub fn note_editor(self: Pin<&mut Self>, editor: &QString, open: bool, path: &QString) {
+        let (editor, path) = (editor.to_string(), path.to_string());
+        self.drive(move |controller| controller.note_editor(editor, open, path));
     }
 
     pub fn import_totp_into_entry(self: Pin<&mut Self>, path: &QString, uri: &QString) {
         let (path, uri) = (path.to_string(), uri.to_string());
         self.drive(move |controller| controller.import_totp_into_entry(path, uri));
+    }
+
+    pub fn accept_totp_offer(self: Pin<&mut Self>) {
+        self.drive(Controller::accept_totp_offer);
+    }
+
+    pub fn reject_totp_offer(self: Pin<&mut Self>) {
+        self.drive(Controller::reject_totp_offer);
+    }
+
+    pub fn reoffer_totp(self: Pin<&mut Self>, uri: &QString) {
+        let uri = uri.to_string();
+        self.drive(move |controller| controller.reoffer_totp(uri));
     }
 
     pub fn export_passkey(self: Pin<&mut Self>, path: &QString, password: &QString, file: &QString) {

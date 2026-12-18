@@ -34,14 +34,14 @@ OverlayTestCase {
         const button = child("entryTotpQrButton")
         const icon = findChild(button, "buttonIcon")
         tryCompare(icon, "progress", 1.0)
-        let captures = 0
-        root.editorTotpCaptureRequested.connect(() => ++captures)
+        let captures = []
+        root.editorTotpCaptureRequested.connect((path, site, oldTotp) => captures.push([path, site, oldTotp]))
         click(button)
-        compare(captures, 1)
+        compare(captures, [["/Work/GitHub", "GitHub", original]])
 
         root.loading = true
         root.hide()
-        root.setEditorTotp(imported)
+        root.setEditorTotp("/Work/GitHub", imported, false, "", "", "GitHub")
         root.showStatus("TOTP imported from the screen. Review and save the entry.")
         settle()
         const form = child("entryForm")
@@ -52,6 +52,46 @@ OverlayTestCase {
         compare(child("entryTotpPeriod").value, 45)
         compare(child("entryTotpDigits").value, 8)
         compare(child("entryTotpAlgorithm").currentText, "SHA256")
+    }
+
+    function test_replacing_a_saved_code_asks_first_with_both_accounts() {
+        const original = "otpauth://totp/Google:old%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Google"
+        const imported = "otpauth://totp/Google:new%40example.com?secret=KRSXG5DSMRVXIZLT&issuer=Google"
+        root.startEdit(entries[0])
+        loadEditor(entries[0], "secret", original)
+        root.setEditorTotp("/Work/GitHub", imported, true, "old@example.com", "new@example.com", "Google")
+        settle()
+        const form = child("entryForm")
+        const dialog = findChild(form, "totpReplaceDialog")
+        verify(dialog !== null && dialog.visible)
+        verify(dialog.title.indexOf("new@example.com") >= 0, dialog.title)
+        verify(dialog.title.indexOf("Google") >= 0, dialog.title)
+        verify(findChild(dialog, "totpReplaceMessage").text.indexOf("old@example.com") >= 0)
+        compare(form.totpUri, original, "nothing changes before the answer")
+        let rejected = 0
+        form.totpDiscarded.connect(() => ++rejected)
+        dialog.reject()
+        settle()
+        compare(form.totpUri, original)
+        compare(rejected, 1)
+        root.setEditorTotp("/Work/GitHub", imported, true, "old@example.com", "new@example.com", "Google")
+        settle()
+        findChild(form, "totpReplaceDialog").accept()
+        settle()
+        compare(form.totpUri, imported)
+        root.discardEditor()
+    }
+
+    function test_a_capture_for_another_editor_is_offered_again_not_applied() {
+        let reoffered = []
+        root.totpReofferRequested.connect(uri => reoffered.push(uri))
+        root.startEdit(entries[0])
+        loadEditor(entries[0], "secret", root.totpUri)
+        const imported = "otpauth://totp/Mail?secret=KRSXG5DSMRVXIZLT"
+        root.setEditorTotp("/Work/GitLab", imported, false, "", "", "GitLab")
+        compare(reoffered, [imported])
+        compare(child("entryForm").totpUri, root.totpUri)
+        root.discardEditor()
     }
 
     function test_add_button_generates_in_the_chosen_style_and_shows_the_password() {

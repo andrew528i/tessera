@@ -244,7 +244,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         text = text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
         color = Palette.faint,
-        modifier = modifier.padding(start = 4.dp, bottom = 8.dp, top = 4.dp),
+        modifier = modifier.padding(bottom = 8.dp, top = 4.dp),
     )
 }
 

@@ -514,6 +514,33 @@ class BackupFlowTest {
     }
 
     @Test
+    fun reviewSectionHeadersShareTheContentLeftEdge() {
+        val password = arguments.getString("password") ?: "correct horse battery"
+        startReviewVault(password) {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(FieldValue("title", "Already login", false), FieldValue("username", "already@example.com", false), FieldValue("password", "already-secret", true)),
+                null,
+            )
+        }
+        writeDownload(
+            "keepass-import.xml",
+            xml(
+                entry("AAECAwQFBgcICQoLDA0ODw==", "Already login", "already@example.com", "already-secret") +
+                    entry("AQEBAQEBAQEBAQEBAQEBAQ==", "Fresh login", "fresh@example.com", "fresh-secret"),
+            ),
+        )
+        importXml()
+        waitFor("sectionToggle:copies")
+        waitFor("sectionToggle:new")
+        val summary = compose.onNode(hasText("2 logins"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+        val copies = compose.onNode(hasText("ALREADY IN TESSERA · 1"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+        val fresh = compose.onNode(hasText("NEW ENTRIES · 1"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+        assertTrue("Already in Tessera starts on the content edge: $summary vs $copies", Math.abs(summary - copies) <= 1f)
+        assertTrue("New entries starts on the content edge: $summary vs $fresh", Math.abs(summary - fresh) <= 1f)
+    }
+
+    @Test
     fun aBackupSavedToDocumentsKeepsItsExtension() {
         val password = arguments.getString("password") ?: "correct horse battery"
         device.executeShellCommand("mkdir -p /sdcard/Documents")

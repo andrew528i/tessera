@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="real_create_account">Create account</string>
+    <string name="real_sign_in">Sign in</string>
+    <string name="real_welcome_back">Welcome back</string>
+    <string name="real_verify_email">Verify your email</string>
+    <string name="real_code_email">Enter the code we sent to your email</string>
+    <string name="real_code_sms">Enter the code we sent by SMS</string>
+    <string name="real_create_proton">Create your Proton Account</string>
+    <string name="real_username">Username</string>
+    <string name="real_proton_me">proton.me</string>
+</resources>

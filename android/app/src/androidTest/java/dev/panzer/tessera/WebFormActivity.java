@@ -72,6 +72,32 @@ public class WebFormActivity extends Activity {
                     + "<input name=d3 inputmode=numeric maxlength=1 aria-label='Digit 3'><input name=d4 inputmode=numeric maxlength=1 aria-label='Digit 4'>"
                     + "<input name=d5 inputmode=numeric maxlength=1 aria-label='Digit 5'><input name=d6 inputmode=numeric maxlength=1 aria-label='Digit 6'></form>";
                 break;
+            case "binance":
+                body = "<form onsubmit='return false'><p>Create account</p>"
+                    + "<input name=email type=email autocomplete=username placeholder='Email/Phone (without country code)' aria-label='Email/Phone (without country code)'>"
+                    + "<input name=password type=password autocomplete=new-password placeholder='Password' aria-label='Password'>"
+                    + "<button>Create account</button></form>";
+                break;
+            case "bybit":
+                body = "<form onsubmit='return false'>"
+                    + "<input name=login type=text placeholder='Enter email/phone (without code)' aria-label='Enter email/phone (without code)'>"
+                    + "<input name=password type=password autocomplete=current-password placeholder='Password' aria-label='Password'>"
+                    + "<button>Log in</button></form>";
+                break;
+            case "tuta":
+                body = "<form onsubmit='return false'><p>Tuta</p>"
+                    + "<input name=username type=text autocomplete='new-password' placeholder='Username' aria-label='Username'>"
+                    + "<input name=pw type=password autocomplete='new-password' placeholder='Set password' aria-label='Set password'>"
+                    + "<input name=pw2 type=password autocomplete='new-password' placeholder='Repeat password' aria-label='Repeat password'>"
+                    + "<button>Sign up</button></form>";
+                break;
+            case "hidden":
+                body = "<form onsubmit='return false'><p>Check your email</p>"
+                    + "<input name=email type=email autocomplete=username placeholder='Email' aria-label='Email'>"
+                    + "<input type=hidden name=passwd>"
+                    + "<input name=password type=password autocomplete=current-password style='display:none'>"
+                    + "<button>Next</button></form>";
+                break;
             default:
                 body = "<form onsubmit='return false'><input name=email type=email autocomplete=email placeholder='Email' value='" + email + "'>"
                     + "<input name=password type=password autocomplete=new-password placeholder='Create a password'>"

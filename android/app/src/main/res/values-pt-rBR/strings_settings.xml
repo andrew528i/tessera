@@ -374,7 +374,7 @@
     <string name="import_conflict_group">em %1$s</string>
     <string name="import_changed_fields">Alterado: %1$s</string>
     <string name="import_select_all">Selecionar tudo</string>
-    <string name="import_select_none">Nenhum</string>
+    <string name="import_select_none">Desmarcar tudo</string>
     <plurals name="import_button">
         <item quantity="one">Importar %1$d entrada</item>
         <item quantity="other">Importar %1$d entradas</item>
@@ -405,7 +405,7 @@
     <string name="activity_undo_inbox_restored">O login voltará à versão anterior</string>
     <string name="activity_undo_inbox_none">Nada mudará: o login já tem esta senha</string>
     <string name="import_error_unsupported_title">Este arquivo não é compatível</string>
-    <string name="import_error_unsupported_line">Escolha um arquivo .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif ou .json</string>
+    <string name="import_error_unsupported_line">Escolha um arquivo exportado de um dos aplicativos acima</string>
     <string name="import_error_restricted_title">Este arquivo só abre no Bitwarden</string>
     <string name="import_error_restricted_line">Exporte de novo e escolha JSON “Protegido por senha”</string>
     <string name="import_error_restricted_step1">Abra o Bitwarden → Ferramentas → Exportar cofre</string>

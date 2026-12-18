@@ -12,6 +12,7 @@ IDENTICAL_ALLOWED = {
     'CVV', 'Computer', 'Ctrl+L', 'Details', 'General', 'Hotkeys', 'Journal',
     'Journal (Ctrl+Shift+A)', 'KeePassXC', '1Password', 'Bitwarden', 'Login', 'MM/YY', 'Name', 'Note', 'Notes', 'PIN',
     'Passkey', 'Passphrase', 'Password', 'SMS', 'Secret', '%1 s', 'Super+P', 'TOTP', 'Tessera', 'Visible',
+    '1 login', '%1 logins', '1 note', '%1 notes', '1 passkey', '%1 passkeys',
     'Website', 'Websites', 'ssh-ed25519 AAAA…', 'tesserad: {error}', '{}: {error}',
 }
 CYRILLIC_TESSERA = re.compile(r'[Тт][её][сс][её][рp]', re.IGNORECASE)

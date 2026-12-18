@@ -386,6 +386,8 @@ class BackupFlowTest {
         importXml()
         waitFor("importRow:uuid:AAECAwQFBgcICQoLDA0ODw==")
         waitFor("sectionToggle:recycle")
+        waitForText("2 logins")
+        waitForText("Deselect all")
         assertFalse("the recycle section starts collapsed", compose.exists("importRow:uuid:AQEBAQEBAQEBAQEBAQEBAQ=="))
         compose.onNodeWithTag("sectionToggle:recycle").performSemanticsAction(SemanticsActions.OnClick)
         waitFor("importRow:uuid:AQEBAQEBAQEBAQEBAQEBAQ==")

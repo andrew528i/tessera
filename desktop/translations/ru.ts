@@ -1080,7 +1080,7 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="688" />
         <source>The file holds nothing to import</source>
-        <translation>В файле нет ничего нового</translation>
+        <translation>В файле нет ничего нового</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="697" />
@@ -1156,7 +1156,7 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="185" />
         <source>Choose File format: JSON and “Password protected”</source>
-        <translation>Выберите формат файла JSON и «Защищённый паролем»</translation>
+        <translation>Выберите формат файла JSON и «Защищённый паролем»</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="186" />
@@ -1166,12 +1166,12 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="192" />
         <source>This file opens only in Bitwarden</source>
-        <translation>Этот файл открывается только в Bitwarden</translation>
+        <translation>Этот файл открывается только в Bitwarden</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="192" />
         <source>Export again and choose “Password protected” JSON</source>
-        <translation>Экспортируйте его снова и выберите JSON «Защищённый паролем»</translation>
+        <translation>Экспортируйте его снова и выберите «Защищённый паролем» JSON</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="198" />
@@ -1179,9 +1179,8 @@
         <translation>Этот файл не поддерживается</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="198" />
-        <source>Pick a .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif or .json file</source>
-        <translation>Выберите файл .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif или .json</translation>
+        <source>Choose a file exported from one of the apps above</source>
+        <translation>Выберите файл, экспортированный из одного из приложений выше</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="204" />
@@ -1192,7 +1191,7 @@
         <location filename="../qml/ImportExport.qml" line="204" />
         <location filename="../qml/ImportExport.qml" line="236" />
         <source>It could not be read. Export it again from the app that made it.</source>
-        <translation>Не удалось его прочитать. Экспортируйте его снова из приложения, в котором он создан.</translation>
+        <translation>Не удалось его прочитать. Экспортируйте его снова из приложения, в котором он создан.</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="210" />
@@ -1204,7 +1203,7 @@
         <location filename="../qml/ImportExport.qml" line="210" />
         <location filename="../qml/ImportExport.qml" line="292" />
         <source>This file has no entries. Export it again from the app that made it.</source>
-        <translation>В этом файле нет записей. Экспортируйте его снова из приложения, в котором он создан.</translation>
+        <translation>В этом файле нет записей. Экспортируйте его снова из приложения, в котором он создан.</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="217" />
@@ -1257,22 +1256,22 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="339" />
         <source>1 weak password</source>
-        <translation>Слабых паролей: 1</translation>
+        <translation>1 слабый</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="339" />
         <source>%1 weak passwords</source>
-        <translation>Слабых паролей: %1</translation>
+        <translation>%1 слабых</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="340" />
         <source>1 reused password</source>
-        <translation>Повторяющихся паролей: 1</translation>
+        <translation>1 повторяющийся</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="340" />
         <source>%1 reused passwords</source>
-        <translation>Повторяющихся паролей: %1</translation>
+        <translation>%1 повторяющихся</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="341" />
@@ -1375,7 +1374,71 @@
         <location filename="../qml/ImportExport.qml" line="859" />
         <source>Export</source>
         <translation>Экспортировать</translation>
+    </message>    <message>
+        <source>1 login</source>
+        <translation>логинов: 1</translation>
     </message>
+    <message>
+        <source>%1 logins</source>
+        <translation>логинов: %1</translation>
+    </message>
+    <message>
+        <source>1 note</source>
+        <translation>заметок: 1</translation>
+    </message>
+    <message>
+        <source>%1 notes</source>
+        <translation>заметок: %1</translation>
+    </message>
+    <message>
+        <source>1 card</source>
+        <translation>карт: 1</translation>
+    </message>
+    <message>
+        <source>%1 cards</source>
+        <translation>карт: %1</translation>
+    </message>
+    <message>
+        <source>1 SSH key</source>
+        <translation>SSH-ключей: 1</translation>
+    </message>
+    <message>
+        <source>%1 SSH keys</source>
+        <translation>SSH-ключей: %1</translation>
+    </message>
+    <message>
+        <source>1 passkey</source>
+        <translation>ключей доступа: 1</translation>
+    </message>
+    <message>
+        <source>%1 passkeys</source>
+        <translation>ключей доступа: %1</translation>
+    </message>
+    <message>
+        <source>1 already in Tessera</source>
+        <translation>1 уже в Tessera</translation>
+    </message>
+    <message>
+        <source>%1 already in Tessera</source>
+        <translation>%1 уже в Tessera</translation>
+    </message>
+    <message>
+        <source>1 from the recycle bin</source>
+        <translation>1 из корзины</translation>
+    </message>
+    <message>
+        <source>%1 from the recycle bin</source>
+        <translation>%1 из корзины</translation>
+    </message>    <message>
+        <source>Already in Tessera</source>
+        <translation>Уже в Tessera</translation>
+    </message>
+    <message>
+        <source>From the recycle bin</source>
+        <translation>Из корзины</translation>
+    </message>
+
+
 </context>
 <context>
     <name>Main</name>
@@ -2061,7 +2124,7 @@
     <message>
         <location filename="../qml/MainWindow.qml" line="1167" />
         <source>Your passwords live encrypted on your own devices and sync between them directly</source>
-        <translation>Ваши пароли хранятся в зашифрованном виде на ваших устройствах и синхронизируются между ними напрямую</translation>
+        <translation>Ваши пароли хранятся в зашифрованном виде на ваших устройствах и синхронизируются между ними напрямую</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="1185" />
@@ -3875,6 +3938,17 @@
         <location filename="daemon.cpp" line="48" />
         <source>{}: {error}</source>
         <translation>{}: {error}</translation>
+    </message>
+</context>
+<context>
+    <name>ImportTitle</name>
+    <message>
+        <source>Import</source>
+        <translation>Импорт</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Экспорт</translation>
     </message>
 </context>
 </TS>

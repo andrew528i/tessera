@@ -374,7 +374,7 @@
     <string name="import_conflict_group">in %1$s</string>
     <string name="import_changed_fields">Modificato: %1$s</string>
     <string name="import_select_all">Seleziona tutto</string>
-    <string name="import_select_none">Nessuno</string>
+    <string name="import_select_none">Deseleziona tutto</string>
     <plurals name="import_button">
         <item quantity="one">Importa %1$d voce</item>
         <item quantity="other">Importa %1$d voci</item>
@@ -405,7 +405,7 @@
     <string name="activity_undo_inbox_restored">Il login tornerà alla versione precedente</string>
     <string name="activity_undo_inbox_none">Non cambierà nulla: il login ha già questa password</string>
     <string name="import_error_unsupported_title">Questo file non è supportato</string>
-    <string name="import_error_unsupported_line">Scegli un file .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif o .json</string>
+    <string name="import_error_unsupported_line">Scegli un file esportato da una delle app precedenti</string>
     <string name="import_error_restricted_title">Questo file si apre solo in Bitwarden</string>
     <string name="import_error_restricted_line">Esportalo di nuovo e scegli JSON «Protetto da password»</string>
     <string name="import_error_restricted_step1">Apri Bitwarden → Strumenti → Esporta cassaforte</string>

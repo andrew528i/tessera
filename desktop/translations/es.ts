@@ -1179,9 +1179,8 @@
         <translation>Este archivo no es compatible</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="198" />
-        <source>Pick a .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif or .json file</source>
-        <translation>Elige un archivo .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif o .json</translation>
+        <source>Choose a file exported from one of the apps above</source>
+        <translation>Elige un archivo exportado desde una de las aplicaciones anteriores</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="204" />
@@ -1375,7 +1374,71 @@
         <location filename="../qml/ImportExport.qml" line="859" />
         <source>Export</source>
         <translation>Exportar</translation>
+    </message>    <message>
+        <source>1 login</source>
+        <translation>1 inicio de sesión</translation>
     </message>
+    <message>
+        <source>%1 logins</source>
+        <translation>%1 inicios de sesión</translation>
+    </message>
+    <message>
+        <source>1 note</source>
+        <translation>1 nota</translation>
+    </message>
+    <message>
+        <source>%1 notes</source>
+        <translation>%1 notas</translation>
+    </message>
+    <message>
+        <source>1 card</source>
+        <translation>1 tarjeta</translation>
+    </message>
+    <message>
+        <source>%1 cards</source>
+        <translation>%1 tarjetas</translation>
+    </message>
+    <message>
+        <source>1 SSH key</source>
+        <translation>1 clave SSH</translation>
+    </message>
+    <message>
+        <source>%1 SSH keys</source>
+        <translation>%1 claves SSH</translation>
+    </message>
+    <message>
+        <source>1 passkey</source>
+        <translation>1 clave de acceso</translation>
+    </message>
+    <message>
+        <source>%1 passkeys</source>
+        <translation>%1 claves de acceso</translation>
+    </message>
+    <message>
+        <source>1 already in Tessera</source>
+        <translation>1 ya en Tessera</translation>
+    </message>
+    <message>
+        <source>%1 already in Tessera</source>
+        <translation>%1 ya en Tessera</translation>
+    </message>
+    <message>
+        <source>1 from the recycle bin</source>
+        <translation>1 de la papelera</translation>
+    </message>
+    <message>
+        <source>%1 from the recycle bin</source>
+        <translation>%1 de la papelera</translation>
+    </message>    <message>
+        <source>Already in Tessera</source>
+        <translation>Ya en Tessera</translation>
+    </message>
+    <message>
+        <source>From the recycle bin</source>
+        <translation>De la papelera</translation>
+    </message>
+
+
 </context>
 <context>
     <name>Main</name>
@@ -3875,6 +3938,17 @@
         <location filename="daemon.cpp" line="48" />
         <source>{}: {error}</source>
         <translation>{}: {error}</translation>
+    </message>
+</context>
+<context>
+    <name>ImportTitle</name>
+    <message>
+        <source>Import</source>
+        <translation>Importar</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Exportación</translation>
     </message>
 </context>
 </TS>

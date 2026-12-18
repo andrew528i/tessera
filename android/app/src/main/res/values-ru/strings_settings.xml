@@ -312,7 +312,7 @@
     <string name="import_importing">Импорт...</string>
     <string name="import_renamed">%1$d переименовано</string>
     <string name="import_skipped">%1$d пропущено</string>
-    <string name="import_nothing">В файле нет ничего нового</string>
+    <string name="import_nothing">В файле нет ничего нового</string>
     <string name="import_open_health">Открыть проверку паролей</string>
     <string name="import_done">Готово</string>
     <string name="import_delete_title">Этот файл не зашифрован</string>
@@ -331,22 +331,32 @@
     <string name="bring_text">Tessera может перенести пароли из резервной копии Tessera или из другого менеджера паролей</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d логин</item>
-        <item quantity="other">%1$d логинов</item>
+        <item quantity="few">%1$d логина</item>
+        <item quantity="many">%1$d логинов</item>
+        <item quantity="other">%1$d логина</item>
     </plurals>
     <plurals name="import_count_notes">
         <item quantity="one">%1$d заметка</item>
-        <item quantity="other">%1$d заметок</item>
+        <item quantity="few">%1$d заметки</item>
+        <item quantity="many">%1$d заметок</item>
+        <item quantity="other">%1$d заметки</item>
     </plurals>
     <plurals name="import_count_cards">
         <item quantity="one">%1$d карта</item>
-        <item quantity="other">%1$d карт</item>
+        <item quantity="few">%1$d карты</item>
+        <item quantity="many">%1$d карт</item>
+        <item quantity="other">%1$d карты</item>
     </plurals>
     <plurals name="import_count_ssh">
         <item quantity="one">%1$d SSH-ключ</item>
-        <item quantity="other">%1$d SSH-ключей</item>
+        <item quantity="few">%1$d SSH-ключа</item>
+        <item quantity="many">%1$d SSH-ключей</item>
+        <item quantity="other">%1$d SSH-ключа</item>
     </plurals>
     <plurals name="import_count_passkeys">
         <item quantity="one">%1$d passkey</item>
+        <item quantity="few">%1$d passkey</item>
+        <item quantity="many">%1$d passkey</item>
         <item quantity="other">%1$d passkey</item>
     </plurals>
     <plurals name="import_added">
@@ -392,7 +402,7 @@
     <string name="import_conflict_group">в группе %1$s</string>
     <string name="import_changed_fields">Изменено: %1$s</string>
     <string name="import_select_all">Выбрать все</string>
-    <string name="import_select_none">Ничего</string>
+    <string name="import_select_none">Снять все</string>
     <plurals name="import_button">
         <item quantity="one">Импортировать %1$d запись</item>
         <item quantity="few">Импортировать %1$d записи</item>
@@ -425,17 +435,17 @@
     <string name="activity_undo_inbox_restored">Логин вернётся к предыдущей версии</string>
     <string name="activity_undo_inbox_none">Ничего не изменится: у логина уже есть этот пароль</string>
     <string name="import_error_unsupported_title">Этот файл не поддерживается</string>
-    <string name="import_error_unsupported_line">Выберите файл .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif или .json</string>
-    <string name="import_error_restricted_title">Этот файл открывается только в Bitwarden</string>
-    <string name="import_error_restricted_line">Экспортируйте его снова и выберите JSON «Защищённый паролем»</string>
+    <string name="import_error_unsupported_line">Выберите файл, экспортированный из одного из приложений выше</string>
+    <string name="import_error_restricted_title">Этот файл открывается только в Bitwarden</string>
+    <string name="import_error_restricted_line">Экспортируйте его снова и выберите «Защищённый паролем» JSON</string>
     <string name="import_error_restricted_step1">Откройте Bitwarden → Инструменты → Экспорт хранилища</string>
-    <string name="import_error_restricted_step2">Выберите формат файла JSON и «Защищённый паролем»</string>
+    <string name="import_error_restricted_step2">Выберите формат файла JSON и «Защищённый паролем»</string>
     <string name="import_error_restricted_step3">Введите пароль файла и экспортируйте</string>
     <string name="import_how">Как?</string>
     <string name="import_error_damaged_title">Этот файл повреждён</string>
-    <string name="import_error_damaged_line">Не удалось его прочитать. Экспортируйте его снова из приложения, в котором он создан.</string>
+    <string name="import_error_damaged_line">Не удалось его прочитать. Экспортируйте его снова из приложения, в котором он создан.</string>
     <string name="import_error_empty_title">Нечего импортировать</string>
-    <string name="import_error_empty_line">В этом файле нет записей. Экспортируйте его снова из приложения, в котором он создан.</string>
+    <string name="import_error_empty_line">В этом файле нет записей. Экспортируйте его снова из приложения, в котором он создан.</string>
     <string name="import_error_choose_another">Выберите другой файл</string>
     <string name="import_error_generic_title">Не удалось открыть этот файл</string>
     <string name="import_wrong_password_title">Неверный пароль</string>
@@ -449,15 +459,15 @@
         <item quantity="other">Импортировано %1$d записи</item>
     </plurals>
     <plurals name="import_health_weak">
-        <item quantity="one">%1$d слабый пароль</item>
-        <item quantity="few">%1$d слабых пароля</item>
-        <item quantity="many">%1$d слабых паролей</item>
-        <item quantity="other">%1$d слабого пароля</item>
+        <item quantity="one">%1$d слабый</item>
+        <item quantity="few">%1$d слабых</item>
+        <item quantity="many">%1$d слабых</item>
+        <item quantity="other">%1$d слабых</item>
     </plurals>
     <plurals name="import_health_reused">
-        <item quantity="one">%1$d повторяющийся пароль</item>
-        <item quantity="few">%1$d повторяющихся пароля</item>
-        <item quantity="many">%1$d повторяющихся паролей</item>
-        <item quantity="other">%1$d повторяющегося пароля</item>
+        <item quantity="one">%1$d повторяющийся</item>
+        <item quantity="few">%1$d повторяющихся</item>
+        <item quantity="many">%1$d повторяющихся</item>
+        <item quantity="other">%1$d повторяющихся</item>
     </plurals>
 </resources>

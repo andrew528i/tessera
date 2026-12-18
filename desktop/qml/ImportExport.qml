@@ -21,7 +21,12 @@ ColumnLayout {
     property string issueLine: ""
     property string summaryText: ""
     property string groupsText: ""
-    property string healthLabel: ""
+    property string healthCounts: ""
+    property string previewCountsText: ""
+    property var previewAlreadyRows: []
+    property var previewRecycleRows: []
+    property bool alreadyExpanded: false
+    property bool recycleExpanded: false
     property var issueSteps: []
     property bool issueHow: false
     property bool keyHint: false
@@ -92,6 +97,44 @@ ColumnLayout {
         }
     }
 
+    component PreviewDifference: ColumnLayout {
+        id: differenceRoot
+        property string prefix: "importPreview"
+        property string caption: ""
+        property var rows: []
+        property bool open: false
+        signal toggled()
+        Layout.fillWidth: true
+        spacing: 2
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: differenceLabel.implicitHeight
+            Label {
+                id: differenceLabel
+                objectName: differenceRoot.prefix
+                text: (differenceRoot.open ? "▾ " : "▸ ") + differenceRoot.caption + " · " + differenceRoot.rows.length
+                color: palette.placeholderText
+                font.pixelSize: 12
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: differenceRoot.toggled()
+            }
+        }
+        Repeater {
+            model: differenceRoot.open ? differenceRoot.rows : []
+            Label {
+                required property var modelData
+                Layout.fillWidth: true
+                Layout.leftMargin: 14
+                wrapMode: Text.WordWrap
+                text: modelData.title
+                color: palette.placeholderText
+                font.pixelSize: 11
+            }
+        }
+    }
+
     function clearIssue() {
         issueTitle = ""
         issueLine = ""
@@ -143,7 +186,12 @@ ColumnLayout {
         report = ({})
         summaryText = ""
         groupsText = ""
-        healthLabel = ""
+        healthCounts = ""
+        previewCountsText = ""
+        previewAlreadyRows = []
+        previewRecycleRows = []
+        alreadyExpanded = false
+        recycleExpanded = false
         keyHint = false
         clearIssue()
     }
@@ -202,7 +250,7 @@ ColumnLayout {
             return
         }
         if (kind === "unsupported") {
-            showIssue(qsTr("This file is not supported"), qsTr("Pick a .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif or .json file"), [])
+            showIssue(qsTr("This file is not supported"), qsTr("Choose a file exported from one of the apps above"), [])
             keyHint = false
             stage = "pick"
             return
@@ -294,16 +342,37 @@ ColumnLayout {
         previewRequested(filePath, password, keyFilePath)
     }
 
+    function previewCounts(value) {
+        const data = value || {}
+        const parts = []
+        const logins = Math.max(0, (data.logins || 0) - (data.passkeys || 0))
+        if (logins > 0) parts.push(logins === 1 ? qsTr("1 login") : qsTr("%1 logins").arg(logins))
+        if ((data.notes || 0) > 0) parts.push(data.notes === 1 ? qsTr("1 note") : qsTr("%1 notes").arg(data.notes))
+        if ((data.cards || 0) > 0) parts.push(data.cards === 1 ? qsTr("1 card") : qsTr("%1 cards").arg(data.cards))
+        if ((data.ssh || 0) > 0) parts.push(data.ssh === 1 ? qsTr("1 SSH key") : qsTr("%1 SSH keys").arg(data.ssh))
+        if ((data.passkeys || 0) > 0) parts.push(data.passkeys === 1 ? qsTr("1 passkey") : qsTr("%1 passkeys").arg(data.passkeys))
+        return parts.join(" · ")
+    }
+
     function setPreview(value) {
         if (!value || !(value.total > 0)) {
             showIssue(qsTr("Nothing to import"), qsTr("This file has no entries. Export it again from the app that made it."), [])
             preview = ({})
+            previewCountsText = ""
+            previewAlreadyRows = []
+            previewRecycleRows = []
             keyHint = false
             stage = "pick"
             return
         }
         clearIssue()
         preview = value
+        const rows = value.rows || []
+        previewCountsText = previewCounts(value)
+        previewAlreadyRows = rows.filter(row => !row.in_recycle_bin && row.status && row.status.kind === "copy")
+        previewRecycleRows = rows.filter(row => row.in_recycle_bin)
+        alreadyExpanded = false
+        recycleExpanded = false
         stage = "preview"
     }
 
@@ -329,7 +398,7 @@ ColumnLayout {
         clearIssue()
         summaryText = reportLine()
         groupsText = groupsLine()
-        healthLabel = healthText()
+        healthCounts = healthText()
         stage = "summary"
     }
 
@@ -351,7 +420,7 @@ ColumnLayout {
         const parts = []
         if (weak > 0) parts.push(weak === 1 ? qsTr("1 weak password") : qsTr("%1 weak passwords").arg(weak))
         if (reused > 0) parts.push(reused === 1 ? qsTr("1 reused password") : qsTr("%1 reused passwords").arg(reused))
-        return parts.length > 0 ? parts.join(", ") + " · " + qsTr("Review") : ""
+        return parts.join(" · ")
     }
 
     function startExport() {
@@ -398,13 +467,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        Label {
-            text: qsTr("Import and export")
-            color: palette.windowText
-            font.pixelSize: 15
-            font.weight: Font.DemiBold
-        }
-        Item { Layout.fillWidth: true }
+        spacing: 8
         OverlayButton {
             objectName: "importExportBack"
             text: "←"
@@ -415,6 +478,18 @@ ColumnLayout {
             ToolTip.text: qsTr("Back")
             Accessible.name: qsTr("Back")
         }
+        Label {
+            objectName: "importExportTitle"
+            text: importExport.stage === "home"
+                ? qsTr("Import and export")
+                : importExport.stage === "exportCredentials"
+                    ? qsTranslate("ImportTitle", "Export")
+                    : qsTranslate("ImportTitle", "Import")
+            color: palette.windowText
+            font.pixelSize: 15
+            font.weight: Font.DemiBold
+        }
+        Item { Layout.fillWidth: true }
     }
 
     ColumnLayout {
@@ -698,9 +773,23 @@ ColumnLayout {
             wrapMode: Text.WordWrap
             color: palette.windowText
             font.pixelSize: 12
-            text: importExport.preview.total > 0
-                ? qsTr("%1 entries: %2 logins, %3 notes, %4 cards, %5 SSH keys, %6 passkeys").arg(importExport.preview.total).arg(importExport.preview.logins).arg(importExport.preview.notes).arg(importExport.preview.cards).arg(importExport.preview.ssh).arg(importExport.preview.passkeys)
-                : qsTr("The file holds nothing to import")
+            text: importExport.previewCountsText.length > 0 ? importExport.previewCountsText : qsTr("The file holds nothing to import")
+        }
+        PreviewDifference {
+            prefix: "importPreviewAlready"
+            caption: qsTr("Already in Tessera")
+            rows: importExport.previewAlreadyRows
+            open: importExport.alreadyExpanded
+            visible: importExport.previewAlreadyRows.length > 0
+            onToggled: importExport.alreadyExpanded = !importExport.alreadyExpanded
+        }
+        PreviewDifference {
+            prefix: "importPreviewRecycle"
+            caption: qsTr("From the recycle bin")
+            rows: importExport.previewRecycleRows
+            open: importExport.recycleExpanded
+            visible: importExport.previewRecycleRows.length > 0
+            onToggled: importExport.recycleExpanded = !importExport.recycleExpanded
         }
         Repeater {
             model: importExport.preview.skipped || []
@@ -803,15 +892,26 @@ ColumnLayout {
             font.pixelSize: 12
             text: importExport.groupsText
         }
-        OverlayButton {
-            objectName: "openHealth"
-            visible: importExport.healthLabel.length > 0
-            variant: "quiet"
-            flush: true
-            fontSize: 12
-            Layout.alignment: Qt.AlignLeft
-            text: importExport.healthLabel
-            onClicked: importExport.healthRequested()
+        RowLayout {
+            visible: importExport.healthCounts.length > 0
+            Layout.fillWidth: true
+            spacing: 8
+            Label {
+                objectName: "importHealthCounts"
+                Layout.alignment: Qt.AlignVCenter
+                color: palette.placeholderText
+                font.pixelSize: 12
+                text: importExport.healthCounts
+            }
+            OverlayButton {
+                objectName: "openHealth"
+                variant: "quiet"
+                flush: true
+                fontSize: 12
+                Layout.alignment: Qt.AlignVCenter
+                text: qsTr("Review")
+                onClicked: importExport.healthRequested()
+            }
         }
         OverlayButton {
             objectName: "importDoneButton"

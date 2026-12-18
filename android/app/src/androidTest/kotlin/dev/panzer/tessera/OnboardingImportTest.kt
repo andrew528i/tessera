@@ -272,8 +272,10 @@ class OnboardingImportTest {
         startPicked("sourceKeepassxc", "weak.xml", "onboarding-weak.xml", "application/xml")
         finishToDone()
         waitFor("openHealth")
-        val link = text("openHealth")
-        assertTrue("the link says why: $link", link.contains("weak passwords") && link.contains("Review"))
+        waitFor("importHealthCounts")
+        val counts = text("importHealthCounts")
+        assertTrue("the counts say why: $counts", counts.contains("weak passwords") && counts.contains("reused passwords"))
+        assertEquals("Review", text("openHealth"))
         leaveSummary()
         waitFor("entry:Weak one")
     }
@@ -367,7 +369,7 @@ class OnboardingImportTest {
         pickFile("onboarding-note.txt")
         waitFor("importErrorTitle")
         assertEquals("This file is not supported", text("importErrorTitle"))
-        assertTrue(text("importError").contains(".tessera"))
+        assertEquals("Choose a file exported from one of the apps above", text("importError"))
     }
 
     @Test

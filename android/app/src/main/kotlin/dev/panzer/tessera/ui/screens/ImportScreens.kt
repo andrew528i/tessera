@@ -193,13 +193,16 @@ private fun sourceMatches(sources: List<uniffi.tessera.ImportSourceInfo>, source
 
 private enum class ImportStep { Source, Pick, Credentials, Preview, Placement, Summary }
 
-fun previewSummary(context: Context, preview: ImportPreview): List<String> = listOfNotNull(
-    preview.logins.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_count_logins, it.toInt(), it.toInt()) },
-    preview.notes.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_count_notes, it.toInt(), it.toInt()) },
-    preview.cards.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_count_cards, it.toInt(), it.toInt()) },
-    preview.ssh.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_count_ssh, it.toInt(), it.toInt()) },
-    preview.passkeys.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_count_passkeys, it.toInt(), it.toInt()) },
-)
+fun previewSummary(context: Context, preview: ImportPreview): List<String> {
+    val logins = if (preview.passkeys > preview.logins) 0u else preview.logins - preview.passkeys
+    return listOfNotNull(
+        logins.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_count_logins, it.toInt(), it.toInt()) },
+        preview.notes.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_count_notes, it.toInt(), it.toInt()) },
+        preview.cards.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_count_cards, it.toInt(), it.toInt()) },
+        preview.ssh.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_count_ssh, it.toInt(), it.toInt()) },
+        preview.passkeys.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_count_passkeys, it.toInt(), it.toInt()) },
+    )
+}
 
 fun skipReason(context: Context, reason: String): String = when (reason) {
     "recycle-bin" -> context.getString(R.string.import_skipped_recycle)
@@ -230,13 +233,13 @@ fun importGroupsLine(context: Context, result: uniffi.tessera.FileImportResult):
         context.resources.getQuantityString(R.plurals.settings_groups_count, it.toInt(), it.toInt())
     }
 
-fun importHealthLink(context: Context, result: uniffi.tessera.FileImportResult): String? {
+fun importHealthCounts(context: Context, result: uniffi.tessera.FileImportResult): String? {
     val parts = listOfNotNull(
         result.weak.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_health_weak, it.toInt(), it.toInt()) },
         result.reused.takeIf { it > 0u }?.let { context.resources.getQuantityString(R.plurals.import_health_reused, it.toInt(), it.toInt()) },
     )
     if (parts.isEmpty()) return null
-    return parts.joinToString(", ") + " · " + context.getString(R.string.import_review)
+    return parts.joinToString(" · ")
 }
 
 @Composable
@@ -631,8 +634,14 @@ fun ImportFlowScreen(
                             importGroupsLine(context, report)?.let { groups ->
                                 Text(groups, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag("importGroups"))
                             }
-                            importHealthLink(context, report)?.let { link ->
-                                QuietButton(link, onClick = onHealth, flush = true, tag = "openHealth")
+                            importHealthCounts(context, report)?.let { counts ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(counts, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag("importHealthCounts"))
+                                    QuietButton(stringResource(R.string.import_review), onClick = onHealth, flush = true, tag = "openHealth")
+                                }
                             }
                             PrimaryButton(stringResource(R.string.import_done), onClick = { onDone(null) }, tag = "importDone", fill = false)
                         }
@@ -726,9 +735,9 @@ private fun ReviewList(
         listOf(
             ReviewSection("conflicts", R.string.import_section_conflicts, filtered.filter { !it.inRecycleBin && it.status == ImportRowStatus.CONFLICT }),
             ReviewSection("updates", R.string.import_section_updates, filtered.filter { !it.inRecycleBin && it.status == ImportRowStatus.UPDATE }),
-            ReviewSection("new", R.string.import_section_new, filtered.filter { !it.inRecycleBin && it.status == ImportRowStatus.NEW }),
             ReviewSection("copies", R.string.import_section_copies, filtered.filter { !it.inRecycleBin && it.status == ImportRowStatus.COPY }),
             ReviewSection("recycle", R.string.import_section_recycle, filtered.filter { it.inRecycleBin }),
+            ReviewSection("new", R.string.import_section_new, filtered.filter { !it.inRecycleBin && it.status == ImportRowStatus.NEW }),
         ).filter { it.rows.isNotEmpty() }
     }
     val conflictRows = preview.rows.filter { !it.inRecycleBin && it.status == ImportRowStatus.CONFLICT }
@@ -738,13 +747,7 @@ private fun ReviewList(
         if (row.status == ImportRowStatus.CONFLICT && !row.inRecycleBin && choiceFor(row) == ConflictChoice.SKIP) return@count false
         true
     }
-    val conflicts = preview.rows.count { it.status == ImportRowStatus.CONFLICT && !it.inRecycleBin }
-    val copies = preview.rows.count { it.status == ImportRowStatus.COPY && !it.inRecycleBin }
-    val header = listOfNotNull(
-        context.resources.getQuantityString(R.plurals.import_review_entries, preview.rows.size, preview.rows.size),
-        conflicts.takeIf { it > 0 }?.let { context.resources.getQuantityString(R.plurals.import_review_conflicts, it, it) },
-        copies.takeIf { it > 0 }?.let { context.resources.getQuantityString(R.plurals.import_review_already, it, it) },
-    ).joinToString(" · ")
+    val header = previewSummary(context, preview).joinToString(" · ").ifEmpty { context.getString(R.string.import_nothing) }
     Column(modifier) {
         Text(
             header,
@@ -755,7 +758,7 @@ private fun ReviewList(
         if (preview.rows.isNotEmpty()) {
             SearchField(query, onFocus = {}, onChange = onQuery)
         }
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 8.dp)) {
+        LazyColumn(Modifier.weight(1f).testTag("importReviewList"), contentPadding = PaddingValues(bottom = 24.dp)) {
             sections.forEach { section ->
                 val open = query.isNotBlank() || expanded[section.id] ?: (section.id != "copies" && section.id != "recycle")
                 val keys = section.rows.map { it.key }

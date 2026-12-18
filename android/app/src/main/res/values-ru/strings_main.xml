@@ -2,7 +2,7 @@
 <resources>
     <string name="main_undo">Отменить</string>
 
-    <string name="start_subtitle">Ваши пароли хранятся в зашифрованном виде на ваших устройствах и синхронизируются между ними напрямую</string>
+    <string name="start_subtitle">Ваши пароли хранятся в зашифрованном виде на ваших устройствах и синхронизируются между ними напрямую</string>
     <string name="start_create">Создать хранилище</string>
     <string name="start_import">Перейти из другого менеджера паролей?</string>
     <string name="start_join">Я уже пользуюсь Tessera на другом устройстве</string>

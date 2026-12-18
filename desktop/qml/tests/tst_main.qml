@@ -54,6 +54,15 @@ TestCase {
         return null
     }
 
+    function effectivelyVisible(node) {
+        for (let item = node; item; item = item.parent) {
+            if (!item.visible) {
+                return false
+            }
+        }
+        return true
+    }
+
     function item(text) {
         const stack = [main.contentItem]
         while (stack.length > 0) {
@@ -181,6 +190,7 @@ TestCase {
         verify(named("importDoneButton").width < view.width - 20, "Done is not a giant full-width bar")
         compare(named("importDoneButton").variant, "primary")
         verify(!named("openHealth").visible)
+        verify(!named("importHealthCounts").visible)
         press("importDoneButton")
         settle()
         verify(named("sidebar").visible)
@@ -196,10 +206,12 @@ TestCase {
         named("mainImportExport").startOnboarding()
         settle()
         const view = named("mainImportExport")
-        main.setImportReport({ "activity": "a", "added": 3, "groups": 1, "weak": 3, "reused": 0, "replaced": 0, "copied": 0, "updated": 0, "skipped": [] })
+        main.setImportReport({ "activity": "a", "added": 3, "groups": 1, "weak": 3, "reused": 1, "replaced": 0, "copied": 0, "updated": 0, "skipped": [] })
         settle()
         verify(named("openHealth").visible)
-        compare(named("openHealth").text, "3 weak passwords · Review")
+        verify(named("importHealthCounts").visible)
+        compare(named("importHealthCounts").text, "3 weak passwords · 1 reused password")
+        compare(named("openHealth").text, "Review")
         press("openHealth")
         settle()
         compare(main.section, "health")
@@ -209,7 +221,8 @@ TestCase {
         main.setImportReport({ "activity": "b", "added": 2, "groups": 1, "weak": 0, "reused": 2, "replaced": 0, "copied": 0, "updated": 0, "skipped": [] })
         settle()
         verify(named("openHealth").visible)
-        compare(named("openHealth").text, "2 reused passwords · Review")
+        compare(named("importHealthCounts").text, "2 reused passwords")
+        compare(named("openHealth").text, "Review")
     }
 
     function fixture(name) {
@@ -660,6 +673,33 @@ TestCase {
             { "name": "password", "label": "Password", "value": null, "shown": "••••••••••", "masked": "••••••••••", "secret": true, "multiline": false },
             { "name": "website:1", "label": "Website", "value": "https://github.com", "shown": "https://github.com", "masked": "https://github.com", "secret": false, "multiline": false }
         ]
+    }
+
+    function test_details_pane_shows_only_the_placeholder_when_nothing_is_selected() {
+        settle()
+        compare(main.selectedPath, "")
+        compare(main.detailsLoading, false)
+        verify(effectivelyVisible(named("detailsEmpty")))
+        verify(!effectivelyVisible(named("detailsTabs")))
+        verify(!effectivelyVisible(named("detailsTab")))
+        verify(!effectivelyVisible(named("historyTab")))
+        verify(!effectivelyVisible(named("mainDetails")))
+        verify(!effectivelyVisible(named("detailsEditButton")))
+        verify(!effectivelyVisible(named("detailsDeleteButton")))
+        verify(named("detailsIcon") === null || !effectivelyVisible(named("detailsIcon")))
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", 2000000030)
+        settle()
+        verify(named("mainDetails").visible)
+        verify(!named("detailsEmpty").visible)
+        main.selectedPath = ""
+        settle()
+        verify(effectivelyVisible(named("detailsEmpty")))
+        verify(!effectivelyVisible(named("detailsTabs")))
+        verify(!effectivelyVisible(named("mainDetails")))
+        compare(main.detailsLoading, false)
+        compare(main.detailsLoaded, false)
+        compare(Object.keys(main.detailsEntry).length, 0)
     }
 
     function test_details_actions_stay_on_one_row_at_the_minimum_window_width() {

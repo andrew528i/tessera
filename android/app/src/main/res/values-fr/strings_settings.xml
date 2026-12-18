@@ -374,7 +374,7 @@
     <string name="import_conflict_group">dans %1$s</string>
     <string name="import_changed_fields">Modifié : %1$s</string>
     <string name="import_select_all">Tout sélectionner</string>
-    <string name="import_select_none">Aucun</string>
+    <string name="import_select_none">Tout désélectionner</string>
     <plurals name="import_button">
         <item quantity="one">Importer %1$d entrée</item>
         <item quantity="other">Importer %1$d entrées</item>
@@ -405,7 +405,7 @@
     <string name="activity_undo_inbox_restored">L’identifiant reviendra à sa version précédente</string>
     <string name="activity_undo_inbox_none">Rien ne changera : l’identifiant a déjà ce mot de passe</string>
     <string name="import_error_unsupported_title">Ce fichier n’est pas pris en charge</string>
-    <string name="import_error_unsupported_line">Choisissez un fichier .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif ou .json</string>
+    <string name="import_error_unsupported_line">Choisissez un fichier exporté depuis l’une des applications ci-dessus</string>
     <string name="import_error_restricted_title">Ce fichier ne s’ouvre que dans Bitwarden</string>
     <string name="import_error_restricted_line">Exportez-le à nouveau et choisissez le JSON « Protégé par mot de passe »</string>
     <string name="import_error_restricted_step1">Ouvrez Bitwarden → Outils → Exporter le coffre</string>

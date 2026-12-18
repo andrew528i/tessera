@@ -1179,9 +1179,8 @@
         <translation>このファイルには対応していません</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="198" />
-        <source>Pick a .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .pif or .json file</source>
-        <translation>.tessera、.kdbx、.xml、.csv、.html、.passkey、.1pux、.pif、.json のファイルを選んでください</translation>
+        <source>Choose a file exported from one of the apps above</source>
+        <translation>上に表示されたアプリからエクスポートしたファイルを選択してください</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="204" />
@@ -1375,7 +1374,71 @@
         <location filename="../qml/ImportExport.qml" line="859" />
         <source>Export</source>
         <translation>エクスポート</translation>
+    </message>    <message>
+        <source>1 login</source>
+        <translation>1件のログイン</translation>
     </message>
+    <message>
+        <source>%1 logins</source>
+        <translation>%1件のログイン</translation>
+    </message>
+    <message>
+        <source>1 note</source>
+        <translation>1件のメモ</translation>
+    </message>
+    <message>
+        <source>%1 notes</source>
+        <translation>%1件のメモ</translation>
+    </message>
+    <message>
+        <source>1 card</source>
+        <translation>1件のカード</translation>
+    </message>
+    <message>
+        <source>%1 cards</source>
+        <translation>%1件のカード</translation>
+    </message>
+    <message>
+        <source>1 SSH key</source>
+        <translation>1件のSSHキー</translation>
+    </message>
+    <message>
+        <source>%1 SSH keys</source>
+        <translation>%1件のSSHキー</translation>
+    </message>
+    <message>
+        <source>1 passkey</source>
+        <translation>1件のパスキー</translation>
+    </message>
+    <message>
+        <source>%1 passkeys</source>
+        <translation>%1件のパスキー</translation>
+    </message>
+    <message>
+        <source>1 already in Tessera</source>
+        <translation>1件はすでにTesseraにあります</translation>
+    </message>
+    <message>
+        <source>%1 already in Tessera</source>
+        <translation>%1件はすでにTesseraにあります</translation>
+    </message>
+    <message>
+        <source>1 from the recycle bin</source>
+        <translation>ごみ箱から 1 件</translation>
+    </message>
+    <message>
+        <source>%1 from the recycle bin</source>
+        <translation>ごみ箱から %1 件</translation>
+    </message>    <message>
+        <source>Already in Tessera</source>
+        <translation>すでにTesseraにあります</translation>
+    </message>
+    <message>
+        <source>From the recycle bin</source>
+        <translation>ゴミ箱から</translation>
+    </message>
+
+
 </context>
 <context>
     <name>Main</name>
@@ -3875,6 +3938,17 @@
         <location filename="daemon.cpp" line="48" />
         <source>{}: {error}</source>
         <translation>{}: {error}</translation>
+    </message>
+</context>
+<context>
+    <name>ImportTitle</name>
+    <message>
+        <source>Import</source>
+        <translation>インポート</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>エクスポート</translation>
     </message>
 </context>
 </TS>

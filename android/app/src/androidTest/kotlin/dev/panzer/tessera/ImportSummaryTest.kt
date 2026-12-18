@@ -3,7 +3,7 @@ package dev.panzer.tessera
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.panzer.tessera.ui.screens.importGroupsLine
-import dev.panzer.tessera.ui.screens.importHealthLink
+import dev.panzer.tessera.ui.screens.importHealthCounts
 import dev.panzer.tessera.ui.screens.importResultLine
 import dev.panzer.tessera.ui.screens.importSummary
 import org.junit.Assert.assertEquals
@@ -30,11 +30,11 @@ class ImportSummaryTest {
         val result = FileImportResult("id", 19u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 4u, 0u, 0u, emptyList())
         assertEquals("19 entries imported", importResultLine(context, result))
         assertEquals("4 groups", importGroupsLine(context, result))
-        assertNull(importHealthLink(context, result))
+        assertNull(importHealthCounts(context, result))
         val findings = FileImportResult("id", 3u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u, 3u, 1u, emptyList())
         assertEquals("3 entries imported", importResultLine(context, findings))
         assertEquals("1 group", importGroupsLine(context, findings))
-        assertEquals("3 weak passwords, 1 reused password · Review", importHealthLink(context, findings))
+        assertEquals("3 weak passwords · 1 reused password", importHealthCounts(context, findings))
         val empty = FileImportResult("id", 0u, 0u, 0u, 0u, 0u, 0u, 2u, 0u, 0u, 0u, 0u, 0u, emptyList())
         assertEquals("The file holds nothing new", importResultLine(context, empty))
         assertNull(importGroupsLine(context, empty))

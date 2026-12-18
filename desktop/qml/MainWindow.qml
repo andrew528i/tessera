@@ -29,7 +29,7 @@ Window {
     property var detailsEntry: ({})
     property var detailsFields: []
     property var detailsAttachments: []
-    property bool detailsLoading: true
+    property bool detailsLoading: false
     property bool detailsLoaded: false
     property var detailsTotp: ""
     property double detailsExpires: 0
@@ -59,6 +59,19 @@ Window {
     property string welcomeMode: "choices"
     property bool welcomeImport: false
     property var welcomeError: ""
+    onSelectedPathChanged: {
+        if (selectedPath.length === 0) {
+            detailsEntry = ({})
+            detailsFields = []
+            detailsAttachments = []
+            detailsTotp = ""
+            detailsExpires = 0
+            detailsLoading = false
+            detailsLoaded = false
+            detailsTab = "details"
+            historyVersions = []
+        }
+    }
     property string dialogName: ""
     property string renameDeviceFingerprint: ""
     property bool renameDeviceOpen: false
@@ -1656,8 +1669,10 @@ Window {
                     visible: !main.editing && !main.creatingEntry
 
                     RowLayout {
+                        objectName: "detailsTabs"
                         Layout.fillWidth: true
                         spacing: 6
+                        visible: main.selectedPath.length > 0
                         OverlayButton { objectName: "detailsTab"; variant: main.detailsTab === "details" ? "primary" : "quiet"; fontSize: 12; text: qsTr("Details"); enabled: main.selectedPath.length > 0; onClicked: main.detailsTab = "details" }
                         OverlayButton { objectName: "historyTab"; variant: main.detailsTab === "history" ? "primary" : "quiet"; fontSize: 12; text: qsTr("History"); enabled: main.selectedPath.length > 0; onClicked: main.openHistory() }
                         Item { Layout.fillWidth: true }
@@ -1666,7 +1681,7 @@ Window {
                     EntryDetails {
                         id: detailsPanel
                         objectName: "mainDetails"
-                        visible: main.detailsTab === "details"
+                        visible: main.detailsTab === "details" && main.selectedPath.length > 0
                         Layout.fillWidth: true
                         Layout.fillHeight: false
                         embedded: true
@@ -1694,13 +1709,13 @@ Window {
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        visible: main.detailsTab === "details"
+                        visible: main.detailsTab === "details" && main.selectedPath.length > 0
                     }
 
                     ListView {
                         id: historyList
                         objectName: "historyList"
-                        visible: main.detailsTab === "history"
+                        visible: main.detailsTab === "history" && main.selectedPath.length > 0
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
@@ -1746,14 +1761,15 @@ Window {
                         }
                     }
                     Label {
-                        visible: main.detailsTab === "history" && main.historyVersions.length === 0
+                        visible: main.detailsTab === "history" && main.selectedPath.length > 0 && main.historyVersions.length === 0
                         Layout.fillWidth: true
                         text: qsTr("No older versions yet")
                         color: theme.placeholderText
                         font.pixelSize: 12
                     }
                     Label {
-                        visible: main.detailsTab === "details" && main.selectedPath.length === 0
+                        objectName: "detailsEmpty"
+                        visible: main.selectedPath.length === 0
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         horizontalAlignment: Text.AlignHCenter

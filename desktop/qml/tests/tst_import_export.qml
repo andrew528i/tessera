@@ -33,11 +33,16 @@ OverlayTestCase {
             "passkeys": 1,
             "total": 3,
             "skipped": [{ "title": "Old", "reason": "recycle-bin" }],
-            "warnings": [{ "kind": "lost-tags", "title": "Mail" }]
+            "warnings": [{ "kind": "lost-tags", "title": "Mail" }],
+            "rows": [
+                { "key": "a", "title": "Mail", "in_recycle_bin": false, "status": { "kind": "copy" } },
+                { "key": "b", "title": "Old", "in_recycle_bin": true, "status": { "kind": "new" } }
+            ]
         })
         compare(view.stage, "preview")
-        compare(child("importPreviewCounts").text.includes("3 entries"), true)
-        verify(child("importPreviewCounts").text.includes("1 passkeys"))
+        compare(child("importPreviewCounts").text, "1 login · 1 note · 1 passkey")
+        compare(child("importPreviewAlready").text, "▸ Already in Tessera · 1")
+        compare(child("importPreviewRecycle").text, "▸ From the recycle bin · 1")
         click(child("importNextButton"))
         compare(view.stage, "placement")
         compare(view.placement, "folders")
@@ -140,7 +145,7 @@ OverlayTestCase {
 
         view.openFailed("not readable", "unsupported")
         compare(child("importPickIssueTitle").text, "This file is not supported")
-        verify(child("importPickError").text.indexOf(".tessera") >= 0)
+        compare(child("importPickError").text, "Choose a file exported from one of the apps above")
         view.openFailed("not readable", "damaged")
         compare(child("importPickIssueTitle").text, "This file is damaged")
         compare(child("importPickError").text, "It could not be read. Export it again from the app that made it.")
@@ -183,6 +188,19 @@ OverlayTestCase {
         compare(view.source, "tessera")
         compare(view.filePath, "/tmp/opened.tessera")
         compare(view.fileName, "opened.tessera")
+    }
+
+    function test_import_header_has_the_back_arrow_on_the_left_and_import_title() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        compare(child("importExportTitle").text, "Import and export")
+        click(child("importButton"))
+        compare(view.stage, "source")
+        compare(child("importExportTitle").text, "Import")
+        const back = child("importExportBack")
+        const title = child("importExportTitle")
+        verify(back.mapToItem(root.contentItem, 0, 0).x < title.mapToItem(root.contentItem, 0, 0).x)
     }
 
     function test_opening_while_locked_opens_import_after_unlock() {

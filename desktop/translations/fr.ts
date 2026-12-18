@@ -757,12 +757,12 @@
     <message>
         <location filename="../qml/GeneratedPasswords.qml" line="111"/>
         <source>%1 min ago</source>
-        <translation>Il y a %1 min</translation>
+        <translation>il y a %1 min</translation>
     </message>
     <message>
         <location filename="../qml/GeneratedPasswords.qml" line="115"/>
         <source>%1 h ago</source>
-        <translation>%1 il y a h</translation>
+        <translation>il y a %1 h</translation>
     </message>
     <message>
         <location filename="../qml/GeneratedPasswords.qml" line="118"/>
@@ -976,17 +976,17 @@
     <message>
         <location filename="../qml/Groups.js" line="59"/>
         <source>%1 min ago</source>
-        <translation>Il y a %1 min</translation>
+        <translation>il y a %1 min</translation>
     </message>
     <message>
         <location filename="../qml/Groups.js" line="62"/>
         <source>%1 h ago</source>
-        <translation>%1 il y a h</translation>
+        <translation>il y a %1 h</translation>
     </message>
     <message>
         <location filename="../qml/Groups.js" line="64"/>
         <source>%1 d ago</source>
-        <translation>%1 j il y a</translation>
+        <translation>il y a %1 j</translation>
     </message>
 </context>
 <context>
@@ -1733,17 +1733,17 @@
     <message>
         <location filename="../qml/Main.qml" line="30"/>
         <source>{n} min ago</source>
-        <translation>Il y a {n} min</translation>
+        <translation>il y a {n} min</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="31"/>
         <source>{n} h ago</source>
-        <translation>{n} il y a h</translation>
+        <translation>il y a {n} h</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="32"/>
         <source>{n} d ago</source>
-        <translation>{n} j il y a</translation>
+        <translation>il y a {n} j</translation>
     </message>
 </context>
 <context>
@@ -3083,7 +3083,7 @@
     <message>
         <location filename="../qml/Overlay.qml" line="1670"/>
         <source>%1 min ago</source>
-        <translation>Il y a %1 min</translation>
+        <translation>il y a %1 min</translation>
     </message>
     <message>
         <location filename="../qml/Overlay.qml" line="1682"/>

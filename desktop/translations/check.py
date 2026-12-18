@@ -19,6 +19,11 @@ IDENTICAL_ALLOWED = {
 CYRILLIC_TESSERA = re.compile(r'[Тт][её][сс][её][рp]', re.IGNORECASE)
 JAPANESE_TESSERA = re.compile(r'テッセラ|テセラ')
 LATIN_WORD = re.compile(r'[A-Za-z\u00C0-\u024F]+')
+RELATIVE_TIME_SOURCES = {
+    'just now', 'yesterday',
+    '%1 min ago', '%1 h ago', '%1 d ago', '%1 days ago',
+    '{n} min ago', '{n} h ago', '{n} d ago',
+}
 
 
 def product_problems(lang, src, text):
@@ -86,6 +91,8 @@ def check_current():
                     if lang != 'en' and text.strip() == src.strip() and re.search(r'[A-Za-z]{2,}', src):
                         if src not in IDENTICAL_ALLOWED:
                             problems.append(f'{lang}.ts: left untranslated: {src!r}')
+                    if src in RELATIVE_TIME_SOURCES and text[:1].isupper():
+                        problems.append(f'{lang}.ts: relative time starts with a capital inside a sentence: {text!r}')
                     problems.extend(product_problems(lang, src, text))
                 seen[src] = True
         for src in sorted(expected - set(seen)):

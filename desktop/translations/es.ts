@@ -762,7 +762,7 @@
     <message>
         <location filename="../qml/GeneratedPasswords.qml" line="115"/>
         <source>%1 h ago</source>
-        <translation>Hace %1 h</translation>
+        <translation>hace %1 h</translation>
     </message>
     <message>
         <location filename="../qml/GeneratedPasswords.qml" line="118"/>
@@ -981,7 +981,7 @@
     <message>
         <location filename="../qml/Groups.js" line="62"/>
         <source>%1 h ago</source>
-        <translation>Hace %1 h</translation>
+        <translation>hace %1 h</translation>
     </message>
     <message>
         <location filename="../qml/Groups.js" line="64"/>
@@ -1738,7 +1738,7 @@
     <message>
         <location filename="../qml/Main.qml" line="31"/>
         <source>{n} h ago</source>
-        <translation>Hace {n} h</translation>
+        <translation>hace {n} h</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="32"/>

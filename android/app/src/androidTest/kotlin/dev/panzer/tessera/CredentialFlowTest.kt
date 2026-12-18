@@ -177,4 +177,50 @@ class CredentialFlowTest {
             restore("credential_service_primary", primary)
         }
     }
+
+    @Test
+    fun nothingMatchingNeverAsksToUnlockTessera() {
+        val link = arguments.getString("link")
+        val password = arguments.getString("password")
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
+        assumeTrue("Credential Manager providers start with Android 14", Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        runBlocking {
+            if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Emulator")
+            app.vault.unlock(password!!)
+            app.vault.enter()
+            app.vault.entries.value.filter { entry -> entry.urls.any { it.equals("androidapp://$caller", ignoreCase = true) } }.forEach { app.vault.purge(it.id) }
+            app.vault.lock()
+        }
+        val previous = shell("settings get secure credential_service")
+        val primary = shell("settings get secure credential_service_primary")
+        shell("settings put secure credential_service $provider")
+        shell("settings put secure credential_service_primary $provider")
+        fun noTesseraPrompt(): Boolean =
+            !device.hasObject(By.textContains("Unlock Tessera")) && !device.hasObject(By.textContains("Unlock sign-in options"))
+        try {
+            call("get")
+            val deadline = System.currentTimeMillis() + 4_000
+            while (System.currentTimeMillis() < deadline) {
+                assertTrue("Tessera asks nothing when no password matches", noTesseraPrompt())
+                Thread.sleep(100)
+            }
+            if (device.findObject(By.textContains("No saved passwords")) != null || device.findObject(By.textContains("No sign-in info")) != null) device.pressBack()
+            device.pressBack()
+
+            call("passkey-get", "rp" to RP, "challenge" to "bm90aGluZw")
+            val second = System.currentTimeMillis() + 4_000
+            while (System.currentTimeMillis() < second) {
+                assertTrue("Tessera asks nothing when no passkey matches", noTesseraPrompt())
+                Thread.sleep(100)
+            }
+            device.pressBack()
+            assertTrue(
+                "the passkey request still leaves one log line with its outcome",
+                Diagnostics.records().any { "asked for a passkey for $RP, offered 0 of 0 kept while locked" in it.message },
+            )
+        } finally {
+            restore("credential_service", previous)
+            restore("credential_service_primary", primary)
+        }
+    }
 }

@@ -27,6 +27,7 @@ import androidx.credentials.provider.PendingIntentHandler
 import androidx.lifecycle.lifecycleScope
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.autofill.TesseraAutofillService
 import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.describe
@@ -36,6 +37,8 @@ import dev.panzer.tessera.ui.USERNAME
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import uniffi.tessera.TesseraException
 
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class CredentialActivity : SheetActivity() {
@@ -56,6 +59,15 @@ class CredentialActivity : SheetActivity() {
         mode = Mode.valueOf(intent.getStringExtra(MODE) ?: Mode.Unlock.name)
         super.onCreate(savedInstanceState)
     }
+
+    override fun fillTarget(): Target? = runCatching {
+        val info = when (mode) {
+            Mode.Unlock -> PendingIntentHandler.retrieveBeginGetCredentialRequest(intent)?.callingAppInfo
+            Mode.Get, Mode.Passkey -> PendingIntentHandler.retrieveProviderGetCredentialRequest(intent)?.callingAppInfo
+            Mode.Save, Mode.SavePasskey -> PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent)?.callingAppInfo
+        }
+        info?.let { Passkeys.target(this, it) }
+    }.getOrNull()
 
     override fun proceed() {
         step = Step.Working
@@ -87,10 +99,16 @@ class CredentialActivity : SheetActivity() {
     private suspend fun got(): Intent? {
         PendingIntentHandler.retrieveProviderGetCredentialRequest(intent) ?: return null
         val id = intent.getStringExtra(ENTRY) ?: return null
-        val fields = TesseraApplication.of(this).vault.item(id).fields.associate { it.name to it.value }
+        val app = TesseraApplication.of(this)
+        val item = runCatching { app.vault.item(id) }.getOrNull() ?: run {
+            val resolved = withContext(Dispatchers.IO) { app.locked.resolved(id) } ?: throw TesseraException.NotFound()
+            app.vault.item(resolved)
+        }
+        val fields = item.fields.associate { it.name to it.value }
         val password = fields[PASSWORD] ?: throw IllegalStateException(getString(R.string.credentials_no_password))
         val credential = PasswordCredential(fields[USERNAME].orEmpty(), password)
-        TesseraApplication.of(this).vault.markUsed(id)
+        app.vault.markUsed(item.entry.id)
+        app.vault.touchSession(fillTarget())
         return Intent().also { PendingIntentHandler.setGetCredentialResponse(it, GetCredentialResponse(credential)) }
     }
 
@@ -99,6 +117,7 @@ class CredentialActivity : SheetActivity() {
         val created = request.callingRequest as? CreatePasswordRequest ?: return null
         val target = Passkeys.target(this, request.callingAppInfo)
         val message = TesseraAutofillService.save(this, target, created.id, created.password)
+        TesseraApplication.of(this).vault.touchSession(target)
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         return Intent().also { PendingIntentHandler.setCreateCredentialResponse(it, CreatePasswordResponse()) }
     }
@@ -113,6 +132,7 @@ class CredentialActivity : SheetActivity() {
                 ?: throw WebAuthnException(WebAuthnException.Reason.NotAllowed, "This login has no passkey")
             val json = WebAuthn.authenticate(option.requestJson, caller, passkey)
             TesseraApplication.of(this).vault.markUsed(id)
+            TesseraApplication.of(this).vault.touchSession(fillTarget())
             Diagnostics.log("passkey", "signed in to ${passkey.rpId} for ${caller.origin}")
             Intent().also { PendingIntentHandler.setGetCredentialResponse(it, GetCredentialResponse(PublicKeyCredential(json))) }
         } catch (refused: WebAuthnException) {
@@ -129,6 +149,7 @@ class CredentialActivity : SheetActivity() {
             val caller = Passkeys.caller(this, request.callingAppInfo, created.clientDataHash)
             val (passkey, json) = WebAuthn.register(created.requestJson, caller, Passkeys.stored(vault.entries.value))
             val title = Passkeys.save(vault, passkey)
+            vault.touchSession(fillTarget())
             Diagnostics.log("passkey", "saved a new passkey for ${passkey.rpId} from ${caller.origin} in the entry $title")
             Toast.makeText(this, getString(R.string.credentials_passkey_saved, title), Toast.LENGTH_SHORT).show()
             Intent().also { PendingIntentHandler.setCreateCredentialResponse(it, CreatePublicKeyCredentialResponse(json)) }

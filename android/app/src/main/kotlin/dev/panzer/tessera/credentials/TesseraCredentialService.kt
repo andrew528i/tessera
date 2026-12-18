@@ -8,7 +8,6 @@ import androidx.annotation.RequiresApi
 import androidx.credentials.exceptions.ClearCredentialException
 import androidx.credentials.exceptions.CreateCredentialException
 import androidx.credentials.exceptions.GetCredentialException
-import androidx.credentials.provider.AuthenticationAction
 import androidx.credentials.provider.BeginCreateCredentialRequest
 import androidx.credentials.provider.BeginCreateCredentialResponse
 import androidx.credentials.provider.BeginCreatePasswordCredentialRequest
@@ -25,7 +24,6 @@ import androidx.credentials.provider.CreateEntry
 import androidx.credentials.provider.CredentialProviderService
 import androidx.credentials.provider.PasswordCredentialEntry
 import androidx.credentials.provider.ProviderClearCredentialStateRequest
-import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.data.Diagnostics
@@ -54,11 +52,10 @@ class TesseraCredentialService : CredentialProviderService() {
         }
         val job = scope.launch {
             runCatching {
-                val unlocked = app.vault.stage.value == Stage.Unlocked
-                val entries = if (unlocked) app.vault.entries.value else withContext(Dispatchers.IO) { app.index.load() }
-                val response = credentials(this@TesseraCredentialService, request, entries, unlocked)
-                if (unlocked || response.credentialEntries.isNotEmpty()) response
-                else BeginGetCredentialResponse(authenticationActions = listOf(AuthenticationAction(getString(R.string.credentials_unlock), CredentialActivity.unlocking(this@TesseraCredentialService))))
+                val target = Passkeys.target(this@TesseraCredentialService, request.callingAppInfo)
+                val unlocked = app.vault.isUnlockedFor(target)
+                val entries = if (unlocked) app.vault.entries.value else withContext(Dispatchers.IO) { app.index.load() + app.locked.entries() }
+                credentials(this@TesseraCredentialService, request, entries, unlocked)
             }
                 .onSuccess(callback::onResult)
                 .onFailure {

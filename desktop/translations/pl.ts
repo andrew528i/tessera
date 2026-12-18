@@ -1262,7 +1262,7 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="0"/>
         <source>Apple Passwords</source>
-        <translation>Apple Hasła</translation>
+        <translation>Hasła Apple</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="0"/>
@@ -1297,7 +1297,7 @@
     <message>
         <location filename="../qml/ImportExport.qml" line="0"/>
         <source>Pick an Apple Passwords export</source>
-        <translation>Wybierz eksport Apple Hasła</translation>
+        <translation>Wybierz eksport Hasła Apple</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml" line="0"/>
@@ -1466,8 +1466,8 @@
         <translation>Wybierz profil</translation>
     </message>
     <message>
-        <source>Installed</source>
-        <translation>Zainstalowane</translation>
+        <source>Installed on this computer</source>
+        <translation>Zainstalowane na tym komputerze</translation>
     </message>
 </context>
 <context>

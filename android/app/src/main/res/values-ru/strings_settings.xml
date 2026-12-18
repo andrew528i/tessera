@@ -280,7 +280,7 @@
     <string name="import_pick_onepassword">Выберите экспорт 1Password</string>
     <string name="import_choose_button">Выбрать файл</string>
     <string name="import_choose_another">Выбрать другой файл</string>
-    <string name="import_unsupported">%1$s — не резервная копия Tessera и не экспорт KeePassXC, 1Password, Bitwarden, Chrome, Firefox или Apple Пароли. Выберите файл .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif или .json</string>
+    <string name="import_unsupported">%1$s — не резервная копия Tessera и не экспорт KeePassXC, 1Password, Bitwarden, Chrome, Firefox или Пароли Apple. Выберите файл .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif или .json</string>
     <string name="import_wrong_source_tessera">Выберите резервную копию Tessera (.tessera)</string>
     <string name="import_wrong_source_keepassxc">Выберите экспорт KeePassXC (.kdbx, .xml, .csv, .html или .passkey)</string>
     <string name="import_wrong_source_onepassword">Выберите экспорт 1Password (.1pux, .csv или .1pif)</string>
@@ -429,7 +429,7 @@
     <string name="activity_undo_inbox_none">Ничего не изменится: у логина уже есть этот пароль</string>
     <string name="import_source_chrome">Chrome</string>
     <string name="import_source_firefox">Firefox</string>
-    <string name="import_source_apple">Apple Пароли</string>
+    <string name="import_source_apple">Пароли Apple</string>
     <string name="import_source_tessera_subtitle">Настройки → Экспорт</string>
     <string name="import_source_keepassxc_subtitle">KeePassXC → Экспорт или выбор базы</string>
     <string name="import_source_onepassword_subtitle">1Password → Файл → Экспорт</string>
@@ -439,10 +439,10 @@
     <string name="import_source_apple_subtitle">iPhone: Настройки → Приложения → Safari → Экспорт</string>
     <string name="import_pick_chrome">Выберите экспорт Chrome</string>
     <string name="import_pick_firefox">Выберите экспорт Firefox</string>
-    <string name="import_pick_apple">Выберите экспорт Apple Пароли</string>
+    <string name="import_pick_apple">Выберите экспорт Пароли Apple</string>
     <string name="import_wrong_source_chrome">Выберите экспорт Chrome (.csv)</string>
     <string name="import_wrong_source_firefox">Выберите экспорт Firefox (.csv)</string>
-    <string name="import_wrong_source_apple">Выберите экспорт Apple Пароли (.csv)</string>
+    <string name="import_wrong_source_apple">Выберите экспорт Пароли Apple (.csv)</string>
     <string name="import_source_installed">Установлены на этом телефоне</string>
     <string name="import_source_other">Другие</string>
     <string name="import_source_other_browsers">Другие браузеры</string>

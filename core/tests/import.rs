@@ -1928,6 +1928,9 @@ fn desktop_detection_finds_profiles_in_standard_flatpak_snap_and_nix_locations()
     assert_eq!(entries[1].origin, import::SourceOrigin::FoundOnDevice);
     assert_eq!(entries[2].origin, import::SourceOrigin::File);
     assert!(entries[..8].iter().all(|entry| entry.installed));
+    assert_eq!(entries[0].title_key, "import_source_firefox");
+    assert_eq!(entries[2].title_key, "import_source_chrome");
+    assert_eq!(entries[3].title_key, "import_source_chromium");
     assert!(entries[8..].iter().all(|entry| !entry.installed));
     assert_eq!(ids[8], "tessera");
     assert!(!ids.contains(&"firefox"));

@@ -1466,8 +1466,8 @@
         <translation>Profil auswählen</translation>
     </message>
     <message>
-        <source>Installed</source>
-        <translation>Installiert</translation>
+        <source>Installed on this computer</source>
+        <translation>Auf diesem Computer installiert</translation>
     </message>
 </context>
 <context>

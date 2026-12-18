@@ -1466,8 +1466,8 @@
         <translation>Choose a profile</translation>
     </message>
     <message>
-        <source>Installed</source>
-        <translation>Installed</translation>
+        <source>Installed on this computer</source>
+        <translation>Installed on this computer</translation>
     </message>
 </context>
 <context>

@@ -381,7 +381,7 @@ pub fn available_sources(platform: Platform, detected: &[DetectedBrowser]) -> Ve
                 entries.push(SourceEntry {
                     id: browser.device_key(),
                     logo: browser.key(),
-                    title_key: browser.device_title_key(),
+                    title_key: browser.title_key(),
                     help_key: browser.device_help_key(),
                     formats: browser.formats(),
                     origin: SourceOrigin::FoundOnDevice,
@@ -407,7 +407,7 @@ pub fn available_sources(platform: Platform, detected: &[DetectedBrowser]) -> Ve
                 entries.push(SourceEntry {
                     id: browser.device_key(),
                     logo: browser.key(),
-                    title_key: browser.device_title_key(),
+                    title_key: browser.title_key(),
                     help_key: browser.help_key(),
                     formats: browser.formats(),
                     origin: SourceOrigin::File,

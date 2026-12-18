@@ -109,14 +109,6 @@ ColumnLayout {
         case "1password": case "onepassword": return qsTr("1Password")
         case "bitwarden": return qsTr("Bitwarden")
         case "apple": return qsTr("Apple Passwords")
-        case "firefox-device": return qsTr("Firefox on this computer")
-        case "librewolf-device": return qsTr("LibreWolf on this computer")
-        case "chrome-device": return qsTr("Chrome on this computer")
-        case "chromium-device": return qsTr("Chromium on this computer")
-        case "brave-device": return qsTr("Brave on this computer")
-        case "vivaldi-device": return qsTr("Vivaldi on this computer")
-        case "edge-device": return qsTr("Edge on this computer")
-        case "opera-device": return qsTr("Opera on this computer")
         default:
             const base = browserOf(id)
             return base ? browserTitle(base) : qsTr("Tessera backup")
@@ -204,8 +196,8 @@ ColumnLayout {
         case "1password": case "onepassword": return qsTr("Pick a 1Password export")
         case "bitwarden": return qsTr("Pick a Bitwarden export")
         case "apple": return qsTr("Pick an Apple Passwords export")
-        case "firefox-device": return qsTr("Firefox on this computer")
-        case "librewolf-device": return qsTr("LibreWolf on this computer")
+        case "firefox-device": return browserTitle(browserOf(kind))
+        case "librewolf-device": return browserTitle(browserOf(kind))
         default:
             if (browserOf(kind)) return qsTr("Pick a %1 export").arg(browserTitle(browserOf(kind)))
             return qsTr("Pick a Tessera backup file")
@@ -535,7 +527,7 @@ ColumnLayout {
                             Layout.leftMargin: 12
                             Layout.topMargin: 8
                             Layout.bottomMargin: 4
-                            text: qsTr("Installed")
+                            text: qsTr("Installed on this computer")
                             color: palette.placeholderText
                             font.pixelSize: 11
                         }

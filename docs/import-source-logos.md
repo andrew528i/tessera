@@ -9,7 +9,7 @@ Small local logo assets used by the import source lists. No logo is hotlinked at
 | 1Password | `1password` | Simple Icons `1password` | Simple Icons CC0 1.0; 1Password mark is an AgileBits trademark |
 | Bitwarden | `bitwarden` | Simple Icons `bitwarden` | Simple Icons CC0 1.0; Bitwarden mark is a Bitwarden trademark |
 | Safari / Apple Passwords | `apple` | Simple Icons `safari` | Simple Icons CC0 1.0; Safari and Apple are Apple trademarks |
-| Chrome | `chrome` | Simple Icons `googlechrome` | Simple Icons CC0 1.0; Google Chrome is a Google trademark |
+| Chrome | `chrome` | Simple Icons `googlechrome` path split into the four Chrome brand colours (red, green, yellow, blue with a white ring) | Simple Icons CC0 1.0; Google Chrome is a Google trademark |
 | Chromium | `chromium` | Simple Icons `googlechrome` path, recoloured for the Chromium fallback | Simple Icons CC0 1.0; Chromium is a Chromium Project trademark |
 | Firefox | `firefox` | Simple Icons `firefoxbrowser` | Simple Icons CC0 1.0; Firefox is a Mozilla trademark |
 | LibreWolf | `librewolf` | Simple Icons `librewolf` | Simple Icons CC0 1.0; LibreWolf mark is a LibreWolf trademark |

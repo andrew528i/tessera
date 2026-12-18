@@ -1466,8 +1466,8 @@
         <translation>プロフィールを選択</translation>
     </message>
     <message>
-        <source>Installed</source>
-        <translation>インストール済み</translation>
+        <source>Installed on this computer</source>
+        <translation>このコンピューターにインストール済み</translation>
     </message>
 </context>
 <context>

@@ -268,7 +268,7 @@
     <string name="import_pick_onepassword">Choisissez un export 1Password</string>
     <string name="import_choose_button">Choisir un fichier</string>
     <string name="import_choose_another">Choisir un autre fichier</string>
-    <string name="import_unsupported">%1$s n’est pas une sauvegarde Tessera ni un export KeePassXC, 1Password, Bitwarden, Chrome, Firefox ou Apple Mots de passe. Choisissez un fichier .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif ou .json</string>
+    <string name="import_unsupported">%1$s n’est pas une sauvegarde Tessera ni un export KeePassXC, 1Password, Bitwarden, Chrome, Firefox ou Mots de passe Apple. Choisissez un fichier .tessera, .kdbx, .xml, .csv, .html, .passkey, .1pux, .1pif ou .json</string>
     <string name="import_wrong_source_tessera">Choisissez une sauvegarde Tessera (.tessera)</string>
     <string name="import_wrong_source_keepassxc">Choisissez un export KeePassXC (.kdbx, .xml, .csv, .html ou .passkey)</string>
     <string name="import_wrong_source_onepassword">Choisissez un export 1Password (.1pux, .csv ou .1pif)</string>
@@ -409,7 +409,7 @@
     <string name="activity_undo_inbox_none">Rien ne changera : l’identifiant a déjà ce mot de passe</string>
     <string name="import_source_chrome">Chrome</string>
     <string name="import_source_firefox">Firefox</string>
-    <string name="import_source_apple">Apple Mots de passe</string>
+    <string name="import_source_apple">Mots de passe Apple</string>
     <string name="import_source_tessera_subtitle">Réglages → Exporter</string>
     <string name="import_source_keepassxc_subtitle">KeePassXC → Exporter ou choisir la base</string>
     <string name="import_source_onepassword_subtitle">1Password → Fichier → Exporter</string>
@@ -419,10 +419,10 @@
     <string name="import_source_apple_subtitle">iPhone : Réglages → Apps → Safari → Exporter</string>
     <string name="import_pick_chrome">Choisissez un export Chrome</string>
     <string name="import_pick_firefox">Choisissez un export Firefox</string>
-    <string name="import_pick_apple">Choisissez un export Apple Mots de passe</string>
+    <string name="import_pick_apple">Choisissez un export Mots de passe Apple</string>
     <string name="import_wrong_source_chrome">Choisissez un export Chrome (.csv)</string>
     <string name="import_wrong_source_firefox">Choisissez un export Firefox (.csv)</string>
-    <string name="import_wrong_source_apple">Choisissez un export Apple Mots de passe (.csv)</string>
+    <string name="import_wrong_source_apple">Choisissez un export Mots de passe Apple (.csv)</string>
     <string name="import_source_installed">Installés sur ce téléphone</string>
     <string name="import_source_other">Autres</string>
     <string name="import_source_other_browsers">Autres navigateurs</string>

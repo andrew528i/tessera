@@ -182,4 +182,16 @@ class MatcherTest {
         assertEquals(listOf("com.x8bit.bitwarden"), Matcher.packagesFor("vault.bitwarden.com", listOf("com.x8bit.bitwarden", "org.mozilla.firefox")))
         RecentLogins.forget(app)
     }
+
+    @Test
+    fun anAppSavedLoginMatchesTheVerifiedWebPagesOfItsApp() {
+        val trello = login("Trello", "androidapp://com.trello")
+        val idp = Target("id.atlassian.com", "com.android.chrome")
+        assertEquals(emptyList<String>(), Matcher.rank(listOf(trello), idp).map { it.title })
+        val verified: (String) -> Collection<String> = { packageName -> if (packageName == "com.trello") listOf("atlassian.com", "trello.com") else emptyList() }
+        assertEquals(listOf("Trello"), Matcher.rank(listOf(trello), idp, verified).map { it.title })
+        assertEquals(true, Matcher.belongs(trello, idp, verified))
+        assertEquals(emptyList<String>(), Matcher.rank(listOf(trello), Target("id.example.com", "com.android.chrome"), verified).map { it.title })
+        assertEquals(false, Matcher.belongs(trello, Target("id.example.com", "com.android.chrome"), verified))
+    }
 }

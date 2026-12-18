@@ -1,6 +1,9 @@
 package dev.panzer.tessera.autofill
 
 import android.content.Context
+import android.content.pm.verify.domain.DomainVerificationManager
+import android.content.pm.verify.domain.DomainVerificationUserState
+import android.os.Build
 import dev.panzer.tessera.R
 import dev.panzer.tessera.data.Networks
 import dev.panzer.tessera.data.Search
@@ -16,9 +19,11 @@ data class MatchResult(val id: String?, val title: String?, val reason: String, 
 object Matcher {
     private const val EXACT = 100
     private const val PAGE = 90
+    private const val LINKED = 85
     private const val SAME_SITE = 80
     private const val APP = 60
     private val noise = setOf("com", "org", "net", "android", "app", "apps", "mobile", "client", "ru", "io", "dev", "www", "google")
+    private val none: (String) -> Collection<String> = { emptyList() }
 
     fun base(host: String): String = siteBase(host)
 
@@ -33,7 +38,9 @@ object Matcher {
     private fun apps(entry: Entry): List<String> =
         entry.urls.map { it.trim().lowercase() }.filter { it.startsWith("androidapp://") }
 
-    fun score(entry: Entry, target: Target): Int {
+    private fun packages(entry: Entry): List<String> = apps(entry).map { it.removePrefix("androidapp://") }
+
+    fun score(entry: Entry, target: Target, verified: (String) -> Collection<String> = none): Int {
         if (entry.kind != Kind.LOGIN || entry.trashed != null) return 0
         val aliases = apps(entry)
         val found = hosts(entry)
@@ -42,6 +49,7 @@ object Matcher {
             return when {
                 found.any { it == domain } -> EXACT
                 found.any { hostSame(it, domain) } -> SAME_SITE
+                packages(entry).any { pkg -> verified(pkg).any { hostSame(it, domain) } } -> LINKED
                 else -> 0
             }
         }
@@ -52,6 +60,7 @@ object Matcher {
         val named = entry.title.lowercase().replace(" ", "") in names
         return when {
             found.any { appToken(it) in names } -> APP
+            page != null && packages(entry).any { pkg -> verified(pkg).any { hostSame(it, page) } } -> LINKED
             page != null && found.any { it == page } -> PAGE
             named -> 40
             else -> 0
@@ -60,12 +69,15 @@ object Matcher {
 
     fun sameSite(entry: Entry, target: Target): Boolean = score(entry, target) >= SAME_SITE
 
-    fun belongs(entry: Entry, target: Target): Boolean {
+    fun belongs(entry: Entry, target: Target, verified: (String) -> Collection<String> = none): Boolean {
         if (entry.kind != Kind.LOGIN || entry.trashed != null) return false
         val packageName = target.packageName?.lowercase()
         if (packageName != null && apps(entry).any { it == "androidapp://$packageName" }) return true
         val domain = target.domain?.lowercase()?.removePrefix("www.")
-        if (domain != null) return hosts(entry).any { hostSame(it, domain) }
+        if (domain != null) {
+            if (hosts(entry).any { hostSame(it, domain) }) return true
+            return packages(entry).any { pkg -> verified(pkg).any { hostSame(it, domain) } }
+        }
         if (packageName == null) return false
         val names = tokens(packageName)
         return hosts(entry).any { appToken(it) in names }
@@ -85,12 +97,12 @@ object Matcher {
         return packages.filter { token in tokens(it) }
     }
 
-    fun hinted(entries: List<Entry>, target: Target): List<Entry> =
-        if (target.viaApp) (rank(entries, target) + rank(entries, target.copy(viaApp = false))).distinctBy { it.id } else rank(entries, target)
+    fun hinted(entries: List<Entry>, target: Target, verified: (String) -> Collection<String> = none): List<Entry> =
+        if (target.viaApp) (rank(entries, target, verified) + rank(entries, target.copy(viaApp = false), verified)).distinctBy { it.id } else rank(entries, target, verified)
 
-    fun offered(entries: List<Entry>, target: Target, codesOnly: Boolean, earlier: String?, recent: RecentLogins.Recent?, network: String?): List<Entry> {
+    fun offered(entries: List<Entry>, target: Target, codesOnly: Boolean, earlier: String?, recent: RecentLogins.Recent?, network: String?, verified: (String) -> Collection<String> = none): List<Entry> {
         val picked = recent?.entryId?.let { id -> entries.firstOrNull { it.id == id && it.kind == Kind.LOGIN && it.trashed == null } }
-        val ranked = (listOfNotNull(picked) + rank(entries, target)).distinctBy { it.id }.filter { !codesOnly || it.hasTotp }
+        val ranked = (listOfNotNull(picked) + rank(entries, target, verified)).distinctBy { it.id }.filter { !codesOnly || it.hasTotp }
         fun same(entry: Entry, name: String?) = name != null && entry.username.equals(name.trim(), ignoreCase = true)
         val chosen = ranked.filter { same(it, earlier) }
         if (chosen.isNotEmpty()) return chosen
@@ -98,11 +110,24 @@ object Matcher {
         return ranked.sortedWith(compareByDescending<Entry> { ours(it) }.thenByDescending { it.id == picked?.id }.thenByDescending { same(it, recent?.username) })
     }
 
-    fun rank(entries: List<Entry>, target: Target): List<Entry> = entries
-        .map { it to score(it, target) }
+    fun rank(entries: List<Entry>, target: Target, verified: (String) -> Collection<String> = none): List<Entry> = entries
+        .map { it to score(it, target, verified) }
         .filter { it.second > 0 }
         .sortedWith(compareBy<Pair<Entry, Int>> { -it.second }.thenByDescending { it.first.used ?: 0uL }.thenBy { it.first.title.lowercase() })
         .map { it.first }
+
+    fun verifiedHosts(context: Context, packageName: String, cache: MutableMap<String, List<String>> = mutableMapOf()): List<String> {
+        cache[packageName]?.let { return it }
+        val hosts = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching {
+            val manager = context.getSystemService(DomainVerificationManager::class.java) ?: return@runCatching emptyList()
+            val state = manager.getDomainVerificationUserState(packageName) ?: return@runCatching emptyList()
+            state.hostToStateMap.filterValues {
+                it == DomainVerificationUserState.DOMAIN_STATE_VERIFIED || it == DomainVerificationUserState.DOMAIN_STATE_SELECTED
+            }.keys.toList()
+        }.getOrDefault(emptyList()) else emptyList()
+        cache[packageName] = hosts
+        return hosts
+    }
 
     fun title(context: Context, target: Target): String {
         val app = target.packageName?.takeIf { target.domain == null }?.let { name ->

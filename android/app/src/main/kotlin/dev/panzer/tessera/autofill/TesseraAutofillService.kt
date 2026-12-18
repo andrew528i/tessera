@@ -164,41 +164,60 @@ class TesseraAutofillService : AutofillService() {
         val codeTargets = form.codeTargets
         val sms = SmsCodes.latest(length = if (form.digits) form.codes.size else null)
         val unlocked = vault.stage.value == Stage.Unlocked
+        fun signature(item: Form) = (item.usernames + item.passwords + item.codes).joinToString(",") { it.toString() }
+        val current = signature(form)
+        val steps = previous.map(::signature).filter { it != current }.distinct().size
         Diagnostics.log(
             "autofill",
             "decided target=${form.target.domain ?: form.target.packageName} viaApp=${form.target.viaApp} usernames=${form.usernames.size} passwords=${form.passwords.size} " +
                 "fresh=${form.fresh.size} codes=${form.codes.size} codeTargets=${codeTargets.size} digits=${form.digits} numeric=${form.numeric} " +
-                "steps=${previous.size} earlier=${earlier != null} smsWaiting=${sms != null} locked=${!unlocked} " +
+                "steps=$steps earlier=${earlier != null} smsWaiting=${sms != null} locked=${!unlocked} " +
                 "inline=${request.inlineSuggestionsRequest?.inlinePresentationSpecs?.size ?: 0}/${request.inlineSuggestionsRequest?.maxSuggestionCount ?: 0}",
         )
-        val codeFields = form.copy(usernames = emptyList(), passwords = emptyList(), codes = codeTargets)
-        if (codeTargets.isNotEmpty() && sms != null) {
+        val codeFields = form.copy(usernames = emptyList(), passwords = emptyList(), codes = codeTargets, focusedOther = null)
+        if (codeTargets.isNotEmpty() && sms != null && !form.emailCode) {
             filled(inline.next(getString(R.string.sms_code), resources.getQuantityString(R.plurals.autofill_sms_code_digits, sms.code.length, sms.code.length, sms.sender)), codeFields, null, null, sms.code, id = SMS_DATASET + sms.code)?.let(builder::addDataset)
         }
         val generating = form.passwords.isNotEmpty() && !(form.usernames.isEmpty() && form.numeric)
         val newFields = form.copy(usernames = emptyList(), codes = emptyList(), passwords = form.fresh.ifEmpty { form.passwords })
-        val recent = if (generating) withContext(Dispatchers.IO) { app.generated.recent(form.target.domain, form.target.packageName) } else null
+        val generator = generating && form.signup
+        val recent = if (generator) withContext(Dispatchers.IO) { app.generated.recent(form.target.domain, form.target.packageName) } else null
         recent?.let { kept ->
-            val fields = if (form.signup) newFields else form.copy(codes = emptyList())
             builder.addDataset(
-                AutofillActivity.authenticated(this, inline.next(getString(R.string.autofill_password_made, ago(this, kept.created, System.currentTimeMillis())), kept.username ?: getString(R.string.autofill_generated_by)), fields, AutofillActivity.Mode.Recent, kept.id),
+                AutofillActivity.authenticated(this, inline.next(getString(R.string.autofill_password_made, ago(this, kept.created, System.currentTimeMillis())), kept.username ?: getString(R.string.autofill_generated_by)), newFields, AutofillActivity.Mode.Recent, kept.id),
             )
         }
         val strong = {
             AutofillActivity.authenticated(this, inline.next(getString(R.string.autofill_strong_password), getString(R.string.autofill_creates_and_saves)), newFields.copy(usernames = form.usernames), AutofillActivity.Mode.Generate, null, shownOn = newFields, changing = form.changing)
         }
+        if (generator) builder.addDataset(strong())
         val known = if (unlocked) vault.entries.value else withContext(Dispatchers.IO) { app.index.load() + app.locked.entries() }
-        val matches = candidates(known, form, earlier)
-        val generator = generating && (form.signup || (matches.isEmpty() && recent == null))
-        if (generator && form.signup) builder.addDataset(strong())
+        val matches = if (form.signup && !form.changing) emptyList() else candidates(known, form, earlier)
         val filling = form.copy(passwords = form.stored)
-        if (matches.isEmpty()) Diagnostics.log("autofill", "no login matched ${form.target.domain ?: form.target.packageName}, offering the ways to create or pick one")
+        val legacyGenerator = generating && (form.signup || (matches.isEmpty() && recent == null))
+        Diagnostics.log(
+            "autofill",
+            "offered target=${form.target.domain ?: form.target.packageName} generator=$generator matches=${matches.size} recent=${recent != null} local=${form.local} emailCode=${form.emailCode} changing=${form.changing}",
+        )
+        if (matches.isEmpty()) {
+            if (form.signup) Diagnostics.log("autofill", "a new-password form for ${form.target.domain ?: form.target.packageName}, offering only a new password")
+            else Diagnostics.log("autofill", "no login matched ${form.target.domain ?: form.target.packageName}, offering the ways to create or pick one")
+        }
         if (form.webauthn && PasswordService.passkeysOn(this) == false && Prompts.SERVICE !in app.settings.values.first().declined) {
             builder.addDataset(AutofillActivity.authenticated(this, inline.next(getString(R.string.autofill_passkeys_off), getString(R.string.autofill_passkeys_site)), filling, AutofillActivity.Mode.Passkeys, null))
         }
         matches.forEach { entry ->
+            if (form.local && entry.username?.contains('@') == true) {
+                Diagnostics.log("autofill", "not offering ${entry.title} on a username field with a fixed domain")
+                return@forEach
+            }
             val presentation = inline.next(entry.title, fills(entry, filling), icon = entryTile(this, entry.title, entry.urls))
             val id = ENTRY_DATASET + entry.id + ENTRY_SEPARATOR + entry.username.orEmpty()
+            val covers = filling.usernames.any() && !entry.username.isNullOrEmpty() || filling.passwords.any() && entry.hasPassword || filling.codes.any() && entry.hasTotp
+            if (!covers) {
+                Diagnostics.log("autofill", "no dataset for ${entry.title}: the entry has nothing for fields usernames=${filling.usernames.size} passwords=${filling.passwords.size}")
+                return@forEach
+            }
             val dataset = if (!unlocked || entry.hasTotp || form.changing) {
                 AutofillActivity.authenticated(this, presentation, filling, AutofillActivity.Mode.Entry, entry.id, id = id)
             } else {
@@ -207,19 +226,17 @@ class TesseraAutofillService : AutofillService() {
                     if (filling.usernames.any() && fields[USERNAME] != null || filling.passwords.any() && fields[PASSWORD] != null) {
                         filled(presentation, filling, fields[USERNAME], fields[PASSWORD], null, id = id)
                     } else {
-                        Diagnostics.log("autofill", "no dataset for ${entry.title}: the entry has nothing for fields usernames=${filling.usernames.size} passwords=${filling.passwords.size}")
                         null
                     }
                 }.onFailure { Diagnostics.log("autofill", "could not offer ${entry.title}", it) }.getOrNull()
             }
             dataset?.let(builder::addDataset)
         }
-        if (generator && !form.signup) builder.addDataset(strong())
-        builder.addDataset(AutofillActivity.authenticated(this, inline.pinned("Tessera", getString(R.string.autofill_pick_another)), filling, AutofillActivity.Mode.Pick, null))
-        if (codeTargets.isNotEmpty() && sms == null && BuildConfig.SMS) {
+        builder.addDataset(AutofillActivity.authenticated(this, inline.next("Tessera", getString(R.string.autofill_pick_another)), filling, AutofillActivity.Mode.Pick, null))
+        if (codeTargets.isNotEmpty() && sms == null && BuildConfig.SMS && !form.emailCode) {
             builder.addDataset(AutofillActivity.authenticated(this, inline.next(getString(R.string.sms_code), getString(R.string.autofill_waiting_for_message), dimmed = true), codeFields, AutofillActivity.Mode.SmsCode, null))
         }
-        saveInfo(form, matches, previous.flatMap { it.usernames + it.hidden }, generator)?.let(builder::setSaveInfo)
+        saveInfo(form, matches, previous.flatMap { it.usernames + it.hidden }, legacyGenerator)?.let(builder::setSaveInfo)
         builder.setClientState(Bundle().apply {
             putString(STATE_DOMAIN, form.target.domain)
             putString(STATE_PACKAGE, form.target.packageName)
@@ -295,8 +312,10 @@ class TesseraAutofillService : AutofillService() {
         return null
     }
 
-    private fun candidates(entries: List<uniffi.tessera.Entry>, form: Form, earlier: String?): List<uniffi.tessera.Entry> =
-        Matcher.offered(entries, form.target, form.usernames.isEmpty() && form.passwords.isEmpty(), earlier, RecentLogins.recall(form.target), form.network).take(MAX_MATCHES)
+    private fun candidates(entries: List<uniffi.tessera.Entry>, form: Form, earlier: String?): List<uniffi.tessera.Entry> {
+        val cache = mutableMapOf<String, List<String>>()
+        return Matcher.offered(entries, form.target, form.usernames.isEmpty() && form.passwords.isEmpty(), earlier, RecentLogins.recall(form.target), form.network) { pkg -> Matcher.verifiedHosts(this, pkg, cache) }.take(MAX_MATCHES)
+    }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
         forgetUsedCodes()
@@ -351,6 +370,7 @@ class TesseraAutofillService : AutofillService() {
 
     companion object {
         const val MAX_MATCHES = 4
+        val ANY = java.util.regex.Pattern.compile("(?s).*")
 
         private const val SMS_DATASET = "sms:"
         private const val ENTRY_DATASET = "login:"
@@ -365,13 +385,13 @@ class TesseraAutofillService : AutofillService() {
         fun filled(presentations: Presentations, form: Form, username: String?, password: String?, code: String?, id: String? = null): Dataset? {
             val builder = Dataset.Builder(presentations)
             if (id != null) builder.setId(id)
+            val placed = mutableSetOf<AutofillId>()
             var any = false
             fun put(ids: List<AutofillId>, value: String?, secret: Boolean) {
                 if (value.isNullOrEmpty()) return
                 ids.forEach {
-                    val field = Field.Builder().setValue(AutofillValue.forText(value))
-                    if (secret) field.setFilter(null)
-                    builder.setField(it, field.build())
+                    builder.setField(it, Field.Builder().setValue(AutofillValue.forText(value)).setFilter(ANY).build())
+                    placed += it
                     any = true
                 }
             }
@@ -379,12 +399,14 @@ class TesseraAutofillService : AutofillService() {
             put(form.passwords, password, secret = true)
             if (form.digits && code != null) {
                 form.codes.zip(code.toList()).forEach { (id, digit) ->
-                    builder.setField(id, Field.Builder().setValue(AutofillValue.forText(digit.toString())).setFilter(null).build())
+                    builder.setField(id, Field.Builder().setValue(AutofillValue.forText(digit.toString())).setFilter(ANY).build())
+                    placed += id
                     any = true
                 }
             } else {
                 put(form.codes, code, secret = true)
             }
+            if (any) form.all.forEach { if (it !in placed) builder.setField(it, Field.Builder().setFilter(ANY).build()) }
             return if (any) builder.build() else null
         }
 
@@ -397,7 +419,7 @@ class TesseraAutofillService : AutofillService() {
                 val value = field.options?.let { options -> Cards.option(field.part, options, expiry)?.let(AutofillValue::forList) }
                     ?: Cards.text(field.part, field.layout, field.joined, fields)?.takeIf { field.options == null }?.let(AutofillValue::forText)
                 if (value != null) {
-                    builder.setField(field.id, Field.Builder().setValue(value).setFilter(null).build())
+                    builder.setField(field.id, Field.Builder().setValue(value).setFilter(ANY).build())
                     any = true
                 }
             }

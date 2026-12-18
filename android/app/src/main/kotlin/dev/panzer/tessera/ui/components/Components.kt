@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.data.Apps
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.WebsiteIcons
@@ -117,8 +118,9 @@ fun rememberWebsiteIcon(websites: List<String>): ImageBitmap? {
             val packages = websites.mapNotNull { url ->
                 url.trim().lowercase().takeIf { it.startsWith("androidapp://") }?.removePrefix("androidapp://")
             }.distinct()
+            val vault = TesseraApplication.of(context).vault
             for (packageName in packages) {
-                val found = WebsiteIcons.appIcon(context, packageName) ?: continue
+                val found = Apps.resolve(context, packageName, vault).icon ?: continue
                 value = found
                 break
             }

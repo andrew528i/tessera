@@ -36,6 +36,8 @@ ColumnLayout {
     }
     readonly property var listedFields: fieldsLoaded
         ? fields.filter(item => !(isCard && cardView && item.name.startsWith("card.")) && (passkeyOpen || !item.passkeyDetail)) : []
+    readonly property var regularFields: fieldsLoaded ? listedFields.filter(item => !item.app) : []
+    readonly property var appFields: fieldsLoaded ? listedFields.filter(item => !!item.app) : []
     readonly property color dangerColor: palette.danger
     readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "ssh": qsTr("SSH key") })
     spacing: 8
@@ -80,7 +82,7 @@ ColumnLayout {
 
     function copyField(item) {
         if (item) {
-            copyValue(item.value, qsTr("%1 copied for 15 seconds.").arg(item.label), 0, item.secret)
+            copyValue(item.copy || item.value, qsTr("%1 copied for 15 seconds.").arg(item.label), 0, item.secret)
         }
     }
 
@@ -261,7 +263,7 @@ ColumnLayout {
                 }
 
                 Repeater {
-                    model: details.listedFields
+                    model: details.regularFields
 
                     Item {
                         id: row
@@ -291,6 +293,7 @@ ColumnLayout {
                             spacing: 4
 
                             Label {
+                                objectName: "detailsFieldLabel:" + row.modelData.name
                                 text: row.modelData.label
                                 Layout.preferredWidth: 118
                                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
@@ -298,19 +301,46 @@ ColumnLayout {
                                 color: palette.placeholderText
                                 font.pixelSize: 11
                             }
-                            Label {
-                                objectName: "detailsValue:" + row.modelData.name
+                            RowLayout {
                                 Layout.fillWidth: true
                                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
-                                Layout.maximumHeight: implicitHeight
-                                clip: true
-                                text: row.modelData.secret && !row.shown ? row.modelData.masked || "••••••••••" : row.modelData.shown || row.modelData.value
-                                textFormat: Text.PlainText
-                                wrapMode: row.modelData.multiline ? Text.WrapAnywhere : Text.NoWrap
-                                elide: row.modelData.multiline ? Text.ElideNone : Text.ElideRight
-                                color: palette.windowText
-                                font.family: row.modelData.secret || row.modelData.name.startsWith("ssh.") ? "monospace" : Qt.application.font.family
-                                font.pixelSize: 12
+                                spacing: 8
+
+                                EntryIcon {
+                                    objectName: "detailsAppIcon:" + row.modelData.name
+                                    visible: !!row.modelData.app
+                                    title: row.modelData.value
+                                    source: row.modelData.icon || ""
+                                    size: 26
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 1
+
+                                    Label {
+                                        objectName: "detailsValue:" + row.modelData.name
+                                        Layout.fillWidth: true
+                                        Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
+                                        Layout.maximumHeight: implicitHeight
+                                        clip: true
+                                        text: row.modelData.secret && !row.shown ? row.modelData.masked || "••••••••••" : row.modelData.shown || row.modelData.value
+                                        textFormat: Text.PlainText
+                                        wrapMode: row.modelData.multiline ? Text.WrapAnywhere : Text.NoWrap
+                                        elide: row.modelData.multiline ? Text.ElideNone : Text.ElideRight
+                                        color: palette.windowText
+                                        font.family: row.modelData.secret || row.modelData.name.startsWith("ssh.") ? "monospace" : Qt.application.font.family
+                                        font.pixelSize: 12
+                                    }
+                                    Label {
+                                        objectName: "detailsSecondary:" + row.modelData.name
+                                        Layout.fillWidth: true
+                                        visible: !!row.modelData.secondary
+                                        text: row.modelData.secondary || ""
+                                        elide: Text.ElideRight
+                                        color: palette.placeholderText
+                                        font.pixelSize: 10
+                                    }
+                                }
                             }
                             OverlayButton {
                                 objectName: "detailsShowButton:" + row.modelData.name
@@ -359,6 +389,90 @@ ColumnLayout {
                                 onClicked: details.copyField(row.modelData)
                                 ToolTip.visible: hovered
                                 ToolTip.text: qsTr("Copy %1").arg((row.modelData.label || row.modelData.name || "").toLowerCase())
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    visible: details.appFields.length > 0 && details.regularFields.length > 0
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 12
+                    Layout.preferredHeight: 1
+                    color: palette.mid
+                }
+
+                Label {
+                    objectName: "detailsAppsLabel"
+                    visible: details.appFields.length > 0
+                    Layout.leftMargin: 12
+                    Layout.topMargin: 10
+                    Layout.bottomMargin: 4
+                    text: qsTr("Apps").toUpperCase()
+                    color: palette.placeholderText
+                    font.pixelSize: 10
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: 1
+                }
+
+                Repeater {
+                    model: details.appFields
+
+                    Item {
+                        id: appRow
+                        required property var modelData
+                        required property int index
+                        Layout.fillWidth: true
+                        implicitHeight: Math.max(40, appLine.implicitHeight + 14)
+
+                        Rectangle {
+                            visible: appRow.index > 0
+                            anchors.left: parent.left
+                            anchors.leftMargin: 12
+                            anchors.right: parent.right
+                            height: 1
+                            color: palette.mid
+                        }
+
+                        RowLayout {
+                            id: appLine
+                            anchors.left: parent.left
+                            anchors.leftMargin: 12
+                            anchors.right: parent.right
+                            anchors.rightMargin: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 8
+
+                            EntryIcon {
+                                objectName: "detailsAppIcon:" + appRow.modelData.name
+                                title: appRow.modelData.value
+                                source: appRow.modelData.icon || ""
+                                size: 26
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 1
+
+                                Label {
+                                    objectName: "detailsValue:" + appRow.modelData.name
+                                    Layout.fillWidth: true
+                                    Layout.maximumHeight: implicitHeight
+                                    clip: true
+                                    text: appRow.modelData.value
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    color: palette.windowText
+                                    font.pixelSize: 12
+                                }
+                                Label {
+                                    objectName: "detailsSecondary:" + appRow.modelData.name
+                                    Layout.fillWidth: true
+                                    visible: !!appRow.modelData.secondary
+                                    text: appRow.modelData.secondary || ""
+                                    elide: Text.ElideRight
+                                    color: palette.placeholderText
+                                    font.pixelSize: 10
+                                }
                             }
                         }
                     }

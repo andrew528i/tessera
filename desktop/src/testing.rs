@@ -88,6 +88,10 @@ impl Daemon {
         client
     }
 
+    pub fn state(&self) -> PathBuf {
+        self._directory.path().join("state")
+    }
+
     pub fn kill(&mut self) {
         let _ = self.process.kill();
         let _ = self.process.wait();

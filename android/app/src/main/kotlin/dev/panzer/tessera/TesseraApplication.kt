@@ -94,6 +94,21 @@ class TesseraApplication : Application() {
             },
             IntentFilter(Intent.ACTION_SCREEN_OFF),
         )
+        registerReceiver(
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    val packageName = intent.data?.schemeSpecificPart ?: return
+                    vault.refreshApp(packageName)
+                }
+            },
+            IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REPLACED)
+                addAction(Intent.ACTION_PACKAGE_CHANGED)
+                addDataScheme("package")
+            },
+            Context.RECEIVER_NOT_EXPORTED,
+        )
     }
 
     fun touched() {

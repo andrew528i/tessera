@@ -13,7 +13,7 @@ use image::{ImageFormat, RgbaImage};
 use resvg::{tiny_skia, usvg};
 
 pub use links::{declared, manifest, manifest_icons, square};
-pub use tile::{SIZE, tile};
+pub use tile::{SIZE, app_tile, tile};
 pub use web::{Http, Page, Web};
 
 const SMALLEST: u32 = 16;
@@ -239,6 +239,14 @@ pub fn sharpen_due(size: u32, last_attempt: Option<u64>, last_via_vpn: bool, on_
     }
 }
 
+pub fn app_tile_png(bytes: &[u8]) -> Option<Vec<u8>> {
+    let picture = picture(bytes)?;
+    let rendered = app_tile(&picture.image);
+    let mut encoded = Cursor::new(Vec::new());
+    rendered.write_to(&mut encoded, ImageFormat::Png).ok()?;
+    Some(encoded.into_inner())
+}
+
 pub fn drawn(text: &str) -> Option<RgbaImage> {
     let resolvers = usvg::Resolvers {
         image_href: usvg::ImageHrefResolver { resolve_data: Box::new(|_, _, _, _| None), resolve_string: Box::new(|_, _, _| None) },
@@ -351,6 +359,14 @@ mod tests {
     fn broken_svg_gives_no_icon() {
         assert!(drawn("<svg").is_none());
         assert!(drawn("not an image at all").is_none());
+    }
+
+    #[test]
+    fn an_app_picture_becomes_a_rounded_tile_png() {
+        let tile = app_tile_png(&png(64)).unwrap();
+        assert_eq!(&tile[..8], b"\x89PNG\r\n\x1a\n");
+        assert_eq!((u32::from_be_bytes(tile[16..20].try_into().unwrap()), u32::from_be_bytes(tile[20..24].try_into().unwrap())), (SIZE, SIZE));
+        assert!(app_tile_png(b"not an image").is_none());
     }
 
     #[test]

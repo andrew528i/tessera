@@ -28,6 +28,7 @@ pub enum Request {
     List,
     Trashed,
     Item { id: Id },
+    Apps,
     Reveal { id: Id, field: String, #[serde(default)] version: Option<Stamp> },
     Totp { id: Id },
     Used { id: Id },
@@ -543,6 +544,14 @@ pub struct ItemView {
     pub fields: Vec<FieldView>,
     pub attachments: Vec<AttachmentView>,
     pub history: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppView {
+    pub package: String,
+    pub name: String,
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

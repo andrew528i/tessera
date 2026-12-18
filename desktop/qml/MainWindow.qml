@@ -1697,6 +1697,7 @@ Window {
                         embedded: true
                         maxFieldsHeight: 460
                         entry: main.detailsEntry
+                        icon: main.detailsEntry.icon || ""
                         fields: main.detailsFields
                         attachments: main.detailsAttachments
                         totpCode: main.detailsTotp

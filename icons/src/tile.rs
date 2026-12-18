@@ -2,6 +2,7 @@ use image::imageops::{self, FilterType};
 use image::{Rgba, RgbaImage};
 
 pub const SIZE: u32 = 192;
+pub const CORNER: f32 = 0.28;
 const GLYPH_SHARE: f32 = 0.62;
 const SAME_COLOR: i32 = 60;
 const OPAQUE: u8 = 200;
@@ -37,6 +38,53 @@ impl Area {
     fn height(&self) -> u32 {
         self.bottom - self.top
     }
+}
+
+pub fn app_tile(source: &RgbaImage) -> RgbaImage {
+    let (width, height) = source.dimensions();
+    let scale = SIZE as f32 / width.max(height) as f32;
+    let drawn_width = ((width as f32 * scale).round() as u32).clamp(1, SIZE);
+    let drawn_height = ((height as f32 * scale).round() as u32).clamp(1, SIZE);
+    let fitted = if (width, height) == (drawn_width, drawn_height) {
+        source.clone()
+    } else {
+        let reduced = imageops::resize(&premultiplied(source), drawn_width, drawn_height, FilterType::CatmullRom);
+        unpremultiplied(&reduced)
+    };
+    let mut canvas = RgbaImage::from_pixel(SIZE, SIZE, Rgba([0, 0, 0, 0]));
+    let left = (SIZE - drawn_width) / 2;
+    let top = (SIZE - drawn_height) / 2;
+    for (x, y, pixel) in fitted.enumerate_pixels() {
+        canvas.put_pixel(left + x, top + y, *pixel);
+    }
+    rounded(&canvas)
+}
+
+fn rounded(source: &RgbaImage) -> RgbaImage {
+    let side = source.width() as f32;
+    let radius = side * CORNER;
+    let mut rounded = source.clone();
+    for (x, y, pixel) in rounded.enumerate_pixels_mut() {
+        let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+        let dx = (radius - px).max(px - (side - radius)).max(0.0);
+        let dy = (radius - py).max(py - (side - radius)).max(0.0);
+        let coverage = (radius - (dx * dx + dy * dy).sqrt() + 0.5).clamp(0.0, 1.0);
+        pixel[3] = (pixel[3] as f32 * coverage).round() as u8;
+    }
+    rounded
+}
+
+fn unpremultiplied(image: &RgbaImage) -> RgbaImage {
+    let mut copy = image.clone();
+    for pixel in copy.pixels_mut() {
+        let alpha = u32::from(pixel[3]);
+        if alpha > 0 && alpha < 255 {
+            for channel in 0..3 {
+                pixel[channel] = (u32::from(pixel[channel]) * 255 / alpha).min(255) as u8;
+            }
+        }
+    }
+    copy
 }
 
 pub fn tile(source: &RgbaImage) -> RgbaImage {
@@ -286,6 +334,20 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn an_app_picture_is_fitted_and_clipped_without_stretching() {
+        let wide = RgbaImage::from_pixel(64, 32, Rgba([88, 204, 2, 255]));
+        let tile = app_tile(&wide);
+        assert_eq!(tile.dimensions(), (SIZE, SIZE));
+        assert_eq!(tile.get_pixel(96, 10)[3], 0, "a wide picture is not stretched to the full height");
+        assert_eq!(*tile.get_pixel(96, 96), rgb(88, 204, 2));
+        let square = app_tile(&RgbaImage::from_pixel(64, 64, Rgba([88, 204, 2, 255])));
+        assert_eq!(square.get_pixel(0, 0)[3], 0, "the corner is clipped");
+        assert_eq!(square.get_pixel(SIZE - 1, 0)[3], 0);
+        assert_eq!(square.get_pixel(0, SIZE / 2)[3], 255, "the middle of the edge stays");
+        assert_eq!(*square.get_pixel(SIZE / 2, SIZE / 2), rgb(88, 204, 2));
     }
 
     #[test]

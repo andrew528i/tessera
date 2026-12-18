@@ -1608,7 +1608,20 @@ impl Controller {
         let icons_shown = self.settings.website_icons;
         for entry in &mut entries {
             let site = entry["urls"].as_str().unwrap_or_default().lines().map(icons::site).find(|site| !site.is_empty()).unwrap_or_default();
-            entry["icon"] = Value::from(if icons_shown { self.icons.shown(&site) } else { String::new() });
+            let mut icon = if icons_shown { self.icons.shown(&site) } else { String::new() };
+            if let Some(app) = entry["app"].as_str().map(str::to_owned) {
+                if let Some(data) = entry["appIcon"].as_str().filter(|data| !data.is_empty()) {
+                    self.icons.remember_app(&app, data);
+                }
+                let app_icon = self.icons.app_shown(&app);
+                if !app_icon.is_empty() {
+                    icon = app_icon;
+                }
+                if let Some(object) = entry.as_object_mut() {
+                    object.remove("appIcon");
+                }
+            }
+            entry["icon"] = Value::from(icon);
             entry["iconQuality"] = Value::from(0);
             entry["sites"] = Value::from(site.clone());
             entry["site"] = Value::from(site.clone());
@@ -1769,11 +1782,12 @@ impl Controller {
         }
         match loaded {
             Ok(_) if !self.client.unlocked() => {}
-            Ok((fields, attachments, totp, valid_until)) => {
+            Ok((mut fields, attachments, totp, valid_until)) => {
                 self.reading_value = false;
                 if silent {
                     self.ui(Update::DetailsTotp { path, totp, valid_until });
                 } else {
+                    self.annotate_apps(&mut fields);
                     self.ui(Update::Loading(false));
                     self.ui(Update::Details { path: path.clone(), fields, attachments, totp, valid_until });
                     self.mark_used(path);
@@ -1790,6 +1804,26 @@ impl Controller {
                 self.failed(failure.message());
                 self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
             }
+        }
+    }
+
+    fn annotate_apps(&self, fields: &mut [Value]) {
+        for field in fields {
+            let Some(object) = field.as_object_mut() else {
+                continue;
+            };
+            let package = object.get("app").and_then(Value::as_str).unwrap_or_default().to_owned();
+            if package.is_empty() {
+                continue;
+            }
+            if let Some(data) = object.get("appIcon").and_then(Value::as_str).filter(|data| !data.is_empty()) {
+                self.icons.remember_app(&package, data);
+            }
+            let icon = self.icons.app_shown(&package);
+            if !icon.is_empty() {
+                object.insert("icon".to_owned(), Value::from(icon));
+            }
+            object.remove("appIcon");
         }
     }
 
@@ -2681,5 +2715,46 @@ mod tests {
             ]
         );
         assert!(!fixture.controller.fetching_icons);
+    }
+
+    #[test]
+    fn the_list_and_details_show_the_synced_app_icon_and_name() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client
+            .save_entry(&json!({ "kind": "login", "title": "Slack", "values": { "urls": "androidapp://com.slack" } }))
+            .unwrap();
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(64, 64, image::Rgba([200, 30, 30, 255]))
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        let replica = fixture._daemon.as_ref().unwrap().state().join("replica.db");
+        let mut core = tessera_core::Vault::unlock(&replica, crate::testing::MASTER.as_bytes()).unwrap();
+        core.remember_app("com.slack", "Slack Workspace", Some(&png.into_inner())).unwrap();
+        drop(core);
+
+        fixture.controller.load_entries(false);
+        let mut entries = Vec::new();
+        for effect in fixture.settle() {
+            if let Effect::Ui(Update::Entries { entries: shown, .. }) = effect {
+                entries = shown;
+            }
+        }
+        let slack = entries.iter().find(|entry| entry["title"] == "Slack").unwrap();
+        assert_eq!(slack["appName"], "Slack Workspace");
+        assert!(slack["icon"].as_str().unwrap().ends_with("tiles/app-com.slack.png?q=0"), "{}", slack["icon"]);
+        assert!(slack.get("appIcon").is_none(), "the icon bytes are not sent to QML");
+
+        fixture.controller.load_details(path.clone(), false, false, 30);
+        let mut fields = Vec::new();
+        for effect in fixture.settle() {
+            if let Effect::Ui(Update::Details { fields: shown, .. }) = effect {
+                fields = shown;
+            }
+        }
+        let app = fields.iter().find(|field| field["name"] == "website:1").unwrap();
+        assert_eq!((&app["value"], &app["secondary"], &app["app"]), (&json!("Slack Workspace"), &json!("com.slack"), &json!("com.slack")));
+        assert!(app["icon"].as_str().unwrap().ends_with("tiles/app-com.slack.png?q=0"));
+        assert!(app.get("appIcon").is_none());
     }
 }

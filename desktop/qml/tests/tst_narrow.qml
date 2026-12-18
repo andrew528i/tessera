@@ -136,4 +136,18 @@ TestCase {
         verify(separator.mapToItem(main.contentItem, 0, 0).x >= editPos.x + edit.width)
         verify(separator.mapToItem(main.contentItem, 0, 0).x <= trashPos.x)
     }
+
+    function test_status_lines_stay_on_one_line_at_the_minimum_width() {
+        main.width = 720
+        main.height = 480
+        wait(20)
+        const status = named("statusLine")
+        verify(!status.text.includes("Tessera"))
+        verify(status.lineCount === 1, "the synced status stays on one line: " + status.text)
+        fake.info.newerFormat = true
+        main.reloadStatus()
+        wait(20)
+        compare(status.text, qsTranslate("MainWindow", "Synced · Update ›"))
+        verify(status.lineCount === 1, "the update status stays on one line: " + status.text)
+    }
 }

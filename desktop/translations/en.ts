@@ -1241,13 +1241,13 @@
     </message>
     <message>
         <location filename="../../qml/ImportExport.qml"/>
-        <source>the entry is too large</source>
-        <translation>the entry is too large</translation>
+        <source>too large</source>
+        <translation>too large</translation>
     </message>
     <message>
-        <location filename="../../qml/ImportExport.qml"/>
-        <source>Entry is too large to import</source>
-        <translation>Entry is too large to import</translation>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>“%1”: %2</source>
+        <translation>“%1”: %2</translation>
     </message>
 </context>
 <context>
@@ -2287,8 +2287,8 @@
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="2790"/>
-        <source>Synced · Update Tessera to see everything ›</source>
-        <translation>Synced · Update Tessera to see everything ›</translation>
+        <source>Synced · Update ›</source>
+        <translation>Synced · Update ›</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="2980"/>
@@ -2297,13 +2297,33 @@
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="2991"/>
-        <source>Another device has a newer Tessera, so some things are hidden here. Update Tessera from Google Play on a phone or the Tessera website on a computer.</source>
-        <translation>Another device has a newer Tessera, so some things are hidden here. Update Tessera from Google Play on a phone or the Tessera website on a computer.</translation>
+        <source>Another device has a newer version, so some things are hidden here.</source>
+        <translation>Another device has a newer version, so some things are hidden here.</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="2998"/>
         <source>Close</source>
         <translation>Close</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Synced · %1</source>
+        <translation>Synced · %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Synced</source>
+        <translation>Synced</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Update</source>
+        <translation>Update</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Not now</source>
+        <translation>Not now</translation>
     </message>
 </context>
 <context>

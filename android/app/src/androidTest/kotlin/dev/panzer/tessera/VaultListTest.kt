@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -665,8 +666,12 @@ class VaultListTest {
             compose.onNodeWithTag("syncStatus", useUnmergedTree = true).performClick()
             waitFor("newerFormatHelp")
             compose.onNodeWithTag("newerFormatHelp", useUnmergedTree = true).assert(hasText(app.getString(R.string.newer_format_text)))
+            compose.onNodeWithTag("newerFormatUpdate", useUnmergedTree = true).assertIsDisplayed()
+            compose.onNode(hasText(app.getString(R.string.newer_format_update)) and hasAnyAncestor(hasTestTag("newerFormatUpdate")), useUnmergedTree = true).assertIsDisplayed()
+            compose.onNodeWithTag("newerFormatLater", useUnmergedTree = true).assertIsDisplayed()
+            compose.onNode(hasText(app.getString(R.string.newer_format_later)) and hasAnyAncestor(hasTestTag("newerFormatLater")), useUnmergedTree = true).assertIsDisplayed()
             UiDevice.getInstance(instrumentation).executeShellCommand("screencap -p /data/local/tmp/sync-format-newer-dialog.png")
-            compose.onNodeWithTag("newerFormatClose").performClick()
+            compose.onNodeWithTag("newerFormatLater").performClick()
             waitGone("newerFormatHelp")
         } finally {
             db.execSQL("DELETE FROM statements WHERE digest = ?", arrayOf<Any>(digest))

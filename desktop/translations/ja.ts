@@ -1241,13 +1241,13 @@
     </message>
     <message>
         <location filename="../../qml/ImportExport.qml"/>
-        <source>the entry is too large</source>
-        <translation>エントリが大きすぎます</translation>
+        <source>too large</source>
+        <translation>大きすぎます</translation>
     </message>
     <message>
-        <location filename="../../qml/ImportExport.qml"/>
-        <source>Entry is too large to import</source>
-        <translation>エントリが大きすぎてインポートできません</translation>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>“%1”: %2</source>
+        <translation>「%1」: %2</translation>
     </message>
 </context>
 <context>
@@ -2287,8 +2287,8 @@
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="2790"/>
-        <source>Synced · Update Tessera to see everything ›</source>
-        <translation>同期済み · すべてを表示するには Tessera を更新してください ›</translation>
+        <source>Synced · Update ›</source>
+        <translation>同期済み · 更新 ›</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="2980"/>
@@ -2297,13 +2297,33 @@
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="2991"/>
-        <source>Another device has a newer Tessera, so some things are hidden here. Update Tessera from Google Play on a phone or the Tessera website on a computer.</source>
-        <translation>別のデバイスには新しい Tessera があるため、ここでは一部の項目が表示されません。スマートフォンでは Google Play から、パソコンでは Tessera のウェブサイトから Tessera を更新してください。</translation>
+        <source>Another device has a newer version, so some things are hidden here.</source>
+        <translation>別のデバイスに新しいバージョンがあるため、ここでは一部の項目が非表示です。</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="2998"/>
         <source>Close</source>
         <translation>閉じる</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Synced · %1</source>
+        <translation>同期済み · %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Synced</source>
+        <translation>同期済み</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Update</source>
+        <translation>更新</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml"/>
+        <source>Not now</source>
+        <translation>後で</translation>
     </message>
 </context>
 <context>

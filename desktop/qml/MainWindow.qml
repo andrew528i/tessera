@@ -73,6 +73,7 @@ Window {
     property bool recoverOpen: false
     property string recoverError: ""
     property bool newerFormatOpen: false
+    readonly property string updateUrl: "https://andrew528i.github.io/tessera/"
     property bool duplicateOpen: false
     property string duplicatePath: ""
     property string duplicateMessage: ""
@@ -2787,12 +2788,12 @@ Window {
             return qsTr("Recovery needed")
         }
         if (status.newerFormat === true) {
-            return qsTr("Synced · Update Tessera to see everything ›")
+            return qsTr("Synced · Update ›")
         }
         if (status.lastSync) {
-            return qsTr("Unlocked · synced %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))
+            return qsTr("Synced · %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))
         }
-        return qsTr("Unlocked · not synced yet")
+        return qsTr("Not synced yet")
     }
 
     function statusSummary() {
@@ -2988,14 +2989,15 @@ Window {
                 objectName: "newerFormatHelp"
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("Another device has a newer Tessera, so some things are hidden here. Update Tessera from Google Play on a phone or the Tessera website on a computer.")
+                text: qsTr("Another device has a newer version, so some things are hidden here.")
                 color: theme.windowText
                 font.pixelSize: 12
             }
             RowLayout {
                 spacing: 8
                 Item { Layout.fillWidth: true }
-                OverlayButton { objectName: "newerFormatClose"; variant: "primary"; text: qsTr("Close"); onClicked: main.newerFormatOpen = false }
+                OverlayButton { objectName: "newerFormatLater"; text: qsTr("Not now"); onClicked: main.newerFormatOpen = false }
+                OverlayButton { objectName: "newerFormatUpdate"; variant: "primary"; text: qsTr("Update"); onClicked: { main.newerFormatOpen = false; main.api.openUrl(main.updateUrl) } }
             }
         }
         onClosed: main.newerFormatOpen = false

@@ -92,6 +92,7 @@ import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.SyncState
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.data.openNewerFormatUpdate
 import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.TOTP
 import dev.panzer.tessera.ui.components.ALL_GROUPS
@@ -312,9 +313,17 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                 containerColor = Palette.surface,
                 title = { Text(stringResource(R.string.newer_format_title), color = Palette.text) },
                 text = { Text(stringResource(R.string.newer_format_text), color = Palette.muted, modifier = Modifier.testTag("newerFormatHelp")) },
+                dismissButton = {
+                    TextButton(onClick = { newerFormatHelp = false }, modifier = Modifier.testTag("newerFormatLater")) {
+                        Text(stringResource(R.string.newer_format_later), color = Palette.muted)
+                    }
+                },
                 confirmButton = {
-                    TextButton(onClick = { newerFormatHelp = false }, modifier = Modifier.testTag("newerFormatClose")) {
-                        Text(stringResource(R.string.settings_close), color = Palette.accent)
+                    TextButton(onClick = {
+                        newerFormatHelp = false
+                        openNewerFormatUpdate(context)
+                    }, modifier = Modifier.testTag("newerFormatUpdate")) {
+                        Text(stringResource(R.string.newer_format_update), color = Palette.accent)
                     }
                 },
             )

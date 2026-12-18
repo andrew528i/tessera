@@ -125,7 +125,9 @@
         <item quantity="one">%1$d login zapisany podczas blokady został dodany</item>
         <item quantity="other">%1$d loginów zapisanych podczas blokady zostało dodanych</item>
     </plurals>
-    <string name="sync_newer_format">Zsynchronizowano · Zaktualizuj Tessera, aby zobaczyć wszystko ›</string>
+    <string name="sync_newer_format">Gotowe · Zaktualizuj ›</string>
     <string name="newer_format_title">Zaktualizuj Tessera</string>
-    <string name="newer_format_text">Inne urządzenie ma nowszą wersję Tessera, więc niektóre rzeczy są tutaj ukryte. Zaktualizuj Tessera ze sklepu Google Play na telefonie lub ze strony Tessera na komputerze.</string>
+    <string name="newer_format_text">Inne urządzenie ma nowszą wersję, więc niektóre rzeczy są tutaj ukryte.</string>
+    <string name="newer_format_update">Zaktualizuj</string>
+    <string name="newer_format_later">Nie teraz</string>
 </resources>

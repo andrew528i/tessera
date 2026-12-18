@@ -119,7 +119,9 @@
         <item quantity="one">%1$d beim Sperren gespeicherten Login hinzugefügt</item>
         <item quantity="other">%1$d beim Sperren gespeicherte Logins hinzugefügt</item>
     </plurals>
-    <string name="sync_newer_format">Synchronisiert · Aktualisiere Tessera, um alles zu sehen ›</string>
+    <string name="sync_newer_format">Abgeglichen · Update ›</string>
     <string name="newer_format_title">Tessera aktualisieren</string>
-    <string name="newer_format_text">Ein anderes Gerät hat ein neueres Tessera, daher sind hier einige Dinge ausgeblendet. Aktualisiere Tessera über Google Play auf einem Smartphone oder über die Tessera-Website auf einem Computer.</string>
+    <string name="newer_format_text">Ein anderes Gerät hat eine neuere Version, daher sind hier einige Dinge ausgeblendet.</string>
+    <string name="newer_format_update">Aktualisieren</string>
+    <string name="newer_format_later">Nicht jetzt</string>
 </resources>

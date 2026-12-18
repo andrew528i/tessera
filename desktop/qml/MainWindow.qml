@@ -2519,7 +2519,8 @@ Window {
         Layout.bottomMargin: 9
         spacing: 12
         Label {
-            Layout.maximumWidth: main.width < 980 ? 220 : 360
+            Layout.fillWidth: true
+            Layout.minimumWidth: 80
             Layout.alignment: Qt.AlignVCenter
             text: settingsRow.label
             color: settingsRow.labelColor

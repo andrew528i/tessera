@@ -2457,7 +2457,7 @@
     <message>
         <location filename="../qml/MainWindow.qml" line="2786"/>
         <source>Lock when the screen locks or the computer sleeps</source>
-        <translation>Блокировать при блокировке экрана или спящем режиме</translation>
+        <translation>Блокировать при блокировке экрана или спящем режиме</translation>
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="2796"/>

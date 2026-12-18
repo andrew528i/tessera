@@ -131,13 +131,7 @@ fun sourceTag(id: String): String = when (id) {
 @Composable
 fun ImportSourceIcon(id: String, size: Dp = 36.dp) {
     val shape = RoundedCornerShape(size * 0.28f)
-    val background = when (id) {
-        "keepassxc" -> Color(0xFF3C8D2F)
-        "onepassword" -> Color(0xFF0364D3)
-        "bitwarden" -> Color(0xFF175DDC)
-        else -> Palette.accent
-    }
-    Box(Modifier.size(size).clip(shape).background(background), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(shape).background(Palette.logoTile), contentAlignment = Alignment.Center) {
         if (id == "tessera") {
             val gap = size * 0.06f
             val cell = (size * 0.62f - gap) / 2

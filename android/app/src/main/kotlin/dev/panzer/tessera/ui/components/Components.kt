@@ -178,7 +178,7 @@ fun Tile(title: String, icon: ImageBitmap?, size: Dp, modifier: Modifier = Modif
     val shape = RoundedCornerShape(size * 0.28f)
     val base = modifier.size(size).clip(shape)
     Box(
-        modifier = base.background(Palette.tile(title)),
+        modifier = base.background(if (icon != null) Palette.logoTile else Palette.tile(title)),
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null) {

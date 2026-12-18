@@ -17,6 +17,7 @@ object Palette {
     val background = Color(0xFF0B0C0E)
     val surface = Color(0xFF141619)
     val raised = Color(0xFF1C1F23)
+    val logoTile = raised
     val outline = Color(0xFF282C32)
     val text = Color(0xFFEDEFF2)
     val muted = Color(0xFF8C919A)

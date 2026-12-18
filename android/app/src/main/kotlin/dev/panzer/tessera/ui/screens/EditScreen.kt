@@ -115,6 +115,7 @@ import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.SelectionMark
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Tile
+import dev.panzer.tessera.ui.components.normalizeIcon
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.fieldsOf
@@ -721,11 +722,11 @@ private fun SiteIcon(title: String, site: String?) {
             return@LaunchedEffect
         }
         val cached = WebsiteIcons.load(context, site, fetch = false)
-        if (cached != null || asked == 0) icon = cached
+        if (cached != null || asked == 0) icon = cached?.let(::normalizeIcon)
         if (asked == 0) delay(ICON_REFRESH_DELAY_MILLIS)
         loading = true
         try {
-            WebsiteIcons.refresh(context, site)?.let { icon = it }
+            WebsiteIcons.refresh(context, site)?.let { icon = normalizeIcon(it) }
         } finally {
             loading = false
         }

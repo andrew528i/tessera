@@ -232,26 +232,26 @@ Item {
             overlay.exportFinished(message)
             mainWindow.exportFinished(message)
         }
+    }
 
-        Timer {
-            interval: 3000
-            repeat: true
-            running: overlay.visible
-            onTriggered: backend.loadCodes()
-        }
+    Timer {
+        interval: 3000
+        repeat: true
+        running: overlay.visible
+        onTriggered: backend.loadCodes()
+    }
 
-        Timer {
-            interval: 60000
-            repeat: true
-            running: true
-            onTriggered: backend.checkInactivity()
-        }
+    Timer {
+        interval: 60000
+        repeat: true
+        running: true
+        onTriggered: backend.checkInactivity()
+    }
 
-        Timer {
-            interval: 30000
-            repeat: true
-            running: true
-            onTriggered: backend.handOverToNewerInstall()
-        }
+    Timer {
+        interval: 30000
+        repeat: true
+        running: true
+        onTriggered: backend.handOverToNewerInstall()
     }
 }

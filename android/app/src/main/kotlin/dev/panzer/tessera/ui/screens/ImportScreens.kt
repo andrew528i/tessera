@@ -625,7 +625,16 @@ fun ImportFlowScreen(
     }
 
     fun preparePlacement() {
-        defaultPlacement()
+        val chosenSource = source.orEmpty()
+        val grouped = chosenSource == "apple" || BrowserDetection.isBrowserId(chosenSource)
+        if (grouped) {
+            placeGroup = true
+            placeFolders = false
+            placeNone = false
+            placementGroup = sourceGroupName(chosenSource)
+        } else {
+            defaultPlacement()
+        }
         step = ImportStep.Placement
     }
 

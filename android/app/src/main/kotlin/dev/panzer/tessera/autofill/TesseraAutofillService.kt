@@ -47,7 +47,6 @@ import dev.panzer.tessera.data.Networks
 import dev.panzer.tessera.data.PasswordService
 import dev.panzer.tessera.data.Prompts
 import dev.panzer.tessera.data.SmsCodes
-import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.ui.CARD_EXPIRY
 import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.MainActivity
@@ -154,6 +153,7 @@ class TesseraAutofillService : AutofillService() {
         (logins.map { it.substringBefore(ENTRY_SEPARATOR) } + cards).distinct().forEach(TesseraApplication.of(this).vault::markUsed)
         val state = history?.clientState
         val target = state?.let { Target(it.getString(STATE_DOMAIN), it.getString(STATE_PACKAGE)) } ?: return
+        if (chosen.isNotEmpty()) TesseraApplication.of(this).vault.touchSession(target)
         logins.lastOrNull()?.let { login -> RecentLogins.remember(target, login.substringAfter(ENTRY_SEPARATOR, ""), login.substringBefore(ENTRY_SEPARATOR)) }
     }
 
@@ -173,7 +173,7 @@ class TesseraAutofillService : AutofillService() {
         val builder = FillResponse.Builder()
         val codeTargets = form.codeTargets
         val sms = SmsCodes.latest(length = if (form.digits) form.codes.size else null)
-        val unlocked = vault.stage.value == Stage.Unlocked
+        val unlocked = vault.isUnlockedFor(form.target)
         Diagnostics.log(
             "autofill",
             "decided target=${form.target.domain ?: form.target.packageName} viaApp=${form.target.viaApp} usernames=${form.usernames.size} passwords=${form.passwords.size} " +
@@ -253,7 +253,7 @@ class TesseraAutofillService : AutofillService() {
 
     private suspend fun cards(form: Form, inline: Suggestions): FillResponse? {
         val app = TesseraApplication.of(this)
-        val unlocked = app.vault.stage.value == Stage.Unlocked
+        val unlocked = app.vault.isUnlockedFor(form.target)
         Diagnostics.log("autofill", "decided card form target=${form.target.domain ?: form.target.packageName} fields=${form.cards.joinToString { it.part.name }} locked=${!unlocked}")
         val builder = FillResponse.Builder()
         var offered = 0
@@ -349,7 +349,7 @@ class TesseraAutofillService : AutofillService() {
         }
         if (ConfirmedSaves.confirmed(form.target, form.username, password)) {
             if (form.username != null && ConfirmedSaves.anonymous(form.target, password)) {
-                if (TesseraApplication.of(this).vault.stage.value != Stage.Unlocked) {
+                if (!TesseraApplication.of(this).vault.isUnlockedFor(form.target)) {
                     Diagnostics.log("autofill", "the login came after the confirmation, asking to unlock to add it")
                     callback.onSuccess(AutofillActivity.saving(this, form).intentSender)
                     return

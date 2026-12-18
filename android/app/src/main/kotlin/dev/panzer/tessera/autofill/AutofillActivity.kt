@@ -79,7 +79,6 @@ import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.data.PasswordService
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.SmsCodes
-import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.CARD_NUMBER
@@ -144,14 +143,16 @@ class AutofillActivity : SheetActivity() {
     }
 
     override suspend fun needsUnlock(): Boolean = when (mode) {
-        Mode.SmsCode, Mode.Passkeys, Mode.Generate, Mode.Recent -> false
+        Mode.Passkeys, Mode.Generate -> false
         Mode.Save -> {
             val vault = TesseraApplication.of(this).vault
-            if (vault.stage.value == Stage.Unlocked) false
+            if (vault.isUnlockedFor(form.target)) false
             else form.network != null || !vault.canSaveLocked()
         }
         else -> true
     }
+
+    override fun fillTarget(): Target = form.target
 
     private var login by mutableStateOf("")
     private var loginSource = "none"
@@ -323,6 +324,7 @@ class AutofillActivity : SheetActivity() {
             CodeNotifications.cancel(this@AutofillActivity, code.code)
             val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.sms_code), code.sender)
             TesseraAutofillService.filled(presentations, form, null, null, code.code)?.let { dataset ->
+                TesseraApplication.of(this@AutofillActivity).vault.touchSession(form.target)
                 deliver(dataset)
             }
             finish()
@@ -356,6 +358,7 @@ class AutofillActivity : SheetActivity() {
             }
             val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.autofill_generated_password), "Tessera")
             TesseraAutofillService.filled(presentations, form, kept.username, kept.password, null)?.let { dataset ->
+                TesseraApplication.of(this@AutofillActivity).vault.touchSession(form.target)
                 deliver(dataset)
             }
             finish()
@@ -401,7 +404,10 @@ class AutofillActivity : SheetActivity() {
             name?.let { RecentLogins.remember(form.target, it) }
             val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.autofill_strong_password), "Tessera")
             val targeted = form.copy(codes = emptyList(), usernames = form.usernames.takeIf { name != null && form.username != null && !changing }.orEmpty())
-            TesseraAutofillService.filled(presentations, targeted, name, password, null)?.let { dataset -> deliver(dataset, keep = true) }
+            TesseraAutofillService.filled(presentations, targeted, name, password, null)?.let { dataset ->
+                app.vault.touchSession(form.target)
+                deliver(dataset, keep = true)
+            }
             Diagnostics.log("autofill", "the generated password stays as the offered dataset of the form, so the system does not ask to save it again unless a field was typed after the request")
             next = AutofillActivity.confirmation(this@AutofillActivity, form, name, password, changing, signup)
             finish()
@@ -419,7 +425,7 @@ class AutofillActivity : SheetActivity() {
             form.target.packageName?.let { "androidapp://$it" },
         )
         val secret = form.password.orEmpty()
-        val locked = vault.stage.value != Stage.Unlocked
+        val locked = !vault.isUnlockedFor(form.target)
         val entries by vault.entries.collectAsStateWithLifecycle()
         val groups by vault.groups.collectAsStateWithLifecycle()
         val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
@@ -781,7 +787,7 @@ class AutofillActivity : SheetActivity() {
         step = Step.Working
         val name = login.trim().ifEmpty { null }
         val app = TesseraApplication.of(this@AutofillActivity)
-        val locked = app.vault.stage.value != Stage.Unlocked
+        val locked = !app.vault.isUnlockedFor(form.target)
         val update = (destination as? SaveDestination.Update)?.id
         val group = (destination as? SaveDestination.New)?.groupId
         val asNew = destination is SaveDestination.New
@@ -811,6 +817,7 @@ class AutofillActivity : SheetActivity() {
                 }
             }
                 .onSuccess {
+                    val _ = app.vault.touchSession(form.target)
                     Diagnostics.log("autofill", "saved: $it")
                     RecentLogins.forget(form.target)
                     Toast.makeText(this@AutofillActivity, it, Toast.LENGTH_SHORT).show()
@@ -856,6 +863,7 @@ class AutofillActivity : SheetActivity() {
                 if (dataset != null) {
                     used?.let { vault.markUsed(it) }
                     Filled.note(id, targets)
+                    vault.touchSession(form.target)
                     deliver(dataset)
                 } else {
                     Toast.makeText(this@AutofillActivity, getString(R.string.autofill_nothing_to_fill), Toast.LENGTH_SHORT).show()
@@ -885,6 +893,7 @@ class AutofillActivity : SheetActivity() {
                 if (dataset != null) {
                     vault.markUsed(id)
                     Diagnostics.log("autofill", "filled a card into ${form.cards.size} fields")
+                    vault.touchSession(form.target)
                     deliver(dataset)
                 } else {
                     Toast.makeText(this@AutofillActivity, getString(R.string.autofill_nothing_to_fill), Toast.LENGTH_SHORT).show()
@@ -940,6 +949,7 @@ class AutofillActivity : SheetActivity() {
                             .onFailure { Diagnostics.log("autofill", "could not copy the one-time code after the password", it) }
                         if (choice.part == Part.Username) RecentLogins.remember(form.target, value, entry.id)
                         Diagnostics.log("autofill", "filled the ${choice.part.name.lowercase()} of one entry into one field")
+                        vault.touchSession(form.target)
                         deliver(dataset)
                     }
                 }

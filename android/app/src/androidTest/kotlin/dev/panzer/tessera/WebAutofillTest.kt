@@ -361,11 +361,17 @@ class WebAutofillTest {
 
     @Test
     fun aCodeThatArrivesAfterTheFieldIsTappedIsFilledInAndBoxesTakeEveryDigit() {
+        val password = arguments.getString("password")!!
         app.vault.lock()
         SmsCodes.fresh().forEach { SmsCodes.markUsed(it.code) }
         page("otp")
         input("Code from SMS").click()
         pick("Waiting for the message").click()
+        pick("Master password")
+        val unlock = device.wait(Until.findObject(By.clazz("android.widget.EditText").pkg(app.packageName)), 15_000) ?: error("no password field")
+        unlock.click()
+        shell("input text ${password.replace(" ", "%s")}")
+        pick("Unlock").click()
         pick("Waiting for the SMS…")
         assertEquals("381604", runBlocking { SmsReceiver.receive(app, "Shop", "Ваш код подтверждения: 381604") }?.code)
         shows("code=381604")

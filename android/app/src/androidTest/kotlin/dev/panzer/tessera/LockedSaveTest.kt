@@ -166,6 +166,7 @@ class LockedSaveTest {
                 app.vault.enter()
             }
         }
+        val inboxBefore = runBlocking { app.vault.activity().count { it.action == "inbox" } }
         form()
         type("Username", "open@example.com")
         type("Password", "open-pass-1")
@@ -179,7 +180,7 @@ class LockedSaveTest {
         }
         assertTrue("no locked draft is kept for an unlocked save", app.locked.load().isEmpty())
         assertTrue("no locked notice is queued", app.vault.lockedNotice.value == null)
-        assertTrue("no inbox activity is recorded", runBlocking { app.vault.activity().none { it.action == "inbox" } })
+        assertTrue("no inbox activity is recorded", runBlocking { app.vault.activity().count { it.action == "inbox" } == inboxBefore })
     }
 
     @Test

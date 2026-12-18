@@ -428,8 +428,16 @@ class AutofillFlowTest {
 
             form("boxes")
             (device.wait(Until.findObject(By.desc("Digit 1")), 10_000) ?: error("no digit boxes")).click()
-            pick("Waiting for the message")
+            pick("Waiting for the message").click()
+            pick("Master password")
+            val unlock = device.wait(Until.findObject(By.clazz("android.widget.EditText").pkg(app.packageName)), 15_000) ?: error("no password field")
+            unlock.click()
+            shell("input text ${password!!.replace(" ", "%s")}")
+            pick("Unlock").click()
+            device.wait(Until.findObject(By.text(app.getString(R.string.autofill_waiting_for_sms))), 10_000)
+                ?: error("the waiting sheet did not open after unlocking")
             assertTrue("a used code is not offered again", device.findObject(By.textContains("6 digits")) == null)
+            device.pressBack()
             leave()
             val closing = System.currentTimeMillis() + 5_000
             while (codeNotification() != null) {

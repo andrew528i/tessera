@@ -155,7 +155,6 @@ class AutofillSaveTest {
                 app.vault.enter()
             }
         }
-        app.vault.ungate()
         generatedBefore = app.generated.load().map { it.id }.toSet()
         closeSheet()
         RecentLogins.forget(Target(null, target))

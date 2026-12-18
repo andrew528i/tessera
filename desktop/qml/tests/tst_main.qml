@@ -822,6 +822,30 @@ TestCase {
         }
     }
 
+    function test_the_language_value_sits_on_the_right_edge_of_its_row() {
+        main.selectSection("settings")
+        settle()
+        const picker = named("languagePicker")
+        verify(picker !== null)
+        const row = picker.mapToItem(main.contentItem, 0, 0)
+        const children = descendants(picker).filter(current => current.visible && current.text !== undefined && current.text.length > 0)
+        const label = children.find(current => current.text === qsTranslate("MainWindow", "Language"))
+        const value = children.find(current => current.text === picker.value)
+        const chevron = children.find(current => current.text === "▾")
+        verify(label !== null && value !== null && chevron !== null)
+        const labelPos = label.mapToItem(main.contentItem, 0, 0)
+        const valuePos = value.mapToItem(main.contentItem, 0, 0)
+        const chevronPos = chevron.mapToItem(main.contentItem, 0, 0)
+        verify(labelPos.x <= row.x + 20, "the language label starts at the row's left edge")
+        verify(valuePos.x > row.x + picker.width / 2, "the current language sits on the right")
+        verify(chevronPos.x >= valuePos.x + value.width - 0.5, "the chevron follows the value")
+        verify(chevronPos.x + chevron.width <= row.x + picker.width - 10, "the selector shares the right edge with other controls")
+        const toggle = named("lockOnScreenLockToggle")
+        verify(toggle !== null)
+        const toggleRight = toggle.mapToItem(main.contentItem, toggle.width, 0).x
+        verify(Math.abs((chevronPos.x + chevron.width) - toggleRight) <= 8, "the selector and the switches end on the same right edge")
+    }
+
     function test_opening_a_tessera_file_opens_the_import_at_its_password_step() {
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
         main.reloadStatus()

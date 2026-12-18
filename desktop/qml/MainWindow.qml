@@ -2598,8 +2598,9 @@ Window {
                 anchors.rightMargin: 12
                 spacing: 6
                 Label {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 80
                     Layout.alignment: Qt.AlignVCenter
-                    Layout.maximumWidth: Math.max(80, actionRow.width - 200)
                     text: actionRow.text
                     color: theme.windowText
                     font.pixelSize: 13
@@ -2621,7 +2622,6 @@ Window {
                     color: theme.placeholderText
                     font.pixelSize: 15
                 }
-                Item { Layout.fillWidth: true }
             }
         }
         Accessible.name: actionRow.text

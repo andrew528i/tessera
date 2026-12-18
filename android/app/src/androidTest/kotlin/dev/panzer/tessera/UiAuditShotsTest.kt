@@ -131,6 +131,7 @@ class UiAuditShotsTest {
     fun captureAllScreens() {
         runBlocking {
             if (app.vault.stage.value != Stage.Unpaired) runCatching { app.reset(password) }
+            app.settings.setSetupSeen(0)
         }
         waitFor("createVault")
         shot("01-welcome")

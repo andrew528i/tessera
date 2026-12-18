@@ -33,7 +33,7 @@ ColumnLayout {
         width: size
         height: size
         radius: Math.round(size * 0.28)
-        color: brand === "keepassxc" ? "#3C8D2F" : palette.highlight
+        color: palette.base
         border.width: 0
         border.color: palette.mid
 

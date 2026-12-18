@@ -1858,12 +1858,15 @@ Window {
 
                 Rectangle {
                     visible: main.devices.length > 0
-                    anchors.fill: parent
+                    width: parent.width
                     radius: 8
                     color: theme.base
                     border.width: 1
                     border.color: theme.mid
                     clip: true
+
+                    height: Math.min(main.devices.length * 64, parent.height)
+                    onHeightChanged: devicesList.forceLayout()
 
                     ListView {
                         id: devicesList
@@ -2171,9 +2174,9 @@ Window {
     }
 
     component TrashView: Item {
+        id: trashView
         ColumnLayout {
             anchors.top: parent.top
-            anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, 640)
             spacing: 10
@@ -2187,7 +2190,8 @@ Window {
             Rectangle {
                 visible: main.trash.length > 0
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                Layout.preferredHeight: Math.min(main.trash.length * 56, Math.max(0, trashView.height - 64))
+                onHeightChanged: trashList.forceLayout()
                 radius: 8
                 color: theme.base
                 border.width: 1
@@ -2234,16 +2238,13 @@ Window {
                     }
                 }
             }
-            Label {
-                visible: main.trash.length === 0
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                text: qsTr("The trash is empty")
-                color: theme.placeholderText
-                font.pixelSize: 13
-            }
+        }
+        Label {
+            visible: main.trash.length === 0
+            anchors.centerIn: parent
+            text: qsTr("The trash is empty")
+            color: theme.placeholderText
+            font.pixelSize: 13
         }
     }
 

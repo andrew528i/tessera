@@ -8,7 +8,7 @@ Rectangle {
     width: size
     height: size
     radius: Math.round(size * 0.28)
-    color: palette.tile(title)
+    color: palette.base
 
     TesseraPalette { id: palette }
 

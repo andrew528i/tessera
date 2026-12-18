@@ -158,6 +158,14 @@ class AutofillActivity : SheetActivity() {
     private var changing = false
     private var signup = false
     private var asking by mutableStateOf<Held?>(null)
+    private var next: Intent? = null
+
+    override fun onDestroy() {
+        super.onDestroy()
+        val confirmation = next
+        next = null
+        if (confirmation != null && isFinishing) runCatching { applicationContext.startActivity(confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         mode = Mode.valueOf(intent.getStringExtra(MODE) ?: Mode.Pick.name)
@@ -395,7 +403,7 @@ class AutofillActivity : SheetActivity() {
             val targeted = form.copy(codes = emptyList(), usernames = form.usernames.takeIf { name != null && form.username != null && !changing }.orEmpty())
             TesseraAutofillService.filled(presentations, targeted, name, password, null)?.let { dataset -> deliver(dataset, keep = true) }
             Diagnostics.log("autofill", "the generated password stays as the offered dataset of the form, so the system does not ask to save it again unless a field was typed after the request")
-            startActivity(AutofillActivity.confirmation(this@AutofillActivity, form, name, password, changing, signup))
+            next = AutofillActivity.confirmation(this@AutofillActivity, form, name, password, changing, signup)
             finish()
         }
     }
@@ -963,7 +971,7 @@ class AutofillActivity : SheetActivity() {
         var query by remember { mutableStateOf("") }
         var group by remember { mutableStateOf(ALL_GROUPS) }
         val logins = entries.filter { it.kind == Kind.LOGIN }
-        val matches = remember(logins) { Matcher.hinted(logins, form.target) }
+        val matches = remember(logins) { Matcher.hinted(logins, form.target) { pkg -> Matcher.verifiedHosts(this@AutofillActivity, pkg) } }
         val tabs = rememberGroupTabs(groups, group) { group = it }
         fun shown(key: String): List<Entry> {
             if (query.isNotBlank()) return Search.filter(logins, query, GroupFilter.All, label = { Tags.label(this@AutofillActivity, it) })
@@ -1108,7 +1116,7 @@ class AutofillActivity : SheetActivity() {
         ): Dataset {
             val builder = Dataset.Builder(presentations)
             if (id != null) builder.setId(id)
-            shownOn.all.forEach { builder.setField(it, Field.Builder().build()) }
+            shownOn.all.forEach { builder.setField(it, Field.Builder().setFilter(TesseraAutofillService.ANY).build()) }
             builder.setAuthentication(pending(context, intent(context, form, mode, entry).putExtra(CHANGING, changing)).intentSender)
             return builder.build()
         }

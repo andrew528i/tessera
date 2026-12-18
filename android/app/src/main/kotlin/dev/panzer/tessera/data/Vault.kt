@@ -130,6 +130,8 @@ class Vault(
 
     private suspend fun <T> call(block: (Tessera) -> T): T = run(io, block)
 
+    private suspend fun <T> stateless(block: (Tessera) -> T): T = run(Dispatchers.Default, block)
+
     private suspend fun <T> network(block: (Tessera) -> T): T = run(Dispatchers.IO, block)
 
     private suspend fun <T> run(dispatcher: kotlinx.coroutines.CoroutineDispatcher, block: (Tessera) -> T): T = withContext(dispatcher) {
@@ -177,7 +179,7 @@ class Vault(
 
     suspend fun importBackup(backup: ByteArray, password: String): ImportResult = changed { it.importBackup(backup, password) }
 
-    suspend fun detectFormat(fileName: String, data: ByteArray): ImportFormat? = call { it.detectFormat(fileName, data) }
+    suspend fun detectFormat(fileName: String, data: ByteArray): ImportFormat? = stateless { it.detectFormat(fileName, data) }
 
     fun importSource(format: ImportFormat): String = core.importSource(format)
 
@@ -410,7 +412,7 @@ class Vault(
         _gated.value = false
     }
 
-    suspend fun checkTotp(text: String) = call { it.checkTotp(text) }
+    suspend fun checkTotp(text: String) = stateless { it.checkTotp(text) }
 
     suspend fun keySecret(): ByteArray = call { it.keySecret() }
 
@@ -509,7 +511,7 @@ class Vault(
 
     suspend fun health(): PasswordHealth = call { it.health() }
 
-    suspend fun generate(style: Style, length: Int): String = call { it.generate(style, length.toUInt()) }
+    suspend fun generate(style: Style, length: Int): String = stateless { it.generate(style, length.toUInt()) }
 
     suspend fun generate(): String {
         val (style, length) = settings.values.first().generator()

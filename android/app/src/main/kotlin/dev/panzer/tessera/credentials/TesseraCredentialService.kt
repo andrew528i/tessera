@@ -105,6 +105,7 @@ class TesseraCredentialService : CredentialProviderService() {
         fun credentials(context: Context, request: BeginGetCredentialRequest, entries: List<Entry>, unlocked: Boolean): BeginGetCredentialResponse {
             val info = request.callingAppInfo
             val passwords = request.beginGetCredentialOptions.filterIsInstance<BeginGetPasswordOption>()
+            val options = request.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>()
             val matches = if (passwords.isEmpty()) emptyList() else Matcher.rank(entries, Passkeys.target(context, info)).take(MAX_ENTRIES)
             val logins: List<CredentialEntry> = passwords.flatMap { option ->
                 matches.map { entry ->
@@ -113,37 +114,39 @@ class TesseraCredentialService : CredentialProviderService() {
                         .build()
                 }
             }
-            val keys = request.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>().flatMap { option ->
-                passkeys(context, entries, info, option, unlocked)
+            val passkeys = options.map { option -> passkeys(context, entries, info, option, unlocked) }
+            val keys = passkeys.flatMap { it.entries }
+            val lines = buildList {
+                if (passwords.isNotEmpty()) add("${caller(context, info)} asked for a password, offered ${matches.size}${if (unlocked) "" else " while locked"}")
+                passkeys.mapNotNullTo(this) { it.line }
             }
-            if (passwords.isNotEmpty()) {
-                Diagnostics.log("credentials", "${caller(context, info)} asked for a password, offered ${matches.size}${if (unlocked) "" else " while locked"}")
-            }
+            if (lines.isNotEmpty()) Diagnostics.log("credentials", lines.joinToString("; "))
             return BeginGetCredentialResponse(credentialEntries = logins + keys)
         }
 
-        private fun passkeys(context: Context, entries: List<Entry>, info: CallingAppInfo?, option: BeginGetPublicKeyCredentialOption, unlocked: Boolean): List<CredentialEntry> {
+        private class Offered(val entries: List<CredentialEntry>, val line: String)
+
+        private fun passkeys(context: Context, entries: List<Entry>, info: CallingAppInfo?, option: BeginGetPublicKeyCredentialOption, unlocked: Boolean): Offered {
             val origin = info?.let { runCatching { Passkeys.caller(context, it, null).origin }.getOrNull() }
             val rpId = origin?.let { WebAuthn.requestRpId(option.requestJson, it) }
             if (origin == null || rpId == null) {
-                Diagnostics.log("passkey", "${caller(context, info)} asked for a passkey, offered none: ${if (origin == null) "the caller is not trusted" else "the site does not match the page"}")
-                return emptyList()
+                return Offered(emptyList(), "${caller(context, info)} asked for a passkey, offered none: ${if (origin == null) "the caller is not trusted" else "the site does not match the page"}")
             }
             val allowed = WebAuthn.allowed(option.requestJson)
             val stored = Passkeys.stored(entries, rpId)
             val offered = stored
                 .filter { stored -> allowed.isEmpty() || allowed.any { it.contentEquals(stored.credentialId) } }
                 .take(MAX_ENTRIES)
-            Diagnostics.log(
-                "passkey",
-                "$origin asked for a passkey for $rpId, offered ${offered.size} of ${stored.size} kept" +
-                    (if (allowed.isEmpty()) "" else ", the site named ${allowed.size}") + (if (unlocked) "" else " while locked"),
+            val line = "$origin asked for a passkey for $rpId, offered ${offered.size} of ${stored.size} kept" +
+                (if (allowed.isEmpty()) "" else ", the site named ${allowed.size}") + (if (unlocked) "" else " while locked")
+            return Offered(
+                offered.map { stored ->
+                    PublicKeyCredentialEntry.Builder(context, stored.userName.ifEmpty { stored.title }, CredentialActivity.signingIn(context, stored.entryId), option)
+                        .setDisplayName(stored.title)
+                        .build()
+                },
+                line,
             )
-            return offered.map { stored ->
-                PublicKeyCredentialEntry.Builder(context, stored.userName.ifEmpty { stored.title }, CredentialActivity.signingIn(context, stored.entryId), option)
-                    .setDisplayName(stored.title)
-                    .build()
-            }
         }
 
         fun caller(context: Context, info: CallingAppInfo?): String {

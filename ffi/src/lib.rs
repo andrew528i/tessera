@@ -13,6 +13,7 @@ use tessera_core::generator::{self, Kind as GeneratorKind};
 use tessera_core::item::{Value, field};
 use tessera_core::inbox::{self, LockedLogin};
 use tessera_core::journal;
+use tessera_core::lock::{self as core_lock, Choice as CoreLockChoice, Events as CoreLockEvents};
 use tessera_core::totp::Totp;
 use tessera_core::import::{self as core_import, Unlock};
 use tessera_core::members::{Claim, DeviceKind, Member, device_name, sign_device};
@@ -207,6 +208,67 @@ impl Style {
             GeneratorKind::Symbols => Self::Symbols,
             GeneratorKind::Pin => Self::Pin,
             GeneratorKind::Words => Self::Words,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum LockAfter {
+    Leave,
+    OneMinute,
+    ThreeMinutes,
+    FiveMinutes,
+    FifteenMinutes,
+    OneHour,
+    ScreenOff,
+    Restart,
+}
+
+impl LockAfter {
+    fn core(self) -> CoreLockChoice {
+        match self {
+            Self::Leave => CoreLockChoice::Leave,
+            Self::OneMinute => CoreLockChoice::OneMinute,
+            Self::ThreeMinutes => CoreLockChoice::ThreeMinutes,
+            Self::FiveMinutes => CoreLockChoice::FiveMinutes,
+            Self::FifteenMinutes => CoreLockChoice::FifteenMinutes,
+            Self::OneHour => CoreLockChoice::OneHour,
+            Self::ScreenOff => CoreLockChoice::ScreenOff,
+            Self::Restart => CoreLockChoice::Restart,
+        }
+    }
+
+    fn of(choice: CoreLockChoice) -> Self {
+        match choice {
+            CoreLockChoice::Leave => Self::Leave,
+            CoreLockChoice::OneMinute => Self::OneMinute,
+            CoreLockChoice::ThreeMinutes => Self::ThreeMinutes,
+            CoreLockChoice::FiveMinutes => Self::FiveMinutes,
+            CoreLockChoice::FifteenMinutes => Self::FifteenMinutes,
+            CoreLockChoice::OneHour => Self::OneHour,
+            CoreLockChoice::ScreenOff => Self::ScreenOff,
+            CoreLockChoice::Restart => Self::Restart,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, uniffi::Record)]
+pub struct LockEvents {
+    pub left: bool,
+    pub screen_off: bool,
+    pub manual: bool,
+    pub restart: bool,
+    pub opened: bool,
+}
+
+impl From<LockEvents> for CoreLockEvents {
+    fn from(events: LockEvents) -> Self {
+        Self {
+            left: events.left,
+            screen_off: events.screen_off,
+            manual: events.manual,
+            restart: events.restart,
+            opened: events.opened,
         }
     }
 }
@@ -2034,6 +2096,66 @@ pub fn site_base(host: String) -> String {
 #[uniffi::export]
 pub fn site_same(left: String, right: String) -> bool {
     site::same_site(&left, &right)
+}
+
+#[uniffi::export]
+pub fn lock_choices() -> Vec<LockAfter> {
+    CoreLockChoice::ALL.into_iter().map(LockAfter::of).collect()
+}
+
+#[uniffi::export]
+pub fn lock_after_default() -> LockAfter {
+    LockAfter::of(CoreLockChoice::DEFAULT)
+}
+
+#[uniffi::export]
+pub fn lock_after_key(choice: LockAfter) -> String {
+    choice.core().key().to_owned()
+}
+
+#[uniffi::export]
+pub fn lock_after_minutes(choice: LockAfter) -> Option<u32> {
+    choice.core().minutes()
+}
+
+#[uniffi::export]
+pub fn lock_after_parse(key: String) -> Option<LockAfter> {
+    CoreLockChoice::parse(&key).map(LockAfter::of)
+}
+
+#[uniffi::export]
+pub fn lock_after_choose(stored: Option<String>, legacy_minutes: Option<u32>) -> LockAfter {
+    LockAfter::of(CoreLockChoice::choose(stored.as_deref(), legacy_minutes))
+}
+
+#[uniffi::export]
+pub fn lock_due(now: u64, last_used: u64, choice: LockAfter, events: LockEvents) -> bool {
+    core_lock::due(now, last_used, choice.core(), events.into())
+}
+
+#[uniffi::export]
+pub fn lock_deadline(last_used: u64, choice: LockAfter) -> Option<u64> {
+    core_lock::deadline(last_used, choice.core())
+}
+
+#[uniffi::export]
+pub fn fill_session_active(started: u64, touched: u64, now: u64) -> bool {
+    core_lock::active(started, touched, now)
+}
+
+#[uniffi::export]
+pub fn fill_session_deadline(started: u64, touched: u64) -> u64 {
+    core_lock::fill_deadline(started, touched)
+}
+
+#[uniffi::export]
+pub fn fill_session_ends(started: u64, touched: u64, now: u64, events: LockEvents) -> bool {
+    core_lock::fill_ends(started, touched, now, events.into())
+}
+
+#[uniffi::export]
+pub fn fill_same_target(open_domain: Option<String>, open_package: Option<String>, target_domain: Option<String>, target_package: Option<String>) -> bool {
+    core_lock::same_target(open_domain.as_deref(), open_package.as_deref(), target_domain.as_deref(), target_package.as_deref())
 }
 
 #[uniffi::export]

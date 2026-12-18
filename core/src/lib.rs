@@ -18,6 +18,7 @@ pub mod inbox;
 pub mod item;
 pub mod journal;
 pub mod keys;
+pub mod lock;
 pub mod members;
 mod order;
 pub mod protocol;

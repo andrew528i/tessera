@@ -69,6 +69,7 @@ class VaultFlowTest {
             }
             app.vault.reload()
             (app.vault.entries.value.map { it.id } + app.vault.trashed().map { it.id }).filter { it !in kept }.forEach { id -> runCatching { app.vault.purge(id) } }
+            app.vault.lock()
         }
     }
 

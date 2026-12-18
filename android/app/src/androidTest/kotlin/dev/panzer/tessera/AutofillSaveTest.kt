@@ -33,6 +33,7 @@ class AutofillSaveTest {
     private val target = InstrumentationRegistry.getInstrumentation().context.packageName
     private val plain = "$target/dev.panzer.tessera.PlainKeyboard"
     private var keyboard = ""
+    private var generatedBefore: Set<String> = emptySet()
 
     private fun shell(command: String) = device.executeShellCommand(command)
 
@@ -155,6 +156,7 @@ class AutofillSaveTest {
             }
         }
         app.vault.ungate()
+        generatedBefore = app.generated.load().map { it.id }.toSet()
         closeSheet()
         RecentLogins.forget(Target(null, target))
         shell("settings put secure autofill_service ${app.packageName}/dev.panzer.tessera.autofill.TesseraAutofillService")
@@ -172,6 +174,7 @@ class AutofillSaveTest {
                 app.vault.enter()
             }
             app.vault.groups.value.filter { it.name in setOf("AutofillWork", "AutofillHome", "AutofillPersonal", "AutofillFriends") }.forEach { runCatching { app.vault.deleteGroup(it.id) } }
+            app.generated.load().filter { it.id !in generatedBefore }.forEach { item -> runCatching { app.vault.forgetGenerated(item.id) } }
         }
         closeSheet()
         RecentLogins.forget(Target(null, target))

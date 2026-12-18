@@ -57,6 +57,7 @@ class VaultFlowTest {
     private val arguments = InstrumentationRegistry.getArguments()
     private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TesseraApplication
     private var initial: Set<String>? = null
+    private var generatedInitial: Set<String> = emptySet()
 
     @After
     fun cleanup() {
@@ -69,6 +70,7 @@ class VaultFlowTest {
             }
             app.vault.reload()
             (app.vault.entries.value.map { it.id } + app.vault.trashed().map { it.id }).filter { it !in kept }.forEach { id -> runCatching { app.vault.purge(id) } }
+            app.generated.load().filter { it.id !in generatedInitial }.forEach { item -> runCatching { app.vault.forgetGenerated(item.id) } }
             app.vault.lock()
         }
     }
@@ -137,6 +139,7 @@ class VaultFlowTest {
         compose.onNodeWithTag("setupDone").performScrollTo().performClick()
         waitFor("entries")
         initial = runBlocking { app.vault.entries.value.map { it.id }.toSet() }
+        generatedInitial = app.generated.load().map { it.id }.toSet()
         compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("entry:GitHub"))
         compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("entry:Proton"))
         compose.onNodeWithTag("entry:Proton").assertIsDisplayed()
@@ -224,7 +227,7 @@ class VaultFlowTest {
         compose.onNodeWithTag("edit:username").performTextInput("robot@example.com")
         compose.onNodeWithTag("generate").performClick()
         waitFor("usePassword")
-        compose.waitUntil(30_000) { compose.onNodeWithTag("generated").fetchSemanticsNode().config[SemanticsProperties.Text].any { it.text.isNotEmpty() } }
+        compose.waitUntil(15_000) { compose.onNodeWithTag("generated").fetchSemanticsNode().config[SemanticsProperties.Text].any { it.text.isNotEmpty() } }
         compose.onNodeWithTag("usePassword").performClick()
         waitGone("usePassword")
         compose.onNodeWithTag("edit:urls:0").performScrollTo().performTextInput("example.com")

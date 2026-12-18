@@ -936,28 +936,35 @@ Window {
                     }
                 }
 
-                GridLayout {
+                RowLayout {
                     Layout.fillWidth: true
-                    columns: main.width < 980 ? 1 : 2
-                    columnSpacing: 6
-                    rowSpacing: 4
+                    spacing: 6
                     OverlayButton {
                         objectName: "sidebarLockButton"
-                        Layout.fillWidth: true
-                        text: main.status.unlocked ? qsTr("Lock") : qsTr("Unlock…")
+                        variant: "quiet"
+                        icon.source: Qt.resolvedUrl(main.status.unlocked ? "icons/lock.svg" : "icons/unlock.svg")
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 28
                         onClicked: main.status.unlocked ? main.api.lock() : main.showUnlockPanel()
+                        Accessible.role: Accessible.Button
+                        Accessible.name: main.status.unlocked ? qsTr("Lock") : qsTr("Unlock…")
                         ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Ctrl+L")
+                        ToolTip.text: main.status.unlocked ? qsTr("Lock") + " (Ctrl+L)" : qsTr("Unlock…")
                     }
                     OverlayButton {
                         objectName: "sidebarSyncButton"
-                        Layout.fillWidth: true
-                        text: main.status.syncing ? qsTr("Syncing…") : qsTr("Sync now")
+                        variant: "quiet"
+                        icon.source: Qt.resolvedUrl("icons/sync.svg")
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 28
                         enabled: !!main.status.unlocked && !main.status.syncing
                         onClicked: main.api.syncNow()
+                        Accessible.role: Accessible.Button
+                        Accessible.name: main.status.syncing ? qsTr("Syncing…") : qsTr("Sync now")
                         ToolTip.visible: hovered
-                        ToolTip.text: "F5"
+                        ToolTip.text: (main.status.syncing ? qsTr("Syncing…") : qsTr("Sync now")) + " (F5)"
                     }
+                    Item { Layout.fillWidth: true }
                 }
             }
         }
@@ -1082,7 +1089,6 @@ Window {
                         visible: main.section === "importExport"
                         ImportExport {
                             id: importExportView
-                            anchors.top: parent.top
                             maxHeight: parent.height
                             objectName: "mainImportExport"
                             width: importExportView.onboarding || importExportView.embedded ? Math.min(importExportView.columnWidth, parent.width - (importExportView.onboarding ? 32 : 0)) : parent.width

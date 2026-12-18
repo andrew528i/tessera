@@ -49,6 +49,8 @@ fn main() {
         "qml/icons/source-browser.svg",
         "qml/icons/plus.svg",
         "qml/icons/lock.svg",
+        "qml/icons/unlock.svg",
+        "qml/icons/sync.svg",
         "qml/icons/more.svg",
     ]
         .into_iter()

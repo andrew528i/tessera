@@ -118,10 +118,10 @@ TestCase {
         verify(named("detailsOpenButton") === null)
         const edit = named("detailsEditButton")
         const trash = named("detailsDeleteButton")
-        const separator = named("detailsActionSeparator")
         const pane = named("detailsPane")
-        verify(edit && trash && separator && pane)
-        verify(edit.visible && trash.visible && separator.visible)
+        verify(edit && trash && pane)
+        verify(edit.visible && trash.visible)
+        verify(named("detailsActionSeparator") === null, "the action row has no separator")
         const editPos = edit.mapToItem(main.contentItem, 0, 0)
         const trashPos = trash.mapToItem(main.contentItem, 0, 0)
         compare(trashPos.y, editPos.y)
@@ -133,8 +133,6 @@ TestCase {
         verify(column !== null)
         const contentRight = column.mapToItem(main.contentItem, column.width, 0).x
         verify(trashPos.x + trash.width <= contentRight + 0.5, "all actions fit inside the padded details content at 720 px")
-        verify(separator.mapToItem(main.contentItem, 0, 0).x >= editPos.x + edit.width)
-        verify(separator.mapToItem(main.contentItem, 0, 0).x <= trashPos.x)
     }
 
     function test_status_lines_stay_on_one_line_at_the_minimum_width() {
@@ -149,6 +147,8 @@ TestCase {
         wait(20)
         compare(status.text, qsTranslate("MainWindow", "Synced · Update ›"))
         verify(status.lineCount === 1, "the update status stays on one line: " + status.text)
+    }
+
     function test_wide_window_keeps_content_columns_compact() {
         main.width = 1920
         main.height = 1080

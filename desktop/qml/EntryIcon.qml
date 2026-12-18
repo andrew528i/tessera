@@ -6,6 +6,7 @@ Rectangle {
     property string title: ""
     property string source: ""
     property int size: 30
+    property bool logo: false
     readonly property bool hasImage: image.status === Image.Ready
     width: size
     height: size
@@ -18,10 +19,12 @@ Rectangle {
     Image {
         id: image
         objectName: "entryIconImage"
-        anchors.fill: parent
+        anchors.centerIn: parent
+        width: icon.logo ? Math.round(icon.size * 0.625) : icon.size
+        height: width
         source: icon.source
-        sourceSize.width: icon.size * 2
-        sourceSize.height: icon.size * 2
+        sourceSize.width: width * 2
+        sourceSize.height: height * 2
         fillMode: Image.PreserveAspectFit
         smooth: true
         mipmap: true

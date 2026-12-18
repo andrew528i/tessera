@@ -145,42 +145,6 @@ ColumnLayout {
         }
     }
 
-    component SourceTile: Rectangle {
-        id: tile
-        property string title: ""
-        property string source: ""
-        width: 32
-        height: 32
-        radius: Math.round(width * 0.28)
-        clip: true
-        color: palette.midlight
-        readonly property bool hasImage: tileImage.status === Image.Ready
-
-        Image {
-            id: tileImage
-            anchors.centerIn: parent
-            width: 20
-            height: 20
-            source: tile.source
-            sourceSize.width: 64
-            sourceSize.height: 64
-            fillMode: Image.PreserveAspectFit
-            smooth: true
-            mipmap: true
-            asynchronous: true
-            visible: tile.hasImage
-        }
-
-        Label {
-            anchors.centerIn: parent
-            visible: !tile.hasImage
-            text: (tile.title.trim().charAt(0) || "?").toUpperCase()
-            color: palette.windowText
-            font.pixelSize: 12
-            font.weight: Font.DemiBold
-        }
-    }
-
     component SourceRow: Button {
         id: sourceRow
         property var source: null
@@ -205,8 +169,10 @@ ColumnLayout {
                 anchors.leftMargin: 12
                 anchors.rightMargin: 12
                 spacing: 10
-                SourceTile {
+                EntryIcon {
                     Layout.alignment: Qt.AlignVCenter
+                    logo: true
+                    size: 32
                     title: sourceRow.text
                     source: importExport.sourceIcon(sourceRow.sourceId, sourceRow.sourceLogo, sourceRow.sourceIconPath)
                 }
@@ -520,7 +486,7 @@ ColumnLayout {
     }
 
     function startImport(kind, helpKey) {
-        source = kind === "keepassxc" ? "keepass" : kind
+        source = kind === "keepassxc" ? "keepass" : kind === "1password" ? "onepassword" : kind
         filePath = ""
         fileName = ""
         profiles = []
@@ -765,7 +731,7 @@ ColumnLayout {
         spacing: 8
         OverlayButton {
             objectName: "importExportBack"
-            visible: !importExport.embedded
+            visible: !importExport.embedded || importExport.onboarding
             text: "←"
             Layout.preferredWidth: 40
             enabled: !importExport.busy
@@ -945,8 +911,10 @@ ColumnLayout {
                                         anchors.leftMargin: 12
                                         anchors.rightMargin: 12
                                         spacing: 10
-                                        SourceTile {
+                                        EntryIcon {
                                             Layout.alignment: Qt.AlignVCenter
+                                            logo: true
+                                            size: 32
                                             title: otherBrowsersButton.text
                                             source: Qt.resolvedUrl("icons/source-browser.svg")
                                         }

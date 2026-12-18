@@ -226,6 +226,8 @@ OverlayTestCase {
         const back = child("importExportBack")
         const title = child("importExportTitle")
         verify(back.mapToItem(root.contentItem, 0, 0).x < title.mapToItem(root.contentItem, 0, 0).x)
+    }
+
     function test_browser_sources_and_found_profiles_are_offered() {
         root.showImportExport()
         settle()

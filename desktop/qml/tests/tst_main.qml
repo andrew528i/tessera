@@ -745,10 +745,10 @@ TestCase {
         verify(named("detailsOpenButton") === null)
         const edit = named("detailsEditButton")
         const trash = named("detailsDeleteButton")
-        const separator = named("detailsActionSeparator")
         const pane = named("detailsPane")
-        verify(edit && trash && separator && pane)
-        verify(edit.visible && trash.visible && separator.visible)
+        verify(edit && trash && pane)
+        verify(edit.visible && trash.visible)
+        verify(named("detailsActionSeparator") === null, "the action row has no separator")
         const editY = edit.mapToItem(main.contentItem, 0, 0).y
         compare(trash.mapToItem(main.contentItem, 0, 0).y, editY)
         const left = pane.mapToItem(main.contentItem, 0, 0).x
@@ -759,8 +759,6 @@ TestCase {
         verify(column !== null)
         const contentRight = column.mapToItem(main.contentItem, column.width, 0).x
         verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= contentRight + 0.5, "the actions stay inside the padded details content")
-        verify(separator.mapToItem(main.contentItem, 0, 0).x >= edit.mapToItem(main.contentItem, edit.width, 0).x)
-        verify(separator.mapToItem(main.contentItem, 0, 0).x <= trash.mapToItem(main.contentItem, 0, 0).x)
     }
 
     function test_narrow_window_keeps_the_long_label_wrapped_and_actions_fitting() {
@@ -973,6 +971,8 @@ TestCase {
         main.selectSection("importExport")
         settle()
         const view = named("mainImportExport")
+        view.embedded = false
+        wait(40)
         const back = named("importExportBack")
         const title = named("importExportTitle")
         verify(back !== null && title !== null)

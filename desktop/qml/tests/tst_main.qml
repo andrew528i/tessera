@@ -168,7 +168,7 @@ TestCase {
         view.pickFile(fixture("keepassxc.xml"))
         wait(40)
         verify(named("importFileName").visible)
-        verify(named("importFileNameIcon").source.toString().indexOf("keepassxc.png") >= 0, "the header shows the source logo")
+        verify(named("importFileNameIcon").source.toString().indexOf("source-keepassxc.svg") >= 0, "the header shows the source logo")
         verify(!named("chooseImportKeyFile").visible, "the key file stays off the main path")
         verify(!named("importKeyFileName").visible, "no key file status line")
         verify(!named("importIssueTitle").visible && !named("importError").visible)
@@ -839,6 +839,7 @@ TestCase {
         compare(view.stage, "credentials")
         compare(view.source, "tessera")
         compare(view.filePath, "/tmp/opened.tessera")
+        verify(!named("importExportBack").visible, "the embedded import view has no back button")
         main.setImportPreview({ "format": "tessera-backup", "source": "tessera", "needsPassword": true, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] })
         compare(view.stage, "preview")
         main.setImportReport({ "activity": "a1", "added": 1, "duplicates": 0, "renamed": 0, "skipped": [] })
@@ -995,6 +996,8 @@ TestCase {
     }
 
     function test_journal_lists_locked_saves_imports_and_exports() {
+        fake.prefs = Object.assign({}, fake.prefs, { "language": "ru" })
+        main.reloadSettings()
         main.selectSection("activity")
         settle()
         main.setActivity([
@@ -1003,6 +1006,8 @@ TestCase {
         ])
         settle()
         compare(main.section, "activity")
+        verify(!named("activityBack").visible, "the embedded journal has no back button")
+        compare(named("mainActivity").dateLocale.name.substr(0, 2), "ru")
         verify(item("Saved while locked · Phone") !== null)
         verify(item("Saved “Mail” to Tessera") !== null)
         verify(item("Import · Laptop") !== null)

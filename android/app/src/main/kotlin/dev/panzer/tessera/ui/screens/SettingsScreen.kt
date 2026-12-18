@@ -5,6 +5,7 @@ import android.content.Intent
 import android.text.format.DateUtils
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -622,7 +623,15 @@ fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                     }
                 }
             }
-            QuietButton(stringResource(R.string.settings_new_group_button), onClick = { creating = true }, tag = "newGroup")
+            Text(
+                stringResource(R.string.settings_new_group_button),
+                style = MaterialTheme.typography.labelLarge,
+                color = Palette.accent,
+                modifier = Modifier
+                    .clickable(role = Role.Button, onClick = { creating = true })
+                    .padding(vertical = 8.dp)
+                    .testTag("newGroup"),
+            )
         }
     }
 
@@ -655,31 +664,43 @@ fun TrashScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
             when {
                 trashed == null -> CircularProgressIndicator(Modifier.size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
                 trashed.orEmpty().isEmpty() -> Text(stringResource(R.string.settings_trash_is_empty), color = Palette.muted, modifier = Modifier.testTag("trashEmpty"))
-                else -> QuietButton(stringResource(R.string.settings_empty_trash), onClick = { emptying = true }, color = Palette.danger, tag = "emptyTrash")
+                else -> Text(
+                    stringResource(R.string.settings_empty_trash),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Palette.danger,
+                    modifier = Modifier
+                        .clickable(role = Role.Button, onClick = { emptying = true })
+                        .padding(vertical = 8.dp)
+                        .testTag("emptyTrash"),
+                )
             }
             trashed.orEmpty().forEach { entry ->
                 Panel {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(entry.title, size = 36.dp, websites = entry.urls)
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(entry.title, color = Palette.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            entry.trashed?.let {
-                                val left = ((it.toLong() + TRASH_DAYS * DateUtils.DAY_IN_MILLIS - System.currentTimeMillis()) / DateUtils.DAY_IN_MILLIS).coerceAtLeast(0)
-                                Text(
-                                    if (left == 0L) stringResource(R.string.settings_trash_gone_today, ago(context, it.toLong(), now))
-                                    else pluralStringResource(R.plurals.settings_trash_gone_in, left.toInt(), ago(context, it.toLong(), now), left.toInt()),
-                                    color = Palette.muted,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
+                    Column(Modifier.padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Avatar(entry.title, size = 36.dp, websites = entry.urls)
+                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                Text(entry.title, color = Palette.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                entry.trashed?.let {
+                                    val left = ((it.toLong() + TRASH_DAYS * DateUtils.DAY_IN_MILLIS - System.currentTimeMillis()) / DateUtils.DAY_IN_MILLIS).coerceAtLeast(0)
+                                    Text(
+                                        if (left == 0L) stringResource(R.string.settings_trash_gone_today, ago(context, it.toLong(), now))
+                                        else pluralStringResource(R.plurals.settings_trash_gone_in, left.toInt(), ago(context, it.toLong(), now), left.toInt()),
+                                        color = Palette.muted,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
                             }
                         }
-                        QuietButton(stringResource(R.string.settings_restore), onClick = {
-                            scope.launch(Dispatchers.Main.immediate) {
-                                runCatching { vault.restore(entry.id) }.onSuccess { onMessage(resources.getString(R.string.settings_restored, entry.title)) }.onFailure { onMessage(describe(context, it)) }
-                                refresh++
-                            }
-                        }, tag = "restore:${entry.title}")
-                        QuietButton(stringResource(R.string.settings_delete), color = Palette.danger, onClick = { purging = entry }, tag = "purge:${entry.title}")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            QuietButton(stringResource(R.string.settings_restore), onClick = {
+                                scope.launch(Dispatchers.Main.immediate) {
+                                    runCatching { vault.restore(entry.id) }.onSuccess { onMessage(resources.getString(R.string.settings_restored, entry.title)) }.onFailure { onMessage(describe(context, it)) }
+                                    refresh++
+                                }
+                            }, tag = "restore:${entry.title}")
+                            QuietButton(stringResource(R.string.settings_delete), color = Palette.danger, onClick = { purging = entry }, tag = "purge:${entry.title}")
+                        }
                     }
                 }
             }

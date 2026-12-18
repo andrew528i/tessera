@@ -11,7 +11,7 @@ Rectangle {
     height: size
     radius: Math.round(size * 0.28)
     clip: true
-    color: hasImage ? "transparent" : palette.tile(title)
+    color: hasImage ? palette.base : palette.tile(title)
 
     TesseraPalette { id: palette }
 
@@ -27,15 +27,6 @@ Rectangle {
         mipmap: true
         asynchronous: true
         visible: icon.hasImage
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        visible: icon.hasImage
-        radius: icon.radius
-        color: "transparent"
-        border.width: 1
-        border.color: palette.mid
     }
 
     Label {

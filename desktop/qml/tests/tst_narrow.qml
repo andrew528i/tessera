@@ -149,5 +149,33 @@ TestCase {
         wait(20)
         compare(status.text, qsTranslate("MainWindow", "Synced · Update ›"))
         verify(status.lineCount === 1, "the update status stays on one line: " + status.text)
+    function test_wide_window_keeps_content_columns_compact() {
+        main.width = 1920
+        main.height = 1080
+        main.selectSection("settings")
+        wait(40)
+        const column = named("settingsColumn")
+        verify(column !== null, "settings column exists")
+        verify(column.width <= 681, "settings column keeps its maximum width: " + column.width)
+
+        main.selectSection("importExport")
+        wait(40)
+        const importView = named("mainImportExport")
+        verify(importView !== null, "import view exists")
+        verify(importView.width <= 421, "import view keeps a form width: " + importView.width)
+
+        main.selectSection("passwords")
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForNarrow(), [], "482913", 2000000030)
+        wait(40)
+        const pane = named("detailsPane")
+        verify(pane.width >= 640 && pane.width <= 761, "details pane keeps a comfortable width: " + pane.width)
+
+        main.startEdit()
+        wait(40)
+        const editor = named("mainEditor")
+        verify(editor.width <= 561, "editor keeps a form width: " + editor.width)
+        main.cancelEditor()
+        wait(20)
     }
 }

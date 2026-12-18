@@ -398,7 +398,7 @@
     <string name="journal_event_saved">Password salvata</string>
     <string name="journal_event_signed_in">Accesso con chiave d\'accesso</string>
     <string name="journal_event_passkey_saved">Chiave d\'accesso salvata</string>
-    <string name="activity_exported_count">Esportato: %1$d</string>
+    <string name="activity_exported_count">Voci esportate: %1$d</string>
     <string name="activity_action_inbox">Salvato da bloccata</string>
     <string name="activity_undo_inbox_title">Annullare il login salvato?</string>
     <string name="activity_undo_inbox_trashed">Il login andrà nel cestino. Può essere ripristinato per 30 giorni</string>

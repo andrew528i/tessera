@@ -370,7 +370,7 @@
     <string name="journal_event_saved">パスワードを保存しました</string>
     <string name="journal_event_signed_in">パスキーでサインインしました</string>
     <string name="journal_event_passkey_saved">パスキーを保存しました</string>
-    <string name="activity_exported_count">エクスポート: %1$d</string>
+    <string name="activity_exported_count">エクスポートした項目: %1$d</string>
     <string name="activity_action_inbox">ロック中に保存</string>
     <string name="activity_undo_inbox_title">保存したログインを元に戻しますか？</string>
     <string name="activity_undo_inbox_trashed">ログインはごみ箱に移動します。30日間は復元できます</string>

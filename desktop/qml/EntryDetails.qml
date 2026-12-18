@@ -39,6 +39,7 @@ ColumnLayout {
     readonly property var regularFields: fieldsLoaded ? listedFields.filter(item => !item.app) : []
     readonly property var appFields: fieldsLoaded ? listedFields.filter(item => !!item.app) : []
     readonly property color dangerColor: palette.danger
+    readonly property string totpDisplay: details.totpCode.length === 6 ? details.totpCode.slice(0, 3) + " " + details.totpCode.slice(3) : details.totpCode
     readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "ssh": qsTr("SSH key") })
     spacing: 8
 
@@ -134,7 +135,7 @@ ColumnLayout {
         EntryIcon {
             objectName: "detailsIcon"
             title: details.entry.title || ""
-            source: details.icon
+            source: details.icon || details.entry.icon || ""
             size: 42
         }
         ColumnLayout {
@@ -541,6 +542,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        objectName: "detailsTotp"
         visible: !!details.entry.hasTotp
         Layout.fillWidth: true
         Layout.preferredHeight: visible ? totpColumn.implicitHeight + 24 : 0
@@ -561,21 +563,30 @@ ColumnLayout {
 
             RowLayout {
                 Layout.fillWidth: true
-                Label { text: qsTr("One-time code"); color: palette.placeholderText; font.pixelSize: 11 }
-                Item { Layout.fillWidth: true }
+                spacing: 8
                 Label {
-                    text: details.loading ? "······" : details.totpCode
+                    text: qsTr("One-time code")
+                    Layout.preferredWidth: 118
+                    Layout.alignment: Qt.AlignVCenter
+                    color: palette.placeholderText
+                    font.pixelSize: 11
+                }
+                Label {
+                    objectName: "detailsTotpCode"
+                    text: details.loading ? "······" : details.totpDisplay
+                    Layout.alignment: Qt.AlignVCenter
                     color: palette.highlight
                     font.family: "monospace"
                     font.pixelSize: 22
                     font.weight: Font.DemiBold
                 }
-                Item { Layout.fillWidth: true }
                 Label {
+                    Layout.alignment: Qt.AlignVCenter
                     text: qsTr("%1 s").arg(details.remaining)
                     color: palette.placeholderText
                     font.pixelSize: 10
                 }
+                Item { Layout.fillWidth: true }
                 OverlayButton {
                     objectName: "detailsTotpCopyButton"
                     variant: "quiet"

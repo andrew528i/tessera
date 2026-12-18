@@ -86,7 +86,7 @@
     <string name="item_moved_to_trash">Przeniesiono %1$s do kosza</string>
 
     <string name="item_share_network">Udostępnij sieć</string>
-    <string name="item_share_network_hint">Zeskanuj go aparatem innego telefonu, aby połączyć się z siecią</string>
+    <string name="item_share_network_hint">Zeskanuj ten kod aparatem innego telefonu, aby połączyć się z siecią</string>
 
     <string name="item_history">Historia (%1$d)</string>
     <string name="item_loading_history">Wczytywanie historii…</string>

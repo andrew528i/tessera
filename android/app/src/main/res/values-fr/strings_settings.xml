@@ -398,7 +398,7 @@
     <string name="journal_event_saved">Mot de passe enregistré</string>
     <string name="journal_event_signed_in">Connexion avec une clé d’accès</string>
     <string name="journal_event_passkey_saved">Clé d’accès enregistrée</string>
-    <string name="activity_exported_count">Exporté : %1$d</string>
+    <string name="activity_exported_count">Entrées exportées : %1$d</string>
     <string name="activity_action_inbox">Enregistré verrouillé</string>
     <string name="activity_undo_inbox_title">Annuler l’identifiant enregistré ?</string>
     <string name="activity_undo_inbox_trashed">L’identifiant sera déplacé dans la corbeille. Il peut être restauré pendant 30 jours</string>

@@ -7,6 +7,7 @@ ColumnLayout {
     id: importExport
     property bool busy: false
     property bool onboarding: false
+    property bool embedded: false
     property int columnWidth: 420
     property string stage: "home"
     property string source: ""
@@ -764,6 +765,7 @@ ColumnLayout {
         spacing: 8
         OverlayButton {
             objectName: "importExportBack"
+            visible: !importExport.embedded
             text: "←"
             Layout.preferredWidth: 40
             enabled: !importExport.busy
@@ -792,14 +794,14 @@ ColumnLayout {
         spacing: 8
         OverlayButton {
             objectName: "importButton"
-            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignLeft
             text: qsTr("Import from a file…")
             enabled: !importExport.busy
             onClicked: importExport.stage = "source"
         }
         OverlayButton {
             objectName: "exportTesseraButton"
-            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignLeft
             text: qsTr("Export…")
             enabled: !importExport.busy
             onClicked: importExport.startExport()

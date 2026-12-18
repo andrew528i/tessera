@@ -13,6 +13,7 @@ Button {
     readonly property bool primary: variant === "primary"
     readonly property bool danger: variant === "danger"
     readonly property bool quiet: variant === "quiet"
+    readonly property bool selected: variant === "selected"
 
     implicitWidth: flush ? contentItem.implicitWidth : Math.max(64, contentItem.implicitWidth + 20)
     implicitHeight: iconTile ? 40 : 32
@@ -61,22 +62,27 @@ Button {
                 elide: Text.ElideRight
                 color: !control.enabled ? palette.placeholderText
                     : control.primary ? palette.highlightedText
+                    : control.selected ? palette.highlightedText
                     : control.quiet ? palette.highlight
                     : control.danger ? control.dangerColor : palette.buttonText
                 font.pixelSize: control.fontSize
-                font.weight: control.primary ? Font.DemiBold : Font.Normal
+                font.weight: control.primary || control.selected ? Font.DemiBold : Font.Normal
             }
         }
     }
 
     background: Rectangle {
         radius: 6
-        border.width: control.activeFocus ? 1 : (control.primary || control.quiet ? 0 : 1)
+        border.width: control.activeFocus || control.selected ? 1 : (control.primary || control.quiet ? 0 : 1)
         border.color: control.activeFocus ? palette.highlight
+            : control.selected ? palette.highlight
             : control.danger ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.42)
             : palette.mid
         color: control.quiet ? (control.pressed ? palette.mid : control.hovered ? palette.midlight : "transparent")
             : !control.enabled ? palette.button
+            : control.selected && control.pressed ? Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.32)
+            : control.selected && control.hovered ? Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.28)
+            : control.selected ? Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.22)
             : control.primary && control.pressed ? Qt.darker(palette.highlight, 1.15)
             : control.primary && control.hovered ? Qt.lighter(palette.highlight, 1.08)
             : control.primary ? palette.highlight

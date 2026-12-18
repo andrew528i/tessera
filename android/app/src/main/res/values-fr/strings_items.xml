@@ -86,7 +86,7 @@
     <string name="item_moved_to_trash">%1$s mis à la corbeille</string>
 
     <string name="item_share_network">Partager le réseau</string>
-    <string name="item_share_network_hint">Scannez-le avec l\'appareil photo d\'un autre téléphone pour rejoindre le réseau</string>
+    <string name="item_share_network_hint">Scannez ce code avec l\'appareil photo d\'un autre téléphone pour rejoindre le réseau</string>
 
     <string name="item_history">Historique (%1$d)</string>
     <string name="item_loading_history">Chargement de l\'historique…</string>

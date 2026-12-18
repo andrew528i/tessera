@@ -125,7 +125,7 @@ OverlayTestCase {
         view.pickFile("/tmp/Passwords.kdbx")
         compare(view.stage, "credentials")
         verify(child("importFileName").visible)
-        verify(child("importFileNameIcon").source.toString().indexOf("keepassxc.png") >= 0)
+        verify(child("importFileNameIcon").source.toString().indexOf("source-keepassxc.svg") >= 0)
         verify(!child("chooseImportKeyFile").visible, "the key file is not on the main path")
         verify(!child("importKeyFileName").visible)
         click(child("importPreviewButton"))

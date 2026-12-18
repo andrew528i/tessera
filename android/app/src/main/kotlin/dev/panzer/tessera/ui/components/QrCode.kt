@@ -35,7 +35,7 @@ fun QrCode(text: String, description: String, modifier: Modifier = Modifier, tag
 }
 
 private fun qr(text: String): Bitmap {
-    val hints = mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 0) +
+    val hints = mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 4) +
         if (StandardCharsets.ISO_8859_1.newEncoder().canEncode(text)) emptyMap() else mapOf(EncodeHintType.CHARACTER_SET to StandardCharsets.UTF_8.name())
     val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, hints)
     val bitmap = createBitmap(matrix.width, matrix.height)

@@ -86,7 +86,7 @@
     <string name="item_moved_to_trash">%1$s in den Papierkorb verschoben</string>
 
     <string name="item_share_network">Netzwerk teilen</string>
-    <string name="item_share_network_hint">Scanne den Code mit der Kamera eines anderen Handys, um dem Netzwerk beizutreten</string>
+    <string name="item_share_network_hint">Scanne diesen Code mit der Kamera eines anderen Handys, um dem Netzwerk beizutreten</string>
 
     <string name="item_history">Verlauf (%1$d)</string>
     <string name="item_loading_history">Verlauf wird geladen…</string>

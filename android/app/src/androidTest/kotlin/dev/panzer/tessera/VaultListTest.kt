@@ -681,5 +681,23 @@ class VaultListTest {
         compose.waitUntil(15_000) {
             compose.onAllNodes(hasTestTag("syncStatus") and hasText(app.getString(R.string.sync_newer_format)), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
         }
+    fun theOneTimeCodeIsThereWithTheEntryOnTheFirstFrame() {
+        runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "GitLab", false),
+                    FieldValue("username", "octocat", false),
+                    FieldValue("password", "secret-pass-1", true),
+                    FieldValue("totp", "JBSWY3DPEHPK3PXP", true),
+                ),
+                null,
+            )
+        }
+        waitFor("entries")
+        compose.waitUntil(10_000) { compose.exists("entry:GitLab") }
+        compose.onNodeWithTag("entry:GitLab").performClick()
+        compose.waitUntil(15_000) { compose.exists("title") }
+        assertTrue("the one-time code is already there when the entry appears", compose.exists("totpCode"))
     }
 }

@@ -86,7 +86,7 @@
     <string name="item_moved_to_trash">Spostato nel cestino: %1$s</string>
 
     <string name="item_share_network">Condividi rete</string>
-    <string name="item_share_network_hint">Inquadralo con la fotocamera di un altro telefono per connetterlo alla rete</string>
+    <string name="item_share_network_hint">Inquadra questo codice con la fotocamera di un altro telefono per unirti alla rete</string>
 
     <string name="item_history">Cronologia (%1$d)</string>
     <string name="item_loading_history">Caricamento cronologia…</string>

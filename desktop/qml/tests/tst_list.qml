@@ -55,7 +55,13 @@ OverlayTestCase {
 
     function test_the_generated_passwords_have_their_own_button() {
         open("")
-        click(item("generatedButton"))
+        const more = child("moreButton")
+        verify(more.visible)
+        click(more)
+        const generated = findChild(root, "generatedButton")
+        verify(generated !== null, "the menu holds generated passwords")
+        generated.triggered()
+        settle()
         compare(root.view, "generated")
     }
 
@@ -226,10 +232,7 @@ OverlayTestCase {
 
     function test_totp_badges_show_countdown() {
         const delegate = child("entryList").itemAtIndex(0)
-        const badge = findChild(delegate, "totpBadge")
-        compare(badge.period, 30)
-        verify(badge.remaining >= 1, badge.remaining)
-        verify(badge.remaining <= 30, badge.remaining)
+        compare(findChild(delegate, "totpBadge"), null, "strength and countdown stay in details")
     }
 
     function test_avatars_use_the_phone_colours_until_a_website_icon_arrives() {
@@ -342,7 +345,7 @@ OverlayTestCase {
         ])
         tryVerify(() => banner.visible, 5000, "the banner shows a fresh code")
         compare(child("smsCodeText").text, "482 913")
-        compare(child("smsCodeSource").text, "Bank  ·  2 min ago")
+        compare(child("smsCodeSource").text, "Bank  ·  2\u00a0min\u00a0ago")
         click(child("smsTypeButton"))
         keyClick(Qt.Key_0, Qt.ControlModifier | Qt.AltModifier)
         click(child("smsCopyButton"))
@@ -448,30 +451,29 @@ OverlayTestCase {
         const search = child("searchInput")
         const addButton = child("addEntryButton")
         open("")
-        compare(searchBox.height, 0)
-        compare(searchBox.opacity, 0)
+        compare(searchBox.height, 42)
+        compare(searchBox.opacity, 1)
         verify(search.activeFocus)
         verify(addButton.visible)
-        const groupsTop = addButton.mapToItem(child("mainColumn"), 0, 0).y
-        verify(groupsTop < 4, groupsTop)
+        const rowTop = addButton.mapToItem(child("mainColumn"), 0, 0).y
+        verify(searchBox.mapToItem(child("mainColumn"), 0, 0).y < rowTop, "search sits above the filters and actions")
 
         for (const key of [Qt.Key_M, Qt.Key_A, Qt.Key_I, Qt.Key_L]) {
             keyClick(key)
         }
         compare(search.text, "mail")
         tryCompare(searchBox, "height", 42)
-        tryCompare(searchBox, "opacity", 1)
         compare(root.currentEntry().path, "/Personal/Mail")
 
         for (let count = 0; count < 4; ++count) {
             keyClick(Qt.Key_Backspace)
         }
-        tryCompare(searchBox, "height", 0)
+        compare(searchBox.height, 42)
         verify(search.activeFocus)
 
         root.hide()
         open("git")
-        tryCompare(searchBox, "height", 42)
+        compare(searchBox.height, 42)
     }
 
     function test_context_help_and_keyboard_actions() {

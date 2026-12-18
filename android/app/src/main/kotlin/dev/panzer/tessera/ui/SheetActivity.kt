@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -58,6 +59,7 @@ import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.FingerprintsChanged
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
@@ -230,7 +232,11 @@ abstract class SheetActivity : FragmentActivity() {
         }
 
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(heading, style = MaterialTheme.typography.titleLarge, color = Palette.text)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Mark(22.dp)
+                Spacer(Modifier.size(10.dp))
+                Text(heading, style = MaterialTheme.typography.titleLarge, color = Palette.text)
+            }
             TesseraTextField(
                 value = password,
                 onValueChange = { password = it },
@@ -242,12 +248,13 @@ abstract class SheetActivity : FragmentActivity() {
                 focusRequester = focus,
             )
             error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
-            PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { unlock() }, enabled = password.isNotEmpty(), busy = busy, tag = "sheetUnlock")
-            if (canUseFingerprint) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (canUseFingerprint) {
                     Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Palette.accent)
                     QuietButton(stringResource(R.string.unlock_use_biometric), onClick = { lifecycleScope.launch(Dispatchers.Main.immediate) { fingerprint() } })
+                    Spacer(Modifier.width(12.dp))
                 }
+                PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { unlock() }, enabled = password.isNotEmpty(), busy = busy, tag = "sheetUnlock")
             }
         }
     }

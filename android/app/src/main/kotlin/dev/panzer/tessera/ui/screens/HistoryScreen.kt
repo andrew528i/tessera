@@ -181,7 +181,15 @@ private fun Versions(current: ItemDetails, versions: List<Version>, open: Versio
                         }
                         if (differs.isNotEmpty()) {
                             Divider()
-                            QuietButton(stringResource(R.string.item_restore_version), onClick = { onRestore(version) }, modifier = Modifier.padding(4.dp), tag = "restoreVersion")
+                            Text(
+                                stringResource(R.string.item_restore_version),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Palette.accent,
+                                modifier = Modifier
+                                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { onRestore(version) }
+                                    .padding(start = 18.dp, top = 8.dp, bottom = 8.dp)
+                                    .testTag("restoreVersion"),
+                            )
                         }
                     }
                 }

@@ -398,7 +398,7 @@
     <string name="journal_event_saved">Contraseña guardada</string>
     <string name="journal_event_signed_in">Sesión iniciada con una llave de acceso</string>
     <string name="journal_event_passkey_saved">Llave de acceso guardada</string>
-    <string name="activity_exported_count">Exportado: %1$d</string>
+    <string name="activity_exported_count">Entradas exportadas: %1$d</string>
     <string name="activity_action_inbox">Guardado con bloqueo</string>
     <string name="activity_undo_inbox_title">¿Deshacer el inicio de sesión guardado?</string>
     <string name="activity_undo_inbox_trashed">El inicio de sesión irá a la papelera. Se puede restaurar durante 30 días</string>

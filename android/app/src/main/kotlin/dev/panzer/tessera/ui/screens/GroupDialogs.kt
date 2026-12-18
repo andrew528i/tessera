@@ -2,6 +2,8 @@ package dev.panzer.tessera.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -109,7 +111,9 @@ fun GroupEditor(group: GroupInfo, onDismiss: () -> Unit, onMessage: (String) -> 
                     onDone = { if (changed && !busy) save() },
                     tag = "groupName",
                 )
-                PrimaryButton(text = stringResource(R.string.settings_save), onClick = { save() }, enabled = changed && !busy, tag = "saveGroup")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    PrimaryButton(text = stringResource(R.string.settings_save), onClick = { save() }, enabled = changed && !busy, tag = "saveGroup")
+                }
             }
         }
     }

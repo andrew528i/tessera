@@ -108,7 +108,7 @@ ColumnLayout {
             return qsTr("just now")
         }
         if (minutes < 60) {
-            return qsTr("%1 min ago").arg(minutes)
+            return qsTr("%1 min ago").arg(minutes).replace(/ /g, "\u00a0")
         }
         const hours = Math.floor(minutes / 60)
         if (hours < 24) {

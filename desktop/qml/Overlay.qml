@@ -1389,16 +1389,16 @@ ApplicationWindow {
             ColumnLayout {
                 visible: window.view === "list" && !window.unlockVisible
                 Layout.fillWidth: true
-                spacing: searchBox.shown ? mainColumn.spacing : 0
+                spacing: 10
 
                 // Collapsed rather than hidden while empty, so the input keeps the focus typing opens it with.
                 Rectangle {
                     id: searchBox
                     objectName: "searchBox"
-                    readonly property bool shown: search.text.length > 0
+                    readonly property bool shown: true
                     Layout.fillWidth: true
-                    Layout.preferredHeight: shown ? 42 : 0
-                    opacity: shown ? 1 : 0
+                    Layout.preferredHeight: 42
+                    opacity: 1
                     clip: true
                     color: "transparent"
 
@@ -1447,34 +1447,22 @@ ApplicationWindow {
                         id: addEntryButton
                         objectName: "addEntryButton"
                         variant: "quiet"
-                        text: "+"
-                        fontSize: 18
+                        icon.source: Qt.resolvedUrl("icons/plus.svg")
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 28
                         enabled: !window.loading
                         onClicked: window.startAdd()
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("New entry")
                         ToolTip.visible: hovered
                         ToolTip.text: qsTr("New entry (Ctrl+N)")
-                    }
-
-                    OverlayButton {
-                        objectName: "generatedButton"
-                        variant: "quiet"
-                        text: qsTr("Generate")
-                        fontSize: 11
-                        Layout.preferredHeight: 28
-                        enabled: !window.loading
-                        onClicked: window.showGenerated()
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Generated passwords (Ctrl+P)")
                     }
 
                     OverlayButton {
                         id: moreButton
                         objectName: "moreButton"
                         variant: "quiet"
-                        text: "⋯"
-                        fontSize: 13
+                        icon.source: Qt.resolvedUrl("icons/more.svg")
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 28
                         enabled: !window.loading
@@ -1488,31 +1476,19 @@ ApplicationWindow {
                     Menu {
                         id: moreMenu
                         objectName: "quickMoreMenu"
+                        MenuItem { objectName: "generatedButton"; text: qsTr("Generated passwords (Ctrl+P)"); onTriggered: window.showGenerated() }
+                        MenuItem { objectName: "helpButton"; text: qsTr("Shortcuts (F1)"); onTriggered: window.toggleHelp() }
+                        MenuSeparator {}
                         MenuItem { objectName: "manageGroupsButton"; text: qsTr("Groups (Ctrl+G)"); onTriggered: window.showGroupManager() }
                         MenuItem { objectName: "importExportButton"; text: qsTr("Import and export (Ctrl+I)"); onTriggered: window.showImportExport() }
                         MenuItem { objectName: "activityButton"; text: qsTr("Journal (Ctrl+Shift+A)"); onTriggered: window.showActivity() }
                     }
 
                     OverlayButton {
-                        objectName: "helpButton"
-                        variant: "quiet"
-                        text: "?"
-                        fontSize: 13
-                        Layout.preferredWidth: 32
-                        Layout.preferredHeight: 28
-                        onClicked: window.toggleHelp()
-                        Accessible.role: Accessible.Button
-                        Accessible.name: qsTr("Shortcuts")
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Shortcuts (F1)")
-                    }
-
-                    OverlayButton {
                         objectName: "lockButton"
                         variant: "quiet"
-                        text: qsTr("Lock")
-                        fontSize: 11
-                        Layout.minimumWidth: 44
+                        icon.source: Qt.resolvedUrl("icons/lock.svg")
+                        Layout.preferredWidth: 32
                         Layout.preferredHeight: 28
                         onClicked: window.lockRequested()
                         Accessible.role: Accessible.Button
@@ -1527,11 +1503,10 @@ ApplicationWindow {
                     id: tagStrip
                     objectName: "tagStrip"
                     prefix: "tag"
-                    readonly property bool shown: window.tagChips.length > 0 && (searchBox.shown || window.currentTag !== "")
+                    readonly property bool shown: window.tagChips.length > 0 && (search.text.length > 0 || window.currentTag !== "")
                     visible: shown
                     Layout.fillWidth: true
                     Layout.preferredHeight: shown ? 28 : 0
-                    Layout.topMargin: shown && !searchBox.shown ? mainColumn.spacing : 0
                     model: window.tagChips
                     current: window.currentTag
                     background: palette.window
@@ -1692,7 +1667,7 @@ ApplicationWindow {
                     Label {
                         objectName: "smsCodeSource"
                         Layout.fillWidth: true
-                        text: window.smsCode ? qsTr("%1  ·  %2").arg(window.smsCode.sender).arg(smsBanner.age < 1 ? qsTr("just now") : qsTr("%1 min ago").arg(smsBanner.age)) : ""
+                        text: window.smsCode ? qsTr("%1  ·  %2").arg(window.smsCode.sender).arg(smsBanner.age < 1 ? qsTr("just now") : qsTr("%1 min ago").arg(smsBanner.age).replace(/ /g, "\u00a0")) : ""
                         elide: Text.ElideRight
                         color: palette.placeholderText
                         font.pixelSize: 11
@@ -1842,13 +1817,6 @@ ApplicationWindow {
                                 color: palette.placeholderText
                                 font.pixelSize: 11
                             }
-                        }
-                        TotpBadge {
-                            visible: hasTotp
-                            selected: entryDelegate.selected
-                            period: totpPeriod
-                            Layout.preferredWidth: 32
-                            Layout.preferredHeight: 6
                         }
                     }
                 }

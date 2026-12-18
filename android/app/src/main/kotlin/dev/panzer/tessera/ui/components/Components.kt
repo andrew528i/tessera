@@ -1,5 +1,6 @@
 package dev.panzer.tessera.ui.components
 
+import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,6 +61,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -112,11 +115,11 @@ fun rememberWebsiteIcon(websites: List<String>): ImageBitmap? {
         websites.mapNotNull(Search::site).distinct().forEach { site ->
             val found = WebsiteIcons.load(context, site) ?: return@forEach
             if (found.width > (value?.width ?: 0)) {
-                value = found
+                value = normalizeIcon(found)
                 shown = site
             }
         }
-        shown?.let { site -> WebsiteIcons.sharper(context, site)?.let { value = it } }
+        shown?.let { site -> WebsiteIcons.sharper(context, site)?.let { value = normalizeIcon(it) } }
         if (value == null) {
             val packages = websites.mapNotNull { url ->
                 url.trim().lowercase().takeIf { it.startsWith("androidapp://") }?.removePrefix("androidapp://")
@@ -132,12 +135,55 @@ fun rememberWebsiteIcon(websites: List<String>): ImageBitmap? {
     return icon
 }
 
+internal fun normalizeIcon(source: ImageBitmap): ImageBitmap {
+    val width = source.width
+    val height = source.height
+    if (width <= 0 || height <= 0) return source
+    val pixels = IntArray(width * height)
+    source.readPixels(pixels)
+    val corner = pixels[0]
+    val cornerRed = ((corner shr 16) and 0xFF) / 255f
+    val cornerGreen = ((corner shr 8) and 0xFF) / 255f
+    val cornerBlue = (corner and 0xFF) / 255f
+    val cornerSaturation = maxOf(cornerRed, cornerGreen, cornerBlue) - minOf(cornerRed, cornerGreen, cornerBlue)
+    val cornerLuminance = 0.299f * cornerRed + 0.587f * cornerGreen + 0.114f * cornerBlue
+    if ((corner ushr 24) < 200 || cornerLuminance < 0.80f || cornerSaturation >= 0.20f) return source
+    fun alphaOf(index: Int) = (pixels[index] ushr 24) and 0xFF
+    for (index in pixels.indices) {
+        val color = pixels[index]
+        val alpha = alphaOf(index)
+        if (alpha == 0) continue
+        val red = (color shr 16) and 0xFF
+        val green = (color shr 8) and 0xFF
+        val blue = color and 0xFF
+        val r = red / 255f
+        val g = green / 255f
+        val b = blue / 255f
+        val saturation = maxOf(r, g, b) - minOf(r, g, b)
+        val luminance = 0.299f * r + 0.587f * g + 0.114f * b
+        var outAlpha = alpha.toFloat()
+        var outRed = red
+        var outGreen = green
+        var outBlue = blue
+        if (luminance > 0.80f && saturation < 0.20f) {
+            outAlpha *= ((0.95f - luminance) / 0.13f).coerceIn(0f, 1f)
+        }
+        if (saturation < 0.22f && luminance < 0.60f) {
+            outRed = 255
+            outGreen = 255
+            outBlue = 255
+        }
+        pixels[index] = (outAlpha.toInt().coerceIn(0, 255) shl 24) or (outRed shl 16) or (outGreen shl 8) or outBlue
+    }
+    return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
 @Composable
 fun Tile(title: String, icon: ImageBitmap?, size: Dp, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(size * 0.28f)
     val base = modifier.size(size).clip(shape)
     Box(
-        modifier = if (icon != null) base else base.background(Palette.tile(title)),
+        modifier = base.background(if (icon != null) Palette.logoTile else Palette.tile(title)),
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null) {
@@ -204,12 +250,12 @@ fun PrimaryButton(
     val shape = MaterialTheme.shapes.small
     Box(
         modifier = modifier
-            .then(if (fill) Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max).widthIn(min = 120.dp))
-            .heightIn(min = 52.dp)
+            .widthIn(min = 96.dp)
+            .heightIn(min = 44.dp)
             .clip(shape)
             .background(if (enabled) Palette.accent else Palette.raised)
             .clickable(enabled = enabled && !busy, onClick = onClick)
-            .then(if (fill) Modifier else Modifier.padding(horizontal = 24.dp))
+            .padding(horizontal = 20.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
@@ -226,12 +272,12 @@ fun OutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modif
     val shape = MaterialTheme.shapes.small
     Box(
         modifier = modifier
-            .then(if (fill) Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max).widthIn(min = 120.dp))
-            .heightIn(min = 52.dp)
+            .widthIn(min = 96.dp)
+            .heightIn(min = 44.dp)
             .clip(shape)
             .border(1.dp, color, shape)
             .clickable(onClick = onClick)
-            .then(if (fill) Modifier else Modifier.padding(horizontal = 24.dp))
+            .padding(horizontal = 20.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {

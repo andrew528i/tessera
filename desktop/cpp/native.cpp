@@ -219,6 +219,7 @@ bool applyLanguage(const QString& language)
     QString code = language;
     if (code.isEmpty() || code == QStringLiteral("system")) {
         const QLocale locale = QLocale::system();
+        QLocale::setDefault(locale);
         code = locale.name();
         const QString languagePart = locale.language() == QLocale::Portuguese ? QStringLiteral("pt_BR") : QLocale(locale.language()).name();
         code = languagePart;
@@ -232,6 +233,7 @@ bool applyLanguage(const QString& language)
     if (code == QStringLiteral("pt")) {
         code = QStringLiteral("pt_BR");
     }
+    QLocale::setDefault(QLocale(code));
     auto* loaded = new QTranslator;
     const bool found = loaded->load(QStringLiteral(":/translations/%1.qm").arg(code));
     if (!found) {

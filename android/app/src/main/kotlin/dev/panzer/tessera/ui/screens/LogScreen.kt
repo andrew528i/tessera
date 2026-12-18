@@ -5,6 +5,8 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -130,6 +132,7 @@ private fun activityOutcome(context: Context, activity: ActivityInfo): String {
     return parts.joinToString(" · ").ifEmpty { context.getString(R.string.import_nothing) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun JournalScreen(onBack: () -> Unit, onMessage: (String) -> Unit, initialArea: String? = null) {
     val context = LocalContext.current
@@ -207,9 +210,10 @@ fun JournalScreen(onBack: () -> Unit, onMessage: (String) -> Unit, initialArea: 
         }
         if (records != null) {
             item {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     filters.forEach { (tag, label) ->
                         Pill(label, filter == tag, { filter = tag }, tag = "logArea:$tag")

@@ -1063,12 +1063,14 @@ Window {
                         visible: main.section === "activity"
                         Activity {
                             id: activityView
-                            anchors.left: parent.left
-                            anchors.right: parent.right
                             anchors.top: parent.top
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: Math.min(parent.width, 680)
                             height: implicitHeight
                             objectName: "mainActivity"
                             busy: false
+                            embedded: true
+                            dateLocale: Qt.locale(main.settings.language && main.settings.language !== "system" ? main.settings.language : Qt.locale().name)
                             onCloseRequested: main.selectSection("passwords")
                             onUndoPreviewRequested: id => main.api.undoPreview(id)
                             onUndoImportRequested: id => main.api.undoImport(id)
@@ -1080,17 +1082,16 @@ Window {
                         visible: main.section === "importExport"
                         ImportExport {
                             id: importExportView
-                            anchors.left: parent.left
-                            anchors.right: parent.right
                             anchors.top: parent.top
                             maxHeight: parent.height
                             objectName: "mainImportExport"
-                            width: importExportView.onboarding ? Math.min(importExportView.columnWidth, parent.width - 32) : parent.width
+                            width: importExportView.onboarding || importExportView.embedded ? Math.min(importExportView.columnWidth, parent.width - (importExportView.onboarding ? 32 : 0)) : parent.width
                             height: implicitHeight
-                            x: importExportView.onboarding ? Math.round((parent.width - width) / 2) : 0
+                            x: importExportView.onboarding || importExportView.embedded ? Math.round((parent.width - width) / 2) : 0
                             y: importExportView.onboarding ? Math.max(0, Math.round((parent.height - height) / 2)) : 0
                             busy: false
                             sources: main.importSources
+                            embedded: true
                             onCloseRequested: main.selectSection("passwords")
                             onNotify: message => main.showMessage(message, false)
                             onPreviewRequested: (path, password, keyFile) => main.api.previewImport(path, password, keyFile)
@@ -1349,7 +1350,10 @@ Window {
             onActivated: main.moveSelection(-1, true)
         }
         RowLayout {
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width, 1080)
             spacing: main.width < 980 ? 6 : 12
 
             ColumnLayout {
@@ -1815,8 +1819,10 @@ Window {
                     id: editorForm
                     objectName: "mainEditor"
                     visible: main.editing || main.creatingEntry
-                    anchors.fill: parent
-                    anchors.margins: 12
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width - 24, 560)
+                    height: parent.height - 24
+                    iconSource: main.detailsEntry.icon || ""
                     typedValue: (name, text) => main.api.typedValue(name, text)
                     typedShown: (name, value) => main.api.typedShown(name, value)
                     sshKeys: main.api.sshKeys
@@ -1869,7 +1875,10 @@ Window {
 
     component DevicesView: Item {
         ColumnLayout {
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width, 640)
             spacing: 10
             RowLayout {
                 Layout.fillWidth: true
@@ -1881,59 +1890,102 @@ Window {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                ListView {
-                    id: devicesList
-                    objectName: "devicesList"
+                Rectangle {
                     visible: main.devices.length > 0
-                    anchors.fill: parent
+                    width: parent.width
+                    radius: 8
+                    color: theme.base
+                    border.width: 1
+                    border.color: theme.mid
                     clip: true
-                    spacing: 4
-                    model: main.devices
-                    delegate: Rectangle {
-                        required property var modelData
-                        objectName: "deviceRow:" + modelData.name
-                        width: devicesList.width
-                        height: 62
-                        radius: 7
-                        color: theme.window
-                        border.width: 1
-                        border.color: theme.mid
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 8
-                            spacing: 8
+                    height: Math.min(main.devices.length * 64, parent.height)
+                    onHeightChanged: devicesList.forceLayout()
 
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 2
-                                RowLayout {
-                                    spacing: 8
-                                    Label {
-                                        text: modelData.name
-                                        color: theme.windowText
-                                        font.pixelSize: 13
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                        Layout.maximumWidth: 240
-                                    }
-                                    Label { visible: modelData.this; text: qsTr("This computer"); color: theme.highlight; font.pixelSize: 11 }
-                                    Item { Layout.fillWidth: true }
+                    ListView {
+                        id: devicesList
+                        objectName: "devicesList"
+                        anchors.fill: parent
+                        clip: true
+                        spacing: 0
+                        model: main.devices
+                        delegate: Rectangle {
+                            required property var modelData
+                            required property int index
+                            objectName: "deviceRow:" + modelData.name
+                            width: devicesList.width
+                            height: 64
+                            color: "transparent"
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 8
+                                spacing: 10
+
+                                DeviceIcon {
+                                    kind: modelData.kind === "mobile" ? "mobile" : "computer"
+                                    title: modelData.name
+                                    size: 32
+                                    Layout.alignment: Qt.AlignVCenter
                                 }
-                                Label {
+                                ColumnLayout {
                                     Layout.fillWidth: true
-                                    elide: Text.ElideRight
-                                    text: (modelData.kind === "mobile" ? qsTr("Phone") : qsTr("Computer"))
-                                        + (modelData.this ? "" : (modelData.addresses && modelData.addresses.length > 0
-                                            ? " · " + qsTr("online now")
-                                            : (modelData.seen ? " · " + qsTr("last seen %1").arg(main.timeAgo(modelData.seen)) : "")))
-                                    color: theme.placeholderText
-                                    font.pixelSize: 11
+                                    spacing: 2
+                                    RowLayout {
+                                        spacing: 8
+                                        Label {
+                                            text: modelData.name
+                                            color: theme.windowText
+                                            font.pixelSize: 13
+                                            font.weight: Font.DemiBold
+                                            elide: Text.ElideRight
+                                            Layout.maximumWidth: 240
+                                        }
+                                        Rectangle {
+                                            visible: modelData.this
+                                            Layout.alignment: Qt.AlignVCenter
+                                            width: thisDeviceLabel.implicitWidth + 12
+                                            height: 18
+                                            radius: 9
+                                            color: Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.16)
+                                            Label {
+                                                id: thisDeviceLabel
+                                                anchors.centerIn: parent
+                                                text: qsTr("This computer")
+                                                color: theme.highlight
+                                                font.pixelSize: 10
+                                                font.weight: Font.DemiBold
+                                            }
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                    }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                        visible: text.length > 0
+                                        text: modelData.this ? "" : (modelData.kind === "mobile" ? qsTr("Phone") : qsTr("Computer"))
+                                            + (modelData.addresses && modelData.addresses.length > 0
+                                                ? " · " + qsTr("online now")
+                                                : (modelData.seen ? " · " + qsTr("last seen %1").arg(main.timeAgo(modelData.seen)) : ""))
+                                        color: theme.placeholderText
+                                        font.pixelSize: 11
+                                    }
                                 }
+                                OverlayButton { objectName: "renameDevice:" + modelData.name; fontSize: 11; text: qsTr("Rename"); onClicked: main.startRenameDevice(modelData) }
+                                OverlayButton { id: removeDeviceAction; objectName: "removeDevice:" + modelData.name; visible: !modelData.this; fontSize: 11; variant: "danger"; text: qsTr("Remove"); onClicked: main.startRemoveDevice(modelData) }
+                                Item { visible: modelData.this; Layout.preferredWidth: removeDeviceAction.implicitWidth; Layout.preferredHeight: 1 }
                             }
-                            OverlayButton { objectName: "renameDevice:" + modelData.name; fontSize: 11; text: qsTr("Rename"); onClicked: main.startRenameDevice(modelData) }
-                            OverlayButton { objectName: "removeDevice:" + modelData.name; visible: !modelData.this; fontSize: 11; variant: "danger"; text: qsTr("Remove"); onClicked: main.startRemoveDevice(modelData) }
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.leftMargin: 54
+                                anchors.rightMargin: 12
+                                height: 1
+                                color: theme.mid
+                                visible: index < main.devices.length - 1
+                            }
                         }
                     }
                 }
@@ -2156,8 +2208,11 @@ Window {
     }
 
     component TrashView: Item {
+        id: trashView
         ColumnLayout {
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width, 640)
             spacing: 10
             RowLayout {
                 Layout.fillWidth: true
@@ -2166,26 +2221,30 @@ Window {
                 OverlayButton { objectName: "emptyTrashButton"; visible: main.trash.length > 0; variant: "danger"; text: qsTr("Empty trash"); onClicked: { main.emptyTrashOpen = true; emptyTrashDialog.open() } }
             }
             Label { visible: main.trash.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Items stay in the trash for 30 days"); color: theme.placeholderText; font.pixelSize: 11 }
-            Item {
+            Rectangle {
                 visible: main.trash.length > 0
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                Layout.preferredHeight: Math.min(main.trash.length * 56, Math.max(0, trashView.height - 64))
+                onHeightChanged: trashList.forceLayout()
+                radius: 8
+                color: theme.base
+                border.width: 1
+                border.color: theme.mid
+                clip: true
                 ListView {
                     id: trashList
                     objectName: "trashList"
                     anchors.fill: parent
                     clip: true
-                    spacing: 4
+                    spacing: 0
                     model: main.trash
                     delegate: Rectangle {
                         required property var modelData
+                        required property int index
                         objectName: "trashRow:" + modelData.title
                         width: trashList.width
-                        height: 54
-                        radius: 7
-                        color: theme.window
-                        border.width: 1
-                        border.color: theme.mid
+                        height: 56
+                        color: "transparent"
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 12
@@ -2200,19 +2259,26 @@ Window {
                             OverlayButton { objectName: "restoreTrash:" + modelData.title; fontSize: 11; text: qsTr("Restore"); onClicked: main.restoreTrash(modelData.path) }
                             OverlayButton { objectName: "purgeTrash:" + modelData.title; fontSize: 11; variant: "danger"; text: qsTr("Delete forever"); onClicked: { main.purgePath = modelData.path; purgeDialog.open() } }
                         }
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            height: 1
+                            color: theme.mid
+                            visible: index < main.trash.length - 1
+                        }
                     }
                 }
             }
-            Label {
-                visible: main.trash.length === 0
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                text: qsTr("The trash is empty")
-                color: theme.placeholderText
-                font.pixelSize: 13
-            }
+        }
+        Label {
+            visible: main.trash.length === 0
+            anchors.centerIn: parent
+            text: qsTr("The trash is empty")
+            color: theme.placeholderText
+            font.pixelSize: 13
         }
     }
 
@@ -2246,7 +2312,10 @@ Window {
 
     component HealthView: Item {
         ColumnLayout {
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width, 640)
             spacing: 10
             Label { text: qsTr("Password check"); color: theme.windowText; font.pixelSize: 17; font.weight: Font.DemiBold }
             Label {
@@ -2267,48 +2336,101 @@ Window {
                     width: parent.width
                     spacing: 8
                     Label { visible: main.health.reused.length > 0; text: qsTr("Reused passwords"); color: theme.windowText; font.pixelSize: 13; font.weight: Font.DemiBold }
-                    Repeater {
-                        model: main.health.reused
-                        delegate: Rectangle {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 40
-                            radius: 7
-                            color: theme.base
-                            Row {
-                                anchors.left: parent.left
-                                anchors.leftMargin: 10
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 8
-                                Repeater {
-                                    model: modelData
-                                    delegate: OverlayButton {
-                                        required property var modelData
-                                        objectName: "healthReused:" + modelData.id
-                                        fontSize: 11
-                                        variant: "quiet"
-                                        text: modelData.title
-                                        onClicked: main.openEntryById(modelData.id)
+                    Rectangle {
+                        visible: main.health.reused.length > 0
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: reusedColumn.implicitHeight
+                        radius: 8
+                        color: theme.base
+                        border.width: 1
+                        border.color: theme.mid
+                        clip: true
+                        ColumnLayout {
+                            id: reusedColumn
+                            width: parent.width
+                            spacing: 0
+                            Repeater {
+                                model: main.health.reused
+                                delegate: ColumnLayout {
+                                    id: reusedRow
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Item {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 44
+                                        Row {
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: 12
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: 8
+                                            Repeater {
+                                                model: reusedRow.modelData
+                                                delegate: OverlayButton {
+                                                    required property var modelData
+                                                    objectName: "healthReused:" + modelData.id
+                                                    fontSize: 11
+                                                    variant: "quiet"
+                                                    text: modelData.title
+                                                    onClicked: main.openEntryById(modelData.id)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.leftMargin: 12
+                                        Layout.rightMargin: 12
+                                        Layout.preferredHeight: 1
+                                        color: theme.mid
+                                        visible: reusedRow.index < main.health.reused.length - 1
                                     }
                                 }
                             }
                         }
                     }
                     Label { visible: main.health.weak.length > 0; text: qsTr("Weak passwords"); color: theme.windowText; font.pixelSize: 13; font.weight: Font.DemiBold }
-                    Repeater {
-                        model: main.health.weak
-                        delegate: Rectangle {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 40
-                            radius: 7
-                            color: theme.base
-                            Row {
-                                anchors.left: parent.left
-                                anchors.leftMargin: 10
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 8
-                                OverlayButton { objectName: "healthEntry:" + modelData.id; fontSize: 11; variant: "quiet"; text: modelData.title; onClicked: main.openEntryById(modelData.id) }
+                    Rectangle {
+                        visible: main.health.weak.length > 0
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: weakColumn.implicitHeight
+                        radius: 8
+                        color: theme.base
+                        border.width: 1
+                        border.color: theme.mid
+                        clip: true
+                        ColumnLayout {
+                            id: weakColumn
+                            width: parent.width
+                            spacing: 0
+                            Repeater {
+                                model: main.health.weak
+                                delegate: ColumnLayout {
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Item {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 44
+                                        Row {
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: 12
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: 8
+                                            OverlayButton { objectName: "healthEntry:" + modelData.id; fontSize: 11; variant: "quiet"; text: modelData.title; onClicked: main.openEntryById(modelData.id) }
+                                        }
+                                    }
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.leftMargin: 12
+                                        Layout.rightMargin: 12
+                                        Layout.preferredHeight: 1
+                                        color: theme.mid
+                                        visible: index < main.health.weak.length - 1
+                                    }
+                                }
                             }
                         }
                     }
@@ -2391,8 +2513,7 @@ Window {
         Layout.bottomMargin: 9
         spacing: 12
         Label {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 80
+            Layout.maximumWidth: main.width < 980 ? 220 : 360
             Layout.alignment: Qt.AlignVCenter
             text: settingsRow.label
             color: settingsRow.labelColor
@@ -2401,7 +2522,7 @@ Window {
         }
     }
 
-    component SettingsChoiceRow: RowLayout {
+    component SettingsChoiceRow: ColumnLayout {
         id: choiceRow
         property string label: ""
         property var options: []
@@ -2414,38 +2535,32 @@ Window {
         Layout.rightMargin: 12
         Layout.topMargin: 9
         Layout.bottomMargin: 9
-        spacing: 12
+        spacing: 8
         Label {
-            Layout.preferredWidth: main.width < 980 ? 160 : 220
-            Layout.minimumWidth: main.width < 980 ? 110 : 160
-            Layout.maximumWidth: main.width < 980 ? 180 : 240
-            Layout.alignment: Qt.AlignVCenter
+            Layout.fillWidth: true
             text: choiceRow.label
             color: theme.windowText
             font.pixelSize: 13
             wrapMode: Text.WordWrap
         }
-        Item {
+        Flow {
+            id: choicesFlow
             Layout.fillWidth: true
-            Layout.preferredHeight: choicesFlow.implicitHeight
-            Flow {
-                id: choicesFlow
-                width: parent.width
-                spacing: main.width < 980 ? 4 : 6
-                Repeater {
-                    model: choiceRow.options
-                    delegate: OverlayButton {
-                        id: choiceButton
-                        required property var modelData
-                        readonly property var optionValue: choiceRow.numeric ? modelData : modelData[0]
-                        readonly property string optionText: choiceRow.numeric ? String(modelData) : modelData[1]
-                        objectName: choiceRow.prefix.length > 0 ? choiceRow.prefix + ":" + optionValue : ""
-                        implicitWidth: Math.max(56, contentItem.implicitWidth + 18)
-                        fontSize: 11
-                        variant: choiceRow.currentValue === optionValue ? "primary" : "normal"
-                        text: optionText
-                        onClicked: choiceRow.picked(optionValue)
-                    }
+            Layout.preferredHeight: implicitHeight
+            spacing: main.width < 980 ? 4 : 6
+            Repeater {
+                model: choiceRow.options
+                delegate: OverlayButton {
+                    id: choiceButton
+                    required property var modelData
+                    readonly property var optionValue: choiceRow.numeric ? modelData : modelData[0]
+                    readonly property string optionText: choiceRow.numeric ? String(modelData) : modelData[1]
+                    objectName: choiceRow.prefix.length > 0 ? choiceRow.prefix + ":" + optionValue : ""
+                    implicitWidth: Math.max(56, contentItem.implicitWidth + 18)
+                    fontSize: 11
+                    variant: choiceRow.currentValue === optionValue ? "selected" : "normal"
+                    text: optionText
+                    onClicked: choiceRow.picked(optionValue)
                 }
             }
         }
@@ -2476,8 +2591,8 @@ Window {
                 anchors.rightMargin: 12
                 spacing: 6
                 Label {
-                    Layout.fillWidth: true
                     Layout.alignment: Qt.AlignVCenter
+                    Layout.maximumWidth: Math.max(80, actionRow.width - 200)
                     text: actionRow.text
                     color: theme.windowText
                     font.pixelSize: 13
@@ -2485,7 +2600,7 @@ Window {
                 }
                 Label {
                     Layout.alignment: Qt.AlignVCenter
-                    Layout.maximumWidth: Math.max(80, actionRow.width * 0.5)
+                    Layout.maximumWidth: Math.max(80, actionRow.width * 0.4)
                     visible: actionRow.value.length > 0
                     text: actionRow.value
                     color: theme.placeholderText
@@ -2494,10 +2609,12 @@ Window {
                 }
                 Label {
                     Layout.alignment: Qt.AlignVCenter
+                    visible: actionRow.trailing.length > 0
                     text: actionRow.trailing
                     color: theme.placeholderText
                     font.pixelSize: 15
                 }
+                Item { Layout.fillWidth: true }
             }
         }
         Accessible.name: actionRow.text
@@ -2516,7 +2633,10 @@ Window {
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             ScrollBar.vertical.policy: ScrollBar.AlwaysOn
             ColumnLayout {
-                width: settingsScroll.availableWidth
+                id: settingsColumn
+                objectName: "settingsColumn"
+                width: Math.min(settingsScroll.availableWidth, 680)
+                x: Math.max(0, (settingsScroll.availableWidth - width) / 2)
                 spacing: 12
 
                 Label { text: qsTr("General"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold }
@@ -2647,6 +2767,7 @@ Window {
                     SettingsActionRow {
                         objectName: "settingsQuit"
                         text: qsTr("Quit Tessera")
+                        trailing: ""
                         onClicked: main.api.quitApp()
                     }
                 }
@@ -2835,7 +2956,7 @@ Window {
         color: Qt.rgba(0, 0, 0, 0.55)
         Rectangle {
             anchors.centerIn: parent
-            width: Math.min(620, parent.width - 40)
+            width: Math.min(560, parent.width - 40)
             height: Math.min(600, parent.height - 40)
             radius: 12
             color: theme.window

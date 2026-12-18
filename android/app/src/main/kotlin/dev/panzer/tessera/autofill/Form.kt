@@ -35,6 +35,8 @@ data class Form(
     val emailCode: Boolean = false,
     val focusedOther: AutofillId? = null,
     val steps: Int = 0,
+    val screenMode: AutofillScreen = AutofillScreen.UNKNOWN,
+    val unknown: Boolean = false,
 ) {
     val codeTargets: List<AutofillId> get() = codes.ifEmpty { if (usernames.isEmpty() && numeric) passwords else emptyList() }
 
@@ -58,7 +60,7 @@ data class Form(
 
         private val submitWords = Regex("""^(sign in|log ?in|log on|next|continue|submit|confirm|verify|sign up|register|create account|save|войти|вход|далее|продолжить|подтвердить|зарегистрироваться|создать аккаунт|сохранить|отправить)$""")
 
-        fun parse(structure: AssistStructure, focusedId: AutofillId? = null, manual: Boolean = false, quiet: Boolean = false, previous: List<List<String>> = emptyList()): Form {
+        fun parse(structure: AssistStructure, focusedId: AutofillId? = null, manual: Boolean = false, quiet: Boolean = false, previous: List<List<String>> = emptyList(), previousModes: List<AutofillScreen> = emptyList()): Form {
             val fields = mutableListOf<AssistStructure.ViewNode>()
             val buttons = mutableListOf<Pair<Int, AssistStructure.ViewNode>>()
             val hintedCards = mutableListOf<Pair<CardPart, AssistStructure.ViewNode>>()
@@ -112,7 +114,7 @@ data class Form(
             val screen = screenTexts.joinToString(" ").lowercase()
             val buttonText = buttonTexts.joinToString(" ").lowercase()
             val neutral = fields.map { node -> neutral(node, node === focused) }
-            val verdict = classifyForm(AutofillForm(neutral, screen, buttonText, manual, previous.map { it.joinToString(",") }))
+            val verdict = classifyForm(AutofillForm(neutral, screen, buttonText, manual, previous.map { it.joinToString(",") }, previousModes))
             if (!quiet) describe(structure.activityComponent?.flattenToShortString(), fields, verdict, cards, domain, focused, manual, screen, verdict.notes.joinToString("; "))
             val login = verdict.login?.let { fields[it.toInt()] }
             val usernames = verdict.usernames.map { fields[it.toInt()] }
@@ -150,6 +152,8 @@ data class Form(
                 emailCode = verdict.emailCode,
                 focusedOther = verdict.focusedOther?.let { fields[it.toInt()].autofillId },
                 steps = verdict.steps.toInt(),
+                screenMode = verdict.screen,
+                unknown = verdict.unknown,
             )
         }
 

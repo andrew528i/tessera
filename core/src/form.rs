@@ -68,6 +68,7 @@ pub struct Input {
     pub buttons: String,
     pub manual: bool,
     pub previous: Vec<Vec<String>>,
+    pub previous_modes: Vec<Screen>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -85,6 +86,7 @@ pub struct Verdict {
     pub email_code: bool,
     pub screen: Screen,
     pub steps: u32,
+    pub unknown: bool,
     pub notes: Vec<String>,
 }
 
@@ -707,6 +709,16 @@ pub fn classify(input: &Input) -> Verdict {
         notes.push("e-mail code screen".into());
     }
     let focused_other = focused.filter(|index| roles[*index] == Role::Other && login != Some(*index));
+    let history_signal = input.previous_modes.iter().any(|mode| *mode != Screen::Unknown);
+    let unmarked = passwords.len() == 1
+        && passwords.iter().all(|index| {
+            let field = &input.fields[*index];
+            !field.marks_current() && !field.marks_new_label() && !field.marks_new_hint()
+        });
+    let unknown = !passwords.is_empty() && fresh.is_empty() && mode == Screen::Unknown && !history_signal && unmarked && !contact;
+    if unknown {
+        notes.push("no sign-in or sign-up signal".into());
+    }
     let mut current_signature: Vec<String> = Vec::new();
     if let Some(index) = login {
         current_signature.push(input.fields[index].key.clone());
@@ -735,6 +747,7 @@ pub fn classify(input: &Input) -> Verdict {
         email_code,
         screen: mode,
         steps: steps as u32,
+        unknown,
         notes,
     }
 }
@@ -1260,5 +1273,54 @@ mod tests {
         assert_eq!(verdict.passwords, vec![1]);
         assert!(verdict.fresh.is_empty());
         assert!(!verdict.signup);
+    }
+    #[test]
+    fn a_password_form_without_any_signal_is_unknown() {
+        let todoist = classify_fields(vec![
+            field(Some(""), FieldKind::Text, &["emailAddress"]),
+            password("Password", &["password"]),
+        ]);
+        assert!(todoist.unknown);
+        assert!(todoist.fresh.is_empty());
+        assert_eq!(todoist.passwords, vec![1]);
+
+        let deezer = classify(&Input {
+            fields: vec![password("Password", &["password"])],
+            previous: vec![vec!["email".into()]],
+            previous_modes: vec![Screen::Unknown],
+            ..Input::default()
+        });
+        assert!(deezer.unknown);
+        assert!(deezer.fresh.is_empty());
+    }
+
+    #[test]
+    fn any_sign_in_signal_keeps_a_password_form_known() {
+        let wording = classify(&Input {
+            fields: vec![password("Password", &["password"])],
+            screen: "Sign in".into(),
+            ..Input::default()
+        });
+        assert!(!wording.unknown);
+        let russian = classify(&Input {
+            fields: vec![password("Password", &["password"])],
+            screen: "Войти".into(),
+            ..Input::default()
+        });
+        assert!(!russian.unknown);
+        let current = classify_fields(vec![web("password", "current-password", ("Password", "password"))]);
+        assert!(!current.unknown);
+        let history = classify(&Input {
+            fields: vec![password("Password", &["password"])],
+            previous_modes: vec![Screen::Signin],
+            ..Input::default()
+        });
+        assert!(!history.unknown);
+        let new_hint = classify_fields(vec![password("Password", &["new-password"])]);
+        assert!(!new_hint.unknown);
+        assert_eq!(new_hint.fresh, vec![0]);
+        let pair = classify_fields(vec![password("Password", &["password"]), password("Confirm", &["password"])]);
+        assert!(!pair.unknown);
+        assert_eq!(pair.fresh.len(), 2);
     }
 }

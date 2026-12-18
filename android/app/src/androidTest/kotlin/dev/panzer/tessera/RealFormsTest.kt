@@ -113,7 +113,7 @@ class RealFormsTest {
         assertTrue(decided(first), decided(first).contains("usernames=1 passwords=1"))
         device.pressBack()
 
-        val bybit = launch("f:hint=Enter email/phone (without code),input=text|f:hint=Password,input=password,hints=password")
+        val bybit = launch("t:real_sign_in|f:hint=Enter email/phone (without code),input=text|f:hint=Password,input=password,hints=password")
         field(0)
         val second = fresh(bybit)
         assertEquals(listOf("Username", "Password"), roles(second))
@@ -314,6 +314,38 @@ class RealFormsTest {
         val after = fresh(second)
         assertTrue(offered(after), offered(after).contains("generator=true"))
         assertTrue(offered(after), offered(after).contains("recent=false"))
+        device.pressBack()
+    }
+
+    @Test
+    fun aTextlessPasswordFormOffersStrongPasswordOnlyWithoutASavedLogin() {
+        val spec = "f:input=text,hints=emailAddress|f:hint=Password,input=password,hints=password"
+        val first = launch(spec)
+        field(1)
+        val before = fresh(first)
+        assertTrue(decided(before), decided(before).contains("fresh=0"))
+        assertTrue(decided(before), decided(before).contains("usernames=1 passwords=1"))
+        assertTrue(offered(before), offered(before).contains("generator=true"))
+        assertTrue(offered(before), offered(before).contains("matches=0"))
+        device.pressBack()
+
+        runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Saved login", false),
+                    FieldValue("username", "alex", false),
+                    FieldValue("password", "saved-pass", true),
+                    FieldValue("urls", "androidapp://$target", false),
+                ),
+                null,
+            )
+        }
+        val second = launch(spec)
+        field(1)
+        val after = fresh(second)
+        assertTrue(offered(after), offered(after).contains("matches=1"))
+        assertTrue(offered(after), offered(after).contains("generator=false"))
         device.pressBack()
     }
 }

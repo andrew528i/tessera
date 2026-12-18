@@ -1886,6 +1886,7 @@ pub struct AutofillForm {
     pub buttons: String,
     pub manual: bool,
     pub previous: Vec<String>,
+    pub previous_modes: Vec<AutofillScreen>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -1903,6 +1904,7 @@ pub struct AutofillVerdict {
     pub email_code: bool,
     pub screen: AutofillScreen,
     pub steps: u32,
+    pub unknown: bool,
     pub notes: Vec<String>,
 }
 
@@ -1948,6 +1950,15 @@ pub fn classify_form(form: AutofillForm) -> AutofillVerdict {
         buttons: form.buttons,
         manual: form.manual,
         previous: form.previous.iter().map(|signature| signature.split(',').map(str::to_owned).collect()).collect(),
+        previous_modes: form
+            .previous_modes
+            .into_iter()
+            .map(|mode| match mode {
+                AutofillScreen::Signup => tessera_core::form::Screen::Signup,
+                AutofillScreen::Signin => tessera_core::form::Screen::Signin,
+                AutofillScreen::Unknown => tessera_core::form::Screen::Unknown,
+            })
+            .collect(),
     };
     let verdict = tessera_core::form::classify(&input);
     let index = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
@@ -1978,6 +1989,7 @@ pub fn classify_form(form: AutofillForm) -> AutofillVerdict {
             tessera_core::form::Screen::Unknown => AutofillScreen::Unknown,
         },
         steps: verdict.steps,
+        unknown: verdict.unknown,
         notes: verdict.notes,
     }
 }

@@ -390,6 +390,11 @@
         <source>Move to trash</source>
         <translation>Mover para a lixeira</translation>
     </message>
+    <message>
+        <location filename="../qml/EntryDetails.qml" line="685"/>
+        <source>Open in window</source>
+        <translation>Abrir na janela</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -3190,6 +3195,11 @@
         <source>Open saved</source>
         <translation>Abrir o salvo</translation>
     </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="175"/>
+        <source>Open in window</source>
+        <translation>Abrir na janela</translation>
+    </message>
 </context>
 <context>
     <name>SearchBox</name>
@@ -4191,6 +4201,11 @@
         <location filename="rust.cpp" line="1"/>
         <source>Saving the code…</source>
         <translation>Salvando o código…</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="1"/>
+        <source>Auto-Type cannot type this value. Copy it instead.</source>
+        <translation>O Auto-Type não pode digitar este valor. Copie-o em vez disso.</translation>
     </message>
 </context>
 </TS>

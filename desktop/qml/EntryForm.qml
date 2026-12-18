@@ -18,9 +18,11 @@ ColumnLayout {
     property bool totpExpanded: false
     property bool totpOptions: false
     property string originalSnapshot: ""
+    property string originalTotpUri: ""
     property var groups: []
     property var typedValue: (name, text) => text
     property var typedShown: (name, value) => value
+    property var totpReplacement: (oldValue, newValue, site) => ""
     property string passkey: ""
     property bool dropPasskey: false
     property var websites: [""]
@@ -32,6 +34,8 @@ ColumnLayout {
     property string replaceOldAccount: ""
     property string replaceNewAccount: ""
     property string replaceSite: ""
+    property string replaceConfirmedUri: ""
+    property bool replaceBeforeSave: false
     property bool duplicateOpen: false
     property string duplicatePath: ""
     property string duplicateMessage: ""
@@ -244,6 +248,7 @@ ColumnLayout {
 
     function setValues(values, snapshot, protectedList) {
         originalSnapshot = snapshot
+        originalTotpUri = values["totp"] || ""
         protectedFields = protectedList || []
         const lines = (values["urls"] || "").split("\n")
         websites = lines.length > 0 && (lines.length > 1 || lines[0].trim().length > 0) ? lines : [""]
@@ -405,11 +410,14 @@ ColumnLayout {
             replaceOldAccount = oldAccount || site
             replaceNewAccount = newAccount || site
             replaceSite = site || titleField.text.trim()
+            replaceBeforeSave = false
             totpReplaceDialog.open()
             return
         }
         applyTotp(value)
     }
+
+
 
     function applyTotp(value) {
         totpField.text = value
@@ -434,8 +442,25 @@ ColumnLayout {
             font.pixelSize: 12
             wrapMode: Text.WordWrap
         }
-        onAccepted: form.applyTotp(form.pendingTotpUri)
-        onRejected: form.totpDiscarded()
+        onAccepted: {
+            if (form.replaceBeforeSave) {
+                form.replaceBeforeSave = false
+                form.submit(true)
+            } else {
+                const uri = form.pendingTotpUri
+                form.pendingTotpUri = ""
+                form.applyTotp(uri)
+                form.replaceConfirmedUri = uri
+            }
+        }
+        onRejected: {
+            if (form.replaceBeforeSave) {
+                form.replaceBeforeSave = false
+                form.pendingTotpUri = ""
+            } else {
+                form.totpDiscarded()
+            }
+        }
     }
 
     function reset() {
@@ -467,6 +492,13 @@ ColumnLayout {
         showPrivateKey = false
         totpExpanded = false
         totpOptions = false
+        originalTotpUri = ""
+        pendingTotpUri = ""
+        replaceOldAccount = ""
+        replaceNewAccount = ""
+        replaceSite = ""
+        replaceConfirmedUri = ""
+        replaceBeforeSave = false
         validationError = ""
     }
 
@@ -544,12 +576,33 @@ ColumnLayout {
         Qt.callLater(function() { nextField.forceActiveFocus() })
     }
 
-    function submit() {
+    function submit(confirmedReplace) {
         if (groupField.creating) {
             groupField.finishNew(true)
         }
         if (busy || validationError || !titleField.text.trim()) {
             return
+        }
+        const currentTotp = totpField.text.trim()
+        if (!confirmedReplace && !creating && currentTotp.length > 0 && currentTotp !== replaceConfirmedUri) {
+            const oldTotp = originalTotpUri
+            if (oldTotp.length > 0 && oldTotp !== currentTotp) {
+                const answer = totpReplacement(oldTotp, currentTotp, titleField.text.trim())
+                if (answer && answer.length > 0) {
+                    try {
+                        const replacement = JSON.parse(answer)
+                        if (replacement.oldAccount) {
+                            replaceOldAccount = replacement.oldAccount
+                            replaceNewAccount = replacement.newAccount || titleField.text.trim()
+                            replaceSite = titleField.text.trim()
+                            pendingTotpUri = ""
+                            replaceBeforeSave = true
+                            totpReplaceDialog.open()
+                            return
+                        }
+                    } catch (error) {}
+                }
+            }
         }
         const request = {
             "originalPath": originalPath,

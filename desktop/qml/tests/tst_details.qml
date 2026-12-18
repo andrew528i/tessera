@@ -198,6 +198,19 @@ OverlayTestCase {
         compare(deletedEntries, ["/Work/GitHub"])
     }
 
+    function test_the_details_open_in_window_action() {
+        root.showDetails()
+        root.setDetails("/Work/GitHub", githubFields(), [], "123456", now() + 30)
+        settle()
+        const button = item("detailsOpenWindowButton")
+        compare(button.text, "Open in window")
+        verify(button.visible)
+        click(button)
+        compare(openInMainRequests, ["/Work/GitHub"])
+        keyClick(Qt.Key_O, Qt.ControlModifier | Qt.ShiftModifier)
+        compare(openInMainRequests, ["/Work/GitHub", "/Work/GitHub"])
+    }
+
     function test_delete_key_moves_the_entry_to_trash_and_escape_closes_details() {
         root.showDetails()
         settle()

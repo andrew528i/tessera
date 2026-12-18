@@ -82,15 +82,48 @@ OverlayTestCase {
         root.discardEditor()
     }
 
+    function test_saving_a_different_saved_code_asks_first_and_keeps_the_old_one_on_cancel() {
+        const original = "otpauth://totp/GitHub:octocat?secret=JBSWY3DPEHPK3PXP&issuer=GitHub"
+        const next = "otpauth://totp/GitLab:other%40example.com?secret=KRSXG5DSMRVXIZLT&issuer=GitLab"
+        root.totpReplacement = (oldValue, newValue, site) => {
+            compare(oldValue, original)
+            compare(newValue, next)
+            compare(site, "GitHub")
+            return JSON.stringify({ "oldAccount": "octocat", "newAccount": "other@example.com" })
+        }
+        root.startEdit(entries[0])
+        loadEditor(entries[0], "secret", original)
+        const form = child("entryForm")
+        child("entryTotpField").text = next
+        settle()
+        click(child("saveEntryButton"))
+        settle()
+        compare(savedEntries, [], "nothing is saved before the answer")
+        const dialog = findChild(form, "totpReplaceDialog")
+        verify(dialog !== null && dialog.visible)
+        verify(dialog.title.indexOf("other@example.com") >= 0, dialog.title)
+        verify(dialog.title.indexOf("GitHub") >= 0, dialog.title)
+        verify(findChild(dialog, "totpReplaceMessage").text.indexOf("octocat") >= 0)
+        dialog.reject()
+        settle()
+        compare(savedEntries, [])
+        click(child("saveEntryButton"))
+        settle()
+        dialog.accept()
+        settle()
+        compare(savedEntries, [login("GitHub", { "path": "/Work/GitHub", "group": "Work", "username": "octocat", "password": "secret", "totp": next, "url": "https://github.com" })])
+        root.discardEditor()
+    }
+
     function test_a_capture_for_another_editor_is_offered_again_not_applied() {
         let reoffered = []
         root.totpReofferRequested.connect(uri => reoffered.push(uri))
         root.startEdit(entries[0])
-        loadEditor(entries[0], "secret", root.totpUri)
+        loadEditor(entries[0], "secret", totpUri)
         const imported = "otpauth://totp/Mail?secret=KRSXG5DSMRVXIZLT"
         root.setEditorTotp("/Work/GitLab", imported, false, "", "", "GitLab")
         compare(reoffered, [imported])
-        compare(child("entryForm").totpUri, root.totpUri)
+        compare(child("entryForm").totpUri, totpUri)
         root.discardEditor()
     }
 

@@ -279,6 +279,7 @@ fn keysym(key: &str) -> Option<u32> {
 
 pub struct X11Grab {
     running: Arc<AtomicBool>,
+    handle: std::sync::Mutex<Option<thread::JoinHandle<()>>>,
 }
 
 impl X11Grab {
@@ -289,7 +290,7 @@ impl X11Grab {
         let flag = running.clone();
         let sink: Arc<dyn Fn() + Send + Sync> = Arc::new(sink);
         let (ready, wait) = std::sync::mpsc::channel::<Result<(), String>>();
-        thread::Builder::new()
+        let handle = thread::Builder::new()
             .name("tessera-x11-shortcut".into())
             .spawn(move || {
                 if let Err(error) = run_x11(&combination, symbol, &flag, sink, ready) {
@@ -298,13 +299,15 @@ impl X11Grab {
             })
             .map_err(|error| error.to_string())?;
         match wait.recv_timeout(Duration::from_secs(5)) {
-            Ok(Ok(())) => Ok(Self { running }),
+            Ok(Ok(())) => Ok(Self { running, handle: std::sync::Mutex::new(Some(handle)) }),
             Ok(Err(error)) => {
                 running.store(false, Ordering::SeqCst);
+                let _ = handle.join();
                 Err(error)
             }
             Err(_) => {
                 running.store(false, Ordering::SeqCst);
+                let _ = handle.join();
                 Err("The X11 connection did not answer".to_owned())
             }
         }
@@ -312,6 +315,9 @@ impl X11Grab {
 
     pub fn stop(&self) {
         self.running.store(false, Ordering::SeqCst);
+        if let Some(handle) = self.handle.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() {
+            let _ = handle.join();
+        }
     }
 
     pub fn configure(&self) -> Result<(), String> {

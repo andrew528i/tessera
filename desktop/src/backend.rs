@@ -1,3 +1,4 @@
+#![allow(clippy::too_many_arguments)]
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -95,10 +96,10 @@ pub mod qobject {
         fn totp_offer_ready(self: Pin<&mut Backend>, offer: QString);
         #[qsignal]
         #[cxx_name = "entrySaved"]
-        fn entry_saved(self: Pin<&mut Backend>, path: QString);
+        fn entry_saved(self: Pin<&mut Backend>, editor: QString, path: QString);
         #[qsignal]
         #[cxx_name = "entrySavedOpen"]
-        fn entry_saved_open(self: Pin<&mut Backend>, path: QString);
+        fn entry_saved_open(self: Pin<&mut Backend>, editor: QString, path: QString);
         #[qsignal]
         #[cxx_name = "mutationDone"]
         fn mutation_done(self: Pin<&mut Backend>, message: QString);
@@ -148,6 +149,15 @@ pub mod qobject {
         #[cxx_name = "openImport"]
         fn open_import_action(self: Pin<&mut Backend>, path: QString);
         #[qsignal]
+        #[cxx_name = "openGenerated"]
+        fn open_generated(self: Pin<&mut Backend>);
+        #[qsignal]
+        #[cxx_name = "mainShown"]
+        fn main_shown(self: Pin<&mut Backend>);
+        #[qsignal]
+        #[cxx_name = "openEntryRequested"]
+        fn open_entry_requested(self: Pin<&mut Backend>, path: QString);
+        #[qsignal]
         #[cxx_name = "settingsChanged"]
         fn settings_changed(self: Pin<&mut Backend>);
         #[qsignal]
@@ -169,6 +179,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "cardFace"]
         fn card_face(self: &Backend, number: &QString, url: &QString, tile: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "totpReplacement"]
+        fn totp_replacement(self: &Backend, old_value: &QString, new_value: &QString, site: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "typedValue"]
         fn typed_value(self: &Backend, name: &QString, text: &QString) -> QString;
@@ -248,6 +261,9 @@ pub mod qobject {
         #[cxx_name = "saveEntry"]
         fn save_entry(self: Pin<&mut Backend>, request: &QString);
         #[qinvokable]
+        #[cxx_name = "saveEntryFrom"]
+        fn save_entry_from(self: Pin<&mut Backend>, editor: &QString, request: &QString);
+        #[qinvokable]
         #[cxx_name = "selectSms"]
         fn select_sms(self: Pin<&mut Backend>, code: &QString, action: &QString);
         #[qinvokable]
@@ -295,6 +311,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "openMain"]
         fn open_main(self: Pin<&mut Backend>, section: &QString);
+        #[qinvokable]
+        #[cxx_name = "openEntryInMain"]
+        fn open_entry_in_main(self: Pin<&mut Backend>, path: &QString);
         #[qinvokable]
         #[cxx_name = "closeMain"]
         fn close_main(self: Pin<&mut Backend>);
@@ -556,10 +575,10 @@ impl Backend {
             Event::Tray(id) => match id.as_str() {
                 "toggle" => controller.show(),
                 "open" => controller.open_main(String::new()),
-                "generate" => controller.generate_and_copy(),
+                "generate" => controller.open_generated(),
                 "sync" => controller.sync_now(),
                 "lock" if controller.client().unlocked() => controller.lock(),
-                "lock" => controller.show(),
+                "lock" => controller.show_unlock(),
                 "devices" => controller.open_main("devices".into()),
                 "settings" => controller.open_main("settings".into()),
                 "quit" => controller.quit(),
@@ -624,7 +643,9 @@ impl Backend {
                     eprintln!("Cannot change autostart: {error}");
                 }
             }
-            Effect::Notify(message) => platform::notify(&message),
+            Effect::Notify(message) => {
+                thread::spawn(move || platform::notify(&message));
+            }
             Effect::Quit => native::quit(),
         }
     }
@@ -671,8 +692,8 @@ impl Backend {
                 self.editor_totp_ready(text(&editor), text(&path), text(&uri), replace, text(&old_account), text(&new_account), text(&site));
             }
             Update::TotpOffer(offer) => self.totp_offer_ready(text(&offer)),
-            Update::EntrySaved(path) => self.entry_saved(text(&path)),
-            Update::EntrySavedOpen(path) => self.entry_saved_open(text(&path)),
+            Update::EntrySaved { editor, path } => self.entry_saved(text(&editor), text(&path)),
+            Update::EntrySavedOpen { editor, path } => self.entry_saved_open(text(&editor), text(&path)),
             Update::Duplicate { path, message } => self.duplicate_entry(text(&path), text(&message)),
             Update::MutationFinished(message) => self.mutation_done(text(&crate::native::tr(&message))),
             Update::PasswordGenerated(password) => self.password_generated(text(password.as_str())),
@@ -701,9 +722,12 @@ impl Backend {
             }
             Update::ExportDone(message) => self.export_done(text(&crate::native::tr(&message))),
             Update::OpenImport(path) => self.open_import_action(text(&path)),
+            Update::OpenGenerated => self.open_generated(),
+            Update::OpenEntryMain(path) => self.open_entry_requested(text(&path)),
             Update::MainShow(section) => {
                 self.as_mut().set_main_section(text(&section));
                 self.as_mut().set_main_visible(true);
+                self.as_mut().main_shown();
             }
             Update::MainHide => self.as_mut().set_main_visible(false),
             Update::SettingsChanged => {
@@ -781,6 +805,17 @@ impl qobject::Backend {
 
     pub fn card_face(&self, number: &QString, url: &QString, tile: &QString) -> QString {
         QString::from(self.rust().controller.card_face(&number.to_string(), &url.to_string(), &tile.to_string()).as_str())
+    }
+
+    pub fn totp_replacement(&self, old_value: &QString, new_value: &QString, site: &QString) -> QString {
+        let replacement = tessera_core::totp::replacement(&old_value.to_string(), &new_value.to_string(), &site.to_string());
+        match replacement {
+            Some(replacement) => {
+                let value = serde_json::json!({ "oldAccount": replacement.old_account, "newAccount": replacement.new_account });
+                QString::from(value.to_string().as_str())
+            }
+            None => QString::from(""),
+        }
     }
 
     pub fn typed_value(&self, name: &QString, text: &QString) -> QString {
@@ -913,6 +948,12 @@ impl qobject::Backend {
     pub fn save_entry(self: Pin<&mut Self>, request: &QString) {
         let request: Value = serde_json::from_str(&request.to_string()).unwrap_or_default();
         self.drive(move |controller| controller.save_entry(request));
+    }
+
+    pub fn save_entry_from(self: Pin<&mut Self>, editor: &QString, request: &QString) {
+        let editor = editor.to_string();
+        let request: Value = serde_json::from_str(&request.to_string()).unwrap_or_default();
+        self.drive(move |controller| controller.save_entry_from(editor, request));
     }
 
     pub fn select_sms(self: Pin<&mut Self>, code: &QString, action: &QString) {
@@ -1054,6 +1095,11 @@ impl qobject::Backend {
     pub fn open_main(self: Pin<&mut Self>, section: &QString) {
         let section = section.to_string();
         self.drive(move |controller| controller.open_main(section));
+    }
+
+    pub fn open_entry_in_main(self: Pin<&mut Self>, path: &QString) {
+        let path = path.to_string();
+        self.drive(move |controller| controller.open_in_main(path));
     }
 
     pub fn close_main(self: Pin<&mut Self>) {

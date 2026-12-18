@@ -21,6 +21,7 @@ TestCase {
     property var savedSnapshots: []
     property var unlockPasswords: []
     property var deletedEntries: []
+    property var openInMainRequests: []
     property var passkeyExports: []
     property var createdGroups: []
     property var renamedGroups: []
@@ -101,7 +102,7 @@ TestCase {
                             "generatedValues", "savedEntries", "savedSnapshots", "unlockPasswords", "deletedEntries", "passkeyExports",
                             "createdGroups", "renamedGroups", "deletedGroups", "smsSelections", "generatedRequests",
                             "generatedUses", "generatedForgets", "closeRequests", "importPreviewRequests", "importRequests",
-                            "activityRequests", "undoPreviewRequests", "undoImportRequests", "exportRequests"]) {
+                            "activityRequests", "undoPreviewRequests", "undoImportRequests", "exportRequests", "openInMainRequests"]) {
             testCase[name] = []
         }
         const component = Qt.createComponent(Qt.resolvedUrl("../Overlay.qml"))
@@ -135,6 +136,7 @@ TestCase {
         record(root.generateRequested, "generatedValues", (...values) => values)
         record(root.unlockRequested, "unlockPasswords", password => password)
         record(root.entryDeleteRequested, "deletedEntries", path => path)
+        record(root.openInMainRequested, "openInMainRequests", path => path)
         record(root.groupCreateRequested, "createdGroups", path => path)
         record(root.groupRenameRequested, "renamedGroups", (oldPath, newPath) => [oldPath, newPath])
         record(root.groupDeleteRequested, "deletedGroups", path => path)

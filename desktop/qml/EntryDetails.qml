@@ -44,6 +44,7 @@ ColumnLayout {
     spacing: 8
 
     signal editRequested()
+    signal openInWindowRequested(string path)
     signal openRequested()
     signal websiteOpenRequested(string url)
     signal closeRequested()
@@ -681,6 +682,7 @@ ColumnLayout {
             ToolTip.text: qsTr("Back")
         }
         OverlayButton { objectName: "detailsEditButton"; text: qsTr("Edit"); enabled: details.fieldsLoaded; onClicked: details.editRequested() }
+        OverlayButton { objectName: "detailsOpenWindowButton"; visible: !details.embedded; text: qsTr("Open in window"); enabled: details.fieldsLoaded; onClicked: details.openInWindowRequested(details.entry.path) }
         Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
         OverlayButton {
             objectName: "detailsDeleteButton"

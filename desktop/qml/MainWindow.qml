@@ -17,7 +17,7 @@ Window {
     title: qsTr("Tessera")
     color: theme.window
     property var api: null
-    property string section: api ? api.mainSection : "passwords"
+    property string section: "passwords"
     property var settings: ({})
     property var status: ({})
     property var entries: []
@@ -94,6 +94,7 @@ Window {
     property bool wizardBusy: false
     property var totpOffer: null
     property string pendingImportPath: ""
+    property string pendingShowPath: ""
     property var importSources: []
     readonly property string ungrouped: "\u0000general"
     readonly property color errorColor: theme.danger
@@ -140,9 +141,24 @@ Window {
         function onStatusChanged() { main.reloadStatus() }
         function onWebsiteIconReady(site, icon, quality) { main.setWebsiteIcon(site, icon, quality) }
         function onImportOnboarding() { main.section = "importExport"; importExportView.startOnboarding() }
+        function onMainSectionChanged() { if (main.api && main.section !== main.api.mainSection) main.section = main.api.mainSection }
+        function onMainShown() { main.present() }
+        function onOpenEntryRequested(path) { main.showEntry(path) }
+    }
+
+    function present() {
+        if (main.visibility === Window.Minimized) {
+            main.visibility = Window.Windowed
+        }
+        main.show()
+        main.raise()
+        main.requestActivate()
     }
 
     Component.onCompleted: {
+        if (main.api) {
+            main.section = main.api.mainSection
+        }
         main.width = Number(geometry.value("width", 980))
         main.height = Number(geometry.value("height", 660))
         const x = Number(geometry.value("x", -1))
@@ -255,6 +271,13 @@ Window {
         messageTimer.restart()
     }
 
+    function mutationFinished(message) {
+        showMessage(message, false)
+        if (selectedPath.length > 0 && !editing && !creatingEntry && entries.some(entry => entry.path === selectedPath)) {
+            selectEntry(selectedPath)
+        }
+    }
+
     function selectSection(name) {
         section = name
         api.openMain(name)
@@ -290,6 +313,11 @@ Window {
         }
         if (main.selectedPath.length > 0 && main.detailsLoading && !editing && !creatingEntry) {
             selectEntry(main.selectedPath)
+        }
+        if (pendingShowPath.length > 0 && itemById(pendingShowPath).path) {
+            const path = pendingShowPath
+            pendingShowPath = ""
+            selectEntry(path)
         }
     }
 
@@ -361,6 +389,19 @@ Window {
         return entries.find(entry => entry.path === id) || ({})
     }
 
+    function showEntry(path) {
+        if (!path || path.length === 0) {
+            return
+        }
+        section = "passwords"
+        if (itemById(path).path) {
+            pendingShowPath = ""
+            selectEntry(path)
+        } else {
+            pendingShowPath = path
+        }
+    }
+
     function openEntryById(id) {
         section = "passwords"
         selectedPath = id
@@ -401,7 +442,7 @@ Window {
     }
 
     function setEditorValues(path, values, snapshot, protectedList) {
-        if (!editing && !creatingEntry) {
+        if ((!editing && !creatingEntry) || (path || "") !== (pendingEditorPath || "")) {
             return
         }
         pendingEditorPath = path || ""
@@ -1869,11 +1910,12 @@ Window {
                     iconSource: main.detailsEntry.icon || ""
                     typedValue: (name, text) => main.api.typedValue(name, text)
                     typedShown: (name, value) => main.api.typedShown(name, value)
+                    totpReplacement: (oldValue, newValue, site) => main.api ? main.api.totpReplacement(oldValue, newValue, site) : ""
                     sshKeys: main.api.sshKeys
                     groups: main.groupPaths.map(path => path.split("/").join(" / "))
                     maxCardsHeight: 500
                     onEdited: {}
-                    onSaveRequested: function(request) { main.api.saveEntry(JSON.stringify(request)) }
+                    onSaveRequested: function(request) { main.api.saveEntryFrom("main", JSON.stringify(request)) }
                     onGenerateRequested: {}
                     onTotpCaptureRequested: main.api.captureEditorTotp("main", editorForm.originalPath, editorForm.title.trim(), editorForm.totpUri)
                     onTotpDiscarded: main.showMessage(qsTr("The scanned code was not saved."), false)

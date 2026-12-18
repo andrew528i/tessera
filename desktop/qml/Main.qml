@@ -55,7 +55,6 @@ Item {
         backend.loadPhrases(JSON.stringify(phrases()))
         applySettings()
         applyStatus()
-        backend.applySettings()
         backend.requestStatus()
     }
 
@@ -81,22 +80,37 @@ Item {
             if (mainWindow.recoverOpen) {
                 mainWindow.recoverError = message
             }
+            if (overlay.visible || !mainWindow.visible) {
+                overlay.showError(message)
+            }
+        }
+        function onStatusShown(message) {
+            if (mainWindow.visible) {
+                mainWindow.showMessage(message, false)
+            }
+            if (overlay.visible || !mainWindow.visible) {
+                overlay.showStatus(message)
+            }
         }
         function onDuplicateEntry(path, message) {
             overlay.showDuplicate(path, message)
             mainWindow.showDuplicate(path, message)
         }
-        function onEntrySaved(path) {
-            mainWindow.editorSaved(path)
+        function onEntrySaved(editor, path) {
+            if (editor === "main") {
+                mainWindow.editorSaved(path)
+            }
         }
-        function onEntrySavedOpen(path) {
-            mainWindow.editorSaved(path)
+        function onEntrySavedOpen(editor, path) {
+            if (editor === "main") {
+                mainWindow.editorSaved(path)
+            }
         }
         function onTotpOfferReady(offer) {
             mainWindow.showTotpOffer(JSON.parse(offer))
         }
         function onMutationDone(message) {
-            mainWindow.showMessage(message, false)
+            mainWindow.mutationFinished(message)
             mainWindow.wizardBusy = false
             if (mainWindow.recoverOpen) {
                 mainWindow.recoverOpen = false
@@ -116,6 +130,7 @@ Item {
         searchEntries: (candidates, query) => JSON.parse(backend.searchEntries(JSON.stringify(candidates), query))
         typedValue: (name, text) => backend.typedValue(name, text)
         typedShown: (name, value) => backend.typedShown(name, value)
+        totpReplacement: (oldValue, newValue, site) => backend.totpReplacement(oldValue, newValue, site)
         cardFace: (number, url, tile) => JSON.parse(backend.cardFace(number, url, tile))
         holdFocus: backend.mainVisible
 
@@ -138,11 +153,12 @@ Item {
         onTotpReofferRequested: uri => backend.reofferTotp(uri)
         onEditorStateRequested: (open, path) => backend.noteEditor("quick", open, path)
         onEntryDeleteRequested: path => backend.deleteEntries(JSON.stringify([path]))
+        onOpenInMainRequested: path => backend.openEntryInMain(path)
         onPasskeyExportRequested: (path, password, file) => backend.exportPasskey(path, password, file)
         onGroupCreateRequested: path => backend.createGroup(path)
         onGroupRenameRequested: (oldPath, newPath) => backend.renameGroup(oldPath, newPath)
         onGroupDeleteRequested: path => backend.deleteGroup(path)
-        onSaveEntryRequested: request => backend.saveEntry(JSON.stringify(request))
+        onSaveEntryRequested: request => backend.saveEntryFrom("quick", JSON.stringify(request))
         onSmsCodeSelected: (code, action) => backend.selectSms(code, action)
         onGeneratedRequested: backend.loadGenerated()
         onFreshPasswordRequested: (style, length) => backend.freshPassword(style, length)
@@ -181,8 +197,7 @@ Item {
             overlay.setEntries(parsedEntries, parsedGroups)
             mainWindow.setEntries(parsedEntries, parsedGroups)
         }
-        onErrorShown: message => overlay.showError(message)
-        onStatusShown: message => overlay.showStatus(message)
+        onErrorShown: message => { if (overlay.visible || !mainWindow.visible) overlay.showError(message) }
         onSmsCodesReady: codes => overlay.setSmsCodes(JSON.parse(codes))
         onGeneratedReady: items => overlay.setGeneratedPasswords(JSON.parse(items))
         onFreshPasswordReady: password => overlay.setFreshPassword(password)
@@ -208,8 +223,8 @@ Item {
                 overlay.setEditorTotp(path, uri, replace, oldAccount, newAccount, site)
             }
         }
-        onEntrySaved: path => overlay.entrySaved(path)
-        onEntrySavedOpen: path => overlay.entrySaved(path, true)
+        onEntrySaved: (editor, path) => { if (editor === "quick") overlay.entrySaved(path) }
+        onEntrySavedOpen: (editor, path) => { if (editor === "quick") overlay.entrySaved(path, true) }
         onMutationDone: message => overlay.mutationFinished(message)
         onPasswordGenerated: password => overlay.generatedPassword(password)
         onWebsiteIconReady: (site, icon, quality) => overlay.setWebsiteIcon(site, icon, quality)
@@ -217,6 +232,7 @@ Item {
         onStatusAssigned: status => overlay.status = status
         onStatusErrorAssigned: error => overlay.statusError = error
         onUnlockVisibleAssigned: visible => overlay.unlockVisible = visible
+        onOpenGenerated: overlay.showGenerated()
         onImportPreviewReady: preview => {
             const parsed = JSON.parse(preview)
             overlay.setImportPreview(parsed)

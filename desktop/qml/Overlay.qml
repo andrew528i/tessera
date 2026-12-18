@@ -7,6 +7,7 @@ import "Groups.js" as Groups
 
 ApplicationWindow {
     id: window
+    objectName: "overlayWindow"
     width: 580
     height: fixedHeight
     visible: false
@@ -30,6 +31,7 @@ ApplicationWindow {
     required property var typedValue
     required property var typedShown
     required property var cardFace
+    property var totpReplacement: (oldValue, newValue, site) => ""
     property var allEntries: []
     property var targetContext: ({})
     property var availableGroups: []
@@ -85,6 +87,7 @@ ApplicationWindow {
     signal editorStateRequested(bool open, string path)
     signal totpImportRequested(string path, string uri)
     signal entryDeleteRequested(string path)
+    signal openInMainRequested(string path)
     signal passkeyExportRequested(string path, string password, string file)
     signal groupCreateRequested(string path)
     signal groupRenameRequested(string oldPath, string newPath)
@@ -169,6 +172,7 @@ ApplicationWindow {
         if (currentView === "details") {
             return [
                 { "keys": "Ctrl+E", "label": qsTr("Edit"), "action": "edit" },
+                { "keys": "Ctrl+Shift+O", "label": qsTr("Open in window"), "action": "open-window" },
                 { "keys": "Ctrl+Enter", "label": qsTr("Open URL"), "action": "open" },
                 { "keys": "Enter", "label": entryDetails.entry.kind === "login" ? qsTr("Type password") : qsTr("Copy %1").arg(entryDetails.primaryLabel || qsTr("value")), "action": "details-enter" },
             ].concat(entryDetails.entry.kind === "card" ? [
@@ -434,6 +438,12 @@ ApplicationWindow {
     function editDetails() {
         if (view === "details" && !entryDetails.loading) {
             startEdit(entryDetails.entry)
+        }
+    }
+
+    function openInMain() {
+        if (view === "details" && !entryDetails.loading && entryDetails.entry.path) {
+            openInMainRequested(entryDetails.entry.path)
         }
     }
 
@@ -1374,6 +1384,7 @@ ApplicationWindow {
                 onOpenRequested: window.urlOpenRequested(entry.url)
                 onWebsiteOpenRequested: url => window.urlOpenRequested(url)
                 onEditRequested: window.startEdit(entry)
+                onOpenInWindowRequested: path => window.openInMainRequested(path)
                 onDeleteRequested: function(path) {
                     window.pendingEntryPath = window.neighbourOf(path)
                     search.text = ""
@@ -1391,6 +1402,7 @@ ApplicationWindow {
                 objectName: "entryForm"
                 typedValue: window.typedValue
                 typedShown: window.typedShown
+                totpReplacement: window.totpReplacement
                 visible: window.view === "editor" && !window.unlockVisible
                 busy: window.loading
                 sshKeys: window.sshKeys
@@ -2013,6 +2025,7 @@ ApplicationWindow {
             OverlayButton {
                 id: unlockButton
                 objectName: "unlockButton"
+                Accessible.name: window.loading ? qsTr("Unlocking…") : qsTr("Unlock Tessera")
                 variant: "primary"
                 visible: window.unlockVisible && window.vaultExists
                 Layout.fillWidth: true
@@ -2086,6 +2099,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+N"; onActivated: window.newAction() }
     Shortcut { sequence: "Ctrl+D"; onActivated: window.detailsAction() }
     Shortcut { sequence: "Ctrl+E"; enabled: window.view === "details" || window.view === "list"; onActivated: window.view === "details" ? window.editDetails() : window.startEdit(window.currentEntry()) }
+    Shortcut { sequence: "Ctrl+Shift+O"; enabled: window.view === "details"; onActivated: window.openInMain() }
     Shortcut { sequence: "Return"; enabled: window.view === "details"; onActivated: window.detailsEnter() }
     Shortcut { sequence: "Enter"; enabled: window.view === "details"; onActivated: window.detailsEnter() }
     Shortcut { sequence: "Return"; enabled: window.view === "groups" && !groupManager.creatingNew && !groupManager.editingPath; onActivated: groupManager.activate() }

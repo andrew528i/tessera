@@ -128,6 +128,7 @@ impl fmt::Display for Failure {
 
 pub type Outcome<T> = Result<T, Failure>;
 
+#[derive(Default)]
 pub struct Editable {
     pub values: BTreeMap<String, String>,
     pub protected: Vec<String>,
@@ -340,6 +341,9 @@ impl Client {
     }
 
     pub fn editable(&self, path: &str) -> Outcome<Editable> {
+        if path.is_empty() {
+            return Ok(Editable::default());
+        }
         let (item, values) = {
             let mut session = guard(&self.session);
             self.values(&mut session, path)?
@@ -477,12 +481,11 @@ impl Client {
             .collect();
         let destination = tessera_core::totp::destination(&totp, &candidates);
         let old_account = match &destination {
-            tessera_core::totp::Destination::Existing { id, replace: true, username, .. } => {
+            tessera_core::totp::Destination::Existing { id, replace: true, title, username, .. } => {
                 let old = self.value(&id.to_string(), "totpUri")?;
                 tessera_core::totp::Totp::parse(&old)
                     .ok()
-                    .and_then(|totp| totp.account.or(totp.issuer))
-                    .or_else(|| username.clone())
+                    .map(|totp| totp.account_name(username.as_deref().filter(|name| !name.is_empty()).unwrap_or(title)))
             }
             _ => None,
         };

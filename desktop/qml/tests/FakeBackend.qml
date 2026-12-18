@@ -42,6 +42,7 @@ QtObject {
     })
     property var calls: []
     property bool tray: true
+    property string nextTotpReplacement: ""
     property var sources: [
         { "id": "tessera", "origin": "file", "path": "" },
         { "id": "keepassxc", "origin": "file", "path": "" },
@@ -75,6 +76,7 @@ QtObject {
     }
     function typedValue(name, text) { return text }
     function typedShown(name, value) { return value }
+    function totpReplacement(oldValue, newValue, site) { fake.record("totpReplacement", [oldValue, newValue, site]); return fake.nextTotpReplacement }
     function cardFace(number, url, tile) { return "{\"label\":\"VISA\",\"start\":\"#1a2a6c\",\"end\":\"#2f55c4\"}" }
     function qrMatrix(text) {
         if (text.length === 0) return ""
@@ -94,6 +96,7 @@ QtObject {
     function applySettings() { record("applySettings") }
     function requestStatus() { record("requestStatus") }
     function openMain(section) { mainSection = section; record("openMain", [section]) }
+    function openEntryInMain(path) { record("openEntryInMain", [path]) }
     function closeMain() { mainVisible = false; record("closeMain") }
     function lock() { record("lock") }
     function unlock(password) { record("unlock", [password]) }
@@ -125,6 +128,7 @@ QtObject {
     function deleteGroup(name) { record("deleteGroup", [name]) }
     function editEntry(path) { record("editEntry", [path]) }
     function saveEntry(request) { record("saveEntry", [request]) }
+    function saveEntryFrom(editor, request) { record("saveEntryFrom", [editor, request]); fake.saveEntry(request) }
     function revertVersion(path, version) { record("revertVersion", [path, version]) }
     function changePassword(current, fresh, confirm) { record("changePassword", [current, fresh, confirm]) }
     function recover(password) { record("recover", [password]) }

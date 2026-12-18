@@ -292,6 +292,36 @@ pub enum Destination {
     New { title: String, username: Option<String> },
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Replacement {
+    pub old_account: String,
+    pub new_account: String,
+}
+
+impl Totp {
+    pub fn account_name(&self, fallback: &str) -> String {
+        self.account
+            .as_deref()
+            .map(str::trim)
+            .filter(|account| !account.is_empty())
+            .or_else(|| self.issuer.as_deref().map(str::trim).filter(|issuer| !issuer.is_empty()))
+            .unwrap_or(fallback)
+            .to_owned()
+    }
+}
+
+pub fn replacement(old: &str, new: &str, site: &str) -> Option<Replacement> {
+    if old.trim().is_empty() {
+        return None;
+    }
+    let old = Totp::parse(old).ok()?;
+    let new = Totp::parse(new).ok()?;
+    if old == new {
+        return None;
+    }
+    Some(Replacement { old_account: old.account_name(site), new_account: new.account_name(site) })
+}
+
 impl Destination {
     pub fn title(&self) -> &str {
         match self {
@@ -695,6 +725,22 @@ mod tests {
             Destination::New { title: "same@example.com".into(), username: Some("same@example.com".into()) },
             "an issuer-less code is not guessed between two logins"
         );
+    }
+
+    #[test]
+    fn replacing_a_saved_totp_names_both_accounts() {
+        let old = "otpauth://totp/GitHub:octocat?secret=JBSWY3DPEHPK3PXP&issuer=GitHub";
+        let new = "otpauth://totp/GitLab:other%40example.com?secret=KRSXG5CTMVRXEZLU&issuer=GitLab";
+        assert_eq!(
+            replacement(old, new, "GitHub"),
+            Some(Replacement { old_account: "octocat".into(), new_account: "other@example.com".into() })
+        );
+        assert_eq!(replacement(old, old, "GitHub"), None);
+        assert_eq!(replacement("", new, "GitHub"), None);
+        let bare = "otpauth://totp?secret=JBSWY3DPEHPK3PXP";
+        assert_eq!(replacement(bare, "otpauth://totp?secret=KRSXG5CTMVRXEZLU", "GitHub"), Some(Replacement { old_account: "GitHub".into(), new_account: "GitHub".into() }));
+        assert_eq!(Totp::parse(old).unwrap().account_name("GitHub"), "octocat");
+        assert_eq!(Totp::parse(bare).unwrap().account_name("GitHub"), "GitHub");
     }
 
     #[test]

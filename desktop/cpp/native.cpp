@@ -7,6 +7,7 @@
 #include <QtCore/QMimeData>
 #include <QtCore/QUrl>
 #include <QtCore/QVariant>
+#include <QtGui/QAction>
 #include <QtGui/QClipboard>
 #include <QtGui/QDesktopServices>
 #include <QtGui/QGuiApplication>
@@ -52,6 +53,8 @@ namespace {
 QSystemTrayIcon* tray = nullptr;
 QTranslator* translator = nullptr;
 QMenu* trayMenu = nullptr;
+QList<QAction*> trayActions;
+QList<QAction*> traySeparators;
 
 QIcon trayIcon(int state)
 {
@@ -75,6 +78,7 @@ QIcon trayIcon(int state)
     if (state != 2) {
         return theme.isNull() ? QIcon(source) : theme;
     }
+
     QPixmap picture(source.size());
     picture.setDevicePixelRatio(source.devicePixelRatio());
     picture.fill(Qt::transparent);
@@ -152,22 +156,31 @@ void trayShow(const QString& labels, const QString& tooltip, int iconState)
         trayMenu = new QMenu;
         trayMenu->setToolTipsVisible(false);
         tray->setContextMenu(trayMenu);
+        static const char* ids[] = {"status", "open", "generate", "sync", "lock", "devices", "settings", "quit"};
+        for (int index = 0; index < 8; ++index) {
+            QAction* action = trayMenu->addAction(QString());
+            const QString id = QString::fromLatin1(ids[index]);
+            tray->connect(action, &QAction::triggered, tray, [id] { tessera::tray_action(id); });
+            trayActions.append(action);
+            if (index == 3 || index == 7) {
+                traySeparators.append(trayMenu->addSeparator());
+            }
+        }
     }
-    trayMenu->clear();
-    static const char* ids[] = {"status", "open", "generate", "sync", "lock", "devices", "settings", "quit"};
     const QStringList lines = labels.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-    for (int index = 0; index < lines.size() && index < 8; ++index) {
+    for (int index = 0; index < trayActions.size(); ++index) {
+        QAction* action = trayActions.at(index);
+        if (index >= lines.size()) {
+            action->setVisible(false);
+            continue;
+        }
         const QString line = lines.at(index);
         const int tab = line.indexOf(QLatin1Char('\t'));
         const bool enabled = line.left(tab) == QStringLiteral("1");
         const QString text = tab >= 0 ? line.mid(tab + 1) : line;
-        QAction* action = trayMenu->addAction(text);
+        action->setText(text);
         action->setEnabled(enabled);
-        const QString id = QString::fromLatin1(ids[index]);
-        if (index == 3 || index == 7) {
-            trayMenu->addSeparator();
-        }
-        tray->connect(action, &QAction::triggered, tray, [id] { tessera::tray_action(id); });
+        action->setVisible(true);
     }
     tray->setIcon(trayIcon(iconState));
     tray->setToolTip(tooltip);
@@ -194,7 +207,9 @@ void clearClipboard()
 void fitWindows(int height)
 {
     for (QWindow* window : QGuiApplication::topLevelWindows()) {
-        window->setMask(QRegion(0, 0, window->width(), height));
+        if (window->objectName() == QStringLiteral("overlayWindow")) {
+            window->setMask(QRegion(0, 0, window->width(), height));
+        }
     }
 }
 
@@ -234,7 +249,7 @@ bool applyLanguage(const QString& language)
     }
     QLocale::setDefault(QLocale(code));
     auto* loaded = new QTranslator;
-    const bool found = loaded->load(QStringLiteral(":/translations/%1.qm").arg(code));
+    const bool found = loaded->load(QStringLiteral(":/qt/qml/dev/panzer/tessera/desktop/translations/%1.qm").arg(code));
     if (!found) {
         delete loaded;
         return false;

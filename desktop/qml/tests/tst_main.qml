@@ -123,6 +123,46 @@ TestCase {
         return { "x": point.x + node.width / 2, "y": point.y + node.height / 2, "width": node.width, "height": node.height }
     }
 
+    function test_opening_an_entry_from_the_quick_window_selects_it_in_the_main_window() {
+        main.showEntry("/Work/GitHub")
+        settle()
+        compare(main.section, "passwords")
+        compare(main.selectedPath, "/Work/GitHub")
+    }
+
+    function test_editor_values_for_another_entry_do_not_replace_the_open_editor() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.startEdit()
+        settle()
+        main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "secret", "urls": "", "notes": "", "totp": "" }, "snap", [])
+        settle()
+        compare(main.pendingEditorPath, "/Work/GitHub")
+        main.setEditorValues("/Work/GitLab", { "username": "other", "password": "other", "urls": "", "notes": "", "totp": "" }, "snap", [])
+        settle()
+        compare(main.pendingEditorPath, "/Work/GitHub")
+        main.cancelEditor()
+    }
+
+    function test_a_mutation_refreshes_the_open_entry_details() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        fake.calls = []
+        main.mutationFinished("Version restored")
+        settle()
+        compare(fake.last("loadDetails"), ["loadDetails", "/Work/GitHub"])
+        compare(main.messageText, "Version restored")
+    }
+
+    function test_section_stays_in_step_with_the_backend_after_a_sidebar_click() {
+        main.section = "devices"
+        settle()
+        fake.mainSection = "settings"
+        settle()
+        compare(main.section, "settings")
+        verify(named("settingsView") !== null && effectivelyVisible(named("settingsView")))
+    }
+
     function test_welcome_and_onboarding_are_centered_with_consistent_widths() {
         main.width = 980
         main.height = 660

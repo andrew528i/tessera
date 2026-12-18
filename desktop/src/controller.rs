@@ -50,8 +50,8 @@ pub enum Update {
     EditorValues { path: String, editable: Editable },
     EditorTotp { editor: String, path: String, uri: String, replace: bool, old_account: String, new_account: String, site: String },
     TotpOffer(String),
-    EntrySaved(String),
-    EntrySavedOpen(String),
+    EntrySaved { editor: String, path: String },
+    EntrySavedOpen { editor: String, path: String },
     Duplicate { path: String, message: String },
     MutationFinished(String),
     PasswordGenerated(Zeroizing<String>),
@@ -68,6 +68,8 @@ pub enum Update {
     UndoPreview(UndoPreviewView),
     ExportDone(String),
     OpenImport(String),
+    OpenGenerated,
+    OpenEntryMain(String),
     MainShow(String),
     MainHide,
     SettingsChanged,
@@ -258,12 +260,20 @@ impl Controller {
     }
 
     pub fn show(&mut self) {
-        self.last_activity = self.clock.uptime();
-        self.cancel_pending_value();
         if self.window.visible {
-            self.ui(Update::Hide);
+            self.close();
             return;
         }
+        self.reveal();
+    }
+
+    pub fn show_unlock(&mut self) {
+        self.reveal();
+    }
+
+    fn reveal(&mut self) {
+        self.last_activity = self.clock.uptime();
+        self.cancel_pending_value();
         if self.last_search_time.is_none_or(|time| self.clock.uptime().saturating_sub(time) > SEARCH_MEMORY) {
             self.last_search.clear();
         }
@@ -340,6 +350,7 @@ impl Controller {
                     Ok(()) => {
                         eprintln!("Vault unlocked. Loading entries…");
                         controller.ui(Update::StatusText("Vault unlocked. Loading entries…".into()));
+                        controller.refresh_status();
                         controller.request_entries(token);
                     }
                     Err(failure) => {
@@ -470,11 +481,10 @@ impl Controller {
         if path.is_empty() {
             return;
         }
-        if !self.window.visible {
-            self.show();
-        } else {
-            self.last_activity = self.clock.uptime();
-            self.cancel_pending_value();
+        self.last_activity = self.clock.uptime();
+        self.cancel_pending_value();
+        if self.window.visible {
+            self.close();
         }
         self.ui(Update::OpenImport(path));
     }
@@ -652,7 +662,7 @@ impl Controller {
                     Ok((path, title)) if controller.client.unlocked() => {
                         let message = crate::native::trn("Code saved to %1", &[&title]);
                         controller.ui(Update::MutationFinished(message));
-                        controller.ui(Update::EntrySavedOpen(path));
+                        controller.ui(Update::EntrySavedOpen { editor: "main".into(), path });
                         controller.ui(Update::MainShow("passwords".into()));
                         controller.load_entries(true);
                     }
@@ -1018,9 +1028,14 @@ impl Controller {
     }
 
     pub fn save_entry(&mut self, request: Value) {
+        self.save_entry_from(String::new(), request);
+    }
+
+    pub fn save_entry_from(&mut self, editor: String, request: Value) {
         if self.locking || self.reading_value || self.loading_entries {
             return;
         }
+        let editor = if editor.is_empty() { "main".to_owned() } else { editor };
         let token = self.session_generation;
         self.reading_value = true;
         self.ui(Update::Loading(true));
@@ -1039,9 +1054,9 @@ impl Controller {
                         let captured = controller.pending_capture.as_ref().is_some_and(|pending| pending.path.is_empty() || pending.path == path);
                         if captured {
                             controller.pending_capture = None;
-                            controller.ui(Update::EntrySavedOpen(path));
+                            controller.ui(Update::EntrySavedOpen { editor, path });
                         } else {
-                            controller.ui(Update::EntrySaved(path));
+                            controller.ui(Update::EntrySaved { editor, path });
                         }
                         controller.load_entries(true);
                     }
@@ -1085,6 +1100,29 @@ impl Controller {
     pub fn generate_password(&mut self, style: Style) {
         let client = self.client.clone();
         self.generated_work(move || client.generate(style), |controller, password| controller.ui(Update::PasswordGenerated(password)));
+    }
+
+    pub fn open_generated(&mut self) {
+        self.last_activity = self.clock.uptime();
+        self.cancel_pending_value();
+        if self.last_search_time.is_none_or(|time| self.clock.uptime().saturating_sub(time) > SEARCH_MEMORY) {
+            self.last_search.clear();
+        }
+        self.ui(Update::Open(self.last_search.clone()));
+        if self.typing_active {
+            self.ui(Update::Loading(true));
+            self.ui(Update::StatusText(TYPING_STATUS.into()));
+            return;
+        }
+        if self.locking || !self.client.unlocked() {
+            self.unlock_required();
+            return;
+        }
+        if !self.reading_value {
+            self.load_generated();
+        }
+        self.ui(Update::OpenGenerated);
+        self.load_codes();
     }
 
     pub fn load_codes(&mut self) {
@@ -1148,6 +1186,27 @@ impl Controller {
 
     pub fn tray_state(&self, now: u64) -> TrayState {
         self.tray_model(now).state()
+    }
+
+    pub fn open_in_main(&mut self, path: String) {
+        if path.is_empty() {
+            return;
+        }
+        self.last_activity = self.clock.uptime();
+        self.cancel_pending_value();
+        if self.window.visible {
+            self.window.visible = false;
+            self.ui(Update::Hide);
+        }
+        self.main.visible = true;
+        self.main.section = "passwords".to_owned();
+        self.ui(Update::MainShow("passwords".into()));
+        self.ui(Update::OpenEntryMain(path));
+        self.ui(Update::SettingsChanged);
+        self.refresh_status();
+        if self.client.unlocked() && !self.loading_entries && !self.reading_value {
+            self.load_entries(self.entries_shown);
+        }
     }
 
     pub fn open_main(&mut self, section: String) {
@@ -1588,12 +1647,15 @@ impl Controller {
                 Ok(())
             },
             "Restored",
-            |controller| controller.ui(Update::Status("Restored".into())),
+            |controller| {
+                controller.ui(Update::Status("Restored".into()));
+                controller.load_trash();
+            },
         );
     }
 
     pub fn purge_entry(&mut self, path: String) {
-        self.mutate(move |client| client.purge_entry(&path), "Deleted forever");
+        self.mutate_then(move |client| client.purge_entry(&path), "Deleted forever", Controller::load_trash);
     }
 
     pub fn empty_trash(&mut self, paths: Vec<String>) {
@@ -1800,6 +1862,7 @@ impl Controller {
             move |controller, ()| {
                 if token == controller.session_generation {
                     controller.locking = false;
+                    controller.refresh_status();
                 }
             },
         );
@@ -2121,14 +2184,11 @@ impl Controller {
                 let totp = Totp::parse(&normalized).ok();
                 let replace = !old.trim().is_empty();
                 let old_account = if replace {
-                    Totp::parse(&old).ok().and_then(|parsed| parsed.account.or(parsed.issuer)).unwrap_or_else(|| site.clone())
+                    Totp::parse(&old).ok().map_or_else(|| site.clone(), |parsed| parsed.account_name(&site))
                 } else {
                     String::new()
                 };
-                let new_account = totp
-                    .as_ref()
-                    .and_then(|parsed| parsed.account.clone().or_else(|| parsed.issuer.clone()))
-                    .unwrap_or_else(|| site.clone());
+                let new_account = totp.as_ref().map_or_else(|| site.clone(), |parsed| parsed.account_name(&site));
                 self.pending_capture = Some(PendingCapture { editor: editor.clone(), path: path.clone(), uri: Zeroizing::new(normalized.clone()) });
                 self.ui(Update::EditorTotp { editor, path, uri: normalized, replace, old_account, new_account, site });
                 if !replace {
@@ -2388,8 +2448,8 @@ mod tests {
                     Update::EditorValues { path, .. } => format!("editor {path}"),
                     Update::EditorTotp { editor, path, uri, replace, .. } => format!("editor totp {editor} {path} {uri} {replace}"),
                     Update::TotpOffer(offer) => format!("totp offer {offer}"),
-                    Update::EntrySaved(path) => format!("saved {path}"),
-                    Update::EntrySavedOpen(path) => format!("saved open {path}"),
+                    Update::EntrySaved { editor, path } => format!("saved {editor} {path}"),
+                    Update::EntrySavedOpen { editor, path } => format!("saved open {editor} {path}"),
                     Update::MutationFinished(message) => format!("done {message}"),
                     Update::PasswordGenerated(_) => "password".to_owned(),
                     Update::WebsiteIcon { site, .. } => format!("icon {site}"),
@@ -2405,6 +2465,8 @@ mod tests {
                     Update::UndoPreview(preview) => format!("undo preview {}", preview.entries),
                     Update::ExportDone(message) => format!("export {message}"),
                     Update::OpenImport(path) => format!("open import {path}"),
+                    Update::OpenGenerated => "open generated".to_owned(),
+                    Update::OpenEntryMain(path) => format!("open entry main {path}"),
                     Update::MainShow(section) => format!("main {section}"),
                     Update::MainHide => "main hide".to_owned(),
                     Update::SettingsChanged => "settings".to_owned(),
@@ -2556,6 +2618,53 @@ mod tests {
         controller.set_shortcut(String::new());
         assert_eq!(controller.settings.shortcut, "");
         assert!(controller.take_effects().iter().any(|effect| matches!(effect, Effect::BindShortcut(None))));
+    }
+
+    #[test]
+    fn the_tray_unlock_item_reveals_the_quick_unlock_instead_of_hiding_it() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.window.visible = true;
+        fixture.controller.show_unlock();
+        let events = updates(&fixture.controller.take_effects());
+        assert!(events.iter().any(|event| event == "open "), "{events:?}");
+        assert!(events.iter().any(|event| event == "unlock"), "{events:?}");
+        assert!(fixture.controller.window.visible);
+    }
+
+    #[test]
+    fn open_in_window_closes_the_quick_panel_and_opens_the_entry_in_the_main_window() {
+        let mut fixture = Fixture::unlocked();
+        let path = fixture.controller.client.save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "password": "secret" } })).unwrap();
+        fixture.controller.window.visible = true;
+        fixture.controller.open_in_main(path.clone());
+        let events = updates(&fixture.controller.take_effects());
+        assert!(events.iter().any(|event| event == "hide"), "{events:?}");
+        assert!(events.iter().any(|event| event == "main passwords"), "{events:?}");
+        assert!(events.iter().any(|event| event == &format!("open entry main {path}")), "{events:?}");
+        assert!(!fixture.controller.window.visible && fixture.controller.main.visible);
+    }
+
+    #[test]
+    fn a_file_open_goes_to_the_main_window_without_the_quick_panel() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.window.visible = true;
+        fixture.controller.open_import("/tmp/vault.1pux".into());
+        let events = updates(&fixture.controller.take_effects());
+        assert!(events.iter().any(|event| event == "open import /tmp/vault.1pux"), "{events:?}");
+        assert!(!events.iter().any(|event| event == "open "), "{events:?}");
+        assert!(!fixture.controller.window.visible);
+    }
+
+    #[test]
+    fn the_tray_generate_item_opens_the_quick_window_on_the_generator() {
+        let mut fixture = Fixture::unlocked();
+        assert!(fixture.controller.client().unlocked());
+        fixture.controller.window.visible = false;
+        fixture.controller.open_generated();
+        let events = updates(&fixture.controller.take_effects());
+        assert!(events.iter().any(|event| event == "open "), "{events:?}");
+        assert!(events.iter().any(|event| event == "open generated"), "{events:?}");
+        assert!(fixture.controller.window.visible);
     }
 
     #[test]
@@ -2888,7 +2997,7 @@ mod tests {
         assert_eq!(payload["newAccount"], "work@example.com");
         fixture.controller.accept_totp_offer();
         let saved = fixture.settle();
-        assert!(updates(&saved).contains(&format!("saved open {google}")));
+        assert!(updates(&saved).contains(&format!("saved open main {google}")));
         assert!(fixture.controller.client.value(&google, "totpUri").unwrap().contains("JBSWY3DPEHPK3PXP"));
         fixture.controller.note_editor("quick".into(), false, String::new());
     }
@@ -2908,7 +3017,7 @@ mod tests {
         let saved = fixture.settle();
         let path = updates(&saved)
             .into_iter()
-            .find_map(|update| update.strip_prefix("saved open ").map(str::to_owned))
+            .find_map(|update| update.strip_prefix("saved open main ").map(str::to_owned))
             .expect("the saved entry is opened");
         let entries = fixture.controller.client.entries().unwrap().0;
         let entry = entries.iter().find(|entry| entry["path"] == path.as_str()).unwrap();
@@ -3082,6 +3191,27 @@ mod tests {
     }
 
     #[test]
+    fn a_new_entry_opens_empty_values_without_an_error() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.edit_entry(String::new());
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|event| event == "editor "), "{events:?}");
+        assert!(!events.iter().any(|event| event.starts_with("error")), "{events:?}");
+    }
+
+    #[test]
+    fn a_save_from_the_quick_window_names_that_editor() {
+        let mut fixture = Fixture::unlocked();
+        let had = fixture.controller.client.save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "password": "old" } })).unwrap();
+        let snapshot = fixture.controller.client.editable(&had).unwrap().snapshot;
+        fixture
+            .controller
+            .save_entry_from("quick".to_owned(), json!({ "originalPath": had, "kind": "login", "title": "Mail", "values": { "password": "new" }, "snapshot": snapshot }));
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|event| event == &format!("saved quick {had}")), "{events:?}");
+    }
+
+    #[test]
     fn an_edit_releases_the_read_so_the_entry_can_be_saved() {
         let mut fixture = Fixture::unlocked();
         let path = fixture.controller.client.save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "password": "old" } })).unwrap();
@@ -3092,7 +3222,7 @@ mod tests {
         fixture
             .controller
             .save_entry(json!({ "originalPath": path, "kind": "login", "title": "Mail", "values": { "password": "new" }, "snapshot": snapshot }));
-        assert!(updates(&fixture.settle()).contains(&format!("saved {path}")));
+        assert!(updates(&fixture.settle()).contains(&format!("saved main {path}")));
         assert_eq!(fixture.controller.client.value(&path, "password").unwrap().as_str(), "new");
     }
 

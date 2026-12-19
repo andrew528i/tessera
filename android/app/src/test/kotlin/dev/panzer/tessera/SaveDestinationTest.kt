@@ -87,4 +87,27 @@ class SaveDestinationTest {
         assertTrue(SaveDestinations.valid(SaveDestination.New(null), entries, groups))
         assertFalse(SaveDestinations.valid(SaveDestination.New("gone"), entries, groups))
     }
+
+    @Test
+    fun aLoginOfAnAppThatVerifiesTheSiteIsRelatedToTheWebSignIn() {
+        val app = entry("4", "Ostrovok", "me@example.com", "androidapp://com.example.mobile")
+        val site = Target("ostrovok.ru", null)
+        val verified = { pkg: String -> if (pkg == "com.example.mobile") listOf("ostrovok.ru") else emptyList<String>() }
+        assertEquals(listOf("4"), SaveDestinations.related(listOf(app) + entries, site, verified).map { it.id })
+        assertEquals(emptyList<String>(), SaveDestinations.related(listOf(app) + entries, site).map { it.id })
+    }
+
+    @Test
+    fun aLockedSaveWithoutTheVaultStillFindsTheLoginOfTheSameUser() {
+        val target = Target("github.com", null)
+        assertEquals("1", SaveDestinations.lockedMatch(entries, target, "WORK@example.com")?.id)
+        assertEquals(null, SaveDestinations.lockedMatch(entries, target, "someone@example.com"))
+    }
+
+    @Test
+    fun theRelatedLoginsOfASecondAccountAreOfferedForUpdate() {
+        val found = MatchResult(null, null, "a different login of this site", 2)
+        assertEquals(SaveDestination.New("work"), SaveDestinations.choose(found, entries, groups, target, null, locked = false, login = "third@example.com"))
+        assertEquals(listOf("1", "2"), SaveDestinations.related(entries, target).map { it.id })
+    }
 }

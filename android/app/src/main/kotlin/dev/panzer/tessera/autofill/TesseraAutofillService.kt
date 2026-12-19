@@ -68,6 +68,7 @@ import kotlin.math.roundToInt
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
 import uniffi.tessera.SaveResult
+import uniffi.tessera.VerifiedHosts
 import uniffi.tessera.Tag
 import uniffi.tessera.TesseraException
 import uniffi.tessera.maskedValue
@@ -88,9 +89,11 @@ class TesseraAutofillService : AutofillService() {
             return
         }
         forgetUsedCodes()
-        val previous = request.fillContexts.dropLast(1).asReversed().mapNotNull { context ->
-            runCatching { Form.parse(context.structure, quiet = true) }.getOrNull()
+        val peek = Form.peekTarget(context.structure)?.let(::resolveTarget)
+        val rawPrevious = request.fillContexts.dropLast(1).asReversed().mapNotNull { previousContext ->
+            runCatching { Form.parse(previousContext.structure, quiet = true) }.getOrNull()
         }
+        val previous = if (peek == null) rawPrevious else rawPrevious.filter { sameTarget(resolveTarget(it.target), peek) }
         val form = runCatching {
             trusted(
                 Form.parse(
@@ -102,16 +105,21 @@ class TesseraAutofillService : AutofillService() {
                 ),
             )
         }.onFailure { Diagnostics.log("autofill", "could not read the form", it) }.getOrNull()
-        if (form == null || form.empty) {
+        if (form == null) {
             callback.onSuccess(null)
             return
         }
+        if (Browsers.isBrowser(this, form.target.packageName) && form.target.domain != null) BrowserDomains.remember(form.target.packageName, form.target.domain)
         (form.username ?: previous.firstNotNullOfOrNull { it.username })?.let { name ->
             RecentLogins.remember(form.target, name)
             scope.launch {
                 runCatching { TesseraApplication.of(this@TesseraAutofillService).vault.noteGeneratedUsername(form.target.domain, form.target.packageName, name) }
                     .onFailure { Diagnostics.log("autofill", "could not note the login of a generated password", it) }
             }
+        }
+        if (form.empty) {
+            callback.onSuccess(null)
+            return
         }
         val job = scope.launch {
             val response = try {
@@ -132,12 +140,50 @@ class TesseraAutofillService : AutofillService() {
     private fun trusted(form: Form): Form =
         if (form.target.domain != null && !Browsers.isBrowser(this, form.target.packageName)) form.copy(target = form.target.copy(viaApp = true)) else form
 
-    override fun onSessionDestroyed(history: FillEventHistory?) = forgetUsed(history)
+    override fun onSessionDestroyed(history: FillEventHistory?) {
+        forgetUsed(history)
+        val events = history?.events.orEmpty()
+        val committed = events.any { it.type == FillEventHistory.Event.TYPE_CONTEXT_COMMITTED }
+        val generated = events.filter {
+            it.type == FillEventHistory.Event.TYPE_DATASET_SELECTED || it.type == FillEventHistory.Event.TYPE_DATASET_AUTHENTICATION_SELECTED
+        }.any { it.datasetId == GENERATE_DATASET }
+        val state = clientStateOf(history) ?: return
+        val target = resolveTarget(Target(state.getString(STATE_DOMAIN), state.getString(STATE_PACKAGE)))
+        if (events.any { it.type == FillEventHistory.Event.TYPE_SAVE_SHOWN }) {
+            PendingGenerated.clear(target)
+            return
+        }
+        if (!committed || !generated) return
+        val pending = PendingGenerated.take(target) ?: return
+        if (pending.savedInInbox) {
+            Diagnostics.log("autofill", "the generated password was submitted, it is already kept in the inbox")
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                android.widget.Toast.makeText(this, R.string.autofill_sheet_locked, android.widget.Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+        if (ConfirmedSaves.any(target, pending.password)) return
+        Diagnostics.log("autofill", "the generated password was submitted, showing the save confirmation")
+        runCatching {
+            startActivity(
+                AutofillActivity.confirmation(this, pending.form, pending.username, pending.password, pending.changing, pending.signup)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure { Diagnostics.log("autofill", "could not show the save confirmation after the submit", it) }
+    }
 
     private fun forgetUsedCodes() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) return
         @Suppress("DEPRECATION")
         forgetUsed(runCatching { fillEventHistory }.getOrNull())
+    }
+
+    private fun clientStateOf(history: FillEventHistory?): Bundle? {
+        history?.clientState?.let { return it }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            history?.events?.lastOrNull { it.clientState != null }?.clientState?.let { return it }
+        }
+        return null
     }
 
     private fun forgetUsed(history: FillEventHistory?) {
@@ -151,7 +197,7 @@ class TesseraAutofillService : AutofillService() {
         val logins = chosen.filter { it.startsWith(ENTRY_DATASET) }.map { it.removePrefix(ENTRY_DATASET) }
         val cards = chosen.filter { it.startsWith(CARD_DATASET) }.map { it.removePrefix(CARD_DATASET) }
         (logins.map { it.substringBefore(ENTRY_SEPARATOR) } + cards).distinct().forEach(TesseraApplication.of(this).vault::markUsed)
-        val state = history?.clientState
+        val state = clientStateOf(history)
         val target = state?.let { Target(it.getString(STATE_DOMAIN), it.getString(STATE_PACKAGE)) } ?: return
         if (chosen.isNotEmpty()) TesseraApplication.of(this).vault.touchSession(target)
         logins.lastOrNull()?.let { login -> RecentLogins.remember(target, login.substringAfter(ENTRY_SEPARATOR, ""), login.substringBefore(ENTRY_SEPARATOR)) }
@@ -171,6 +217,7 @@ class TesseraAutofillService : AutofillService() {
         val app = TesseraApplication.of(this)
         val vault = app.vault
         val builder = FillResponse.Builder()
+        builder.setFlags(FillResponse.FLAG_TRACK_CONTEXT_COMMITED)
         val codeTargets = form.codeTargets
         val sms = SmsCodes.latest(length = if (form.digits) form.codes.size else null)
         val unlocked = vault.isUnlockedFor(form.target)
@@ -193,7 +240,7 @@ class TesseraAutofillService : AutofillService() {
         val unknownOnly = form.unknown && matches.isEmpty()
         val generator = generating && (form.signup || unknownOnly)
         val strong = {
-            AutofillActivity.authenticated(this, inline.next(getString(R.string.autofill_strong_password), getString(R.string.autofill_creates_and_saves)), newFields.copy(usernames = form.usernames), AutofillActivity.Mode.Generate, null, shownOn = newFields, changing = form.changing)
+            AutofillActivity.authenticated(this, inline.next(getString(R.string.autofill_strong_password), getString(R.string.autofill_creates_and_saves)), newFields.copy(usernames = form.usernames), AutofillActivity.Mode.Generate, null, shownOn = newFields, id = GENERATE_DATASET, changing = form.changing)
         }
         val pick = {
             AutofillActivity.authenticated(this, inline.next("Tessera", getString(R.string.autofill_pick_another)), filling, AutofillActivity.Mode.Pick, null)
@@ -201,7 +248,6 @@ class TesseraAutofillService : AutofillService() {
         val pickFirst = unknownOnly && generator
         if (pickFirst) builder.addDataset(pick())
         if (generator) builder.addDataset(strong())
-        val legacyGenerator = generating && (form.signup || matches.isEmpty())
         Diagnostics.log(
             "autofill",
             "offered target=${form.target.domain ?: form.target.packageName} generator=$generator matches=${matches.size} recent=false local=${form.local} emailCode=${form.emailCode} changing=${form.changing}",
@@ -243,7 +289,7 @@ class TesseraAutofillService : AutofillService() {
         if (codeTargets.isNotEmpty() && sms == null && BuildConfig.SMS && !form.emailCode) {
             builder.addDataset(AutofillActivity.authenticated(this, inline.next(getString(R.string.sms_code), getString(R.string.autofill_waiting_for_message), dimmed = true), codeFields, AutofillActivity.Mode.SmsCode, null))
         }
-        saveInfo(form, matches, previous.flatMap { it.usernames + it.hidden }, legacyGenerator)?.let(builder::setSaveInfo)
+        saveInfo(form, matches, previous.flatMap { it.usernames + it.hidden }, generator)?.let(builder::setSaveInfo)
         builder.setClientState(Bundle().apply {
             putString(STATE_DOMAIN, form.target.domain)
             putString(STATE_PACKAGE, form.target.packageName)
@@ -256,6 +302,7 @@ class TesseraAutofillService : AutofillService() {
         val unlocked = app.vault.isUnlockedFor(form.target)
         Diagnostics.log("autofill", "decided card form target=${form.target.domain ?: form.target.packageName} fields=${form.cards.joinToString { it.part.name }} locked=${!unlocked}")
         val builder = FillResponse.Builder()
+        builder.setFlags(FillResponse.FLAG_TRACK_CONTEXT_COMMITED)
         var offered = 0
         val known = if (unlocked) {
             app.vault.entries.value.filter { it.kind == Kind.CARD && it.trashed == null }.map { it to null }
@@ -295,28 +342,43 @@ class TesseraAutofillService : AutofillService() {
     }
 
     private fun saveInfo(form: Form, matches: List<uniffi.tessera.Entry>, earlier: List<AutofillId>, generator: Boolean): SaveInfo? {
-        val password = (form.fresh.firstOrNull() ?: form.passwords.firstOrNull())
-        if (password != null && !(form.usernames.isEmpty() && form.numeric)) {
-            val logins = form.usernames.ifEmpty { if (form.signup) form.hidden + earlier else emptyList() }
-            val optional = (logins + form.passwords.filter { it != password }).distinct()
-            val types = if (logins.isEmpty()) SaveInfo.SAVE_DATA_TYPE_PASSWORD else SaveInfo.SAVE_DATA_TYPE_USERNAME or SaveInfo.SAVE_DATA_TYPE_PASSWORD
-            val save = SaveInfo.Builder(types, arrayOf(password))
-            if (!generator) save.setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
-            if (optional.isNotEmpty()) save.setOptionalIds(optional.toTypedArray())
-            Diagnostics.log("autofill", "save offered with login=${logins.isNotEmpty()} optional=${optional.size} changing=${form.changing} generator=$generator")
-            form.submit?.let(save::setTriggerId)
-            if (form.network != null) {
-                save.setDescription(if (form.network.isEmpty()) getString(R.string.autofill_save_wifi) else getString(R.string.autofill_save_wifi_named, form.network))
-            } else {
-                val updating = matches.firstOrNull { Matcher.belongs(it, form.target) && form.changing }
-                save.setDescription(updating?.let { getString(R.string.autofill_update_password_of, it.title) } ?: getString(R.string.autofill_save_login, Matcher.title(this, form.target)))
-            }
-            return save.build()
+        if (form.passwords.isEmpty() && form.usernames.isNotEmpty() && form.codes.isEmpty() && form.network == null) {
+            return SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_USERNAME, form.usernames.toTypedArray())
+                .setFlags(SaveInfo.FLAG_DELAY_SAVE)
+                .build()
         }
-        if (form.usernames.isNotEmpty() && form.passwords.isEmpty() && form.codes.isEmpty()) {
-            return SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_USERNAME, form.usernames.toTypedArray()).setFlags(SaveInfo.FLAG_DELAY_SAVE).build()
+        val password = (form.fresh.firstOrNull() ?: form.passwords.firstOrNull()) ?: return null
+        if (form.usernames.isEmpty() && form.numeric) return null
+        val value = form.password
+        if (!value.isNullOrEmpty() && ConfirmedSaves.any(form.target, value)) {
+            Diagnostics.log("autofill", "save skipped: this login was saved a moment ago")
+            return null
         }
-        return null
+        val logins = form.usernames.ifEmpty { if (form.signup) form.hidden + earlier else emptyList() }
+        val optional = (logins + form.passwords.filter { it != password }).distinct()
+        val types = if (logins.isEmpty()) SaveInfo.SAVE_DATA_TYPE_PASSWORD else SaveInfo.SAVE_DATA_TYPE_USERNAME or SaveInfo.SAVE_DATA_TYPE_PASSWORD
+        val save = SaveInfo.Builder(types, arrayOf(password))
+        val submit = form.submit
+        if (submit != null) {
+            save.setTriggerId(submit)
+            save.setFlags(SaveInfo.FLAG_DONT_SAVE_ON_FINISH)
+        } else if (generator) {
+            save.setFlags(SaveInfo.FLAG_DONT_SAVE_ON_FINISH)
+        } else {
+            save.setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
+        }
+        if (optional.isNotEmpty()) save.setOptionalIds(optional.toTypedArray())
+        Diagnostics.log(
+            "autofill",
+            "save offered with login=${logins.isNotEmpty()} optional=${optional.size} changing=${form.changing} trigger=${submit != null} generator=$generator",
+        )
+        if (form.network != null) {
+            save.setDescription(if (form.network.isEmpty()) getString(R.string.autofill_save_wifi) else getString(R.string.autofill_save_wifi_named, form.network))
+        } else {
+            val updating = matches.firstOrNull { Matcher.belongs(it, form.target) && form.changing }
+            save.setDescription(updating?.let { getString(R.string.autofill_update_password_of, it.title) } ?: getString(R.string.autofill_save_login, Matcher.title(this, form.target)))
+        }
+        return save.build()
     }
 
     private fun candidates(entries: List<uniffi.tessera.Entry>, form: Form, earlier: String?): List<uniffi.tessera.Entry> {
@@ -333,21 +395,28 @@ class TesseraAutofillService : AutofillService() {
             callback.onSuccess()
             return
         }
-        val typed = forms.asReversed().firstNotNullOfOrNull { form -> form.username }
-        val form = forms.last().let { last -> last.copy(username = last.username ?: typed ?: RecentLogins.recall(last.target)?.username) }
+        var last = forms.last()
+        if (last.target.domain == null && Browsers.isBrowser(this, last.target.packageName)) {
+            val domain = forms.asReversed().firstNotNullOfOrNull { it.target.domain } ?: BrowserDomains.recent(last.target.packageName)
+            if (domain != null) last = last.copy(target = last.target.copy(domain = domain))
+        }
+        val related = forms.filter { sameTarget(resolveTarget(it.target), resolveTarget(last.target)) }
+        val typed = related.asReversed().firstNotNullOfOrNull { form -> form.username }
+        val form = last.copy(username = last.username ?: typed)
         form.username?.let { name -> RecentLogins.remember(form.target, name) }
+        PendingGenerated.clear(resolveTarget(form.target))
         val password = form.password
         Diagnostics.log(
             "autofill",
             "save target=${form.target.domain ?: form.target.packageName} username=${form.username != null} changing=${form.changing} wifi=${form.network != null} " +
-                "fresh=${form.fresh.size} passwords=${form.passwords.size}",
+                "fresh=${form.fresh.size} passwords=${form.passwords.size} reset=${form.reset}",
         )
         if (password.isNullOrEmpty() || (form.network == null && looksLikeCode(password, form))) {
             Diagnostics.log("autofill", "nothing to save: ${if (password.isNullOrEmpty()) "no password" else "it looks like a one-time code"}")
             callback.onSuccess()
             return
         }
-        if (ConfirmedSaves.confirmed(form.target, form.username, password)) {
+        if (ConfirmedSaves.any(form.target, password)) {
             if (form.username != null && ConfirmedSaves.anonymous(form.target, password)) {
                 if (!TesseraApplication.of(this).vault.isUnlockedFor(form.target)) {
                     Diagnostics.log("autofill", "the login came after the confirmation, asking to unlock to add it")
@@ -355,7 +424,7 @@ class TesseraAutofillService : AutofillService() {
                     return
                 }
                 scope.launch {
-                    runCatching { save(this@TesseraAutofillService, form.target, form.username, password, form.current, form.network, form.signup && !form.changing, form.changing) }
+                    runCatching { save(this@TesseraAutofillService, form.target, form.username, password, form.current, form.network, form.registration, form.changing) }
                         .onSuccess {
                             Diagnostics.log("autofill", "added the login to the save confirmed a moment ago: $it")
                             callback.onSuccess()
@@ -377,6 +446,7 @@ class TesseraAutofillService : AutofillService() {
 
     companion object {
         const val MAX_MATCHES = 4
+        const val GENERATE_DATASET = "generate:strong"
         val ANY = java.util.regex.Pattern.compile("(?s).*")
 
         private const val SMS_DATASET = "sms:"
@@ -386,8 +456,57 @@ class TesseraAutofillService : AutofillService() {
         private const val STATE_DOMAIN = "domain"
         private const val STATE_PACKAGE = "package"
 
+        fun sameTarget(left: Target, right: Target): Boolean {
+            if (left.domain != null && right.domain != null) return Matcher.base(left.domain.removePrefix("www.")) == Matcher.base(right.domain.removePrefix("www."))
+            if (left.packageName != null && right.packageName != null) return left.packageName == right.packageName
+            return false
+        }
+
+        fun resolveTarget(target: Target): Target {
+            if (target.domain != null || target.packageName == null) return target
+            val domain = BrowserDomains.recent(target.packageName) ?: return target
+            return target.copy(domain = domain)
+        }
+
+        suspend fun verifiedFor(context: Context, target: Target): List<VerifiedHosts> {
+            val vault = TesseraApplication.of(context).vault
+            val packages = linkedSetOf<String>()
+            target.packageName?.let(packages::add)
+            vault.entries.value.forEach { entry ->
+                entry.urls.forEach { url ->
+                    url.trim().lowercase().takeIf { it.startsWith("androidapp://") }?.removePrefix("androidapp://")?.takeIf { it.isNotEmpty() }?.let(packages::add)
+                }
+            }
+            val cache = mutableMapOf<String, List<String>>()
+            return packages.mapNotNull { pkg ->
+                val hosts = withContext(Dispatchers.IO) { Matcher.verifiedHosts(context, pkg, cache) }
+                if (hosts.isEmpty()) null else VerifiedHosts(pkg, hosts)
+            }
+        }
+
         fun looksLikeCode(password: String, form: Form): Boolean =
             SmsCodes.isRecent(password) || (form.username == null && password.length in 4..8 && password.all(Char::isDigit))
+
+        fun generated(presentations: Presentations, form: Form, username: String?, password: String, current: String?): Dataset? {
+            val builder = Dataset.Builder(presentations)
+            val fresh = form.fresh.ifEmpty { form.passwords }
+            val placed = mutableSetOf<AutofillId>()
+            var any = false
+            fun put(ids: List<AutofillId>, value: String?) {
+                if (value.isNullOrEmpty()) return
+                ids.forEach {
+                    builder.setField(it, Field.Builder().setValue(AutofillValue.forText(value)).setFilter(ANY).build())
+                    placed += it
+                    any = true
+                }
+            }
+            put(fresh, password)
+            put(form.usernames, username)
+            val stored = form.passwords.filter { it !in fresh }
+            put(stored, current)
+            if (any) form.all.forEach { if (it !in placed) builder.setField(it, Field.Builder().setFilter(ANY).build()) }
+            return if (any) builder.build() else null
+        }
 
         fun filled(presentations: Presentations, form: Form, username: String?, password: String?, code: String?, id: String? = null): Dataset? {
             val builder = Dataset.Builder(presentations)
@@ -450,13 +569,14 @@ class TesseraAutofillService : AutofillService() {
             if (network != null) return saveNetwork(context, target, network, password).also { ConfirmedSaves.note(target, null, password) }
             val vault = TesseraApplication.of(context).vault
             val name = username?.trim()?.takeIf { it.isNotEmpty() }
+            val verified = verifiedFor(context, target)
             val plan = match(context, target, name, password, current, signup, changing, picked, asNew)
             Diagnostics.log(
                 "autofill",
                 "save matched ${plan.title ?: "nothing"} because ${plan.reason}, of ${plan.related} logins of this target, changing=$changing signup=$signup new=$asNew update=$update group=$group",
             )
             val title = Matcher.title(context, target)
-            val saved = vault.saveLogin(target.domain, target.packageName, target.viaApp, title, name, password, current, signup && !changing, changing, picked, asNew, update, group)
+            val saved = vault.saveLogin(target.domain, target.packageName, target.viaApp, title, name, password, current, signup && !changing, changing, picked, asNew, update, group, verified)
             val message = when (saved.result) {
                 SaveResult.UPDATED_PASSWORD -> context.getString(R.string.autofill_updated_password, saved.title)
                 SaveResult.ADDED_LOGIN -> context.getString(R.string.autofill_added_login, saved.title)
@@ -492,6 +612,7 @@ class TesseraAutofillService : AutofillService() {
                 changing,
                 picked,
                 asNew,
+                verifiedFor(context, target),
             )
             return MatchResult(found.existingId, found.existingTitle, found.reason, found.related.toInt())
         }
@@ -646,7 +767,7 @@ internal suspend fun entryTile(context: Context, title: String, urls: List<Strin
 }
 
 private suspend fun ownIcon(context: Context, urls: List<String>): Bitmap? {
-    for (raw in urls) {
+    for (raw in urls.sortedByDescending { it.trim().startsWith("androidapp://") }) {
         val url = raw.trim()
         if (url.startsWith("androidapp://")) {
             val packageName = url.removePrefix("androidapp://")

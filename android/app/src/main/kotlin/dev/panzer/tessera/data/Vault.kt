@@ -61,6 +61,8 @@ import uniffi.tessera.TesseraException
 import uniffi.tessera.Version
 import uniffi.tessera.LockAfter
 import uniffi.tessera.LockEvents
+import uniffi.tessera.TotpDestination
+import uniffi.tessera.VerifiedHosts
 import uniffi.tessera.fillSameTarget
 import uniffi.tessera.fillSessionDeadline
 import uniffi.tessera.fillSessionEnds
@@ -316,6 +318,7 @@ class Vault(
         update: String? = null,
         group: String? = null,
         asNew: Boolean = false,
+        viaApp: Boolean = false,
     ): String {
         val created = System.currentTimeMillis()
         val record = withContext(Dispatchers.IO) {
@@ -333,6 +336,7 @@ class Vault(
                 update,
                 group,
                 asNew,
+                viaApp,
             )
         }
         withContext(Dispatchers.IO) {
@@ -354,8 +358,9 @@ class Vault(
         changing: Boolean,
         picked: String?,
         asNew: Boolean,
+        verified: List<VerifiedHosts> = emptyList(),
     ): SaveMatch = call {
-        it.matchSave(domain, packageName, viaApp, title, username, password, current, signup, changing, picked, asNew)
+        it.matchSave(domain, packageName, viaApp, title, username, password, current, signup, changing, picked, asNew, verified)
     }
 
     suspend fun saveLogin(
@@ -372,8 +377,9 @@ class Vault(
         asNew: Boolean,
         update: String? = null,
         group: String? = null,
+        verified: List<VerifiedHosts> = emptyList(),
     ): SavedLogin = changed {
-        it.saveLogin(domain, packageName, viaApp, title, username, password, current, signup, changing, picked, asNew, update, group)
+        it.saveLogin(domain, packageName, viaApp, title, username, password, current, signup, changing, picked, asNew, update, group, verified)
     }
 
     private suspend fun applyPending(notify: Boolean): Int = handleInbox(call { it.applyInbox() }, notify)
@@ -668,6 +674,8 @@ class Vault(
     }
 
     suspend fun totp(id: String): Code = call { it.totp(id) }
+
+    suspend fun totpDestination(text: String): TotpDestination = call { it.totpDestination(text) }
 
     suspend fun history(id: String): List<Version> = call { it.history(id) }
 

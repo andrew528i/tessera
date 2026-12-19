@@ -1,5 +1,6 @@
 package dev.panzer.tessera
 
+import dev.panzer.tessera.autofill.BrowserDomains
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.RecentLogins
 import dev.panzer.tessera.autofill.Target
@@ -193,5 +194,14 @@ class MatcherTest {
         assertEquals(true, Matcher.belongs(trello, idp, verified))
         assertEquals(emptyList<String>(), Matcher.rank(listOf(trello), Target("id.example.com", "com.android.chrome"), verified).map { it.title })
         assertEquals(false, Matcher.belongs(trello, Target("id.example.com", "com.android.chrome"), verified))
+    }
+
+    @Test
+    fun aBrowserTargetIsNamedAfterTheWebsiteNotTheBrowser() {
+        BrowserDomains.remember("com.android.chrome", "www.figma.com", now = 1_000)
+        assertEquals("www.figma.com", BrowserDomains.recent("com.android.chrome", now = 2_000))
+        assertEquals(null, BrowserDomains.recent("com.android.chrome", now = 2_000 + 16 * 60_000L))
+        assertEquals("Figma", Matcher.title(Target("www.figma.com", "com.android.chrome")))
+        assertEquals("https://figma.com", Matcher.url(Target("figma.com", "com.android.chrome")))
     }
 }

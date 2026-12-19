@@ -106,6 +106,25 @@ class AutofillFlowTest {
         button.click()
     }
 
+    private fun confirmAfterSubmit(login: String? = null, edit: String? = null) {
+        val deadline = System.currentTimeMillis() + 15_000
+        while (true) {
+            val system = device.findObject(By.res("android", "autofill_save_yes"))
+            if (system != null && system.visibleBounds != null && system.visibleBounds.width() > 0) {
+                system.click()
+                device.wait(Until.gone(By.res("android", "autofill_save_yes")), 5_000)
+                continue
+            }
+            val sheet = device.findObject(By.text("Save").pkg(app.packageName))
+                ?: device.findObject(By.text("Update").pkg(app.packageName))
+            if (sheet != null && sheet.visibleBounds != null && sheet.visibleBounds.width() > 0) break
+            val visible = device.findObjects(By.textContains("")).mapNotNull { runCatching { it.text }.getOrNull() }.filter { it.isNotEmpty() }.joinToString(", ")
+            assertTrue("the save confirmation did not appear after submit, visible: $visible", System.currentTimeMillis() < deadline)
+            Thread.sleep(100)
+        }
+        confirmSave(login, edit)
+    }
+
     private fun leave() {
         device.pressBack()
         device.pressBack()
@@ -208,13 +227,16 @@ class AutofillFlowTest {
             field("Username").text = "signup@example.com"
             field("Password").click()
             pick("Strong password").click()
-            confirmSave(edit = "signup@example.com")
             val made = password("signup@example.com/")
             filled("signup@example.com/$made///$made")
-            waitFor("the generated password is saved as a login at once") {
+            waitFor("the generated password is kept safely") { app.generated.load().any { it.password == made } }
+            assertTrue("no save sheet before submit", !device.wait(Until.hasObject(By.text("Save").pkg(app.packageName)), 800))
+            pick("Sign in").click()
+            confirmAfterSubmit(login = "signup@example.com")
+            waitFor("the generated password is saved as a login after submit") {
                 app.vault.entries.value.firstOrNull { it.username == "signup@example.com" }?.let { secret(it.id) == made } == true
             }
-            assertTrue("a saved password leaves the history", app.generated.load().none { it.password == made })
+            waitFor("a saved password leaves the history") { app.generated.load().none { it.password == made } }
             leave()
 
             form("username,current,password,confirm")
@@ -223,9 +245,11 @@ class AutofillFlowTest {
             filled("robot/// current=s3cret-pass")
             field("New password").click()
             pick("Strong password").click()
-            confirmSave()
             val changed = password("robot/")
             filled("robot/$changed///$changed current=s3cret-pass")
+            assertTrue("no save sheet before submit", !device.wait(Until.hasObject(By.text("Update").pkg(app.packageName)), 800))
+            pick("Sign in").click()
+            confirmAfterSubmit()
             waitFor("the login got the new password instead of a duplicate") {
                 secret(app.vault.entries.value.first { it.title == "Form login" }.id) == changed
             }

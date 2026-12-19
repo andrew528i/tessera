@@ -130,7 +130,7 @@ class AutofillActivity : SheetActivity() {
 
     private class Held(val entry: Entry, val choices: List<Choice>)
 
-    private data class Plan(val ready: Boolean = false, val match: MatchResult? = null, val entries: List<Entry> = emptyList(), val groups: List<GroupInfo> = emptyList())
+    private data class Plan(val ready: Boolean = false, val match: MatchResult? = null, val entries: List<Entry> = emptyList(), val groups: List<GroupInfo> = emptyList(), val related: List<Entry> = emptyList())
 
     private lateinit var form: Form
     private lateinit var mode: Mode
@@ -159,19 +159,12 @@ class AutofillActivity : SheetActivity() {
     private var changing = false
     private var signup = false
     private var asking by mutableStateOf<Held?>(null)
-    private var next: Intent? = null
-
-    override fun onDestroy() {
-        super.onDestroy()
-        val confirmation = next
-        next = null
-        if (confirmation != null && isFinishing) runCatching { applicationContext.startActivity(confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         mode = Mode.valueOf(intent.getStringExtra(MODE) ?: Mode.Pick.name)
         changing = intent.getBooleanExtra(CHANGING, false)
         signup = intent.getBooleanExtra(SIGNUP, false)
+        val reset = intent.getBooleanExtra(RESET, false)
         val live = live()
         form = Form(
             usernames = ids(USERNAMES),
@@ -182,6 +175,7 @@ class AutofillActivity : SheetActivity() {
             password = intent.getStringExtra(SAVED_PASSWORD),
             digits = intent.getBooleanExtra(DIGITS, false),
             signup = signup,
+            reset = reset,
             current = intent.getStringExtra(SAVED_CURRENT),
             network = intent.getStringExtra(NETWORK),
             focused = live?.focused,
@@ -398,18 +392,29 @@ class AutofillActivity : SheetActivity() {
             }
             val guess = form.guessLogin(form.target.domain != null && !form.target.viaApp)
             val name = guess.username
+            val unlocked = app.vault.isUnlockedFor(form.target)
             runCatching { app.vault.keepGenerated(password, form.target.domain, form.target.packageName, name) }
                 .onFailure { Diagnostics.log("autofill", "could not keep the generated password in the history", it) }
+            var savedInInbox = false
+            if (!unlocked) {
+                val title = Matcher.title(this@AutofillActivity, form.target)
+                runCatching {
+                    app.vault.saveLocked(form.target.domain, form.target.packageName, title, name, password, Matcher.url(form.target), null, viaApp = form.target.viaApp)
+                }.onSuccess {
+                    savedInInbox = true
+                    ConfirmedSaves.note(form.target, name, password)
+                    Diagnostics.log("autofill", "kept the generated password of ${form.target.domain ?: form.target.packageName} in the inbox")
+                }.onFailure { Diagnostics.log("autofill", "could not keep the generated password in the inbox", it) }
+            }
             Diagnostics.log("autofill", "saved the generated password for ${form.target.domain ?: form.target.packageName} username=${name != null} from=${guess.source}")
+            PendingGenerated.note(form.target, form, name, password, savedInInbox, changing, signup)
             name?.let { RecentLogins.remember(form.target, it) }
             val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.autofill_strong_password), "Tessera")
-            val targeted = form.copy(codes = emptyList(), usernames = form.usernames.takeIf { name != null && form.username != null && !changing }.orEmpty())
-            TesseraAutofillService.filled(presentations, targeted, name, password, null)?.let { dataset ->
+            val generatedForm = form.copy(codes = emptyList())
+            TesseraAutofillService.generated(presentations, generatedForm, form.username, password, form.current)?.let { dataset ->
                 app.vault.touchSession(form.target)
                 deliver(dataset, keep = true)
             }
-            Diagnostics.log("autofill", "the generated password stays as the offered dataset of the form, so the system does not ask to save it again unless a field was typed after the request")
-            next = AutofillActivity.confirmation(this@AutofillActivity, form, name, password, changing, signup)
             finish()
         }
     }
@@ -420,10 +425,7 @@ class AutofillActivity : SheetActivity() {
         val vault = app.vault
         val title = form.network?.let { if (it.isEmpty()) getString(R.string.autofill_save_wifi) else getString(R.string.autofill_save_wifi_named, it) }
             ?: Matcher.title(this@AutofillActivity, form.target)
-        val websites = listOfNotNull(
-            form.target.domain?.let { "https://${it.removePrefix("www.")}" },
-            form.target.packageName?.let { "androidapp://$it" },
-        )
+        val websites = Matcher.websites(this@AutofillActivity, form.target)
         val secret = form.password.orEmpty()
         val locked = !vault.isUnlockedFor(form.target)
         val entries by vault.entries.collectAsStateWithLifecycle()
@@ -434,8 +436,11 @@ class AutofillActivity : SheetActivity() {
                 Plan(ready = true)
             } else {
                 withContext(Dispatchers.IO) {
+                    val cache = mutableMapOf<String, List<String>>()
+                    val verified = { pkg: String -> Matcher.verifiedHosts(this@AutofillActivity, pkg, cache) }
                     if (locked) {
-                        Plan(ready = true, entries = app.index.load(), groups = app.index.groups())
+                        val known = app.index.load() + app.locked.entries()
+                        Plan(ready = true, entries = known, groups = app.index.groups(), related = SaveDestinations.related(known, form.target, verified))
                     } else {
                         val found = if (secret.isNotEmpty()) {
                             runCatching {
@@ -445,7 +450,7 @@ class AutofillActivity : SheetActivity() {
                                     login.trim().ifEmpty { null },
                                     secret,
                                     form.current,
-                                    signup && !changing,
+                                    form.registration,
                                     changing,
                                     RecentLogins.recall(form.target)?.entryId,
                                 )
@@ -453,7 +458,8 @@ class AutofillActivity : SheetActivity() {
                         } else {
                             null
                         }
-                        Plan(ready = true, match = found)
+                        val known = app.vault.entries.value
+                        Plan(ready = true, match = found, related = SaveDestinations.related(known, form.target, verified))
                     }
                 }
             }
@@ -461,19 +467,28 @@ class AutofillActivity : SheetActivity() {
         val poolEntries = if (locked) plan.entries else entries
         val poolGroups = if (locked) plan.groups else groups
         val fallback = remember(plan, poolEntries, poolGroups, settings.saveGroup, locked, login) {
-            SaveDestinations.choose(if (locked) null else plan.match, poolEntries, poolGroups, form.target, settings.saveGroup, locked, login)
+            if (locked) {
+                val name = login.trim()
+                val found = if (name.isEmpty()) null else plan.related.firstOrNull { it.username?.equals(name, ignoreCase = true) == true }
+                if (found != null) SaveDestination.Update(found.id, found.title, found.groupId)
+                else SaveDestination.New(SaveDestinations.defaultGroup(poolEntries, poolGroups, form.target, settings.saveGroup))
+            } else {
+                SaveDestinations.choose(plan.match, poolEntries, poolGroups, form.target, settings.saveGroup, false, login)
+            }
         }
         var chosen by remember { mutableStateOf<SaveDestination?>(null) }
         val destination = if (form.network == null) chosen?.takeIf { SaveDestinations.valid(it, poolEntries, poolGroups) } ?: fallback else null
         val matched = if (form.network == null) {
             if (locked) {
-                SaveDestinations.lockedMatch(poolEntries, form.target, login)
+                val name = login.trim()
+                if (name.isEmpty()) null else plan.related.firstOrNull { it.username?.equals(name, ignoreCase = true) == true }
             } else {
                 plan.match?.id?.let { id -> poolEntries.firstOrNull { it.id == id } }
             }
         } else {
             null
         }
+        val updateOptions = if (form.network == null) (listOfNotNull(matched) + plan.related).distinctBy { it.id } else emptyList()
         var picking by remember { mutableStateOf(false) }
         var creatingGroup by remember { mutableStateOf(false) }
         if (picking) BackHandler { picking = false }
@@ -484,7 +499,6 @@ class AutofillActivity : SheetActivity() {
             is SaveDestination.New -> stringResource(R.string.autofill_destination_new_group, groupName(current.groupId))
             null -> ""
         }
-        val updateLabel = matched?.let { stringResource(R.string.autofill_picker_update, it.title) }.orEmpty()
         val newLabel = stringResource(R.string.autofill_destination_new)
         val newGroupId = (destination as? SaveDestination.New)?.groupId ?: SaveDestinations.defaultGroup(poolEntries, poolGroups, form.target, settings.saveGroup)
         val primaryText = if (destination is SaveDestination.Update) stringResource(R.string.autofill_save_update) else stringResource(R.string.autofill_save_confirm)
@@ -510,14 +524,13 @@ class AutofillActivity : SheetActivity() {
             SaveHeader(title, websites, onDone = if (picking) ({ picking = false }) else null)
             if (picking) {
                 PickerPanel(
-                    matched = matched,
+                    matches = updateOptions,
                     destination = destination,
-                    updateLabel = updateLabel,
                     newLabel = newLabel,
                     newGroupId = newGroupId,
                     groupName = groupName,
                     groups = poolGroups,
-                    onUpdate = { matched?.let { pick(SaveDestination.Update(it.id, it.title, it.groupId)) } },
+                    onUpdate = { entry -> pick(SaveDestination.Update(entry.id, entry.title, entry.groupId)) },
                     onNew = { pick(SaveDestination.New(it)) },
                     onCreateGroup = if (locked) null else ({ creatingGroup = true }),
                 )
@@ -699,14 +712,13 @@ class AutofillActivity : SheetActivity() {
 
     @Composable
     private fun PickerPanel(
-        matched: Entry?,
+        matches: List<Entry>,
         destination: SaveDestination?,
-        updateLabel: String,
         newLabel: String,
         newGroupId: String?,
         groupName: (String?) -> String,
         groups: List<GroupInfo>,
-        onUpdate: () -> Unit,
+        onUpdate: (Entry) -> Unit,
         onNew: (String?) -> Unit,
         onCreateGroup: (() -> Unit)?,
     ) {
@@ -724,8 +736,9 @@ class AutofillActivity : SheetActivity() {
                 .border(1.dp, Palette.outline, shape)
                 .testTag("destinationPicker"),
         ) {
-            if (matched != null) {
-                DestinationOption(updateLabel, groupName(matched.groupId), { Avatar(matched.title, size = 34.dp, websites = matched.urls) }, destination is SaveDestination.Update, onUpdate, "pickUpdate")
+            matches.forEach { entry ->
+                val checked = destination is SaveDestination.Update && destination.id == entry.id
+                DestinationOption(stringResource(R.string.autofill_picker_update, entry.title), groupName(entry.groupId), { Avatar(entry.title, size = 34.dp, websites = entry.urls) }, checked, { onUpdate(entry) }, if (checked) "pickUpdate" else "pickUpdate:${entry.id}")
                 HorizontalDivider(color = Palette.outline)
             }
             DestinationOption(newLabel, groupName(newGroupId), { AddTile() }, destination is SaveDestination.New, { onNew(newGroupId) }, "pickNew")
@@ -797,7 +810,8 @@ class AutofillActivity : SheetActivity() {
                 if (locked) {
                     val title = Matcher.title(this@AutofillActivity, form.target)
                     val origin = withContext(Dispatchers.IO) { app.generated.load().firstOrNull { it.password == password } }
-                    app.vault.saveLocked(form.target.domain, form.target.packageName, title, name, password, Matcher.url(form.target), origin, update, group, asNew)
+                    app.vault.saveLocked(form.target.domain, form.target.packageName, title, name, password, Matcher.url(form.target), origin, update, group, asNew, viaApp = form.target.viaApp)
+                    ConfirmedSaves.note(form.target, name, password)
                     getString(R.string.autofill_saved, title)
                 } else {
                     TesseraAutofillService.save(
@@ -807,7 +821,7 @@ class AutofillActivity : SheetActivity() {
                         password,
                         form.current,
                         form.network,
-                        signup && !changing,
+                        form.registration,
                         changing,
                         RecentLogins.recall(form.target)?.entryId,
                         asNew,
@@ -1072,6 +1086,7 @@ class AutofillActivity : SheetActivity() {
         private const val VIA_APP = "viaApp"
         private const val CHANGING = "changing"
         private const val SIGNUP = "signup"
+        private const val RESET = "reset"
         private const val SAVED_CURRENT = "current"
         private const val NETWORK = "network"
         private const val HIDDEN = "••••••••"
@@ -1091,6 +1106,7 @@ class AutofillActivity : SheetActivity() {
             .putExtra(VIA_APP, form.target.viaApp)
             .putExtra(DIGITS, form.digits)
             .putExtra(SIGNUP, form.signup)
+            .putExtra(RESET, form.reset)
             .putExtra(SAVED_USERNAME, form.username)
             .putExtra(SAVED_CURRENT, form.current)
 
@@ -1106,6 +1122,7 @@ class AutofillActivity : SheetActivity() {
                 .putExtra(NETWORK, form.network)
                 .putExtra(CHANGING, changing)
                 .putExtra(SIGNUP, signup)
+                .putExtra(RESET, form.reset)
 
         private fun pending(context: Context, intent: Intent): PendingIntent = PendingIntent.getActivity(
             context,
@@ -1138,7 +1155,8 @@ class AutofillActivity : SheetActivity() {
                 .putExtra(SAVED_PASSWORD, form.password)
                 .putExtra(SAVED_CURRENT, form.current)
                 .putExtra(NETWORK, form.network)
-                .putExtra(CHANGING, form.changing),
+                .putExtra(CHANGING, form.changing)
+                .putExtra(RESET, form.reset),
         )
     }
 }

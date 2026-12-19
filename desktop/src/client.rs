@@ -1257,14 +1257,31 @@ mod tests {
     fn a_partial_edit_keeps_the_fields_the_editor_did_not_touch() {
         let vault = Vault::new();
         let path = vault.add("Mail", "Work", "old", "https://mail.example.com", TOTP);
-        let before = vault.stored(&path);
-        let snapshot = vault.client.editable(&path).unwrap().snapshot;
-        vault.save("Mail", "login", "Work", &path, &snapshot, json!({ "username": "new" })).unwrap();
-        let after = vault.stored(&path);
-        assert_eq!(after["username"], "new");
-        assert_eq!(after["password"], before["password"]);
-        assert_eq!(after["totp"], before["totp"]);
-        assert_eq!(after["urls"], before["urls"]);
+        let before = vault.client.editable(&path).unwrap();
+        vault.save("Mail", "login", "Work", &path, &before.snapshot, json!({ "username": "new" })).unwrap();
+        let after = vault.client.editable(&path).unwrap();
+        assert_eq!(after.values["username"], "new");
+        assert_eq!(after.values["password"], before.values["password"]);
+        assert_eq!(after.values["totp"], before.values["totp"]);
+        assert_eq!(after.values["urls"], before.values["urls"]);
+    }
+
+    #[test]
+    fn two_open_editors_do_not_overwrite_each_other() {
+        let vault = Vault::new();
+        let path = vault.add("Mail", "", "old", "", "");
+        let first = vault.client.editable(&path).unwrap();
+        let second = vault.client.editable(&path).unwrap();
+        vault.save("Mail", "login", "", &path, &first.snapshot, json!({ "username": "first" })).unwrap();
+        let conflict = vault.save("Mail", "login", "", &path, &second.snapshot, json!({ "password": "second" })).unwrap_err();
+        assert!(matches!(conflict, Failure::Conflict(_)));
+        let kept = vault.client.editable(&path).unwrap();
+        assert_eq!(kept.values["username"], "first");
+        assert_eq!(kept.values["password"], "secret-Mail");
+        vault.save("Mail", "login", "", &path, &kept.snapshot, json!({ "password": "second" })).unwrap();
+        let after = vault.client.editable(&path).unwrap();
+        assert_eq!(after.values["username"], "first");
+        assert_eq!(after.values["password"], "second");
     }
 
     #[test]

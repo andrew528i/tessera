@@ -3008,6 +3008,6 @@ mod tests {
         assert!(item.value(field::TOTP).is_some());
         assert_eq!(item.value(field::NOTES), Some("keep me"));
         assert_eq!(item.value("custom.Code"), Some("1234"));
-        assert!(item.history.iter().any(|version| version.fields.get(field::USERNAME).is_none() && version.fields.get(field::PASSWORD).is_some_and(|value| value.value == "old")));
+        assert!(item.history.iter().any(|version| !version.fields.contains_key(field::USERNAME) && version.fields.get(field::PASSWORD).is_some_and(|value| value.value == "old")));
     }
 }

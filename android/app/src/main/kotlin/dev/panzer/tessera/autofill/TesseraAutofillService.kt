@@ -362,9 +362,9 @@ class TesseraAutofillService : AutofillService() {
         if (submit != null) {
             save.setTriggerId(submit)
             save.setFlags(SaveInfo.FLAG_DONT_SAVE_ON_FINISH)
-        } else if (generator) {
+        } else if (generator && form.network == null) {
             save.setFlags(SaveInfo.FLAG_DONT_SAVE_ON_FINISH)
-        } else {
+        } else if (!generator) {
             save.setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
         }
         if (optional.isNotEmpty()) save.setOptionalIds(optional.toTypedArray())

@@ -286,7 +286,7 @@
     <string name="import_skipped_passkey">la clé d’accès n’a pas pu être convertie</string>
     <string name="import_warnings_title">Ne sera pas importé</string>
     <string name="import_warning_expired">expiré</string>
-    <string name="import_warning_totp">code à usage unique conservé comme champ personnalisé</string>
+    <string name="import_warning_totp">code à usage unique conservé</string>
     <string name="import_warning_tags">étiquettes</string>
     <string name="import_warning_history">versions précédentes</string>
     <string name="import_warning_attachments">pièces jointes</string>

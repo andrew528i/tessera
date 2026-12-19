@@ -41,6 +41,7 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.CodeNotifications
 import dev.panzer.tessera.data.Search
+import dev.panzer.tessera.data.AppIcons
 import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.Networks
@@ -650,7 +651,7 @@ private suspend fun ownIcon(context: Context, urls: List<String>): Bitmap? {
         val url = raw.trim()
         if (url.startsWith("androidapp://")) {
             val packageName = url.removePrefix("androidapp://")
-            WebsiteIcons.appIcon(context, packageName)?.asAndroidBitmap()?.let { return it }
+            AppIcons.icon(context, packageName)?.asAndroidBitmap()?.let { return it }
         } else if (url.isNotEmpty()) {
             WebsiteIcons.load(context, url, fetch = false)?.asAndroidBitmap()?.let { return it }
         }

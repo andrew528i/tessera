@@ -61,17 +61,20 @@ import dev.panzer.tessera.BuildConfig
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
+import dev.panzer.tessera.data.BrowserAutofill
 import dev.panzer.tessera.data.CodeNotifications
 import dev.panzer.tessera.data.PasswordService
 import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.Prompts
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.SmsReceiver
+import dev.panzer.tessera.ui.components.BrowserHint
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.StatusMark
+import dev.panzer.tessera.ui.components.rememberBrowserStatuses
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -170,6 +173,8 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
     val smsOn = grants.sms && settings.smsCodes
     val notificationsOn = grants.notifications && settings.smsNotification
     val everything = grants.service && (!grants.networkAsked || grants.network) && (!grants.smsCodes || smsOn && notificationsOn)
+    val browsers = rememberBrowserStatuses(activity, grants.service)
+    val browserHint = BrowserAutofill.attention(activity, browsers)
 
     Column(
         Modifier
@@ -201,6 +206,9 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
             onAction = grants::chooseService,
             tag = "setupAutofill",
         )
+        if (grants.service && browserHint != null && !settings.browserHintDismissed) {
+            BrowserHint(browserHint, onDismiss = { scope.launch(Dispatchers.Main.immediate) { app.settings.setBrowserHintDismissed(true) } })
+        }
         if (grants.separatePasskeys) {
             SetupItem(
                 icon = Icons.Rounded.LockPerson,

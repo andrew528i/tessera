@@ -274,7 +274,7 @@
     <string name="import_skipped_passkey">der Passkey-Schlüssel konnte nicht umgewandelt werden</string>
     <string name="import_warnings_title">Wird nicht importiert</string>
     <string name="import_warning_expired">abgelaufen</string>
-    <string name="import_warning_totp">Einmalcode als eigenes Feld gespeichert</string>
+    <string name="import_warning_totp">Einmalcode gespeichert</string>
     <string name="import_warning_tags">Etiketten</string>
     <string name="import_warning_history">frühere Versionen</string>
     <string name="import_warning_attachments">Anhänge</string>

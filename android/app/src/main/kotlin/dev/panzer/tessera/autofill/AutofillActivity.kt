@@ -66,6 +66,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -103,6 +104,7 @@ import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Veil
 import dev.panzer.tessera.ui.components.groupFilter
 import dev.panzer.tessera.ui.screens.NewGroupDialog
+import dev.panzer.tessera.ui.components.rememberGroupFling
 import dev.panzer.tessera.ui.components.rememberGroupTabs
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
@@ -551,8 +553,8 @@ class AutofillActivity : SheetActivity() {
 
     @Composable
     private fun SaveHeader(title: String, websites: List<String>, onDone: (() -> Unit)? = null) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Mark(20.dp)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.autofill_save_heading), style = MaterialTheme.typography.labelLarge, color = Palette.muted)
@@ -566,18 +568,19 @@ class AutofillActivity : SheetActivity() {
                     )
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(title, size = 40.dp, websites = websites)
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Palette.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).testTag("saveTarget"),
-                )
-            }
+            Spacer(Modifier.height(22.dp))
+            Box(Modifier.testTag("saveTargetTile")) { Avatar(title, size = 64.dp, websites = websites) }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                color = Palette.text,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("saveTarget"),
+            )
+            Spacer(Modifier.height(8.dp))
         }
     }
 
@@ -1014,6 +1017,7 @@ class AutofillActivity : SheetActivity() {
             HorizontalPager(
                 state = tabs.pager,
                 userScrollEnabled = query.isBlank(),
+                flingBehavior = rememberGroupFling(tabs.pager),
                 key = { tabs.order.getOrElse(it) { "" } },
                 verticalAlignment = Alignment.Top,
             ) { page ->

@@ -286,7 +286,7 @@
     <string name="import_skipped_passkey">non è stato possibile convertire la chiave d’accesso</string>
     <string name="import_warnings_title">Non verrà importato</string>
     <string name="import_warning_expired">scaduto</string>
-    <string name="import_warning_totp">codice monouso salvato come campo personalizzato</string>
+    <string name="import_warning_totp">codice monouso salvato</string>
     <string name="import_warning_tags">etichette</string>
     <string name="import_warning_history">versioni precedenti</string>
     <string name="import_warning_attachments">allegati</string>

@@ -16,7 +16,7 @@
     <string name="restore_password">Мастер-пароль резервной копии</string>
     <string name="restore_button">Восстановить хранилище</string>
 
-    <string name="create_subtitle">Придумайте мастер-пароль. Он открывает хранилище на всех устройствах, и восстановить его в случае потери никто не сможет, поэтому храните его в надёжном месте</string>
+    <string name="create_subtitle">Придумайте мастер-пароль. Он открывает хранилище на всех устройствах, и восстановить его в случае потери никто не сможет, поэтому храните его в надёжном месте</string>
     <plurals name="create_password">
         <item quantity="one">Мастер-пароль, не менее %1$d символа</item>
         <item quantity="few">Мастер-пароль, не менее %1$d символов</item>
@@ -90,17 +90,17 @@
 
     <string name="setup_back">Назад</string>
     <string name="setup_title">Настройка Tessera</string>
-    <string name="setup_intro">Несколько переключателей позволят Tessera заполнять данные за вас. Любой из них можно изменить позже в настройках.</string>
+    <string name="setup_intro">Несколько переключателей позволят Tessera заполнять данные за вас. Любой из них можно изменить позже в настройках.</string>
     <string name="setup_autofill_title">Автозаполнение</string>
-    <string name="setup_autofill_text">Заполняет логины и одноразовые коды в приложениях и браузере.</string>
+    <string name="setup_autofill_text">Заполняет логины и одноразовые коды в приложениях и браузере.</string>
     <string name="setup_choose">Выбрать</string>
     <string name="setup_service_title">Пароли и ключи доступа</string>
-    <string name="setup_service_text">Заполняет логины и одноразовые коды и хранит ключи доступа в приложениях и браузере.</string>
+    <string name="setup_service_text">Заполняет логины и одноразовые коды и хранит ключи доступа в приложениях и браузере.</string>
     <string name="service_hint">Нажмите ✎ рядом с основным сервисом и выберите Tessera. Если Tessera уже выбрана, сначала выберите «Нет», затем снова Tessera.</string>
     <string name="setup_passkeys_title">Ключи доступа</string>
     <string name="setup_passkeys_text">Сайты и приложения смогут сохранять ключи доступа в Tessera и входить с ними.</string>
     <string name="setup_network_title">Локальная сеть</string>
-    <string name="setup_network_text">Синхронизирует с вашими устройствами дома.</string>
+    <string name="setup_network_text">Синхронизирует с вашими устройствами дома.</string>
     <string name="setup_camera_title">Камера</string>
     <string name="setup_camera_text">Сканирует QR-коды одноразовых кодов.</string>
     <string name="reminder_autofill_title">Tessera не заполняет пароли</string>
@@ -111,9 +111,9 @@
     <string name="reminder_missing_title">Tessera не хватает некоторых разрешений</string>
     <string name="reminder_later">Не сейчас</string>
     <string name="setup_sms_title">Коды из SMS</string>
-    <string name="setup_sms_text">Предлагает код подтверждения над клавиатурой, как только он придёт, а дома и на компьютере. Коды хранятся в памяти 5 минут и никогда не сохраняются.</string>
+    <string name="setup_sms_text">Предлагает код подтверждения над клавиатурой, как только он придёт, а дома и на компьютере. Коды хранятся в памяти 5 минут и никогда не сохраняются.</string>
     <string name="setup_notifications_title">Уведомления</string>
-    <string name="setup_notifications_text">Показывает тихое уведомление, чтобы скопировать код, в приложениях, где автозаполнение не достаёт до поля кода.</string>
+    <string name="setup_notifications_text">Показывает тихое уведомление, чтобы скопировать код, в приложениях, где автозаполнение не достаёт до поля кода.</string>
     <string name="setup_turn_on">Включить</string>
     <string name="setup_allow">Разрешить</string>
     <string name="setup_done">Готово</string>
@@ -131,4 +131,10 @@
     <string name="newer_format_text">На другом устройстве более новая версия, поэтому некоторые вещи здесь скрыты.</string>
     <string name="newer_format_update">Обновить</string>
     <string name="newer_format_later">Не сейчас</string>
+    <string name="browser_hint_sentence">Чтобы Tessera заполняла сайты в Chrome, включите в нём «Автозаполнение с помощью другого сервиса».</string>
+    <string name="browser_hint_open">Открыть настройки %1$s</string>
+    <string name="browser_hint_steps">В %1$s откройте Настройки → Сервисы автозаполнения → Автозаполнение с помощью другого сервиса.</string>
+    <string name="browser_hint_state_off">%1$s подставляет пароли сам</string>
+    <string name="browser_hint_hide">Скрыть</string>
+    <string name="browser_hint_row_title">Автозаполнение %1$s</string>
 </resources>

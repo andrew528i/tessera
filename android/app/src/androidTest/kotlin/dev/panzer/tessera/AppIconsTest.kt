@@ -5,6 +5,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.panzer.tessera.data.AppIcons
 import dev.panzer.tessera.data.Apps
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
@@ -202,5 +205,56 @@ class AppIconsTest {
             compose.onAllNodes(hasTestTag("tileIcon") and hasAnyAncestor(hasTestTag("appIcon:$packageName")), useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    private fun markBitmap(size: Int, color: Int, fraction: Float): Bitmap {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val half = size * fraction / 2f
+        val center = size / 2f
+        canvas.drawRect(center - half, center - half, center + half, center + half, Paint().apply { this.color = color })
+        return bitmap
+    }
+
+    @Test
+    fun adaptiveIconLayersAreComposedWithAndWithoutMonochrome() {
+        val context = instrumentation.targetContext
+        val background = ColorDrawable(Color.WHITE)
+        val foreground = BitmapDrawable(context.resources, markBitmap(96, Color.BLUE, 0.3f))
+        val full = AppIcons.composeLayers(background, foreground, null, 96)
+        assertEquals(Color.BLUE, full.getPixel(48, 48))
+        assertEquals(Color.WHITE, full.getPixel(4, 4))
+
+        val transparent = ColorDrawable(Color.TRANSPARENT)
+        val monochrome = BitmapDrawable(context.resources, markBitmap(96, Color.BLACK, 0.3f))
+        val mono = AppIcons.composeLayers(background, transparent, monochrome, 96)
+        assertEquals(Color.WHITE, mono.getPixel(4, 4))
+        val center = mono.getPixel(48, 48)
+        assertTrue("the monochrome fallback is drawn", Color.alpha(center) > 200)
+        assertTrue("the monochrome fallback contrasts with a light background", Color.red(center) < 80)
+
+        val artwork = BitmapDrawable(context.resources, markBitmap(96, Color.RED, 0.5f))
+        val backgroundOnly = AppIcons.composeLayers(artwork, transparent, null, 96)
+        assertEquals("background artwork survives an empty foreground", Color.RED, backgroundOnly.getPixel(48, 48))
+    }
+
+    @Test
+    fun installedVanadiumIconCarriesItsArtwork() {
+        val packageName = "app.vanadium.browser"
+        val context = instrumentation.targetContext
+        val installed = runCatching { context.packageManager.getApplicationInfo(packageName, 0) }.isSuccess
+        assumeTrue("Vanadium is not installed on this emulator", installed)
+        val icon = runBlocking { AppIcons.load(context, packageName, 128) }
+        assertNotNull("an installed Vanadium tile is rendered", icon)
+        val bitmap = icon!!
+        assertEquals(128, bitmap.width)
+        assertEquals(255, Color.alpha(bitmap.getPixel(64, 64)))
+        assertEquals("the tile corners are rounded", 0, Color.alpha(bitmap.getPixel(0, 0)))
+        val colors = mutableSetOf<Int>()
+        for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
+            val pixel = bitmap.getPixel(x, y)
+            if (Color.alpha(pixel) == 255) colors.add(pixel)
+        }
+        assertTrue("the icon keeps its artwork, not a blank tile", colors.size > 4)
     }
 }

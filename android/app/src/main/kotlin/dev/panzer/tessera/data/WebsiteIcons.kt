@@ -2,8 +2,6 @@ package dev.panzer.tessera.data
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.AdaptiveIconDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.LruCache
@@ -21,39 +19,11 @@ import uniffi.tessera.websiteIconSize
 
 object WebsiteIcons {
     private const val CHROME = "143"
-    private const val APP_ICON = 128
     private val memory = LruCache<String, Bitmap>(128)
     private val size = websiteIconSize().toInt()
 
     @Volatile
     private var store: WebsiteIconStore? = null
-
-    suspend fun appIcon(context: Context, packageName: String): ImageBitmap? {
-        val key = "androidapp://$packageName"
-        memory.get(key)?.let { return it.asImageBitmap() }
-        val bitmap = withContext(Dispatchers.IO) {
-            runCatching {
-                val drawable = context.packageManager.getApplicationIcon(packageName)
-                val output = createBitmap(APP_ICON, APP_ICON, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(output)
-                if (drawable is AdaptiveIconDrawable) {
-                    // The adaptive background is a launcher plate; the foreground is the
-                    // product mark. Crop its 108dp safe-zone frame to the visible 72dp
-                    // centre and compose it on the source's shared dark tile.
-                    val layer = drawable.foreground ?: drawable
-                    val over = APP_ICON / 4f
-                    layer.setBounds(-over.toInt(), -over.toInt(), APP_ICON + over.toInt(), APP_ICON + over.toInt())
-                    layer.draw(canvas)
-                } else {
-                    drawable.setBounds(0, 0, APP_ICON, APP_ICON)
-                    drawable.draw(canvas)
-                }
-                output
-            }.getOrNull()
-        } ?: return null
-        memory.put(key, bitmap)
-        return bitmap.asImageBitmap()
-    }
 
     suspend fun load(context: Context, url: String, fetch: Boolean = true): ImageBitmap? {
         val host = Search.site(url) ?: return null

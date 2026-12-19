@@ -6,7 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import dev.panzer.tessera.data.WebsiteIcons
+import dev.panzer.tessera.data.AppIcons
 import java.io.File
 import java.nio.ByteBuffer
 import kotlinx.coroutines.runBlocking
@@ -22,12 +22,12 @@ class WebsiteIconsTest {
     @Test
     fun anInstalledAppIconIsReadOffTheMainThreadAndKept() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val icon = runBlocking { WebsiteIcons.appIcon(context, context.packageName) }
+        val icon = runBlocking { AppIcons.icon(context, context.packageName) }
         assertEquals(128, icon?.width)
         assertEquals(128, icon?.height)
-        val again = runBlocking { WebsiteIcons.appIcon(context, context.packageName) }
+        val again = runBlocking { AppIcons.icon(context, context.packageName) }
         assertEquals(128, again?.width)
-        assertNull(runBlocking { WebsiteIcons.appIcon(context, "no.such.package.installed") })
+        assertNull(runBlocking { AppIcons.icon(context, "no.such.package.installed") })
     }
     @Test
     fun aStoredIconComesBackFromTheCoreAsATile() {

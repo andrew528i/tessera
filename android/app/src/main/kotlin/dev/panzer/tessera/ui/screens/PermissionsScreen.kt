@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,13 +40,19 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.data.AppSettings
+import dev.panzer.tessera.data.BrowserAutofill
+import dev.panzer.tessera.ui.components.BrowserHint
+import dev.panzer.tessera.ui.components.BrowserStateRow
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.StatusMark
+import dev.panzer.tessera.ui.components.rememberBrowserStatuses
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -58,6 +65,9 @@ fun PermissionsScreen(activity: FragmentActivity, onBack: () -> Unit) {
     val app = TesseraApplication.of(activity)
     val scope = rememberCoroutineScope()
     val grants = rememberGrants(activity)
+    val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
+    val browsers = rememberBrowserStatuses(activity, grants.service)
+    val browserHint = BrowserAutofill.attention(activity, browsers)
     val network = rememberPermissionRequest(activity, Manifest.permission.ACCESS_LOCAL_NETWORK) {}
     val camera = rememberPermissionRequest(activity, Manifest.permission.CAMERA) {}
     val sms = rememberPermissionRequest(activity, Manifest.permission.RECEIVE_SMS) {
@@ -95,6 +105,11 @@ fun PermissionsScreen(activity: FragmentActivity, onBack: () -> Unit) {
                             onClick = grants::chooseService,
                             tag = "autofill",
                         )
+                        if (grants.service && browserHint != null && settings.browserHintDismissed) {
+                            Divider()
+                            val target = BrowserAutofill.settingsIntent(activity, browserHint)
+                            BrowserStateRow(browserHint, onClick = target?.let { intent -> { app.expectingReturn = true; activity.startActivity(intent) } })
+                        }
                         if (grants.separatePasskeys) {
                             Divider()
                             Permission(
@@ -122,6 +137,9 @@ fun PermissionsScreen(activity: FragmentActivity, onBack: () -> Unit) {
                         }
                     }
                 }
+            }
+            if (grants.service && browserHint != null && !settings.browserHintDismissed) {
+                BrowserHint(browserHint, onDismiss = { scope.launch(Dispatchers.Main.immediate) { app.settings.setBrowserHintDismissed(true) } })
             }
             Column {
                 SectionLabel(stringResource(R.string.permissions_optional))

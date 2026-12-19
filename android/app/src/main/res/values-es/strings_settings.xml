@@ -286,7 +286,7 @@
     <string name="import_skipped_passkey">no se pudo convertir la llave de acceso</string>
     <string name="import_warnings_title">No se importará</string>
     <string name="import_warning_expired">caducado</string>
-    <string name="import_warning_totp">código de un solo uso guardado como campo personalizado</string>
+    <string name="import_warning_totp">código de un solo uso guardado</string>
     <string name="import_warning_tags">etiquetas</string>
     <string name="import_warning_history">versiones anteriores</string>
     <string name="import_warning_attachments">adjuntos</string>

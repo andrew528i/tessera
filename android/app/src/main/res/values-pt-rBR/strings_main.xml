@@ -126,4 +126,10 @@
     <string name="newer_format_text">Outro dispositivo tem uma versão mais recente, então algumas coisas estão ocultas aqui.</string>
     <string name="newer_format_update">Atualizar</string>
     <string name="newer_format_later">Agora não</string>
+    <string name="browser_hint_sentence">Para que o Tessera preencha sites no Chrome, ative “Preenchimento automático usando outro serviço” no Chrome.</string>
+    <string name="browser_hint_open">Abrir configurações do %1$s</string>
+    <string name="browser_hint_steps">No %1$s, ative Configurações → Preenchimento automático → Preenchimento automático usando outro serviço.</string>
+    <string name="browser_hint_state_off">%1$s preenche as senhas sozinho</string>
+    <string name="browser_hint_hide">Ocultar</string>
+    <string name="browser_hint_row_title">Preenchimento automático do %1$s</string>
 </resources>

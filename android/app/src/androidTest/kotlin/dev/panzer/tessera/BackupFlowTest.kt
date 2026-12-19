@@ -15,6 +15,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
@@ -429,6 +431,91 @@ class BackupFlowTest {
         waitFor("entry:Fresh login")
         waitFor("entry:Recycled login")
         assertEquals(setOf("Fresh login", "Recycled login"), app.vault.entries.value.map { it.title }.toSet())
+    }
+
+    @Test
+    fun conflictRowsOfferOnlyTheThreeChoicesAndPlainFieldNames() {
+        val password = arguments.getString("password") ?: "correct horse battery"
+        startReviewVault(password) {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Mail", false),
+                    FieldValue("username", "me@example.com", false),
+                    FieldValue("password", "old-secret", true),
+                    FieldValue("notes", "Old note", false),
+                    FieldValue("urls", "https://old.example.com", false),
+                ),
+                null,
+            )
+        }
+        waitFor("entry:Mail")
+        val uuid = "AAECAwQFBgcICQoLDA0ODw=="
+        val fresh = "AQEBAQEBAQEBAQEBAQEBAQ=="
+        val conflict = """<Entry>
+            <UUID>$uuid</UUID>
+            <String><Key>Title</Key><Value>Mail</Value></String>
+            <String><Key>UserName</Key><Value>me@example.com</Value></String>
+            <String><Key>Password</Key><Protected>True</Protected><Value>new-secret</Value></String>
+            <String><Key>Notes</Key><Value>Imported note</Value></String>
+            <String><Key>URL</Key><Value>https://mail.example.com</Value></String>
+          </Entry>"""
+        writeDownload("keepass-import.xml", xml(conflict + entry(fresh, "Fresh login", "fresh@example.com", "fresh-secret")))
+        importXml()
+        waitFor("conflictChoice:uuid:$uuid:keepBoth")
+        assertTrue(compose.exists("conflictChoice:uuid:$uuid:replace"))
+        assertTrue(compose.exists("conflictChoice:uuid:$uuid:skip"))
+        assertFalse("the conflict section has no bulk selection", compose.exists("sectionSelect:conflicts"))
+        val conflictConfig = compose.onNodeWithTag("importRow:uuid:$uuid").fetchSemanticsNode().config
+        assertTrue("a conflict row has no checkmark control", conflictConfig.getOrNull(SemanticsProperties.ToggleableState) == null)
+        waitForText("Changed: Notes, Password, Websites")
+        assertFalse("the review text has no raw field names", compose.onAllNodes(hasText("urls", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        val freshConfig = compose.onNodeWithTag("importRow:uuid:$fresh").fetchSemanticsNode().config
+        assertTrue("a normal row keeps its checkmark", freshConfig.getOrNull(SemanticsProperties.ToggleableState) != null)
+    }
+
+    @Test
+    fun conflictChoicesNeverRunOffTheScreenInRussian() {
+        val password = arguments.getString("password") ?: "correct horse battery"
+        device.executeShellCommand("cmd locale set-app-locales dev.panzer.tessera.debug --locales ru")
+        try {
+            Thread.sleep(800)
+            startReviewVault(password) {
+                app.vault.create(
+                    Kind.LOGIN,
+                    listOf(
+                        FieldValue("title", "Mail", false),
+                        FieldValue("username", "me@example.com", false),
+                        FieldValue("password", "old-secret", true),
+                    ),
+                    null,
+                )
+            }
+            waitFor("entry:Mail")
+            val uuid = "AAECAwQFBgcICQoLDA0ODw=="
+            writeDownload(
+                "keepass-import.xml",
+                xml(
+                    """<Entry>
+                      <UUID>$uuid</UUID>
+                      <String><Key>Title</Key><Value>Mail</Value></String>
+                      <String><Key>UserName</Key><Value>me@example.com</Value></String>
+                      <String><Key>Password</Key><Protected>True</Protected><Value>new-secret</Value></String>
+                    </Entry>""" + entry("AQEBAQEBAQEBAQEBAQEBAQ==", "Fresh login", "fresh@example.com", "fresh-secret"),
+                ),
+            )
+            importXml()
+            waitFor("conflictChoice:uuid:$uuid:skip")
+            waitForText("Оставить оба")
+            val rootRight = compose.onRoot().fetchSemanticsNode().boundsInRoot.right
+            for (choice in listOf("keepBoth", "replace", "skip")) {
+                val bounds = compose.onNodeWithTag("conflictChoice:uuid:$uuid:$choice").fetchSemanticsNode().boundsInRoot
+                assertTrue("$choice is fully on screen: ${bounds.right} <= $rootRight", bounds.right <= rootRight)
+                assertTrue("$choice starts on the content edge: ${bounds.left}", bounds.left > 0f)
+            }
+        } finally {
+            device.executeShellCommand("cmd locale set-app-locales dev.panzer.tessera.debug --locales \"\"")
+        }
     }
 
     @Test

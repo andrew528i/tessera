@@ -274,7 +274,7 @@
     <string name="import_skipped_passkey">the passkey key could not be converted</string>
     <string name="import_warnings_title">Will not be imported</string>
     <string name="import_warning_expired">expired</string>
-    <string name="import_warning_totp">one-time code kept as a custom field</string>
+    <string name="import_warning_totp">one-time code kept</string>
     <string name="import_warning_tags">tags</string>
     <string name="import_warning_history">earlier versions</string>
     <string name="import_warning_attachments">attachments</string>

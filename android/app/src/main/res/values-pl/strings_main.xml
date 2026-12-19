@@ -131,4 +131,10 @@
     <string name="newer_format_text">Inne urządzenie ma nowszą wersję, więc niektóre rzeczy są tutaj ukryte.</string>
     <string name="newer_format_update">Zaktualizuj</string>
     <string name="newer_format_later">Nie teraz</string>
+    <string name="browser_hint_sentence">Aby Tessera wypełniała strony w Chrome, włącz w Chrome „Autouzupełnianie przy użyciu innej usługi”.</string>
+    <string name="browser_hint_open">Otwórz ustawienia %1$s</string>
+    <string name="browser_hint_steps">W %1$s włącz Ustawienia → Usługi autouzupełniania → Autouzupełnianie przy użyciu innej usługi.</string>
+    <string name="browser_hint_state_off">%1$s sam wypełnia hasła</string>
+    <string name="browser_hint_hide">Ukryj</string>
+    <string name="browser_hint_row_title">Autouzupełnianie %1$s</string>
 </resources>

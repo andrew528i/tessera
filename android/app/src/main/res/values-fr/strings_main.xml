@@ -126,4 +126,10 @@
     <string name="newer_format_text">Un autre appareil a une version plus récente, certains éléments sont donc masqués ici.</string>
     <string name="newer_format_update">Mettre à jour</string>
     <string name="newer_format_later">Pas maintenant</string>
+    <string name="browser_hint_sentence">Pour que Tessera remplisse les sites dans Chrome, activez « Saisie automatique avec un autre service » dans Chrome.</string>
+    <string name="browser_hint_open">Ouvrir les réglages de %1$s</string>
+    <string name="browser_hint_steps">Dans %1$s, ouvrez Paramètres → Services de saisie automatique → Saisie automatique avec un autre service.</string>
+    <string name="browser_hint_state_off">%1$s remplit les mots de passe lui-même</string>
+    <string name="browser_hint_hide">Masquer</string>
+    <string name="browser_hint_row_title">Saisie automatique %1$s</string>
 </resources>

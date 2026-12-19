@@ -13,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,7 +75,7 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.BrowserDetection
 import dev.panzer.tessera.data.SourceLogos
-import dev.panzer.tessera.data.WebsiteIcons
+import dev.panzer.tessera.data.AppIcons
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.Mark
@@ -91,6 +93,11 @@ import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Tile
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.veiled
+import dev.panzer.tessera.ui.CUSTOM
+import dev.panzer.tessera.ui.PASSKEY
+import dev.panzer.tessera.ui.TITLE
+import dev.panzer.tessera.ui.label
+import uniffi.tessera.Kind
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.ui.theme.Palette
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -193,7 +200,7 @@ private fun ImportSourceLogo(info: uniffi.tessera.ImportSourceInfo) {
     LaunchedEffect(info.id, info.installed) {
         if (info.installed && browserId.isNotEmpty()) {
             BrowserDetection.installedPackage(context, browserId)?.let { packageName ->
-                appIcon = WebsiteIcons.appIcon(context, packageName)
+                appIcon = AppIcons.icon(context, packageName)
             }
         }
     }
@@ -642,7 +649,7 @@ fun ImportFlowScreen(
         val chosen = format ?: return
         val picked = file ?: return
         val rows = preview?.rows ?: emptyList()
-        val keys = rows.map { it.key }.filter { selectedKeys.contains(it) }
+        val keys = rows.filter { it.status == ImportRowStatus.CONFLICT || selectedKeys.contains(it.key) }.map { it.key }
         val choices = ImportChoices(keys = keys, conflicts = conflictChoices, defaultConflict = defaultConflict)
         val groupName = placementGroup.trim().ifEmpty { sourceGroupName(source.orEmpty()) }
         val placement = if (placeGroup) Placement.GROUP else if (placeNone) Placement.GENERAL else Placement.KEEP_FOLDERS
@@ -917,6 +924,7 @@ private fun IssueBlock(issue: ImportIssue, modifier: Modifier = Modifier) {
 
 private data class ReviewSection(val id: String, val title: Int, val rows: List<ImportRow>)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReviewList(
     preview: ImportPreview,
@@ -950,9 +958,9 @@ private fun ReviewList(
     val conflictRows = preview.rows.filter { !it.inRecycleBin && it.status == ImportRowStatus.CONFLICT }
     fun choiceFor(row: ImportRow): ConflictChoice = conflictChoices[row.key] ?: defaultConflict
     val importable = preview.rows.count { row ->
-        if (!selectedKeys.contains(row.key)) return@count false
-        if (row.status == ImportRowStatus.CONFLICT && !row.inRecycleBin && choiceFor(row) == ConflictChoice.SKIP) return@count false
-        true
+        val conflict = row.status == ImportRowStatus.CONFLICT && !row.inRecycleBin
+        if (conflict) return@count choiceFor(row) != ConflictChoice.SKIP
+        selectedKeys.contains(row.key)
     }
     val header = previewSummary(context, preview).joinToString(" · ").ifEmpty { context.getString(R.string.import_nothing) }
     Column(modifier) {
@@ -996,25 +1004,27 @@ private fun ReviewList(
                                 Spacer(Modifier.width(6.dp))
                                 Text(if (open) "▾" else "▸", color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
                             }
-                            Text(
-                                stringResource(if (allSelected) R.string.import_select_none else R.string.import_select_all),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Palette.accent,
-                                modifier = Modifier.clickable(role = Role.Button) {
-                                    val next = selectedKeys.toMutableSet()
-                                    if (allSelected) next.removeAll(keys.toSet())
-                                    else next.addAll(keys)
-                                    onSelected(next)
-                                }.padding(6.dp).testTag("sectionSelect:${section.id}"),
-                            )
+                            if (section.id != "conflicts") {
+                                Text(
+                                    stringResource(if (allSelected) R.string.import_select_none else R.string.import_select_all),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Palette.accent,
+                                    modifier = Modifier.clickable(role = Role.Button) {
+                                        val next = selectedKeys.toMutableSet()
+                                        if (allSelected) next.removeAll(keys.toSet())
+                                        else next.addAll(keys)
+                                        onSelected(next)
+                                    }.padding(6.dp).testTag("sectionSelect:${section.id}"),
+                                )
+                            }
                         }
                         if (section.id == "conflicts" && open && conflictRows.size > 1) {
-                            Row(
+                            FlowRow(
                                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text(stringResource(R.string.import_apply_all), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                                Text(stringResource(R.string.import_apply_all), style = MaterialTheme.typography.bodySmall, color = Palette.muted, modifier = Modifier.align(Alignment.CenterVertically))
                                 Pill(stringResource(R.string.import_choice_keep_both), defaultConflict == ConflictChoice.KEEP_BOTH, {
                                     onConflicts(emptyMap())
                                     onDefault(ConflictChoice.KEEP_BOTH)
@@ -1071,6 +1081,7 @@ private fun ReviewList(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReviewRow(
     row: ImportRow,
@@ -1089,6 +1100,7 @@ private fun ReviewRow(
         checked = checked,
         onToggle = onToggle,
         tag = "importRow:${row.key}",
+        selectable = conflictChoice == null,
         badge = row.group?.takeIf { it.isNotBlank() }?.let { group -> { Badge(group, Modifier.widthIn(max = 140.dp)) } },
         note = if (warnings.isNotEmpty()) {
             {
@@ -1115,16 +1127,16 @@ private fun ReviewRow(
                 )
                 if (row.changedFields.isNotEmpty()) {
                     Text(
-                        stringResource(R.string.import_changed_fields, row.changedFields.joinToString(", ")),
+                        stringResource(R.string.import_changed_fields, row.changedFields.joinToString(", ") { importFieldName(context, it) }),
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.muted,
                         modifier = Modifier.padding(start = 56.dp),
                     )
                 }
-                Row(
+                FlowRow(
                     Modifier.padding(start = 56.dp, top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Pill(stringResource(R.string.import_choice_keep_both), conflictChoice == ConflictChoice.KEEP_BOTH, { onChoice(ConflictChoice.KEEP_BOTH) }, tag = "conflictChoice:${row.key}:keepBoth")
                     Pill(stringResource(R.string.import_choice_replace), conflictChoice == ConflictChoice.REPLACE, { onChoice(ConflictChoice.REPLACE) }, tag = "conflictChoice:${row.key}:replace")
@@ -1135,6 +1147,13 @@ private fun ReviewRow(
             null
         },
     )
+}
+
+private fun importFieldName(context: Context, name: String): String = when {
+    name == TITLE -> context.getString(R.string.field_title)
+    name.startsWith(PASSKEY) -> context.getString(R.string.item_passkey)
+    name.startsWith(CUSTOM) -> if (name.removePrefix(CUSTOM).equals("TOTP", ignoreCase = true)) context.getString(R.string.item_one_time_code) else name.removePrefix(CUSTOM)
+    else -> label(context, name, Kind.LOGIN)
 }
 
 private fun warningList(context: Context, row: ImportRow): List<String> {

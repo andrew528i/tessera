@@ -4,19 +4,12 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.BitmapShader
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.Shader
-import android.graphics.drawable.AdaptiveIconDrawable
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
 import java.io.ByteArrayOutputStream
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -102,44 +95,8 @@ object Apps {
         }.getOrNull()
     }
 
-    private fun icon(context: Context, manager: android.content.pm.PackageManager, application: ApplicationInfo): Bitmap {
-        val drawable = manager.getApplicationIcon(application)
-        val composed = Bitmap.createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(composed)
-        if (drawable is AdaptiveIconDrawable) {
-            drawable.background?.let { layer ->
-                layer.setBounds(0, 0, ICON_SIZE, ICON_SIZE)
-                layer.draw(canvas)
-            }
-            drawable.foreground?.let { layer ->
-                layer.setBounds(0, 0, ICON_SIZE, ICON_SIZE)
-                layer.draw(canvas)
-            }
-        } else {
-            val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: ICON_SIZE
-            val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: ICON_SIZE
-            val scale = minOf(ICON_SIZE.toFloat() / width, ICON_SIZE.toFloat() / height)
-            val drawnWidth = (width * scale).roundToInt().coerceIn(1, ICON_SIZE)
-            val drawnHeight = (height * scale).roundToInt().coerceIn(1, ICON_SIZE)
-            val left = (ICON_SIZE - drawnWidth) / 2
-            val top = (ICON_SIZE - drawnHeight) / 2
-            drawable.setBounds(left, top, left + drawnWidth, top + drawnHeight)
-            drawable.draw(canvas)
-        }
-        return rounded(composed)
-    }
-
-    private fun rounded(source: Bitmap): Bitmap {
-        val side = ICON_SIZE.toFloat()
-        val output = Bitmap.createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(output)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-        }
-        val radius = side * 0.28f
-        canvas.drawRoundRect(RectF(0f, 0f, side, side), radius, radius, paint)
-        return output
-    }
+    private fun icon(context: Context, manager: android.content.pm.PackageManager, application: ApplicationInfo): Bitmap =
+        AppIcons.render(manager.getApplicationIcon(application), ICON_SIZE)
 
     private fun packageOf(url: String): String? = url.trim().lowercase()
         .takeIf { it.startsWith("androidapp://") }
@@ -150,6 +107,6 @@ object Apps {
     private fun decode(bytes: ByteArray): Bitmap? = runCatching {
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
         val fitted = if (bitmap.width == size && bitmap.height == size) bitmap else Bitmap.createScaledBitmap(bitmap, size, size, true)
-        rounded(fitted)
+        AppIcons.rounded(fitted, ICON_SIZE)
     }.getOrNull()
 }

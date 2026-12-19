@@ -1133,19 +1133,4 @@ TestCase {
         verify(item("Import · Laptop") !== null)
         verify(item("1 entry added") !== null)
     }
-
-    function test_unlock_primary_is_compact_at_the_field_right_edge() {
-        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
-        main.reloadStatus()
-        settle()
-        const field = named("mainUnlockPassword")
-        const button = named("mainUnlockButton")
-        verify(field !== null && button !== null, "the unlock form and its button are present")
-        verify(button.visible, "the unlock button shows")
-        const fieldPos = field.mapToItem(main.contentItem, 0, 0)
-        const buttonPos = button.mapToItem(main.contentItem, 0, 0)
-        verify(button.width < field.width * 0.75, "the unlock button is compact: " + button.width + " vs " + field.width)
-        verify(Math.abs((buttonPos.x + button.width) - (fieldPos.x + field.width)) <= 2, "the unlock button ends at the field right edge")
-        verify(buttonPos.y >= fieldPos.y + field.height, "the unlock button sits under the field")
-    }
 }

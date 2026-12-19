@@ -64,6 +64,9 @@ object BrowserDomains {
     }
 }
 
+fun looksLikeOneTimeCode(value: String): Boolean =
+    value.length in 4..8 && value.all(Char::isDigit)
+
 object RecentLogins {
     private const val KEEP_MILLIS = 15 * 60_000L
     private val logins = mutableMapOf<String, Pair<Recent, Long>>()
@@ -76,6 +79,7 @@ object RecentLogins {
     fun remember(target: Target, username: String?, entryId: String? = null, now: Long = System.currentTimeMillis()) {
         val key = key(target) ?: return
         val name = username?.trim()?.takeIf { it.isNotEmpty() }
+        if (name != null && entryId == null && looksLikeOneTimeCode(name)) return
         val known = logins[key]?.takeIf { now - it.second in 0 until KEEP_MILLIS }?.first
         val entry = entryId ?: known?.entryId?.takeIf { name == null || known.username.equals(name, ignoreCase = true) }
         if (name == null && entry == null) return

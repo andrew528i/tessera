@@ -401,7 +401,8 @@ class TesseraAutofillService : AutofillService() {
             if (domain != null) last = last.copy(target = last.target.copy(domain = domain))
         }
         val related = forms.filter { sameTarget(resolveTarget(it.target), resolveTarget(last.target)) }
-        val typed = related.asReversed().firstNotNullOfOrNull { form -> form.username }
+        val typed = related.asReversed().mapNotNull { form -> form.username?.trim()?.takeIf(String::isNotEmpty) }
+            .firstOrNull { name -> !looksLikeOneTimeCode(name) }
         val form = last.copy(username = last.username ?: typed)
         form.username?.let { name -> RecentLogins.remember(form.target, name) }
         PendingGenerated.clear(resolveTarget(form.target))

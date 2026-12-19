@@ -4,7 +4,10 @@ import dev.panzer.tessera.autofill.BrowserDomains
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.RecentLogins
 import dev.panzer.tessera.autofill.Target
+import dev.panzer.tessera.autofill.looksLikeOneTimeCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import uniffi.tessera.Entry
 import uniffi.tessera.Kind
@@ -25,6 +28,20 @@ class MatcherTest {
         login("Note", "https://github.com", kind = Kind.NOTE),
         login("Old", "https://github.com", trashed = 1u),
     )
+
+    @Test
+    fun aVerificationCodeIsNotKeptAsAnEarlierLogin() {
+        val target = Target("shop.example.com", null)
+        RecentLogins.forget(target)
+        RecentLogins.remember(target, "tigardrew+shop@gmail.com")
+        RecentLogins.remember(target, "6331")
+        assertEquals("tigardrew+shop@gmail.com", RecentLogins.recall(target)?.username)
+        assertTrue(looksLikeOneTimeCode("6331"))
+        assertTrue(looksLikeOneTimeCode("7358"))
+        assertFalse(looksLikeOneTimeCode("239"))
+        assertFalse(looksLikeOneTimeCode("alexmorgan"))
+        RecentLogins.forget(target)
+    }
 
     @Test
     fun exactHostsBeatSameSiteSubdomains() {

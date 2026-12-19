@@ -126,9 +126,9 @@
     <string name="newer_format_text">Un autre appareil a une version plus récente, certains éléments sont donc masqués ici.</string>
     <string name="newer_format_update">Mettre à jour</string>
     <string name="newer_format_later">Pas maintenant</string>
-    <string name="browser_hint_sentence">%1$s a besoin d\'un commutateur de plus.</string>
+    <string name="browser_hint_sentence">Chrome envoie les sites à Tessera seulement avec « Saisie automatique avec un autre service » activé.</string>
     <string name="browser_hint_open">Ouvrir les réglages de %1$s</string>
-    <string name="browser_hint_steps">Dans %1$s, activez Paramètres → Services de saisie automatique → Saisie automatique via un autre service.</string>
+    <string name="browser_hint_steps">Dans %1$s, ouvrez Paramètres → Services de saisie automatique → Saisie automatique avec un autre service.</string>
     <string name="browser_hint_state_off">%1$s remplit les mots de passe lui-même</string>
     <string name="browser_hint_hide">Masquer</string>
     <string name="browser_hint_row_title">Saisie automatique %1$s</string>

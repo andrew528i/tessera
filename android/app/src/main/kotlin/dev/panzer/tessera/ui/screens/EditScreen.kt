@@ -659,8 +659,8 @@ fun EditScreen(
         busy = true
         scope.launch(Dispatchers.Main.immediate) {
             runCatching {
-                val entry = vault.entries.value.firstOrNull { it.id == target } ?: throw TesseraException.NotFound()
-                vault.update(target, listOf(FieldValue(TOTP, uri, true)), entry.groupId)
+                val item = runCatching { vault.item(target) }.getOrNull() ?: throw TesseraException.NotFound()
+                vault.updateLoaded(target, item.revision, listOf(FieldValue(TOTP, uri, true)), item.entry.groupId)
             }.onSuccess {
                 attach = null
                 busy = false

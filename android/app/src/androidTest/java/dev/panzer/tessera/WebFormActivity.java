@@ -91,6 +91,12 @@ public class WebFormActivity extends Activity {
                     + "<input name=pw2 type=password autocomplete='new-password' placeholder='Repeat password' aria-label='Repeat password'>"
                     + "<button>Sign up</button></form>";
                 break;
+            case "figma":
+                body = "<form id=f onsubmit=\"this.innerHTML='<p>Account created</p>';report();return false\"><p>Welcome to Figma</p>"
+                    + "<input name=email type=email autocomplete=username placeholder=Email>"
+                    + "<input name=password id=current-password type=password autocomplete=new-password placeholder=Password>"
+                    + "<button>Create account</button></form>";
+                break;
             case "hidden":
                 body = "<form onsubmit='return false'><p>Check your email</p>"
                     + "<input name=email type=email autocomplete=username placeholder='Email' aria-label='Email'>"

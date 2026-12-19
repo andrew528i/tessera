@@ -172,4 +172,9 @@
     <plurals name="generator_words_count">
         <item quantity="other">%1$d 語</item>
     </plurals>
+    <string name="edit_totp_attach_title">コードを「%1$s」に保存しますか？</string>
+    <string name="edit_totp_replace_title">保存済みのコードを置き換えますか？</string>
+    <string name="edit_totp_replace_message">「%1$s」には%2$sのコードが既にあります。%3$sのコードで置き換えますか？</string>
+    <string name="edit_totp_replace_button">置き換える</string>
+    <string name="edit_totp_saved_to">コードを「%1$s」に保存しました</string>
 </resources>

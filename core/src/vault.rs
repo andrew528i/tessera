@@ -1628,7 +1628,7 @@ impl Vault {
     fn apply_locked_login(&mut self, record: Id, payload: &inbox::LockedLogin, now: u64, device_name: &str) -> Result<Id> {
         let candidates = self.candidates()?;
         let request = SaveRequest {
-            target: crate::save::Target { domain: payload.domain.clone(), package: payload.package.clone(), via_app: false, ..Default::default() },
+            target: crate::save::Target { domain: payload.domain.clone(), package: payload.package.clone(), via_app: payload.via_app, ..Default::default() },
             title: payload.title.clone(),
             username: payload.username.clone(),
             password: Zeroizing::new(payload.password.clone()),
@@ -2736,6 +2736,7 @@ mod tests {
                 update: None,
                 group: None,
                 as_new: false,
+                via_app: false,
             },
             vec![0; 32],
             |_| Ok(vec![1]),

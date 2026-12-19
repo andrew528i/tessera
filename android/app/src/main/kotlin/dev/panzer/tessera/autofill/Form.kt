@@ -23,6 +23,7 @@ data class Form(
     val digits: Boolean = false,
     val numeric: Boolean = false,
     val signup: Boolean = false,
+    val reset: Boolean = false,
     val fresh: List<AutofillId> = emptyList(),
     val current: String? = null,
     val submit: AutofillId? = null,
@@ -42,6 +43,8 @@ data class Form(
 
     val changing: Boolean get() = fresh.isNotEmpty() && fresh.size < passwords.size
 
+    val registration: Boolean get() = signup && !changing && !reset
+
     val stored: List<AutofillId> get() = if (changing) passwords - fresh.toSet() else passwords
 
     val empty: Boolean get() = usernames.isEmpty() && passwords.isEmpty() && codes.isEmpty() && cards.isEmpty()
@@ -58,7 +61,19 @@ data class Form(
         private const val MIN_BOXES = 4
         private const val MAX_SCREEN_TEXT = 4000
 
-        private val submitWords = Regex("""^(sign in|log ?in|log on|next|continue|submit|confirm|verify|sign up|register|create account|save|войти|вход|далее|продолжить|подтвердить|зарегистрироваться|создать аккаунт|сохранить|отправить)$""")
+        fun peekTarget(structure: AssistStructure): Target? {
+            var domain: String? = null
+            fun visit(node: AssistStructure.ViewNode) {
+                if (domain == null) node.webDomain?.takeIf { it.isNotBlank() }?.let { domain = it }
+                if (domain != null) return
+                for (index in 0 until node.childCount) visit(node.getChildAt(index))
+            }
+            for (index in 0 until structure.windowNodeCount) visit(structure.getWindowNodeAt(index).rootViewNode)
+            val packageName = structure.activityComponent?.packageName
+            return if (domain == null && packageName == null) null else Target(domain, packageName)
+        }
+
+        private val submitWords = Regex("""^(sign in|log ?in|log on|next|continue|submit|confirm|verify|sign up|register|create account|save|save changes|change|update|reset|войти|вход|далее|продолжить|подтвердить|зарегистрироваться|создать аккаунт|сохранить|отправить|изменить|сменить|обновить|сбросить)$""")
 
         fun parse(structure: AssistStructure, focusedId: AutofillId? = null, manual: Boolean = false, quiet: Boolean = false, previous: List<List<String>> = emptyList(), previousModes: List<AutofillScreen> = emptyList()): Form {
             val fields = mutableListOf<AssistStructure.ViewNode>()
@@ -103,7 +118,10 @@ data class Form(
             }
             for (index in 0 until structure.windowNodeCount) visit(structure.getWindowNodeAt(index).rootViewNode, true)
             fun value(nodes: List<AssistStructure.ViewNode>) =
-                nodes.firstNotNullOfOrNull { it.autofillValue?.takeIf { value -> value.isText }?.textValue?.toString()?.takeIf(String::isNotEmpty) }
+                nodes.firstNotNullOfOrNull {
+                    it.autofillValue?.takeIf { value -> value.isText }?.textValue?.toString()?.takeIf(String::isNotEmpty)
+                        ?: it.text?.toString()?.takeIf(String::isNotEmpty)
+                }
             val network = if (wifi) (if (ssid != null) value(listOf(ssid)) else heading).orEmpty() else null
             if (network != null) {
                 fields.removeAll { it === ssid }
@@ -111,11 +129,11 @@ data class Form(
             }
             val cards = if (Cards.isCardForm(hintedCards.map { it.first }, wordedCards.map { it.first })) hintedCards + wordedCards else emptyList()
             fields.removeAll { node -> cards.any { it.second === node } }
-            val screen = screenTexts.joinToString(" ").lowercase()
-            val buttonText = buttonTexts.joinToString(" ").lowercase()
+            val screen = screenTexts.joinToString("\n")
+            val buttonText = buttonTexts.joinToString(" ")
             val neutral = fields.map { node -> neutral(node, node === focused) }
             val verdict = classifyForm(AutofillForm(neutral, screen, buttonText, manual, previous.map { it.joinToString(",") }, previousModes))
-            if (!quiet) describe(structure.activityComponent?.flattenToShortString(), fields, verdict, cards, domain, focused, manual, screen, verdict.notes.joinToString("; "))
+            if (!quiet) describe(structure.activityComponent?.flattenToShortString(), fields, verdict, cards, domain, focused, manual, screen.lowercase(), verdict.notes.joinToString("; "))
             val login = verdict.login?.let { fields[it.toInt()] }
             val usernames = verdict.usernames.map { fields[it.toInt()] }
             val passwords = verdict.passwords.map { fields[it.toInt()] }
@@ -127,7 +145,8 @@ data class Form(
                 passwords = passwords.map { it.autofillId!! },
                 codes = codes.map { it.autofillId!! },
                 target = Target(domain, structure.activityComponent?.packageName),
-                username = value(listOfNotNull(login) + usernames),
+                username = value(listOfNotNull(login) + usernames) ?: verdict.labelLogin,
+                reset = verdict.reset,
                 password = value(fresh) ?: value(passwords),
                 digits = codes.size >= MIN_BOXES && codes.all { maxLength(it) == 1 },
                 numeric = passwords.isNotEmpty() && passwords.all { it.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_NUMBER },

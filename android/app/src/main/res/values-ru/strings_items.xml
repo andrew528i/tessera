@@ -181,4 +181,9 @@
         <item quantity="many">%1$d слов</item>
         <item quantity="other">%1$d слова</item>
     </plurals>
+    <string name="edit_totp_attach_title">Сохранить код в «%1$s»?</string>
+    <string name="edit_totp_replace_title">Заменить сохранённый код?</string>
+    <string name="edit_totp_replace_message">В «%1$s» уже есть код для %2$s. Заменить его кодом для %3$s?</string>
+    <string name="edit_totp_replace_button">Заменить</string>
+    <string name="edit_totp_saved_to">Код сохранён в «%1$s»</string>
 </resources>

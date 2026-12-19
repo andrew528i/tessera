@@ -95,6 +95,7 @@ impl Phone {
             update: None,
             group: None,
             as_new: false,
+            via_app: false,
         }
     }
 

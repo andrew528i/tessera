@@ -64,6 +64,16 @@ class LockedSaveTest {
         device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)?.click() ?: error("the save prompt did not appear")
     }
 
+    private fun confirmation() {
+        val change = app.getString(R.string.autofill_change)
+        val undo = app.getString(R.string.autofill_undo)
+        val deadline = System.currentTimeMillis() + 15_000
+        while (device.findObject(By.text(change).pkg(app.packageName)) == null || device.findObject(By.text(undo).pkg(app.packageName)) == null) {
+            assertTrue("the saved confirmation did not appear, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() }, System.currentTimeMillis() < deadline)
+            Thread.sleep(100)
+        }
+    }
+
     private fun sheet(): UiObject2 {
         val deadline = System.currentTimeMillis() + 15_000
         while (true) {
@@ -135,14 +145,10 @@ class LockedSaveTest {
         type("Username", "locked@example.com")
         type("Password", "locked-pass-1")
         submit()
-        sheet()
+        confirmation()
+        assertTrue("never a second Save button", device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 500) == null)
         val unlock = device.findObject(By.text(app.getString(R.string.unlock_button)).pkg(app.packageName))
-        assertEquals("the locked save sheet asks for no unlock", null, unlock)
-        assertEquals("the login field of the save sheet is there", "locked@example.com", device.findObject(By.clazz("android.widget.EditText").pkg(app.packageName))?.text)
-        assertNotNull("the locked sheet explains the save", device.findObject(By.text(app.getString(R.string.autofill_sheet_locked)).pkg(app.packageName)))
-        pick(app.getString(R.string.autofill_destination_new_group, app.getString(R.string.entry_general)))
-        shot("inbox-sheet-locked.png")
-        device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 5_000).click()
+        assertEquals("the locked confirmation asks for no unlock", null, unlock)
         waitFor("the draft is kept on this phone") { app.locked.load().any { it.username == "locked@example.com" && it.password == "locked-pass-1" } }
         waitFor("the save is logged as saved") { Diagnostics.records().any { it.area == "autofill" && it.message.startsWith("saved: ") } }
         assertEquals("the vault stays locked after a locked save", Stage.Locked, app.vault.stage.value)
@@ -171,9 +177,7 @@ class LockedSaveTest {
         type("Username", "open@example.com")
         type("Password", "open-pass-1")
         submit()
-        sheet()
-        pick(app.getString(R.string.autofill_destination_new_group, app.getString(R.string.entry_general)))
-        device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 5_000).click()
+        confirmation()
         waitFor("the login is saved right away") {
             app.vault.entries.value.any { it.username == "open@example.com" } &&
                 runBlocking { app.vault.entries.value.find { it.username == "open@example.com" }?.let { app.vault.item(it.id).fields.any { field -> field.name == "password" && field.value == "open-pass-1" } } == true }
@@ -211,6 +215,8 @@ class LockedSaveTest {
         type("Username", "existing@example.com")
         type("Password", "locked-pass-2")
         submit()
+        confirmation()
+        pick(app.getString(R.string.autofill_change)).click()
         val update = app.getString(R.string.autofill_destination_update, title, "Locked Work")
         sheet()
         pick(update).click()
@@ -263,6 +269,8 @@ class LockedSaveTest {
         type("Username", "existing@example.com")
         type("Password", "locked-pass-3")
         submit()
+        confirmation()
+        pick(app.getString(R.string.autofill_change)).click()
         val update = app.getString(R.string.autofill_destination_update, title, "Locked Work")
         sheet()
         pick(update)

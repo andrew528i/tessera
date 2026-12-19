@@ -175,4 +175,9 @@
         <item quantity="one">%1$d word</item>
         <item quantity="other">%1$d words</item>
     </plurals>
+    <string name="edit_totp_attach_title">Save the code to “%1$s”?</string>
+    <string name="edit_totp_replace_title">Replace the saved code?</string>
+    <string name="edit_totp_replace_message">“%1$s” already has a code for %2$s. Replace it with the code for %3$s?</string>
+    <string name="edit_totp_replace_button">Replace</string>
+    <string name="edit_totp_saved_to">Code saved to “%1$s”</string>
 </resources>

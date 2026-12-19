@@ -45,6 +45,8 @@ pub struct LockedLogin {
     pub group: Option<Id>,
     #[serde(default)]
     pub as_new: bool,
+    #[serde(default)]
+    pub via_app: bool,
 }
 
 impl LockedLogin {
@@ -247,6 +249,14 @@ pub fn seal(public: &[u8], vault: Id, record: Id, payload: &LockedLogin, signer:
     let body = Unsigned { magic: MAGIC.to_owned(), format: FORMAT, id: record, vault, signer, kem: ciphertext.as_ref().to_vec(), sealed };
     let signature = sign(&message(&body)?)?;
     serde_json::to_vec(&Envelope { body, signature }).map_err(|_| Error::Corrupt)
+}
+
+pub fn discard_locked(path: &Path, record: Id) -> Result<()> {
+    let mut db = replica::open(path)?;
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    tx.execute("DELETE FROM versions WHERE id = ?1", [record])?;
+    tx.commit()?;
+    Ok(())
 }
 
 pub fn save_locked(path: &Path, payload: &LockedLogin, signer: Vec<u8>, sign: impl FnOnce(&[u8]) -> Result<Vec<u8>>) -> Result<Id> {

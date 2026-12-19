@@ -113,6 +113,7 @@ import dev.panzer.tessera.data.AppSettings
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -120,11 +121,13 @@ import uniffi.tessera.Entry
 import uniffi.tessera.GroupInfo
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
+import uniffi.tessera.SaveResult
+import uniffi.tessera.SavedLogin
 import uniffi.tessera.TesseraException
 import uniffi.tessera.maskedValue
 
 class AutofillActivity : SheetActivity() {
-    enum class Mode { Pick, Entry, Save, Generate, SmsCode, Recent, Card, Passkeys }
+    enum class Mode { Pick, Entry, Save, Confirm, Generate, SmsCode, Recent, Card, Passkeys }
 
     private enum class Part { Username, Password, Code }
 
@@ -132,13 +135,19 @@ class AutofillActivity : SheetActivity() {
 
     private class Held(val entry: Entry, val choices: List<Choice>)
 
-    private data class Plan(val ready: Boolean = false, val match: MatchResult? = null, val entries: List<Entry> = emptyList(), val groups: List<GroupInfo> = emptyList())
+    private data class Plan(val ready: Boolean = false, val match: MatchResult? = null, val entries: List<Entry> = emptyList(), val groups: List<GroupInfo> = emptyList(), val related: List<Entry> = emptyList())
+
+    private data class UndoSnapshot(val id: String, val fields: List<FieldValue>, val group: String?)
+
+    private data class Confirmation(val title: String, val username: String?, val message: String, val saved: SavedLogin? = null, val record: String? = null, val snapshot: UndoSnapshot? = null, val destination: SaveDestination? = null)
 
     private lateinit var form: Form
     private lateinit var mode: Mode
+    private var confirmation by mutableStateOf<Confirmation?>(null)
+    private var adjusting by mutableStateOf(false)
 
     override val heading: String get() = when (mode) {
-        Mode.Save -> form.network?.let { if (it.isEmpty()) getString(R.string.autofill_save_wifi) else getString(R.string.autofill_save_wifi_named, it) } ?: getString(R.string.autofill_save_login, Matcher.title(this, form.target))
+        Mode.Confirm, Mode.Save -> form.network?.let { if (it.isEmpty()) getString(R.string.autofill_save_wifi) else getString(R.string.autofill_save_wifi_named, it) } ?: getString(R.string.autofill_save_login, Matcher.title(this, form.target))
         Mode.SmsCode -> getString(R.string.sms_code)
         Mode.Passkeys -> getString(R.string.autofill_passkeys_off)
         else -> getString(R.string.autofill_fill, Matcher.title(this, form.target))
@@ -146,7 +155,7 @@ class AutofillActivity : SheetActivity() {
 
     override suspend fun needsUnlock(): Boolean = when (mode) {
         Mode.Passkeys, Mode.Generate -> false
-        Mode.Save -> {
+        Mode.Save, Mode.Confirm -> {
             val vault = TesseraApplication.of(this).vault
             if (vault.isUnlockedFor(form.target)) false
             else form.network != null || !vault.canSaveLocked()
@@ -161,19 +170,12 @@ class AutofillActivity : SheetActivity() {
     private var changing = false
     private var signup = false
     private var asking by mutableStateOf<Held?>(null)
-    private var next: Intent? = null
-
-    override fun onDestroy() {
-        super.onDestroy()
-        val confirmation = next
-        next = null
-        if (confirmation != null && isFinishing) runCatching { applicationContext.startActivity(confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         mode = Mode.valueOf(intent.getStringExtra(MODE) ?: Mode.Pick.name)
         changing = intent.getBooleanExtra(CHANGING, false)
         signup = intent.getBooleanExtra(SIGNUP, false)
+        val reset = intent.getBooleanExtra(RESET, false)
         val live = live()
         form = Form(
             usernames = ids(USERNAMES),
@@ -184,6 +186,7 @@ class AutofillActivity : SheetActivity() {
             password = intent.getStringExtra(SAVED_PASSWORD),
             digits = intent.getBooleanExtra(DIGITS, false),
             signup = signup,
+            reset = reset,
             current = intent.getStringExtra(SAVED_CURRENT),
             network = intent.getStringExtra(NETWORK),
             focused = live?.focused,
@@ -217,6 +220,7 @@ class AutofillActivity : SheetActivity() {
                 }
                 step = Step.Content
             }
+            Mode.Confirm -> autoSave()
             Mode.Pick -> step = Step.Content
             Mode.Generate -> generateForSignup()
             Mode.SmsCode -> waitForCode()
@@ -229,6 +233,7 @@ class AutofillActivity : SheetActivity() {
     @Composable
     override fun Content() = when (mode) {
         Mode.Save -> Confirm()
+        Mode.Confirm -> if (adjusting) Confirm() else SavedConfirmation(confirmation)
         Mode.SmsCode -> Waiting()
         Mode.Passkeys -> TurnOnPasskeys()
         else -> asking?.let { Which(it) } ?: Picker(onPick = { id ->
@@ -400,32 +405,206 @@ class AutofillActivity : SheetActivity() {
             }
             val guess = form.guessLogin(form.target.domain != null && !form.target.viaApp)
             val name = guess.username
+            val unlocked = app.vault.isUnlockedFor(form.target)
             runCatching { app.vault.keepGenerated(password, form.target.domain, form.target.packageName, name) }
                 .onFailure { Diagnostics.log("autofill", "could not keep the generated password in the history", it) }
+            var savedInInbox = false
+            if (!unlocked) {
+                val title = Matcher.title(this@AutofillActivity, form.target)
+                runCatching {
+                    app.vault.saveLocked(form.target.domain, form.target.packageName, title, name, password, Matcher.url(form.target), null, viaApp = form.target.viaApp)
+                }.onSuccess {
+                    savedInInbox = true
+                    ConfirmedSaves.note(form.target, name, password)
+                    Diagnostics.log("autofill", "kept the generated password of ${form.target.domain ?: form.target.packageName} in the inbox")
+                }.onFailure { Diagnostics.log("autofill", "could not keep the generated password in the inbox", it) }
+            }
             Diagnostics.log("autofill", "saved the generated password for ${form.target.domain ?: form.target.packageName} username=${name != null} from=${guess.source}")
+            PendingGenerated.note(form.target, form, name, password, savedInInbox, changing, signup)
             name?.let { RecentLogins.remember(form.target, it) }
             val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.autofill_strong_password), "Tessera")
-            val targeted = form.copy(codes = emptyList(), usernames = form.usernames.takeIf { name != null && form.username != null && !changing }.orEmpty())
-            TesseraAutofillService.filled(presentations, targeted, name, password, null)?.let { dataset ->
+            val generatedForm = form.copy(codes = emptyList())
+            TesseraAutofillService.generated(presentations, generatedForm, form.username, password, form.current)?.let { dataset ->
                 app.vault.touchSession(form.target)
                 deliver(dataset, keep = true)
             }
-            Diagnostics.log("autofill", "the generated password stays as the offered dataset of the form, so the system does not ask to save it again unless a field was typed after the request")
-            next = AutofillActivity.confirmation(this@AutofillActivity, form, name, password, changing, signup)
+            finish()
+        }
+    }
+
+    private fun autoSave() {
+        step = Step.Working
+        lifecycleScope.launch(Dispatchers.Main.immediate) {
+            val app = TesseraApplication.of(this@AutofillActivity)
+            val vault = app.vault
+            val password = form.password.orEmpty()
+            val name = login.trim().ifEmpty { null }
+            val locked = !vault.isUnlockedFor(form.target)
+            val site = form.network?.let { if (it.isEmpty()) getString(R.string.autofill_save_wifi) else getString(R.string.autofill_save_wifi_named, it) } ?: Matcher.title(this@AutofillActivity, form.target)
+            val savedLabel = if (name != null) getString(R.string.autofill_saved_to, site, name) else getString(R.string.autofill_saved_to_site, site)
+            fun saveFailed(error: Throwable) {
+                Diagnostics.log("autofill", "could not save", error)
+                Toast.makeText(this@AutofillActivity, describe(this@AutofillActivity, error), Toast.LENGTH_LONG).show()
+                finish()
+            }
+            runCatching {
+                if (locked) {
+                    val known = withContext(Dispatchers.IO) { app.index.load() + app.locked.entries() }
+                    val lockGroups = withContext(Dispatchers.IO) { app.index.groups() }
+                    val cache = mutableMapOf<String, List<String>>()
+                    val verified = { pkg: String -> Matcher.verifiedHosts(this@AutofillActivity, pkg, cache) }
+                    val destination = if (form.network != null) null else {
+                        val found = SaveDestinations.lockedMatch(known, form.target, login.trim(), verified)
+                        if (found != null) SaveDestination.Update(found.id, found.title, found.groupId)
+                        else SaveDestination.New(SaveDestinations.defaultGroup(known, lockGroups, form.target, app.settings.values.first().saveGroup, verified))
+                    }
+                    val update = (destination as? SaveDestination.Update)?.id
+                    val group = (destination as? SaveDestination.New)?.groupId
+                    val asNew = destination is SaveDestination.New
+                    val record = vault.saveLocked(
+                        form.target.domain,
+                        form.target.packageName,
+                        site,
+                        name,
+                        password,
+                        Matcher.url(form.target),
+                        null,
+                        update,
+                        group,
+                        asNew,
+                        viaApp = form.target.viaApp,
+                    )
+                    ConfirmedSaves.note(form.target, name, password)
+                    Diagnostics.log("autofill", "saved: ${getString(R.string.autofill_saved, site)}")
+                    Confirmation(site, name, savedLabel, record = record, destination = destination)
+                } else if (form.network != null) {
+                    val savedMessage = TesseraAutofillService.save(this@AutofillActivity, form.target, name, password, form.current, form.network, form.registration, changing, RecentLogins.recall(form.target)?.entryId)
+                    Diagnostics.log("autofill", "saved: $savedMessage")
+                    Confirmation(site, name, savedLabel)
+                } else {
+                    val match = TesseraAutofillService.match(this@AutofillActivity, form.target, name, password, form.current, form.registration, changing, RecentLogins.recall(form.target)?.entryId)
+                    val entries = vault.entries.value
+                    val groups = vault.groups.value
+                    val destination = SaveDestinations.choose(match, entries, groups, form.target, app.settings.values.first().saveGroup, false, login.trim())
+                    val update = (destination as? SaveDestination.Update)?.id
+                    val group = (destination as? SaveDestination.New)?.groupId
+                    val asNew = destination is SaveDestination.New
+                    val snapshot = update?.let { id ->
+                        runCatching { vault.item(id) }.getOrNull()?.let { item ->
+                            UndoSnapshot(id, item.fields.map { FieldValue(it.name, it.value, it.protected) }, item.entry.groupId)
+                        }
+                    }
+                    Diagnostics.log(
+                        "autofill",
+                        "confirmed the save for ${form.target.domain ?: form.target.packageName} username=${name != null} source=$loginSource new=$asNew update=${update != null} group=${group != null} from=system locked=false",
+                    )
+                    val saved = TesseraAutofillService.saveResult(
+                        this@AutofillActivity,
+                        form.target,
+                        name,
+                        password,
+                        form.current,
+                        form.network,
+                        form.registration,
+                        changing,
+                        RecentLogins.recall(form.target)?.entryId,
+                        asNew,
+                        update,
+                        group,
+                    )
+                    Diagnostics.log("autofill", "saved: ${TesseraAutofillService.savedMessage(this@AutofillActivity, saved)}")
+                    Confirmation(site, name, savedLabel, saved = saved, snapshot = snapshot, destination = destination)
+                }
+            }.onSuccess { result ->
+                val _ = app.vault.touchSession(form.target)
+                RecentLogins.forget(form.target)
+                confirmation = result
+                step = Step.Content
+            }.onFailure { saveFailed(it) }
+        }
+    }
+
+    @Composable
+    private fun SavedConfirmation(saved: Confirmation?) {
+        if (saved == null) return
+        LaunchedEffect(saved) {
+            delay(6000)
+            finish()
+        }
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Mark(20.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    saved.message,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Palette.text,
+                    modifier = Modifier.testTag("saveConfirmed"),
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable(role = Role.Button) { adjusting = true }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .testTag("saveChange"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(stringResource(R.string.autofill_change), style = MaterialTheme.typography.labelLarge, color = Palette.accent)
+                }
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable(role = Role.Button) { undo(saved) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .testTag("saveUndo"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(stringResource(R.string.autofill_undo), style = MaterialTheme.typography.labelLarge, color = Palette.muted)
+                }
+            }
+        }
+    }
+
+    private suspend fun undoBeforeSave(app: TesseraApplication, saved: Confirmation, destination: SaveDestination?) {
+        val vault = app.vault
+        if (saved.record != null) {
+            app.locked.remove(listOf(saved.record), emptyMap())
+            runCatching { vault.discardLocked(saved.record) }.onFailure { Diagnostics.log("autofill", "could not discard the locked save", it) }
+            return
+        }
+        val result = saved.saved ?: return
+        val targetId = (destination as? SaveDestination.Update)?.id
+        when (result.result) {
+            SaveResult.CREATED -> if (destination == null || destination is SaveDestination.New) vault.purge(result.id)
+            SaveResult.UPDATED_PASSWORD, SaveResult.ADDED_LOGIN -> {
+                val snapshot = saved.snapshot
+                if (snapshot != null && targetId != snapshot.id) vault.update(snapshot.id, snapshot.fields, snapshot.group)
+            }
+            SaveResult.ALREADY_HAS_PASSWORD -> Unit
+        }
+    }
+
+    private fun undo(saved: Confirmation) {
+        step = Step.Working
+        lifecycleScope.launch(Dispatchers.Main.immediate) {
+            val app = TesseraApplication.of(this@AutofillActivity)
+            runCatching { undoBeforeSave(app, saved, null) }
+                .onSuccess { Diagnostics.log("autofill", "undid the save for ${form.target.domain ?: form.target.packageName}") }
+                .onFailure { Diagnostics.log("autofill", "could not undo the save", it) }
             finish()
         }
     }
 
     @Composable
     private fun Confirm() {
-        val app = TesseraApplication.of(this@AutofillActivity)
+        val app = TesseraApplication.of(this)
         val vault = app.vault
         val title = form.network?.let { if (it.isEmpty()) getString(R.string.autofill_save_wifi) else getString(R.string.autofill_save_wifi_named, it) }
             ?: Matcher.title(this@AutofillActivity, form.target)
-        val websites = listOfNotNull(
-            form.target.domain?.let { "https://${it.removePrefix("www.")}" },
-            form.target.packageName?.let { "androidapp://$it" },
-        )
+        val websites = Matcher.websites(this@AutofillActivity, form.target)
         val secret = form.password.orEmpty()
         val locked = !vault.isUnlockedFor(form.target)
         val entries by vault.entries.collectAsStateWithLifecycle()
@@ -436,8 +615,11 @@ class AutofillActivity : SheetActivity() {
                 Plan(ready = true)
             } else {
                 withContext(Dispatchers.IO) {
+                    val cache = mutableMapOf<String, List<String>>()
+                    val verified = { pkg: String -> Matcher.verifiedHosts(this@AutofillActivity, pkg, cache) }
                     if (locked) {
-                        Plan(ready = true, entries = app.index.load(), groups = app.index.groups())
+                        val known = app.index.load() + app.locked.entries()
+                        Plan(ready = true, entries = known, groups = app.index.groups(), related = SaveDestinations.related(known, form.target, verified))
                     } else {
                         val found = if (secret.isNotEmpty()) {
                             runCatching {
@@ -447,7 +629,7 @@ class AutofillActivity : SheetActivity() {
                                     login.trim().ifEmpty { null },
                                     secret,
                                     form.current,
-                                    signup && !changing,
+                                    form.registration,
                                     changing,
                                     RecentLogins.recall(form.target)?.entryId,
                                 )
@@ -455,7 +637,8 @@ class AutofillActivity : SheetActivity() {
                         } else {
                             null
                         }
-                        Plan(ready = true, match = found)
+                        val known = app.vault.entries.value
+                        Plan(ready = true, match = found, related = SaveDestinations.related(known, form.target, verified))
                     }
                 }
             }
@@ -463,19 +646,28 @@ class AutofillActivity : SheetActivity() {
         val poolEntries = if (locked) plan.entries else entries
         val poolGroups = if (locked) plan.groups else groups
         val fallback = remember(plan, poolEntries, poolGroups, settings.saveGroup, locked, login) {
-            SaveDestinations.choose(if (locked) null else plan.match, poolEntries, poolGroups, form.target, settings.saveGroup, locked, login)
+            if (locked) {
+                val name = login.trim()
+                val found = if (name.isEmpty()) null else plan.related.firstOrNull { it.username?.equals(name, ignoreCase = true) == true }
+                if (found != null) SaveDestination.Update(found.id, found.title, found.groupId)
+                else SaveDestination.New(SaveDestinations.defaultGroup(poolEntries, poolGroups, form.target, settings.saveGroup))
+            } else {
+                SaveDestinations.choose(plan.match, poolEntries, poolGroups, form.target, settings.saveGroup, false, login)
+            }
         }
-        var chosen by remember { mutableStateOf<SaveDestination?>(null) }
+        var chosen by remember { mutableStateOf<SaveDestination?>(if (adjusting) confirmation?.destination else null) }
         val destination = if (form.network == null) chosen?.takeIf { SaveDestinations.valid(it, poolEntries, poolGroups) } ?: fallback else null
         val matched = if (form.network == null) {
             if (locked) {
-                SaveDestinations.lockedMatch(poolEntries, form.target, login)
+                val name = login.trim()
+                if (name.isEmpty()) null else plan.related.firstOrNull { it.username?.equals(name, ignoreCase = true) == true }
             } else {
                 plan.match?.id?.let { id -> poolEntries.firstOrNull { it.id == id } }
             }
         } else {
             null
         }
+        val updateOptions = if (form.network == null) (listOfNotNull(matched) + plan.related).distinctBy { it.id } else emptyList()
         var picking by remember { mutableStateOf(false) }
         var creatingGroup by remember { mutableStateOf(false) }
         if (picking) BackHandler { picking = false }
@@ -486,7 +678,6 @@ class AutofillActivity : SheetActivity() {
             is SaveDestination.New -> stringResource(R.string.autofill_destination_new_group, groupName(current.groupId))
             null -> ""
         }
-        val updateLabel = matched?.let { stringResource(R.string.autofill_picker_update, it.title) }.orEmpty()
         val newLabel = stringResource(R.string.autofill_destination_new)
         val newGroupId = (destination as? SaveDestination.New)?.groupId ?: SaveDestinations.defaultGroup(poolEntries, poolGroups, form.target, settings.saveGroup)
         val primaryText = if (destination is SaveDestination.Update) stringResource(R.string.autofill_save_update) else stringResource(R.string.autofill_save_confirm)
@@ -512,14 +703,13 @@ class AutofillActivity : SheetActivity() {
             SaveHeader(title, websites, onDone = if (picking) ({ picking = false }) else null)
             if (picking) {
                 PickerPanel(
-                    matched = matched,
+                    matches = updateOptions,
                     destination = destination,
-                    updateLabel = updateLabel,
                     newLabel = newLabel,
                     newGroupId = newGroupId,
                     groupName = groupName,
                     groups = poolGroups,
-                    onUpdate = { matched?.let { pick(SaveDestination.Update(it.id, it.title, it.groupId)) } },
+                    onUpdate = { entry -> pick(SaveDestination.Update(entry.id, entry.title, entry.groupId)) },
                     onNew = { pick(SaveDestination.New(it)) },
                     onCreateGroup = if (locked) null else ({ creatingGroup = true }),
                 )
@@ -702,14 +892,13 @@ class AutofillActivity : SheetActivity() {
 
     @Composable
     private fun PickerPanel(
-        matched: Entry?,
+        matches: List<Entry>,
         destination: SaveDestination?,
-        updateLabel: String,
         newLabel: String,
         newGroupId: String?,
         groupName: (String?) -> String,
         groups: List<GroupInfo>,
-        onUpdate: () -> Unit,
+        onUpdate: (Entry) -> Unit,
         onNew: (String?) -> Unit,
         onCreateGroup: (() -> Unit)?,
     ) {
@@ -727,8 +916,9 @@ class AutofillActivity : SheetActivity() {
                 .border(1.dp, Palette.outline, shape)
                 .testTag("destinationPicker"),
         ) {
-            if (matched != null) {
-                DestinationOption(updateLabel, groupName(matched.groupId), { Avatar(matched.title, size = 34.dp, websites = matched.urls) }, destination is SaveDestination.Update, onUpdate, "pickUpdate")
+            matches.forEach { entry ->
+                val checked = destination is SaveDestination.Update && destination.id == entry.id
+                DestinationOption(stringResource(R.string.autofill_picker_update, entry.title), groupName(entry.groupId), { Avatar(entry.title, size = 34.dp, websites = entry.urls) }, checked, { onUpdate(entry) }, if (checked) "pickUpdate" else "pickUpdate:${entry.id}")
                 HorizontalDivider(color = Palette.outline)
             }
             DestinationOption(newLabel, groupName(newGroupId), { AddTile() }, destination is SaveDestination.New, { onNew(newGroupId) }, "pickNew")
@@ -795,12 +985,15 @@ class AutofillActivity : SheetActivity() {
         val group = (destination as? SaveDestination.New)?.groupId
         val asNew = destination is SaveDestination.New
         Diagnostics.log("autofill", "confirmed the save for ${form.target.domain ?: form.target.packageName} username=${name != null} source=$loginSource new=$asNew update=${update != null} group=${group != null} in the sheet locked=$locked")
+        val pending = confirmation?.takeIf { adjusting }
         lifecycleScope.launch(Dispatchers.Main.immediate) {
             runCatching {
+                if (pending != null) undoBeforeSave(app, pending, destination)
                 if (locked) {
                     val title = Matcher.title(this@AutofillActivity, form.target)
                     val origin = withContext(Dispatchers.IO) { app.generated.load().firstOrNull { it.password == password } }
-                    app.vault.saveLocked(form.target.domain, form.target.packageName, title, name, password, Matcher.url(form.target), origin, update, group, asNew)
+                    app.vault.saveLocked(form.target.domain, form.target.packageName, title, name, password, Matcher.url(form.target), origin, update, group, asNew, viaApp = form.target.viaApp)
+                    ConfirmedSaves.note(form.target, name, password)
                     getString(R.string.autofill_saved, title)
                 } else {
                     TesseraAutofillService.save(
@@ -810,7 +1003,7 @@ class AutofillActivity : SheetActivity() {
                         password,
                         form.current,
                         form.network,
-                        signup && !changing,
+                        form.registration,
                         changing,
                         RecentLogins.recall(form.target)?.entryId,
                         asNew,
@@ -1076,6 +1269,7 @@ class AutofillActivity : SheetActivity() {
         private const val VIA_APP = "viaApp"
         private const val CHANGING = "changing"
         private const val SIGNUP = "signup"
+        private const val RESET = "reset"
         private const val SAVED_CURRENT = "current"
         private const val NETWORK = "network"
         private const val HIDDEN = "••••••••"
@@ -1095,6 +1289,7 @@ class AutofillActivity : SheetActivity() {
             .putExtra(VIA_APP, form.target.viaApp)
             .putExtra(DIGITS, form.digits)
             .putExtra(SIGNUP, form.signup)
+            .putExtra(RESET, form.reset)
             .putExtra(SAVED_USERNAME, form.username)
             .putExtra(SAVED_CURRENT, form.current)
 
@@ -1110,6 +1305,7 @@ class AutofillActivity : SheetActivity() {
                 .putExtra(NETWORK, form.network)
                 .putExtra(CHANGING, changing)
                 .putExtra(SIGNUP, signup)
+                .putExtra(RESET, form.reset)
 
         private fun pending(context: Context, intent: Intent): PendingIntent = PendingIntent.getActivity(
             context,
@@ -1137,12 +1333,13 @@ class AutofillActivity : SheetActivity() {
 
         fun saving(context: Context, form: Form): PendingIntent = pending(
             context,
-            intent(context, form, Mode.Save, null)
+            intent(context, form, Mode.Confirm, null)
                 .putExtra(SAVED_USERNAME, form.username)
                 .putExtra(SAVED_PASSWORD, form.password)
                 .putExtra(SAVED_CURRENT, form.current)
                 .putExtra(NETWORK, form.network)
-                .putExtra(CHANGING, form.changing),
+                .putExtra(CHANGING, form.changing)
+                .putExtra(RESET, form.reset),
         )
     }
 }

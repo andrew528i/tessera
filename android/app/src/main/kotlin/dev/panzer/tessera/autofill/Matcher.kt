@@ -101,14 +101,34 @@ object Matcher {
         return hosts
     }
 
+    fun label(context: Context, packageName: String?): String? {
+        val name = packageName?.takeIf { it.isNotBlank() } ?: return null
+        return runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(name, 0)).toString() }.getOrNull()
+            ?.trim()?.takeIf { it.isNotEmpty() && it != name }
+    }
+
     fun title(context: Context, target: Target): String {
-        val app = target.packageName?.takeIf { target.domain == null }?.let { name ->
-            runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(name, 0)).toString() }.getOrNull()
+        val packageName = target.packageName
+        if (packageName != null && !Browsers.isBrowser(context, packageName)) {
+            label(context, packageName)?.let { return it }
+            named(target)?.let { return it }
         }
-        return app?.trim()?.takeIf { it.isNotEmpty() && it != target.packageName } ?: named(target) ?: context.getString(R.string.kind_login)
+        val domain = target.domain ?: packageName?.takeIf { Browsers.isBrowser(context, it) }?.let { BrowserDomains.recent(it) }
+        val site = domain?.removePrefix("www.")?.let { base(it).substringBefore('.').replaceFirstChar(Char::uppercase) }
+        return site ?: context.getString(R.string.kind_login)
     }
 
     fun title(target: Target): String = named(target) ?: "Login"
+
+    fun websites(context: Context, target: Target): List<String> {
+        val domain = target.domain ?: target.packageName?.takeIf { Browsers.isBrowser(context, it) }?.let { BrowserDomains.recent(it) }
+        val packageName = target.packageName
+        if (domain != null && (packageName == null || Browsers.isBrowser(context, packageName))) {
+            return listOf("https://${domain.removePrefix("www.")}")
+        }
+        if (packageName != null) return listOf("androidapp://$packageName")
+        return listOfNotNull(domain?.let { "https://${it.removePrefix("www.")}" })
+    }
 
     private fun named(target: Target): String? = target.domain?.removePrefix("www.")?.let { base(it).substringBefore('.').replaceFirstChar(Char::uppercase) }
         ?: target.packageName?.split('.')?.firstOrNull { it.length > 2 && it !in noise }?.replaceFirstChar(Char::uppercase)

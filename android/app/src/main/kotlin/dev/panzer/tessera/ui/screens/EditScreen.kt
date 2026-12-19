@@ -136,6 +136,8 @@ import uniffi.tessera.ItemDetails
 import uniffi.tessera.Kind
 import uniffi.tessera.Tag
 import uniffi.tessera.TesseraException
+import uniffi.tessera.TotpDestination
+import uniffi.tessera.totpReplacement
 import uniffi.tessera.typedShown
 import uniffi.tessera.typedValue
 
@@ -190,6 +192,8 @@ fun EditScreen(
     var confirmTrash by remember { mutableStateOf(false) }
     var duplicate by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
+    var attach by remember { mutableStateOf<Pair<String, TotpDestination>?>(null) }
+    var replaceAsk by remember { mutableStateOf<Pair<String, String>?>(null) }
     var tags by remember { mutableStateOf(restored?.tags ?: emptyList<Tag>()) }
     val titleFocus = remember { FocusRequester() }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -382,8 +386,7 @@ fun EditScreen(
             cancel()
         }
     }
-
-    fun save() {
+    fun save(confirmed: Boolean = false) {
         if (id != null && !dirty) {
             cancel()
             return
@@ -393,6 +396,16 @@ fun EditScreen(
             return
         }
         if (id != null && !loaded) return
+        val oldTotp = baseline[TOTP].orEmpty().trim()
+        val newTotp = values[TOTP].orEmpty().trim()
+        if (!confirmed && id != null && oldTotp.isNotEmpty() && newTotp.isNotEmpty() && oldTotp != newTotp) {
+            val site = baseline[TITLE].orEmpty().ifBlank { title.trim() }
+            val found = runCatching { totpReplacement(oldTotp, newTotp, site) }.getOrNull()
+            if (found != null) {
+                replaceAsk = found.oldAccount to found.newAccount
+                return
+            }
+        }
         busy = true
         scope.launch(Dispatchers.Main.immediate) {
             runCatching {
@@ -642,6 +655,75 @@ fun EditScreen(
         }
     }
 
+    fun attachTo(target: String, label: String, uri: String) {
+        busy = true
+        scope.launch(Dispatchers.Main.immediate) {
+            runCatching {
+                val entry = vault.entries.value.firstOrNull { it.id == target } ?: throw TesseraException.NotFound()
+                vault.update(target, listOf(FieldValue(TOTP, uri, true)), entry.groupId)
+            }.onSuccess {
+                attach = null
+                busy = false
+                onMessage(resources.getString(R.string.edit_totp_saved_to, label))
+                onDone(target)
+            }.onFailure {
+                busy = false
+                attach = null
+                onMessage(describe(context, it))
+            }
+        }
+    }
+
+    attach?.let { (uri, destination) ->
+        val target = destination.existingId ?: return@let
+        val label = destination.title
+        val newAccount = otpauthLabel(uri).let { (issuer, account) -> account ?: issuer ?: label }
+        Ungated {
+            AlertDialog(
+                onDismissRequest = { attach = null },
+                modifier = Modifier.veiled(),
+                containerColor = Palette.surface,
+                title = {
+                    Text(if (destination.replace) stringResource(R.string.edit_totp_replace_title) else stringResource(R.string.edit_totp_attach_title, label))
+                },
+                text = {
+                    if (destination.replace) {
+                        Text(
+                            stringResource(R.string.edit_totp_replace_message, label, destination.oldAccount ?: label, newAccount),
+                            color = Palette.muted,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { attachTo(target, label, uri) }, modifier = Modifier.testTag("totpAttach")) {
+                        Text(stringResource(if (destination.replace) R.string.edit_totp_replace_button else R.string.edit_save))
+                    }
+                },
+                dismissButton = { TextButton(onClick = { attach = null }) { Text(stringResource(R.string.entry_cancel)) } },
+            )
+        }
+    }
+
+    replaceAsk?.let { (oldAccount, newAccount) ->
+        val site = title.trim().ifEmpty { baseline[TITLE].orEmpty() }
+        Ungated {
+            AlertDialog(
+                onDismissRequest = { replaceAsk = null },
+                modifier = Modifier.veiled(),
+                containerColor = Palette.surface,
+                title = { Text(stringResource(R.string.edit_totp_replace_title)) },
+                text = { Text(stringResource(R.string.edit_totp_replace_message, site, oldAccount, newAccount), color = Palette.muted) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        replaceAsk = null
+                        save(true)
+                    }, modifier = Modifier.testTag("confirmTotpReplace")) { Text(stringResource(R.string.edit_totp_replace_button), color = Palette.danger) }
+                },
+                dismissButton = { TextButton(onClick = { replaceAsk = null }) { Text(stringResource(R.string.entry_cancel)) } },
+            )
+        }
+    }
+
     if (scanning) {
         Ungated {
             Dialog(onDismissRequest = { scanning = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -660,12 +742,24 @@ fun EditScreen(
                                         scanAttempt++
                                         return@launch
                                     }
+                                    val normalized = scanned.trim()
                                     scanning = false
                                     scanNote = null
-                                    values[TOTP] = scanned.trim()
-                                    val (issuer, account) = otpauthLabel(scanned)
-                                    if (title.isBlank() && issuer != null) title = issuer
-                                    if (kind == Kind.LOGIN && values[USERNAME].isNullOrBlank() && account != null) values[USERNAME] = account
+                                    val destination = if (id == null) runCatching { vault.totpDestination(normalized) }.getOrNull() else null
+                                    if (id == null && destination?.existingId != null) {
+                                        attach = normalized to destination
+                                        return@launch
+                                    }
+                                    values[TOTP] = normalized
+                                    if (title.isBlank() && destination != null) title = destination.title
+                                    val suggested = destination?.username
+                                    if (kind == Kind.LOGIN && values[USERNAME].isNullOrBlank() && suggested != null) {
+                                        values[USERNAME] = suggested
+                                    } else if (destination == null) {
+                                        val (issuer, account) = otpauthLabel(scanned)
+                                        if (title.isBlank() && issuer != null) title = issuer
+                                        if (kind == Kind.LOGIN && values[USERNAME].isNullOrBlank() && account != null) values[USERNAME] = account
+                                    }
                                     onMessage(resources.getString(R.string.edit_totp_added))
                                 }
                             },

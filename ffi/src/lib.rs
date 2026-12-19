@@ -398,6 +398,21 @@ pub struct Code {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct TotpDestination {
+    pub existing_id: Option<String>,
+    pub title: String,
+    pub username: Option<String>,
+    pub replace: bool,
+    pub old_account: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct TotpReplacement {
+    pub old_account: String,
+    pub new_account: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct EntryRef {
     pub id: String,
     pub title: String,
@@ -791,9 +806,10 @@ fn save_request(
     as_new: bool,
     group: Option<String>,
     update: Option<String>,
+    verified: Vec<VerifiedHosts>,
 ) -> Outcome<tessera_core::save::SaveRequest> {
     Ok(tessera_core::save::SaveRequest {
-        target: tessera_core::save::Target { domain, package: package_name, via_app, ..Default::default() },
+        target: tessera_core::save::Target { domain, package: package_name, via_app, verified: verified_apps(verified) },
         title,
         username,
         password: Zeroizing::new(password),
@@ -1587,6 +1603,45 @@ impl Tessera {
         Ok(())
     }
 
+    pub fn totp_destination(&self, text: String) -> Outcome<TotpDestination> {
+        let totp = Totp::parse(text.trim())?;
+        self.with(|vault| {
+            let entries: Vec<tessera_core::totp::Entry> = vault
+                .entries()?
+                .into_iter()
+                .filter(|item| item.kind == tessera_core::Kind::Login)
+                .map(|item| tessera_core::totp::Entry {
+                    id: item.id,
+                    title: item.value(field::TITLE).unwrap_or_default().to_owned(),
+                    username: item.value(field::USERNAME).filter(|name| !name.is_empty()).map(str::to_owned),
+                    urls: item.value(field::URLS).map(|urls| urls.lines().map(str::to_owned).collect()).unwrap_or_default(),
+                    has_totp: item.value(field::TOTP).is_some(),
+                })
+                .collect();
+            let destination = tessera_core::totp::destination(&totp, &entries);
+            Ok(match destination {
+                tessera_core::totp::Destination::Existing { id, title, username, replace } => {
+                    let old_account = if replace {
+                        vault
+                            .item(id)?
+                            .value(field::TOTP)
+                            .and_then(|old| Totp::parse(old).ok())
+                            .map(|old| {
+                                let fallback = username.as_deref().filter(|name| !name.is_empty()).unwrap_or(&title);
+                                old.account_name(fallback)
+                            })
+                    } else {
+                        None
+                    };
+                    TotpDestination { existing_id: Some(id.to_string()), title, username, replace, old_account }
+                }
+                tessera_core::totp::Destination::New { title, username } => {
+                    TotpDestination { existing_id: None, title, username, replace: false, old_account: None }
+                }
+            })
+        })
+    }
+
     pub fn totp(&self, id: String) -> Outcome<Code> {
         let target = self::id(&id)?;
         self.with(|vault| {
@@ -1680,6 +1735,7 @@ impl Tessera {
         update: Option<String>,
         group: Option<String>,
         as_new: bool,
+        via_app: bool,
     ) -> Outcome<String> {
         let update = update.as_deref().map(id).transpose()?;
         let group = group.as_deref().map(id).transpose()?;
@@ -1700,9 +1756,16 @@ impl Tessera {
             update,
             group,
             as_new,
+            via_app,
         };
         let record = inbox::save_locked(&self.replica, &payload, self.identity.spki().to_vec(), |message| self.identity.sign(message))?;
         Ok(record.to_string())
+    }
+
+    pub fn discard_locked(&self, record: String) -> Outcome<()> {
+        let record = id(&record)?;
+        tessera_core::inbox::discard_locked(&self.replica, record)?;
+        Ok(())
     }
 
     pub fn apply_inbox(&self) -> Outcome<Vec<InboxResult>> {
@@ -1726,8 +1789,9 @@ impl Tessera {
         changing: bool,
         picked: Option<String>,
         as_new: bool,
+        verified: Vec<VerifiedHosts>,
     ) -> Outcome<SaveMatch> {
-        let request = save_request(domain, package_name, via_app, title, username, password, current, signup, changing, picked, as_new, None, None)?;
+        let request = save_request(domain, package_name, via_app, title, username, password, current, signup, changing, picked, as_new, None, None, verified)?;
         self.with(|vault| {
             let found = vault.match_save(&request)?;
             Ok(SaveMatch {
@@ -1755,8 +1819,9 @@ impl Tessera {
         as_new: bool,
         update: Option<String>,
         group: Option<String>,
+        verified: Vec<VerifiedHosts>,
     ) -> Outcome<SavedLogin> {
-        let request = save_request(domain, package_name, via_app, title, username, password, current, signup, changing, picked, as_new, group, update)?;
+        let request = save_request(domain, package_name, via_app, title, username, password, current, signup, changing, picked, as_new, group, update, verified)?;
         self.with(|vault| {
             let outcome = vault.save_login(&request)?;
             let result = match outcome {
@@ -1971,7 +2036,9 @@ pub struct AutofillVerdict {
     pub fresh: Vec<u32>,
     pub login: Option<u32>,
     pub focused_other: Option<u32>,
+    pub label_login: Option<String>,
     pub signup: bool,
+    pub reset: bool,
     pub local_part: bool,
     pub email_code: bool,
     pub screen: AutofillScreen,
@@ -2052,7 +2119,9 @@ pub fn classify_form(form: AutofillForm) -> AutofillVerdict {
         fresh: verdict.fresh.into_iter().map(index).collect(),
         login: verdict.login.map(index),
         focused_other: verdict.focused_other.map(index),
+        label_login: verdict.label_login,
         signup: verdict.signup,
+        reset: verdict.reset,
         local_part: verdict.local_part,
         email_code: verdict.email_code,
         screen: match verdict.screen {
@@ -2074,6 +2143,11 @@ pub struct VerifiedHosts {
 
 fn verified_apps(verified: Vec<VerifiedHosts>) -> Vec<tessera_core::save::VerifiedApp> {
     verified.into_iter().map(|app| tessera_core::save::VerifiedApp { package: app.package, hosts: app.hosts }).collect()
+}
+
+#[uniffi::export]
+pub fn totp_replacement(old_value: String, new_value: String, site: String) -> Option<TotpReplacement> {
+    tessera_core::totp::replacement(&old_value, &new_value, &site).map(|found| TotpReplacement { old_account: found.old_account, new_account: found.new_account })
 }
 
 #[uniffi::export]
@@ -2755,6 +2829,7 @@ mod tests {
                     false,
                     None,
                     false,
+                    vec![],
                 )
                 .unwrap_err()
                 .to_string(),
@@ -2774,6 +2849,7 @@ mod tests {
                 1_000,
                 None,
                 None,
+                false,
                 false,
             )
             .unwrap();
@@ -2801,6 +2877,7 @@ mod tests {
                 false,
                 None,
                 false,
+                vec![],
             )
             .unwrap();
         assert_eq!(found.existing_title.as_deref(), Some("Shop"));
@@ -2819,11 +2896,44 @@ mod tests {
                 false,
                 None,
                 None,
+                vec![],
             )
             .unwrap();
         assert_eq!(saved.result, SaveResult::UpdatedPassword);
         assert!(tessera.entries().unwrap()[0].has_password);
         let item = tessera.item(saved.id.clone()).unwrap();
         assert_eq!(item.fields.iter().find(|field| field.name == "password").unwrap().value, "secret-2");
+    }
+
+    #[test]
+    fn an_otpauth_code_finds_the_saved_login_and_names_replacement_accounts_through_the_ffi() {
+        let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera.found("correct horse battery", "Pixel", kdf).unwrap();
+        let old = "otpauth://totp/GitHub:me@example.com?secret=JBSWY3DPEHPK3PXP";
+        let value = |name: &str, value: &str, protected: bool| FieldValue { name: name.into(), value: Some(value.into()), protected };
+        let id = tessera
+            .create(
+                Kind::Login,
+                vec![
+                    value(field::TITLE, "GitHub", false),
+                    value(field::USERNAME, "me@example.com", false),
+                    value(field::URLS, "https://github.com", false),
+                    value(field::TOTP, old, true),
+                ],
+                None,
+            )
+            .unwrap();
+        let destination = tessera.totp_destination("otpauth://totp/GitHub:me@example.com?secret=JBSWY3DPEHPK3PXQ".into()).unwrap();
+        assert_eq!(destination.existing_id.as_deref(), Some(id.as_str()));
+        assert!(destination.replace);
+        assert_eq!(destination.old_account.as_deref(), Some("me@example.com"));
+        let new = "otpauth://totp/GitHub:other@example.com?secret=JBSWY3DPEHPK3PXQ";
+        let replacement = totp_replacement(old.into(), new.into(), "GitHub".into()).unwrap();
+        assert_eq!((replacement.old_account.as_str(), replacement.new_account.as_str()), ("me@example.com", "other@example.com"));
+        let fresh = tessera.totp_destination("otpauth://totp/GitLab:me@example.com?secret=JBSWY3DPEHPK3PXP".into()).unwrap();
+        assert_eq!(fresh.existing_id, None);
+        assert_eq!((fresh.title.as_str(), fresh.username.as_deref()), ("GitLab", Some("me@example.com")));
     }
 }

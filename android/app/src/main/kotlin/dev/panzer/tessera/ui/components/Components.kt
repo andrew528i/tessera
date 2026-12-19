@@ -110,25 +110,27 @@ fun Avatar(title: String, size: Dp = 42.dp, websites: List<String> = emptyList()
 fun rememberWebsiteIcon(websites: List<String>): ImageBitmap? {
     val context = LocalContext.current
     val icon by produceState<ImageBitmap?>(null, websites) {
-        var shown: String? = null
-        websites.mapNotNull(Search::site).distinct().forEach { site ->
-            val found = WebsiteIcons.load(context, site) ?: return@forEach
-            if (found.width > (value?.width ?: 0)) {
-                value = normalizeIcon(found)
-                shown = site
-            }
-        }
-        shown?.let { site -> WebsiteIcons.sharper(context, site)?.let { value = normalizeIcon(it) } }
-        if (value == null) {
-            val packages = websites.mapNotNull { url ->
-                url.trim().lowercase().takeIf { it.startsWith("androidapp://") }?.removePrefix("androidapp://")
-            }.distinct()
-            val vault = TesseraApplication.of(context).vault
+        val packages = websites.mapNotNull { url ->
+            url.trim().lowercase().takeIf { it.startsWith("androidapp://") }?.removePrefix("androidapp://")
+        }.distinct()
+        val vault = TesseraApplication.of(context).vault
+        if (packages.isNotEmpty()) {
             for (packageName in packages) {
                 val found = Apps.resolve(context, packageName, vault).icon ?: continue
                 value = found
                 break
             }
+        }
+        if (value == null) {
+            var shown: String? = null
+            websites.mapNotNull(Search::site).distinct().forEach { site ->
+                val found = WebsiteIcons.load(context, site) ?: return@forEach
+                if (found.width > (value?.width ?: 0)) {
+                    value = normalizeIcon(found)
+                    shown = site
+                }
+            }
+            shown?.let { site -> WebsiteIcons.sharper(context, site)?.let { value = normalizeIcon(it) } }
         }
     }
     return icon

@@ -79,4 +79,8 @@
     <string name="quick_one_time_code">Kod jednorazowy</string>
     <string name="quick_copy">Kopiuj: %1$s</string>
     <string name="autofill_sheet_locked">Dodawane po odblokowaniu Tessera</string>
+    <string name="autofill_saved_to">Zapisano w Tesserze · %1$s · %2$s</string>
+    <string name="autofill_saved_to_site">Zapisano w Tesserze · %1$s</string>
+    <string name="autofill_change">Zmień</string>
+    <string name="autofill_undo">Cofnij</string>
 </resources>

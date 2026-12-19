@@ -77,7 +77,9 @@ pub struct Verdict {
     pub fresh: Vec<usize>,
     pub login: Option<usize>,
     pub focused_other: Option<usize>,
+    pub label_login: Option<String>,
     pub signup: bool,
+    pub reset: bool,
     pub local_part: bool,
     pub email_code: bool,
     pub screen: Screen,
@@ -113,6 +115,84 @@ static SIGNUP_SUBSTR: LazyLock<Regex> = LazyLock::new(|| {
 });
 static SIGNIN_BOUNDED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"sign in|log in|login|log on|welcome back|already have an account").unwrap());
+static EMAIL_TOKEN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[A-Za-z0-9][A-Za-z0-9._%+\-]*@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+").unwrap());
+static LOGIN_IS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(?:your\s+|ваш\s+|dein\s+|tu\s+|su\s+|ton\s+|tuo\s+|twój\s+|seu\s+|あなたの\s*)?(?:username|user\s*name|user\s*id|login\s*name|login|логин|имя\s+пользователя|никнейм|логин\s+пользователя|benutzername|nombre\s+de\s+usuario|usuario|nom\s+d['’]utilisateur|utilisateur|nome\s+utente|nazwa\s+użytkownika|nome\s+de\s+usuário|ユーザー名|ログイン名)\s*(?:is|это|ist|es|est|è|jest|é|は|:|：|=|-|—|–)\s*([^\s,;<>()]{3,64})").unwrap()
+});
+static LOGIN_WITH: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(?:log\s*in|sign\s*in|logged\s*in|signed\s*in)\s+(?:with|as)\s+([^\s,;<>()]{3,64})|(?:вошли|входите|вход|вход\s+как|вы\s+вошли)\s+как\s+([^\s,;<>()]{3,64})").unwrap()
+});
+static EMAIL_EXCLUDE: &[&str] = &["support", "help", "contact", "privacy", "legal", "noreply", "no-reply", "feedback", "customer", "sales", "abuse", "security", "hello", "info"];
+static EMAIL_ACCOUNT_CONTEXT: &[&str] = &["your ", "your account", "account", "logged", "signed", "sent to", "sent an", "code", "verify", "recovery", "registered", "email", "аккаунт", "почт", "отправил", "код", "восстанов", "подтверд"];
+static STOPWORDS: &[&str] = &["required", "required.", "empty", "invalid", "available", "taken", "optional", "here", "not", "your", "the", "a", "you", "will", "can", "must", "is", "are", "was", "were", "this", "that", "with", "for", "and", "or"];
+
+fn login_token(raw: &str) -> Option<String> {
+    let token = raw.trim().trim_matches(|character: char| matches!(character, '.' | ',' | ';' | ':' | '!' | '?' | ')' | '(' | ']' | '[' | '"' | '\'' | '`' | '»' | '«'));
+    let lower = token.to_lowercase();
+    if token.is_empty() || token.chars().count() < 2 || token.chars().count() > 64 {
+        return None;
+    }
+    if STOPWORDS.contains(&lower.as_str()) {
+        return None;
+    }
+    if token.contains('*') || token.contains('•') || token.contains('∙') || token.contains('·') || token.contains('…') || token.contains('/') || token.contains('\\') {
+        return None;
+    }
+    if token.chars().all(|character| character.is_ascii_digit()) {
+        return None;
+    }
+    if !token.chars().any(|character| character.is_alphanumeric()) {
+        return None;
+    }
+    if token.contains('@') {
+        let valid = EMAIL_TOKEN.find_iter(token).any(|found| found.as_str().eq_ignore_ascii_case(token));
+        if !valid {
+            return None;
+        }
+    }
+    Some(token.to_owned())
+}
+
+pub fn label_login(text: &str) -> Option<String> {
+    for pattern in [&*LOGIN_IS, &*LOGIN_WITH] {
+        for captures in pattern.captures_iter(text) {
+            let token = (1..captures.len()).find_map(|group| captures.get(group)).map(|found| found.as_str());
+            if let Some(found) = token
+                && let Some(valid) = login_token(found)
+            {
+                return Some(valid);
+            }
+        }
+    }
+    let mut emails: Vec<String> = Vec::new();
+    let mut contextual_emails: Vec<String> = Vec::new();
+    for line in text.lines() {
+        for found in EMAIL_TOKEN.find_iter(line) {
+            let email = found.as_str();
+            let local = email.split('@').next().unwrap_or("").to_lowercase();
+            let before = line[..found.start()].to_lowercase();
+            let near_exclude = EMAIL_EXCLUDE.iter().any(|word| local.contains(word) || before.trim_end().ends_with(word));
+            if near_exclude {
+                continue;
+            }
+            let window = &before[before.len().saturating_sub(48)..];
+            if EMAIL_ACCOUNT_CONTEXT.iter().any(|word| window.contains(word)) && !contextual_emails.iter().any(|known| known.eq_ignore_ascii_case(email)) {
+                contextual_emails.push(email.to_owned());
+            }
+            if !emails.iter().any(|known| known.eq_ignore_ascii_case(email)) {
+                emails.push(email.to_owned());
+            }
+        }
+    }
+    if contextual_emails.len() == 1 {
+        return Some(contextual_emails.remove(0));
+    }
+    if emails.len() == 1 {
+        return Some(emails.remove(0));
+    }
+    None
+}
 
 fn camel(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len() + 8);
@@ -377,13 +457,48 @@ impl Field {
     }
 
     fn marks_current(&self) -> bool {
-        if self.autocomplete().iter().any(|token| token == "current-password") {
+        let hints = self.hints();
+        let autocomplete = self.autocomplete();
+        if autocomplete.iter().any(|token| token == "current-password") {
             return true;
         }
-        if self.hints().iter().any(|hint| hint.contains("currentpassword") || hint.contains("current-password")) {
+        if hints.iter().any(|hint| hint.contains("currentpassword") || hint.contains("current-password")) {
             return true;
+        }
+        let visible = [
+            self.hint.clone().unwrap_or_default(),
+            self.label.clone().unwrap_or_default(),
+            Self::lower_value(&self.placeholder),
+            Self::lower_value(&self.aria_label),
+            Self::lower_value(&self.html_label),
+            Self::lower_value(&self.title),
+        ]
+        .join(" ");
+        if current_words(&clean(&visible).to_lowercase()) {
+            return true;
+        }
+        let explicit_new = autocomplete.iter().any(|token| token == "new-password")
+            || hints.iter().any(|hint| {
+                hint.contains("newpassword") || hint.contains("new-password") || hint.contains("new-passwor") || hint.contains("newpass")
+            });
+        if explicit_new {
+            return false;
         }
         current_words(&self.clean_words())
+    }
+
+    fn explicit_username(&self) -> bool {
+        let words = self.clean_words();
+        local_words(&words)
+            || self.hints().iter().any(|hint| hint.contains("username") || hint.contains("nickname"))
+            || self.autocomplete().iter().any(|token| token == "username" || token == "nickname")
+    }
+
+    fn email_like(&self) -> bool {
+        self.html_type() == "email"
+            || self.hints().iter().any(|hint| hint.contains("email"))
+            || self.autocomplete().iter().any(|token| token == "email")
+            || email_words(&self.clean_words())
     }
 
     fn marks_new_label(&self) -> bool {
@@ -669,16 +784,24 @@ pub fn classify(input: &Input) -> Verdict {
     let buttons = input.buttons.to_lowercase();
     let (mode, mode_why) = screen_mode(&screen, &buttons);
     notes.push(mode_why.into());
+    let reset = change_screen(&screen) || change_screen(&buttons);
+    let before_password = |index: usize| first_password.and_then(|position| work.iter().position(|item| item == &index).map(|at| at < position));
     let login = usernames
         .iter()
         .copied()
         .find(|index| Some(*index) == focused)
         .or_else(|| {
-            first_password.and_then(|position| {
-                usernames.iter().copied().rfind(|index| work.iter().position(|item| item == index).is_some_and(|at| at < position))
-            })
+            let before: Vec<usize> = usernames.iter().copied().filter(|index| before_password(*index).unwrap_or(true)).collect();
+            before
+                .iter()
+                .copied()
+                .rev()
+                .find(|index| input.fields[*index].explicit_username() && !input.fields[*index].email_like())
+                .or_else(|| before.iter().copied().rev().find(|index| !input.fields[*index].email_like()))
+                .or_else(|| before.last().copied())
         })
         .or_else(|| usernames.first().copied());
+    let label_login = label_login(&input.screen);
     let fresh = fresh_passwords(&input.fields, &passwords, mode, change_screen(&screen));
     let code_text: String = codes.iter().map(|index| input.fields[*index].words()).collect::<Vec<_>>().join(" ");
     let code_hint_sms = codes.iter().any(|index| {
@@ -739,7 +862,9 @@ pub fn classify(input: &Input) -> Verdict {
         fresh: fresh.clone(),
         login,
         focused_other,
+        label_login,
         signup: !fresh.is_empty(),
+        reset,
         local_part: local,
         email_code,
         screen: mode,
@@ -887,6 +1012,37 @@ mod tests {
             ..Input::default()
         });
         assert!(plain.fresh.is_empty());
+    }
+
+    #[test]
+    fn a_new_password_hint_beats_a_current_password_id_or_name() {
+        let email = web("email", "username", ("Email", "email"));
+        let mut by_hint = password("Password", &["new-password"]);
+        by_hint.html_type = "password".into();
+        by_hint.name = Some("password".into());
+        by_hint.html_id = Some("current-password".into());
+        let hint = classify(&Input {
+            fields: vec![email.clone(), by_hint],
+            screen: "Welcome to Figma".into(),
+            buttons: "Create account".into(),
+            ..Input::default()
+        });
+        assert_eq!(hint.fresh, vec![1]);
+        assert!(hint.signup);
+
+        let mut by_autocomplete = password("Password", &[]);
+        by_autocomplete.html_type = "password".into();
+        by_autocomplete.name = Some("current-password".into());
+        by_autocomplete.html_id = Some("current-password".into());
+        by_autocomplete.autocomplete = "new-password".into();
+        let autocomplete = classify(&Input {
+            fields: vec![email, by_autocomplete],
+            screen: "Welcome to Figma".into(),
+            buttons: "Create account".into(),
+            ..Input::default()
+        });
+        assert_eq!(autocomplete.fresh, vec![1]);
+        assert!(autocomplete.signup);
     }
 
     #[test]
@@ -1319,5 +1475,60 @@ mod tests {
         let pair = classify_fields(vec![password("Password", &["password"]), password("Confirm", &["password"])]);
         assert!(!pair.unknown);
         assert_eq!(pair.fresh.len(), 2);
+    }
+
+    #[test]
+    fn a_username_shown_in_a_label_is_read_from_the_screen() {
+        assert_eq!(label_login("Your username is alexmorgan27023"), Some("alexmorgan27023".into()));
+        assert_eq!(label_login("Your username is\nalexmorgan27023\nKeep it safe"), Some("alexmorgan27023".into()));
+        assert_eq!(label_login("Log in with tigardrew+trello@gmail.com"), Some("tigardrew+trello@gmail.com".into()));
+        assert_eq!(label_login("Finish setting up your account\n  tigardrew+bitbucket@gmail.com  "), Some("tigardrew+bitbucket@gmail.com".into()));
+        assert_eq!(label_login("Ваш логин: alex_org"), Some("alex_org".into()));
+        assert_eq!(
+            label_login("Reset password — Please set your new password for your Zoom account: tigardrew+zoom@gmail.com"),
+            Some("tigardrew+zoom@gmail.com".into())
+        );
+        assert_eq!(label_login("Log in with ti****@gmail.com"), None);
+        assert_eq!(label_login("Username is required"), None);
+        assert_eq!(label_login("Need help? Contact support@example.com"), None);
+        let mut password_field = password("Password", &["new-password"]);
+        password_field.key = "password".into();
+        let verdict = classify(&Input {
+            fields: vec![password_field],
+            screen: "Your username is\nalexmorgan27023".into(),
+            ..Input::default()
+        });
+        assert_eq!(verdict.label_login.as_deref(), Some("alexmorgan27023"));
+    }
+
+    #[test]
+    fn an_explicit_username_field_beats_the_email_field() {
+        let email = web("email", "", ("Email", "email"));
+        let username = web("text", "", ("Username", "username"));
+        let mut pass = web("password", "new-password", ("Password", "password"));
+        pass.masked = true;
+        let verdict = classify(&Input {
+            fields: vec![email, username, pass],
+            screen: "Join Twitch today".into(),
+            ..Input::default()
+        });
+        assert_eq!(verdict.usernames, vec![0, 1]);
+        assert_eq!(verdict.login, Some(1));
+    }
+
+    #[test]
+    fn a_reset_password_screen_is_not_a_sign_up() {
+        let reset = classify(&Input {
+            fields: vec![password("New password", &["password"]), password("Confirm", &["password"])],
+            screen: "Reset your password\nEnter your new password".into(),
+            ..Input::default()
+        });
+        assert!(reset.reset);
+        let signup = classify(&Input {
+            fields: vec![password("Create a password", &["new-password"])],
+            screen: "Create your account".into(),
+            ..Input::default()
+        });
+        assert!(!signup.reset);
     }
 }

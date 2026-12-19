@@ -103,6 +103,7 @@ import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Veil
 import dev.panzer.tessera.ui.components.groupFilter
 import dev.panzer.tessera.ui.screens.NewGroupDialog
+import dev.panzer.tessera.ui.components.rememberGroupFling
 import dev.panzer.tessera.ui.components.rememberGroupTabs
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
@@ -1014,6 +1015,7 @@ class AutofillActivity : SheetActivity() {
             HorizontalPager(
                 state = tabs.pager,
                 userScrollEnabled = query.isBlank(),
+                flingBehavior = rememberGroupFling(tabs.pager),
                 key = { tabs.order.getOrElse(it) { "" } },
                 verticalAlignment = Alignment.Top,
             ) { page ->

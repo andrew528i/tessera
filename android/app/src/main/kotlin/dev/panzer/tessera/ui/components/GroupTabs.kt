@@ -1,9 +1,11 @@
 package dev.panzer.tessera.ui.components
 
 import android.view.HapticFeedbackConstants
+import android.view.ViewConfiguration
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +16,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.TargetedFlingBehavior
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -43,6 +48,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -57,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import dev.panzer.tessera.R
 import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.ui.theme.Palette
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import uniffi.tessera.Entry
@@ -77,6 +84,35 @@ class GroupTabs(val order: List<String>, val pager: PagerState, val pills: LazyL
     fun show(key: String) {
         val index = order.indexOf(key)
         if (index >= 0) scope.launch { pager.animateScrollToPage(index, animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) }
+    }
+}
+
+@Composable
+fun rememberGroupFling(state: PagerState): TargetedFlingBehavior {
+    val minimum = ViewConfiguration.get(LocalContext.current).scaledMinimumFlingVelocity.toFloat()
+    val fallback = PagerDefaults.flingBehavior(state)
+    return remember(state, fallback, minimum) {
+        object : TargetedFlingBehavior {
+            override suspend fun ScrollScope.performFling(initialVelocity: Float, onRemainingDistanceUpdated: (Float) -> Unit): Float {
+                if (abs(initialVelocity) >= minimum) {
+                    val direction = if (initialVelocity > 0f) 1 else -1
+                    val target = (state.currentPage + direction).coerceIn(0, state.pageCount - 1)
+                    val pageSize = state.layoutInfo.pageSize.toFloat()
+                    if (target != state.currentPage && pageSize > 0f) {
+                        val fraction = state.currentPageOffsetFraction
+                        val delta = if (target > state.currentPage) (1f - fraction) * pageSize else -(1f + fraction) * pageSize
+                        var last = 0f
+                        animate(0f, delta, animationSpec = tween(220)) { value, _ ->
+                            val step = value - last
+                            if (step != 0f) scrollBy(step)
+                            last = value
+                        }
+                        return 0f
+                    }
+                }
+                return fallback.run { this@performFling.performFling(initialVelocity, onRemainingDistanceUpdated) }
+            }
+        }
     }
 }
 

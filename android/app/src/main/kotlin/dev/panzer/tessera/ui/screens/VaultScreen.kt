@@ -115,6 +115,7 @@ import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.groupFilter
 import dev.panzer.tessera.ui.components.heldTint
+import dev.panzer.tessera.ui.components.rememberGroupFling
 import dev.panzer.tessera.ui.components.rememberGroupTabs
 import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.components.veiled
@@ -224,6 +225,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                 HorizontalPager(
                     state = tabs.pager,
                     userScrollEnabled = !narrowed,
+                    flingBehavior = rememberGroupFling(tabs.pager),
                     key = { tabs.order.getOrElse(it) { "" } },
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->

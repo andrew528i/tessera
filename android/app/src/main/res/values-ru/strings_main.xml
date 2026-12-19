@@ -44,7 +44,7 @@
     <string name="vault_lock">Заблокировать</string>
     <string name="vault_settings">Настройки</string>
     <string name="vault_empty_title">Паролей пока нет</string>
-    <string name="vault_empty_hint">Добавьте первый логин или просто войдите куда-нибудь как обычно, и Tessera предложит его сохранить.</string>
+    <string name="vault_empty_hint">Добавьте первый логин или просто войдите куда-нибудь как обычно, и Tessera предложит его сохранить.</string>
     <string name="vault_empty_add">Добавить логин</string>
     <string name="vault_no_matches">По запросу «%1$s» ничего не найдено</string>
     <string name="vault_nothing_tagged">Нет записей с тегом «%1$s»</string>

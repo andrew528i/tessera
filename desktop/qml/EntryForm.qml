@@ -425,23 +425,16 @@ ColumnLayout {
         edited()
     }
 
-    Dialog {
+    AppDialog {
         id: totpReplaceDialog
         objectName: "totpReplaceDialog"
         title: qsTr("Replace the code for %1 at %2?").arg(form.replaceNewAccount).arg(form.replaceSite)
-        modal: true
-        x: Math.round((parent.width - width) / 2)
-        y: Math.round((parent.height - height) / 2)
-        width: 360
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        contentItem: Label {
-            objectName: "totpReplaceMessage"
-            width: 336
-            text: qsTr("The saved code is for %1.").arg(form.replaceOldAccount)
-            color: theme.windowText
-            font.pixelSize: 12
-            wrapMode: Text.WordWrap
-        }
+        message: qsTr("The saved code is for %1.").arg(form.replaceOldAccount)
+        messageObjectName: "totpReplaceMessage"
+        acceptText: qsTr("Replace")
+        rejectText: qsTr("Keep the old one")
+        acceptObjectName: "totpReplaceAccept"
+        rejectObjectName: "totpReplaceReject"
         onAccepted: {
             if (form.replaceBeforeSave) {
                 form.replaceBeforeSave = false

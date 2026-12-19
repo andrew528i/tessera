@@ -840,15 +840,29 @@ def run(binary, daemon, fixture):
         app.click_found("button", "Save", scope=frame)
         wait(
             "the replace-code question",
-            lambda: any("Replace the code for other@example.com at GitHub?" in text for text in app.labels()) and any("The saved code is for octocat." in text for text in app.labels()),
+            lambda: any("Replace the code for other@example.com at GitHub?" in text for text in app.labels())
+            and any("The saved code is for octocat." in text for text in app.labels())
+            and app.find("button", "Replace") is not None
+            and app.find("button", "Keep the old one") is not None,
             8.0,
         )
-        app.click_dialog("Cancel")
+        if app.find("button", "OK") is not None or app.find("button", "Cancel") is not None:
+            raise Failure("the replace-code confirmation still uses the generic OK/Cancel buttons")
+        title_node = wait("the replace-code title", lambda: app.find("label", "Replace the code for other@example.com at GitHub?"), 5.0)
+        title_area = app.extents(title_node)
+        frame_area = app.extents(frame)
+        if title_area is None or frame_area is None or abs((title_area.x + title_area.width / 2) - (frame_area.x + frame_area.width / 2)) > 2:
+            raise Failure(f"the replace-code confirmation is not centered over the window: title={title_area} frame={frame_area}")
+        app.click_dialog("Keep the old one")
         if app.find("label", "Edit login", scope=frame) is None:
             raise Failure("cancelling the replace-code question closed the editor")
         app.click_found("button", "Save", scope=frame)
-        wait("the replace-code question again", lambda: any("Replace the code for other@example.com at GitHub?" in text for text in app.labels()), 8.0)
-        app.click_dialog("OK")
+        wait(
+            "the replace-code question again",
+            lambda: any("Replace the code for other@example.com at GitHub?" in text for text in app.labels()) and app.find("button", "Replace") is not None,
+            8.0,
+        )
+        app.click_dialog("Replace")
         wait("the saved new code", lambda: app.find("label", "One-time code", scope=frame) is not None, 10.0)
         app.assert_quick_hidden("after replacing a saved code")
         print("replacing a saved TOTP asks first with both account names")

@@ -3,7 +3,8 @@ use std::path::Path;
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 use qt_build_utils::{QResource, QResourceFile, QResources};
 
-const QML: [&str; 18] = [
+const QML: [&str; 19] = [
+    "qml/AppDialog.qml",
     "qml/Main.qml",
     "qml/Overlay.qml",
     "qml/BankCard.qml",

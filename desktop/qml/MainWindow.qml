@@ -1944,7 +1944,7 @@ Window {
         onAccepted: main.restoreVersion(version)
     }
 
-    Dialog {
+    AppDialog {
         id: totpOfferDialog
         objectName: "totpOfferDialog"
         title: main.totpOffer
@@ -1952,24 +1952,16 @@ Window {
                 ? qsTr("Replace the code for %1 at %2?").arg(main.totpOffer.newAccount || main.totpOffer.username || "").arg(main.totpOffer.title)
                 : qsTr("Save the code for %1?").arg(main.totpOffer.title))
             : ""
-        modal: true
-        x: Math.round((main.width - width) / 2)
-        y: Math.round((main.height - height) / 2)
-        width: 420
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        contentItem: Label {
-            objectName: "totpOfferMessage"
-            width: 396
-            visible: text.length > 0
-            text: main.totpOffer
-                ? (main.totpOffer.replace
-                    ? qsTr("The saved code is for %1.").arg(main.totpOffer.oldAccount || main.totpOffer.username || main.totpOffer.title)
-                    : (main.totpOffer.username || ""))
-                : ""
-            color: theme.windowText
-            font.pixelSize: 12
-            wrapMode: Text.WordWrap
-        }
+        message: main.totpOffer
+            ? (main.totpOffer.replace
+                ? qsTr("The saved code is for %1.").arg(main.totpOffer.oldAccount || main.totpOffer.username || main.totpOffer.title)
+                : (main.totpOffer.username || ""))
+            : ""
+        messageObjectName: "totpOfferMessage"
+        acceptText: main.totpOffer && main.totpOffer.replace ? qsTr("Replace") : qsTr("Save")
+        rejectText: main.totpOffer && main.totpOffer.replace ? qsTr("Keep the old one") : qsTr("Cancel")
+        acceptObjectName: "totpOfferAccept"
+        rejectObjectName: "totpOfferReject"
         onAccepted: {
             if (main.totpOffer) {
                 main.api.acceptTotpOffer()

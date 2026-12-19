@@ -761,6 +761,16 @@
         <source>The saved code is for %1.</source>
         <translation>Le code enregistré appartient à %1.</translation>
     </message>
+    <message>
+        <location filename="../qml/EntryForm.qml" line="437"/>
+        <source>Replace</source>
+        <translation>Remplacer</translation>
+    </message>
+    <message>
+        <location filename="../qml/EntryForm.qml" line="437"/>
+        <source>Keep the old one</source>
+        <translation>Conserver l'ancien</translation>
+    </message>
 </context>
 <context>
     <name>GeneratedPasswords</name>
@@ -2669,6 +2679,21 @@
         <location filename="../qml/MainWindow.qml" line="1"/>
         <source>The scanned code was not saved.</source>
         <translation>Le code scanné n'a pas été enregistré.</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="437"/>
+        <source>Replace</source>
+        <translation>Remplacer</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="437"/>
+        <source>Keep the old one</source>
+        <translation>Conserver l'ancien</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="1960"/>
+        <source>Save</source>
+        <translation>Enregistrer</translation>
     </message>
 </context>
 <context>

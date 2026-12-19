@@ -382,7 +382,9 @@ class Vault(
         it.saveLogin(domain, packageName, viaApp, title, username, password, current, signup, changing, picked, asNew, update, group, verified)
     }
 
-    private suspend fun applyPending(notify: Boolean): Int = handleInbox(call { it.applyInbox() }, notify)
+    suspend fun discardLocked(record: String) = call { it.discardLocked(record) }
+
+    suspend fun applyPending(notify: Boolean): Int = handleInbox(call { it.applyInbox() }, notify)
 
     private suspend fun handleInbox(results: List<InboxResult>, notify: Boolean): Int {
         if (results.isEmpty()) return 0

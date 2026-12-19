@@ -68,6 +68,7 @@ import kotlin.math.roundToInt
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
 import uniffi.tessera.SaveResult
+import uniffi.tessera.SavedLogin
 import uniffi.tessera.VerifiedHosts
 import uniffi.tessera.Tag
 import uniffi.tessera.TesseraException
@@ -362,9 +363,9 @@ class TesseraAutofillService : AutofillService() {
         if (submit != null) {
             save.setTriggerId(submit)
             save.setFlags(SaveInfo.FLAG_DONT_SAVE_ON_FINISH)
-        } else if (generator && form.network == null) {
+        } else if (generator && form.network == null && form.signup && form.fresh.isNotEmpty()) {
             save.setFlags(SaveInfo.FLAG_DONT_SAVE_ON_FINISH)
-        } else if (!generator) {
+        } else {
             save.setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
         }
         if (optional.isNotEmpty()) save.setOptionalIds(optional.toTypedArray())
@@ -568,6 +569,24 @@ class TesseraAutofillService : AutofillService() {
             group: String? = null,
         ): String {
             if (network != null) return saveNetwork(context, target, network, password).also { ConfirmedSaves.note(target, null, password) }
+            val saved = saveResult(context, target, username, password, current, network, signup, changing, picked, asNew, update, group)
+            return savedMessage(context, saved)
+        }
+
+        suspend fun saveResult(
+            context: Context,
+            target: Target,
+            username: String?,
+            password: String,
+            current: String? = null,
+            network: String? = null,
+            signup: Boolean = false,
+            changing: Boolean = false,
+            picked: String? = null,
+            asNew: Boolean = false,
+            update: String? = null,
+            group: String? = null,
+        ): SavedLogin {
             val vault = TesseraApplication.of(context).vault
             val name = username?.trim()?.takeIf { it.isNotEmpty() }
             val verified = verifiedFor(context, target)
@@ -578,14 +597,15 @@ class TesseraAutofillService : AutofillService() {
             )
             val title = Matcher.title(context, target)
             val saved = vault.saveLogin(target.domain, target.packageName, target.viaApp, title, name, password, current, signup && !changing, changing, picked, asNew, update, group, verified)
-            val message = when (saved.result) {
-                SaveResult.UPDATED_PASSWORD -> context.getString(R.string.autofill_updated_password, saved.title)
-                SaveResult.ADDED_LOGIN -> context.getString(R.string.autofill_added_login, saved.title)
-                SaveResult.ALREADY_HAS_PASSWORD -> context.getString(R.string.autofill_already_has_password, saved.title)
-                SaveResult.CREATED -> context.getString(R.string.autofill_saved, saved.title)
-            }
             ConfirmedSaves.note(target, name, password)
-            return message
+            return saved
+        }
+
+        fun savedMessage(context: Context, saved: SavedLogin): String = when (saved.result) {
+            SaveResult.UPDATED_PASSWORD -> context.getString(R.string.autofill_updated_password, saved.title)
+            SaveResult.ADDED_LOGIN -> context.getString(R.string.autofill_added_login, saved.title)
+            SaveResult.ALREADY_HAS_PASSWORD -> context.getString(R.string.autofill_already_has_password, saved.title)
+            SaveResult.CREATED -> context.getString(R.string.autofill_saved, saved.title)
         }
 
         suspend fun match(

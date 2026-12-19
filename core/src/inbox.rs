@@ -251,6 +251,14 @@ pub fn seal(public: &[u8], vault: Id, record: Id, payload: &LockedLogin, signer:
     serde_json::to_vec(&Envelope { body, signature }).map_err(|_| Error::Corrupt)
 }
 
+pub fn discard_locked(path: &Path, record: Id) -> Result<()> {
+    let mut db = replica::open(path)?;
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    tx.execute("DELETE FROM versions WHERE id = ?1", [record])?;
+    tx.commit()?;
+    Ok(())
+}
+
 pub fn save_locked(path: &Path, payload: &LockedLogin, signer: Vec<u8>, sign: impl FnOnce(&[u8]) -> Result<Vec<u8>>) -> Result<Id> {
     let mut db = replica::open(path)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;

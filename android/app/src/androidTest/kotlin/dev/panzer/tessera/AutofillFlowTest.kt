@@ -118,6 +118,9 @@ class AutofillFlowTest {
             val sheet = device.findObject(By.text("Save").pkg(app.packageName))
                 ?: device.findObject(By.text("Update").pkg(app.packageName))
             if (sheet != null && sheet.visibleBounds != null && sheet.visibleBounds.width() > 0) break
+            val change = device.findObject(By.text(app.getString(R.string.autofill_change)).pkg(app.packageName))
+            val undo = device.findObject(By.text(app.getString(R.string.autofill_undo)).pkg(app.packageName))
+            if (change != null && change.visibleBounds != null && change.visibleBounds.width() > 0 && undo != null && undo.visibleBounds != null && undo.visibleBounds.width() > 0) return
             val visible = device.findObjects(By.textContains("")).mapNotNull { runCatching { it.text }.getOrNull() }.filter { it.isNotEmpty() }.joinToString(", ")
             assertTrue("the save confirmation did not appear after submit, visible: $visible", System.currentTimeMillis() < deadline)
             Thread.sleep(100)
@@ -215,7 +218,8 @@ class AutofillFlowTest {
             pick("Sign in").click()
             device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)?.click()
                 ?: error("the save prompt did not appear")
-            confirmSave("newbie@example.com")
+            device.wait(Until.findObject(By.text(app.getString(R.string.autofill_change))), 15_000)
+                ?: error("the saved confirmation did not appear")
             val deadline = System.currentTimeMillis() + 15_000
             while (app.vault.entries.value.none { it.username == "newbie@example.com" }) {
                 assertTrue("the new login was not saved", System.currentTimeMillis() < deadline)
@@ -392,7 +396,8 @@ class AutofillFlowTest {
             dismiss()
             pick("Sign in").click()
             device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)?.click() ?: error("the save prompt did not appear")
-            confirmSave("multi@example.com")
+            device.wait(Until.findObject(By.text(app.getString(R.string.autofill_change))), 15_000)
+                ?: error("the saved confirmation did not appear")
             waitFor("the login is saved with the email typed a screen earlier") {
                 app.vault.entries.value.firstOrNull { it.username == "multi@example.com" }?.let { secret(it.id) == "Multi-screen-pass-7" } == true
             }

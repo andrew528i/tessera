@@ -119,6 +119,15 @@ class WebAutofillTest {
             val sheet = device.findObject(By.text("Save").pkg(app.packageName))
                 ?: device.findObject(By.text("Update").pkg(app.packageName))
             if (sheet != null && sheet.visibleBounds != null && sheet.visibleBounds.width() > 0) break
+            val change = device.findObject(By.text(app.getString(R.string.autofill_change)).pkg(app.packageName))
+            val undo = device.findObject(By.text(app.getString(R.string.autofill_undo)).pkg(app.packageName))
+            if (change != null && change.visibleBounds != null && change.visibleBounds.width() > 0 && undo != null && undo.visibleBounds != null && undo.visibleBounds.width() > 0) {
+                if (login != null) {
+                    val shown = device.findObjects(By.textContains("")).mapNotNull { runCatching { it.text }.getOrNull() }.joinToString(", ")
+                    assertTrue("the confirmation shows the login $login: $shown", shown.contains(login))
+                }
+                return
+            }
             val visible = device.findObjects(By.textContains("")).mapNotNull { runCatching { it.text }.getOrNull() }.filter { it.isNotEmpty() }.joinToString(", ")
             assertTrue("the save confirmation did not appear after submit, visible: $visible", System.currentTimeMillis() < deadline)
             Thread.sleep(100)
@@ -237,14 +246,17 @@ class WebAutofillTest {
         RecentLogins.remember(Target("shop.example.com", null), "signed-in@shop.example.com")
         val email = "new${System.nanoTime()}@shop.example.com"
         page("signup")
+        input("Email").click()
+        dismiss()
+        type("email", email)
         input("Create a password").click()
         pick("Strong password").click()
-        val made = device.wait(Until.findObject(By.textStartsWith("web: email= password=")), 15_000)?.text
+        val made = device.wait(Until.findObject(By.textStartsWith("web: email=$email password=")), 15_000)?.text
             ?.substringAfter("password=")?.substringBefore(' ')?.takeIf { it.isNotEmpty() } ?: error("the page did not get the password")
         shows("password=$made confirm=$made")
         assertTrue("no save sheet while the password is only generated", !device.wait(Until.hasObject(By.text("Save").pkg(app.packageName)), 800))
         pick("Create account").click()
-        confirmAfterSubmit(login = "", edit = email)
+        confirmAfterSubmit(login = email)
         val deadline = System.currentTimeMillis() + 15_000
         while (app.vault.entries.value.none { entry -> entry.username == email && runBlocking { app.vault.item(entry.id) }.fields.any { it.name == "password" && it.value == made } }) {
             assertTrue("the new password is saved for the site after the submit", System.currentTimeMillis() < deadline)

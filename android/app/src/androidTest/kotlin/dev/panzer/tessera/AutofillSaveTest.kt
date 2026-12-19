@@ -97,6 +97,24 @@ class AutofillSaveTest {
         button.click()
     }
 
+    private fun confirmation() {
+        val change = app.getString(R.string.autofill_change)
+        val undo = app.getString(R.string.autofill_undo)
+        val deadline = System.currentTimeMillis() + 15_000
+        while (device.findObject(By.text(change).pkg(app.packageName)) == null || device.findObject(By.text(undo).pkg(app.packageName)) == null) {
+            assertTrue("the saved confirmation did not appear, visible: " + visibleTexts(), System.currentTimeMillis() < deadline)
+            Thread.sleep(100)
+        }
+        assertTrue("the confirmation is not a second question", device.findObject(By.text(app.getString(R.string.autofill_save_confirm)).pkg(app.packageName)) == null)
+        assertTrue("the confirmation has no Update button", device.findObject(By.text(app.getString(R.string.autofill_save_update)).pkg(app.packageName)) == null)
+    }
+
+    private fun changeSave() {
+        confirmation()
+        pick(app.getString(R.string.autofill_change)).click()
+        primaryButton()
+    }
+
     private fun confirmAfterSubmit(login: String? = null, edit: String? = null, action: String? = null, primary: String? = null) {
         val deadline = System.currentTimeMillis() + 15_000
         while (true) {
@@ -109,6 +127,12 @@ class AutofillSaveTest {
             val sheet = device.findObject(By.text("Save").pkg(app.packageName))
                 ?: device.findObject(By.text("Update").pkg(app.packageName))
             if (sheet != null && onScreen(sheet.visibleBounds)) break
+            val change = device.findObject(By.text(app.getString(R.string.autofill_change)).pkg(app.packageName))
+            val undo = device.findObject(By.text(app.getString(R.string.autofill_undo)).pkg(app.packageName))
+            if (change != null && onScreen(change.visibleBounds) && undo != null && onScreen(undo.visibleBounds)) {
+                if (login != null) assertTrue("the confirmation shows the typed login: " + visibleTexts(), visibleTexts().contains(login))
+                return
+            }
             assertTrue(
                 "the save confirmation did not appear after submit, visible: " + visibleTexts(),
                 System.currentTimeMillis() < deadline,
@@ -327,6 +351,8 @@ class AutofillSaveTest {
         type("Password", "typed-pass-2")
         pick("Sign in").click()
         offerSave()
+        confirmation()
+        changeSave()
         val update = app.getString(R.string.autofill_destination_update, "Gmail", "AutofillWork")
         destination(update)
         assertEquals("the primary says update", app.getString(R.string.autofill_save_update), primaryButton().text)
@@ -365,6 +391,8 @@ class AutofillSaveTest {
         type("Password", "new-pass-2")
         pick("Sign in").click()
         offerSave()
+        waitFor("the matched login is updated in place") { secret(gmail) == "new-pass-2" }
+        changeSave()
         destination(app.getString(R.string.autofill_destination_update, "Gmail", "AutofillWork"))
         confirmSave(primary = "Update")
         waitFor("the matched login is updated in place") { secret(gmail) == "new-pass-2" }
@@ -393,6 +421,7 @@ class AutofillSaveTest {
         type("Password", "fresh-pass-2")
         pick("Sign in").click()
         offerSave()
+        changeSave()
         val destination = app.getString(R.string.autofill_destination_new_group, "AutofillWork")
         destination(destination)
         assertEquals("a new login saves", app.getString(R.string.autofill_save_confirm), primaryButton().text)
@@ -424,6 +453,7 @@ class AutofillSaveTest {
         type("Password", "fresh-pass-3")
         pick("Sign in").click()
         offerSave()
+        changeSave()
         destination(app.getString(R.string.autofill_destination_new_group, "AutofillWork"))
         pick(app.getString(R.string.autofill_destination_new_group, "AutofillWork")).click()
         pick("AutofillHome").click()
@@ -442,6 +472,7 @@ class AutofillSaveTest {
         type("Password", "keeper-pass-1")
         pick("Sign in").click()
         offerSave()
+        changeSave()
         val row = stable(By.textContains("New login"), "no destination row")
         val rowText = row.text
         row.click()
@@ -462,6 +493,7 @@ class AutofillSaveTest {
         type("Password", "fresh-pass-4")
         pick("Sign in").click()
         offerSave()
+        changeSave()
         destination(app.getString(R.string.autofill_destination_new_group, app.getString(R.string.entry_general)))
         pick(app.getString(R.string.autofill_destination_new_group, app.getString(R.string.entry_general))).click()
         pick(app.getString(R.string.edit_new_group_pill)).click()
@@ -524,11 +556,32 @@ class AutofillSaveTest {
         type("Password", "own-pass-1")
         type("Repeat password", "own-pass-1")
         pick("Sign in").click()
-        val offer = device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000) ?: error("the save prompt did not appear")
-        offer.click()
-        pick("Not now").click()
-        assertTrue("not now saves nothing", app.vault.entries.value.none { it.username == "own@example.com" })
-        assertTrue("not now keeps no locked draft", app.locked.load().isEmpty())
+        offerSave()
+        confirmation()
+        pick(app.getString(R.string.autofill_undo)).click()
+        waitFor("undo leaves nothing saved") { app.vault.entries.value.none { it.username == "own@example.com" } }
+        assertTrue("undo saves nothing", app.vault.entries.value.none { it.username == "own@example.com" })
+        assertTrue("undo keeps no locked draft", app.locked.load().isEmpty())
+        device.pressBack()
+    }
+
+    @Test
+    fun aTypedSaveAsksOnceAndNeverShowsASecondSaveButton() {
+        form()
+        type("Username", "once@example.com")
+        type("Password", "once-pass-1")
+        pick("Sign in").click()
+        offerSave()
+        confirmation()
+        assertTrue("never a second Save button", device.wait(Until.findObject(By.text(app.getString(R.string.autofill_save_confirm)).pkg(app.packageName)), 1_000) == null)
+        waitFor("the typed login is saved right away") {
+            app.vault.entries.value.any { it.username == "once@example.com" && secret(it.id) == "once-pass-1" }
+        }
+        pick(app.getString(R.string.autofill_change)).click()
+        primaryButton()
+        waitFor("Change opens the existing destination sheet") {
+            device.findObject(By.text(app.getString(R.string.autofill_destination_new_group, app.getString(R.string.entry_general))).pkg(app.packageName)) != null
+        }
         device.pressBack()
     }
 
@@ -555,6 +608,7 @@ class AutofillSaveTest {
         type("Password", "voice-pass-1")
         pick("Sign in").click()
         offerSave()
+        changeSave()
         val destination = app.getString(R.string.autofill_destination_new_group, app.getString(R.string.entry_general))
         val row = pick(destination)
         assertEquals("the destination is spoken", destination, row.text)

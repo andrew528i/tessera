@@ -77,4 +77,8 @@
     <string name="quick_one_time_code">Código de uso único</string>
     <string name="quick_copy">Copiar %1$s</string>
     <string name="autofill_sheet_locked">Adicionado ao desbloquear o Tessera</string>
+    <string name="autofill_saved_to">Salvo no Tessera · %1$s · %2$s</string>
+    <string name="autofill_saved_to_site">Salvo no Tessera · %1$s</string>
+    <string name="autofill_change">Alterar</string>
+    <string name="autofill_undo">Desfazer</string>
 </resources>

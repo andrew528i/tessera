@@ -1752,6 +1752,12 @@ impl Tessera {
         Ok(record.to_string())
     }
 
+    pub fn discard_locked(&self, record: String) -> Outcome<()> {
+        let record = id(&record)?;
+        tessera_core::inbox::discard_locked(&self.replica, record)?;
+        Ok(())
+    }
+
     pub fn apply_inbox(&self) -> Outcome<Vec<InboxResult>> {
         self.with(|vault| {
             let device = device_label(&self.identity, vault);

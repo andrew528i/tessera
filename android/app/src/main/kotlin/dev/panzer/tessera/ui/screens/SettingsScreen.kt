@@ -502,18 +502,21 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
                     if (repeat.isNotEmpty() && repeat != new) Text(stringResource(R.string.settings_passwords_differ), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(R.string.settings_password_spreads), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
                     error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
-                    PrimaryButton(
-                        text = if (busy) stringResource(R.string.settings_changing) else stringResource(R.string.settings_change),
-                        onClick = { change() },
-                        enabled = ready(),
-                        busy = busy,
-                        modifier = Modifier.fillMaxWidth(),
-                        tag = "confirmChange",
-                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { onDone(null) }, enabled = !busy, modifier = Modifier.testTag("cancelChange")) { Text(stringResource(R.string.settings_cancel)) }
+                        Spacer(Modifier.width(8.dp))
+                        PrimaryButton(
+                            text = if (busy) stringResource(R.string.settings_changing) else stringResource(R.string.settings_change),
+                            onClick = { change() },
+                            enabled = ready(),
+                            busy = busy,
+                            tag = "confirmChange",
+                        )
+                    }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { onDone(null) }, enabled = !busy, modifier = Modifier.testTag("cancelChange")) { Text(stringResource(R.string.settings_cancel)) } },
+            dismissButton = {},
         )
     }
 }

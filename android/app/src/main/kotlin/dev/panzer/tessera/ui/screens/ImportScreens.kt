@@ -823,7 +823,9 @@ fun ImportFlowScreen(
                                 }, flush = true, tag = "importChooseKeyFile")
                             }
                         }
-                        PrimaryButton(stringResource(if (busy) R.string.import_loading else R.string.import_continue), onClick = { continueCredentials() }, busy = busy, modifier = Modifier.fillMaxWidth(), tag = "importContinue")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            PrimaryButton(stringResource(if (busy) R.string.import_loading else R.string.import_continue), onClick = { continueCredentials() }, busy = busy, tag = "importContinue")
+                        }
                     }
                     ImportStep.Placement -> {
                         Text(stringResource(R.string.import_placement_title), style = MaterialTheme.typography.titleMedium, color = Palette.text)

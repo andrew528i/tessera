@@ -710,7 +710,7 @@ class VaultListTest {
     }
 
     @Test
-    fun theChangePasswordFormPutsThePrimaryUnderTheFieldsAtFieldWidth() {
+    fun theChangePasswordFormPutsTheCompactPrimaryAtTheFieldRightEdge() {
         waitFor("entries")
         compose.onNodeWithTag("settings").performClick()
         waitFor("trashList")
@@ -718,7 +718,8 @@ class VaultListTest {
         waitFor("currentPassword")
         val field = compose.onNodeWithTag("currentPasswordBox").fetchSemanticsNode().boundsInRoot
         val button = compose.onNodeWithTag("confirmChange").fetchSemanticsNode().boundsInRoot
-        assertTrue("the change button has the field's width: ${button.width} vs ${field.width}", Math.abs(button.width - field.width) <= 1f)
+        assertTrue("the change button ends at the field's right edge: ${button.right} vs ${field.right}", Math.abs(button.right - field.right) <= 1f)
+        assertTrue("the change button is compact under the field: ${button.width} vs ${field.width}", button.width < field.width * 0.75f)
         assertTrue("the change button sits under the last field", button.top > compose.onNodeWithTag("repeatPassword").fetchSemanticsNode().boundsInRoot.bottom)
         compose.onNodeWithTag("cancelChange").performClick()
     }

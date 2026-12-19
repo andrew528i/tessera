@@ -668,10 +668,6 @@ class BackupFlowTest {
         compose.runOnUiThread { context.startActivity(Intent(view).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
         waitFor("importPassword")
         waitForText("opened.tessera")
-        val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
-        val screenWidth = compose.onRoot().fetchSemanticsNode().boundsInRoot.width
-        val continueWidth = compose.onNodeWithTag("importContinue").fetchSemanticsNode().boundsInRoot.width
-        assertTrue("the import button matches the password field's width: $continueWidth vs ${screenWidth - 40f * density}", Math.abs(continueWidth - (screenWidth - 40f * density)) <= 2f)
         type("importPassword", password)
         compose.onNodeWithTag("importContinue").performClick()
         waitFor("importNext")

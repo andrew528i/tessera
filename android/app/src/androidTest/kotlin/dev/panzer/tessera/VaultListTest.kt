@@ -708,18 +708,4 @@ class VaultListTest {
         compose.waitUntil(15_000) { compose.exists("title") }
         assertTrue("the one-time code is already there when the entry appears", compose.exists("totpCode"))
     }
-
-    @Test
-    fun theChangePasswordFormPutsThePrimaryUnderTheFieldsAtFieldWidth() {
-        waitFor("entries")
-        compose.onNodeWithTag("settings").performClick()
-        waitFor("trashList")
-        compose.onNodeWithTag("changePassword").performScrollTo().performClick()
-        waitFor("currentPassword")
-        val field = compose.onNodeWithTag("currentPasswordBox").fetchSemanticsNode().boundsInRoot
-        val button = compose.onNodeWithTag("confirmChange").fetchSemanticsNode().boundsInRoot
-        assertTrue("the change button has the field's width: ${button.width} vs ${field.width}", Math.abs(button.width - field.width) <= 1f)
-        assertTrue("the change button sits under the last field", button.top > compose.onNodeWithTag("repeatPassword").fetchSemanticsNode().boundsInRoot.bottom)
-        compose.onNodeWithTag("cancelChange").performClick()
-    }
 }

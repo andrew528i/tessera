@@ -1375,7 +1375,7 @@ Window {
             OverlayButton {
                 objectName: "mainUnlockButton"
                 variant: "primary"
-                Layout.alignment: Qt.AlignRight
+                Layout.fillWidth: true
                 Layout.preferredHeight: 36
                 text: qsTr("Unlock")
                 enabled: mainUnlockPassword.text.length > 0

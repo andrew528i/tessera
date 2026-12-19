@@ -155,9 +155,7 @@ private fun CreateScreen(activity: FragmentActivity, onCreated: () -> Unit) {
         if (repeat.isNotEmpty() && !same) Text(stringResource(R.string.create_mismatch), color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("passwordMismatch"))
         TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { create() }, tag = "deviceName")
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("createError")) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            PrimaryButton(text = stringResource(R.string.create_button), onClick = { create() }, enabled = long && same, busy = busy, tag = "create")
-        }
+        PrimaryButton(text = stringResource(R.string.create_button), onClick = { create() }, enabled = long && same, busy = busy, modifier = Modifier.fillMaxWidth(), tag = "create")
     }
 }
 
@@ -345,9 +343,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
                 focusRequester = passwordFocus,
             )
             error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unlockError")) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { withPassword() }, enabled = password.isNotEmpty(), busy = busy, tag = "unlock")
-            }
+            PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { withPassword() }, enabled = password.isNotEmpty(), busy = busy, modifier = Modifier.fillMaxWidth(), tag = "unlock")
         }
         if (canUseBiometric) {
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

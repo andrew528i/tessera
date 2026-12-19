@@ -669,14 +669,9 @@ class BackupFlowTest {
         waitFor("importPassword")
         waitForText("opened.tessera")
         val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
-        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        val field = compose.onNodeWithTag("importPassword").fetchSemanticsNode().boundsInRoot
-        val button = compose.onNodeWithTag("importContinue").fetchSemanticsNode().boundsInRoot
-        val fieldRight = root.right - 20f * density
-        val fieldWidth = root.width - 40f * density
-        assertTrue("the import button ends at the field's right edge: ${button.right} vs $fieldRight", Math.abs(button.right - fieldRight) <= 1f)
-        assertTrue("the import button is compact under the field: ${button.width} vs $fieldWidth", button.width < fieldWidth * 0.75f)
-        assertTrue("the import button sits under the field: ${button.top} vs ${field.bottom}", button.top > field.bottom)
+        val screenWidth = compose.onRoot().fetchSemanticsNode().boundsInRoot.width
+        val continueWidth = compose.onNodeWithTag("importContinue").fetchSemanticsNode().boundsInRoot.width
+        assertTrue("the import button matches the password field's width: $continueWidth vs ${screenWidth - 40f * density}", Math.abs(continueWidth - (screenWidth - 40f * density)) <= 2f)
         type("importPassword", password)
         compose.onNodeWithTag("importContinue").performClick()
         waitFor("importNext")

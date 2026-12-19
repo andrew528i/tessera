@@ -67,14 +67,9 @@ class StartFlowTest {
 
         waitFor("newPassword")
         val density = context.resources.displayMetrics.density
-        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        val field = compose.onNodeWithTag("deviceName").fetchSemanticsNode().boundsInRoot
-        val button = compose.onNodeWithTag("create").fetchSemanticsNode().boundsInRoot
-        val fieldRight = root.right - 24f * density
-        val fieldWidth = root.width - 48f * density
-        assertTrue("the create button ends at the field's right edge: ${button.right} vs $fieldRight", Math.abs(button.right - fieldRight) <= 1f)
-        assertTrue("the create button is compact under the field: ${button.width} vs $fieldWidth", button.width < fieldWidth * 0.75f)
-        assertTrue("the create button sits under the field: ${button.top} vs ${field.bottom}", button.top > field.bottom)
+        val screenWidth = compose.onRoot().fetchSemanticsNode().boundsInRoot.width
+        val createWidth = compose.onNodeWithTag("create").fetchSemanticsNode().boundsInRoot.width
+        assertTrue("the create button matches the fields' width: $createWidth vs ${screenWidth - 48f * density}", Math.abs(createWidth - (screenWidth - 48f * density)) <= 2f)
         compose.onNodeWithTag("newPassword").performTextInput("short")
         compose.onNodeWithTag("repeatPassword").performTextInput("short")
         compose.onNodeWithTag("create").assertIsNotEnabled()

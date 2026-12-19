@@ -2101,6 +2101,7 @@ dependencies = [
  "flate2",
  "keepass",
  "quick-xml",
+ "regex",
  "rusqlite",
  "serde",
  "serde_json",

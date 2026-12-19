@@ -7,7 +7,7 @@ regexes = ['''HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ''']
 
 [[allowlists]]
 description = "Made-up base32 TOTP secrets the core and Desktop tests use"
-regexes = ['''KRSXG5CTMVRXEZLU''', '''KRSXG5DSMRVXIZLT''']
+regexes = ['''KRSXG5CTMVRXEZLU''', '''KRSXG5DSMRVXIZLT''', '''JBSWY3DPEHPK3PXQ''']
 
 [[allowlists]]
 description = "The PEM header the passkey export writes into the file it builds, not a key"

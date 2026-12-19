@@ -104,12 +104,19 @@ class WifiSaveTest {
         find(By.res(SETTINGS, "password"), "the password field").click()
         device.wait(Until.findObject(By.text("Pick another login")), 2_000)?.let { device.pressBack() }
         shell("input text $secretValue")
+        waitFor("the password field holds the whole password") {
+            device.findObject(By.res(SETTINGS, "password"))?.text == secretValue
+        }
         find(By.res("android", "button1"), "the Save button").click()
         find(By.textStartsWith("Save password to Tessera"), "the offer to save only a password")
         find(By.res("android", "autofill_save_yes"), "the offer to save to Tessera").click()
         find(By.text("Save the Wi-Fi password for $network"), "the Tessera sheet named after the network")
         find(By.clazz("android.widget.EditText").pkg(app.packageName), "the master password field").click()
-        shell("input text ${arguments.getString("password")!!.replace(" ", "%s")}")
+        val master = arguments.getString("password")!!
+        shell("input text ${master.replace(" ", "%s")}")
+        waitFor("the master password field holds the whole password") {
+            device.findObject(By.clazz("android.widget.EditText").pkg(app.packageName))?.text?.length == master.length
+        }
         find(By.text("Unlock"), "Unlock").click()
         find(By.text("Save"), "the save confirmation").click()
         waitFor("the password is saved as Wi-Fi $network") {
@@ -139,11 +146,18 @@ class WifiSaveTest {
         find(By.res(SETTINGS, "password"), "the password field").click()
         device.wait(Until.findObject(By.text("Pick another login")), 2_000)?.let { device.pressBack() }
         shell("input text $secretValue")
+        waitFor("the password field holds the whole password") {
+            device.findObject(By.res(SETTINGS, "password"))?.text == secretValue
+        }
         find(By.res("android", "button1"), "the Connect button").click()
         find(By.res("android", "autofill_save_yes"), "the offer to save to Tessera").click()
         find(By.text("Save the Wi-Fi password for $network"), "the Tessera sheet named after the network")
         find(By.clazz("android.widget.EditText").pkg(app.packageName), "the master password field").click()
-        shell("input text ${arguments.getString("password")!!.replace(" ", "%s")}")
+        val master = arguments.getString("password")!!
+        shell("input text ${master.replace(" ", "%s")}")
+        waitFor("the master password field holds the whole password") {
+            device.findObject(By.clazz("android.widget.EditText").pkg(app.packageName))?.text?.length == master.length
+        }
         find(By.text("Unlock"), "Unlock").click()
         find(By.text("Save"), "the save confirmation").click()
         waitFor("the password is saved under the network name") {

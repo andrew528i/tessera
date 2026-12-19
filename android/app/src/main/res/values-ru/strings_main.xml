@@ -131,4 +131,9 @@
     <string name="newer_format_text">На другом устройстве более новая версия, поэтому некоторые вещи здесь скрыты.</string>
     <string name="newer_format_update">Обновить</string>
     <string name="newer_format_later">Не сейчас</string>
+    <string name="browser_hint_sentence">Для работы %1$s с Tessera нужен ещё один переключатель.</string>
+    <string name="browser_hint_open">Открыть настройки %1$s</string>
+    <string name="browser_hint_steps">В %1$s откройте Настройки → Сервисы автозаполнения → Автозаполнение с помощью другого сервиса.</string>
+    <string name="browser_hint_hide">Скрыть</string>
+    <string name="browser_hint_row_title">Автозаполнение %1$s</string>
 </resources>

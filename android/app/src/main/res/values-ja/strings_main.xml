@@ -122,4 +122,9 @@
     <string name="newer_format_text">別のデバイスに新しいバージョンがあるため、ここでは一部の項目が非表示です。</string>
     <string name="newer_format_update">更新</string>
     <string name="newer_format_later">後で</string>
+    <string name="browser_hint_sentence">%1$s で Tessera を使うには、あと 1 つスイッチをオンにします。</string>
+    <string name="browser_hint_open">%1$s の設定を開く</string>
+    <string name="browser_hint_steps">%1$s の [設定] → [自動入力サービス] → [別のサービスを使用して自動入力] をオンにしてください。</string>
+    <string name="browser_hint_hide">非表示</string>
+    <string name="browser_hint_row_title">%1$s の自動入力</string>
 </resources>

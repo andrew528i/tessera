@@ -125,4 +125,9 @@
     <string name="newer_format_text">Ein anderes Gerät hat eine neuere Version, daher sind hier einige Dinge ausgeblendet.</string>
     <string name="newer_format_update">Aktualisieren</string>
     <string name="newer_format_later">Nicht jetzt</string>
+    <string name="browser_hint_sentence">%1$s braucht noch einen Schalter, um mit Tessera zu arbeiten.</string>
+    <string name="browser_hint_open">Einstellungen für %1$s öffnen</string>
+    <string name="browser_hint_steps">In %1$s Einstellungen → Autofill-Dienste → Autofill mit einem anderen Dienst aktivieren.</string>
+    <string name="browser_hint_hide">Ausblenden</string>
+    <string name="browser_hint_row_title">Autofill in %1$s</string>
 </resources>

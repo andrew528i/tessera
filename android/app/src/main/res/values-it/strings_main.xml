@@ -126,4 +126,9 @@
     <string name="newer_format_text">Un altro dispositivo ha una versione più recente, quindi alcune cose sono nascoste qui.</string>
     <string name="newer_format_update">Aggiorna</string>
     <string name="newer_format_later">Non ora</string>
+    <string name="browser_hint_sentence">%1$s ha bisogno di un altro interruttore per usare Tessera.</string>
+    <string name="browser_hint_open">Apri le impostazioni di %1$s</string>
+    <string name="browser_hint_steps">In %1$s attiva Impostazioni → Servizi di compilazione automatica → Compilazione automatica con un altro servizio.</string>
+    <string name="browser_hint_hide">Nascondi</string>
+    <string name="browser_hint_row_title">Compilazione automatica %1$s</string>
 </resources>

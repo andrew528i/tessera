@@ -41,6 +41,7 @@ data class AppSettings(
     val generatorLength: Int = 0,
     val declined: Set<String> = emptySet(),
     val saveGroup: String = "",
+    val browserHintDismissed: Boolean = false,
 )
 
 val LockAfter.key: String get() = lockAfterKey(this)
@@ -91,6 +92,7 @@ class Settings(private val context: Context) {
         val generatorLength = intPreferencesKey("generator_length")
         val declined = stringSetPreferencesKey("declined_prompts")
         val saveGroup = stringPreferencesKey("save_group")
+        val browserHintDismissed = booleanPreferencesKey("browser_hint_dismissed")
     }
 
     private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -114,6 +116,7 @@ class Settings(private val context: Context) {
         generatorLength = stored[Keys.generatorLength] ?: 0,
         declined = stored[Keys.declined].orEmpty(),
         saveGroup = stored[Keys.saveGroup].orEmpty(),
+        browserHintDismissed = stored[Keys.browserHintDismissed] ?: false,
     )
 
     suspend fun setBiometric(value: Boolean) = context.store.edit { it[Keys.biometric] = value }
@@ -149,6 +152,8 @@ class Settings(private val context: Context) {
     suspend fun setSetupSeen(value: Int) = context.store.edit { it[Keys.setupSeen] = value }
 
     suspend fun setSaveGroup(value: String?) = context.store.edit { if (value.isNullOrEmpty()) it.remove(Keys.saveGroup) else it[Keys.saveGroup] = value }
+
+    suspend fun setBrowserHintDismissed(value: Boolean) = context.store.edit { it[Keys.browserHintDismissed] = value }
 
     suspend fun decline(prompts: Collection<String>) = context.store.edit { it[Keys.declined] = it[Keys.declined].orEmpty() + prompts }
 

@@ -102,6 +102,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uniffi.tessera.Entry
 import uniffi.tessera.GroupInfo
 import uniffi.tessera.PasswordHealth
@@ -790,7 +791,10 @@ fun GeneratorScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val (style, length) = settings?.generator() ?: return
     var sample by remember { mutableStateOf("") }
-    LaunchedEffect(style, length) { sample = runCatching { app.vault.generate(style, length) }.getOrDefault("") }
+    LaunchedEffect(style, length) {
+        val generated = runCatching { app.vault.generate(style, length) }.getOrDefault("")
+        withContext(Dispatchers.Main.immediate) { sample = generated }
+    }
     fun choose(option: Style, size: Int) {
         scope.launch(Dispatchers.Main.immediate) { app.settings.setGenerator(option, size) }
     }

@@ -673,7 +673,8 @@ fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
     val view = LocalView.current
     LaunchedEffect(nonce) {
         copied = false
-        password = runCatching { vault.generate() }.getOrDefault("")
+        val generated = runCatching { vault.generate() }.getOrDefault("")
+        withContext(Dispatchers.Main.immediate) { password = generated }
     }
     Ungated {
         ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.veiled(), containerColor = Palette.surface) {

@@ -1,5 +1,6 @@
 package dev.panzer.tessera
 
+import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -448,6 +449,48 @@ class AutofillSaveTest {
         waitFor("the new login is saved in the new group") {
             app.vault.entries.value.any { it.username == "friend@example.com" && it.groupName == "AutofillFriends" }
         }
+        device.pressBack()
+    }
+
+    @Test
+    fun theSaveSheetCentersTheSubjectUnderTheSmallHeader() {
+        form()
+        type("Username", "center@example.com")
+        type("Password", "center-pass-1")
+        pick("Sign in").click()
+        offerSave()
+        val density = app.resources.displayMetrics.density
+        val header = stable(By.text(app.getString(R.string.autofill_save_heading)).pkg(app.packageName), "no save header")
+        val title = stable(By.text("Mastodon").pkg(app.packageName), "no centered subject")
+        val field = sheetField()
+        val headerBounds = header.visibleBounds
+        val titleBounds = title.visibleBounds
+        assertTrue("the header stays small: ${headerBounds.height()}", headerBounds.height() <= 22f * density)
+        assertTrue("the header text sits after the mark on the content edge: ${headerBounds.left}", kotlin.math.abs(headerBounds.left - 48f * density) <= 2f)
+        assertTrue("the subject name is centered: ${titleBounds.centerX()} vs ${device.displayWidth / 2}", kotlin.math.abs(titleBounds.centerX() - device.displayWidth / 2) <= 2)
+        assertTrue("there is clear space between the header and the subject: ${titleBounds.top - headerBounds.bottom}", titleBounds.top - headerBounds.bottom >= 80f * density)
+        assertTrue("the field stays below the subject with clear space: ${field.visibleBounds.top - titleBounds.bottom}", field.visibleBounds.top - titleBounds.bottom >= 8f * density)
+        device.pressBack()
+    }
+
+    @Test
+    fun aLongNameWrapsToTwoLinesInTheCenteredSaveSheet() {
+        val longDomain = "w".repeat(63)
+        val title = "W" + "w".repeat(62)
+        app.startActivity(
+            Intent()
+                .setClassName(app.packageName, "dev.panzer.tessera.autofill.AutofillActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("mode", "Save")
+                .putExtra("domain", longDomain)
+                .putExtra("username", "long" + System.nanoTime() + "@example.com")
+                .putExtra("password", "long-name-pass-1"),
+        )
+        val node = stable(By.text(title).pkg(app.packageName), "the long subject name is missing")
+        val bounds = node.visibleBounds
+        val density = app.resources.displayMetrics.density
+        assertTrue("the long name is centered: ${bounds.centerX()}", kotlin.math.abs(bounds.centerX() - device.displayWidth / 2) <= 2)
+        assertTrue("the long name stops at two lines: ${bounds.height()}", bounds.height() <= 62f * density)
         device.pressBack()
     }
 

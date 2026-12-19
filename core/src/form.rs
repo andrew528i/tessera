@@ -11,8 +11,9 @@ pub enum Role {
     Other,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum FieldKind {
+    #[default]
     Empty,
     Text,
     Number,
@@ -55,11 +56,6 @@ pub struct Field {
     pub focused: bool,
 }
 
-impl Default for FieldKind {
-    fn default() -> Self {
-        Self::Empty
-    }
-}
 
 #[derive(Clone, Debug, Default)]
 pub struct Input {
@@ -598,20 +594,20 @@ pub fn classify(input: &Input) -> Verdict {
     }
     let mut notes: Vec<String> = Vec::new();
     let focused = work.iter().copied().find(|index| input.fields[*index].focused);
-    if input.manual {
-        if let Some(index) = focused.filter(|index| roles[*index] == Role::Other) {
-            let field = &input.fields[index];
-            let guess = if field.is_password() {
-                (Role::Password, "manual request: password input")
-            } else if field.kind == FieldKind::Number {
-                (Role::Code, "manual request: numeric field")
-            } else {
-                (Role::Username, "manual request")
-            };
-            roles[index] = guess.0;
-            reasons[index] = guess.1.into();
-            notes.push("manual request decided the focused field".into());
-        }
+    if input.manual
+        && let Some(index) = focused.filter(|index| roles[*index] == Role::Other)
+    {
+        let field = &input.fields[index];
+        let guess = if field.is_password() {
+            (Role::Password, "manual request: password input")
+        } else if field.kind == FieldKind::Number {
+            (Role::Code, "manual request: numeric field")
+        } else {
+            (Role::Username, "manual request")
+        };
+        roles[index] = guess.0;
+        reasons[index] = guess.1.into();
+        notes.push("manual request decided the focused field".into());
     }
     let mut best: Vec<usize> = Vec::new();
     let mut run: Vec<usize> = Vec::new();
@@ -644,17 +640,18 @@ pub fn classify(input: &Input) -> Verdict {
         work.iter().copied().filter(|index| roles[*index] == Role::Username).collect()
     };
     let first_password = work.iter().position(|index| roles[*index] == Role::Password);
-    if usernames.is_empty() && !passwords.is_empty() {
-        if let Some(position) = first_password {
-            let pick = work[..position].iter().rev().copied().find(|index| {
-                roles[*index] == Role::Other && input.fields[*index].plausible_login()
-            });
-            if let Some(index) = pick {
-                usernames = vec![index];
-                roles[index] = Role::Username;
-                reasons[index] = "login name before the first password".into();
-                notes.push(format!("field {} is the login name before the password", index));
-            }
+    if usernames.is_empty()
+        && !passwords.is_empty()
+        && let Some(position) = first_password
+    {
+        let pick = work[..position].iter().rev().copied().find(|index| {
+            roles[*index] == Role::Other && input.fields[*index].plausible_login()
+        });
+        if let Some(index) = pick {
+            usernames = vec![index];
+            roles[index] = Role::Username;
+            reasons[index] = "login name before the first password".into();
+            notes.push(format!("field {} is the login name before the password", index));
         }
     }
     if usernames.is_empty() && passwords.is_empty() && codes.is_empty() && !contact {
@@ -678,7 +675,7 @@ pub fn classify(input: &Input) -> Verdict {
         .find(|index| Some(*index) == focused)
         .or_else(|| {
             first_password.and_then(|position| {
-                usernames.iter().copied().filter(|index| work.iter().position(|item| item == index).is_some_and(|at| at < position)).next_back()
+                usernames.iter().copied().rfind(|index| work.iter().position(|item| item == index).is_some_and(|at| at < position))
             })
         })
         .or_else(|| usernames.first().copied());

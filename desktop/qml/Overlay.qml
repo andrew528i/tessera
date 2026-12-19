@@ -55,6 +55,9 @@ ApplicationWindow {
     property string view: "list"
     property bool editorDraftAvailable: false
     property bool savingEntry: false
+    property bool reloadAfterUnlock: false
+    property bool pendingEditorReload: false
+    property bool pendingEditorSave: false
     property bool resubmitAfterUnlock: false
     property bool loading: false
     property bool duplicateOpen: false
@@ -614,7 +617,10 @@ ApplicationWindow {
         }
         if (resubmitAfterUnlock && view === "editor") {
             resubmitAfterUnlock = false
-            Qt.callLater(entryForm.submit)
+            requestEditorReload(true)
+        } else if (reloadAfterUnlock && view === "editor") {
+            reloadAfterUnlock = false
+            requestEditorReload(false)
         }
         if (pendingImportPath) {
             const path = pendingImportPath
@@ -644,27 +650,44 @@ ApplicationWindow {
         return code.length === 6 ? code.slice(0, 3) + " " + code.slice(3) : code
     }
 
+    function requestEditorReload(save) {
+        if (view !== "editor" || entryForm.creating || entryForm.originalPath.length === 0) {
+            if (save) {
+                Qt.callLater(entryForm.submit)
+            }
+            return
+        }
+        pendingEditorReload = true
+        pendingEditorSave = save
+        editRequested(entryForm.originalPath)
+    }
+
     function clearSecrets() {
         smsCode = null
         clearDetailsSecrets()
         generatedView.fresh = ""
         generatedView.setKept([])
-        entryForm.reset()
         importExportView.reset()
         activityView.reset()
-        editorDraftAvailable = false
         savingEntry = false
         resubmitAfterUnlock = false
         pendingTotpImport = ""
         pendingImportPath = ""
-        if (view !== "list") {
-            view = "list"
+        if (view === "editor" && (entryForm.creating || entryForm.originalPath.length > 0)) {
+            pendingEditorReload = false
+            pendingEditorSave = false
+            reloadAfterUnlock = !entryForm.creating
+            editorDraftAvailable = true
+        } else {
+            entryForm.reset()
+            editorDraftAvailable = false
+            if (view !== "list") {
+                view = "list"
+            }
         }
         reportEditorState()
     }
 
-    // An unlock asked for keeps the editor's draft, and the save it interrupted runs again once the
-    // vault is open; locking clears the draft before this.
     function showUnlock() {
         hideHelp()
         clearDetailsSecrets()
@@ -1107,6 +1130,18 @@ ApplicationWindow {
     function setEditorValues(path, values, snapshot, protectedList) {
         loading = false
         if (view === "editor" && entryForm.originalPath === path) {
+            if (pendingEditorReload) {
+                pendingEditorReload = false
+                entryForm.reloadValues(values, snapshot, protectedList || [])
+                if (pendingEditorSave) {
+                    pendingEditorSave = false
+                    Qt.callLater(entryForm.submit)
+                } else {
+                    reportEditorState()
+                    Qt.callLater(focusCurrentField)
+                }
+                return
+            }
             entryForm.setValues(values, snapshot, protectedList || [])
             reportEditorState()
         }

@@ -753,6 +753,34 @@ TestCase {
         compare(fake.last("rejectTotpOffer"), ["rejectTotpOffer"])
     }
 
+    function test_a_locked_main_editor_reloads_and_saves_only_the_change() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.startEdit()
+        settle()
+        const values = { "username": "octocat", "password": "secret", "urls": "https://github.com", "notes": "", "totp": "" }
+        main.setEditorValues("/Work/GitHub", values, "snap-1", [])
+        settle()
+        named("entryUsernameField").text = "changed"
+        fake.info = Object.assign({}, fake.info, { "unlocked": false })
+        main.reloadStatus()
+        settle()
+        verify(!main.status.unlocked)
+        fake.info = Object.assign({}, fake.info, { "unlocked": true })
+        main.reloadStatus()
+        settle()
+        compare(fake.last("editEntry"), ["editEntry", "/Work/GitHub"])
+        main.setEditorValues("/Work/GitHub", values, "snap-1", [])
+        settle()
+        compare(named("entryUsernameField").text, "changed")
+        press("saveEntryButton")
+        const saved = fake.last("saveEntryFrom")
+        verify(saved !== null)
+        const request = JSON.parse(saved[2])
+        compare(request.values, { "username": "changed" })
+        compare(request.snapshot, "snap-1")
+    }
+
     function test_the_main_editor_takes_captured_codes_and_offers_others_again() {
         main.selectEntry("/Work/GitHub")
         main.startEdit()

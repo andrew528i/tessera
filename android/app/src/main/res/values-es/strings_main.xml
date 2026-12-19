@@ -126,7 +126,7 @@
     <string name="newer_format_text">Otro dispositivo tiene una versión más reciente, así que aquí hay cosas ocultas.</string>
     <string name="newer_format_update">Actualizar</string>
     <string name="newer_format_later">Ahora no</string>
-    <string name="browser_hint_sentence">Chrome envía los sitios a Tessera solo con “Autocompletar con otro servicio” activado.</string>
+    <string name="browser_hint_sentence">Para que Tessera rellene sitios en Chrome, activa “Autocompletar con otro servicio” en Chrome.</string>
     <string name="browser_hint_open">Abrir los ajustes de %1$s</string>
     <string name="browser_hint_steps">En %1$s, abre Ajustes → Servicios de autocompletado → Autocompletar con otro servicio.</string>
     <string name="browser_hint_state_off">%1$s rellena las contraseñas por su cuenta</string>

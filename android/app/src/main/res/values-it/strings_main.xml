@@ -126,7 +126,7 @@
     <string name="newer_format_text">Un altro dispositivo ha una versione più recente, quindi alcune cose sono nascoste qui.</string>
     <string name="newer_format_update">Aggiorna</string>
     <string name="newer_format_later">Non ora</string>
-    <string name="browser_hint_sentence">Chrome invia i siti a Tessera solo se è attivo “Usa un altro servizio di compilazione automatica”.</string>
+    <string name="browser_hint_sentence">Per permettere a Tessera di compilare i siti in Chrome, attiva “Usa un altro servizio di compilazione automatica” in Chrome.</string>
     <string name="browser_hint_open">Apri le impostazioni di %1$s</string>
     <string name="browser_hint_steps">In %1$s apri Impostazioni → Servizi di compilazione automatica → Usa un altro servizio di compilazione automatica.</string>
     <string name="browser_hint_state_off">%1$s compila il password da solo</string>

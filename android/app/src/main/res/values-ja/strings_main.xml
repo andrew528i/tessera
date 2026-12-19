@@ -122,7 +122,7 @@
     <string name="newer_format_text">別のデバイスに新しいバージョンがあるため、ここでは一部の項目が非表示です。</string>
     <string name="newer_format_update">更新</string>
     <string name="newer_format_later">後で</string>
-    <string name="browser_hint_sentence">Chrome から Tessera にサイトを送るには、「別のサービスを使用して自動入力」をオンにします。</string>
+    <string name="browser_hint_sentence">Chrome で Tessera がサイトに入力できるようにするには、「別のサービスを使用して自動入力」をオンにします。</string>
     <string name="browser_hint_open">%1$s の設定を開く</string>
     <string name="browser_hint_steps">%1$s の [設定] → [自動入力サービス] → [別のサービスを使用して自動入力] をオンにしてください。</string>
     <string name="browser_hint_state_off">%1$s が自分でパスワードを入力します</string>

@@ -113,7 +113,7 @@ class BrowserHintTest {
         openPermissions()
         waitFor("browserHint")
         waitFor("browserHintOpen")
-        assertTrue("the hint says what Chrome needs for Tessera", shown("Chrome sends websites to Tessera only with"))
+        assertTrue("the hint says what Chrome needs for Tessera", shown("To let Tessera fill websites"))
         assertTrue("the hint names Chrome's own setting", shown("“Autofill using another service”"))
         compose.onNodeWithTag("browserHintDismiss").performClick()
         waitGone("browserHint")

@@ -125,7 +125,7 @@
     <string name="newer_format_text">Another device has a newer version, so some things are hidden here.</string>
     <string name="newer_format_update">Update</string>
     <string name="newer_format_later">Not now</string>
-    <string name="browser_hint_sentence">Chrome sends websites to Tessera only with “Autofill using another service” on.</string>
+    <string name="browser_hint_sentence">To let Tessera fill websites in Chrome, turn on “Autofill using another service” in Chrome.</string>
     <string name="browser_hint_open">Open %1$s settings</string>
     <string name="browser_hint_steps">In %1$s, open Settings → Autofill services → Autofill using another service.</string>
     <string name="browser_hint_state_off">%1$s fills passwords itself</string>

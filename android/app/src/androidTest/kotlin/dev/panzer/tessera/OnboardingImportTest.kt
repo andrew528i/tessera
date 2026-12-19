@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -66,6 +67,27 @@ class OnboardingImportTest {
             compose.waitUntil(millis) { compose.exists(tag) }
         } catch (timeout: ComposeTimeoutException) {
             throw AssertionError("\"$tag\" did not appear, the screen shows:\n" + compose.onRoot().printToString(), timeout)
+        }
+    }
+
+    private fun waitForEnabled(tag: String, millis: Long = 60_000) {
+        try {
+            compose.waitUntil(millis) { compose.exists(tag) && runCatching { compose.onNodeWithTag(tag).assertIsEnabled() }.isSuccess }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("\"$tag\" did not become enabled, the screen shows:\n" + compose.onRoot().printToString(), timeout)
+        }
+    }
+
+    private fun waitImportOutcome() {
+        try {
+            compose.waitUntil(60_000) {
+                compose.exists("importDeleteYes") || compose.exists("importDone") || compose.exists("importError") || compose.exists("importErrorTitle")
+            }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("the import did not finish, the screen shows:\n" + compose.onRoot().printToString(), timeout)
+        }
+        if (compose.exists("importError") || compose.exists("importErrorTitle")) {
+            throw AssertionError("the import failed, the screen shows:\n" + compose.onRoot().printToString())
         }
     }
 
@@ -183,9 +205,9 @@ class OnboardingImportTest {
             type("importPassword", PASSWORD)
             compose.onNodeWithTag("importContinue").performClick()
         }
-        waitFor("importNext")
+        waitForEnabled("importNext")
         compose.onNodeWithTag("importNext").performClick()
-        compose.waitUntil(60_000) { compose.exists("importDeleteYes") || compose.exists("importDone") }
+        waitImportOutcome()
         if (compose.exists("importDeleteYes")) {
             compose.onNodeWithTag("importDeleteYes").performClick()
         }
@@ -204,9 +226,9 @@ class OnboardingImportTest {
     }
 
     private fun finishToDone() {
-        waitFor("importNext")
+        waitForEnabled("importNext")
         compose.onNodeWithTag("importNext").performClick()
-        compose.waitUntil(60_000) { compose.exists("importDeleteYes") || compose.exists("importDone") }
+        waitImportOutcome()
         if (compose.exists("importDeleteYes")) compose.onNodeWithTag("importDeleteYes").performClick()
         waitFor("importDone")
     }

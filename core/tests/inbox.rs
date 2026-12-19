@@ -574,7 +574,7 @@ fn saving_a_login_through_the_core_follows_the_autofill_rules() {
         update: None,
         id: None,
     };
-    let target = Target { domain: Some("shop.example".into()), package: None, via_app: false };
+    let target = Target { domain: Some("shop.example".into()), package: None, via_app: false, ..Target::default() };
     let existing = vault
         .create_item(Kind::Login, &[tessera_core::Change::set(field::TITLE, "Shop"), tessera_core::Change::set(field::USERNAME, "me@example.com"), tessera_core::Change::secret(field::PASSWORD, "old-secret"), tessera_core::Change::set(field::URLS, "https://shop.example")])
         .unwrap();
@@ -582,7 +582,7 @@ fn saving_a_login_through_the_core_follows_the_autofill_rules() {
     assert!(matches!(outcome, SaveOutcome::UpdatedPassword { id, .. } if id == existing));
     assert_eq!(vault.item(existing).unwrap().value(field::PASSWORD), Some("new-secret"));
 
-    let other = Target { domain: Some("mail.example".into()), package: None, via_app: false };
+    let other = Target { domain: Some("mail.example".into()), package: None, via_app: false, ..Target::default() };
     let outcome = vault.save_login(&request(other, "Shop", Some("me@example.com"), "mail-secret")).unwrap();
     let other_id = match &outcome {
         SaveOutcome::Created { title, id } => {
@@ -607,7 +607,7 @@ fn saving_a_login_through_the_core_follows_the_autofill_rules() {
     }
 
     let work = vault.create_group("Work").unwrap();
-    let mut grouped = request(Target { domain: Some("chat.example".into()), package: None, via_app: false }, "Chat", Some("me@example.com"), "chat-secret");
+    let mut grouped = request(Target { domain: Some("chat.example".into()), package: None, via_app: false, ..Target::default() }, "Chat", Some("me@example.com"), "chat-secret");
     grouped.group = Some(work);
     let created = vault.save_login(&grouped).unwrap();
     let created_id = created.id();

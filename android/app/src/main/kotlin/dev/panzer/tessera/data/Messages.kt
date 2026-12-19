@@ -121,6 +121,7 @@ object CoreMessages {
         "senders have up to {} printable characters",
         "that device offers a vault header no key of this vault signed",
         "the device key is not ML-DSA-87",
+        "the entry was not loaded completely",
         "the inbox key is malformed",
         "the app icon is not a picture",
         "the app icon is too large",

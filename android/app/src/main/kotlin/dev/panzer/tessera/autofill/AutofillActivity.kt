@@ -634,11 +634,18 @@ class AutofillActivity : SheetActivity() {
         }
         val result = saved.saved ?: return
         val targetId = (destination as? SaveDestination.Update)?.id
+        suspend fun undo(work: suspend () -> Unit) {
+            try {
+                work()
+            } catch (locked: TesseraException.Locked) {
+                Diagnostics.log("autofill", "the vault is locked, keeping the save confirmed a moment ago")
+            }
+        }
         when (result.result) {
-            SaveResult.CREATED -> if (destination == null || destination is SaveDestination.New) vault.purge(result.id)
+            SaveResult.CREATED -> if (destination == null || destination is SaveDestination.New) undo { vault.purge(result.id) }
             SaveResult.UPDATED_PASSWORD, SaveResult.ADDED_LOGIN -> {
                 val snapshot = saved.snapshot
-                if (snapshot != null && targetId != snapshot.id) vault.update(snapshot.id, snapshot.fields, snapshot.group)
+                if (snapshot != null && targetId != snapshot.id) undo { vault.update(snapshot.id, snapshot.fields, snapshot.group) }
             }
             SaveResult.ALREADY_HAS_PASSWORD -> Unit
         }

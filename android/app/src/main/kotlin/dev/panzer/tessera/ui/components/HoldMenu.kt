@@ -68,6 +68,7 @@ import dev.panzer.tessera.ui.Touches
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
 import kotlin.math.ceil
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -99,7 +100,7 @@ fun HoldMenu(
         menu = Rect.Zero
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         opening?.cancel()
-        opening = scope.launch {
+        opening = scope.launch(Dispatchers.Main.immediate) {
             shown = choices().takeIf { it.isNotEmpty() }
             onOpenChange(shown != null)
         }

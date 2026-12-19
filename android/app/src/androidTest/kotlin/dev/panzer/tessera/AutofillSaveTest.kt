@@ -633,15 +633,15 @@ class AutofillSaveTest {
     fun aTypedSaveNamesTheNewEntryWithItsSiteAndUsername() {
         val title = dev.panzer.tessera.autofill.Matcher.title(app, Target(null, target))
         form()
-        type("Username", "fresh@example.com")
-        type("Password", "fresh-pass-1")
+        type("Username", "t.igardrew@gmail.com")
+        type("Password", "new-entry-pass-42")
         pick("Sign in").click()
         offerSave()
         confirmation()
         shell("screencap -p /data/local/tmp/confirm-new.png")
         val texts = visibleTexts()
         assertTrue("the confirmation says it is saved: $texts", texts.contains(app.getString(R.string.autofill_saved_title)))
-        assertTrue("the confirmation names the site and login: $texts", texts.contains(app.getString(R.string.autofill_outcome_pair, title, "fresh@example.com")))
+        assertTrue("the confirmation names the site and login: $texts", texts.contains(app.getString(R.string.autofill_outcome_pair, title, "t.igardrew@gmail.com")))
         assertTrue("a new entry says nothing about history: $texts", !texts.contains(app.getString(R.string.autofill_history_hint)))
         device.pressBack()
     }
@@ -669,8 +669,8 @@ class AutofillSaveTest {
             app.vault.create(
                 Kind.LOGIN,
                 listOf(
-                    FieldValue("title", "Tumblr", false),
-                    FieldValue("username", "me@example.com", false),
+                    FieldValue("title", "Goodreads", false),
+                    FieldValue("username", "tigardrew+goodreads@gmail.com", false),
                     FieldValue("password", "old-pass-1", true),
                     FieldValue("totp", "JBSWY3DPEHPK3PXP", true),
                     FieldValue("notes", "my note", false),
@@ -681,7 +681,7 @@ class AutofillSaveTest {
             )
         }
         form()
-        type("Username", "me@example.com")
+        type("Username", "tigardrew+goodreads@gmail.com")
         type("Password", "keep-pass-7")
         pick("Sign in").click()
         offerSave()
@@ -689,7 +689,7 @@ class AutofillSaveTest {
         shell("screencap -p /data/local/tmp/confirm-update.png")
         val texts = visibleTexts()
         assertTrue("the confirmation says the password was updated: $texts", texts.contains(app.getString(R.string.autofill_updated_title)))
-        assertTrue("the confirmation names the entry and login: $texts", texts.contains(app.getString(R.string.autofill_outcome_pair, "Tumblr", "me@example.com")))
+        assertTrue("the confirmation names the entry and login: $texts", texts.contains(app.getString(R.string.autofill_outcome_pair, "Goodreads", "tigardrew+goodreads@gmail.com")))
         assertTrue("the confirmation says where the old password went: $texts", texts.contains(app.getString(R.string.autofill_history_hint)))
         assertTrue("an update never reads like a new entry: $texts", !texts.contains(app.getString(R.string.autofill_saved_title)))
         waitFor("the password is updated in place") { secret(entry) == "keep-pass-7" }
@@ -697,7 +697,7 @@ class AutofillSaveTest {
         assertTrue("the TOTP stays: ${fields["totp"]}", fields["totp"]?.contains("JBSWY3DPEHPK3PXP") == true)
         assertEquals("the notes stay", "my note", fields["notes"])
         assertEquals("the custom field stays", "1234", fields["custom.Code"])
-        assertEquals("no duplicate login is created", 1, app.vault.entries.value.count { it.username == "me@example.com" })
+        assertEquals("no duplicate login is created", 1, app.vault.entries.value.count { it.username == "tigardrew+goodreads@gmail.com" })
         val history = runBlocking { app.vault.history(entry) }
         assertTrue("the old password is in the history", history.any { version -> version.fields.any { it.name == "password" && it.value == "old-pass-1" } })
         device.pressBack()

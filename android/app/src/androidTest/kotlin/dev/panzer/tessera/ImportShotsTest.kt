@@ -297,4 +297,41 @@ class ImportShotsTest {
         waitFor("importConfirm")
         shot("03-chrome-placement.png")
     }
+
+    @Test
+    fun installedVanadiumSourceShowsItsIcon() {
+        val packageName = "app.vanadium.browser"
+        assumeTrue(
+            "Vanadium is not installed on this emulator",
+            runCatching { context.packageManager.getApplicationInfo(packageName, 0) }.isSuccess,
+        )
+        BrowserDetection.overrideForTests = null
+        try {
+            openMain()
+            openSettingsRow("importBackup")
+            waitFor("sourceVanadium")
+            assertTrue("Vanadium is offered with its installed icon", compose.exists("sourceTile_Vanadium") && compose.exists("sourceAppIcon_Vanadium"))
+            compose.onNodeWithTag("sourceVanadium").performScrollTo()
+            shot("15-import-sources.png")
+        } finally {
+            BrowserDetection.overrideForTests = null
+        }
+    }
+
+    @Test
+    fun vanadiumFallbackLogoIsShownWhenNotInstalled() {
+        BrowserDetection.overrideForTests = emptySet()
+        try {
+            openMain()
+            openSettingsRow("importBackup")
+            waitFor("sourceOtherBrowsers")
+            compose.onNodeWithTag("sourceOtherBrowsers").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitFor("sourceVanadium")
+            assertTrue("the bundled Vanadium logo is used", compose.exists("sourceTile_Vanadium") && !compose.exists("sourceAppIcon_Vanadium"))
+            compose.onNodeWithTag("sourceVanadium").performScrollTo()
+            shot("16-import-sources-other.png")
+        } finally {
+            BrowserDetection.overrideForTests = null
+        }
+    }
 }

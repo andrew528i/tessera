@@ -75,7 +75,7 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.BrowserDetection
 import dev.panzer.tessera.data.SourceLogos
-import dev.panzer.tessera.data.WebsiteIcons
+import dev.panzer.tessera.data.AppIcons
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.Mark
@@ -200,7 +200,7 @@ private fun ImportSourceLogo(info: uniffi.tessera.ImportSourceInfo) {
     LaunchedEffect(info.id, info.installed) {
         if (info.installed && browserId.isNotEmpty()) {
             BrowserDetection.installedPackage(context, browserId)?.let { packageName ->
-                appIcon = WebsiteIcons.appIcon(context, packageName)
+                appIcon = AppIcons.icon(context, packageName)
             }
         }
     }

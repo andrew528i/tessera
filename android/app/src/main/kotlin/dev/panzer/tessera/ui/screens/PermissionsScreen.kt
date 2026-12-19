@@ -46,11 +46,11 @@ import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.BrowserAutofill
 import dev.panzer.tessera.ui.components.BrowserHint
+import dev.panzer.tessera.ui.components.BrowserStateRow
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SectionLabel
-import dev.panzer.tessera.ui.components.SettingRow
 import dev.panzer.tessera.ui.components.StatusMark
 import dev.panzer.tessera.ui.components.rememberBrowserStatuses
 import dev.panzer.tessera.ui.theme.Palette
@@ -107,13 +107,8 @@ fun PermissionsScreen(activity: FragmentActivity, onBack: () -> Unit) {
                         )
                         if (grants.service && browserHint != null && settings.browserHintDismissed) {
                             Divider()
-                            val intent = BrowserAutofill.settingsIntent(activity, browserHint)
-                            SettingRow(
-                                title = stringResource(R.string.browser_hint_row_title, browserHint.name),
-                                subtitle = stringResource(if (intent != null) R.string.browser_hint_sentence else R.string.browser_hint_steps, browserHint.name),
-                                onClick = intent?.let { target -> { app.expectingReturn = true; activity.startActivity(target) } },
-                                tag = "browserState",
-                            )
+                            val target = BrowserAutofill.settingsIntent(activity, browserHint)
+                            BrowserStateRow(browserHint, onClick = target?.let { intent -> { app.expectingReturn = true; activity.startActivity(intent) } })
                         }
                         if (grants.separatePasskeys) {
                             Divider()

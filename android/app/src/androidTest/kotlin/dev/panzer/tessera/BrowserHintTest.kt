@@ -113,10 +113,11 @@ class BrowserHintTest {
         openPermissions()
         waitFor("browserHint")
         waitFor("browserHintOpen")
-        assertTrue("the hint is one plain sentence", shown("Chrome needs one more switch to use Tessera."))
+        assertTrue("the hint is one plain sentence", shown("Chrome needs one more switch."))
         compose.onNodeWithTag("browserHintDismiss").performClick()
         waitGone("browserHint")
         waitFor("browserState")
+        assertTrue("the state row stays in Settings", shown("Chrome fills passwords itself"))
         compose.waitUntil(5_000) { runBlocking { app.settings.values.first().browserHintDismissed } }
         UiDevice.getInstance(instrumentation).pressBack()
         waitFor("syncNow")

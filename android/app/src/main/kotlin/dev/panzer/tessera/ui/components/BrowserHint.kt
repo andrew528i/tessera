@@ -1,6 +1,7 @@
 package dev.panzer.tessera.ui.components
 
 import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,8 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -33,6 +36,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.BrowserAutofill
+import dev.panzer.tessera.data.BrowserAutofillState
 import dev.panzer.tessera.data.BrowserAutofillStatus
 import dev.panzer.tessera.data.SourceLogos
 import dev.panzer.tessera.ui.theme.Palette
@@ -100,6 +104,38 @@ fun BrowserHint(status: BrowserAutofillStatus, onDismiss: () -> Unit, modifier: 
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun BrowserStateRow(status: BrowserAutofillStatus, onClick: (() -> Unit)?, tag: String = "browserState") {
+    val logo = SourceLogos.icon(status.id)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 14.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (logo != null) {
+            Tile(status.name, null, 40.dp, logo = true, painter = painterResource(logo))
+        } else {
+            StatusMark(Icons.Rounded.Key, Palette.muted)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(stringResource(R.string.browser_hint_row_title, status.name), style = MaterialTheme.typography.titleMedium, color = Palette.text)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                stringResource(if (status.state == BrowserAutofillState.Off) R.string.browser_hint_state_off else R.string.browser_hint_sentence, status.name),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.muted,
+            )
+        }
+        if (onClick != null) {
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Palette.faint, modifier = Modifier.padding(end = 8.dp))
         }
     }
 }

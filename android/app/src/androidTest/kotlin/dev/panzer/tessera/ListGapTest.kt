@@ -1,5 +1,6 @@
 package dev.panzer.tessera
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -18,6 +19,8 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -356,6 +359,49 @@ class ListGapTest {
                 assertNoGap()
             }
         } finally {
+            leaveNoVault()
+        }
+    }
+
+    private fun flickLeft() {
+        compose.onNodeWithTag("entries").performTouchInput { swipe(Offset(width - 60f, height / 2f), Offset(width - 190f, height / 2f), durationMillis = 200) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun aSwipeToFewEntriesAndRotationKeepTheRowsRightUnderTheTabs() {
+        freshVault()
+        try {
+            fillFixture()
+            waitFor("entry:Attachment login")
+            waitFor("groupPills")
+            val before = app.filters.group.value
+            flickLeft()
+            compose.waitUntil(5_000) { app.filters.group.value != before }
+            compose.waitUntil(5_000) { rows().isNotEmpty() }
+            compose.waitForIdle()
+            assertNoGap()
+            val first = app.filters.group.value
+            flickLeft()
+            compose.waitUntil(5_000) { app.filters.group.value != first }
+            compose.waitUntil(5_000) { rows().isNotEmpty() }
+            compose.waitForIdle()
+            assertNoGap()
+            device.setOrientationLeft()
+            device.waitForIdle()
+            waitFor("entries")
+            compose.waitUntil(30_000) { rows().isNotEmpty() }
+            compose.waitForIdle()
+            assertNoGap()
+            device.setOrientationNatural()
+            device.waitForIdle()
+            waitFor("entries")
+            compose.waitUntil(30_000) { rows().isNotEmpty() }
+            compose.waitForIdle()
+            assertNoGap()
+        } finally {
+            device.setOrientationNatural()
+            device.waitForIdle()
             leaveNoVault()
         }
     }

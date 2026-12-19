@@ -111,6 +111,7 @@ object Matcher {
         val packageName = target.packageName
         if (packageName != null && !Browsers.isBrowser(context, packageName)) {
             label(context, packageName)?.let { return it }
+            named(target)?.let { return it }
         }
         val domain = target.domain ?: packageName?.takeIf { Browsers.isBrowser(context, it) }?.let { BrowserDomains.recent(it) }
         val site = domain?.removePrefix("www.")?.let { base(it).substringBefore('.').replaceFirstChar(Char::uppercase) }

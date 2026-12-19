@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use zeroize::{Zeroize, ZeroizeOnDrop};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::clock::Stamp;
 use crate::error::{Error, Result};
@@ -332,6 +332,15 @@ impl Item {
 
 fn newer<T: Ord>(theirs_stamp: &Stamp, theirs: &T, ours_stamp: &Stamp, ours: &T) -> bool {
     (theirs_stamp, theirs) > (ours_stamp, ours)
+}
+
+pub fn revision(item: &Item) -> String {
+    use aws_lc_rs::digest;
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD;
+
+    let canonical = Zeroizing::new(serde_json::to_vec(item).unwrap_or_default());
+    STANDARD.encode(digest::digest(&digest::SHA256, &canonical).as_ref())
 }
 
 fn is_false(value: &bool) -> bool {

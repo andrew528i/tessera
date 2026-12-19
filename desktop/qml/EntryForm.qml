@@ -19,6 +19,8 @@ ColumnLayout {
     property bool totpOptions: false
     property string originalSnapshot: ""
     property string originalTotpUri: ""
+    property bool loaded: true
+    property var originalValues: ({})
     property var groups: []
     property var typedValue: (name, text) => text
     property var typedShown: (name, value) => value
@@ -224,6 +226,8 @@ ColumnLayout {
         originalPath = isNew ? "" : entry.path
         kind = entry.kind || "login"
         creating = isNew
+        loaded = isNew
+        originalValues = ({})
         groupOptions = [rootGroupLabel].concat(groups.map(group => group.split(" / ").join("/")))
         groupField.creating = false
         groupField.editText = entry.group ? entry.group.split(" / ").join("/") : rootGroupLabel
@@ -246,35 +250,109 @@ ColumnLayout {
         }
     }
 
-    function setValues(values, snapshot, protectedList) {
-        originalSnapshot = snapshot
-        originalTotpUri = values["totp"] || ""
+    function normalizedBaseline(loadedValues) {
+        const source = loadedValues || ({})
+        const lines = (source["urls"] || "").split("\n").map(line => line.trim()).filter(line => line.length > 0)
+        const result = { "notes": source["notes"] || "", "totp": (source["totp"] || "").trim() }
+        if (kind === "login") {
+            result["username"] = source["username"] || ""
+            result["password"] = source["password"] || ""
+            result["urls"] = lines.join("\n")
+        } else if (kind === "card") {
+            result["card.holder"] = source["card.holder"] || ""
+            result["card.number"] = typedValue("card.number", source["card.number"] || "")
+            result["card.expiry"] = typedValue("card.expiry", source["card.expiry"] || "")
+            result["card.cvv"] = typedValue("card.cvv", source["card.cvv"] || "")
+            result["card.pin"] = typedValue("card.pin", source["card.pin"] || "")
+            result["urls"] = lines.join("\n")
+        } else if (kind === "ssh") {
+            result["ssh.public"] = (source["ssh.public"] || "").trim()
+            result["ssh.private"] = (source["ssh.private"] || "").trim()
+            result["ssh.passphrase"] = source["ssh.passphrase"] || ""
+        }
+        for (const key of Object.keys(source)) {
+            if (!key.startsWith("custom.")) {
+                continue
+            }
+            const name = key.slice(7).trim()
+            if (name.length > 0) {
+                result["custom." + name] = source[key] || ""
+            }
+        }
+        return result
+    }
+
+    function applyValues(loadedValues, protectedList) {
+        originalTotpUri = loadedValues["totp"] || ""
         protectedFields = protectedList || []
-        const lines = (values["urls"] || "").split("\n")
+        const lines = (loadedValues["urls"] || "").split("\n")
         websites = lines.length > 0 && (lines.length > 1 || lines[0].trim().length > 0) ? lines : [""]
-        customFields = Object.keys(values).filter(key => key.startsWith("custom.")).map(key => ({
+        customFields = Object.keys(loadedValues).filter(key => key.startsWith("custom.")).map(key => ({
             "name": key.slice(7),
-            "value": values[key] || "",
+            "value": loadedValues[key] || "",
             "hidden": protectedFields.indexOf(key) >= 0
         }))
         newCustomHidden = false
-        duplicateOpen = false
-        usernameField.text = values["username"] || ""
-        passwordField.text = values["password"] || ""
-        holderField.text = values["card.holder"] || ""
-        numberField.text = masked("card.number", values["card.number"])
-        expiryField.text = masked("card.expiry", values["card.expiry"])
-        cvvField.text = masked("card.cvv", values["card.cvv"])
-        pinField.text = masked("card.pin", values["card.pin"])
-        publicKeyField.text = values["ssh.public"] || ""
-        privateKeyField.text = values["ssh.private"] || ""
-        passphraseField.text = values["ssh.passphrase"] || ""
-        notesField.text = values["notes"] || ""
-        totpField.text = values["totp"] || ""
-        passkey = values["passkey"] || ""
+        usernameField.text = loadedValues["username"] || ""
+        passwordField.text = loadedValues["password"] || ""
+        holderField.text = loadedValues["card.holder"] || ""
+        numberField.text = masked("card.number", loadedValues["card.number"])
+        expiryField.text = masked("card.expiry", loadedValues["card.expiry"])
+        cvvField.text = masked("card.cvv", loadedValues["card.cvv"])
+        pinField.text = masked("card.pin", loadedValues["card.pin"])
+        publicKeyField.text = loadedValues["ssh.public"] || ""
+        privateKeyField.text = loadedValues["ssh.private"] || ""
+        passphraseField.text = loadedValues["ssh.passphrase"] || ""
+        notesField.text = loadedValues["notes"] || ""
+        totpField.text = loadedValues["totp"] || ""
+        passkey = loadedValues["passkey"] || ""
         dropPasskey = false
         syncTotpOptions()
+    }
+
+    function setValues(loadedValues, snapshot, protectedList) {
+        originalSnapshot = snapshot
+        loaded = true
+        duplicateOpen = false
+        applyValues(loadedValues || ({}), protectedList || [])
+        originalValues = normalizedBaseline(loadedValues)
         markClean()
+        edited()
+    }
+
+    function reloadValues(loadedValues, snapshot, protectedList) {
+        if (!loaded) {
+            setValues(loadedValues, snapshot, protectedList)
+            return
+        }
+        const dirty = changed()
+        const dropped = dropPasskey
+        const current = values()
+        const merged = {}
+        for (const name of Object.keys(loadedValues || {})) {
+            const before = originalValues[name]
+            const now = current[name]
+            if (now === undefined && before !== undefined) {
+                continue
+            }
+            const prior = before === undefined ? "" : before
+            merged[name] = now !== undefined && now !== prior ? now : (loadedValues[name] || "")
+        }
+        for (const name of Object.keys(current)) {
+            const before = originalValues[name] === undefined ? "" : originalValues[name]
+            if (!(name in merged) && current[name] !== before) {
+                merged[name] = current[name]
+            }
+        }
+        applyValues(merged, protectedList || protectedFields)
+        dropPasskey = dropped
+        originalValues = normalizedBaseline(loadedValues)
+        originalSnapshot = snapshot
+        originalTotpUri = loadedValues["totp"] || ""
+        markClean()
+        if (dirty) {
+            cleanState = "\u0000"
+        }
         edited()
     }
 
@@ -390,6 +468,30 @@ ColumnLayout {
         return result
     }
 
+    function changedValues() {
+        const current = values()
+        if (creating) {
+            return current
+        }
+        const changed = {}
+        for (const name of Object.keys(current)) {
+            const before = originalValues[name]
+            if (before === undefined) {
+                if (current[name] !== "") {
+                    changed[name] = current[name]
+                }
+            } else if (current[name] !== before) {
+                changed[name] = current[name]
+            }
+        }
+        for (const name of Object.keys(originalValues)) {
+            if (name !== "passkey" && !(name in current)) {
+                changed[name] = ""
+            }
+        }
+        return changed
+    }
+
     function chooseKind(value) {
         if (!creating || kind === value || kinds.indexOf(value) < 0) {
             return
@@ -459,6 +561,8 @@ ColumnLayout {
     function reset() {
         originalPath = ""
         originalSnapshot = ""
+        loaded = true
+        originalValues = ({})
         kind = "login"
         groupField.editText = rootGroupLabel
         groupField.creating = false
@@ -573,7 +677,7 @@ ColumnLayout {
         if (groupField.creating) {
             groupField.finishNew(true)
         }
-        if (busy || validationError || !titleField.text.trim()) {
+        if (!loaded || busy || validationError || !titleField.text.trim()) {
             return
         }
         const currentTotp = totpField.text.trim()
@@ -602,7 +706,7 @@ ColumnLayout {
             "kind": kind,
             "group": normalizedGroup(),
             "title": titleField.text.trim(),
-            "values": values(),
+            "values": changedValues(),
             "period": periodField.value,
             "digits": digitsField.value,
             "algorithm": algorithmField.currentText,
@@ -1430,7 +1534,7 @@ ColumnLayout {
             objectName: "saveEntryButton"
             variant: "primary"
             text: form.creating ? qsTr("Add entry") : qsTr("Save")
-            enabled: !form.busy && !form.validationError && titleField.text.trim().length > 0
+            enabled: !form.busy && !form.validationError && form.loaded && titleField.text.trim().length > 0
             onClicked: form.submit()
         }
     }

@@ -10,6 +10,7 @@
     <string name="error_rekeyed">A senha mestra foi alterada em outro dispositivo. Desbloqueie com a nova.</string>
     <string name="error_not_found">Isso não existe mais</string>
     <string name="error_duplicate">Este item já existe</string>
+    <string name="edit_conflict">A entrada foi alterada enquanto estava sendo editada. Recarregue-o e tente novamente.</string>
     <string name="error_network">Seus outros dispositivos estão fora de alcance. Tudo fica no celular e é sincronizado em casa.</string>
     <string name="error_corrupt">Os dados do cofre estão danificados</string>
     <string name="error_no_peers">Você não está na rede de casa. Tudo fica no celular e é sincronizado em casa.</string>

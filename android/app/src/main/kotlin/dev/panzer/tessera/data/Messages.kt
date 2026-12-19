@@ -10,6 +10,7 @@ fun describe(context: Context, error: Throwable): String = when (error) {
     is TesseraException.Rekeyed -> context.getString(R.string.error_rekeyed)
     is TesseraException.NotFound -> context.getString(R.string.error_not_found)
     is TesseraException.Duplicate -> context.getString(R.string.error_duplicate)
+    is TesseraException.Conflict -> context.getString(R.string.edit_conflict)
     is TesseraException.Invalid -> CoreMessages.describe(context, error.detail)
     is TesseraException.Network -> context.getString(R.string.error_network)
     is TesseraException.Corrupt -> context.getString(R.string.error_corrupt)

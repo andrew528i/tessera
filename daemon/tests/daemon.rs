@@ -203,7 +203,7 @@ fn desktops_form_a_mesh_that_survives_the_device_that_started_it() {
 
     let mut quick = laptop.client();
     unlock(&mut quick, "correct horse battery").unwrap();
-    quick.call::<()>(&Request::Update { id: created.id, fields: vec![input(field::TITLE, "Work mail")] }).unwrap();
+    quick.call::<()>(&Request::Update { id: created.id, fields: vec![input(field::TITLE, "Work mail")], revision: None }).unwrap();
     drop(quick);
     wait_for(&mut desk, &["Work mail"]);
 
@@ -233,7 +233,7 @@ fn desktops_form_a_mesh_that_survives_the_device_that_started_it() {
     drop(stranger);
     drop(locked);
     drop(founder);
-    studio.call::<()>(&Request::Update { id: created.id, fields: vec![input(field::TITLE, "Mail from the studio")] }).unwrap();
+    studio.call::<()>(&Request::Update { id: created.id, fields: vec![input(field::TITLE, "Mail from the studio")], revision: None }).unwrap();
     wait_for(&mut mbp, &["Mail from the studio"]);
 
     assert_eq!(

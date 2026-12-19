@@ -94,6 +94,9 @@ Window {
     property bool wizardBusy: false
     property var totpOffer: null
     property string pendingImportPath: ""
+    property bool pendingEditorReload: false
+    property bool wasUnlocked: false
+    signal unlockedNow()
     property string pendingShowPath: ""
     property var importSources: []
     readonly property string ungrouped: "\u0000general"
@@ -204,6 +207,11 @@ Window {
             return
         }
         status = JSON.parse(api.statusJson())
+        const unlocked = !!(status.known && status.vault && status.unlocked)
+        if (unlocked && !wasUnlocked && (editing || creatingEntry)) {
+            unlockedNow()
+        }
+        wasUnlocked = unlocked
         reloadSources()
         openPendingImport()
     }
@@ -1395,9 +1403,21 @@ Window {
             target: main
             function onFocusSearchRequested() { searchField.focusInput() }
             function onEditorResetRequested() { editorForm.reset() }
+            function onUnlockedNow() {
+                if (editorForm.originalPath.length > 0 && !editorForm.creating && main.status.unlocked) {
+                    main.pendingEditorReload = true
+                    main.api.editEntry(editorForm.originalPath)
+                }
+            }
             function onEditorValuesRequested() {
                 const path = main.pendingEditorPath
                 const entry = path && path.length > 0 ? main.itemById(path) : {}
+                if (main.pendingEditorReload) {
+                    main.pendingEditorReload = false
+                    editorForm.reloadValues(main.pendingEditorValues, main.pendingEditorSnapshot, main.pendingEditorProtected)
+                    main.reportEditorState()
+                    return
+                }
                 editorForm.start(entry && entry.path ? entry : {}, !(path && path.length > 0))
                 editorForm.setValues(main.pendingEditorValues, main.pendingEditorSnapshot, main.pendingEditorProtected)
                 if (path && path.length > 0) {

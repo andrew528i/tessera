@@ -68,6 +68,7 @@ pub fn item(item: &Item, groups: &[Group], used: &BTreeMap<Id, u64>) -> ItemView
             .map(|(id, attachment)| AttachmentView { id: *id, name: attachment.name.clone(), size: attachment.size })
             .collect(),
         history: item.history.len(),
+        revision: tessera_core::item::revision(item),
     }
 }
 

@@ -201,6 +201,15 @@ TestCase {
         }
     }
 
+    function changed(title, options = {}, values = {}) {
+        const value = (name, fallback) => options[name] !== undefined ? options[name] : fallback
+        return {
+            "originalPath": value("path", ""), "kind": value("kind", "login"), "group": value("group", ""), "title": title,
+            "values": values,
+            "period": value("period", 30), "digits": value("digits", 6), "algorithm": value("algorithm", "SHA1")
+        }
+    }
+
     function field(name, label, value, secret = false, multiline = false) {
         return { "name": name, "label": label, "value": value, "secret": secret, "multiline": multiline }
     }

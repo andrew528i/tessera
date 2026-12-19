@@ -362,7 +362,7 @@ impl Client {
         if let Some(line) = passkey_line(&values) {
             editor.insert("passkey".into(), line);
         }
-        Ok(Editable { values: editor, protected, snapshot: snapshot(&item, &values) })
+        Ok(Editable { values: editor, protected, snapshot: item.revision.clone() })
     }
 
     pub fn export_passkey(&self, path: &str, password: &str, file: &str) -> Outcome<()> {
@@ -457,7 +457,7 @@ impl Client {
             Err(failure) => return Err(failure),
         };
         let fields = vec![FieldInput { name: "totp".into(), value: Some(Zeroizing::new(normalized.to_owned())), protected: true }];
-        self.call::<Value>(&mut session, &Request::Update { id, fields }, REQUEST_TIMEOUT).map(drop)
+        self.call::<Value>(&mut session, &Request::Update { id, fields, revision: None }, REQUEST_TIMEOUT).map(drop)
     }
 
     pub fn totp_destination(
@@ -510,17 +510,12 @@ impl Client {
             Value::Null | Value::Bool(false) => String::new(),
             other => other.to_string(),
         };
-        let mut values: BTreeMap<String, String> = form_fields(kind)
-            .map(|name| {
-                let value = given.and_then(|given| given.get(name)).map_or_else(String::new, string_value);
-                (name.to_owned(), value)
-            })
-            .collect();
+        let mut values: BTreeMap<String, String> = BTreeMap::new();
         if let Some(Value::Object(entered)) = given {
             for (name, value) in entered {
-                if let Some(custom) = name.strip_prefix(CUSTOM_PREFIX)
-                    && !custom.trim().is_empty()
-                {
+                let known = form_fields(kind).any(|field| field == name);
+                let custom = name.strip_prefix(CUSTOM_PREFIX).is_some_and(|custom| !custom.trim().is_empty());
+                if known || custom {
                     values.insert(name.clone(), string_value(value));
                 }
             }
@@ -553,20 +548,28 @@ impl Client {
             .ok_or_else(|| Failure::from("TOTP period and digits must be numbers"))
         };
         let algorithm = request.get("algorithm").and_then(Value::as_str).unwrap_or("SHA1");
-        let normalized = totp::normalize(&values["totp"], &title, number("period", 30)?, number("digits", 6)?, algorithm)?;
-        values.insert("totp".into(), normalized);
-        let mut fields = vec![FieldInput { name: "title".into(), value: Some(Zeroizing::new(title)), protected: false }];
-        fields.extend(values.iter().map(|(name, value)| FieldInput {
-            protected: SECRET_FIELDS.contains(&name.as_str()) || protected.contains(name),
-            value: (!value.is_empty()).then(|| Zeroizing::new(value.clone())),
-            name: name.clone(),
-        }));
+        if values.contains_key("totp") {
+            let normalized = totp::normalize(&values["totp"], &title, number("period", 30)?, number("digits", 6)?, algorithm)?;
+            values.insert("totp".into(), normalized);
+        }
+        let field_inputs = |values: &BTreeMap<String, String>| -> Vec<FieldInput> {
+            values
+                .iter()
+                .map(|(name, value)| FieldInput {
+                    protected: SECRET_FIELDS.contains(&name.as_str()) || protected.contains(name),
+                    value: (!value.is_empty()).then(|| Zeroizing::new(value.clone())),
+                    name: name.clone(),
+                })
+                .collect()
+        };
+        let mut fields = field_inputs(&values);
         if request.get("removePasskey").and_then(Value::as_bool) == Some(true) {
             fields.extend(PASSKEY_FIELDS.map(|name| FieldInput { name: name.into(), value: None, protected: false }));
         }
         let mut session = guard(&self.session);
         let group = self.group_id(&mut session, &group, true)?;
         if original.is_empty() {
+            fields.insert(0, FieldInput { name: "title".into(), value: Some(Zeroizing::new(title)), protected: false });
             let created: Created = self.call(&mut session, &Request::Create { kind, fields, group }, REQUEST_TIMEOUT).map_err(|failure| match failure {
                 Failure::Duplicate { path, .. } => Failure::Duplicate {
                     message: crate::native::tr(if kind == Kind::Login {
@@ -580,23 +583,18 @@ impl Client {
             })?;
             return Ok(created.id.to_string());
         }
-        let (item, current) = self.values(&mut session, original)?;
+        let (item, _) = self.values(&mut session, original)?;
         if item.entry.kind != kind {
             return Err(Failure::from("The entry type cannot change"));
-        }
-        for name in current.keys().filter(|name| name.starts_with(CUSTOM_PREFIX)) {
-            if !values.contains_key(name) {
-                fields.push(FieldInput { name: name.clone(), value: None, protected: false });
-            }
         }
         let expected = text("snapshot");
         if expected.is_empty() {
             return Err(Failure::from("The entry was not loaded completely. Reload it and try again."));
         }
-        if expected != snapshot(&item, &current) {
-            return Err(Failure::Conflict("Entry changed while it was being edited. Reload it and try again.".into()));
+        if title != item.entry.title {
+            fields.insert(0, FieldInput { name: "title".into(), value: Some(Zeroizing::new(title)), protected: false });
         }
-        self.call::<Value>(&mut session, &Request::Update { id: item.entry.id, fields }, REQUEST_TIMEOUT)?;
+        self.call::<Value>(&mut session, &Request::Update { id: item.entry.id, fields, revision: Some(expected.to_owned()) }, REQUEST_TIMEOUT)?;
         self.call::<Value>(&mut session, &Request::Move { id: item.entry.id, group }, REQUEST_TIMEOUT)?;
         Ok(original.to_owned())
     }
@@ -885,6 +883,9 @@ impl Client {
                     message: crate::native::tr("This entry already exists. Open it from the list to change it."),
                     path: duplicate.to_string(),
                 }),
+                ErrorCode::Conflict => Err(Failure::Conflict(
+                    crate::native::tr("Entry changed while it was being edited. Reload it and try again."),
+                )),
                 _ => {
                     let message = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
                     Err(Failure::Message { message: crate::native::tr(&message), raw: message })
@@ -975,11 +976,6 @@ fn summary(entry: &Entry, now: f64) -> Value {
         "tags": tags.join(","),
         "ending": "",
     })
-}
-
-fn snapshot(item: &ItemView, values: &BTreeMap<String, String>) -> String {
-    let group = item.entry.group.as_ref().map(|group| group.name.clone()).unwrap_or_default();
-    json!({ "group": group, "fields": values }).to_string()
 }
 
 fn passkey_line(values: &BTreeMap<String, String>) -> Option<String> {
@@ -1258,6 +1254,37 @@ mod tests {
     }
 
     #[test]
+    fn a_partial_edit_keeps_the_fields_the_editor_did_not_touch() {
+        let vault = Vault::new();
+        let path = vault.add("Mail", "Work", "old", "https://mail.example.com", TOTP);
+        let before = vault.client.editable(&path).unwrap();
+        vault.save("Mail", "login", "Work", &path, &before.snapshot, json!({ "username": "new" })).unwrap();
+        let after = vault.client.editable(&path).unwrap();
+        assert_eq!(after.values["username"], "new");
+        assert_eq!(after.values["password"], before.values["password"]);
+        assert_eq!(after.values["totp"], before.values["totp"]);
+        assert_eq!(after.values["urls"], before.values["urls"]);
+    }
+
+    #[test]
+    fn two_open_editors_do_not_overwrite_each_other() {
+        let vault = Vault::new();
+        let path = vault.add("Mail", "", "old", "", "");
+        let first = vault.client.editable(&path).unwrap();
+        let second = vault.client.editable(&path).unwrap();
+        vault.save("Mail", "login", "", &path, &first.snapshot, json!({ "username": "first" })).unwrap();
+        let conflict = vault.save("Mail", "login", "", &path, &second.snapshot, json!({ "password": "second" })).unwrap_err();
+        assert!(matches!(conflict, Failure::Conflict(_)));
+        let kept = vault.client.editable(&path).unwrap();
+        assert_eq!(kept.values["username"], "first");
+        assert_eq!(kept.values["password"], "secret-Mail");
+        vault.save("Mail", "login", "", &path, &kept.snapshot, json!({ "password": "second" })).unwrap();
+        let after = vault.client.editable(&path).unwrap();
+        assert_eq!(after.values["username"], "first");
+        assert_eq!(after.values["password"], "second");
+    }
+
+    #[test]
     fn edits_made_elsewhere_are_not_overwritten() {
         let vault = Vault::new();
         let path = vault.add("Mail", "", "", "", "");
@@ -1473,7 +1500,7 @@ mod tests {
         }
 
         let mut values = serde_json::to_value(&editable.values).unwrap();
-        values.as_object_mut().unwrap().remove("custom.Note");
+        values["custom.Note"] = json!("");
         vault
             .client
             .save_entry(&json!({

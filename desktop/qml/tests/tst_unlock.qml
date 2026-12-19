@@ -29,7 +29,7 @@ OverlayTestCase {
         compare(root.view, "list")
     }
 
-    function test_unlock_without_a_save_keeps_the_draft_and_locking_clears_it() {
+    function test_unlock_without_a_save_keeps_the_draft_and_locking_keeps_it() {
         root.startAdd()
         child("entryTitleField").text = "Draft"
         root.showUnlock()
@@ -42,12 +42,13 @@ OverlayTestCase {
         child("entryPasswordField").text = "secret"
         click(child("saveEntryButton"))
         root.clearSecrets()
+        compare(root.view, "editor", "the draft stays open behind the lock")
+        compare(child("entryTitleField").text, "Draft")
+        verify(root.editorDraftAvailable)
         root.showUnlock()
         root.setEntries(entries, ["Personal", "Work"])
         settle()
-        compare(root.view, "list")
         compare(savedEntries.length, 1)
-        verify(!root.editorDraftAvailable)
     }
 
     function test_escape_on_the_unlock_prompt_closes_and_never_saves_later() {
@@ -83,9 +84,9 @@ OverlayTestCase {
         root.clearSecrets()
         root.showUnlock()
         verify(root.unlockVisible)
-        verify(!root.editorDraftAvailable)
-        compare(child("entryPasswordField").text, "")
-        compare(child("entryTotpField").text, "")
+        verify(root.editorDraftAvailable)
+        compare(child("entryPasswordField").text, "secret")
+        compare(child("entryTotpField").text, "otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP")
     }
 
     function test_unlock_and_error_are_dynamic_states() {

@@ -696,6 +696,11 @@ class Vault(
         it.moveTo(id, group)
     }
 
+    suspend fun updateLoaded(id: String, revision: String, fields: List<FieldValue>, group: String?) = changed {
+        it.updateLoaded(id, revision, fields)
+        it.moveTo(id, group)
+    }
+
     suspend fun moveTo(id: String, group: String?) = changed { it.moveTo(id, group) }
 
     suspend fun moveAll(moves: Map<String, String?>) = changed { core -> moves.forEach { (id, group) -> core.moveTo(id, group) } }

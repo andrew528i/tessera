@@ -41,6 +41,8 @@ pub enum TesseraError {
     NotFound,
     #[error("This entry already exists")]
     Duplicate { id: String },
+    #[error("The entry changed while it was being edited")]
+    Conflict,
     #[error("{detail}")]
     Invalid { detail: String },
     #[error("{detail}")]
@@ -58,6 +60,7 @@ impl From<Error> for TesseraError {
             Error::Rekeyed => Self::Rekeyed,
             Error::NotFound => Self::NotFound,
             Error::Duplicate { id } => Self::Duplicate { id: id.to_string() },
+            Error::Conflict => Self::Conflict,
             Error::Invalid(detail) => Self::Invalid { detail },
             Error::Newer => Self::Invalid { detail: error.to_string() },
             Error::Network(detail) => Self::Network { detail },
@@ -362,6 +365,7 @@ pub struct ItemDetails {
     pub fields: Vec<Field>,
     pub attachments: Vec<AttachmentInfo>,
     pub history: u32,
+    pub revision: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -1496,6 +1500,7 @@ impl Tessera {
                     })
                     .collect(),
                 history: item.history.len() as u32,
+                revision: tessera_core::item::revision(item),
             })
         })
     }
@@ -1514,6 +1519,11 @@ impl Tessera {
     pub fn update(&self, id: String, values: Vec<FieldValue>) -> Outcome<()> {
         let target = self::id(&id)?;
         self.with(|vault| Ok(vault.update(target, &changes(&values))?))
+    }
+
+    pub fn update_loaded(&self, id: String, revision: String, values: Vec<FieldValue>) -> Outcome<()> {
+        let target = self::id(&id)?;
+        self.with(|vault| Ok(vault.update_loaded(target, &revision, &changes(&values))?))
     }
 
     pub fn move_to(&self, id: String, group: Option<String>) -> Outcome<()> {

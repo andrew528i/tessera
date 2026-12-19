@@ -122,7 +122,7 @@ OverlayTestCase {
         settle()
         findChild(dialog, "totpReplaceAccept").clicked()
         settle()
-        compare(savedEntries, [login("GitHub", { "path": "/Work/GitHub", "group": "Work", "username": "octocat", "password": "secret", "totp": next, "url": "https://github.com" })])
+        compare(savedEntries, [changed("GitHub", { "path": "/Work/GitHub", "group": "Work" }, { "totp": next })])
         root.discardEditor()
     }
 
@@ -287,7 +287,7 @@ OverlayTestCase {
         totp.text = ""
         click(child("saveEntryButton"))
         compare(savedEntries, [
-            login("GitHub", { "path": "/Work/GitHub", "group": "Work", "username": "octocat", "password": "secret", "url": "https://github.com" })
+            changed("GitHub", { "path": "/Work/GitHub", "group": "Work" }, { "totp": "" })
         ])
         compare(savedSnapshots[savedSnapshots.length - 1], "snapshot /Work/GitHub")
     }
@@ -351,7 +351,7 @@ OverlayTestCase {
         const save = child("saveEntryButton")
         verify(save.enabled)
         click(save)
-        compare(savedEntries, [login("Root entry", { "path": "/Root entry", "password": "secret" })])
+        compare(savedEntries, [changed("Root entry", { "path": "/Root entry" }, {})])
     }
 
     function test_existing_entry_can_move_to_root() {
@@ -362,7 +362,7 @@ OverlayTestCase {
         verify(save.enabled)
         click(save)
         compare(savedEntries, [
-            login("GitHub", { "path": "/Work/GitHub", "username": "octocat", "password": "secret", "url": "https://github.com" })
+            changed("GitHub", { "path": "/Work/GitHub", "group": "" }, {})
         ])
     }
 
@@ -414,7 +414,7 @@ OverlayTestCase {
         compare(form.validationError, "")
         click(child("saveEntryButton"))
         compare(savedEntries.length, 1)
-        compare(savedEntries[0]["values"]["totp"], "otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP")
+        compare(savedEntries[0]["values"], { "totp": "otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP" })
     }
 
     function test_edit_validation_allows_clearing_existing_url() {
@@ -427,7 +427,7 @@ OverlayTestCase {
         verify(save.enabled)
         click(save)
         compare(savedSnapshots, ["snapshot /Work/GitHub"])
-        compare(savedEntries, [login("GitHub", { "path": "/Work/GitHub", "group": "Work", "username": "octocat", "password": "secret" })])
+        compare(savedEntries, [changed("GitHub", { "path": "/Work/GitHub", "group": "Work" }, { "urls": "" })])
     }
 
     function test_editor_creates_each_kind_with_its_own_fields() {
@@ -547,10 +547,7 @@ OverlayTestCase {
         click(child("saveEntryButton"))
         compare(savedEntries, [{
             "originalPath": "/Visa", "kind": "card", "group": "Personal", "title": "Visa",
-            "values": {
-                "notes": "", "totp": totpUri, "card.holder": "J DOE", "card.number": "4111", "card.expiry": "04/29",
-                "card.cvv": "999", "card.pin": "", "urls": "https://bank.example.com"
-            },
+            "values": { "card.cvv": "999" },
             "period": 30, "digits": 6, "algorithm": "SHA1"
         }])
         compare(savedSnapshots, ["snapshot /Visa"])
@@ -612,8 +609,55 @@ OverlayTestCase {
         settle()
         click(child("saveEntryButton"))
         settle()
-        compare(savedEntries[savedEntries.length - 1]["values"]["custom.Pin"], "two")
-        compare(savedEntries[savedEntries.length - 1]["values"]["custom.Note"], undefined)
+        compare(savedEntries[savedEntries.length - 1]["values"], { "custom.Note": "" })
+        compare(savedEntries[savedEntries.length - 1]["values"]["custom.Pin"], undefined)
+    }
+
+    function test_a_half_loaded_editor_cannot_save() {
+        root.startEdit(entries[0])
+        root.setEditorValues("/Work/GitLab", {
+            "username": "other", "password": "other-secret", "urls": "", "notes": "", "totp": ""
+        }, "snap-other", [])
+        settle()
+        const form = child("entryForm")
+        verify(!form.loaded)
+        verify(!child("saveEntryButton").enabled)
+        child("entryUsernameField").text = "changed"
+        click(child("saveEntryButton"))
+        form.submit()
+        compare(savedEntries, [])
+        root.discardEditor()
+    }
+
+    function test_a_locked_editor_reloads_current_values_and_saves_only_the_change() {
+        const original = "otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP"
+        root.startEdit(entries[0])
+        loadEditor(entries[0], "secret", original)
+        const form = child("entryForm")
+        child("entryUsernameField").text = "changed"
+        root.clearSecrets()
+        compare(root.view, "editor")
+        verify(form.loaded)
+        compare(child("entryPasswordField").text, "secret")
+        compare(child("entryTotpField").text, original)
+        root.showUnlock()
+        let requested = []
+        root.editRequested.connect(path => requested.push(path))
+        root.setEntries(entries, ["Personal", "Work"])
+        settle()
+        compare(requested, ["/Work/GitHub"])
+        root.setEditorValues("/Work/GitHub", {
+            "username": "octocat", "password": "secret", "urls": "https://github.com", "notes": "",
+            "totp": original
+        }, "snapshot /Work/GitHub", [])
+        settle()
+        compare(child("entryUsernameField").text, "changed")
+        verify(form.changed())
+        click(child("saveEntryButton"))
+        settle()
+        compare(savedEntries, [changed("GitHub", { "path": "/Work/GitHub", "group": "Work" }, { "username": "changed" })])
+        compare(savedSnapshots[savedSnapshots.length - 1], "snapshot /Work/GitHub")
+        root.discardEditor()
     }
 
     function test_duplicate_dialog_offers_open_saved_and_keep_editing() {

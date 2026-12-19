@@ -14,6 +14,8 @@ pub enum Error {
     NotFound,
     #[error("this entry already exists")]
     Duplicate { id: Id },
+    #[error("the entry changed while it was being edited")]
+    Conflict,
     #[error("{0}")]
     Invalid(String),
     #[error("{0}")]

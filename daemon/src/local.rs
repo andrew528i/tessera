@@ -225,8 +225,12 @@ impl Session {
                 }
                 ok(Created { id })
             }
-            Request::Update { id, fields } => {
-                vault.update(id, &changes(&fields))?;
+            Request::Update { id, fields, revision } => {
+                if let Some(revision) = revision {
+                    vault.update_loaded(id, &revision, &changes(&fields))?;
+                } else {
+                    vault.update(id, &changes(&fields))?;
+                }
                 done()
             }
             Request::Move { id, group } => {

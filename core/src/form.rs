@@ -82,6 +82,7 @@ pub struct Verdict {
     pub reset: bool,
     pub local_part: bool,
     pub email_code: bool,
+    pub code_boxes: bool,
     pub screen: Screen,
     pub steps: u32,
     pub unknown: bool,
@@ -105,6 +106,9 @@ static LOGIN_PATTERN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"log.?in|si
 static EMAIL_HYPHEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"e-?mail").unwrap());
 static PERSON_PHRASES: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"first ?name|last ?name|full ?name|given ?name|family ?name|им[яе]").unwrap());
+static BOX_POSITION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(?:digit|character|char|symbol|цифр|символ)\s*#?\s*[0-9]|(?:code|код)[\s._-]?[0-9]").unwrap()
+});
 static FIXED_DOMAIN: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"@|\b[a-z0-9-]+\.(com|net|org|me|io|ru|app|co|de|fr|es|it|pl|jp|br|uk|example|test|dev)\b").unwrap());
 static SIGNUP_BOUNDED: LazyLock<Regex> = LazyLock::new(|| {
@@ -406,6 +410,15 @@ impl Field {
 
     fn number_class(&self) -> bool {
         self.kind == FieldKind::Number || self.inputmode() == "numeric" || self.html_type() == "number"
+    }
+
+    fn box_like(&self) -> bool {
+        self.max_length == 1 || BOX_POSITION.is_match(&self.words())
+    }
+
+    fn otp_hint(&self) -> bool {
+        self.autocomplete().iter().any(|token| token == "one-time-code")
+            || self.hints().iter().any(|hint| hint.contains("otp") || hint.contains("one-time") || hint.contains("2fa") || hint.contains("sms"))
     }
 
     fn phone_class(&self) -> bool {
@@ -728,7 +741,7 @@ pub fn classify(input: &Input) -> Verdict {
     let mut run: Vec<usize> = Vec::new();
     for index in &work {
         let field = &input.fields[*index];
-        if field.max_length == 1 && (roles[*index] == Role::Other || roles[*index] == Role::Code) {
+        if (field.max_length == 1 || field.box_like()) && (roles[*index] == Role::Other || roles[*index] == Role::Code) {
             run.push(*index);
         } else {
             run.clear();
@@ -737,7 +750,8 @@ pub fn classify(input: &Input) -> Verdict {
             best = run.clone();
         }
     }
-    if (MIN_BOXES..=MAX_BOXES).contains(&best.len()) {
+    let boxes = (MIN_BOXES..=MAX_BOXES).contains(&best.len());
+    if boxes {
         for index in &best {
             roles[*index] = Role::Code;
             reasons[*index] = "digit boxes".into();
@@ -746,6 +760,13 @@ pub fn classify(input: &Input) -> Verdict {
     }
     let passwords: Vec<usize> = work.iter().copied().filter(|index| roles[*index] == Role::Password).collect();
     let codes: Vec<usize> = work.iter().copied().filter(|index| roles[*index] == Role::Code).collect();
+    let contiguous = codes.windows(2).all(|pair| pair[1] == pair[0] + 1);
+    let signals = codes.iter().filter(|index| input.fields[**index].box_like() || input.fields[**index].otp_hint()).count();
+    let split_boxes = boxes
+        || ((MIN_BOXES..=MAX_BOXES).contains(&codes.len()) && contiguous && signals >= codes.len() - 1);
+    if split_boxes && !boxes {
+        notes.push(format!("{} split code boxes", codes.len()));
+    }
     let contact = passwords.is_empty()
         && work.iter().any(|index| roles[*index] == Role::Other && input.fields[*index].person_name());
     let mut usernames: Vec<usize> = if contact {
@@ -867,6 +888,7 @@ pub fn classify(input: &Input) -> Verdict {
         reset,
         local_part: local,
         email_code,
+        code_boxes: split_boxes,
         screen: mode,
         steps: steps as u32,
         unknown,
@@ -1183,6 +1205,45 @@ mod tests {
         let verdict = classify_fields(boxes);
         assert_eq!(verdict.codes.len(), 6);
         assert!(verdict.passwords.is_empty());
+        assert!(verdict.code_boxes);
+    }
+
+    #[test]
+    fn booking_and_zoom_boxes_without_a_max_length_are_split_boxes() {
+        let booking: Vec<Field> = (0..6)
+            .map(|index| {
+                let mut field = web(
+                    "text",
+                    "one-time-code",
+                    (&format!("Enter verification code character {} of 6", index + 1), &format!("code_{index}")),
+                );
+                field.max_length = -1;
+                field
+            })
+            .collect();
+        let verdict = classify_fields(booking);
+        assert_eq!(verdict.codes.len(), 6);
+        assert!(verdict.code_boxes);
+
+        let zoom: Vec<Field> = (0..6)
+            .map(|index| {
+                let hint = if index == 0 { "Enter your PIN code".to_owned() } else { format!("Digit {} of 6", index + 1) };
+                let mut field = field(Some(&hint), FieldKind::Number, &[]);
+                field.max_length = -1;
+                field
+            })
+            .collect();
+        let verdict = classify_fields(zoom);
+        assert_eq!(verdict.codes.len(), 6);
+        assert!(verdict.code_boxes);
+    }
+
+    #[test]
+    fn one_code_field_is_not_a_split_box() {
+        let code = field(Some("Verification code"), FieldKind::Number, &["one-time-code"]);
+        let verdict = classify_fields(vec![code]);
+        assert_eq!(verdict.codes, vec![0]);
+        assert!(!verdict.code_boxes);
     }
 
     #[test]

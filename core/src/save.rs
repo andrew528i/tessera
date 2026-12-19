@@ -155,9 +155,11 @@ pub fn score_urls(title: &str, urls: &[String], target: &Target) -> i32 {
         && aliases.iter().any(|alias| alias == &format!("androidapp://{package}"))
     {
         let page = normal.as_ref().filter(|page| found.iter().any(|known| known == *page));
-        return if page.is_some() { EXACT + 10 } else { EXACT + 5 };
+        return if page.is_some() { EXACT + 10 } else { EXACT };
     }
-    if let Some(domain) = &normal {
+    if !target.via_app
+        && let Some(domain) = &normal
+    {
         if found.iter().any(|known| known == domain) {
             return EXACT;
         }
@@ -167,12 +169,10 @@ pub fn score_urls(title: &str, urls: &[String], target: &Target) -> i32 {
         if verified_link(&target.verified, &packages_of(urls), domain) {
             return LINKED;
         }
-        if (!target.via_app || target.package.is_none()) && token_link(urls, domain) {
+        if token_link(urls, domain) {
             return LINKED;
         }
-        if !target.via_app {
-            return 0;
-        }
+        return 0;
     }
     let Some(package) = package else {
         return 0;

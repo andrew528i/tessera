@@ -67,7 +67,7 @@
     <string name="settings_lock_restart">Только после перезагрузки телефона</string>
     <string name="settings_lock_hour">Через 1 час</string>
     <string name="settings_change_password">Изменить мастер-пароль</string>
-    <string name="settings_change_password_subtitle">Он изменится на всех устройствах</string>
+    <string name="settings_change_password_subtitle">Он изменится на всех устройствах</string>
     <string name="settings_lock_now">Заблокировать сейчас</string>
 
     <string name="settings_appearance_section">Внешний вид</string>
@@ -113,7 +113,7 @@
     <string name="settings_password_short">Не менее 8 символов</string>
     <string name="settings_repeat_password">Повторите пароль</string>
     <string name="settings_passwords_differ">Пароли не совпадают</string>
-    <string name="settings_password_spreads">Другие ваши устройства перейдут на него при следующей синхронизации.</string>
+    <string name="settings_password_spreads">Другие ваши устройства перейдут на него при следующей синхронизации.</string>
     <string name="settings_changing">Изменение…</string>
     <string name="settings_change">Изменить</string>
 
@@ -376,7 +376,7 @@
     <string name="import_section_copies">Уже в Tessera</string>
     <string name="import_section_recycle">Из корзины</string>
     <string name="import_apply_all">Все конфликты</string>
-    <string name="import_choice_keep_both">Оставить обе</string>
+    <string name="import_choice_keep_both">Оставить оба</string>
     <string name="import_choice_replace">Заменить</string>
     <string name="import_choice_skip">Пропустить</string>
     <string name="import_conflict_with">Совпадает с \"%1$s\"%2$s</string>

@@ -13,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -922,6 +924,7 @@ private fun IssueBlock(issue: ImportIssue, modifier: Modifier = Modifier) {
 
 private data class ReviewSection(val id: String, val title: Int, val rows: List<ImportRow>)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReviewList(
     preview: ImportPreview,
@@ -1016,12 +1019,12 @@ private fun ReviewList(
                             }
                         }
                         if (section.id == "conflicts" && open && conflictRows.size > 1) {
-                            Row(
+                            FlowRow(
                                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text(stringResource(R.string.import_apply_all), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                                Text(stringResource(R.string.import_apply_all), style = MaterialTheme.typography.bodySmall, color = Palette.muted, modifier = Modifier.align(Alignment.CenterVertically))
                                 Pill(stringResource(R.string.import_choice_keep_both), defaultConflict == ConflictChoice.KEEP_BOTH, {
                                     onConflicts(emptyMap())
                                     onDefault(ConflictChoice.KEEP_BOTH)
@@ -1078,6 +1081,7 @@ private fun ReviewList(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReviewRow(
     row: ImportRow,
@@ -1129,10 +1133,10 @@ private fun ReviewRow(
                         modifier = Modifier.padding(start = 56.dp),
                     )
                 }
-                Row(
+                FlowRow(
                     Modifier.padding(start = 56.dp, top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Pill(stringResource(R.string.import_choice_keep_both), conflictChoice == ConflictChoice.KEEP_BOTH, { onChoice(ConflictChoice.KEEP_BOTH) }, tag = "conflictChoice:${row.key}:keepBoth")
                     Pill(stringResource(R.string.import_choice_replace), conflictChoice == ConflictChoice.REPLACE, { onChoice(ConflictChoice.REPLACE) }, tag = "conflictChoice:${row.key}:replace")

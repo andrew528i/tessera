@@ -298,7 +298,7 @@
     <string name="import_skipped_passkey">не удалось преобразовать ключ доступа</string>
     <string name="import_warnings_title">Не будет импортировано</string>
     <string name="import_warning_expired">истёк срок</string>
-    <string name="import_warning_totp">одноразовый код сохранён как пользовательское поле</string>
+    <string name="import_warning_totp">одноразовый код сохранён</string>
     <string name="import_warning_tags">метки</string>
     <string name="import_warning_history">предыдущие версии</string>
     <string name="import_warning_attachments">вложения</string>

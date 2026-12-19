@@ -91,6 +91,11 @@ import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Tile
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.veiled
+import dev.panzer.tessera.ui.CUSTOM
+import dev.panzer.tessera.ui.PASSKEY
+import dev.panzer.tessera.ui.TITLE
+import dev.panzer.tessera.ui.label
+import uniffi.tessera.Kind
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.ui.theme.Palette
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -642,7 +647,7 @@ fun ImportFlowScreen(
         val chosen = format ?: return
         val picked = file ?: return
         val rows = preview?.rows ?: emptyList()
-        val keys = rows.map { it.key }.filter { selectedKeys.contains(it) }
+        val keys = rows.filter { it.status == ImportRowStatus.CONFLICT || selectedKeys.contains(it.key) }.map { it.key }
         val choices = ImportChoices(keys = keys, conflicts = conflictChoices, defaultConflict = defaultConflict)
         val groupName = placementGroup.trim().ifEmpty { sourceGroupName(source.orEmpty()) }
         val placement = if (placeGroup) Placement.GROUP else if (placeNone) Placement.GENERAL else Placement.KEEP_FOLDERS
@@ -950,9 +955,9 @@ private fun ReviewList(
     val conflictRows = preview.rows.filter { !it.inRecycleBin && it.status == ImportRowStatus.CONFLICT }
     fun choiceFor(row: ImportRow): ConflictChoice = conflictChoices[row.key] ?: defaultConflict
     val importable = preview.rows.count { row ->
-        if (!selectedKeys.contains(row.key)) return@count false
-        if (row.status == ImportRowStatus.CONFLICT && !row.inRecycleBin && choiceFor(row) == ConflictChoice.SKIP) return@count false
-        true
+        val conflict = row.status == ImportRowStatus.CONFLICT && !row.inRecycleBin
+        if (conflict) return@count choiceFor(row) != ConflictChoice.SKIP
+        selectedKeys.contains(row.key)
     }
     val header = previewSummary(context, preview).joinToString(" · ").ifEmpty { context.getString(R.string.import_nothing) }
     Column(modifier) {
@@ -996,17 +1001,19 @@ private fun ReviewList(
                                 Spacer(Modifier.width(6.dp))
                                 Text(if (open) "▾" else "▸", color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
                             }
-                            Text(
-                                stringResource(if (allSelected) R.string.import_select_none else R.string.import_select_all),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Palette.accent,
-                                modifier = Modifier.clickable(role = Role.Button) {
-                                    val next = selectedKeys.toMutableSet()
-                                    if (allSelected) next.removeAll(keys.toSet())
-                                    else next.addAll(keys)
-                                    onSelected(next)
-                                }.padding(6.dp).testTag("sectionSelect:${section.id}"),
-                            )
+                            if (section.id != "conflicts") {
+                                Text(
+                                    stringResource(if (allSelected) R.string.import_select_none else R.string.import_select_all),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Palette.accent,
+                                    modifier = Modifier.clickable(role = Role.Button) {
+                                        val next = selectedKeys.toMutableSet()
+                                        if (allSelected) next.removeAll(keys.toSet())
+                                        else next.addAll(keys)
+                                        onSelected(next)
+                                    }.padding(6.dp).testTag("sectionSelect:${section.id}"),
+                                )
+                            }
                         }
                         if (section.id == "conflicts" && open && conflictRows.size > 1) {
                             Row(
@@ -1089,6 +1096,7 @@ private fun ReviewRow(
         checked = checked,
         onToggle = onToggle,
         tag = "importRow:${row.key}",
+        selectable = conflictChoice == null,
         badge = row.group?.takeIf { it.isNotBlank() }?.let { group -> { Badge(group, Modifier.widthIn(max = 140.dp)) } },
         note = if (warnings.isNotEmpty()) {
             {
@@ -1115,7 +1123,7 @@ private fun ReviewRow(
                 )
                 if (row.changedFields.isNotEmpty()) {
                     Text(
-                        stringResource(R.string.import_changed_fields, row.changedFields.joinToString(", ")),
+                        stringResource(R.string.import_changed_fields, row.changedFields.joinToString(", ") { importFieldName(context, it) }),
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.muted,
                         modifier = Modifier.padding(start = 56.dp),
@@ -1135,6 +1143,13 @@ private fun ReviewRow(
             null
         },
     )
+}
+
+private fun importFieldName(context: Context, name: String): String = when {
+    name == TITLE -> context.getString(R.string.field_title)
+    name.startsWith(PASSKEY) -> context.getString(R.string.item_passkey)
+    name.startsWith(CUSTOM) -> if (name.removePrefix(CUSTOM).equals("TOTP", ignoreCase = true)) context.getString(R.string.item_one_time_code) else name.removePrefix(CUSTOM)
+    else -> label(context, name, Kind.LOGIN)
 }
 
 private fun warningList(context: Context, row: ImportRow): List<String> {

@@ -298,7 +298,7 @@
     <string name="import_skipped_passkey">nie udało się przekonwertować klucza dostępu</string>
     <string name="import_warnings_title">Nie zostanie zaimportowane</string>
     <string name="import_warning_expired">wygasło</string>
-    <string name="import_warning_totp">kod jednorazowy zapisany jako pole własne</string>
+    <string name="import_warning_totp">kod jednorazowy zapisany</string>
     <string name="import_warning_tags">tagi</string>
     <string name="import_warning_history">wcześniejsze wersje</string>
     <string name="import_warning_attachments">załączniki</string>

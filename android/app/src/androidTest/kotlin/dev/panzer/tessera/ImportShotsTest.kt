@@ -270,7 +270,7 @@ class ImportShotsTest {
         pickFile(APPLE_FILE)
         waitFor("importNext")
         waitForText("Notion")
-        waitForText("one-time code kept as a custom field")
+        waitForText("one-time code kept")
         shot("02-apple-review.png")
     }
 

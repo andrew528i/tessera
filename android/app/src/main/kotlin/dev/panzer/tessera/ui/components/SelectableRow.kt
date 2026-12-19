@@ -25,6 +25,7 @@ fun SelectableRow(
     onToggle: () -> Unit,
     tag: String,
     modifier: Modifier = Modifier,
+    selectable: Boolean = true,
     tags: List<Tag> = emptyList(),
     badge: (@Composable () -> Unit)? = null,
     note: (@Composable () -> Unit)? = null,
@@ -33,7 +34,7 @@ fun SelectableRow(
     Column(
         modifier
             .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
+            .let { if (selectable) it.toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() }) else it }
             .padding(horizontal = 20.dp, vertical = 10.dp)
             .testTag(tag),
     ) {
@@ -45,8 +46,10 @@ fun SelectableRow(
                 note?.invoke()
             }
             badge?.invoke()
-            Spacer(Modifier.width(12.dp))
-            SelectionMark(checked)
+            if (selectable) {
+                Spacer(Modifier.width(12.dp))
+                SelectionMark(checked)
+            }
         }
         footer?.invoke()
     }

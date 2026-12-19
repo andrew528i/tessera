@@ -368,7 +368,7 @@ pub fn destination(totp: &Totp, entries: &[Entry]) -> Destination {
     let mut matched: Vec<&Entry> = entries
         .iter()
         .filter(|entry| account_matches(account, entry.username.as_deref()))
-        .filter(|entry| issuer.map_or(true, |issuer| issuer_matches(issuer, entry)))
+        .filter(|entry| issuer.is_none_or(|issuer| issuer_matches(issuer, entry)))
         .collect();
     if issuer.is_none() && matched.len() > 1 {
         matched.clear();

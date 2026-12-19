@@ -292,8 +292,22 @@ pub fn match_save(candidates: &[Candidate], request: &SaveRequest) -> SaveMatch 
         existing = related
             .iter()
             .copied()
-            .find(|candidate| username_empty(candidate.username.as_deref()) && password_is(candidate, &request.password))
-            .or_else(|| related.iter().copied().find(|candidate| name.is_some_and(|name| same_username(candidate.username.as_deref(), name)) && password_is(candidate, &request.password)));
+            .find(|candidate| {
+                name.is_some_and(|name| {
+                    same_username(candidate.username.as_deref(), name)
+                        && (request.target.domain.is_some() || password_is(candidate, &request.password))
+                })
+            })
+            .or_else(|| related.iter().copied().find(|candidate| username_empty(candidate.username.as_deref()) && password_is(candidate, &request.password)))
+            .or_else(|| {
+                let only = related.first().copied()?;
+                let direct = request
+                    .target
+                    .domain
+                    .as_deref()
+                    .is_some_and(|domain| hosts(&only.urls).iter().any(|known| base(known) == base(domain)));
+                (name.is_none() && related.len() == 1 && request.target.domain.is_some() && !direct).then_some(only)
+            });
         reason = if existing.is_some() { "the login belongs to this target" } else { "a new sign-up login" };
     } else if current_of(&request.current).is_some_and(|current| current != request.password.as_str()) {
         let current = current_of(&request.current).unwrap_or("");
@@ -487,6 +501,21 @@ mod tests {
         assert!(belongs(&ostrovok, &checked));
         let unrelated = login(21, "Shop", Some("me@example.com"), &["androidapp://com.other.shop"], "old");
         assert!(!belongs(&unrelated, &target(Some("ostrovok.ru"), None)));
+    }
+
+    #[test]
+    fn a_signup_shaped_password_reset_updates_the_existing_login() {
+        let entries = vec![login(1, "Tumblr", Some("me@example.com"), &["androidapp://com.tumblr"], "old")];
+        let web = target(Some("www.tumblr.com"), None);
+        let mut named = request(web.clone(), "Tumblr", Some("ME@example.com"), "new");
+        named.signup = true;
+        assert_eq!(match_save(&entries, &named).entry, Some(Id([1; 16])));
+        let mut nameless = request(web.clone(), "Tumblr", None, "new");
+        nameless.signup = true;
+        assert_eq!(match_save(&entries, &nameless).entry, Some(Id([1; 16])));
+        let mut second = request(web, "Tumblr", Some("other@example.com"), "new");
+        second.signup = true;
+        assert_eq!(match_save(&entries, &second).entry, None, "a second account stays a new login");
     }
 
     #[test]

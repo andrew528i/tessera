@@ -77,8 +77,11 @@
     <string name="quick_one_time_code">Code à usage unique</string>
     <string name="quick_copy">Copier %1$s</string>
     <string name="autofill_sheet_locked">Ajouté au déverrouillage de Tessera</string>
-    <string name="autofill_saved_to">Enregistré dans Tessera · %1$s · %2$s</string>
-    <string name="autofill_saved_to_site">Enregistré dans Tessera · %1$s</string>
+    <string name="autofill_saved_title">Enregistré dans Tessera</string>
+    <string name="autofill_updated_title">Mot de passe mis à jour dans Tessera</string>
+    <string name="autofill_login_updated_title">Identifiant mis à jour dans Tessera</string>
+    <string name="autofill_history_hint">L\'ancien mot de passe est dans l\'Historique</string>
+    <string name="autofill_outcome_pair">%1$s · %2$s</string>
     <string name="autofill_change">Modifier</string>
     <string name="autofill_undo">Annuler</string>
 </resources>

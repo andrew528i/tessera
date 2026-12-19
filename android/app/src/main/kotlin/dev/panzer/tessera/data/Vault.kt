@@ -143,8 +143,8 @@ class Vault(
     private val _sync = MutableStateFlow(SyncState())
     val sync: StateFlow<SyncState> = _sync.asStateFlow()
 
-    private val _lockedNotice = MutableStateFlow<Int?>(null)
-    val lockedNotice: StateFlow<Int?> = _lockedNotice.asStateFlow()
+    private val _lockedNotice = MutableStateFlow<List<InboxResult>?>(null)
+    val lockedNotice: StateFlow<List<InboxResult>?> = _lockedNotice.asStateFlow()
 
     private val _newerFormat = MutableStateFlow(false)
     val newerFormat: StateFlow<Boolean> = _newerFormat.asStateFlow()
@@ -392,12 +392,11 @@ class Vault(
 
     private suspend fun handleInbox(results: List<InboxResult>, notify: Boolean): Int {
         if (results.isEmpty()) return 0
-        var applied = 0
+        val applied = results.filter { it.applied }
         val resolved = mutableMapOf<String, String>()
         val drafts = mutableListOf<LockedLogin>()
         results.forEach { result ->
             if (result.applied) {
-                applied++
                 Diagnostics.log("inbox", "applied saved login ${result.record} to ${result.item ?: "an entry"}")
                 result.item?.let { resolved[result.record] = it }
                 withContext(Dispatchers.IO) { locked.find(result.record) }?.let { drafts.add(it) }
@@ -409,8 +408,8 @@ class Vault(
             locked.remove(results.map { it.record }, resolved)
             drafts.forEach { draft -> history.forgetPassword(draft.password) }
         }
-        if (notify && applied > 0) _lockedNotice.value = applied
-        return applied
+        if (notify && applied.isNotEmpty()) _lockedNotice.value = applied
+        return applied.size
     }
 
     private suspend fun nameNetworks() {

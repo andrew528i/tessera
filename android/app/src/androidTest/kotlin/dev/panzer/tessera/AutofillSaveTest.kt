@@ -515,6 +515,7 @@ class AutofillSaveTest {
         type("Password", "center-pass-1")
         pick("Sign in").click()
         offerSave()
+        changeSave()
         val density = app.resources.displayMetrics.density
         val header = stable(By.text(app.getString(R.string.autofill_save_heading)).pkg(app.packageName), "no save header")
         val title = stable(By.text("Mastodon").pkg(app.packageName), "no centered subject")
@@ -625,6 +626,78 @@ class AutofillSaveTest {
         waitFor("Change opens the existing destination sheet") {
             device.findObject(By.text(app.getString(R.string.autofill_destination_new_group, app.getString(R.string.entry_general))).pkg(app.packageName)) != null
         }
+        device.pressBack()
+    }
+
+    @Test
+    fun aTypedSaveNamesTheNewEntryWithItsSiteAndUsername() {
+        val title = dev.panzer.tessera.autofill.Matcher.title(app, Target(null, target))
+        form()
+        type("Username", "fresh@example.com")
+        type("Password", "fresh-pass-1")
+        pick("Sign in").click()
+        offerSave()
+        confirmation()
+        val texts = visibleTexts()
+        assertTrue("the confirmation says it is saved: $texts", texts.contains(app.getString(R.string.autofill_saved_title)))
+        assertTrue("the confirmation names the site and login: $texts", texts.contains(app.getString(R.string.autofill_outcome_pair, title, "fresh@example.com")))
+        assertTrue("a new entry says nothing about history: $texts", !texts.contains(app.getString(R.string.autofill_history_hint)))
+        device.pressBack()
+    }
+
+    @Test
+    fun aLongUsernameIsCutInTheMiddleOfTheConfirmationLine() {
+        val title = dev.panzer.tessera.autofill.Matcher.title(app, Target(null, target))
+        val username = "very.long.username.that.will.not.fit.on.one.confirmation.line@example.com"
+        form()
+        type("Username", username)
+        type("Password", "long-pass-1")
+        pick("Sign in").click()
+        offerSave()
+        confirmation()
+        val lines = device.findObjects(By.textStartsWith("$title · "))
+        val shown = lines.mapNotNull { runCatching { it.text }.getOrNull() }.firstOrNull { it.startsWith("$title · ") }
+        assertTrue("the subtitle is shown, visible: " + visibleTexts(), shown != null)
+        assertTrue("the username is cut in the middle: $shown", shown!!.contains("…") && shown.endsWith("@example.com") && !shown.contains(username))
+        device.pressBack()
+    }
+
+    @Test
+    fun aPasswordUpdateKeepsTotpNotesAndCustomFieldAndSaysSo() {
+        val entry = runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Tumblr", false),
+                    FieldValue("username", "me@example.com", false),
+                    FieldValue("password", "old-pass-1", true),
+                    FieldValue("totp", "JBSWY3DPEHPK3PXP", true),
+                    FieldValue("notes", "my note", false),
+                    FieldValue("custom.Code", "1234", false),
+                    FieldValue("urls", "androidapp://$target", false),
+                ),
+                null,
+            )
+        }
+        form()
+        type("Username", "me@example.com")
+        type("Password", "keep-pass-7")
+        pick("Sign in").click()
+        offerSave()
+        confirmation()
+        val texts = visibleTexts()
+        assertTrue("the confirmation says the password was updated: $texts", texts.contains(app.getString(R.string.autofill_updated_title)))
+        assertTrue("the confirmation names the entry and login: $texts", texts.contains(app.getString(R.string.autofill_outcome_pair, "Tumblr", "me@example.com")))
+        assertTrue("the confirmation says where the old password went: $texts", texts.contains(app.getString(R.string.autofill_history_hint)))
+        assertTrue("an update never reads like a new entry: $texts", !texts.contains(app.getString(R.string.autofill_saved_title)))
+        waitFor("the password is updated in place") { secret(entry) == "keep-pass-7" }
+        val fields = runBlocking { app.vault.item(entry) }.fields.associate { it.name to it.value }
+        assertTrue("the TOTP stays: ${fields["totp"]}", fields["totp"]?.contains("JBSWY3DPEHPK3PXP") == true)
+        assertEquals("the notes stay", "my note", fields["notes"])
+        assertEquals("the custom field stays", "1234", fields["custom.Code"])
+        assertEquals("no duplicate login is created", 1, app.vault.entries.value.count { it.username == "me@example.com" })
+        val history = runBlocking { app.vault.history(entry) }
+        assertTrue("the old password is in the history", history.any { version -> version.fields.any { it.name == "password" && it.value == "old-pass-1" } })
         device.pressBack()
     }
 

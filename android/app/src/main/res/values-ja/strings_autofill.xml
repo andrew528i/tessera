@@ -73,8 +73,11 @@
     <string name="quick_one_time_code">ワンタイムコード</string>
     <string name="quick_copy">%1$sをコピー</string>
     <string name="autofill_sheet_locked">Tessera のロック解除時に追加されます</string>
-    <string name="autofill_saved_to">Tessera に保存しました · %1$s · %2$s</string>
-    <string name="autofill_saved_to_site">Tessera に保存しました · %1$s</string>
+    <string name="autofill_saved_title">Tessera に保存しました</string>
+    <string name="autofill_updated_title">Tessera でパスワードを更新しました</string>
+    <string name="autofill_login_updated_title">Tessera でログインを更新しました</string>
+    <string name="autofill_history_hint">以前のパスワードは履歴にあります</string>
+    <string name="autofill_outcome_pair">%1$s · %2$s</string>
     <string name="autofill_change">変更</string>
     <string name="autofill_undo">元に戻す</string>
 </resources>

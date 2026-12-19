@@ -113,10 +113,6 @@
     <string name="setup_app_info">アプリ情報</string>
 
     <string name="sheet_pair_first">先に Tessera をお使いのいずれかのデバイスとペアリングしてください</string>
-    <plurals name="locked_saved_message">
-        <item quantity="one">ロック中に保存された%1$d件のログインを追加しました</item>
-        <item quantity="other">ロック中に保存された%1$d件のログインを追加しました</item>
-    </plurals>
     <string name="sync_newer_format">同期済み · 更新 ›</string>
     <string name="newer_format_title">Tessera を更新</string>
     <string name="newer_format_text">別のデバイスに新しいバージョンがあるため、ここでは一部の項目が非表示です。</string>

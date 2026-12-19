@@ -122,10 +122,6 @@
     <string name="setup_app_info">Informacje o aplikacji</string>
 
     <string name="sheet_pair_first">Najpierw połącz Tesserę z jednym ze swoich urządzeń</string>
-    <plurals name="locked_saved_message">
-        <item quantity="one">%1$d login zapisany podczas blokady został dodany</item>
-        <item quantity="other">%1$d loginów zapisanych podczas blokady zostało dodanych</item>
-    </plurals>
     <string name="sync_newer_format">Zsynchronizowano · Zaktualizuj ›</string>
     <string name="newer_format_title">Zaktualizuj Tessera</string>
     <string name="newer_format_text">Inne urządzenie ma nowszą wersję, więc niektóre rzeczy są tutaj ukryte.</string>

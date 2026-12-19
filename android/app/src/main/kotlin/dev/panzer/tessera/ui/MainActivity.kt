@@ -56,6 +56,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.autofill.SavedOutcomes
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.Prompts
@@ -410,8 +411,8 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
         }
         val inboxNotice by TesseraApplication.of(activity).vault.lockedNotice.collectAsStateWithLifecycle()
         LaunchedEffect(inboxNotice) {
-            val count = inboxNotice ?: return@LaunchedEffect
-            val text = activity.resources.getQuantityString(R.plurals.locked_saved_message, count, count)
+            val applied = inboxNotice ?: return@LaunchedEffect
+            val text = applied.joinToString("\n") { SavedOutcomes.lockedMessage(activity, it) }
             val result = snackbar.showSnackbar(text, actionLabel = activity.getString(R.string.journal_title), duration = SnackbarDuration.Long)
             TesseraApplication.of(activity).vault.clearLockedNotice()
             if (result == SnackbarResult.ActionPerformed) navigation.navigate("journal")

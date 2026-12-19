@@ -122,10 +122,6 @@
     <string name="setup_app_info">О приложении</string>
 
     <string name="sheet_pair_first">Сначала подключите Tessera к одному из ваших устройств</string>
-    <plurals name="locked_saved_message">
-        <item quantity="one">Добавлен %1$d логин, сохранённый при блокировке</item>
-        <item quantity="other">Добавлено %1$d логинов, сохранённых при блокировке</item>
-    </plurals>
     <string name="sync_newer_format">Синхронизировано · Обновить ›</string>
     <string name="newer_format_title">Обновить Tessera</string>
     <string name="newer_format_text">На другом устройстве более новая версия, поэтому некоторые вещи здесь скрыты.</string>

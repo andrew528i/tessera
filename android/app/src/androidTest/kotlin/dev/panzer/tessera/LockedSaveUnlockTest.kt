@@ -97,7 +97,7 @@ class LockedSaveUnlockTest {
         compose.onNodeWithTag("password").performTextInput(password!!)
         compose.onNodeWithTag("unlock").performClick()
 
-        val message = app.resources.getQuantityString(R.plurals.locked_saved_message, 1, 1)
+        val message = app.getString(R.string.autofill_saved_title) + " · " + app.getString(R.string.autofill_outcome_pair, title, username)
         try {
             compose.waitUntil(20_000) { compose.onAllNodes(hasText(message), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         } catch (timeout: ComposeTimeoutException) {
@@ -125,5 +125,47 @@ class LockedSaveUnlockTest {
         compose.waitUntil(15_000) { compose.onAllNodesWithText(app.getString(R.string.activity_undone), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         val trashed = runBlocking { app.vault.trashed() }
         assertTrue("undo moves the login to the trash", trashed.any { it.username == username })
+    }
+
+    @Test
+    fun aLockedUpdateSaysThePasswordChangedAndKeepsTheOldOneInHistory() {
+        val username = "locked-update-${System.currentTimeMillis()}@example.com"
+        val title = "Locked mail"
+        val existing = runBlocking {
+            app.locked.clear()
+            if (app.vault.stage.value != Stage.Unlocked) {
+                app.vault.unlock(password!!)
+                app.vault.enter()
+            }
+            val id = app.vault.create(
+                uniffi.tessera.Kind.LOGIN,
+                listOf(
+                    uniffi.tessera.FieldValue("title", title, false),
+                    uniffi.tessera.FieldValue("username", username, false),
+                    uniffi.tessera.FieldValue("password", "old-locked-pass", true),
+                    uniffi.tessera.FieldValue("urls", "androiddev://locked", false),
+                ),
+                null,
+            )
+            app.vault.lock()
+            app.vault.saveLocked("locked-update.example", null, title, username, "new-locked-pass", "https://locked-update.example", null, update = id)
+            id
+        }
+        assertEquals("the vault stays locked after the locked save", Stage.Locked, app.vault.stage.value)
+        waitFor("password")
+        compose.onNodeWithTag("password").performTextInput(password!!)
+        compose.onNodeWithTag("unlock").performClick()
+
+        val message = app.getString(R.string.autofill_updated_title) + " · " + app.getString(R.string.autofill_outcome_pair, title, username) + " · " + app.getString(R.string.autofill_history_hint)
+        try {
+            compose.waitUntil(20_000) { compose.onAllNodes(hasText(message), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("the update message did not appear\n" + compose.onRoot().printToString(), timeout)
+        }
+        val fields = runBlocking { app.vault.item(existing) }.fields.associate { it.name to it.value }
+        assertEquals("the password is updated in place", "new-locked-pass", fields["password"])
+        assertEquals("no duplicate login is created", 1, app.vault.entries.value.count { it.username == username })
+        val history = runBlocking { app.vault.history(existing) }
+        assertTrue("the old password is in the history", history.any { version -> version.fields.any { it.name == "password" && it.value == "old-locked-pass" } })
     }
 }

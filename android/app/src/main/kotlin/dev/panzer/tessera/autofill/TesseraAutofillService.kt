@@ -569,7 +569,7 @@ class TesseraAutofillService : AutofillService() {
             update: String? = null,
             group: String? = null,
         ): String {
-            if (network != null) return saveNetwork(context, target, network, password).also { ConfirmedSaves.note(target, null, password) }
+            if (network != null) return savedMessage(context, saveNetwork(context, target, network, password))
             val saved = saveResult(context, target, username, password, current, network, signup, changing, picked, asNew, update, group)
             return savedMessage(context, saved)
         }
@@ -639,7 +639,7 @@ class TesseraAutofillService : AutofillService() {
             return MatchResult(found.existingId, found.existingTitle, found.reason, found.related.toInt())
         }
 
-        private suspend fun saveNetwork(context: Context, target: Target, network: String, password: String): String {
+        suspend fun saveNetwork(context: Context, target: Target, network: String, password: String): SavedLogin {
             val vault = TesseraApplication.of(context).vault
             val title = if (network.isNotEmpty()) Networks.title(network)
             else Networks.unnamedTitle(vault.entries.value.filter { it.kind == Kind.LOGIN && it.username.isNullOrEmpty() }.map { it.title })
@@ -649,6 +649,7 @@ class TesseraAutofillService : AutofillService() {
             val existing = networks.firstOrNull { Networks.matches(it, network) }
                 ?: networks.firstOrNull { it.title.equals(title, ignoreCase = true) && (network.isNotEmpty() || passwordOf(it) == password) }
                 ?: networks.firstOrNull { (Networks.isUnnamed(it.title) || it.title == settings) && it.username.isNullOrEmpty() && passwordOf(it) == password }
+            ConfirmedSaves.note(target, null, password)
             if (existing == null) return create(context, target, title, network.ifEmpty { null }, password)
             val placeholder = Networks.isUnnamed(existing.title) || existing.title == settings
             val shown = if (placeholder && network.isNotEmpty()) title else existing.title
@@ -658,18 +659,19 @@ class TesseraAutofillService : AutofillService() {
                 FieldValue(TITLE, shown, false).takeIf { shown != existing.title },
             )
             if (changes.isNotEmpty()) vault.update(existing.id, changes, existing.groupId)
-            return when {
-                changes.any { it.name == PASSWORD } -> context.getString(R.string.autofill_updated_password, shown)
-                changes.isNotEmpty() -> context.getString(R.string.autofill_saved, shown)
-                else -> context.getString(R.string.autofill_already_has_password, shown)
+            val result = when {
+                changes.any { it.name == PASSWORD } -> SaveResult.UPDATED_PASSWORD
+                changes.isNotEmpty() -> SaveResult.ADDED_LOGIN
+                else -> SaveResult.ALREADY_HAS_PASSWORD
             }
+            return SavedLogin(existing.id, shown, result)
         }
 
-        private suspend fun create(context: Context, target: Target, title: String, username: String?, password: String, distinct: Boolean = false): String {
+        private suspend fun create(context: Context, target: Target, title: String, username: String?, password: String, distinct: Boolean = false): SavedLogin {
             val vault = TesseraApplication.of(context).vault
             val url = Matcher.url(target)
             return try {
-                vault.create(
+                val id = vault.create(
                     Kind.LOGIN,
                     listOf(
                         FieldValue(TITLE, title, false),
@@ -679,7 +681,7 @@ class TesseraAutofillService : AutofillService() {
                     ),
                     null,
                 )
-                context.getString(R.string.autofill_saved, title)
+                SavedLogin(id, title, SaveResult.CREATED)
             } catch (clash: TesseraException.Duplicate) {
                 val existing = vault.item(clash.id)
                 val place = target.domain?.removePrefix("www.") ?: target.packageName
@@ -700,8 +702,8 @@ class TesseraAutofillService : AutofillService() {
                 )
                 if (changes.isNotEmpty()) vault.update(clash.id, changes, existing.entry.groupId)
                 Diagnostics.log("autofill", "the new login matched an existing entry of the same app or site, updated it instead")
-                if (changes.any { it.name == PASSWORD }) context.getString(R.string.autofill_updated_password, existing.entry.title)
-                else context.getString(R.string.autofill_already_has_password, existing.entry.title)
+                val result = if (changes.any { it.name == PASSWORD }) SaveResult.UPDATED_PASSWORD else SaveResult.ALREADY_HAS_PASSWORD
+                SavedLogin(clash.id, existing.entry.title, result)
             }
         }
 

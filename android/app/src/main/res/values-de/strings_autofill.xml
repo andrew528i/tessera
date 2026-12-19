@@ -75,8 +75,11 @@
     <string name="quick_one_time_code">Einmalcode</string>
     <string name="quick_copy">%1$s kopieren</string>
     <string name="autofill_sheet_locked">Wird beim Entsperren von Tessera hinzugefügt</string>
-    <string name="autofill_saved_to">In Tessera gespeichert · %1$s · %2$s</string>
-    <string name="autofill_saved_to_site">In Tessera gespeichert · %1$s</string>
+    <string name="autofill_saved_title">In Tessera gespeichert</string>
+    <string name="autofill_updated_title">Passwort in Tessera aktualisiert</string>
+    <string name="autofill_login_updated_title">Login in Tessera aktualisiert</string>
+    <string name="autofill_history_hint">Das alte Passwort ist im Verlauf</string>
+    <string name="autofill_outcome_pair">%1$s · %2$s</string>
     <string name="autofill_change">Ändern</string>
     <string name="autofill_undo">Rückgängig</string>
 </resources>

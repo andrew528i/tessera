@@ -45,6 +45,8 @@ pub struct LockedLogin {
     pub group: Option<Id>,
     #[serde(default)]
     pub as_new: bool,
+    #[serde(default)]
+    pub via_app: bool,
 }
 
 impl LockedLogin {

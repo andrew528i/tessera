@@ -136,24 +136,45 @@ fn packages_of(urls: &[String]) -> Vec<String> {
     apps(urls).into_iter().map(|url| url.strip_prefix("androidapp://").unwrap_or(&url).to_owned()).collect()
 }
 
+fn token_link(urls: &[String], domain: &str) -> bool {
+    let label = base(domain).split('.').next().unwrap_or("").to_lowercase();
+    if label.chars().count() < 3 {
+        return false;
+    }
+    packages_of(urls).iter().any(|package| tokens(package).iter().any(|token| token == &label))
+}
+
 pub fn score_urls(title: &str, urls: &[String], target: &Target) -> i32 {
     let aliases = apps(urls);
     let found = hosts(urls);
     let normal = target.domain.as_deref().map(str::to_lowercase).map(|domain| domain.strip_prefix("www.").unwrap_or(&domain).to_owned());
-    let domain = normal.clone().filter(|_| !target.via_app);
-    if let Some(domain) = domain {
-        if found.iter().any(|known| known == &domain) {
+    let package = target.package.as_deref().map(str::to_lowercase);
+    if let Some(package) = &package
+        && target.domain.is_some()
+        && target.via_app
+        && aliases.iter().any(|alias| alias == &format!("androidapp://{package}"))
+    {
+        let page = normal.as_ref().filter(|page| found.iter().any(|known| known == *page));
+        return if page.is_some() { EXACT + 10 } else { EXACT + 5 };
+    }
+    if let Some(domain) = &normal {
+        if found.iter().any(|known| known == domain) {
             return EXACT;
         }
-        if found.iter().any(|known| base(known) == base(&domain)) {
+        if found.iter().any(|known| base(known) == base(domain)) {
             return SAME_SITE;
         }
-        if verified_link(&target.verified, &packages_of(urls), &domain) {
+        if verified_link(&target.verified, &packages_of(urls), domain) {
             return LINKED;
         }
-        return 0;
+        if (!target.via_app || target.package.is_none()) && token_link(urls, domain) {
+            return LINKED;
+        }
+        if !target.via_app {
+            return 0;
+        }
     }
-    let Some(package) = target.package.as_deref().map(str::to_lowercase) else {
+    let Some(package) = package else {
         return 0;
     };
     let page = normal.filter(|_| target.via_app);
@@ -180,6 +201,7 @@ pub fn belongs_urls(urls: &[String], target: &Target) -> bool {
     let package = target.package.as_deref().map(str::to_lowercase);
     if let Some(package) = &package
         && apps(urls).iter().any(|alias| alias == &format!("androidapp://{package}"))
+        && (target.domain.is_none() || target.via_app)
     {
         return true;
     }
@@ -188,7 +210,10 @@ pub fn belongs_urls(urls: &[String], target: &Target) -> bool {
         if hosts(urls).iter().any(|known| base(known) == base(domain)) {
             return true;
         }
-        return verified_link(&target.verified, &packages_of(urls), domain);
+        if verified_link(&target.verified, &packages_of(urls), domain) || ((!target.via_app || target.package.is_none()) && token_link(urls, domain)) {
+            return true;
+        }
+        return target.via_app && package.as_ref().is_some_and(|package| apps(urls).iter().any(|alias| alias == &format!("androidapp://{package}")));
     }
     let Some(package) = package else {
         return false;
@@ -268,12 +293,8 @@ pub fn match_save(candidates: &[Candidate], request: &SaveRequest) -> SaveMatch 
             .iter()
             .copied()
             .find(|candidate| username_empty(candidate.username.as_deref()) && password_is(candidate, &request.password))
-            .or_else(|| {
-                related.iter().copied().find(|candidate| {
-                    name.is_some_and(|name| same_username(candidate.username.as_deref(), name)) && password_is(candidate, &request.password)
-                })
-            });
-        reason = if existing.is_some() { "the same new password is already there" } else { "a new sign-up login" };
+            .or_else(|| related.iter().copied().find(|candidate| name.is_some_and(|name| same_username(candidate.username.as_deref(), name)) && password_is(candidate, &request.password)));
+        reason = if existing.is_some() { "the login belongs to this target" } else { "a new sign-up login" };
     } else if current_of(&request.current).is_some_and(|current| current != request.password.as_str()) {
         let current = current_of(&request.current).unwrap_or("");
         existing = related.iter().copied().find(|candidate| password_is(candidate, current));
@@ -286,8 +307,14 @@ pub fn match_save(candidates: &[Candidate], request: &SaveRequest) -> SaveMatch 
             .or_else(|| related.iter().copied().find(|candidate| username_empty(candidate.username.as_deref()) && password_is(candidate, &request.password)));
         reason = if existing.is_some() { "the login belongs to this target" } else { "a new login" };
     } else {
-        existing = related.iter().copied().find(|candidate| password_is(candidate, &request.password));
-        reason = if existing.is_some() { "the password matches a login of this target" } else { "a new login" };
+        existing = related.iter().copied().find(|candidate| password_is(candidate, &request.password)).or_else(|| {
+            if related.len() == 1 { related.first().copied() } else { None }
+        });
+        reason = if existing.is_some() {
+            if related.iter().any(|candidate| password_is(candidate, &request.password)) { "the password matches a login of this target" } else { "it is the only login of this target" }
+        } else {
+            "a new login"
+        };
     }
     SaveMatch { entry: existing.map(|candidate| candidate.id), title: existing.map(|candidate| candidate.title.clone()), reason, related: count }
 }
@@ -446,5 +473,31 @@ mod tests {
         verified.verified.push(VerifiedApp { package: "com.atlassian.app".into(), hosts: vec!["atlassian.com".into()] });
         assert_eq!(score(&other, &verified), LINKED);
         assert!(belongs(&other, &verified));
+    }
+
+    #[test]
+    fn an_app_saved_login_links_to_its_web_reset_page_by_verified_host_or_name() {
+        let ostrovok = login(20, "Ostrovok", Some("me@example.com"), &["androidapp://ru.ostrovok.android"], "old");
+        let web = target(Some("ostrovok.ru"), None);
+        assert_eq!(score(&ostrovok, &web), LINKED);
+        assert!(belongs(&ostrovok, &web));
+        let mut checked = web.clone();
+        checked.verified = vec![VerifiedApp { package: "ru.ostrovok.android".into(), hosts: vec!["ostrovok.ru".into()] }];
+        assert_eq!(score(&ostrovok, &checked), LINKED);
+        assert!(belongs(&ostrovok, &checked));
+        let unrelated = login(21, "Shop", Some("me@example.com"), &["androidapp://com.other.shop"], "old");
+        assert!(!belongs(&unrelated, &target(Some("ostrovok.ru"), None)));
+    }
+
+    #[test]
+    fn a_reset_with_the_same_username_updates_the_existing_login() {
+        let entries = vec![login(1, "Ostrovok", Some("me@example.com"), &["androidapp://ru.ostrovok.android"], "old")];
+        let reset = request(target(Some("ostrovok.ru"), None), "Ostrovok", Some("ME@example.com"), "new");
+        let found = match_save(&entries, &reset);
+        assert_eq!(found.entry, Some(Id([1; 16])));
+        let second = request(target(Some("ostrovok.ru"), None), "Ostrovok", Some("other@example.com"), "new");
+        assert_eq!(match_save(&entries, &second).entry, None);
+        let alone = request(target(Some("ostrovok.ru"), None), "Ostrovok", None, "new");
+        assert_eq!(match_save(&entries, &alone).entry, Some(Id([1; 16])));
     }
 }

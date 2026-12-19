@@ -1572,7 +1572,7 @@ impl Vault {
         for (record, blobs, tombstoned) in records {
             if tombstoned {
                 self.tombstone_inbox(record)?;
-                results.push(inbox::AppliedRecord { record, item: None, applied: false, reason: "replay".to_owned() });
+                results.push(inbox::AppliedRecord { record, item: None, applied: false, reason: "replay".to_owned(), title: None, username: None, result: None });
                 continue;
             }
             let mut payload: Option<inbox::LockedLogin> = None;
@@ -1605,17 +1605,25 @@ impl Vault {
             }
             let Some(payload) = payload else {
                 self.tombstone_inbox(record)?;
-                results.push(inbox::AppliedRecord { record, item: None, applied: false, reason });
+                results.push(inbox::AppliedRecord { record, item: None, applied: false, reason, title: None, username: None, result: None });
                 continue;
             };
             match self.apply_locked_login(record, &payload, now, device_name) {
                 Ok(outcome) => {
-                    results.push(inbox::AppliedRecord { record, item: Some(outcome), applied: true, reason: "applied".to_owned() });
+                    results.push(inbox::AppliedRecord {
+                        record,
+                        item: Some(outcome.id),
+                        applied: true,
+                        reason: "applied".to_owned(),
+                        title: Some(outcome.outcome.title().to_owned()),
+                        username: outcome.username,
+                        result: Some(outcome.outcome),
+                    });
                     for _ in 1..blobs.len() {
-                        results.push(inbox::AppliedRecord { record, item: None, applied: false, reason: "replay".to_owned() });
+                        results.push(inbox::AppliedRecord { record, item: None, applied: false, reason: "replay".to_owned(), title: None, username: None, result: None });
                     }
                 }
-                Err(error) => results.push(inbox::AppliedRecord { record, item: None, applied: false, reason: error.to_string() }),
+                Err(error) => results.push(inbox::AppliedRecord { record, item: None, applied: false, reason: error.to_string(), title: None, username: None, result: None }),
             }
         }
         Ok(results)
@@ -1625,7 +1633,7 @@ impl Vault {
         self.write(|batch| batch.tombstone_inbox(record))
     }
 
-    fn apply_locked_login(&mut self, record: Id, payload: &inbox::LockedLogin, now: u64, device_name: &str) -> Result<Id> {
+    fn apply_locked_login(&mut self, record: Id, payload: &inbox::LockedLogin, now: u64, device_name: &str) -> Result<LockedApplied> {
         let candidates = self.candidates()?;
         let request = SaveRequest {
             target: crate::save::Target { domain: payload.domain.clone(), package: payload.package.clone(), via_app: payload.via_app, ..Default::default() },
@@ -1645,7 +1653,7 @@ impl Vault {
         let mut taken: Vec<(Identity, Id)> = self.cache.values().filter(|item| is_entry(item)).map(|item| (identity(item), item.id)).collect();
         let generated = self.generated_matching(&payload.password)?;
         let old = activity::old_activities(self)?;
-        self.write(|batch| {
+        let outcome = self.write(|batch| {
             let saved = save_in_batch(batch, &request, matched.entry, &mut taken, &candidates)?;
             if matches!(saved.outcome, SaveOutcome::Created { .. } | SaveOutcome::UpdatedPassword { .. }) {
                 for id in &generated {
@@ -1672,8 +1680,11 @@ impl Vault {
             }
             activity::save(batch, action, &old)?;
             batch.tombstone_inbox(record)?;
-            Ok(saved.outcome.id())
-        })
+            Ok(saved.outcome)
+        })?;
+        let id = outcome.id();
+        let username = self.item(id).ok().and_then(|item| item.value(field::USERNAME).map(str::to_owned));
+        Ok(LockedApplied { id, outcome, username })
     }
 
     fn identities(&mut self) -> Result<Vec<(Identity, Id)>> {
@@ -1735,6 +1746,12 @@ fn reason_text(error: Error) -> String {
 struct SavedLogin {
     outcome: SaveOutcome,
     restore: Option<Stamp>,
+}
+
+struct LockedApplied {
+    id: Id,
+    outcome: SaveOutcome,
+    username: Option<String>,
 }
 
 fn candidate_of(item: &Item) -> Candidate {
@@ -2904,5 +2921,93 @@ mod tests {
         assert_eq!(item.value(field::USERNAME), Some("me"));
         assert!(item.value(field::TOTP).is_some_and(|uri| uri.starts_with("otpauth://totp/Shop?secret=JBSWY3DPEHPK3PXP")));
         assert_eq!(item.value(field::NOTES), Some("keep me"));
+    }
+
+    #[test]
+    fn a_forgot_password_update_keeps_the_other_fields_and_history() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let id = vault
+            .create_item(
+                Kind::Login,
+                &[
+                    Change::set(field::TITLE, "Tumblr"),
+                    Change::set(field::USERNAME, "me@example.com"),
+                    Change::secret(field::PASSWORD, "old-secret"),
+                    Change::secret(field::TOTP, "otpauth://totp/Tumblr?secret=JBSWY3DPEHPK3PXP"),
+                    Change::set(field::NOTES, "my note"),
+                    Change::set("custom.Code", "1234"),
+                    Change::set(field::URLS, "https://www.tumblr.com"),
+                ],
+            )
+            .unwrap();
+        let request = SaveRequest {
+            target: crate::save::Target { domain: Some("www.tumblr.com".into()), ..Default::default() },
+            title: "Tumblr".into(),
+            username: Some("me@example.com".into()),
+            password: Zeroizing::new("new-secret".into()),
+            current: None,
+            signup: true,
+            changing: false,
+            picked: None,
+            as_new: false,
+            group: None,
+            update: None,
+            id: None,
+        };
+        let outcome = vault.save_login(&request).unwrap();
+        assert!(matches!(outcome, SaveOutcome::UpdatedPassword { .. }), "{outcome:?}");
+        let item = vault.item(id).unwrap();
+        assert_eq!(item.value(field::PASSWORD), Some("new-secret"));
+        assert_eq!(item.value(field::USERNAME), Some("me@example.com"));
+        assert!(item.value(field::TOTP).is_some_and(|uri| uri.starts_with("otpauth://totp/Tumblr?secret=JBSWY3DPEHPK3PXP")));
+        assert_eq!(item.value(field::NOTES), Some("my note"));
+        assert_eq!(item.value("custom.Code"), Some("1234"));
+        assert!(
+            item.history.iter().any(|version| version.fields.get(field::PASSWORD).is_some_and(|value| value.value == "old-secret")),
+            "the old password stays in the history",
+        );
+        assert_eq!(vault.entries().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_save_sheet_update_adds_a_missing_username_and_keeps_the_other_fields() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let id = vault
+            .create_item(
+                Kind::Login,
+                &[
+                    Change::set(field::TITLE, "Shop"),
+                    Change::secret(field::PASSWORD, "old"),
+                    Change::secret(field::TOTP, "otpauth://totp/Shop?secret=JBSWY3DPEHPK3PXP"),
+                    Change::set(field::NOTES, "keep me"),
+                    Change::set("custom.Code", "1234"),
+                ],
+            )
+            .unwrap();
+        let request = SaveRequest {
+            target: crate::save::Target { domain: Some("shop.example".into()), ..Default::default() },
+            title: "Shop".into(),
+            username: Some("new@example.com".into()),
+            password: Zeroizing::new("old".into()),
+            current: None,
+            signup: false,
+            changing: false,
+            picked: None,
+            as_new: false,
+            group: None,
+            update: Some(id),
+            id: None,
+        };
+        let outcome = vault.save_login(&request).unwrap();
+        assert!(matches!(outcome, SaveOutcome::AddedLogin { .. }), "{outcome:?}");
+        let item = vault.item(id).unwrap();
+        assert_eq!(item.value(field::USERNAME), Some("new@example.com"));
+        assert_eq!(item.value(field::PASSWORD), Some("old"));
+        assert!(item.value(field::TOTP).is_some());
+        assert_eq!(item.value(field::NOTES), Some("keep me"));
+        assert_eq!(item.value("custom.Code"), Some("1234"));
+        assert!(item.history.iter().any(|version| version.fields.get(field::USERNAME).is_none() && version.fields.get(field::PASSWORD).is_some_and(|value| value.value == "old")));
     }
 }

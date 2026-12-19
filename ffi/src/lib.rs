@@ -779,6 +779,15 @@ fn read_import(format: ImportFormat, data: &[u8], password: Option<&Zeroizing<St
     Ok(core_import::read(format.core(), data, Some(&unlock))?)
 }
 
+fn save_result(outcome: &tessera_core::save::SaveOutcome) -> SaveResult {
+    match outcome {
+        tessera_core::save::SaveOutcome::Created { .. } => SaveResult::Created,
+        tessera_core::save::SaveOutcome::UpdatedPassword { .. } => SaveResult::UpdatedPassword,
+        tessera_core::save::SaveOutcome::AddedLogin { .. } => SaveResult::AddedLogin,
+        tessera_core::save::SaveOutcome::AlreadyHasPassword { .. } => SaveResult::AlreadyHasPassword,
+    }
+}
+
 fn inbox_results(results: Vec<inbox::AppliedRecord>) -> Vec<InboxResult> {
     results
         .into_iter()
@@ -787,6 +796,9 @@ fn inbox_results(results: Vec<inbox::AppliedRecord>) -> Vec<InboxResult> {
             item: result.item.map(|item| item.to_string()),
             applied: result.applied,
             reason: result.reason,
+            title: result.title,
+            username: result.username,
+            result: result.result.as_ref().map(save_result),
         })
         .collect()
 }
@@ -884,6 +896,9 @@ pub struct InboxResult {
     pub item: Option<String>,
     pub applied: bool,
     pub reason: String,
+    pub title: Option<String>,
+    pub username: Option<String>,
+    pub result: Option<SaveResult>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -1824,12 +1839,7 @@ impl Tessera {
         let request = save_request(domain, package_name, via_app, title, username, password, current, signup, changing, picked, as_new, group, update, verified)?;
         self.with(|vault| {
             let outcome = vault.save_login(&request)?;
-            let result = match outcome {
-                tessera_core::save::SaveOutcome::Created { .. } => SaveResult::Created,
-                tessera_core::save::SaveOutcome::UpdatedPassword { .. } => SaveResult::UpdatedPassword,
-                tessera_core::save::SaveOutcome::AddedLogin { .. } => SaveResult::AddedLogin,
-                tessera_core::save::SaveOutcome::AlreadyHasPassword { .. } => SaveResult::AlreadyHasPassword,
-            };
+            let result = save_result(&outcome);
             Ok(SavedLogin { id: outcome.id().to_string(), title: outcome.title().to_owned(), result })
         })
     }
@@ -2859,6 +2869,9 @@ mod tests {
         assert_eq!(results.len(), 1);
         assert!(results[0].applied, "{:?}", results);
         assert_eq!(results[0].record, record);
+        assert_eq!(results[0].title.as_deref(), Some("Shop"));
+        assert_eq!(results[0].username.as_deref(), Some("me@example.com"));
+        assert_eq!(results[0].result, Some(SaveResult::Created));
         assert_eq!(tessera.entries().unwrap().len(), 1);
         let activity = tessera.activity().unwrap();
         assert_eq!(activity[0].action, "inbox");

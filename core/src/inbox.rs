@@ -204,6 +204,9 @@ pub struct AppliedRecord {
     pub item: Option<Id>,
     pub applied: bool,
     pub reason: String,
+    pub title: Option<String>,
+    pub username: Option<String>,
+    pub result: Option<crate::save::SaveOutcome>,
 }
 
 pub struct KeyPair {

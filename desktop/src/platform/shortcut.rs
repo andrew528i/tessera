@@ -154,7 +154,28 @@ pub fn portal_available() -> bool {
         let Ok(portal) = GlobalShortcuts::new().await else {
             return false;
         };
-        portal.version() > 0
+        if portal.version() == 0 {
+            return false;
+        }
+        // GlobalShortcuts::new() treats a failed version lookup as version 1,
+        // so a session without the portal still looks available. Check the
+        // service is actually on the bus before choosing the portal backend.
+        let Ok(connection) = zbus::Connection::session().await else {
+            return false;
+        };
+        let reply = connection
+            .call_method(
+                Some("org.freedesktop.DBus"),
+                "/org/freedesktop/DBus",
+                Some("org.freedesktop.DBus"),
+                "NameHasOwner",
+                &("org.freedesktop.portal.Desktop",),
+            )
+            .await;
+        match reply {
+            Ok(message) => message.body().deserialize::<bool>().unwrap_or(false),
+            Err(_) => false,
+        }
     })
 }
 

@@ -155,7 +155,7 @@ private fun CreateScreen(activity: FragmentActivity, onCreated: () -> Unit) {
         if (repeat.isNotEmpty() && !same) Text(stringResource(R.string.create_mismatch), color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("passwordMismatch"))
         TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { create() }, tag = "deviceName")
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("createError")) }
-        PrimaryButton(text = stringResource(R.string.create_button), onClick = { create() }, enabled = long && same, busy = busy, tag = "create")
+        PrimaryButton(text = stringResource(R.string.create_button), onClick = { create() }, enabled = long && same, busy = busy, modifier = Modifier.fillMaxWidth(), tag = "create")
     }
 }
 
@@ -331,18 +331,20 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
     ) {
         Brand(subtitle)
         Spacer(Modifier.height(8.dp))
-        TesseraTextField(
-            value = password,
-            onValueChange = { password = it },
-            label = stringResource(R.string.unlock_password),
-            secret = true,
-            imeAction = ImeAction.Go,
-            onDone = { if (password.isNotEmpty()) withPassword() },
-            tag = "password",
-            focusRequester = passwordFocus,
-        )
-        error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unlockError")) }
-        PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { withPassword() }, enabled = password.isNotEmpty(), busy = busy, tag = "unlock")
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            TesseraTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = stringResource(R.string.unlock_password),
+                secret = true,
+                imeAction = ImeAction.Go,
+                onDone = { if (password.isNotEmpty()) withPassword() },
+                tag = "password",
+                focusRequester = passwordFocus,
+            )
+            error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unlockError")) }
+            PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { withPassword() }, enabled = password.isNotEmpty(), busy = busy, modifier = Modifier.fillMaxWidth(), tag = "unlock")
+        }
         if (canUseBiometric) {
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Palette.accent)

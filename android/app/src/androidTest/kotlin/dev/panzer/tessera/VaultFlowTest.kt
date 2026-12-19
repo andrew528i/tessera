@@ -113,6 +113,10 @@ class VaultFlowTest {
             compose.onNodeWithTag("pair").performClick()
         }
         waitFor("password")
+        val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+        val screenWidth = compose.onRoot().fetchSemanticsNode().boundsInRoot.width
+        val unlockWidth = compose.onNodeWithTag("unlock").fetchSemanticsNode().boundsInRoot.width
+        assertTrue("the unlock button matches the field width: $unlockWidth vs ${screenWidth - 48f * density}", Math.abs(unlockWidth - (screenWidth - 48f * density)) <= 2f)
 
         compose.onNodeWithTag("password").performTextInput("not the password")
         compose.onNodeWithTag("password").performImeAction()

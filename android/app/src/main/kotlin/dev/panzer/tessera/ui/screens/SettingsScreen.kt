@@ -88,6 +88,7 @@ import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.EntryChoice
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
+import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.SettingRow
@@ -494,23 +495,25 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
             title = { Text(stringResource(R.string.settings_change_password)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TesseraTextField(current, { current = it }, stringResource(R.string.settings_current_password), secret = true, tag = "currentPassword")
+                    TesseraTextField(current, { current = it }, stringResource(R.string.settings_current_password), modifier = Modifier.testTag("currentPasswordBox"), secret = true, tag = "currentPassword")
                     TesseraTextField(new, { new = it }, stringResource(R.string.settings_new_password), secret = true, tag = "newPassword")
                     if (new.isNotEmpty() && new.length < 8) Text(stringResource(R.string.settings_password_short), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
                     TesseraTextField(repeat, { repeat = it }, stringResource(R.string.settings_repeat_password), secret = true, imeAction = ImeAction.Done, onDone = { if (ready()) change() }, tag = "repeatPassword")
                     if (repeat.isNotEmpty() && repeat != new) Text(stringResource(R.string.settings_passwords_differ), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(R.string.settings_password_spreads), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
                     error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
+                    PrimaryButton(
+                        text = if (busy) stringResource(R.string.settings_changing) else stringResource(R.string.settings_change),
+                        onClick = { change() },
+                        enabled = ready(),
+                        busy = busy,
+                        modifier = Modifier.fillMaxWidth(),
+                        tag = "confirmChange",
+                    )
                 }
             },
-            confirmButton = {
-                TextButton(
-                    enabled = ready(),
-                    onClick = { change() },
-                    modifier = Modifier.testTag("confirmChange"),
-                ) { Text(if (busy) stringResource(R.string.settings_changing) else stringResource(R.string.settings_change)) }
-            },
-            dismissButton = { TextButton(onClick = { onDone(null) }, enabled = !busy) { Text(stringResource(R.string.settings_cancel)) } },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { onDone(null) }, enabled = !busy, modifier = Modifier.testTag("cancelChange")) { Text(stringResource(R.string.settings_cancel)) } },
         )
     }
 }

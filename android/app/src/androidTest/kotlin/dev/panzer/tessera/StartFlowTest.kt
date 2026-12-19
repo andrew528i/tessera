@@ -66,6 +66,10 @@ class StartFlowTest {
         compose.onNodeWithTag("createVault").performClick()
 
         waitFor("newPassword")
+        val density = context.resources.displayMetrics.density
+        val screenWidth = compose.onRoot().fetchSemanticsNode().boundsInRoot.width
+        val createWidth = compose.onNodeWithTag("create").fetchSemanticsNode().boundsInRoot.width
+        assertTrue("the create button matches the fields' width: $createWidth vs ${screenWidth - 48f * density}", Math.abs(createWidth - (screenWidth - 48f * density)) <= 2f)
         compose.onNodeWithTag("newPassword").performTextInput("short")
         compose.onNodeWithTag("repeatPassword").performTextInput("short")
         compose.onNodeWithTag("create").assertIsNotEnabled()

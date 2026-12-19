@@ -43,14 +43,15 @@ class SmsReceiver : BroadcastReceiver() {
             val app = TesseraApplication.of(context)
             val settings = app.settings.values.first()
             if (!settings.smsCodes) return null
-            val extracted = SmsCodes.extract(body)
-            Diagnostics.log("sms", "from=${sender.take(64)} length=${body.length} code=${extracted?.let { "${it.length} digits" } ?: "none"}")
-            val code = SmsCode(extracted ?: return null, sender.ifBlank { "SMS" }.take(64), now)
+            val extracted = SmsCodes.extract(body) ?: return null
+            val from = sender.ifBlank { "SMS" }.take(64)
+            Diagnostics.log("codes", "a code arrived from $from")
+            val code = SmsCode(extracted, from, now)
             SmsCodes.remember(code)
             if (settings.smsNotification) CodeNotifications.show(context, code)
             if (settings.smsRelay && app.vault.isPaired()) {
                 val relayed = withTimeoutOrNull(RELAY_MILLIS) { runCatching { app.vault.relayCode(code) } }
-                Diagnostics.log("sms", if (relayed?.isSuccess == true) "relayed to the computers" else "stayed on this phone: ${relayed?.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName } ?: "the computers took too long"}")
+                Diagnostics.log("codes", if (relayed?.isSuccess == true) "relayed to the computers" else "stayed on this phone: ${relayed?.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName } ?: "the computers took too long"}")
             }
             return code
         }

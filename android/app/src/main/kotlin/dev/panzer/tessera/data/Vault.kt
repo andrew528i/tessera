@@ -839,7 +839,7 @@ class Vault(
 
     suspend fun relayCode(code: SmsCode) {
         val targets = resolve(call { it.peers() }.filter { !it.`this` && it.desktop })
-        if (targets.isEmpty() || network { it.relayCode(targets, code.code, code.sender) } == 0u) throw NoPeers()
+        if (targets.isEmpty() || network { it.relayCode(targets, code.code, code.app ?: code.sender) } == 0u) throw NoPeers()
     }
 
     suspend fun devices(): List<PeerInfo> = call { it.peers() }

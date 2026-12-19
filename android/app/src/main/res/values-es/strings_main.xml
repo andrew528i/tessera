@@ -128,4 +128,6 @@
     <string name="browser_hint_state_off">%1$s rellena las contraseñas por su cuenta</string>
     <string name="browser_hint_hide">Ocultar</string>
     <string name="browser_hint_row_title">Autocompletado de %1$s</string>
+    <string name="setup_codes_title">Códigos de notificaciones</string>
+    <string name="setup_codes_text">Lee códigos de un solo uso y enlaces de confirmación en notificaciones de Gmail y otras apps de correo, y ofrece el código mientras escribes. Los códigos se guardan en memoria 5 minutos y nunca se guardan.</string>
 </resources>

@@ -13,7 +13,8 @@ import android.widget.Toast
 import dev.panzer.tessera.R
 
 object CodeNotifications {
-    private const val CHANNEL = "sms-codes"
+    private const val SMS_CHANNEL = "sms-codes"
+    private const val MAIL_CHANNEL = "codes-from-notifications"
     private const val CODE = "code"
     private const val SENDER = "sender"
     private const val ID = "id"
@@ -30,23 +31,30 @@ object CodeNotifications {
     fun show(context: Context, code: SmsCode) {
         if (!allowed(context)) return
         val manager = context.getSystemService(NotificationManager::class.java)
+        val mail = code.app != null
+        val channel = if (mail) MAIL_CHANNEL else SMS_CHANNEL
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, context.getString(R.string.sms_channel_name), NotificationManager.IMPORTANCE_HIGH).apply {
-                description = context.getString(R.string.sms_channel_description)
+            NotificationChannel(
+                channel,
+                context.getString(if (mail) R.string.mail_channel_name else R.string.sms_channel_name),
+                if (mail) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = context.getString(if (mail) R.string.mail_channel_description else R.string.sms_channel_description)
                 setSound(null, null)
                 enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             },
         )
         val id = code.code.hashCode()
+        val source = code.app ?: code.sender
         val copy = PendingIntent.getBroadcast(
             context,
             id,
-            Intent(context, CopyCodeReceiver::class.java).putExtra(CODE, code.code).putExtra(SENDER, code.sender).putExtra(ID, id),
+            Intent(context, CopyCodeReceiver::class.java).putExtra(CODE, code.code).putExtra(SENDER, source).putExtra(ID, id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val title = context.getString(R.string.sms_code_from, code.sender)
-        val notification = Notification.Builder(context, CHANNEL)
+        val title = context.getString(R.string.sms_code_from, source)
+        val notification = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_autofill)
             .setContentTitle(title)
             .setContentText(context.getString(R.string.sms_tap_to_copy))
@@ -58,7 +66,10 @@ object CodeNotifications {
             .setTimeoutAfter(VISIBLE_MILLIS)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(
-                Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_autofill).setContentTitle(context.getString(R.string.sms_code)).build(),
+                Notification.Builder(context, channel)
+                    .setSmallIcon(R.drawable.ic_autofill)
+                    .setContentTitle(if (mail) title else context.getString(R.string.sms_code))
+                    .build(),
             )
             .build()
         manager.notify(id, notification)

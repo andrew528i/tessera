@@ -86,4 +86,8 @@
     <string name="autofill_outcome_pair">%1$s · %2$s</string>
     <string name="autofill_change">Изменить</string>
     <string name="autofill_undo">Отменить</string>
+    <string name="mail_channel_name">Коды из уведомлений</string>
+    <string name="mail_channel_description">Позволяет скопировать код сразу после его получения в уведомлении</string>
+    <string name="code_chip">Код %1$s</string>
+    <string name="code_chip_from">от %1$s</string>
 </resources>

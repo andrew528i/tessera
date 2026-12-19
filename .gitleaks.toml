@@ -6,6 +6,10 @@ description = "The example TOTP secret from Google's Key URI format documentatio
 regexes = ['''HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ''']
 
 [[allowlists]]
+description = "Made-up base32 TOTP secrets the core and Desktop tests use"
+regexes = ['''KRSXG5CTMVRXEZLU''', '''KRSXG5DSMRVXIZLT''']
+
+[[allowlists]]
 description = "The PEM header the passkey export writes into the file it builds, not a key"
 condition = "AND"
 paths = ['''core/src/format\.rs''']

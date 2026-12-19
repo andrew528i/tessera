@@ -178,4 +178,9 @@
         <item quantity="many">%1$d palabras</item>
         <item quantity="other">%1$d palabras</item>
     </plurals>
+    <string name="edit_totp_attach_title">¿Guardar el código en «%1$s»?</string>
+    <string name="edit_totp_replace_title">¿Reemplazar el código guardado?</string>
+    <string name="edit_totp_replace_message">«%1$s» ya tiene un código para %2$s. ¿Reemplazarlo por el código de %3$s?</string>
+    <string name="edit_totp_replace_button">Reemplazar</string>
+    <string name="edit_totp_saved_to">Código guardado en «%1$s»</string>
 </resources>

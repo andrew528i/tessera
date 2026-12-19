@@ -181,4 +181,9 @@
         <item quantity="many">%1$d słów</item>
         <item quantity="other">%1$d słowa</item>
     </plurals>
+    <string name="edit_totp_attach_title">Zapisać kod w „%1$s”?</string>
+    <string name="edit_totp_replace_title">Zastąpić zapisany kod?</string>
+    <string name="edit_totp_replace_message">„%1$s” ma już kod dla %2$s. Zastąpić go kodem dla %3$s?</string>
+    <string name="edit_totp_replace_button">Zastąp</string>
+    <string name="edit_totp_saved_to">Kod zapisany w „%1$s”</string>
 </resources>

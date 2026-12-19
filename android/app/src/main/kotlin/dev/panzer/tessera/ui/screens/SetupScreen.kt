@@ -2,6 +2,7 @@ package dev.panzer.tessera.ui.screens
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -62,6 +63,7 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.BrowserAutofill
+import dev.panzer.tessera.data.CodeListener
 import dev.panzer.tessera.data.CodeNotifications
 import dev.panzer.tessera.data.PasswordService
 import dev.panzer.tessera.data.Permissions
@@ -84,6 +86,7 @@ class Grants(private val context: Context) {
     val autofill: Boolean = context.getSystemService(AutofillManager::class.java).hasEnabledAutofillServices()
     val sms: Boolean = SmsReceiver.allowed(context)
     val notifications: Boolean = CodeNotifications.allowed(context)
+    val listener: Boolean = CodeListener.allowed(context)
     val smsCodes: Boolean = BuildConfig.SMS && context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
     val camera: Boolean = Permissions.missing(context, Manifest.permission.CAMERA).isEmpty()
     val networkAsked: Boolean = Permissions.known(context, Manifest.permission.ACCESS_LOCAL_NETWORK)
@@ -113,6 +116,15 @@ class Grants(private val context: Context) {
     fun notificationSettings() {
         TesseraApplication.of(context).expectingReturn = true
         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+    }
+
+    fun listenerSettings() {
+        TesseraApplication.of(context).expectingReturn = true
+        val detail = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+            .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(context.packageName, CodeListener::class.java.name).flattenToString())
+        if (runCatching { context.startActivity(detail) }.isFailure) {
+            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
     }
 
     fun appInfo() {

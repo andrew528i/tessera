@@ -80,4 +80,8 @@
     <string name="autofill_outcome_pair">%1$s · %2$s</string>
     <string name="autofill_change">変更</string>
     <string name="autofill_undo">元に戻す</string>
+    <string name="mail_channel_name">通知のコード</string>
+    <string name="mail_channel_description">通知でコードが届くとすぐにコピーできます</string>
+    <string name="code_chip">コード %1$s</string>
+    <string name="code_chip_from">%1$s から</string>
 </resources>

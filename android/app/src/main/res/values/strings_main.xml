@@ -127,4 +127,6 @@
     <string name="browser_hint_state_off">%1$s fills passwords itself</string>
     <string name="browser_hint_hide">Hide</string>
     <string name="browser_hint_row_title">%1$s autofill</string>
+    <string name="setup_codes_title">Codes from notifications</string>
+    <string name="setup_codes_text">Reads one-time codes and confirmation links in notifications from Gmail and other mail apps, and offers the code while you type. Codes stay in memory for 5 minutes and are never saved.</string>
 </resources>

@@ -2051,6 +2051,7 @@ pub struct AutofillVerdict {
     pub reset: bool,
     pub local_part: bool,
     pub email_code: bool,
+    pub code_boxes: bool,
     pub screen: AutofillScreen,
     pub steps: u32,
     pub unknown: bool,
@@ -2134,6 +2135,7 @@ pub fn classify_form(form: AutofillForm) -> AutofillVerdict {
         reset: verdict.reset,
         local_part: verdict.local_part,
         email_code: verdict.email_code,
+        code_boxes: verdict.code_boxes,
         screen: match verdict.screen {
             tessera_core::form::Screen::Signup => AutofillScreen::Signup,
             tessera_core::form::Screen::Signin => AutofillScreen::Signin,
@@ -2143,6 +2145,35 @@ pub fn classify_form(form: AutofillForm) -> AutofillVerdict {
         unknown: verdict.unknown,
         notes: verdict.notes,
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct NotificationCode {
+    pub code: Option<String>,
+    pub link: Option<String>,
+    pub sender: Option<String>,
+    pub service: Option<String>,
+}
+
+#[uniffi::export]
+pub fn parse_sms_code(text: String) -> Option<String> {
+    tessera_core::code::extract_code(&text)
+}
+
+#[uniffi::export]
+pub fn parse_notification(app: String, title: String, text: String) -> NotificationCode {
+    let notice = tessera_core::code::notification(&app, &title, &text);
+    NotificationCode {
+        code: notice.code,
+        link: notice.link,
+        sender: notice.sender,
+        service: notice.service,
+    }
+}
+
+#[uniffi::export]
+pub fn split_code(code: String, boxes: u32) -> Vec<String> {
+    tessera_core::code::split_code(&code, boxes as usize)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]

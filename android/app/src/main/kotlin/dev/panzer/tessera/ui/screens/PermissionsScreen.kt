@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LockPerson
+import androidx.compose.material.icons.rounded.MarkEmailUnread
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.QrCodeScanner
@@ -154,6 +155,17 @@ fun PermissionsScreen(activity: FragmentActivity, onBack: () -> Unit) {
                             action = stringResource(R.string.setup_allow),
                             onClick = if (cameraState == Status.Missing) camera::launch else grants::appInfo,
                             tag = "permission:camera",
+                        )
+                        Divider()
+                        val codesState = if (grants.listener) Status.Allowed else Status.Missing
+                        Permission(
+                            icon = Icons.Rounded.MarkEmailUnread,
+                            title = stringResource(R.string.setup_codes_title),
+                            purpose = stringResource(R.string.setup_codes_text),
+                            status = codesState,
+                            action = stringResource(R.string.setup_allow),
+                            onClick = grants::listenerSettings,
+                            tag = "permission:codes",
                         )
                         if (grants.smsCodes) {
                             Divider()

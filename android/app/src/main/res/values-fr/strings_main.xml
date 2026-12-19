@@ -128,4 +128,6 @@
     <string name="browser_hint_state_off">%1$s remplit les mots de passe lui-même</string>
     <string name="browser_hint_hide">Masquer</string>
     <string name="browser_hint_row_title">Saisie automatique %1$s</string>
+    <string name="setup_codes_title">Codes des notifications</string>
+    <string name="setup_codes_text">Lit les codes à usage unique et les liens de confirmation dans les notifications de Gmail et d’autres applications de courriel, et propose le code pendant la saisie. Les codes restent en mémoire 5 minutes et ne sont jamais enregistrés.</string>
 </resources>

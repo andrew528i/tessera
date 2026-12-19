@@ -72,6 +72,30 @@ public class WebFormActivity extends Activity {
                     + "<input name=d3 inputmode=numeric maxlength=1 aria-label='Digit 3'><input name=d4 inputmode=numeric maxlength=1 aria-label='Digit 4'>"
                     + "<input name=d5 inputmode=numeric maxlength=1 aria-label='Digit 5'><input name=d6 inputmode=numeric maxlength=1 aria-label='Digit 6'></form>";
                 break;
+            case "booking":
+                body = "<form class=boxes onsubmit='return false'>"
+                    + "<input name=code_0 type=text inputmode=numeric autocomplete=one-time-code aria-label='Enter verification code character 1 of 6'>"
+                    + "<input name=code_1 type=text inputmode=numeric autocomplete=one-time-code aria-label='Enter verification code character 2 of 6'>"
+                    + "<input name=code_2 type=text inputmode=numeric autocomplete=one-time-code aria-label='Enter verification code character 3 of 6'>"
+                    + "<input name=code_3 type=text inputmode=numeric autocomplete=one-time-code aria-label='Enter verification code character 4 of 6'>"
+                    + "<input name=code_4 type=text inputmode=numeric autocomplete=one-time-code aria-label='Enter verification code character 5 of 6'>"
+                    + "<input name=code_5 type=text inputmode=numeric autocomplete=one-time-code aria-label='Enter verification code character 6 of 6'></form>";
+                break;
+            case "docker":
+                body = "<form class=boxes onsubmit='return false'>"
+                    + "<input name=code.0.code type=text maxlength=1><input name=code.1.code type=text maxlength=1>"
+                    + "<input name=code.2.code type=text maxlength=1><input name=code.3.code type=text maxlength=1>"
+                    + "<input name=code.4.code type=text maxlength=1><input name=code.5.code type=text maxlength=1></form>";
+                break;
+            case "atlassian":
+                body = "<form class=boxes onsubmit='return false'>"
+                    + "<input name=otp1 type=text maxlength=1 aria-label='Please enter OTP character 1'>"
+                    + "<input name=otp2 type=text maxlength=1 aria-label='Please enter OTP character 2'>"
+                    + "<input name=otp3 type=text maxlength=1 aria-label='Please enter OTP character 3'>"
+                    + "<input name=otp4 type=text maxlength=1 aria-label='Please enter OTP character 4'>"
+                    + "<input name=otp5 type=text maxlength=1 aria-label='Please enter OTP character 5'>"
+                    + "<input name=otp6 type=text maxlength=1 aria-label='Please enter OTP character 6'></form>";
+                break;
             case "binance":
                 body = "<form onsubmit='return false'><p>Create account</p>"
                     + "<input name=email type=email autocomplete=username placeholder='Email/Phone (without country code)' aria-label='Email/Phone (without country code)'>"

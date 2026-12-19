@@ -75,6 +75,7 @@ import uniffi.tessera.Tag
 import uniffi.tessera.TesseraException
 import uniffi.tessera.maskedValue
 import uniffi.tessera.parseCardExpiry
+import uniffi.tessera.splitCode
 
 class TesseraAutofillService : AutofillService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -221,7 +222,8 @@ class TesseraAutofillService : AutofillService() {
         val builder = FillResponse.Builder()
         builder.setFlags(FillResponse.FLAG_TRACK_CONTEXT_COMMITED)
         val codeTargets = form.codeTargets
-        val sms = SmsCodes.latest(length = if (form.digits) form.codes.size else null)
+        val offeredCodes = SmsCodes.offered(length = if (form.digits) form.codes.size else null).filter { !form.emailCode || it.app != null }
+        val sms = offeredCodes.firstOrNull()
         val unlocked = vault.isUnlockedFor(form.target)
         Diagnostics.log(
             "autofill",
@@ -231,8 +233,16 @@ class TesseraAutofillService : AutofillService() {
                 "inline=${request.inlineSuggestionsRequest?.inlinePresentationSpecs?.size ?: 0}/${request.inlineSuggestionsRequest?.maxSuggestionCount ?: 0}",
         )
         val codeFields = form.copy(usernames = emptyList(), passwords = emptyList(), codes = codeTargets, focusedOther = null)
-        if (codeTargets.isNotEmpty() && sms != null && !form.emailCode) {
-            filled(inline.next(getString(R.string.sms_code), resources.getQuantityString(R.plurals.autofill_sms_code_digits, sms.code.length, sms.code.length, sms.sender)), codeFields, null, null, sms.code, id = SMS_DATASET + sms.code)?.let(builder::addDataset)
+        if (codeTargets.isNotEmpty()) {
+            offeredCodes.take(2).forEach { code ->
+                val title = if (code.app != null) getString(R.string.code_chip, code.code) else getString(R.string.sms_code)
+                val subtitle = if (code.app != null) {
+                    getString(R.string.code_chip_from, code.app)
+                } else {
+                    resources.getQuantityString(R.plurals.autofill_sms_code_digits, code.code.length, code.code.length, code.sender)
+                }
+                filled(inline.next(title, subtitle), codeFields, null, null, code.code, id = SMS_DATASET + code.code)?.let(builder::addDataset)
+            }
         }
         val generating = form.passwords.isNotEmpty() && !(form.usernames.isEmpty() && form.numeric)
         val newFields = form.copy(usernames = emptyList(), codes = emptyList(), passwords = form.fresh.ifEmpty { form.passwords })
@@ -288,7 +298,7 @@ class TesseraAutofillService : AutofillService() {
             dataset?.let(builder::addDataset)
         }
         if (!pickFirst) builder.addDataset(pick())
-        if (codeTargets.isNotEmpty() && sms == null && BuildConfig.SMS && !form.emailCode) {
+        if (codeTargets.isNotEmpty() && offeredCodes.isEmpty() && BuildConfig.SMS && !form.emailCode) {
             builder.addDataset(AutofillActivity.authenticated(this, inline.next(getString(R.string.sms_code), getString(R.string.autofill_waiting_for_message), dimmed = true), codeFields, AutofillActivity.Mode.SmsCode, null))
         }
         saveInfo(form, matches, previous.flatMap { it.usernames + it.hidden }, generator)?.let(builder::setSaveInfo)
@@ -527,8 +537,8 @@ class TesseraAutofillService : AutofillService() {
             put(form.usernames, username, secret = false)
             put(form.passwords, password, secret = true)
             if (form.digits && code != null) {
-                form.codes.zip(code.toList()).forEach { (id, digit) ->
-                    builder.setField(id, Field.Builder().setValue(AutofillValue.forText(digit.toString())).setFilter(ANY).build())
+                form.codes.zip(splitCode(code, form.codes.size.toUInt())).forEach { (id, digit) ->
+                    builder.setField(id, Field.Builder().setValue(AutofillValue.forText(digit)).setFilter(ANY).build())
                     placed += id
                     any = true
                 }

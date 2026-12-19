@@ -82,4 +82,8 @@
     <string name="autofill_outcome_pair">%1$s · %2$s</string>
     <string name="autofill_change">Ändern</string>
     <string name="autofill_undo">Rückgängig</string>
+    <string name="mail_channel_name">Codes aus Benachrichtigungen</string>
+    <string name="mail_channel_description">Zum Kopieren eines Codes, sobald er in einer Benachrichtigung ankommt</string>
+    <string name="code_chip">Code %1$s</string>
+    <string name="code_chip_from">von %1$s</string>
 </resources>

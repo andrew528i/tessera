@@ -24,6 +24,8 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import uniffi.tessera.FieldValue
+import uniffi.tessera.Kind
 
 @RunWith(AndroidJUnit4::class)
 class CredentialFlowTest {
@@ -177,6 +179,66 @@ class CredentialFlowTest {
             restore("credential_service_primary", primary)
         }
     }
+
+    @Test
+    fun aLockedEntryAsksToUnlockOnlyAfterThePick() {
+        val link = arguments.getString("link")
+        val password = arguments.getString("password")
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
+        assumeTrue("Credential Manager providers start with Android 14", Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        val username = "locked${System.nanoTime()}@example.com"
+        val savedPassword = "from-locked-entry-1"
+        runBlocking {
+            if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Emulator")
+            if (app.vault.stage.value != Stage.Unlocked) {
+                app.vault.unlock(password!!)
+                app.vault.enter()
+            }
+            app.vault.entries.value.filter { entry -> entry.urls.any { it.equals("androidapp://$caller", ignoreCase = true) } }.forEach { app.vault.purge(it.id) }
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Locked pick", false),
+                    FieldValue("username", username, false),
+                    FieldValue("password", savedPassword, true),
+                    FieldValue("urls", "androidapp://$caller", false),
+                ),
+                null,
+            )
+            app.vault.lock()
+        }
+        val previous = shell("settings get secure credential_service")
+        val primary = shell("settings get secure credential_service_primary")
+        shell("settings put secure credential_service $provider")
+        shell("settings put secure credential_service_primary $provider")
+        try {
+            call("get")
+            val entry = device.wait(Until.findObject(By.textContains(username)), 15_000)
+                ?: error("the locked entry is not offered by Credential Manager, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+            val quiet = System.currentTimeMillis() + 1_000
+            while (System.currentTimeMillis() < quiet) {
+                assertTrue("no Tessera unlock prompt before the user picks an entry", noUnlockPrompt())
+                Thread.sleep(100)
+            }
+            entry.click()
+            verifyWith(password!!)
+            result("$username/$savedPassword")
+            device.pressBack()
+            assertTrue(
+                "the log tells what was offered while locked",
+                Diagnostics.records().any { "asked for a password, offered 1 while locked" in it.message },
+            )
+        } finally {
+            restore("credential_service", previous)
+            restore("credential_service_primary", primary)
+        }
+    }
+
+    private fun noUnlockPrompt(): Boolean =
+        !device.hasObject(By.textContains("Unlock Tessera")) &&
+            !device.hasObject(By.textContains("Unlock sign-in options")) &&
+            !device.hasObject(By.textContains("Sign in with Tessera")) &&
+            !device.hasObject(By.text("Master password"))
 
     @Test
     fun nothingMatchingNeverAsksToUnlockTessera() {

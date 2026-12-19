@@ -55,6 +55,10 @@ class TesseraCredentialService : CredentialProviderService() {
                 val target = Passkeys.target(this@TesseraCredentialService, request.callingAppInfo)
                 val unlocked = app.vault.isUnlockedFor(target)
                 val entries = if (unlocked) app.vault.entries.value else withContext(Dispatchers.IO) { app.index.load() + app.locked.entries() }
+                // A locked vault answers with ordinary credential entries, never an AuthenticationAction:
+                // Credential Manager shows the unlock action as its own sheet as soon as the app asks,
+                // before the user touches anything. Locked entries ask for the master password only
+                // when one of them is picked.
                 credentials(this@TesseraCredentialService, request, entries, unlocked)
             }
                 .onSuccess(callback::onResult)

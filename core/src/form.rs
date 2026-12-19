@@ -457,11 +457,32 @@ impl Field {
     }
 
     fn marks_current(&self) -> bool {
-        if self.autocomplete().iter().any(|token| token == "current-password") {
+        let hints = self.hints();
+        let autocomplete = self.autocomplete();
+        if autocomplete.iter().any(|token| token == "current-password") {
             return true;
         }
-        if self.hints().iter().any(|hint| hint.contains("currentpassword") || hint.contains("current-password")) {
+        if hints.iter().any(|hint| hint.contains("currentpassword") || hint.contains("current-password")) {
             return true;
+        }
+        let visible = [
+            self.hint.clone().unwrap_or_default(),
+            self.label.clone().unwrap_or_default(),
+            Self::lower_value(&self.placeholder),
+            Self::lower_value(&self.aria_label),
+            Self::lower_value(&self.html_label),
+            Self::lower_value(&self.title),
+        ]
+        .join(" ");
+        if current_words(&clean(&visible).to_lowercase()) {
+            return true;
+        }
+        let explicit_new = autocomplete.iter().any(|token| token == "new-password")
+            || hints.iter().any(|hint| {
+                hint.contains("newpassword") || hint.contains("new-password") || hint.contains("new-passwor") || hint.contains("newpass")
+            });
+        if explicit_new {
+            return false;
         }
         current_words(&self.clean_words())
     }
@@ -991,6 +1012,37 @@ mod tests {
             ..Input::default()
         });
         assert!(plain.fresh.is_empty());
+    }
+
+    #[test]
+    fn a_new_password_hint_beats_a_current_password_id_or_name() {
+        let email = web("email", "username", ("Email", "email"));
+        let mut by_hint = password("Password", &["new-password"]);
+        by_hint.html_type = "password".into();
+        by_hint.name = Some("password".into());
+        by_hint.html_id = Some("current-password".into());
+        let hint = classify(&Input {
+            fields: vec![email.clone(), by_hint],
+            screen: "Welcome to Figma".into(),
+            buttons: "Create account".into(),
+            ..Input::default()
+        });
+        assert_eq!(hint.fresh, vec![1]);
+        assert!(hint.signup);
+
+        let mut by_autocomplete = password("Password", &[]);
+        by_autocomplete.html_type = "password".into();
+        by_autocomplete.name = Some("current-password".into());
+        by_autocomplete.html_id = Some("current-password".into());
+        by_autocomplete.autocomplete = "new-password".into();
+        let autocomplete = classify(&Input {
+            fields: vec![email, by_autocomplete],
+            screen: "Welcome to Figma".into(),
+            buttons: "Create account".into(),
+            ..Input::default()
+        });
+        assert_eq!(autocomplete.fresh, vec![1]);
+        assert!(autocomplete.signup);
     }
 
     #[test]

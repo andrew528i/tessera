@@ -255,6 +255,33 @@ class WebAutofillTest {
     }
 
     @Test
+    fun aNewPasswordHintBeatsACurrentPasswordIdOnASignUpForm() {
+        val email = "figma${System.nanoTime()}@shop.example.com"
+        page("figma")
+        input("Email").click()
+        dismiss()
+        type("email", email)
+        input("Password").click()
+        pick("Strong password").click()
+        val made = device.wait(Until.findObject(By.textContains("password=")), 15_000)?.text
+            ?.substringAfter("password=")?.substringBefore(' ')?.takeIf { it.isNotEmpty() } ?: error("the page did not get the password")
+        shows("password=$made")
+        assertTrue("no save sheet before the form is sent", !device.wait(Until.hasObject(By.text("Save").pkg(app.packageName)), 800))
+        pick("Create account").click()
+        confirmAfterSubmit(login = email)
+        val deadline = System.currentTimeMillis() + 15_000
+        while (true) {
+            val holding = app.vault.entries.value.filter { entry ->
+                runBlocking { app.vault.item(entry.id) }.fields.any { it.name == "password" && it.value == made }
+            }
+            if (holding.size == 1 && holding.single().username == email) break
+            assertTrue("one login holds the typed email and generated password", System.currentTimeMillis() < deadline)
+            Thread.sleep(200)
+        }
+        device.pressBack()
+    }
+
+    @Test
     fun anEmailTypedBeforeTheStrongPasswordJoinsTheSameLogin() {
         val email = "typed${System.nanoTime()}@shop.example.com"
         page("signup")

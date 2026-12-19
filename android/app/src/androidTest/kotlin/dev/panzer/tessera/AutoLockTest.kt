@@ -14,6 +14,7 @@ import dev.panzer.tessera.data.minutes
 import uniffi.tessera.LockAfter
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.ui.MainActivity
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -56,6 +57,16 @@ class AutoLockTest {
         while (!check()) {
             assertTrue(what, System.currentTimeMillis() < deadline)
             Thread.sleep(50)
+        }
+    }
+
+    private fun journal(): String = File(app.getExternalFilesDir(null), "logs/tessera.log").takeIf(File::exists)?.readText().orEmpty()
+
+    private fun waitJournal(what: String, millis: Long = 20_000, check: (String) -> Boolean) {
+        val deadline = System.currentTimeMillis() + millis
+        while (!check(journal())) {
+            assertTrue(what, System.currentTimeMillis() < deadline)
+            Thread.sleep(150)
         }
     }
 
@@ -356,6 +367,45 @@ class AutoLockTest {
         unlockUi(password)
         instrumentation.runOnMainSync { app.vault.lock() }
         lockThroughChip(password)
+    }
+
+    @Test
+    fun aFillSessionCarriesTheCoreUnknownJudgeWhileLocked() {
+        val password = arguments.getString("password")!!
+        setLock(LockAfter.LEAVE)
+        instrumentation.runOnMainSync { app.vault.lock() }
+        form("username")
+        field("Username").click()
+        pick(title).click()
+        unlockSheet(password)
+        filled("$username///")
+        leave()
+        assertEquals("the app screen would still ask to unlock", Stage.Locked, app.vault.stage.value)
+        assertTrue("the same app fills without asking again", app.vault.isUnlockedFor(Target(null, target)))
+        val before = journal().length
+        shell("am start -W -f 0x10008000 -n $target/dev.panzer.tessera.RealFormActivity --es spec f:input=text,hints=password")
+        val formField = device.wait(Until.findObjects(By.clazz("android.widget.EditText")), 15_000)?.firstOrNull()
+            ?: error("the unknown form did not open")
+        formField.click()
+        waitJournal("the unknown form is judged and offered") { text ->
+            val segment = text.substring(before.coerceAtMost(text.length))
+            segment.contains("decided target=") && segment.contains("offered target=")
+        }
+        val segment = journal().substring(before.coerceAtMost(journal().length))
+        assertTrue(segment, segment.contains("notes=no screen wording; no sign-in or sign-up signal"))
+        assertTrue(segment, segment.contains("field role=Password"))
+        val decided = Regex("""decided target=.*""").findAll(segment).last().value
+        assertTrue(decided, decided.contains("usernames=0 passwords=1"))
+        assertTrue("the fill session answers the locked request", decided.contains("locked=false"))
+        val offered = Regex("""offered target=.*""").findAll(segment).last().value
+        assertTrue(offered, offered.contains("matches=1"))
+        assertTrue(offered, offered.contains("generator=false"))
+        pick(title).click()
+        waitFor("the fill session fills the unknown form without an unlock prompt") {
+            device.findObjects(By.clazz("android.widget.EditText")).any { it.text == secret }
+        }
+        assertFalse("no unlock sheet on a form the fill session covers", device.hasObject(By.text("Master password")))
+        leave()
     }
 
     @Test

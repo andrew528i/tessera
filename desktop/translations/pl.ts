@@ -2929,8 +2929,8 @@
     </message>
     <message>
         <location filename="../qml/Overlay.qml" line="252"/>
-        <source>SMS code</source>
-        <translation>Kod z SMS-a</translation>
+        <source>Code</source>
+        <translation>Kod</translation>
     </message>
     <message>
         <location filename="../qml/Overlay.qml" line="254"/>
@@ -3007,8 +3007,8 @@
     </message>
     <message>
         <location filename="../qml/Overlay.qml" line="623"/>
-        <source>No SMS code in the last 5 minutes</source>
-        <translation>Brak kodu SMS w ciągu ostatnich 5 minut</translation>
+        <source>No code in the last 5 minutes</source>
+        <translation>Brak kodu w ciągu ostatnich 5 minut</translation>
     </message>
     <message>
         <location filename="../qml/Overlay.qml" line="763"/>

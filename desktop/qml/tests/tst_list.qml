@@ -337,7 +337,7 @@ OverlayTestCase {
         const banner = child("smsBanner")
         verify(!banner.visible)
         root.chooseSms("type")
-        compare(root.status, "No SMS code in the last 5 minutes")
+        compare(root.status, "No code in the last 5 minutes")
         const received = Date.now()
         root.setSmsCodes([
             { "code": "482913", "sender": "Bank", "received": received - 130000, "device": "Pixel, owner" },
@@ -355,6 +355,8 @@ OverlayTestCase {
         tryVerify(() => !banner.visible, 5000, "an old code hides the banner")
         root.setSmsCodes([{ "code": "4829", "sender": "Bank", "received": received, "device": "Pixel" }])
         tryCompare(child("smsCodeText"), "text", "4829")
+        root.setSmsCodes([{ "code": "734250", "sender": "Gmail", "received": received, "device": "Pixel" }])
+        tryCompare(child("smsCodeSource"), "text", "Gmail  ·  just now")
         root.clearSecrets()
         verify(!banner.visible)
     }

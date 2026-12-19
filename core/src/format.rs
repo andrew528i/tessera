@@ -242,7 +242,7 @@ pub fn card_colors(network: Option<CardNetwork>, icon: Option<&[u8]>, tile: u32)
 
 fn dominant(rgba: &[u8]) -> Option<(f32, f32)> {
     let (mut x, mut y, mut weight, mut saturation) = (0f32, 0f32, 0f32, 0f32);
-    for pixel in rgba.chunks_exact(4) {
+    for pixel in rgba.as_chunks::<4>().0 {
         if pixel[3] < 200 {
             continue;
         }
@@ -302,7 +302,7 @@ pub fn typed_value(name: &str, text: &str) -> Option<String> {
         field::CARD_NUMBER => Some(limited(19)),
         field::CARD_EXPIRY => {
             let month_first = digits.chars().next().is_some_and(|first| first > '1');
-            Some(if month_first { format!("0{}", &digits).chars().take(4).collect() } else { limited(4) })
+            Some(if month_first { format!("0{}", digits).chars().take(4).collect() } else { limited(4) })
         }
         field::CARD_CVV => Some(limited(4)),
         field::CARD_PIN => Some(limited(12)),

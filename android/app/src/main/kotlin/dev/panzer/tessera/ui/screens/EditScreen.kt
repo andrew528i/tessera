@@ -3,6 +3,7 @@ package dev.panzer.tessera.ui.screens
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,6 +48,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -92,6 +94,7 @@ import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.data.Clipboard
+import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.data.Websites
@@ -129,13 +132,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.tessera.FieldValue
+import uniffi.tessera.ItemDetails
 import uniffi.tessera.Kind
 import uniffi.tessera.Tag
 import uniffi.tessera.TesseraException
 import uniffi.tessera.typedShown
 import uniffi.tessera.typedValue
-
-private data class CustomField(val name: String, val value: String, val protected: Boolean)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -157,24 +159,29 @@ fun EditScreen(
     val vault = app.vault
     val groups by vault.groups.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var kind by remember { mutableStateOf(newKind) }
-    var title by remember { mutableStateOf("") }
-    val values = remember { mutableStateMapOf<String, String>() }
-    val original = remember { mutableStateMapOf<String, String>() }
-    val baseline = remember { mutableStateMapOf<String, String>() }
+    val draftKey = remember { if (id != null) "edit:$id" else "new:${newKind.name}:${generatedId.orEmpty()}:${newGroupId.orEmpty()}" }
+    val restored = remember { EditDrafts.get(draftKey) }
+    val stage by vault.stage.collectAsStateWithLifecycle()
+    var kind by remember { mutableStateOf(restored?.kind ?: newKind) }
+    var title by remember { mutableStateOf(restored?.title ?: "") }
+    val values = remember { mutableStateMapOf<String, String>().also { it.putAll(restored?.values.orEmpty()) } }
+    val original = remember { mutableStateMapOf<String, String>().also { it.putAll(restored?.original.orEmpty()) } }
+    val baseline = remember { mutableStateMapOf<String, String>().also { it.putAll(restored?.baseline.orEmpty()) } }
     var pendingGroup by remember { mutableStateOf<String?>(null) }
     var scanNote by remember { mutableStateOf<String?>(null) }
     var scanAttempt by remember { mutableIntStateOf(0) }
     var cameraBlocked by remember { mutableStateOf(false) }
-    val custom = remember { mutableStateListOf<CustomField>() }
-    val originalCustom = remember { mutableStateListOf<String>() }
-    val originalFields = remember { mutableStateListOf<CustomField>() }
-    val passkeyFields = remember { mutableStateListOf<String>() }
-    var passkey by remember { mutableStateOf<String?>(null) }
-    var dropPasskey by remember { mutableStateOf(false) }
-    var group by remember { mutableStateOf(newGroupId) }
-    var originalGroup by remember { mutableStateOf(newGroupId) }
-    var loaded by remember { mutableStateOf(id == null) }
+    val custom = remember { mutableStateListOf<CustomField>().also { it.addAll(restored?.custom.orEmpty()) } }
+    val originalCustom = remember { mutableStateListOf<String>().also { it.addAll(restored?.originalCustom.orEmpty()) } }
+    val originalFields = remember { mutableStateListOf<CustomField>().also { it.addAll(restored?.originalFields.orEmpty()) } }
+    val passkeyFields = remember { mutableStateListOf<String>().also { it.addAll(restored?.passkeyFields.orEmpty()) } }
+    var passkey by remember { mutableStateOf(restored?.passkey) }
+    var dropPasskey by remember { mutableStateOf(restored?.dropPasskey ?: false) }
+    var group by remember { mutableStateOf(restored?.group ?: newGroupId) }
+    var originalGroup by remember { mutableStateOf(restored?.originalGroup ?: newGroupId) }
+    var loaded by remember { mutableStateOf(id == null || restored?.loaded == true) }
+    var revision by remember { mutableStateOf(restored?.revision.orEmpty()) }
+    val finished = remember { booleanArrayOf(false) }
     var busy by remember { mutableStateOf(false) }
     var generating by remember { mutableStateOf(false) }
     var newGroup by remember { mutableStateOf<String?>(null) }
@@ -183,7 +190,7 @@ fun EditScreen(
     var confirmTrash by remember { mutableStateOf(false) }
     var duplicate by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
-    var tags by remember { mutableStateOf(emptyList<Tag>()) }
+    var tags by remember { mutableStateOf(restored?.tags ?: emptyList<Tag>()) }
     val titleFocus = remember { FocusRequester() }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         when {
@@ -200,12 +207,18 @@ fun EditScreen(
         dropPasskey
     val empty = title.isBlank() && kindFields.getValue(kind).all { values[it.name].isNullOrBlank() } && custom.all { it.value.isBlank() }
 
+    fun cancel() {
+        finished[0] = true
+        EditDrafts.clear(draftKey)
+        onCancel()
+    }
+
     fun leave() {
-        if (dirty) discarding = true else onCancel()
+        if (dirty) discarding = true else cancel()
     }
 
     LaunchedEffect(generatedId) {
-        if (id != null || generatedId == null) return@LaunchedEffect
+        if (id != null || generatedId == null || restored != null) return@LaunchedEffect
         val item = withContext(Dispatchers.IO) { app.generated.load() }.firstOrNull { it.id == generatedId } ?: return@LaunchedEffect
         val target = Target(item.domain, item.packageName)
         title = Matcher.title(context, target)
@@ -218,35 +231,57 @@ fun EditScreen(
         baseline[USERNAME] = values[USERNAME].orEmpty()
     }
 
-    LaunchedEffect(id) {
-        if (id == null) return@LaunchedEffect
-        runCatching { vault.item(id) }.onSuccess { item ->
-            kind = item.entry.kind
-            tags = item.entry.tags
-            group = item.entry.groupId
-            originalGroup = item.entry.groupId
-            item.fields.forEach { field ->
-                when {
-                    field.name.startsWith(PASSKEY) -> {
-                        passkeyFields += field.name
-                        return@forEach
-                    }
-                    field.name == TITLE -> title = field.value
-                    kindFields.getValue(item.entry.kind).any { it.name == field.name } -> values[field.name] = typedValue(field.name, field.value) ?: field.value
-                    else -> custom += CustomField(field.name.removePrefix(CUSTOM), field.value, field.protected)
-                }
-                original[field.name] = values[field.name] ?: field.value
+    fun draft() = EditDraft(
+        title = title,
+        values = values.toMap(),
+        baseline = baseline.toMap(),
+        original = original.toMap(),
+        custom = custom.toList(),
+        originalFields = originalFields.toList(),
+        originalCustom = originalCustom.toList(),
+        passkeyFields = passkeyFields.toList(),
+        passkey = passkey,
+        dropPasskey = dropPasskey,
+        group = group,
+        originalGroup = originalGroup,
+        kind = kind,
+        tags = tags,
+        revision = revision,
+        loaded = loaded,
+    )
+
+    fun route(): String {
+        if (id != null) return "edit/$id"
+        var path = "new/${kind.name}"
+        val query = listOfNotNull(
+            generatedId?.takeIf { it.isNotEmpty() }?.let { "generated=${Uri.encode(it)}" },
+            (pendingGroup ?: group)?.takeIf { it.isNotEmpty() }?.let { "group=${Uri.encode(it)}" },
+        )
+        if (query.isNotEmpty()) path += "?" + query.joinToString("&")
+        return path
+    }
+
+    val latestDraft = rememberUpdatedState(draft())
+    DisposableEffect(draftKey) {
+        onDispose {
+            if (vault.stage.value == Stage.Locked && !finished[0]) {
+                app.pendingRoute = route()
             }
-            originalFields += custom
-            val named = item.fields.associate { it.name to it.value }
-            passkey = named[PASSKEY_RP]?.takeIf { it.isNotEmpty() }?.let { rp -> listOfNotNull(rp, named[PASSKEY_NAME]?.ifEmpty { null }).joinToString("  ·  ") }
-            baseline.putAll(original)
-            originalCustom += item.fields.map { it.name }
-                .filter { name -> name != TITLE && !name.startsWith(PASSKEY) && kindFields.getValue(item.entry.kind).none { it.name == name } }
-            loaded = true
-        }.onFailure {
-            onMessage(describe(context, it))
-            onCancel()
+            if (!finished[0]) {
+                val value = latestDraft.value
+                if (value.loaded && (id == null || value.title.trim() != value.baseline[TITLE].orEmpty().trim() ||
+                        kindFields.getValue(value.kind).any { value.values[it.name].orEmpty().trim() != value.baseline[it.name].orEmpty().trim() } ||
+                        value.custom != value.originalFields || value.group != value.originalGroup || value.dropPasskey)) {
+                    EditDrafts.save(draftKey, value)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(stage) {
+        if (stage == Stage.Locked && !finished[0] && loaded) {
+            app.pendingRoute = route()
+            EditDrafts.save(draftKey, draft())
         }
     }
 
@@ -259,15 +294,105 @@ fun EditScreen(
             ?: values[USERNAME]?.trim()?.takeIf { it.isNotEmpty() }
             ?: resources.getString(kindNames.getValue(kind))
 
+    fun applyItem(item: ItemDetails, merge: Boolean) {
+        val freshValues = mutableMapOf<String, String>()
+        val freshOriginal = mutableMapOf<String, String>()
+        val freshCustom = mutableListOf<CustomField>()
+        var freshTitle = ""
+        item.fields.forEach { field ->
+            when {
+                field.name.startsWith(PASSKEY) -> return@forEach
+                field.name == TITLE -> {
+                    freshTitle = field.value
+                    freshOriginal[TITLE] = field.value
+                }
+                kindFields.getValue(item.entry.kind).any { it.name == field.name } -> {
+                    val typed = typedValue(field.name, field.value) ?: field.value
+                    freshValues[field.name] = typed
+                    freshOriginal[field.name] = typed
+                }
+                else -> {
+                    freshCustom += CustomField(field.name.removePrefix(CUSTOM), field.value, field.protected)
+                    freshOriginal[field.name] = field.value
+                }
+            }
+        }
+        val named = item.fields.associate { it.name to it.value }
+        val freshPasskey = named[PASSKEY_RP]?.takeIf { it.isNotEmpty() }?.let { rp ->
+            listOfNotNull(rp, named[PASSKEY_NAME]?.ifEmpty { null }).joinToString("  ·  ")
+        }
+        if (merge && item.revision != revision) return
+        val savedTitle = title
+        val savedValues = values.toMap()
+        val savedCustom = custom.toList()
+        val savedBaseline = baseline.toMap()
+        val savedOriginalFields = originalFields.toList()
+        val savedGroup = group
+        val savedOriginalGroup = originalGroup
+        val savedDropPasskey = dropPasskey
+        kind = item.entry.kind
+        tags = item.entry.tags
+        title = freshTitle
+        values.clear()
+        values.putAll(freshValues)
+        original.clear()
+        original.putAll(freshOriginal)
+        baseline.clear()
+        baseline.putAll(freshOriginal)
+        custom.clear()
+        custom.addAll(freshCustom)
+        originalFields.clear()
+        originalFields.addAll(freshCustom)
+        passkeyFields.clear()
+        passkeyFields.addAll(item.fields.map { it.name }.filter { it.startsWith(PASSKEY) })
+        passkey = freshPasskey
+        dropPasskey = false
+        group = item.entry.groupId
+        originalGroup = item.entry.groupId
+        originalCustom.clear()
+        originalCustom.addAll(
+            freshOriginal.keys.filter { name ->
+                name != TITLE && !name.startsWith(PASSKEY) && kindFields.getValue(item.entry.kind).none { it.name == name }
+            },
+        )
+        revision = item.revision
+        loaded = true
+        if (!merge) return
+        if (savedTitle.trim() != savedBaseline[TITLE].orEmpty().trim()) title = savedTitle
+        kindFields.getValue(kind).forEach { spec ->
+            val name = spec.name
+            if (savedValues[name].orEmpty().trim() != savedBaseline[name].orEmpty().trim()) {
+                values[name] = savedValues[name].orEmpty()
+            }
+        }
+        if (savedCustom != savedOriginalFields) {
+            custom.clear()
+            custom.addAll(savedCustom)
+        }
+        if (savedGroup != savedOriginalGroup) group = savedGroup
+        dropPasskey = savedDropPasskey
+    }
+
+    LaunchedEffect(id) {
+        if (id == null) return@LaunchedEffect
+        runCatching { vault.item(id) }.onSuccess { item ->
+            applyItem(item, merge = restored != null)
+        }.onFailure {
+            onMessage(describe(context, it))
+            cancel()
+        }
+    }
+
     fun save() {
         if (id != null && !dirty) {
-            onCancel()
+            cancel()
             return
         }
         if (id == null && empty) {
             onMessage(resources.getString(R.string.edit_add_something))
             return
         }
+        if (id != null && !loaded) return
         busy = true
         scope.launch(Dispatchers.Main.immediate) {
             runCatching {
@@ -275,31 +400,56 @@ fun EditScreen(
                     runCatching { vault.checkTotp(secret) }.onFailure { throw IllegalArgumentException(resources.getString(R.string.edit_totp_invalid, describe(context, it))) }
                 }
                 val specs = kindFields.getValue(kind)
+                val finalTitle = title.trim().ifEmpty { fallbackTitle() }
                 val fields = buildList {
-                    add(FieldValue(TITLE, title.trim().ifEmpty { fallbackTitle() }, false))
+                    if (id == null || finalTitle != baseline[TITLE].orEmpty().trim()) {
+                        add(FieldValue(TITLE, finalTitle, false))
+                    }
                     specs.forEach { spec ->
-                        val value = when {
+                        val now = when {
                             spec.multiline -> values[spec.name].orEmpty().trimEnd()
                             else -> values[spec.name].orEmpty().trim()
                         }
-                        if (value.isNotEmpty() || original.containsKey(spec.name)) add(FieldValue(spec.name, value.ifEmpty { null }, spec.secret))
+                        val was = when {
+                            spec.multiline -> baseline[spec.name].orEmpty().trimEnd()
+                            else -> baseline[spec.name].orEmpty().trim()
+                        }
+                        if (id == null) {
+                            if (now.isNotEmpty() || original.containsKey(spec.name)) add(FieldValue(spec.name, now.ifEmpty { null }, spec.secret))
+                        } else if (now != was) {
+                            add(FieldValue(spec.name, now.ifEmpty { null }, spec.secret))
+                        }
                     }
-                    val kept = custom.map { CUSTOM + it.name.trim() }.toSet()
-                    custom.filter { it.name.isNotBlank() }.forEach { add(FieldValue(CUSTOM + it.name.trim(), it.value.ifEmpty { null }, it.protected)) }
-                    originalCustom.filter { it !in kept }.forEach { add(FieldValue(it, null, false)) }
+                    val kept = custom.filter { it.name.isNotBlank() }.map { CUSTOM + it.name.trim() }.toSet()
+                    custom.filter { it.name.isNotBlank() }.forEach { field ->
+                        val key = CUSTOM + field.name.trim()
+                        val old = originalFields.firstOrNull { it.name == field.name.trim() }
+                        if (id == null || old == null || old.value != field.value || old.protected != field.protected) {
+                            add(FieldValue(key, field.value.ifEmpty { null }, field.protected))
+                        }
+                    }
+                    originalCustom.filter { id != null && it !in kept }.forEach { add(FieldValue(it, null, false)) }
                     if (dropPasskey) passkeyFields.forEach { add(FieldValue(it, null, false)) }
                 }
                 val target = pendingGroup?.let { name -> vault.createGroup(name).also { group = it; pendingGroup = null } } ?: group
                 if (id == null) vault.create(kind, fields, target) else {
-                    vault.update(id, fields, target)
+                    vault.updateLoaded(id, revision, fields, target)
                     id
                 }
             }.onSuccess { saved ->
                 if (generatedId != null) {
                     val _ = runCatching { app.vault.forgetGenerated(generatedId) }
                 }
+                finished[0] = true
+                EditDrafts.clear(draftKey)
                 onDone(saved)
-            }.onFailure { if (it is TesseraException.Duplicate) duplicate = it.id else onMessage(describe(context, it)) }
+            }.onFailure {
+                when (it) {
+                    is TesseraException.Conflict -> onMessage(resources.getString(R.string.edit_conflict))
+                    is TesseraException.Duplicate -> duplicate = it.id
+                    else -> onMessage(describe(context, it))
+                }
+            }
             busy = false
         }
     }
@@ -459,6 +609,8 @@ fun EditScreen(
                             val trashed = baseline[TITLE].orEmpty()
                             runCatching { vault.trash(id) }
                                 .onSuccess {
+                                    finished[0] = true
+                                    EditDrafts.clear(draftKey)
                                     onTrashed()
                                     onUndoable(resources.getString(R.string.item_moved_to_trash, trashed)) { vault.restore(id) }
                                 }
@@ -537,7 +689,7 @@ fun EditScreen(
                 confirmButton = {
                     TextButton(onClick = {
                         discarding = false
-                        onCancel()
+                        cancel()
                     }, modifier = Modifier.testTag("discard")) { Text(stringResource(R.string.edit_discard), color = Palette.danger) }
                 },
                 dismissButton = { TextButton(onClick = { discarding = false }) { Text(stringResource(R.string.edit_keep_editing)) } },

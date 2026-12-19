@@ -10,6 +10,7 @@
     <string name="error_rekeyed">Das Master-Passwort wurde auf einem anderen Gerät geändert. Entsperre mit dem neuen.</string>
     <string name="error_not_found">Das gibt es nicht mehr</string>
     <string name="error_duplicate">Dieser Eintrag existiert bereits</string>
+    <string name="edit_conflict">Der Eintrag wurde während der Bearbeitung geändert. Laden Sie es neu und versuchen Sie es erneut.</string>
     <string name="error_network">Deine anderen Geräte sind nicht erreichbar. Alles bleibt auf dem Smartphone und wird zu Hause synchronisiert.</string>
     <string name="error_corrupt">Die Tresordaten sind beschädigt</string>
     <string name="error_no_peers">Nicht in deinem Heimnetz. Alles bleibt auf dem Smartphone und wird zu Hause synchronisiert.</string>

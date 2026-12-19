@@ -1,0 +1,4 @@
+# layer seed action,action,...
+editor 1 0,1,5
+lock 2 0,12,11,4
+save 3 0,1,2

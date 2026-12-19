@@ -6,6 +6,15 @@ import uniffi.tessera.InboxResult
 import uniffi.tessera.SaveResult
 
 object SavedOutcomes {
+    enum class Kind { Created, UpdatedPassword, AddedLogin, AlreadyHasPassword }
+
+    fun kind(result: SaveResult?): Kind = when (result) {
+        SaveResult.UPDATED_PASSWORD -> Kind.UpdatedPassword
+        SaveResult.ADDED_LOGIN -> Kind.AddedLogin
+        SaveResult.ALREADY_HAS_PASSWORD -> Kind.AlreadyHasPassword
+        else -> Kind.Created
+    }
+
     fun updated(result: SaveResult?): Boolean = result == SaveResult.UPDATED_PASSWORD || result == SaveResult.ADDED_LOGIN
 
     fun title(context: Context, result: SaveResult?, title: String): String = when (result) {

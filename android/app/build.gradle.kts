@@ -191,4 +191,8 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     systemProperty("jna.library.path", rootProject.file("../target/release").absolutePath)
+    listOf("soakSeconds", "soakDeadline", "soakStartSeed").forEach { key ->
+        val value = providers.gradleProperty("tessera.$key").orNull
+        if (value != null) systemProperty("tessera.$key", value)
+    }
 }

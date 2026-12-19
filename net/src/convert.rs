@@ -149,6 +149,7 @@ pub fn status(error: Error) -> Status {
         Error::Newer => Status::invalid_argument("the data comes from a newer Tessera"),
         Error::NotFound => Status::not_found("not found"),
         Error::Duplicate { .. } => Status::already_exists("the entry already exists"),
+        Error::Conflict => Status::failed_precondition("the entry changed while it was being edited"),
         Error::Corrupt => Status::data_loss("the data is damaged"),
         Error::WrongPassword | Error::Rekeyed | Error::Crypto | Error::Network(_) | Error::Storage(_) => {
             Status::internal("the other device failed")

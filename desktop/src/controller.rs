@@ -165,6 +165,7 @@ pub struct Controller {
     qr_old: Zeroizing<String>,
     editor_main: Option<String>,
     editor_quick: Option<String>,
+    pending_edit: Option<String>,
     pending_capture: Option<PendingCapture>,
     pending_totp: Option<PendingTotp>,
     offering_totp: bool,
@@ -233,6 +234,7 @@ impl Controller {
             qr_old: Zeroizing::new(String::new()),
             editor_main: None,
             editor_quick: None,
+            pending_edit: None,
             pending_capture: None,
             pending_totp: None,
             offering_totp: false,
@@ -726,9 +728,14 @@ impl Controller {
     }
 
     pub fn edit_entry(&mut self, path: String) {
-        if self.locking || self.reading_value || self.loading_entries {
+        if self.locking {
             return;
         }
+        if self.reading_value || self.loading_entries {
+            self.pending_edit = Some(path);
+            return;
+        }
+        self.pending_edit = None;
         let token = self.session_generation;
         self.reading_value = true;
         self.ui(Update::Loading(true));
@@ -1838,6 +1845,7 @@ impl Controller {
         self.editor_qr_active = false;
         self.editor_main = None;
         self.editor_quick = None;
+        self.pending_edit = None;
         if let Some(pending) = self.pending_totp.take() {
             self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri: pending.uri });
         }
@@ -1948,6 +1956,13 @@ impl Controller {
         if self.refresh_again {
             self.refresh_again = false;
             self.load_entries(true);
+        }
+        if let Some(path) = self.pending_edit.take()
+            && !self.reading_value
+            && !self.loading_entries
+            && !self.locking
+        {
+            self.edit_entry(path);
         }
     }
 

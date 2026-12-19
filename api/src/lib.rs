@@ -33,7 +33,7 @@ pub enum Request {
     Totp { id: Id },
     Used { id: Id },
     Create { kind: Kind, fields: Vec<FieldInput>, #[serde(default)] group: Option<Id> },
-    Update { id: Id, fields: Vec<FieldInput> },
+    Update { id: Id, fields: Vec<FieldInput>, #[serde(default)] revision: Option<String> },
     Move { id: Id, group: Option<Id> },
     MoveMany { moves: Vec<MoveRef> },
     Trash { id: Id },
@@ -559,6 +559,8 @@ pub struct ItemView {
     pub fields: Vec<FieldView>,
     pub attachments: Vec<AttachmentView>,
     pub history: usize,
+    #[serde(default)]
+    pub revision: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -712,6 +714,7 @@ pub enum ErrorCode {
     Rekeyed,
     NotFound,
     Duplicate { id: Id },
+    Conflict,
     Invalid,
     Network,
     Corrupt,
@@ -739,6 +742,7 @@ impl From<tessera_core::Error> for ApiError {
             Error::Rekeyed => ErrorCode::Rekeyed,
             Error::NotFound => ErrorCode::NotFound,
             Error::Duplicate { id } => ErrorCode::Duplicate { id: *id },
+            Error::Conflict => ErrorCode::Conflict,
             Error::Invalid(_) => ErrorCode::Invalid,
             Error::Newer => ErrorCode::Invalid,
             Error::Network(_) => ErrorCode::Network,

@@ -1098,7 +1098,7 @@ fn edit(client: &mut Client, args: EditArgs) -> Outcome {
     }
     inputs.extend(extra_fields(&args.set, &args.secret, &args.from_file)?);
     inputs.extend(args.clear.iter().map(|name| input(&fields::name(name), None)));
-    submit::<()>(client, &Request::Update { id: entry.id, fields: inputs })?;
+    submit::<()>(client, &Request::Update { id: entry.id, fields: inputs, revision: None })?;
     println!("Updated \"{}\"", entry.title);
     Ok(())
 }

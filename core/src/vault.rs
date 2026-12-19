@@ -512,6 +512,35 @@ impl Vault {
         self.forget_saved_passwords(&changes)
     }
 
+    pub fn update_loaded(&mut self, id: Id, revision: &str, changes: &[Change]) -> Result<()> {
+        if revision.trim().is_empty() {
+            return Err(invalid("the entry was not loaded completely"));
+        }
+        let changes = normalize(changes)?;
+        if changes.is_empty() {
+            self.refresh()?;
+            if crate::item::revision(self.item(id)?) != revision {
+                return Err(Error::Conflict);
+            }
+            return Ok(());
+        }
+        let taken = self.identities()?;
+        self.write(|batch| {
+            let mut item = batch.entry(id)?;
+            if crate::item::revision(&item) != revision {
+                return Err(Error::Conflict);
+            }
+            let before = identity(&item);
+            item.remember(batch.stamp);
+            apply(&mut item, &changes, batch.stamp);
+            if item.trashed_at().is_none() && identity(&item) != before {
+                check_unique(&taken, &item)?;
+            }
+            batch.save(item)
+        })?;
+        self.forget_saved_passwords(&changes)
+    }
+
     fn forget_saved_passwords(&mut self, changes: &[Change]) -> Result<()> {
         match changes.iter().find(|change| change.name == field::PASSWORD).and_then(|change| change.value.as_deref()) {
             Some(password) => self.forget_generated_password(password, now_millis()),
@@ -2164,17 +2193,6 @@ fn replace_entry(batch: &mut Batch<'_>, id: Id, fields: &BTreeMap<String, (Strin
     } else {
         item.history.iter().rev().find(|version| version.fields == old).map(|version| version.stamp).unwrap_or(stamp)
     };
-    let has_passkey = fields.keys().any(|name| name.starts_with("passkey."));
-    let existing: Vec<String> = item
-        .content()
-        .into_keys()
-        .filter(|name| has_passkey || !name.starts_with("passkey."))
-        .collect();
-    for name in existing {
-        if !fields.contains_key(&name) {
-            item.set(&name, None, false, stamp);
-        }
-    }
     for (name, (value, protected)) in fields {
         item.set(name, Some(value.clone()), *protected, stamp);
     }
@@ -2762,5 +2780,128 @@ mod tests {
         assert_eq!(vault.recover(loser_password).unwrap(), 0, "the unknown record recovers nothing and blocks nothing");
         assert!(!vault.needs_recovery().unwrap());
         assert_eq!(vault.entries().unwrap().len(), 1, "the login is still there");
+    }
+
+    #[test]
+    fn a_loaded_save_changes_only_the_fields_it_sends() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let id = vault
+            .create_item(
+                Kind::Login,
+                &[
+                    Change::set(field::TITLE, "Mail"),
+                    Change::set(field::USERNAME, "me@example.com"),
+                    Change::secret(field::PASSWORD, "secret"),
+                    Change::secret(field::TOTP, "otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP"),
+                    Change::set(field::NOTES, "note"),
+                    Change::set("custom.Code", "1234"),
+                ],
+            )
+            .unwrap();
+        let revision = crate::item::revision(vault.item(id).unwrap());
+        vault.update_loaded(id, &revision, &[Change::secret(field::PASSWORD, "changed")]).unwrap();
+        let item = vault.item(id).unwrap();
+        assert_eq!(item.value(field::PASSWORD), Some("changed"));
+        assert_eq!(item.value(field::USERNAME), Some("me@example.com"));
+        assert!(item.value(field::TOTP).is_some_and(|uri| uri.starts_with("otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP")));
+        assert_eq!(item.value(field::NOTES), Some("note"));
+        assert_eq!(item.value("custom.Code"), Some("1234"));
+    }
+
+    #[test]
+    fn a_loaded_save_with_an_old_revision_is_refused_and_changes_nothing() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let id = vault
+            .create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::secret(field::PASSWORD, "secret")])
+            .unwrap();
+        let revision = crate::item::revision(vault.item(id).unwrap());
+        vault.update(id, &[Change::set(field::NOTES, "changed elsewhere")]).unwrap();
+        let conflict = vault.update_loaded(id, &revision, &[Change::secret(field::PASSWORD, "mine")]).unwrap_err();
+        assert!(matches!(conflict, Error::Conflict));
+        let item = vault.item(id).unwrap();
+        assert_eq!(item.value(field::PASSWORD), Some("secret"));
+        assert_eq!(item.value(field::NOTES), Some("changed elsewhere"));
+        let fresh = crate::item::revision(item);
+        assert!(matches!(vault.update_loaded(id, "", &[Change::clear(field::NOTES)]), Err(Error::Invalid(_))));
+        vault.update_loaded(id, &fresh, &[Change::clear(field::NOTES)]).unwrap();
+        assert_eq!(vault.item(id).unwrap().value(field::NOTES), None);
+        assert_eq!(vault.item(id).unwrap().value(field::PASSWORD), Some("secret"));
+    }
+
+    #[test]
+    fn replacing_on_import_keeps_fields_the_import_does_not_have() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let id = vault
+            .create_item(
+                Kind::Login,
+                &[
+                    Change::set(field::TITLE, "Shop"),
+                    Change::set(field::USERNAME, "old"),
+                    Change::secret(field::PASSWORD, "old-secret"),
+                    Change::secret(field::TOTP, "otpauth://totp/Shop?secret=JBSWY3DPEHPK3PXP"),
+                    Change::set(field::NOTES, "my note"),
+                    Change::set("custom.Code", "1234"),
+                ],
+            )
+            .unwrap();
+        let mut fields = BTreeMap::new();
+        fields.insert(field::TITLE.to_owned(), ("Shop".to_owned(), false));
+        fields.insert(field::USERNAME.to_owned(), ("new".to_owned(), false));
+        fields.insert(field::PASSWORD.to_owned(), ("new-secret".to_owned(), true));
+        vault
+            .write(|batch| {
+                let mut restores = Vec::new();
+                replace_entry(batch, id, &fields, &mut restores)?;
+                assert_eq!(restores.len(), 1);
+                Ok(())
+            })
+            .unwrap();
+        let item = vault.item(id).unwrap();
+        assert_eq!(item.value(field::USERNAME), Some("new"));
+        assert_eq!(item.value(field::PASSWORD), Some("new-secret"));
+        assert!(item.value(field::TOTP).is_some_and(|uri| uri.starts_with("otpauth://totp/Shop?secret=JBSWY3DPEHPK3PXP")));
+        assert_eq!(item.value(field::NOTES), Some("my note"));
+        assert_eq!(item.value("custom.Code"), Some("1234"));
+    }
+
+    #[test]
+    fn a_save_sheet_update_keeps_the_other_fields_of_the_login() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let id = vault
+            .create_item(
+                Kind::Login,
+                &[
+                    Change::set(field::TITLE, "Shop"),
+                    Change::set(field::USERNAME, "me"),
+                    Change::secret(field::PASSWORD, "old"),
+                    Change::secret(field::TOTP, "otpauth://totp/Shop?secret=JBSWY3DPEHPK3PXP"),
+                    Change::set(field::NOTES, "keep me"),
+                ],
+            )
+            .unwrap();
+        let request = SaveRequest {
+            target: crate::save::Target { domain: Some("shop.example".into()), ..Default::default() },
+            title: "Shop".into(),
+            username: Some("me".into()),
+            password: Zeroizing::new("new".into()),
+            current: None,
+            signup: false,
+            changing: false,
+            picked: None,
+            as_new: false,
+            group: None,
+            update: Some(id),
+            id: None,
+        };
+        vault.save_login(&request).unwrap();
+        let item = vault.item(id).unwrap();
+        assert_eq!(item.value(field::PASSWORD), Some("new"));
+        assert_eq!(item.value(field::USERNAME), Some("me"));
+        assert!(item.value(field::TOTP).is_some_and(|uri| uri.starts_with("otpauth://totp/Shop?secret=JBSWY3DPEHPK3PXP")));
+        assert_eq!(item.value(field::NOTES), Some("keep me"));
     }
 }

@@ -132,6 +132,9 @@ class Vault(
     private val _entries = MutableStateFlow<List<Entry>>(emptyList())
     val entries: StateFlow<List<Entry>> = _entries.asStateFlow()
 
+    private val _loaded = MutableStateFlow(false)
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
     private val _groups = MutableStateFlow<List<GroupInfo>>(emptyList())
     val groups: StateFlow<List<GroupInfo>> = _groups.asStateFlow()
 
@@ -169,6 +172,7 @@ class Vault(
     private fun forget() {
         _entries.value = emptyList()
         _groups.value = emptyList()
+        _loaded.value = false
         _newerFormat.value = false
         handler.removeCallbacks(lockTimer)
         _session.value = null
@@ -595,6 +599,7 @@ class Vault(
         _entries.value = shown
         val shownGroups = visible(groups, entries)
         _groups.value = shownGroups
+        _loaded.value = true
         val endings = shown.filter { it.kind == Kind.CARD && it.trashed == null }.mapNotNull { card ->
             runCatching { call { it.item(card.id) }.fields.firstOrNull { it.name == CARD_NUMBER }?.value }.getOrNull()?.let { card.id to maskedValue(CARD_NUMBER, it) }
         }.toMap()

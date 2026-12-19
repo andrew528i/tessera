@@ -141,6 +141,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
     val app = TesseraApplication.of(context)
     val vault = app.vault
     val entries by vault.entries.collectAsStateWithLifecycle()
+    val loaded by vault.loaded.collectAsStateWithLifecycle()
     val groups by vault.groups.collectAsStateWithLifecycle()
     val sync by vault.sync.collectAsStateWithLifecycle()
     val newerFormat by vault.newerFormat.collectAsStateWithLifecycle()
@@ -232,6 +233,16 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                         Search.filter(entries, query, if (narrowed) GroupFilter.All else groupFilter(key), tag, label = { Tags.label(context, it) })
                     }
                     val named = groups.firstOrNull { it.id == key }?.name
+                    val rows = if (loaded) visible else emptyList()
+                    val empty: EmptyState? = when {
+                        rows.isNotEmpty() || !loaded -> null
+                        query.isNotBlank() -> EmptyState.NoMatches(query.trim())
+                        tag != null -> EmptyState.Tagged(Tags.label(context, tag))
+                        named != null -> EmptyState.Group
+                        key == UNGROUPED -> EmptyState.General
+                        entries.isEmpty() -> EmptyState.Vault
+                        else -> EmptyState.General
+                    }
                     val list = rememberLazyListState()
                     val connection = remember(list) { header.connection(list) }
                     if (page == tabs.pager.currentPage) {
@@ -240,21 +251,20 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                     LazyColumn(
                         state = list,
                         modifier = Modifier.fillMaxSize().nestedScroll(connection).testTag(if (page == tabs.pager.currentPage) "entries" else "entries:$key"),
-                        contentPadding = PaddingValues(bottom = if (entries.isEmpty()) 0.dp else 120.dp),
+                        contentPadding = PaddingValues(bottom = if (rows.isEmpty()) 0.dp else 120.dp),
                     ) {
-                        if (entries.isEmpty()) {
-                            item { EmptyVault(Modifier.fillParentMaxSize()) { onCreate(Kind.LOGIN, null) } }
-                        } else if (visible.isEmpty()) {
+                        if (empty != null) {
                             item {
-                                when {
-                                    query.isNotBlank() -> Empty(stringResource(R.string.vault_no_matches, query.trim()))
-                                    tag != null -> Empty(stringResource(R.string.vault_nothing_tagged, Tags.label(context, tag)))
-                                    named != null -> EmptyGroup(Modifier.fillParentMaxSize(), onChoose = { onChooseEntries(key) }, onAdd = { onCreate(Kind.LOGIN, key) })
-                                    else -> Empty(stringResource(R.string.vault_empty_general))
+                                when (empty) {
+                                    EmptyState.Vault -> EmptyVault(Modifier.fillParentMaxSize()) { onCreate(Kind.LOGIN, null) }
+                                    is EmptyState.NoMatches -> Empty(stringResource(R.string.vault_no_matches, empty.query))
+                                    is EmptyState.Tagged -> Empty(stringResource(R.string.vault_nothing_tagged, empty.name))
+                                    EmptyState.Group -> EmptyGroup(Modifier.fillParentMaxSize(), onChoose = { onChooseEntries(key) }, onAdd = { onCreate(Kind.LOGIN, key) })
+                                    EmptyState.General -> Empty(stringResource(R.string.vault_empty_general))
                                 }
                             }
                         }
-                        items(visible, key = { it.id }) { entry ->
+                        items(rows, key = { it.id }) { entry ->
                             EntryRow(entry, showGroup = key == ALL_GROUPS || narrowed, onMessage = onMessage) { onOpen(entry.id) }
                         }
                     }
@@ -329,6 +339,14 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
             )
         }
     }
+}
+
+private sealed interface EmptyState {
+    data object Vault : EmptyState
+    data class NoMatches(val query: String) : EmptyState
+    data class Tagged(val name: String) : EmptyState
+    data object Group : EmptyState
+    data object General : EmptyState
 }
 
 private class Collapsing(private val scope: CoroutineScope) {

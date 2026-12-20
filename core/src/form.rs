@@ -431,17 +431,6 @@ impl Field {
             || self.autocomplete().iter().any(|token| PERSON_NAMES.contains(&token.as_str()))
     }
 
-    fn is_password(&self) -> bool {
-        let html_type = self.html_type();
-        if html_type == "password" {
-            return true;
-        }
-        if matches!(html_type.as_str(), "text" | "email" | "tel") {
-            return false;
-        }
-        self.masked
-    }
-
     fn plausible_login(&self) -> bool {
         if matches!(self.kind, FieldKind::Phone | FieldKind::Number | FieldKind::DateTime) {
             return false;
@@ -723,19 +712,21 @@ pub fn classify(input: &Input) -> Verdict {
     let mut notes: Vec<String> = Vec::new();
     let focused = work.iter().copied().find(|index| input.fields[*index].focused);
     if input.manual
-        && let Some(index) = focused.filter(|index| roles[*index] == Role::Other)
+        && let Some(index) = focused.filter(|index| roles[*index] == Role::Other && reasons[*index] == "no login signals")
     {
         let field = &input.fields[index];
-        let guess = if field.is_password() {
-            (Role::Password, "manual request: password input")
-        } else if field.kind == FieldKind::Number {
-            (Role::Code, "manual request: numeric field")
+        let guess = if field.number_class() {
+            Some((Role::Code, "manual request: numeric field"))
+        } else if field.plausible_login() {
+            Some((Role::Username, "manual request"))
         } else {
-            (Role::Username, "manual request")
+            None
         };
-        roles[index] = guess.0;
-        reasons[index] = guess.1.into();
-        notes.push("manual request decided the focused field".into());
+        if let Some((role, why)) = guess {
+            roles[index] = role;
+            reasons[index] = why.into();
+            notes.push("manual request decided the focused field".into());
+        }
     }
     let mut best: Vec<usize> = Vec::new();
     let mut run: Vec<usize> = Vec::new();
@@ -1591,5 +1582,24 @@ mod tests {
             ..Input::default()
         });
         assert!(!signup.reset);
+    }
+
+    #[test]
+    fn manual_request_keeps_non_login_fields_other() {
+        let cases = [
+            ("Phone number", FieldKind::Phone),
+            ("Phone number", FieldKind::Text),
+            ("Date of birth", FieldKind::Text),
+            ("First name", FieldKind::Text),
+            ("Country", FieldKind::Text),
+            ("Field 1", FieldKind::DateTime),
+        ];
+        for (hint, kind) in cases {
+            let mut field = field(Some(hint), kind, &[]);
+            field.focused = true;
+            let verdict = classify(&Input { fields: vec![field], manual: true, ..Input::default() });
+            assert_eq!(verdict.roles, vec![Role::Other], "manual request turned {hint:?} into a login");
+            assert!(verdict.usernames.is_empty(), "{hint:?} became a username on a manual request");
+        }
     }
 }

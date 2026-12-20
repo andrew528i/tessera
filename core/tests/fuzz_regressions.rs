@@ -175,7 +175,6 @@ fn f09_a_rename_at_the_same_time_as_add_survives() {
 }
 
 #[test]
-#[ignore = "F-10"]
 fn f10_a_focused_phone_field_is_not_a_manual_username() {
     let mut field = Field::default();
     field.key = "phone".into();

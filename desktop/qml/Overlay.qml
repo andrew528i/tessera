@@ -13,7 +13,7 @@ ApplicationWindow {
     height: Screen.height > 0 ? Screen.height : 800
     visible: false
     title: qsTr("Tessera")
-    flags: Qt.Dialog | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     color: "transparent"
     x: Screen.virtualX
     y: Screen.virtualY
@@ -519,7 +519,7 @@ ApplicationWindow {
         if (view !== "editor") {
             view = "list"
         }
-        show()
+        showFullScreen()
         raise()
         requestActivate()
         reloadModel()
@@ -716,7 +716,7 @@ ApplicationWindow {
         status = message
         statusError = true
         if (!visible) {
-            show()
+            showFullScreen()
             raise()
             requestActivate()
         }
@@ -1239,7 +1239,7 @@ ApplicationWindow {
         loading = false
         status = message
         statusError = false
-        show()
+        showFullScreen()
         raise()
         requestActivate()
         Qt.callLater(focusCurrentField)

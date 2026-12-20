@@ -41,7 +41,7 @@ var ABOVE_CENTER = 240
 var MARGIN = 24
 
 function anchor(window) {
-    if (window.move || window.resize) {
+    if (window.fullScreen || window.move || window.resize) {
         return
     }
     var area = workspace.clientArea(KWin.PlacementArea, window)
@@ -56,6 +56,9 @@ function anchor(window) {
 function watch(window) {
     if (window && window.desktopFileName === TESSERA) {
         window.frameGeometryChanged.connect(function() { anchor(window) })
+        if (window.fullScreenChanged) {
+            window.fullScreenChanged.connect(function() { anchor(window) })
+        }
         anchor(window)
     }
 }

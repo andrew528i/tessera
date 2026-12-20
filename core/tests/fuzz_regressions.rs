@@ -128,7 +128,6 @@ fn f06_a_totp_query_issuer_round_trips() {
 }
 
 #[test]
-#[ignore = "F-07"]
 fn f07_item_merge_does_not_depend_on_order_for_format() {
     let data = include_bytes!("fuzz-regressions/F-07.bin");
     let split = data.iter().position(|byte| *byte == 0).unwrap();

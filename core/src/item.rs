@@ -268,6 +268,7 @@ impl Item {
             return Err(Error::Corrupt);
         }
         self.created = self.created.min(other.created);
+        self.format = self.format.max(other.format);
         if let Some(stamp) = other.purged {
             self.purge(stamp);
         }
@@ -490,6 +491,19 @@ mod tests {
         )
         .unwrap();
         assert_eq!(item.format, crate::format::CURRENT);
+    }
+
+    #[test]
+    fn merge_reconciles_the_format_marker() {
+        let first = login();
+        let mut second = login();
+        second.format = crate::format::CURRENT + 1;
+        let mut left = first.clone();
+        left.merge(&second).unwrap();
+        let mut right = second.clone();
+        right.merge(&first).unwrap();
+        assert_eq!(left, right);
+        assert_eq!(left.format, crate::format::CURRENT + 1);
     }
 
     #[test]

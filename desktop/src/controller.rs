@@ -1952,12 +1952,15 @@ impl Controller {
         self.ui(Update::UnlockVisible(false));
         eprintln!("Tessera returned {} entries", entries.len());
         let mut wanted = BTreeSet::new();
-        let icons_shown = self.settings.website_icons;
+        let hidden = self.status.as_ref().is_some_and(|status| status.hidden);
+        let icons_shown = self.settings.website_icons && !hidden;
         for entry in &mut entries {
             let site = entry["urls"].as_str().unwrap_or_default().lines().map(icons::site).find(|site| !site.is_empty()).unwrap_or_default();
             let mut icon = if icons_shown { self.icons.shown(&site) } else { String::new() };
             if let Some(app) = entry["app"].as_str().map(str::to_owned) {
-                if let Some(data) = entry["appIcon"].as_str().filter(|data| !data.is_empty()) {
+                if let Some(data) = entry["appIcon"].as_str().filter(|data| !data.is_empty())
+                    && !hidden
+                {
                     self.icons.remember_app(&app, data);
                 }
                 let app_icon = self.icons.app_shown(&app);
@@ -3284,6 +3287,32 @@ mod tests {
             .save_entry(json!({ "originalPath": path, "kind": "login", "title": "Mail", "values": { "password": "new" }, "snapshot": snapshot }));
         assert!(updates(&fixture.settle()).contains(&format!("saved main {path}")));
         assert_eq!(fixture.controller.client.value(&path, "password").unwrap().as_str(), "new");
+    }
+
+    #[test]
+    fn hidden_entries_do_not_fetch_or_cache_website_icons() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.status = Some(Status {
+            vault: true,
+            unlocked: true,
+            devices: 1,
+            listening: None,
+            last_sync: None,
+            sync_error: None,
+            recovery: false,
+            newer_format: false,
+            hidden: true,
+            hidden_status: None,
+        });
+        let client = fixture.controller.client.clone();
+        client
+            .save_entry(&json!({ "kind": "login", "title": "Hidden", "values": { "urls": "https://hidden.example.com" } }))
+            .unwrap();
+        fixture.controller.load_entries(false);
+        fixture.settle();
+        let tiles = fixture.cache.path().join("tiles");
+        assert!(!tiles.join("hidden.example.com.png").exists());
+        assert!(!fixture.controller.fetching_icons);
     }
 
     #[test]

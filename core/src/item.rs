@@ -145,7 +145,7 @@ pub struct Attachment {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Item {
-    #[serde(default = "crate::format::default_version")]
+    #[serde(default = "crate::format::default_version", deserialize_with = "crate::format::item_version")]
     pub format: u32,
     pub id: Id,
     pub kind: Kind,
@@ -481,6 +481,15 @@ mod tests {
         let mut again = left.clone();
         again.merge(&right).unwrap();
         assert_eq!(again, left, "merging the same state again changes nothing");
+    }
+
+    #[test]
+    fn a_zero_format_marker_reads_as_the_current_one() {
+        let item: Item = serde_json::from_str(
+            r#"{"format":0,"id":"00000000000000000000000000000001","kind":"login","created":{"m":1,"c":0,"d":"11111111111111111111111111111111"}}"#,
+        )
+        .unwrap();
+        assert_eq!(item.format, crate::format::CURRENT);
     }
 
     #[test]

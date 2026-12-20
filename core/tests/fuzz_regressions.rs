@@ -101,7 +101,6 @@ fn f03_a_backslash_authority_is_not_bank_dot_com() {
 }
 
 #[test]
-#[ignore = "F-04"]
 fn f04_an_item_that_seals_opens_again() {
     let data = include_bytes!("fuzz-regressions/F-04.bin");
     assert_eq!(data[0], 0);

@@ -1,6 +1,6 @@
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use zeroize::Zeroizing;
 
 use crate::error::{Error, Result, invalid};
@@ -20,10 +20,21 @@ struct Versioned {
 }
 
 pub fn version_of(bytes: &[u8]) -> Option<u32> {
-    serde_json::from_slice::<Versioned>(bytes).ok().map(|versioned| versioned.format)
+    serde_json::from_slice::<Versioned>(bytes).ok().map(|versioned| present(versioned.format))
+}
+
+fn present(version: u32) -> u32 {
+    if version == 0 { default_version() } else { version }
+}
+
+pub fn item_version<'de, D: Deserializer<'de>>(deserializer: D) -> std::result::Result<u32, D::Error> {
+    Ok(present(u32::deserialize(deserializer)?))
 }
 
 pub fn check_item(item: &Item) -> Result<()> {
+    if item.format == 0 {
+        return Err(invalid("an entry has no format version"));
+    }
     let too_long = item
         .fields
         .values()
@@ -501,12 +512,16 @@ mod tests {
     fn format_versions_default_for_older_data_and_size_limits_fit_whole_entries() {
         assert_eq!(version_of(br#"{"format":1,"id":"x"}"#), Some(1));
         assert_eq!(version_of(br#"{"id":"x"}"#), Some(1), "older rows have no format field");
+        assert_eq!(version_of(br#"{"format":0,"id":"x"}"#), Some(1), "a zero marker counts as no marker");
         assert_eq!(version_of(br#"{"format":2}"#), Some(2));
         assert_eq!(version_of(b"not json"), None);
         let stamp = crate::clock::Stamp { millis: 1, counter: 0, device: crate::Id([1; 16]) };
         let mut item = Item::new(crate::Id([2; 16]), crate::item::Kind::Note, stamp);
         item.set(field::NOTES, Some("x".repeat(MAX_FIELD)), false, stamp);
         assert!(super::check_item(&item).is_ok(), "a field at the limit fits");
+        let mut unversioned = item.clone();
+        unversioned.format = 0;
+        assert!(matches!(super::check_item(&unversioned), Err(Error::Invalid(message)) if message == "an entry has no format version"));
         let later = crate::clock::Stamp { millis: 2, counter: 0, device: crate::Id([1; 16]) };
         item.set(field::NOTES, Some("x".repeat(MAX_FIELD + 1)), false, later);
         assert!(matches!(super::check_item(&item), Err(Error::Invalid(message)) if message == "fields are limited to 64 KB"));

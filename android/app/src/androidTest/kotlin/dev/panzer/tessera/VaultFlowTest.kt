@@ -2,6 +2,7 @@ package dev.panzer.tessera
 
 import android.content.ClipboardManager
 import android.content.pm.PackageManager
+import android.graphics.Point
 import android.os.Build
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -155,16 +156,20 @@ class VaultFlowTest {
             return text
         }
         fun shown(text: String) = device.wait(Until.findObject(By.text(text)), 15_000) ?: error("no \"$text\" on screen")
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            compose.activity.getSystemService(ClipboardManager::class.java).clearPrimaryClip()
+        }
         holdAndSlide(shown("GitHub").visibleCenter) {
             waitFor("copy:totp", millis = 15_000)
             waitFor("remaining", millis = 15_000)
             shown("One-time code").visibleCenter
         }
         compose.waitUntil(15_000) { copied()?.matches(Regex("""\d{6}""")) == true }
+        compose.waitUntil(15_000) { !compose.exists("holdMenu") }
         val before = copied()
         holdAndTouchElsewhere(
             shown("GitHub").visibleCenter,
-            shown("Proton").visibleCenter,
+            Point(40, device.displayHeight - 160),
             whileHeld = { waitFor("holdMenu", millis = 15_000) },
             afterTouch = { compose.waitUntil(15_000) { !compose.exists("holdMenu") } },
         )

@@ -1260,7 +1260,7 @@ private fun SideBySideFields(details: ImportRowDetails, existing: ImportExisting
     val names = details.fields.map { it.name } + existing.fields.map { it.name }.filter { it !in right }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("previewCompare")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            Spacer(Modifier.width(84.dp))
+            Spacer(Modifier.width(112.dp))
             Text(stringResource(R.string.import_preview_in_tessera), style = MaterialTheme.typography.labelSmall, color = Palette.faint, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.import_preview_in_file), style = MaterialTheme.typography.labelSmall, color = Palette.faint, modifier = Modifier.weight(1f))
@@ -1269,7 +1269,7 @@ private fun SideBySideFields(details: ImportRowDetails, existing: ImportExisting
             val mine = left[name]
             val theirs = right[name]
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Text(importFieldName(context, name), style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.width(84.dp))
+                Text(importFieldName(context, name), style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.width(112.dp))
                 Text(
                     mine?.let { importShown(it, revealed) } ?: "—",
                     style = MaterialTheme.typography.bodyMedium,

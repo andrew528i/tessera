@@ -51,8 +51,6 @@ class Wave5MShotsTest {
     private val context = instrumentation.context
     private val password = arguments.getString("password") ?: "correct horse battery"
     private val link = arguments.getString("link")
-    private val language = app.resources.configuration.locales[0].language
-    private val root = "/sdcard/Download/wave-5-m-shots/$language"
 
     private val unlocked = object : ExternalResource() {
         override fun before() {
@@ -125,6 +123,8 @@ class Wave5MShotsTest {
     private fun capture(folder: String, name: String) {
         compose.waitForIdle()
         Thread.sleep(400)
+        val language = compose.activity.resources.configuration.locales[0].language
+        val root = "/sdcard/Download/wave-5-m-shots/$language"
         shell("mkdir -p $root/$folder")
         shell("screencap -p $root/$folder/$name.png")
         assertTrue("cannot write $name", shell("ls $root/$folder/$name.png").contains(name))
@@ -210,7 +210,7 @@ class Wave5MShotsTest {
         waitFor("entries")
         waitFor("group:Finance")
         Thread.sleep(700)
-        try {
+        fun shoot() {
             for ((mode, folder) in listOf(ThemeMode.LIGHT to "light", ThemeMode.DARK to "dark")) {
                 setTheme(mode)
                 waitFor("entry:Shop")
@@ -218,10 +218,13 @@ class Wave5MShotsTest {
                 hold("group:Finance")
                 compose.onNodeWithTag("groupMenu:delete").performClick()
                 waitFor("confirmDeleteGroup")
-                waitForText("It has 2 entries.")
+                waitFor("deleteToTrash")
+                compose.waitForIdle()
+                Thread.sleep(300)
                 capture(folder, "01-group-delete-dialog")
                 compose.onNodeWithTag("deleteToTrash").performClick()
-                waitForText("Restorable for 30 days")
+                compose.waitForIdle()
+                Thread.sleep(300)
                 capture(folder, "02-group-delete-trash")
                 compose.onNodeWithTag("cancelDeleteGroup").performClick()
                 waitGone("confirmDeleteGroup")
@@ -231,7 +234,9 @@ class Wave5MShotsTest {
                 compose.onNodeWithTag("hold:select").performClick()
                 waitFor("selectionBar")
                 compose.onNodeWithTag("entry:Docs").performClick()
-                waitForText("2 selected")
+                compose.waitForIdle()
+                Thread.sleep(300)
+                waitFor("selectionCount")
                 capture(folder, "04-selection-bar")
                 compose.onNodeWithTag("selectionMove").performClick()
                 waitFor("moveTo:Family")
@@ -258,7 +263,7 @@ class Wave5MShotsTest {
                 capture(folder, "06-import-review")
                 compose.onNodeWithTag("importRow:$shopKey").performClick()
                 waitFor("importPreview")
-                waitForText("History")
+                waitFor("previewCompare")
                 capture(folder, "07-import-row-preview")
                 compose.onNodeWithTag("previewShow").performClick()
                 waitFor("previewCheckPassword")
@@ -279,7 +284,15 @@ class Wave5MShotsTest {
                 device.pressBack()
                 waitFor("entries")
             }
+        }
+        try {
+            shoot()
+            shell("cmd locale set-app-locales dev.panzer.tessera.debug --locales ru")
+            Thread.sleep(1200)
+            waitFor("entries")
+            shoot()
         } finally {
+            shell("cmd locale set-app-locales dev.panzer.tessera.debug --locales \"\"")
             runBlocking {
                 app.vault.groups.value.filter { it.name in setOf("Finance", "Family") }.forEach { runCatching { app.vault.deleteGroup(it.id) } }
             }

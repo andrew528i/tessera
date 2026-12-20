@@ -151,7 +151,6 @@ fn f08_a_malformed_kdbx_is_an_error_not_a_panic() {
 }
 
 #[test]
-#[ignore = "F-09"]
 fn f09_a_rename_at_the_same_time_as_add_survives() {
     let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
     let (header, keys) = Header::create(b"fuzz", kdf).unwrap();

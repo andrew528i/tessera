@@ -188,9 +188,7 @@ fn signed_cases(rest: &[u8]) {
             let add = members::sign_vault(Claim::Add { fingerprint: fingerprint.clone(), name, kind: DeviceKind::Mobile }, at, header, keys).unwrap();
             let rename = members::sign_vault(Claim::Rename { fingerprint: fingerprint.clone(), name: renamed.clone() }, at.saturating_add(1), header, keys).unwrap();
             let members = Members::compute(Some(header), &[add, rename]);
-            if !(fuzz_support::known("F-09") && at == u64::MAX) {
-                assert_eq!(members.get(&fingerprint).unwrap().name, renamed);
-            }
+            assert_eq!(members.get(&fingerprint).unwrap().name, renamed);
         }
         2 => {
             let fingerprint = fingerprintish(&mut u);

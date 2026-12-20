@@ -9,6 +9,7 @@ import android.webkit.WebSettings
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
+import dev.panzer.tessera.TesseraApplication
 import java.io.File
 import java.nio.ByteBuffer
 import kotlinx.coroutines.Dispatchers
@@ -25,23 +26,34 @@ object WebsiteIcons {
     @Volatile
     private var store: WebsiteIconStore? = null
 
+    @Volatile
+    var onRetry: ((String) -> Unit)? = null
+
     suspend fun load(context: Context, url: String, fetch: Boolean = true): ImageBitmap? {
         val host = Search.site(url) ?: return null
-        memory.get(host)?.let { return it.asImageBitmap() }
         if (!enabled(context)) return null
-        return fetched(host) { if (fetch) store(context).load(host, onVpn(context)) else store(context).cached(host) }
+        memory.get(host)?.let { return it.asImageBitmap() }
+        shared(context, host)?.let { return it }
+        val data = fetched(host) { if (fetch) store(context).loadIcon(host, onVpn(context)) else store(context).cachedIcon(host) }
+        if (data != null) remember(context, host, data)
+        return data?.let { bitmap(it.pixels) }?.also { memory.put(host, it) }?.asImageBitmap()
     }
 
-    suspend fun sharper(context: Context, url: String): ImageBitmap? {
+    suspend fun retry(context: Context, url: String): ImageBitmap? {
         val host = Search.site(url) ?: return null
         if (!enabled(context)) return null
-        return fetched(host) { store(context).sharper(host, onVpn(context)) }
+        onRetry?.invoke(host)
+        val data = fetched(host) { store(context).retry(host, onVpn(context)) } ?: return null
+        remember(context, host, data)
+        return data.let { bitmap(it.pixels) }?.also { memory.put(host, it) }?.asImageBitmap()
     }
 
     suspend fun refresh(context: Context, url: String): ImageBitmap? {
         val host = Search.site(url) ?: return null
         if (!enabled(context)) return null
-        return fetched(host) { store(context).refresh(host, onVpn(context)) }
+        val data = fetched(host) { store(context).refreshIcon(host, onVpn(context)) } ?: return null
+        remember(context, host, data)
+        return data.let { bitmap(it.pixels) }?.also { memory.put(host, it) }?.asImageBitmap()
     }
 
     fun clear(context: Context) {
@@ -49,8 +61,25 @@ object WebsiteIcons {
         store(context).clear()
     }
 
-    private suspend fun fetched(host: String, pixels: () -> ByteArray?): ImageBitmap? =
-        withContext(Dispatchers.IO) { pixels()?.let(::bitmap) }?.also { memory.put(host, it) }?.asImageBitmap()
+    private suspend fun shared(context: Context, host: String): ImageBitmap? {
+        val application = context.applicationContext as TesseraApplication
+        val shared = application.vault.websiteIcon(host) ?: return null
+        if (!shared.good) return null
+        val adopted = withContext(Dispatchers.IO) { store(context).adopt(host, shared.icon, shared.quality) }
+        if (!adopted) return null
+        val pixels = withContext(Dispatchers.IO) { store(context).cachedIcon(host)?.pixels } ?: return null
+        val bitmap = bitmap(pixels)
+        memory.put(host, bitmap)
+        return bitmap.asImageBitmap()
+    }
+
+    private suspend fun <T> fetched(host: String, pixels: () -> T?): T? = withContext(Dispatchers.IO) { pixels() }
+
+    private suspend fun remember(context: Context, host: String, data: uniffi.tessera.IconInfo) {
+        if (!data.good) return
+        val application = context.applicationContext as TesseraApplication
+        runCatching { application.vault.rememberWebsiteIcon(host, data.png, data.quality) }
+    }
 
     private suspend fun enabled(context: Context): Boolean =
         (context.applicationContext as dev.panzer.tessera.TesseraApplication).settings.values.first().websiteIcons

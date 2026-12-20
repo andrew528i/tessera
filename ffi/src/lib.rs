@@ -102,7 +102,8 @@ impl Kind {
             | CoreKind::Activity
             | CoreKind::Inbox
             | CoreKind::InboxKey
-            | CoreKind::AppIcon => None,
+            | CoreKind::AppIcon
+            | CoreKind::WebsiteIcon => None,
         }
     }
 }
@@ -373,6 +374,15 @@ pub struct AppInfo {
     pub package: String,
     pub name: String,
     pub icon: Option<Vec<u8>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct WebsiteIconInfo {
+    pub host: String,
+    pub icon: Vec<u8>,
+    pub quality: String,
+    pub score: u32,
+    pub good: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -970,6 +980,16 @@ fn app_info(app: tessera_core::apps::AppInfo) -> AppInfo {
     AppInfo { package: app.package, name: app.name, icon: app.icon }
 }
 
+fn website_icon_info(icon: tessera_core::websites::WebsiteIcon) -> WebsiteIconInfo {
+    WebsiteIconInfo {
+        host: icon.host,
+        icon: icon.icon,
+        score: icon.quality.score(),
+        good: icon.quality.good(),
+        quality: serde_json::to_string(&icon.quality).unwrap_or_default(),
+    }
+}
+
 fn changes(values: &[FieldValue]) -> Vec<Change> {
     values
         .iter()
@@ -1439,6 +1459,19 @@ impl Tessera {
 
     pub fn apps(&self) -> Outcome<Vec<AppInfo>> {
         self.with(|vault| Ok(vault.apps()?.into_iter().map(app_info).collect()))
+    }
+
+    pub fn remember_website_icon(&self, host: String, icon: Vec<u8>, quality: String) -> Outcome<bool> {
+        let quality = tessera_core::websites::parse_quality(&quality)?;
+        self.with(|vault| Ok(vault.remember_website_icon(&host, &icon, &quality)?))
+    }
+
+    pub fn website_icon(&self, host: String) -> Outcome<Option<WebsiteIconInfo>> {
+        self.with(|vault| Ok(vault.website_icon(&host)?.map(website_icon_info)))
+    }
+
+    pub fn website_icons(&self) -> Outcome<Vec<WebsiteIconInfo>> {
+        self.with(|vault| Ok(vault.website_icons()?.into_iter().map(website_icon_info).collect()))
     }
 
     pub fn generated(&self) -> Outcome<Vec<GeneratedInfo>> {

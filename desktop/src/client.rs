@@ -10,12 +10,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tessera_api::{
     ActivityView, AppView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
     GeneratedView, GroupView, HealthView, ImportChoices, ImportPreviewView, InviteView, ItemView, ListenView, Moved, MoveRef,
-    Placement, Request, Response, Revealed, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView,
+    Placement, Request, Response, Revealed, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView, WebsiteIconView,
 };
 use tessera_core::format::{masked_value, shown_value};
 use tessera_core::{Id, Kind, Tag};
@@ -207,6 +209,17 @@ impl Client {
             self.close(&mut session);
         }
         unlocked.map(drop)
+    }
+
+    pub fn website_icons(&self) -> Outcome<Vec<WebsiteIconView>> {
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::WebsiteIcons, REQUEST_TIMEOUT)
+    }
+
+    pub fn remember_website_icon(&self, host: &str, icon: &[u8], quality: &str) -> Outcome<bool> {
+        let mut session = guard(&self.session);
+        let icon = STANDARD.encode(icon);
+        self.call(&mut session, &Request::RememberWebsiteIcon { host: host.to_owned(), icon, quality: quality.to_owned() }, REQUEST_TIMEOUT)
     }
 
     pub fn entries(&self) -> Outcome<(Vec<Value>, Vec<String>)> {

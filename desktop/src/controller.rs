@@ -1979,14 +1979,44 @@ impl Controller {
         }
         self.fetching_icons = true;
         let icons = self.icons.clone();
+        let client = self.client.clone();
         self.effects.push(Effect::Work(Box::new(move |deliver: &dyn Fn(Reply)| {
             let vpn = crate::platform::on_vpn();
+            if let Ok(shared) = client.website_icons() {
+                for view in shared.into_iter().filter(|view| view.good) {
+                    if let Some(tile) = icons.adopt_shared(&view.host, &view.icon, &view.quality) {
+                        deliver(Box::new(move |controller: &mut Controller| controller.icon_ready(tile.site, tile.url, tile.quality)));
+                    }
+                }
+            }
             for site in sites {
                 if let Some(tile) = icons.update(&site, vpn) {
+                    if let Some((png, quality)) = icons.shared(&site) {
+                        let _ = client.remember_website_icon(&site, &png, &quality);
+                    }
                     deliver(Box::new(move |controller: &mut Controller| controller.icon_ready(tile.site, tile.url, tile.quality)));
                 }
             }
             deliver(Box::new(|controller: &mut Controller| controller.fetching_icons = false));
+        })));
+    }
+
+    fn retry_icons(&mut self, sites: BTreeSet<String>) {
+        if !self.settings.website_icons || sites.is_empty() {
+            return;
+        }
+        let icons = self.icons.clone();
+        let client = self.client.clone();
+        self.effects.push(Effect::Work(Box::new(move |deliver: &dyn Fn(Reply)| {
+            let vpn = crate::platform::on_vpn();
+            for site in sites {
+                if let Some(tile) = icons.retry(&site, vpn) {
+                    if let Some((png, quality)) = icons.shared(&site) {
+                        let _ = client.remember_website_icon(&site, &png, &quality);
+                    }
+                    deliver(Box::new(move |controller: &mut Controller| controller.icon_ready(tile.site, tile.url, tile.quality)));
+                }
+            }
         })));
     }
 
@@ -2120,9 +2150,21 @@ impl Controller {
                     self.ui(Update::DetailsTotp { path, totp, valid_until });
                 } else {
                     self.annotate_apps(&mut fields);
+                    let sites: BTreeSet<String> = fields
+                        .iter()
+                        .filter_map(|field| {
+                            let object = field.as_object()?;
+                            if object.get("app").is_some() || !object.get("name")?.as_str()?.starts_with("website:") {
+                                return None;
+                            }
+                            let site = icons::site(object.get("value")?.as_str()?);
+                            (!site.is_empty()).then_some(site)
+                        })
+                        .collect();
                     self.ui(Update::Loading(false));
                     self.ui(Update::Details { path: path.clone(), fields, attachments, totp, valid_until });
                     self.mark_used(path);
+                    self.retry_icons(sites);
                 }
                 self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
             }
@@ -3331,5 +3373,66 @@ mod tests {
         assert_eq!((&app["value"], &app["secondary"], &app["app"]), (&json!("Slack Workspace"), &json!("com.slack"), &json!("com.slack")));
         assert!(app["icon"].as_str().unwrap().ends_with("tiles/app-com.slack.png?q=0"));
         assert!(app.get("appIcon").is_none());
+    }
+
+    #[test]
+    fn opening_details_retries_a_poor_icon_once_a_day_and_respects_the_setting() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client
+            .save_entry(&json!({ "kind": "login", "title": "Tiny", "values": { "urls": "https://tiny.example/login" } }))
+            .unwrap();
+        let directory = fixture.cache.path().join("website-icons");
+        std::fs::create_dir_all(&directory).unwrap();
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(192, 192, image::Rgba([30, 60, 90, 255]))
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        std::fs::write(directory.join("tiny.example.png"), png.into_inner()).unwrap();
+        std::fs::write(directory.join("tiny.example.quality"), r#"{"source":"well-known","pixels":16,"opaque":false,"vector":false}"#).unwrap();
+        std::fs::write(directory.join("tiny.example.retry"), "now").unwrap();
+
+        fixture.controller.load_details(path.clone(), false, false, 30);
+        fixture.settle();
+        assert!(fixture.controller.icons.retry_requested("tiny.example"), "opening details asks for a better icon");
+
+        let mut quiet = Fixture::unlocked();
+        let client = quiet.controller.client.clone();
+        let other = client
+            .save_entry(&json!({ "kind": "login", "title": "Other", "values": { "urls": "https://other.example" } }))
+            .unwrap();
+        quiet.controller.set_website_icons(false);
+        quiet.controller.load_details(other, false, false, 30);
+        quiet.settle();
+        assert!(!quiet.controller.icons.retry_requested("other.example"), "the website icons setting turns retries off");
+    }
+
+    #[test]
+    fn the_list_shows_a_website_icon_shared_from_another_device() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        client.save_entry(&json!({ "kind": "login", "title": "Shared", "values": { "urls": "https://shared.example" } })).unwrap();
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(192, 192, image::Rgba([88, 204, 2, 255]))
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        let quality = tessera_core::websites::Quality { source: tessera_icons::SourceKind::Manifest, pixels: 192, opaque: true, vector: false };
+        let replica = fixture._daemon.as_ref().unwrap().state().join("replica.db");
+        let mut core = tessera_core::Vault::unlock(&replica, crate::testing::MASTER.as_bytes()).unwrap();
+        core.remember_website_icon("shared.example", &png.into_inner(), &quality).unwrap();
+        drop(core);
+
+        fixture.controller.load_entries(false);
+        let effects = fixture.settle();
+        let icons: Vec<(String, u32)> = effects
+            .iter()
+            .filter_map(|effect| match effect {
+                Effect::Ui(Update::WebsiteIcon { site, quality, .. }) => Some((site.clone(), *quality)),
+                _ => None,
+            })
+            .collect();
+        assert!(icons.contains(&("shared.example".to_owned(), 256)), "{icons:?}");
+        let shown = fixture.controller.icons.shown("shared.example");
+        assert!(shown.ends_with("tiles/shared.example.png?q=0"), "{shown}");
     }
 }

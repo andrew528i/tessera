@@ -6,7 +6,7 @@ use std::sync::{Mutex, PoisonError};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use image::RgbaImage;
-use tessera_icons::{Http, Icons};
+use tessera_icons::{Http, Icons, Quality};
 
 const SAMPLE: u32 = 24;
 const MAX_APP_TILE: usize = 256 * 1024;
@@ -18,6 +18,7 @@ pub struct WebsiteIcons {
     icons: Icons,
     tiles: PathBuf,
     seen: Mutex<HashSet<String>>,
+    retried: Mutex<HashSet<String>>,
 }
 
 pub struct Tile {
@@ -28,7 +29,7 @@ pub struct Tile {
 
 impl WebsiteIcons {
     pub fn new(cache: &Path) -> Self {
-        Self { icons: Icons::new(cache.join("website-icons"), Http::new(AGENT)), tiles: cache.join("tiles"), seen: Mutex::default() }
+        Self { icons: Icons::new(cache.join("website-icons"), Http::new(AGENT)), tiles: cache.join("tiles"), seen: Mutex::default(), retried: Mutex::default() }
     }
 
     pub fn shown(&self, site: &str) -> String {
@@ -43,8 +44,8 @@ impl WebsiteIcons {
         if first && stored {
             self.icons.cached(site);
         }
-        let picture = fresh.or_else(|| self.icons.sharper(site, vpn))?;
-        let quality = self.icons.size(site).unwrap_or(1);
+        let picture = fresh?;
+        let quality = self.icons.score(site).unwrap_or(1);
         match self.store(site, &picture) {
             Ok(path) => Some(Tile { site: site.to_owned(), url: url(&path, quality), quality }),
             Err(error) => {
@@ -52,6 +53,41 @@ impl WebsiteIcons {
                 None
             }
         }
+    }
+
+    pub fn retry(&self, site: &str, vpn: bool) -> Option<Tile> {
+        self.retried.lock().unwrap_or_else(PoisonError::into_inner).insert(site.to_owned());
+        let picture = self.icons.retry(site, vpn)?;
+        let quality = self.icons.score(site).unwrap_or(1);
+        match self.store(site, &picture) {
+            Ok(path) => Some(Tile { site: site.to_owned(), url: url(&path, quality), quality }),
+            Err(error) => {
+                eprintln!("Cannot keep the icon of {site}: {error}");
+                None
+            }
+        }
+    }
+
+    pub fn retry_requested(&self, site: &str) -> bool {
+        self.retried.lock().unwrap_or_else(PoisonError::into_inner).contains(site)
+    }
+
+    pub fn shared(&self, site: &str) -> Option<(Vec<u8>, String)> {
+        let data = self.icons.shared_data(site)?;
+        let quality = serde_json::to_string(&data.quality).ok()?;
+        Some((data.png, quality))
+    }
+
+    pub fn adopt_shared(&self, site: &str, encoded: &str, quality_text: &str) -> Option<Tile> {
+        let quality: Quality = serde_json::from_str(quality_text).ok().filter(|quality: &Quality| quality.good())?;
+        let bytes = STANDARD.decode(encoded).ok()?;
+        if !self.icons.adopt(site, &bytes, &quality) {
+            return None;
+        }
+        let picture = self.icons.cached(site)?;
+        let path = self.store(site, &picture).ok()?;
+        let score = self.icons.score(site).unwrap_or(quality.score());
+        Some(Tile { site: site.to_owned(), url: url(&path, score), quality: score })
     }
 
     pub fn pixels(&self, site: &str) -> Option<Vec<u8>> {

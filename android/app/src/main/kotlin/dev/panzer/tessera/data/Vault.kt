@@ -59,6 +59,7 @@ import uniffi.tessera.Target
 import uniffi.tessera.Tessera
 import uniffi.tessera.TesseraException
 import uniffi.tessera.Version
+import uniffi.tessera.WebsiteIconInfo
 import uniffi.tessera.LockAfter
 import uniffi.tessera.LockEvents
 import uniffi.tessera.TotpDestination
@@ -651,6 +652,16 @@ class Vault(
     suspend fun rememberApp(packageName: String, name: String, icon: ByteArray?): Boolean {
         if (!isOpen()) return false
         val saved = runCatching { call { it.rememberApp(packageName, name, icon) } }.getOrDefault(false)
+        if (saved) syncSoon(SYNC_DELAY_MILLIS)
+        return saved
+    }
+
+    suspend fun websiteIcon(host: String): WebsiteIconInfo? =
+        if (!isOpen()) null else runCatching { call { it.websiteIcon(host) } }.getOrNull()
+
+    suspend fun rememberWebsiteIcon(host: String, icon: ByteArray, quality: String): Boolean {
+        if (!isOpen()) return false
+        val saved = runCatching { call { it.rememberWebsiteIcon(host, icon, quality) } }.getOrDefault(false)
         if (saved) syncSoon(SYNC_DELAY_MILLIS)
         return saved
     }

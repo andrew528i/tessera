@@ -732,7 +732,7 @@ impl Vault {
         let items: Vec<Item> = self
             .cache
             .values()
-            .filter(|item| !item.is_purged() && !matches!(item.kind, Kind::Usage | Kind::Activity | Kind::Inbox | Kind::InboxKey | Kind::AppIcon))
+            .filter(|item| !item.is_purged() && !matches!(item.kind, Kind::Usage | Kind::Activity | Kind::Inbox | Kind::InboxKey | Kind::AppIcon | Kind::WebsiteIcon))
             .cloned()
             .collect();
         let mut files = Vec::new();
@@ -2231,7 +2231,7 @@ fn apply_backup(batch: &mut Batch<'_>, backup: &backup::Backup, state: &BackupSt
         .iter()
         .filter(|item| {
             !item.is_purged()
-                && !matches!(item.kind, Kind::Usage | Kind::Activity | Kind::Inbox | Kind::InboxKey | Kind::AppIcon)
+                && !matches!(item.kind, Kind::Usage | Kind::Activity | Kind::Inbox | Kind::InboxKey | Kind::AppIcon | Kind::WebsiteIcon)
                 && !state.gone.contains(&item.id)
         });
     let (folders, items): (Vec<&Item>, Vec<&Item>) = usable.partition(|item| item.kind == Kind::Group);

@@ -290,7 +290,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(current.entry.title, size = 64.dp, websites = current.entry.urls)
+                Avatar(current.entry.title, size = 64.dp, websites = current.entry.urls, retryIcon = true)
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text(current.entry.title.ifBlank { stringResource(R.string.item_untitled) }, style = MaterialTheme.typography.headlineMedium, color = Palette.text, modifier = Modifier.testTag("title"))

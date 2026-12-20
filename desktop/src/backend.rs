@@ -1030,7 +1030,7 @@ impl qobject::Backend {
         let value = serde_json::json!({
             "known": status.is_some(),
             "vault": status.is_some_and(|status| status.vault),
-            "unlocked": controller.client().unlocked(),
+            "unlocked": controller.unlocked(),
             "devices": status.map_or(0, |status| status.devices),
             "listening": status.and_then(|status| status.listening.clone()),
             "lastSync": status.and_then(|status| status.last_sync).unwrap_or(0),

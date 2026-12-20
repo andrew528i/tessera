@@ -187,8 +187,14 @@ Item {
         onHideRequested: overlay.hide()
         onOpenRequested: search => overlay.openOverlay(search)
         onTargetContextChanged: (caption, resourceClass, desktopFileName) => overlay.setTargetContext(caption, resourceClass, desktopFileName)
-        onUnlockShown: overlay.showUnlock()
-        onSecretsCleared: overlay.clearSecrets()
+        onUnlockShown: {
+            overlay.showUnlock()
+            mainWindow.reloadStatus()
+        }
+        onSecretsCleared: {
+            overlay.clearSecrets()
+            mainWindow.clearSecrets()
+        }
         onEntriesReady: (entries, groups) => {
             const parsedEntries = JSON.parse(entries)
             const parsedGroups = JSON.parse(groups)

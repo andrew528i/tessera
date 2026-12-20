@@ -261,6 +261,10 @@ impl Controller {
         &self.client
     }
 
+    pub fn unlocked(&self) -> bool {
+        !self.locking && self.client.unlocked()
+    }
+
     pub fn show(&mut self) {
         if self.window.visible {
             self.close();
@@ -1211,7 +1215,7 @@ impl Controller {
     pub fn tray_model(&self, now: u64) -> TrayModel {
         let status = self.status.as_ref();
         TrayModel {
-            unlocked: self.client.unlocked(),
+            unlocked: self.unlocked(),
             syncing: self.syncing,
             last_sync: status.and_then(|status| status.last_sync).unwrap_or(0),
             sync_error: status.and_then(|status| status.sync_error.clone()),
@@ -1893,6 +1897,7 @@ impl Controller {
         self.clear_clipboard();
         self.ui(Update::ClearSecrets);
         self.ui(if show_unlock { Update::ShowUnlock } else { Update::Hide });
+        self.ui(Update::StatusChanged);
         let client = self.client.clone();
         self.work(
             move || client.lock_session(),
@@ -2882,7 +2887,7 @@ mod tests {
         fixture.clock.pass(Duration::from_secs(1));
         fixture.controller.check_inactivity();
         assert!(fixture.controller.locking);
-        assert_eq!(updates(&fixture.controller.take_effects()), ["clear secrets", "hide"]);
+        assert_eq!(updates(&fixture.controller.take_effects()), ["clear secrets", "hide", "status changed"]);
     }
 
     #[test]
@@ -2940,7 +2945,7 @@ mod tests {
         controller.lock();
         let effects = controller.take_effects();
         assert_eq!(cleared(&effects), ["secret"]);
-        assert_eq!(updates(&effects), ["clear secrets", "unlock"]);
+        assert_eq!(updates(&effects), ["clear secrets", "unlock", "status changed"]);
         assert!(controller.locking);
         for effect in edit {
             if let Effect::Work(work) = effect {

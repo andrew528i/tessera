@@ -286,6 +286,59 @@ Window {
         }
     }
 
+    function clearSecrets() {
+        editorForm.reset()
+        main.editorResetRequested()
+        editing = false
+        creatingEntry = false
+        pendingEditorPath = ""
+        pendingEditorValues = ({})
+        pendingEditorSnapshot = ""
+        pendingEditorProtected = []
+        pendingEditorTotp = ""
+        detailsEntry = ({})
+        detailsFields = []
+        detailsAttachments = []
+        detailsTotp = ""
+        detailsExpires = 0
+        detailsLoaded = false
+        detailsLoading = false
+        selectedPath = ""
+        selectedPaths = []
+        entries = []
+        groupPaths = []
+        historyVersions = []
+        devices = []
+        trash = []
+        health = ({ "reused": [], "weak": [] })
+        listen = ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
+        invite = null
+        pendingImportPath = ""
+        chooseEntriesOpen = false
+        chooseTicked = ({})
+        duplicateOpen = false
+        totpOffer = null
+        if (totpOfferDialog.opened) {
+            totpOfferDialog.close()
+        }
+        recoverOpen = false
+        recoverError = ""
+        recoverPassword.text = ""
+        changePasswordOpen = false
+        changeCurrent.text = ""
+        changeNew.text = ""
+        changeRepeat.text = ""
+        mainUnlockPassword.text = ""
+        createPassword.text = ""
+        createRepeat.text = ""
+        joinPassword.text = ""
+        importExportView.reset()
+        activityView.reset()
+        lastError = ""
+        messageText = ""
+        messageUntil = 0
+    }
+
     function selectSection(name) {
         section = name
         api.openMain(name)

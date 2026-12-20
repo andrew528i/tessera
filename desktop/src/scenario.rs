@@ -1898,7 +1898,6 @@ fn s07_accepting_an_offered_new_code_keeps_its_period_digits_and_algorithm() {
 }
 
 #[test]
-#[ignore = "S-08"]
 fn s08_locking_refreshes_the_visible_main_window() {
     S08_STATUS_CHANGED.store(true, Ordering::SeqCst);
     let state = DesktopState::initial();

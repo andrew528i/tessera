@@ -329,7 +329,10 @@ class AutofillActivity : SheetActivity() {
             }
             SmsCodes.markUsed(code.code)
             CodeNotifications.cancel(this@AutofillActivity, code.code)
-            val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.sms_code), code.sender)
+            val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(
+                if (code.app != null) getString(R.string.code_chip, code.code) else getString(R.string.sms_code),
+                if (code.app != null) getString(R.string.code_chip_from, code.app) else code.sender,
+            )
             TesseraAutofillService.filled(presentations, form, null, null, code.code)?.let { dataset ->
                 TesseraApplication.of(this@AutofillActivity).vault.touchSession(form.target)
                 deliver(dataset)

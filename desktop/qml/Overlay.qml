@@ -258,7 +258,7 @@ ApplicationWindow {
             { "keys": "Ctrl+3", "label": qsTr("TOTP"), "action": "totp" },
             { "keys": "Ctrl+Alt+1…3", "label": qsTr("Copy instead"), "action": "copy-password" }
         ]).concat([
-            { "keys": "Ctrl+0", "label": qsTr("SMS code"), "action": "sms" },
+            { "keys": "Ctrl+0", "label": qsTr("Code"), "action": "sms" },
             { "keys": "Ctrl+Enter", "label": qsTr("Open URL"), "action": "open" },
             { "keys": "Ctrl+N", "label": qsTr("New entry"), "action": "new" },
             { "keys": "Ctrl+E", "label": qsTr("Edit"), "action": "edit-current" },
@@ -638,7 +638,7 @@ ApplicationWindow {
             return
         }
         if (!smsBanner.fresh) {
-            status = qsTr("No SMS code in the last 5 minutes")
+            status = qsTr("No code in the last 5 minutes")
             statusError = false
             return
         }
@@ -1720,7 +1720,7 @@ ApplicationWindow {
                         Label {
                             id: smsLabel
                             anchors.centerIn: parent
-                            text: qsTr("SMS")
+                            text: qsTr("Code")
                             color: palette.highlight
                             font.pixelSize: 10
                             font.weight: Font.DemiBold

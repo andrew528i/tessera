@@ -196,8 +196,10 @@ async fn sms_codes_are_relayed_to_desktops() {
     enroll(&phone, &desk, "Pixel", DeviceKind::Mobile).await;
     let mut client = phone.client(&desk).await;
     client.relay("482913", "Bank").await.unwrap();
+    client.relay("734250", "Gmail").await.unwrap();
     let codes = client.codes().await.unwrap();
-    assert_eq!(codes.len(), 1);
-    assert_eq!((codes[0].code.as_str(), codes[0].sender.as_str(), codes[0].device.as_str()), ("482913", "Bank", "Pixel"));
-    assert_eq!(desk.codes.recent(tessera_core::clock::now_millis()).len(), 1);
+    assert_eq!(codes.len(), 2);
+    assert_eq!((codes[0].code.as_str(), codes[0].sender.as_str(), codes[0].device.as_str()), ("734250", "Gmail", "Pixel"));
+    assert_eq!((codes[1].code.as_str(), codes[1].sender.as_str(), codes[1].device.as_str()), ("482913", "Bank", "Pixel"));
+    assert_eq!(desk.codes.recent(tessera_core::clock::now_millis()).len(), 2);
 }

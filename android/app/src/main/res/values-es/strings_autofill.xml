@@ -84,4 +84,8 @@
     <string name="autofill_outcome_pair">%1$s · %2$s</string>
     <string name="autofill_change">Cambiar</string>
     <string name="autofill_undo">Deshacer</string>
+    <string name="mail_channel_name">Códigos de notificaciones</string>
+    <string name="mail_channel_description">Te permite copiar un código en cuanto llega en una notificación</string>
+    <string name="code_chip">Código %1$s</string>
+    <string name="code_chip_from">de %1$s</string>
 </resources>

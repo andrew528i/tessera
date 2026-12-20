@@ -58,7 +58,6 @@ data class Form(
         private const val WIFI_NAME = "ssid"
         private const val DIALOG_TITLE = "alertTitle"
         private const val PAGE_TITLE = "collapsing_toolbar"
-        private const val MIN_BOXES = 4
         private const val MAX_SCREEN_TEXT = 4000
 
         fun peekTarget(structure: AssistStructure): Target? {
@@ -148,7 +147,7 @@ data class Form(
                 username = value(listOfNotNull(login) + usernames) ?: verdict.labelLogin,
                 reset = verdict.reset,
                 password = value(fresh) ?: value(passwords),
-                digits = codes.size >= MIN_BOXES && codes.all { maxLength(it) == 1 },
+                digits = verdict.codeBoxes,
                 numeric = passwords.isNotEmpty() && passwords.all { it.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_NUMBER },
                 signup = verdict.signup,
                 fresh = fresh.map { it.autofillId!! },

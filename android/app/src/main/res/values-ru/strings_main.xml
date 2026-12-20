@@ -111,7 +111,7 @@
     <string name="reminder_missing_title">Tessera не хватает некоторых разрешений</string>
     <string name="reminder_later">Не сейчас</string>
     <string name="setup_sms_title">Коды из SMS</string>
-    <string name="setup_sms_text">Предлагает код подтверждения над клавиатурой, как только он придёт, а дома и на компьютере. Коды хранятся в памяти 5 минут и никогда не сохраняются.</string>
+    <string name="setup_sms_text">Предлагает код подтверждения над клавиатурой, как только он придёт, а дома и на компьютере. Коды хранятся в памяти 5 минут и никогда не сохраняются.</string>
     <string name="setup_notifications_title">Уведомления</string>
     <string name="setup_notifications_text">Показывает тихое уведомление, чтобы скопировать код, в приложениях, где автозаполнение не достаёт до поля кода.</string>
     <string name="setup_turn_on">Включить</string>
@@ -133,4 +133,6 @@
     <string name="browser_hint_state_off">%1$s подставляет пароли сам</string>
     <string name="browser_hint_hide">Скрыть</string>
     <string name="browser_hint_row_title">Автозаполнение %1$s</string>
+    <string name="setup_codes_title">Коды из уведомлений</string>
+    <string name="setup_codes_text">Читает одноразовые коды и ссылки подтверждения в уведомлениях Gmail и других почтовых приложений и предлагает код, когда вы его вводите. Коды хранятся в памяти 5 минут и никогда не сохраняются.</string>
 </resources>

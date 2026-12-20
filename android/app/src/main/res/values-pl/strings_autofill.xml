@@ -86,4 +86,8 @@
     <string name="autofill_outcome_pair">%1$s · %2$s</string>
     <string name="autofill_change">Zmień</string>
     <string name="autofill_undo">Cofnij</string>
+    <string name="mail_channel_name">Kody z powiadomień</string>
+    <string name="mail_channel_description">Pozwala skopiować kod, gdy tylko pojawi się w powiadomieniu</string>
+    <string name="code_chip">Kod %1$s</string>
+    <string name="code_chip_from">od %1$s</string>
 </resources>

@@ -69,11 +69,12 @@ public class LoginFormActivity extends Activity {
         EditText[] boxes = new EditText[6];
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
+        boolean zoom = fields.contains("zoom");
         for (int index = 0; index < boxes.length; index++) {
             boxes[index] = new EditText(this);
             boxes[index].setInputType(InputType.TYPE_CLASS_NUMBER);
             boxes[index].setFilters(new InputFilter[] { new InputFilter.LengthFilter(1) });
-            boxes[index].setContentDescription("Digit " + (index + 1));
+            boxes[index].setContentDescription(zoom ? (index == 0 ? "Enter your PIN code" : "Digit " + (index + 1) + " of 6") : "Digit " + (index + 1));
             row.addView(boxes[index], new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         }
         TextView echo = new TextView(this);

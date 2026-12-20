@@ -71,4 +71,15 @@ class SmsCodesTest {
         assertFalse(SmsCodes.isRecent("999999", start + 3_000))
         assertFalse(SmsCodes.isRecent("555555", start + 2_000 + SmsCodes.LIFETIME_MILLIS))
     }
+
+    @Test
+    fun codesFromMailKeepTheirAppAndMatchTheBoxCountStrictly() {
+        val start = 3_000_000_000L
+        SmsCodes.remember(SmsCode("482913", "Bank", start))
+        SmsCodes.remember(SmsCode("734250", "Zoom", start + 1_000, app = "Gmail"))
+        assertEquals(listOf("734250", "482913"), SmsCodes.offered(start + 2_000).map { it.code })
+        assertEquals(listOf("734250", "482913"), SmsCodes.offered(start + 2_000, length = 6).map { it.code })
+        assertTrue(SmsCodes.offered(start + 2_000, length = 4).isEmpty())
+        assertEquals("Gmail", SmsCodes.latest(start + 2_000)?.app)
+    }
 }

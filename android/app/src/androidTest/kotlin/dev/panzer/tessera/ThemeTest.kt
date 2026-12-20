@@ -58,6 +58,7 @@ class ThemeTest {
 
     @Test
     fun theChoicePersistsSurvivesARestartAndChangesTheRenderedBackground() {
+        val setup = runBlocking { app.settings.values.first().setupSeen }
         runBlocking { app.settings.setSetupSeen(SETUP_VERSION) }
         val original = runBlocking { app.settings.values.first().theme }
         try {
@@ -85,11 +86,13 @@ class ThemeTest {
         } finally {
             setTheme(original)
             waitFor("the test restores the theme") { close(background(), if (night()) darkBackground else lightBackground) }
+            runBlocking { app.settings.setSetupSeen(setup) }
         }
     }
 
     @Test
     fun systemFollowsTheSystemColorScheme() {
+        val setup = runBlocking { app.settings.values.first().setupSeen }
         runBlocking { app.settings.setSetupSeen(SETUP_VERSION) }
         val original = runBlocking { app.settings.values.first().theme }
         try {
@@ -105,6 +108,7 @@ class ThemeTest {
             device.executeShellCommand("cmd uimode night auto")
             setTheme(original)
             waitFor("the test restores the theme") { close(background(), if (night()) darkBackground else lightBackground) }
+            runBlocking { app.settings.setSetupSeen(setup) }
         }
     }
 }

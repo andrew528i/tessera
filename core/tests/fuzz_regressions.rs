@@ -197,7 +197,6 @@ fn f11_a_migration_secret_survives_the_rendered_link() {
 }
 
 #[test]
-#[ignore = "F-12"]
 fn f12_a_phone_field_with_number_is_not_a_username() {
     let mut masked = Field::default();
     masked.key = "card".into();

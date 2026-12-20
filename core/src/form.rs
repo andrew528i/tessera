@@ -98,6 +98,8 @@ const PERSON_NAMES: [&str; 6] = ["name", "given-name", "family-name", "additiona
 
 static NEGATED_CODE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\b(without|no)\s+(the\s+)?(country\s+)?code\b|\bcountry code\b|без\s+кода").unwrap());
+static NEGATED_COUNTRY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\b(without|no)\s+(the\s+)?(country\s+)?code\b|без\s+кода").unwrap());
 static ONE_TIME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"one.?time").unwrap());
 static TWO_FACTOR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"two.?factor").unwrap());
 static POST_CODE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"post.?code").unwrap());
@@ -105,7 +107,7 @@ static PASSWORD_FRAS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"фраз[�
 static LOGIN_PATTERN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"log.?in|sign.?in|e-?mail").unwrap());
 static EMAIL_HYPHEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"e-?mail").unwrap());
 static PERSON_PHRASES: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"first ?name|last ?name|full ?name|given ?name|family ?name|им[яе]").unwrap());
+    LazyLock::new(|| Regex::new(r"first ?name|last ?name|middle ?name|full ?name|given ?name|family ?name|им[яе]").unwrap());
 static BOX_POSITION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)(?:digit|character|char|symbol|цифр|символ)\s*#?\s*[0-9]|(?:code|код)[\s._-]?[0-9]").unwrap()
 });
@@ -277,36 +279,90 @@ fn new_password_words(raw: &str) -> bool {
 }
 
 fn login_words(raw: &str) -> bool {
-    contains_any(raw, &["user", "login", "identifier", "account", "логин", "почт", "имя пользователя"]) || LOGIN_PATTERN.is_match(raw)
+    contains_any(
+        raw,
+        &[
+            "user", "login", "identifier", "account", "логин", "почт", "имя пользователя", "benutzer", "konto", "usuario",
+            "cuenta", "correo", "utilisateur", "compte", "courriel", "utente", "posta elettronica", "użytkownik", "uzytkownik",
+            "poczta", "usuário", "correio", "ユーザー", "アカウント", "メール",
+        ],
+    ) || bounded(raw, "conta", false)
+        || LOGIN_PATTERN.is_match(raw)
 }
 
 fn email_or_login(raw: &str) -> bool {
-    contains_any(raw, &["почт", "user", "login", "email"]) || EMAIL_HYPHEN.is_match(raw)
+    contains_any(
+        raw,
+        &[
+            "почт", "user", "login", "email", "benutzer", "konto", "usuario", "cuenta", "correo", "utilisateur", "compte",
+            "courriel", "utente", "posta elettronica", "użytkownik", "uzytkownik", "poczta", "usuário", "correio", "ユーザー",
+            "アカウント", "メール",
+        ],
+    ) || bounded(raw, "conta", false)
+        || EMAIL_HYPHEN.is_match(raw)
 }
 
 fn person_name_words(raw: &str) -> bool {
+    if local_words(raw) {
+        return false;
+    }
     let mut from = 0;
     while let Some(offset) = raw[from..].find("name") {
         let start = from + offset;
         let end = start + 4;
         let before = &raw[..start];
-        let blocked = before.ends_with("account ") || before.ends_with("user ") || before.ends_with("login ");
+        let blocked = before.ends_with("account ")
+            || before.ends_with("user ")
+            || before.ends_with("login ")
+            || before.ends_with("benutzer ");
         if !blocked && !boundary_bad(raw[..start].chars().next_back(), false) && !boundary_bad(raw[end..].chars().next(), false) {
             return true;
         }
         from = end;
     }
-    PERSON_PHRASES.is_match(raw) || contains_any(raw, &["surname", "display name", "фамили", "отчеств"])
+    PERSON_PHRASES.is_match(raw)
+        || contains_any(
+            raw,
+            &[
+                "surname", "display name", "фамили", "отчеств", "фио", "vorname", "nachname", "familienname", "geburtsname",
+                "mädchenname", "maedchenname", "apellido", "nombres", "prénom", "prenom", "nom de famille", "patronyme",
+                "cognome", "sobrenome", "imię", "imie", "nazwisko", "名前", "氏名", "姓名", "苗字",
+            ],
+        )
+        || contains_any(raw, &["nombre", "nome"])
+        || bounded(raw, "nom", false)
 }
 
 fn date_words(raw: &str) -> bool {
-    contains_any(raw, &["birth", "bday", "рождени", "дата", "возраст"])
-        || bounded_any(raw, &["dob", "age", "year", "month", "day"], false)
-        || bounded_any(raw, &["год", "года", "месяц", "день"], true)
+    contains_any(
+        raw,
+        &[
+            "birth", "bday", "рождени", "дата", "возраст", "geburt", "datum", "nacimiento", "cumplea", "fecha", "naissance",
+            "anniversaire", "nascita", "compleanno", "urodzeni", "urodzin", "nascimento", "anivers", "año", "día", "année",
+            "miesiąc", "dzień", "età", "mês", "生年月日", "誕生日", "日付", "年齢", "年", "月", "日",
+        ],
+    ) || bounded_any(
+        raw,
+        &[
+            "dob", "age", "year", "month", "day", "date", "datum", "jahr", "jahre", "monat", "monate", "tag", "tage", "alter",
+            "edad", "edades", "año", "años", "ano", "anos", "mes", "meses", "dia", "dias", "día", "días", "année", "annee",
+            "annees", "années", "mois", "jour", "jours", "data", "anno", "anni", "mese", "mesi", "giorno", "giorni", "eta",
+            "età", "rok", "lata", "miesiąc", "miesiące", "miesiac", "miesiace", "dzień", "dni", "dzien", "mês", "idade",
+            "idades", "wiek",
+        ],
+        false,
+    ) || bounded_any(raw, &["год", "года", "месяц", "день"], true)
 }
 
 fn phone_words(raw: &str) -> bool {
-    contains_any(raw, &["phone", "mobile", "телефон", "моб", "номер"]) || bounded(raw, "tel", false)
+    contains_any(
+        raw,
+        &[
+            "phone", "mobile", "mobil", "телефон", "моб", "номер", "telefon", "teléfono", "telefono", "telephone", "téléphone",
+            "telefone", "telemóvel", "telemovel", "celular", "cellulare", "móvil", "movil", "handy", "rufnummer", "komórka",
+            "komorka", "携帯", "電話",
+        ],
+    ) || bounded(raw, "tel", false)
 }
 
 fn search_words(raw: &str) -> bool {
@@ -314,12 +370,36 @@ fn search_words(raw: &str) -> bool {
 }
 
 fn identifier_words(raw: &str) -> bool {
-    bounded_any(raw, &["account", "login", "user", "id", "identifier", "number"], false)
+    bounded_any(raw, &["account", "login", "user", "id", "identifier"], false)
         || contains_any(raw, &["аккаунт", "идентификатор", "логин", "счёт", "счет"])
 }
 
+fn amount_words(raw: &str) -> bool {
+    contains_any(
+        raw,
+        &[
+            "amount", "price", "total", "cost", "balance", "quantity", "сумма", "суммы", "итого", "стоимос", "цена", "цены",
+            "количеств", "баланс", "оплате", "платеж", "платёж", "betrag", "summe", "preis", "gesamt", "kosten", "menge",
+            "anzahl", "guthaben", "gebühr", "gebuhr", "importe", "monto", "precio", "cantidad", "coste", "costo", "saldo",
+            "tarifa", "montant", "prix", "coût", "cout", "frais", "quantité", "quantite", "solde", "importo", "prezzo", "totale",
+            "quantità", "quantita", "tariffa", "kwota", "kwoty", "cena", "ceny", "razem", "ilość", "ilosc", "koszt", "valor",
+            "preço", "preco", "montante", "quantidade", "custo", "taxa", "金額", "値段", "価格", "合計", "小計", "数量", "残高",
+            "料金",
+        ],
+    ) || bounded_any(raw, &["sum", "fee", "wert", "suma", "soma", "qty", "value"], false)
+}
+
 fn local_words(raw: &str) -> bool {
-    bounded(raw, "username", false) || contains_any(raw, &["user name", "логин", "имя пользователя", "nickname", "никнейм"])
+    bounded(raw, "username", false)
+        || contains_any(
+            raw,
+            &[
+                "user name", "логин", "имя пользователя", "nickname", "никнейм", "benutzername", "nutzername", "benutzer name",
+                "nombre de usuario", "nombre usuario", "nom d'utilisateur", "nom d’utilisateur", "nom utilisateur",
+                "nome utente", "nome de usuário", "nome de usuario", "nome do usuário", "nome do usuario", "nome usuario",
+                "nazwa użytkownika", "nazwa uzytkownika", "ユーザー名", "ログイン名", "ユーザーid", "ユーザー id",
+            ],
+        )
 }
 
 fn fixed_domain(raw: &str) -> bool {
@@ -327,7 +407,9 @@ fn fixed_domain(raw: &str) -> bool {
 }
 
 fn email_words(raw: &str) -> bool {
-    contains_any(raw, &["почт", "inbox"]) || EMAIL_HYPHEN.is_match(raw) || bounded(raw, "mail", false)
+    contains_any(raw, &["почт", "inbox", "correo", "courriel", "correio", "posta elettronica", "poczta", "メール"])
+        || EMAIL_HYPHEN.is_match(raw)
+        || bounded(raw, "mail", false)
 }
 
 fn sms_words(raw: &str) -> bool {
@@ -425,6 +507,33 @@ impl Field {
         self.kind == FieldKind::Phone || self.html_type() == "tel"
     }
 
+    fn phone_hint(&self) -> bool {
+        self.autocomplete().iter().any(|token| token == "tel")
+            || self.hints().iter().any(|hint| hint.contains("phone") || hint == "tel")
+    }
+
+    fn country_hint(&self) -> bool {
+        self.autocomplete().iter().any(|token| {
+            matches!(token.as_str(), "country" | "country-name" | "postal-code" | "address-level1" | "address-level2")
+        })
+    }
+
+    fn country_words(&self) -> bool {
+        let raw = self.words();
+        let words = NEGATED_COUNTRY.replace_all(&raw, " ");
+        contains_any(
+            &words,
+            &[
+                "country", "region", "province", "territory", "nationality", "страна", "страны", "регион", "область", "гражданств",
+                "государств", "индекс", "länder", "laender", "staat", "bundesland", "nationalität", "postleitzahl", "plz", "país",
+                "pais", "provincia", "región", "comunidad", "nacionalidad", "estado", "pays", "région", "département",
+                "nationalité", "paese", "regione", "nazionalità", "kraj", "województwo", "wojewodztwo", "narodowość",
+                "narodowosc", "państwo", "panstwo", "pocztow", "região", "regiao", "província", "nacionalidade", "国", "国名",
+                "都道府県", "地域", "国籍",
+            ],
+        ) || bounded_any(&words, &["state", "land"], false)
+    }
+
     fn person_name(&self) -> bool {
         self.person_name_input
             || self.hints().iter().any(|hint| hint == "name" || hint.starts_with("personname") || hint.starts_with("persongiven") || hint.starts_with("personfamily"))
@@ -438,7 +547,7 @@ impl Field {
         let html_type = self.html_type();
         if matches!(
             html_type.as_str(),
-            "tel" | "date" | "month" | "week" | "time" | "number" | "hidden" | "search" | "checkbox" | "radio" | "password"
+            "tel" | "date" | "month" | "week" | "time" | "datetime-local" | "number" | "hidden" | "search" | "checkbox" | "radio" | "password"
         ) {
             return false;
         }
@@ -446,10 +555,39 @@ impl Field {
             return false;
         }
         let words = self.clean_words();
-        if self.person_name() || person_name_words(&words) || date_words(&words) || search_words(&words) {
+        if self.person_name() || person_name_words(&words) || date_words(&words) || search_words(&words) || amount_words(&words) {
             return false;
         }
-        if phone_words(&words) && !login_words(&words) {
+        if self.country_words() || self.country_hint() {
+            return false;
+        }
+        if (phone_words(&words) || self.phone_hint()) && !login_words(&words) {
+            return false;
+        }
+        let autocomplete = self.autocomplete();
+        let hints = self.hints();
+        if autocomplete.iter().any(|token| {
+            token == "one-time-code" || token == "search" || token.starts_with("bday") || token.starts_with("cc-")
+        }) {
+            return false;
+        }
+        if hints.iter().any(|hint| {
+            hint.starts_with("creditcard")
+                || hint.starts_with("cc-")
+                || hint.contains("otp")
+                || hint.contains("one-time")
+                || hint.contains("2fa")
+                || hint.contains("sms")
+                || hint.contains("bday")
+                || hint.contains("birthday")
+                || hint.contains("birth")
+                || hint.contains("search")
+                || hint == "name"
+                || hint.starts_with("personname")
+                || hint.starts_with("persongiven")
+                || hint.starts_with("personfamily")
+                || hint.contains("organization")
+        }) {
             return false;
         }
         if other_codes(&words) || code_words(&words) || password_words(&words) {
@@ -540,6 +678,10 @@ impl Field {
         let user_hint = autocomplete.iter().any(|token| token == "username" || token == "email")
             || hints.iter().any(|hint| hint.contains("user") || hint.contains("email") || hint.contains("login"));
         let phone_hint = autocomplete.iter().any(|token| token == "tel") || hints.iter().any(|hint| hint.contains("phone") || hint == "tel");
+        let phone_field = phone_class || phone_hint;
+        let country_hint = autocomplete.iter().any(|token| {
+            matches!(token.as_str(), "country" | "country-name" | "postal-code" | "address-level1" | "address-level2")
+        });
         let name_hint = autocomplete.iter().any(|token| PERSON_NAMES.contains(&token.as_str()))
             || hints.iter().any(|hint| {
                 hint == "name" || hint.starts_with("personname") || hint.starts_with("persongiven") || hint.starts_with("personfamily")
@@ -547,6 +689,7 @@ impl Field {
             });
         let date_hint = autocomplete.iter().any(|token| token.starts_with("bday"))
             || hints.iter().any(|hint| hint.contains("bday") || hint.contains("birthday") || hint.contains("birth"))
+            || self.kind == FieldKind::DateTime
             || matches!(html_type.as_str(), "date" | "month" | "week" | "time" | "datetime-local");
         let search_hint = html_type == "search" || autocomplete.iter().any(|token| token == "search") || hints.iter().any(|hint| hint.contains("search"));
         let code_keyword = code_words(&raw);
@@ -565,10 +708,13 @@ impl Field {
         if name_hint {
             return (Role::Other, "name hint");
         }
+        if country_hint {
+            return (Role::Other, "country hint");
+        }
         if otp {
             return (Role::Code, "one-time-code hint");
         }
-        if html_password || password_variation || self.number_password {
+        if !phone_field && (html_password || password_variation || self.number_password) {
             if self.number_password && (MIN_CODE..=MAX_CODE).contains(&self.max_length) && !current_hint && !new_hint {
                 return (Role::Code, "numeric password with code length");
             }
@@ -580,7 +726,7 @@ impl Field {
             }
             return (Role::Password, "password input");
         }
-        if password_hint {
+        if !phone_field && password_hint {
             if html_type == "text" && login_keyword && !password_keyword {
                 return (Role::Username, "text input with login word and password mention");
             }
@@ -595,7 +741,7 @@ impl Field {
         if user_hint {
             return (Role::Username, "user hint");
         }
-        if phone_class || phone_hint {
+        if phone_field {
             if email_or_login(&raw) {
                 return (Role::Username, "phone field named as login");
             }
@@ -610,8 +756,14 @@ impl Field {
         if html_type == "email" {
             return (Role::Username, "email input");
         }
+        if self.country_words() {
+            return (Role::Other, "country field");
+        }
         if other_codes(&raw) {
             return (Role::Other, "other code word");
+        }
+        if amount_words(&raw) {
+            return (Role::Other, "amount field");
         }
         if code_keyword {
             return (Role::Code, "code word");
@@ -1592,6 +1744,8 @@ mod tests {
             ("Date of birth", FieldKind::Text),
             ("First name", FieldKind::Text),
             ("Country", FieldKind::Text),
+            ("Country code", FieldKind::Text),
+            ("Amount", FieldKind::Text),
             ("Field 1", FieldKind::DateTime),
         ];
         for (hint, kind) in cases {
@@ -1601,5 +1755,126 @@ mod tests {
             assert_eq!(verdict.roles, vec![Role::Other], "manual request turned {hint:?} into a login");
             assert!(verdict.usernames.is_empty(), "{hint:?} became a username on a manual request");
         }
+        let mut masked = field(Some("Card number"), FieldKind::Phone, &[]);
+        masked.masked = true;
+        masked.focused = true;
+        let verdict = classify(&Input { fields: vec![masked], manual: true, ..Input::default() });
+        assert_eq!(verdict.roles, vec![Role::Other]);
+        assert!(verdict.usernames.is_empty());
+    }
+
+    #[test]
+    fn phone_and_number_fields_are_not_usernames_under_password_signals() {
+        let mut masked_phone = field(Some("Card number"), FieldKind::Phone, &[]);
+        masked_phone.masked = true;
+        let mut masked_number = field(Some("Phone number"), FieldKind::Text, &[]);
+        masked_number.masked = true;
+        let mut password_phone = field(Some("Last name"), FieldKind::Phone, &[]);
+        password_phone.hint = Some("phoneNumber".into());
+        password_phone.autocomplete = "current-password".into();
+        let hinted_phone = field(Some("Phone number"), FieldKind::Phone, &["current-password"]);
+        let hinted_text = field(Some("Phone number"), FieldKind::Text, &["phoneNumber"]);
+        let mut autocomplete_phone = field(Some("Phone number"), FieldKind::Phone, &[]);
+        autocomplete_phone.autocomplete = "current-password".into();
+        let verdict = classify_fields(vec![masked_phone, masked_number, password_phone, hinted_phone, hinted_text, autocomplete_phone]);
+        assert!(verdict.usernames.is_empty());
+        assert_eq!(verdict.roles[0], Role::Other);
+        assert_eq!(verdict.roles[2], Role::Other);
+        assert_eq!(verdict.roles[3], Role::Other);
+        assert_eq!(verdict.roles[5], Role::Other);
+        assert_ne!(verdict.roles[1], Role::Username);
+        assert_ne!(verdict.roles[4], Role::Username);
+    }
+
+    #[test]
+    fn phone_date_name_country_and_amount_fields_in_nine_languages_are_not_usernames() {
+        let rows: [(&str, [&str; 6]); 9] = [
+            ("en", ["Phone number", "Date of birth", "Year", "First name", "Country", "Amount"]),
+            ("ru", ["Номер телефона", "Дата рождения", "Год", "Имя", "Страна", "Сумма"]),
+            ("de", ["Telefonnummer", "Geburtsdatum", "Jahr", "Vorname", "Land", "Betrag"]),
+            ("es", ["Teléfono", "Fecha de nacimiento", "Año", "Nombre", "País", "Importe"]),
+            ("fr", ["Numéro de téléphone", "Date de naissance", "Année", "Prénom", "Pays", "Montant"]),
+            ("it", ["Numero di telefono", "Data di nascita", "Anno", "Nome", "Paese", "Importo"]),
+            ("pl", ["Numer telefonu", "Data urodzenia", "Rok", "Imię", "Kraj", "Kwota"]),
+            ("pt", ["Número de telefone", "Data de nascimento", "Ano", "Nome", "País", "Valor"]),
+            ("ja", ["電話番号", "生年月日", "年", "名前", "国", "金額"]),
+        ];
+        for (language, labels) in rows {
+            for label in labels {
+                let only = classify_fields(vec![field(Some(label), FieldKind::Text, &[])]);
+                assert!(only.usernames.is_empty(), "{language} {label} alone became a username");
+                assert_ne!(only.roles[0], Role::Username, "{language} {label}");
+                let before_password =
+                    classify_fields(vec![field(Some(label), FieldKind::Text, &[]), password("Password", &["password"])]);
+                assert!(before_password.usernames.is_empty(), "{language} {label} before a password became a login");
+            }
+        }
+    }
+
+    #[test]
+    fn hint_only_non_login_fields_are_not_usernames() {
+        let make = |hints: &[&str], autocomplete: &str| Field {
+            key: "f".into(),
+            hints: hints.iter().map(|hint| (*hint).to_owned()).collect(),
+            autocomplete: autocomplete.into(),
+            kind: FieldKind::Text,
+            visible: true,
+            max_length: -1,
+            ..Field::default()
+        };
+        let cases = [
+            ("phone", make(&["phoneNumber"], "")),
+            ("date", make(&["bday-month"], "bday-month")),
+            ("name", make(&["personGivenName"], "")),
+            ("country", make(&[], "country")),
+            ("card", make(&[], "cc-number")),
+        ];
+        for (name, field) in cases {
+            let verdict = classify_fields(vec![field]);
+            assert!(verdict.usernames.is_empty(), "{name} hint-only field became a username");
+            assert_ne!(verdict.roles[0], Role::Username, "{name}");
+        }
+    }
+
+    #[test]
+    fn localized_login_words_are_usernames() {
+        let usernames = [
+            ("en", "Username"),
+            ("ru", "Имя пользователя"),
+            ("de", "Benutzername"),
+            ("es", "Nombre de usuario"),
+            ("fr", "Nom d'utilisateur"),
+            ("it", "Nome utente"),
+            ("pl", "Nazwa użytkownika"),
+            ("pt", "Nome de usuário"),
+            ("ja", "ユーザー名"),
+        ];
+        for (language, label) in usernames {
+            let verdict = classify_fields(vec![field(Some(label), FieldKind::Text, &[]), password("Password", &["password"])]);
+            assert_eq!(verdict.usernames, vec![0], "{language} {label} is not a username");
+        }
+        let phones = [
+            ("en", "Phone or email"),
+            ("ru", "Телефон или почта"),
+            ("de", "Telefon oder E-Mail"),
+            ("es", "Teléfono o correo"),
+            ("fr", "Téléphone ou courriel"),
+            ("it", "Telefono o email"),
+            ("pl", "Telefon lub poczta"),
+            ("pt", "Telefone ou correio"),
+            ("ja", "電話番号またはメール"),
+        ];
+        for (language, label) in phones {
+            let verdict = classify_fields(vec![field(Some(label), FieldKind::Text, &[]), password("Password", &["password"])]);
+            assert_eq!(verdict.usernames, vec![0], "{language} {label} is not a phone login");
+        }
+    }
+
+    #[test]
+    fn a_country_code_field_is_not_a_username() {
+        let verdict =
+            classify_fields(vec![field(Some("Country code"), FieldKind::Text, &[]), password("Password", &["password"])]);
+        assert_eq!(verdict.roles, vec![Role::Other, Role::Password]);
+        assert!(verdict.usernames.is_empty());
     }
 }

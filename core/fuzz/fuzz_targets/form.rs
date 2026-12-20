@@ -333,13 +333,7 @@ fn check_verdict(input: &Input, verdict: &Verdict) {
         if field.kind == FieldKind::Phone
             && !mentions(field, &["user", "login", "email", "почт", "account", "identifier", "ник", "username", "e-mail"])
         {
-            let manual_phone = input.manual && field.focused;
-            let number_word = field_texts(field).iter().any(|text| text.contains("number"));
-            if !((fuzz_support::known("F-10") && manual_phone)
-                || (fuzz_support::known("F-12") && (field.masked || number_word)))
-            {
-                assert!(!verdict.usernames.contains(&index), "a phone field without a login word became a username");
-            }
+            assert!(!verdict.usernames.contains(&index), "a phone field without a login word became a username");
         }
     }
     if input.fields.iter().all(|field| !password_signal(field)) {

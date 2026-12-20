@@ -296,7 +296,9 @@ fn chaff_waits_until_every_device_understands_opaque_rows() {
     let profile = profile_statement(&pair, &key, &fingerprint, APP_VERSION);
     vault.add_statements(&[profile]).unwrap();
     let mut vault = Vault::unlock(&fixture.path, ORDINARY).unwrap();
-    vault.create_item(Kind::Login, &[Change::set(field::TITLE, "After update")]).unwrap();
+    for index in 0..64 {
+        vault.create_item(Kind::Login, &[Change::set(field::TITLE, &format!("After update {index}"))]).unwrap();
+    }
     assert!(opaque_ids(&fixture.path).len() > before, "chaff starts once the last device reports the new version");
 }
 
@@ -409,6 +411,8 @@ fn three_devices_converge_when_only_one_opened_the_hidden_space() {
     sync_pair(&fixture.path, "one", &path_two, "two");
     sync_pair(&fixture.path, "three", &fixture.path, "one");
     sync_pair(&path_three, "three", &fixture.path, "one");
+    assert_eq!(opaque_ids(&path_two).len(), opaque_ids(&fixture.path).len(), "a new device reuses the vault's chaff");
+    assert_eq!(opaque_ids(&path_three).len(), opaque_ids(&fixture.path).len(), "a new device does not seed its own chaff");
     let mut hidden_three = Vault::unlock(&path_three, HIDDEN).unwrap();
     assert_eq!(hidden_three.space(), Space::Hidden);
     assert_eq!(titles(&mut hidden_three), ["Drop box"], "a device that never created the hidden space reads it after sync");

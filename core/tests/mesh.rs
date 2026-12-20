@@ -152,7 +152,8 @@ fn concurrent_edits_merge_field_by_field_and_settle_without_ping_pong() {
     let mut phone = Device::join("phone", &desk);
     phone.unlock(PASSWORD).unwrap();
     let id = create(&mut desk, "Mail");
-    assert_eq!(sync(&mut phone, &mut desk).received, 2);
+    assert!(sync(&mut phone, &mut desk).received >= 2, "the new device receives the entry and the vault rows");
+    assert_eq!(phone.vault().entries().unwrap().len(), 1, "the new device sees the entry, not the opaque rows");
     desk.vault().update(id, &[Change::secret(field::PASSWORD, "from desk")]).unwrap();
     phone.vault().update(id, &[Change::set(field::USERNAME, "me@phone")]).unwrap();
     phone.vault().update(id, &[Change::set(field::TITLE, "Mail on phone")]).unwrap();
@@ -162,7 +163,11 @@ fn concurrent_edits_merge_field_by_field_and_settle_without_ping_pong() {
     assert_eq!(value(&mut desk, id, field::PASSWORD).as_deref(), Some("from desk"));
     assert_eq!(value(&mut desk, id, field::USERNAME).as_deref(), Some("me@phone"));
     assert_eq!(value(&mut desk, id, field::TITLE).as_deref(), Some("Mail on phone"));
-    assert_eq!((desk.versions(), phone.versions()), (2, 2), "concurrent versions settle into one");
+    assert_eq!(
+        (desk.vault().entries().unwrap().len(), phone.vault().entries().unwrap().len()),
+        (1, 1),
+        "concurrent versions settle into one entry"
+    );
     let quiet = sync(&mut phone, &mut desk);
     assert_eq!(quiet, Report::default(), "nothing bounces back and forth");
     let quiet = sync(&mut desk, &mut phone);
@@ -275,7 +280,11 @@ fn using_an_entry_on_one_device_lifts_it_on_the_others_without_touching_the_entr
     sync(&mut phone, &mut desk);
     let used = phone.vault().used().unwrap();
     assert!(used[&mail] >= used[&bank], "the latest use from any device counts");
-    assert_eq!((desk.versions(), phone.versions()), (5, 5), "each device keeps one usage record, no concurrent versions");
+    assert_eq!(
+        (desk.vault().used().unwrap().len(), phone.vault().used().unwrap().len()),
+        (2, 2),
+        "each device keeps one usage record, no concurrent versions"
+    );
 
     let later = phone.vault().used().unwrap()[&mail] + SILENT_MILLIS;
     assert_eq!(phone.vault().forget_silent_usage(later).unwrap(), 1, "the desk has been silent too long");

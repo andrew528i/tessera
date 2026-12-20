@@ -167,6 +167,7 @@ pub struct Vault {
     newest: Option<Stamp>,
     seen: Option<i64>,
     suppress: bool,
+    awaiting_sync: bool,
     allowed_cache: Option<(Vec<u8>, bool)>,
 }
 
@@ -332,9 +333,13 @@ impl Vault {
         let allowed = allowed_value(&header, &statements);
         let hidden_ok = Self::open_hidden_space(&db, &header, &hidden, &outer).is_ok();
         if let Ok(keys) = ordinary {
+            let fresh_clone = replica::all_rows(&db)?.is_empty();
             let mut vault = Self::with_space(db, path, keys, Space::Ordinary, None, Some(master), Some((digest, allowed)))?;
+            vault.awaiting_sync = fresh_clone;
             vault.suppress = true;
-            vault.ensure_aux()?;
+            if !fresh_clone {
+                vault.ensure_aux()?;
+            }
             vault.ensure_inbox()?;
             let now = now_millis();
             vault.ensure_dummy_root(&hidden.root, now)?;
@@ -435,6 +440,7 @@ impl Vault {
             newest: None,
             seen: None,
             suppress: false,
+            awaiting_sync: false,
             allowed_cache: allowed,
         };
         vault.refresh()?;
@@ -604,6 +610,12 @@ impl Vault {
         }
         self.refresh()?;
         let allowed = self.opaque_allowed()?;
+        if self.awaiting_sync {
+            if self.opaque.len() <= 1 {
+                return Ok(());
+            }
+            self.awaiting_sync = false;
+        }
         self.ensure_aux()?;
         let state = self.aux_state()?;
         let rows = replica::all_rows(&self.db)?;

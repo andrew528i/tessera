@@ -85,6 +85,9 @@ class Wave5JShotsTest {
         type("hiddenRepeat", hidden)
         type("deviceName", "Hidden phone")
         compose.onNodeWithTag("create").assertIsEnabled()
+        device.pressBack()
+        compose.waitForIdle()
+        device.waitForIdle()
         capture("create-hidden.png")
         compose.onNodeWithTag("create").performClick()
         waitFor("bring")
@@ -109,7 +112,6 @@ class Wave5JShotsTest {
             app.vault.reload()
         }
         compose.waitUntil(30_000) { compose.exists("hiddenWarning") }
-        capture("hidden-warning.png")
         compose.onNodeWithTag("lock").performClick()
         waitFor("password")
         runBlocking {

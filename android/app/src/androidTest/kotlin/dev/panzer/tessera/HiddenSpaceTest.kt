@@ -119,6 +119,9 @@ class HiddenSpaceTest {
     }
 
     private fun fresh(password: String) {
+        shell("pm grant ${app.packageName} android.permission.POST_NOTIFICATIONS")
+        shell("pm grant ${app.packageName} android.permission.ACCESS_LOCAL_NETWORK")
+        shell("pm grant ${app.packageName} android.permission.RECEIVE_SMS")
         runBlocking {
             if (app.vault.stage.value == Stage.Unpaired) return@runBlocking
             if (app.vault.stage.value != Stage.Unlocked) app.vault.unlock(password)

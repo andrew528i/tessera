@@ -43,7 +43,7 @@ data class Form(
 
     val changing: Boolean get() = fresh.isNotEmpty() && fresh.size < passwords.size
 
-    val registration: Boolean get() = signup && !changing && !reset
+    val registration: Boolean get() = signup && !changing && !reset && usernames.isNotEmpty()
 
     val stored: List<AutofillId> get() = if (changing) passwords - fresh.toSet() else passwords
 

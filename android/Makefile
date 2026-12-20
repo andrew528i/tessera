@@ -93,6 +93,7 @@ check: $(KEYSTORE) $(UPLOAD_KEYSTORE) rust
 	    fi; \
 	  }; \
 	  fresh; \
+	  for _ in $$(seq 120); do adb -s $(EMULATOR) shell cmd wifi status 2>/dev/null | grep -q "Wifi is connected" && break; adb -s $(EMULATOR) shell cmd wifi set-wifi-enabled enabled >/dev/null 2>&1 || true; adb -s $(EMULATOR) shell cmd wifi connect-network AndroidWifi open >/dev/null 2>&1 || true; sleep 0.5; done; \
 	  q=$$(printf "\047"); fake=""; \
 	  if adb -s $(EMULATOR) root 2>/dev/null | grep -qv "cannot"; then \
 	    adb -s $(EMULATOR) wait-for-device; \
@@ -168,6 +169,7 @@ check: $(KEYSTORE) $(UPLOAD_KEYSTORE) rust
 	      adb -s "$$serial" install -r $(DEBUG_APK) >/dev/null; \
 	      adb -s "$$serial" install -r $(TEST_APK) >/dev/null; \
 	      fresh_on "$$serial"; \
+	      for _ in $$(seq 120); do adb -s "$$serial" shell cmd wifi status 2>/dev/null | grep -q "Wifi is connected" && break; adb -s "$$serial" shell cmd wifi set-wifi-enabled enabled >/dev/null 2>&1 || true; adb -s "$$serial" shell cmd wifi connect-network AndroidWifi open >/dev/null 2>&1 || true; sleep 0.5; done; \
 	      fake=""; \
 	      if adb -s "$$serial" root 2>/dev/null | grep -qv "cannot"; then \
 	        adb -s "$$serial" wait-for-device; \
@@ -306,6 +308,7 @@ emulator:
 	    booted=""; \
 	    for _ in $$(seq 300); do if adb -s $$serial shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then booted=1; break; fi; sleep 1; done; \
 	    if [ -z "$$booted" ]; then printf "%s did not finish booting, see $(CACHE)/%s.log\n" $$serial $$serial >&2; exit 1; fi; \
+	    for _ in $$(seq 120); do adb -s $$serial shell cmd wifi status 2>/dev/null | grep -q "Wifi is connected" && break; adb -s $$serial shell cmd wifi set-wifi-enabled enabled >/dev/null 2>&1 || true; adb -s $$serial shell cmd wifi connect-network AndroidWifi open >/dev/null 2>&1 || true; sleep 0.5; done; \
 	  done'
 
 clean:

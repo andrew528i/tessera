@@ -524,7 +524,7 @@ fn an_applied_record_can_be_undone_like_an_import() {
     assert_eq!(desk.vault().entries().unwrap()[0].value(field::PASSWORD), Some("old-secret"));
     let _ = record;
 
-    let created = phone.save_locked(&Phone::payload("New site", None, "fresh-secret", Some("new.example"), None));
+    let created = phone.save_locked(&Phone::payload("New site", Some("new@example.com"), "fresh-secret", Some("new.example"), None));
     sync(&mut desk, &mut phone);
     let results = desk.vault().apply_inbox(2_001, "Desk").unwrap();
     assert!(results[0].applied, "{:?}", results);

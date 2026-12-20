@@ -145,6 +145,7 @@ class AutofillActivity : SheetActivity() {
     private lateinit var mode: Mode
     private var confirmation by mutableStateOf<Confirmation?>(null)
     private var adjusting by mutableStateOf(false)
+    private var choosing by mutableStateOf(false)
 
     override val heading: String get() = when (mode) {
         Mode.Confirm, Mode.Save -> form.network?.let { if (it.isEmpty()) getString(R.string.autofill_save_wifi) else getString(R.string.autofill_save_wifi_named, it) } ?: getString(R.string.autofill_save_login, Matcher.title(this, form.target))
@@ -233,7 +234,7 @@ class AutofillActivity : SheetActivity() {
     @Composable
     override fun Content() = when (mode) {
         Mode.Save -> if (adjusting) Confirm() else if (confirmation != null) SavedConfirmation(confirmation) else Confirm()
-        Mode.Confirm -> if (adjusting) Confirm() else SavedConfirmation(confirmation)
+        Mode.Confirm -> if (adjusting || choosing) Confirm() else SavedConfirmation(confirmation)
         Mode.SmsCode -> Waiting()
         Mode.Passkeys -> TurnOnPasskeys()
         else -> asking?.let { Which(it) } ?: Picker(onPick = { id ->
@@ -455,8 +456,17 @@ class AutofillActivity : SheetActivity() {
                     val lockGroups = withContext(Dispatchers.IO) { app.index.groups() }
                     val cache = mutableMapOf<String, List<String>>()
                     val verified = { pkg: String -> Matcher.verifiedHosts(this@AutofillActivity, pkg, cache) }
+                    if (form.network == null && form.usernames.isEmpty() && name == null) {
+                        val related = SaveDestinations.related(known, form.target, verified)
+                        if (related.size != 1) {
+                            choosing = true
+                            step = Step.Content
+                            return@launch
+                        }
+                    }
                     val destination = if (form.network != null) null else {
-                        val found = SaveDestinations.lockedMatch(known, form.target, login.trim(), verified)
+                        val found = if (form.usernames.isEmpty() && name == null) SaveDestinations.related(known, form.target, verified).firstOrNull()
+                        else SaveDestinations.lockedMatch(known, form.target, login.trim(), verified)
                         if (found != null) SaveDestination.Update(found.id, found.title, found.groupId)
                         else SaveDestination.New(SaveDestinations.defaultGroup(known, lockGroups, form.target, app.settings.values.first().saveGroup, verified))
                     }
@@ -488,6 +498,11 @@ class AutofillActivity : SheetActivity() {
                     Confirmation(saved.title.ifEmpty { site }, null, saved.result, saved = saved)
                 } else {
                     val match = TesseraAutofillService.match(this@AutofillActivity, form.target, name, password, form.current, form.registration, changing, RecentLogins.recall(form.target)?.entryId)
+                    if (form.usernames.isEmpty() && name == null && match?.id == null) {
+                        choosing = true
+                        step = Step.Content
+                        return@launch
+                    }
                     val entries = vault.entries.value
                     val groups = vault.groups.value
                     val destination = SaveDestinations.choose(match, entries, groups, form.target, app.settings.values.first().saveGroup, false, login.trim())
@@ -526,6 +541,7 @@ class AutofillActivity : SheetActivity() {
                 RecentLogins.forget(form.target)
                 confirmation = result
                 adjusting = false
+                choosing = false
                 step = Step.Content
             }.onFailure { saveFailed(it) }
         }
@@ -715,19 +731,28 @@ class AutofillActivity : SheetActivity() {
         val fallback = remember(plan, poolEntries, poolGroups, settings.saveGroup, locked, login) {
             if (locked) {
                 val name = login.trim()
-                val found = if (name.isEmpty()) null else plan.related.firstOrNull { it.username?.equals(name, ignoreCase = true) == true }
+                val found = if (name.isEmpty()) {
+                    if (form.usernames.isEmpty() && plan.related.size == 1) plan.related.first() else null
+                } else {
+                    plan.related.firstOrNull { it.username?.equals(name, ignoreCase = true) == true }
+                }
                 if (found != null) SaveDestination.Update(found.id, found.title, found.groupId)
                 else SaveDestination.New(SaveDestinations.defaultGroup(poolEntries, poolGroups, form.target, settings.saveGroup))
             } else {
                 SaveDestinations.choose(plan.match, poolEntries, poolGroups, form.target, settings.saveGroup, false, login)
             }
         }
-        var chosen by remember { mutableStateOf<SaveDestination?>(if (adjusting) confirmation?.destination else null) }
-        val destination = if (form.network == null) chosen?.takeIf { SaveDestinations.valid(it, poolEntries, poolGroups) } ?: fallback else null
+        val mustChoose = form.network == null && (plan.match?.choice == true || (locked && form.usernames.isEmpty() && login.trim().isEmpty() && plan.related.size > 1))
+        var chosen by remember { mutableStateOf<SaveDestination?>(if (adjusting || choosing) confirmation?.destination else null) }
+        val destination = if (form.network == null) chosen?.takeIf { SaveDestinations.valid(it, poolEntries, poolGroups) } ?: (if (mustChoose) null else fallback) else null
         val matched = if (form.network == null) {
             if (locked) {
                 val name = login.trim()
-                if (name.isEmpty()) null else plan.related.firstOrNull { it.username?.equals(name, ignoreCase = true) == true }
+                if (name.isEmpty()) {
+                    if (form.usernames.isEmpty() && plan.related.size == 1) plan.related.first() else null
+                } else {
+                    plan.related.firstOrNull { it.username?.equals(name, ignoreCase = true) == true }
+                }
             } else {
                 plan.match?.id?.let { id -> poolEntries.firstOrNull { it.id == id } }
             }
@@ -737,7 +762,11 @@ class AutofillActivity : SheetActivity() {
         val updateOptions = if (form.network == null) (listOfNotNull(matched) + plan.related).distinctBy { it.id } else emptyList()
         var picking by remember { mutableStateOf(false) }
         var creatingGroup by remember { mutableStateOf(false) }
-        if (picking) BackHandler { picking = false }
+        LaunchedEffect(mustChoose, chosen) { if (mustChoose && chosen == null) picking = true }
+        if (picking) BackHandler { if (destination != null) picking = false else finish() }
+        val allowNew = login.trim().isNotEmpty()
+        val passwordOnly = form.usernames.isEmpty()
+        val enabled = form.password != null && destination != null && (destination !is SaveDestination.New || login.trim().isNotEmpty() || !passwordOnly)
         val general = stringResource(R.string.entry_general)
         val groupName: (String?) -> String = { id -> poolGroups.firstOrNull { it.id == id }?.name ?: general }
         val destinationText = when (val current = destination) {
@@ -767,7 +796,7 @@ class AutofillActivity : SheetActivity() {
             }
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            SaveHeader(title, websites, onDone = if (picking) ({ picking = false }) else null)
+            SaveHeader(title, websites, onDone = if (picking && destination != null) ({ picking = false }) else null)
             if (picking) {
                 PickerPanel(
                     matches = updateOptions,
@@ -779,6 +808,7 @@ class AutofillActivity : SheetActivity() {
                     onUpdate = { entry -> pick(SaveDestination.Update(entry.id, entry.title, entry.groupId)) },
                     onNew = { pick(SaveDestination.New(it)) },
                     onCreateGroup = if (locked) null else ({ creatingGroup = true }),
+                    allowNew = allowNew,
                 )
             } else {
                 if (form.network == null) {
@@ -812,7 +842,7 @@ class AutofillActivity : SheetActivity() {
                     Text(stringResource(R.string.autofill_save_password_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
                 }
             }
-            SaveButtons(primaryText, form.password != null, onPrimary = { save(destination) }, onDismiss = { finish() })
+            SaveButtons(primaryText, enabled, onPrimary = { save(destination) }, onDismiss = { finish() })
         }
     }
 
@@ -976,6 +1006,7 @@ class AutofillActivity : SheetActivity() {
         onUpdate: (Entry) -> Unit,
         onNew: (String?) -> Unit,
         onCreateGroup: (() -> Unit)?,
+        allowNew: Boolean = true,
     ) {
         val shape = MaterialTheme.shapes.medium
         val selectedGroup = when (destination) {
@@ -996,9 +1027,11 @@ class AutofillActivity : SheetActivity() {
                 DestinationOption(stringResource(R.string.autofill_picker_update, entry.title), groupName(entry.groupId), { Avatar(entry.title, size = 34.dp, websites = entry.urls) }, checked, { onUpdate(entry) }, if (checked) "pickUpdate" else "pickUpdate:${entry.id}")
                 HorizontalDivider(color = Palette.outline)
             }
-            DestinationOption(newLabel, groupName(newGroupId), { AddTile() }, destination is SaveDestination.New, { onNew(newGroupId) }, "pickNew")
-            HorizontalDivider(color = Palette.outline)
-            GroupChoiceRow(groups, selectedGroup, destination != null, onPick = onNew, onNewGroup = onCreateGroup)
+            if (allowNew) {
+                DestinationOption(newLabel, groupName(newGroupId), { AddTile() }, destination is SaveDestination.New, { onNew(newGroupId) }, "pickNew")
+                HorizontalDivider(color = Palette.outline)
+                GroupChoiceRow(groups, selectedGroup, destination != null, onPick = onNew, onNewGroup = onCreateGroup)
+            }
         }
     }
 
@@ -1113,6 +1146,7 @@ class AutofillActivity : SheetActivity() {
                     setResult(RESULT_OK)
                     confirmation = result
                     adjusting = false
+                    choosing = false
                     step = Step.Content
                 }
                 .onFailure {
@@ -1393,6 +1427,7 @@ class AutofillActivity : SheetActivity() {
         fun confirmation(context: Context, form: Form, username: String?, password: String, changing: Boolean, signup: Boolean): Intent =
             Intent(context, AutofillActivity::class.java)
                 .putExtra(MODE, Mode.Save.name)
+                .putParcelableArrayListExtra(USERNAMES, ArrayList(form.usernames))
                 .putExtra(DOMAIN, form.target.domain)
                 .putExtra(PACKAGE, form.target.packageName)
                 .putExtra(VIA_APP, form.target.viaApp)

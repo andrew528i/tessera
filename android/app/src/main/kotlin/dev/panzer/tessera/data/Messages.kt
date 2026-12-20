@@ -94,6 +94,7 @@ object CoreMessages {
         "a device signs its own profile",
         "a device signs only its own profile",
         "a generated password has 1 to {} bytes",
+        "a login needs a username",
         "a malformed file state was offered",
         "a malformed file was offered",
         "a malformed version was offered",

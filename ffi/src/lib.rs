@@ -971,6 +971,7 @@ pub struct SaveMatch {
     pub existing_title: Option<String>,
     pub reason: String,
     pub related: u32,
+    pub choice: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -1967,6 +1968,7 @@ impl Tessera {
                 existing_title: found.title,
                 reason: found.reason.to_owned(),
                 related: found.related as u32,
+                choice: found.choice,
             })
         })
     }

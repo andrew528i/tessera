@@ -646,7 +646,7 @@ class TesseraAutofillService : AutofillService() {
                 asNew,
                 verifiedFor(context, target),
             )
-            return MatchResult(found.existingId, found.existingTitle, found.reason, found.related.toInt())
+            return MatchResult(found.existingId, found.existingTitle, found.reason, found.related.toInt(), found.choice)
         }
 
         suspend fun saveNetwork(context: Context, target: Target, network: String, password: String): SavedLogin {

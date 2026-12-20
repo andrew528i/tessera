@@ -129,6 +129,7 @@ class Wave5NShotsTest {
 
     @Test
     fun capturePermissionRowChipAndNotification() {
+        assumeTrue("codes from notifications are only in the full build", BuildConfig.NOTIFICATION_CODES)
         waitFor("settings")
         click("settings")
         waitFor("permissions")

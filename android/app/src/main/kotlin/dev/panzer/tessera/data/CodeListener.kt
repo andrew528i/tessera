@@ -5,6 +5,7 @@ import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationManagerCompat
+import dev.panzer.tessera.BuildConfig
 import dev.panzer.tessera.TesseraApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,7 @@ class CodeListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(notification: StatusBarNotification?) {
+        if (!BuildConfig.NOTIFICATION_CODES) return
         if (notification == null) return
         if (notification.packageName == packageName && notification.notification.channelId in OWN_CHANNELS) return
         if (!allowed(this)) return

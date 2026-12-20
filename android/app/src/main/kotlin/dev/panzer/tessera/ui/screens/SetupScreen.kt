@@ -86,8 +86,9 @@ class Grants(private val context: Context) {
     val autofill: Boolean = context.getSystemService(AutofillManager::class.java).hasEnabledAutofillServices()
     val sms: Boolean = SmsReceiver.allowed(context)
     val notifications: Boolean = CodeNotifications.allowed(context)
-    val listener: Boolean = CodeListener.allowed(context)
     val smsCodes: Boolean = BuildConfig.SMS && context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
+    val codesFromNotifications: Boolean = BuildConfig.NOTIFICATION_CODES
+    val listener: Boolean = codesFromNotifications && CodeListener.allowed(context)
     val camera: Boolean = Permissions.missing(context, Manifest.permission.CAMERA).isEmpty()
     val networkAsked: Boolean = Permissions.known(context, Manifest.permission.ACCESS_LOCAL_NETWORK)
     val network: Boolean = Permissions.missing(context, Manifest.permission.ACCESS_LOCAL_NETWORK).isEmpty()
@@ -100,7 +101,7 @@ class Grants(private val context: Context) {
         if (smsCodes && !sms) add(Prompts.SMS)
         if (smsCodes && !notifications) add(Prompts.NOTIFICATIONS)
     }
-    val notAllowed: Int = missing.size + if (camera) 0 else 1
+    val notAllowed: Int = missing.size + (if (codesFromNotifications && !listener) 1 else 0) + if (camera) 0 else 1
 
     fun chooseService() {
         TesseraApplication.of(context).expectingReturn = true

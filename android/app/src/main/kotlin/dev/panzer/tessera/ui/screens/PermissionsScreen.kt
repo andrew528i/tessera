@@ -156,17 +156,19 @@ fun PermissionsScreen(activity: FragmentActivity, onBack: () -> Unit) {
                             onClick = if (cameraState == Status.Missing) camera::launch else grants::appInfo,
                             tag = "permission:camera",
                         )
-                        Divider()
-                        val codesState = if (grants.listener) Status.Allowed else Status.Missing
-                        Permission(
-                            icon = Icons.Rounded.MarkEmailUnread,
-                            title = stringResource(R.string.setup_codes_title),
-                            purpose = stringResource(R.string.setup_codes_text),
-                            status = codesState,
-                            action = stringResource(R.string.setup_allow),
-                            onClick = grants::listenerSettings,
-                            tag = "permission:codes",
-                        )
+                        if (grants.codesFromNotifications) {
+                            Divider()
+                            val codesState = if (grants.listener) Status.Allowed else Status.Missing
+                            Permission(
+                                icon = Icons.Rounded.MarkEmailUnread,
+                                title = stringResource(R.string.setup_codes_title),
+                                purpose = stringResource(R.string.setup_codes_text),
+                                status = codesState,
+                                action = stringResource(R.string.setup_allow),
+                                onClick = grants::listenerSettings,
+                                tag = "permission:codes",
+                            )
+                        }
                         if (grants.smsCodes) {
                             Divider()
                             val smsState = status(grants.sms, sms)

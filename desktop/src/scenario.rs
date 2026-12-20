@@ -1042,6 +1042,7 @@ struct Trace {
     hide: bool,
     open: bool,
     import_done: bool,
+    status_changed: bool,
     saved_snapshot: Option<String>,
 }
 
@@ -1139,6 +1140,7 @@ impl Sut {
                         Update::TotpOffer(payload) => trace.totp_offer = Some(payload),
                         Update::MutationFinished(message) => trace.mutation.push(message),
                         Update::ImportDone(_) => trace.import_done = true,
+                        Update::StatusChanged => trace.status_changed = true,
                         Update::Status(message) | Update::StatusText(message) => trace.status.push(message),
                         Update::ClearSecrets => trace.cleared_secrets = true,
                         Update::ShowUnlock | Update::UnlockVisible(true) => trace.unlock_shown = true,
@@ -1317,6 +1319,7 @@ impl StateMachineTest for DesktopMachine {
                 let trace = sut.settle(false);
                 assert!(trace.cleared_secrets, "lock should clear the secrets from the UI");
                 assert!(trace.unlock_shown, "lock should show the unlock screen");
+                S08_STATUS_CHANGED.store(trace.status_changed, Ordering::SeqCst);
                 assert!(!sut.controller.client().unlocked(), "lock should lock the daemon session");
             }
             Action::OpenEditor { window, target, kind } => {
@@ -1802,6 +1805,7 @@ fn s04_a_capture_that_finishes_after_a_lock_is_offered_again() {
 
 static S03_CREATED_EXPLICIT: AtomicBool = AtomicBool::new(false);
 static S03_UPDATED_EXPLICIT: AtomicBool = AtomicBool::new(false);
+static S08_STATUS_CHANGED: AtomicBool = AtomicBool::new(true);
 
 #[test]
 #[ignore = "S-03"]
@@ -1881,6 +1885,20 @@ fn s07_accepting_an_offered_new_code_keeps_its_period_digits_and_algorithm() {
     ];
     if let Err(reason) = run_transitions(&state, &actions) {
         panic!("S-07 regression still fails: {reason}");
+    }
+}
+
+#[test]
+#[ignore = "S-08"]
+fn s08_locking_refreshes_the_visible_main_window() {
+    S08_STATUS_CHANGED.store(true, Ordering::SeqCst);
+    let state = DesktopState::initial();
+    let actions = vec![Action::Unlock { wrong: false }, Action::Lock];
+    if let Err(reason) = run_transitions(&state, &actions) {
+        panic!("S-08 regression still fails: {reason}");
+    }
+    if !S08_STATUS_CHANGED.load(Ordering::SeqCst) {
+        panic!("S-08 regression still fails: locking did not emit a status change for the visible windows");
     }
 }
 

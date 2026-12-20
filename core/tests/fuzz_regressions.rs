@@ -87,7 +87,6 @@ fn f01_sync_stops_when_the_peer_page_does_not_advance() {
 }
 
 #[test]
-#[ignore = "F-02"]
 fn f02_label_login_survives_a_cyrillic_email_line() {
     let text = std::str::from_utf8(include_bytes!("fuzz-regressions/F-02.bin")).unwrap();
     let _ = form::label_login(text);

@@ -3020,3 +3020,295 @@ fn scenario_core_soak() {
     println!("{summary}");
 }
 
+
+
+const HIDDEN_PASSWORD: &[u8] = b"hidden horse battery";
+
+#[derive(Clone, Debug)]
+enum HiddenAction {
+    CreateOrdinary { title: u8, password: u8 },
+    EditOrdinary { key: u16, title: u8 },
+    DeleteOrdinary { key: u16 },
+    CreateHidden { title: u8, password: u8 },
+    EditHidden { key: u16, title: u8 },
+    DeleteHidden { key: u16 },
+}
+
+struct HiddenRules {
+    ordinary: BTreeMap<u16, (String, String)>,
+    hidden: BTreeMap<u16, (String, String)>,
+    next: u16,
+}
+
+fn describe_hidden(initial: &HiddenRules, actions: &[HiddenAction]) -> String {
+    let mut lines = vec![format!("initial: ordinary={} hidden={}", initial.ordinary.len(), initial.hidden.len())];
+    for (index, action) in actions.iter().enumerate() {
+        lines.push(format!("{:2}. {:?}", index + 1, action));
+    }
+    lines.join("\n")
+}
+
+fn hidden_snapshot(vault: &mut Vault) -> BTreeMap<String, (String, String)> {
+    vault
+        .entries()
+        .unwrap()
+        .into_iter()
+        .map(|item| {
+            (
+                item.id.to_string(),
+                (
+                    item.value(field::TITLE).unwrap_or_default().to_owned(),
+                    item.value(field::PASSWORD).unwrap_or_default().to_owned(),
+                ),
+            )
+        })
+        .collect()
+}
+
+fn ordinary_items_snapshot(vault: &mut Vault) -> BTreeMap<Id, Item> {
+    vault.items().unwrap().cloned().map(|item| (item.id, item)).collect()
+}
+
+fn column_profile(path: &PathBuf) -> std::result::Result<(usize, Vec<(u32, usize, usize, bool, usize)>), String> {
+    let db = rusqlite::Connection::open(path).map_err(|error| error.to_string())?;
+    let mut statement = db.prepare("SELECT id, vector, epoch, blob, source FROM versions ORDER BY id, seq").map_err(|error| error.to_string())?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, Vec<u8>>(0)?,
+                row.get::<_, Vec<u8>>(1)?,
+                row.get::<_, u32>(2)?,
+                row.get::<_, Vec<u8>>(3)?,
+                row.get::<_, Option<String>>(4)?,
+            ))
+        })
+        .map_err(|error| error.to_string())?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(|error| error.to_string())?;
+    let mut profile = Vec::new();
+    for (id, vector, epoch, blob, source) in &rows {
+        let bucket = tessera_core::hidden::bucket_of_blob(blob.len()).unwrap_or(blob.len());
+        profile.push((*epoch, id.len(), vector.len(), source.is_some(), bucket));
+    }
+    profile.sort();
+    Ok((rows.len(), profile))
+}
+
+fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Result<usize, String> {
+    let directory = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let hidden_path = directory.path().join("hidden.db");
+    let plain_path = directory.path().join("plain.db");
+    let mut hidden_vault = Vault::create_with_hidden(&hidden_path, PASSWORD, Some(HIDDEN_PASSWORD), kdf()).map_err(|error| error.to_string())?;
+    let mut plain_vault = Vault::create_with_hidden(&plain_path, PASSWORD, None, kdf()).map_err(|error| error.to_string())?;
+    let mut hidden_view = Vault::unlock(&hidden_path, HIDDEN_PASSWORD).map_err(|error| error.to_string())?;
+    let mut state = HiddenRules { ordinary: BTreeMap::new(), hidden: BTreeMap::new(), next: 1 };
+    let mut rng = seed | 1;
+    let mut next = move || {
+        rng ^= rng << 13;
+        rng ^= rng >> 7;
+        rng ^= rng << 17;
+        rng
+    };
+    let count = size.start + (next() as usize % (size.end - size.start).max(1));
+    let mut actions = Vec::new();
+    for _ in 0..count {
+        let ord_keys: Vec<u16> = state.ordinary.keys().copied().collect();
+        let hid_keys: Vec<u16> = state.hidden.keys().copied().collect();
+        let roll = next() % 100;
+        let action = if roll < 24 {
+            HiddenAction::CreateOrdinary { title: (next() % 3) as u8, password: (next() % 3) as u8 }
+        } else if roll < 40 && !ord_keys.is_empty() {
+            HiddenAction::EditOrdinary { key: ord_keys[(next() as usize) % ord_keys.len()], title: (next() % 3) as u8 }
+        } else if roll < 50 && !ord_keys.is_empty() {
+            HiddenAction::DeleteOrdinary { key: ord_keys[(next() as usize) % ord_keys.len()] }
+        } else if roll < 75 && state.hidden.len() < 30 {
+            HiddenAction::CreateHidden { title: (next() % 3) as u8, password: (next() % 3) as u8 }
+        } else if roll < 90 && !hid_keys.is_empty() {
+            HiddenAction::EditHidden { key: hid_keys[(next() as usize) % hid_keys.len()], title: (next() % 3) as u8 }
+        } else if !hid_keys.is_empty() {
+            HiddenAction::DeleteHidden { key: hid_keys[(next() as usize) % hid_keys.len()] }
+        } else {
+            HiddenAction::CreateHidden { title: (next() % 3) as u8, password: (next() % 3) as u8 }
+        };
+        actions.push(action);
+    }
+    let titles = ["Shop", "Mail", "Bank"];
+    let secrets = ["pass-one", "pass-two", "pass-three"];
+    for (step, action) in actions.iter().enumerate() {
+        let ordinary_before = ordinary_items_snapshot(&mut hidden_vault);
+        let hidden_before = hidden_snapshot(&mut hidden_view);
+        match action {
+            HiddenAction::CreateOrdinary { title, password } => {
+                let name = format!("{} {step}", titles[*title as usize % 3]);
+                let secret = secrets[*password as usize % 3].to_owned();
+                let changes = [Change::set(field::TITLE, &name), Change::secret(field::PASSWORD, &secret)];
+                hidden_vault.create_item(Kind::Login, &changes).map_err(|error| format!("step {step}: {error}\n{}", describe_hidden(&state, &actions[..=step])))?;
+                plain_vault.create_item(Kind::Login, &changes).map_err(|error| format!("plain step {step}: {error}"))?;
+                let key = state.next;
+                state.next += 1;
+                state.ordinary.insert(key, (name, secret));
+            }
+            HiddenAction::EditOrdinary { key, title } => {
+                let id = ordinary_id(&mut hidden_vault, &state, *key)?;
+                let id_plain = ordinary_id(&mut plain_vault, &state, *key)?;
+                let name = format!("{} {}", titles[*title as usize % 3], *key);
+                hidden_vault.update(id, &[Change::set(field::TITLE, &name)]).map_err(|error| error.to_string())?;
+                plain_vault.update(id_plain, &[Change::set(field::TITLE, &name)]).map_err(|error| error.to_string())?;
+                if let Some(entry) = state.ordinary.get_mut(key) {
+                    entry.0 = name;
+                }
+            }
+            HiddenAction::DeleteOrdinary { key } => {
+                let id = ordinary_id(&mut hidden_vault, &state, *key)?;
+                let id_plain = ordinary_id(&mut plain_vault, &state, *key)?;
+                hidden_vault.trash_item(id).map_err(|error| error.to_string())?;
+                plain_vault.trash_item(id_plain).map_err(|error| error.to_string())?;
+                state.ordinary.remove(key);
+            }
+            HiddenAction::CreateHidden { title, password } => {
+                let name = format!("{} {step}", titles[*title as usize % 3]);
+                let secret = secrets[*password as usize % 3].to_owned();
+                let id = hidden_view
+                    .create_item(Kind::Login, &[Change::set(field::TITLE, &name), Change::secret(field::PASSWORD, &secret)])
+                    .map_err(|error| format!("hidden step {step}: {error}\n{}", describe_hidden(&state, &actions[..=step])))?;
+                let key = state.next;
+                state.next += 1;
+                state.hidden.insert(key, (name, secret));
+                hidden_view.item(id).map_err(|error| error.to_string())?;
+            }
+            HiddenAction::EditHidden { key, title } => {
+                let id = hidden_id(&mut hidden_view, &state, *key)?;
+                let name = format!("{} {}", titles[*title as usize % 3], *key);
+                hidden_view.update(id, &[Change::set(field::TITLE, &name)]).map_err(|error| error.to_string())?;
+                if let Some(entry) = state.hidden.get_mut(key) {
+                    entry.0 = name;
+                }
+            }
+            HiddenAction::DeleteHidden { key } => {
+                let id = hidden_id(&mut hidden_view, &state, *key)?;
+                hidden_view.purge_item(id).map_err(|error| error.to_string())?;
+                state.hidden.remove(key);
+            }
+        }
+        let ordinary_after = ordinary_items_snapshot(&mut hidden_vault);
+        let hidden_after = hidden_snapshot(&mut hidden_view);
+        match action {
+            HiddenAction::CreateOrdinary { .. } | HiddenAction::EditOrdinary { .. } | HiddenAction::DeleteOrdinary { .. } => {
+                if !hidden_before.is_empty() || !hidden_after.is_empty() {
+                    assert_eq!(hidden_before, hidden_after, "rule 9: an ordinary action changed hidden data at step {step}: {}", describe_hidden(&state, &actions[..=step]));
+                }
+            }
+            HiddenAction::CreateHidden { .. } | HiddenAction::EditHidden { .. } | HiddenAction::DeleteHidden { .. } => {
+                assert_eq!(ordinary_before, ordinary_after, "rule 9: a hidden action changed ordinary data at step {step}: {}", describe_hidden(&state, &actions[..=step]));
+            }
+        }
+        let ordinary_titles: Vec<String> = ordinary_after
+            .values()
+            .filter(|item| item.kind != Kind::Group && !item.kind.is_record() && item.trashed_at().is_none())
+            .map(|item| item.value(field::TITLE).unwrap_or_default().to_owned())
+            .collect();
+        let expected_ordinary: Vec<String> = state.ordinary.values().map(|entry| entry.0.clone()).collect();
+        let mut left = ordinary_titles.clone();
+        let mut right = expected_ordinary.clone();
+        left.sort();
+        right.sort();
+        assert_eq!(left, right, "rule 9: ordinary model differs at step {step}: {}", describe_hidden(&state, &actions[..=step]));
+        let hidden_titles: Vec<String> = hidden_after.values().map(|entry| entry.0.clone()).collect();
+        let expected_hidden: Vec<String> = state.hidden.values().map(|entry| entry.0.clone()).collect();
+        let mut left = hidden_titles;
+        let mut right = expected_hidden;
+        left.sort();
+        right.sort();
+        assert_eq!(left, right, "rule 9: hidden model differs at step {step}: {}", describe_hidden(&state, &actions[..=step]));
+        let (hidden_rows, hidden_profile) = column_profile(&hidden_path)?;
+        let (plain_rows, plain_profile) = column_profile(&plain_path)?;
+        assert_eq!(hidden_rows, plain_rows, "rule 9: row counts differ at step {step}: {hidden_rows} vs {plain_rows}");
+        assert_eq!(hidden_profile.len(), plain_profile.len());
+        assert!(hidden_profile.iter().all(|row| row.0 == 1 && row.1 == 16 && row.2 > 0 && !row.3), "rule 9: plain columns look ordinary: {hidden_profile:?}");
+        assert_eq!(hidden_profile, plain_profile, "rule 9: plain columns differ at step {step}");
+        let hidden_sizes = blob_sizes(&hidden_path)?;
+        let plain_sizes = blob_sizes(&plain_path)?;
+        assert_eq!(hidden_sizes, plain_sizes, "rule 9: size distributions differ at step {step}");
+    }
+    Ok(actions.len())
+}
+
+fn ordinary_id(vault: &mut Vault, state: &HiddenRules, key: u16) -> std::result::Result<Id, String> {
+    let (title, _) = state.ordinary.get(&key).ok_or_else(|| "missing ordinary key".to_owned())?;
+    vault
+        .entries()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .find(|item| item.value(field::TITLE) == Some(title.as_str()))
+        .map(|item| item.id)
+        .ok_or_else(|| format!("ordinary entry {title} is missing"))
+}
+
+fn hidden_id(vault: &mut Vault, state: &HiddenRules, key: u16) -> std::result::Result<Id, String> {
+    let (title, _) = state.hidden.get(&key).ok_or_else(|| "missing hidden key".to_owned())?;
+    vault
+        .entries()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .find(|item| item.value(field::TITLE) == Some(title.as_str()))
+        .map(|item| item.id)
+        .ok_or_else(|| format!("hidden entry {title} is missing"))
+}
+
+fn blob_sizes(path: &PathBuf) -> std::result::Result<Vec<usize>, String> {
+    let db = rusqlite::Connection::open(path).map_err(|error| error.to_string())?;
+    let mut statement = db.prepare("SELECT blob FROM versions").map_err(|error| error.to_string())?;
+    let sizes = statement
+        .query_map([], |row| row.get::<_, Vec<u8>>(0))
+        .map_err(|error| error.to_string())?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(|error| error.to_string())?;
+    let mut out: Vec<usize> = sizes
+        .iter()
+        .map(|blob| tessera_core::hidden::bucket_of_blob(blob.len()).unwrap_or(blob.len()))
+        .collect();
+    out.sort();
+    Ok(out)
+}
+
+#[test]
+fn scenario_hidden_rule9_short_budget() {
+    let cases: u64 = std::env::var("HIDDEN_CASES").ok().and_then(|value| value.parse().ok()).unwrap_or(20);
+    for case in 0..cases {
+        let seed = BASE_SEED.wrapping_add(case + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        if let Err(reason) = run_hidden_seed(seed, 5..20) {
+            panic!("hidden rule 9 chain failed (seed {seed}): {reason}");
+        }
+    }
+}
+
+#[test]
+#[ignore = "soak"]
+fn scenario_hidden_rule9_soak() {
+    let seconds: u64 = std::env::var("SOAK_SECONDS").ok().and_then(|value| value.parse().ok()).unwrap_or(3600);
+    let deadline_epoch: Option<u64> = std::env::var("SOAK_DEADLINE").ok().and_then(|value| value.parse().ok());
+    let start_seed: u64 = std::env::var("SOAK_START_SEED").ok().and_then(|value| value.parse().ok()).unwrap_or_else(tessera_core::clock::now_millis);
+    let started = std::time::Instant::now();
+    let mut seed = start_seed;
+    let mut chains = 0usize;
+    loop {
+        if started.elapsed().as_secs() >= seconds {
+            break;
+        }
+        if let Some(deadline) = deadline_epoch
+            && tessera_core::clock::now_millis() >= deadline * 1000
+        {
+            break;
+        }
+        if let Err(reason) = run_hidden_seed(seed, 5..50) {
+            eprintln!("HIDDEN SOAK FAILURE seed={seed} reason={reason}");
+            panic!("hidden rule 9 soak failed (seed {seed}): {reason}");
+        }
+        chains += 1;
+        seed = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        if chains % 25 == 0 {
+            eprintln!("hidden soak: {chains} chains, {}s", started.elapsed().as_secs());
+        }
+    }
+    eprintln!("hidden soak finished: {chains} chains in {}s", started.elapsed().as_secs());
+}

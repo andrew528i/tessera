@@ -78,6 +78,10 @@
 
 <img src="docs/screenshots/desktop.png" width="100%" alt="Tessera Desktop: a group of entries with icons and tags, a card with its last four digits, and the card opened with its number, expiry, CVV and PIN hidden">
 
+## Hidden space
+
+A second password can open a separate set of entries inside the same vault, described openly in [docs/hidden-space.md](docs/hidden-space.md). Nobody can prove from the file, sync traffic or the app that the second set exists: hidden entries are ordinary rows sealed with a hidden key, every vault carries chaff rows of the same shape, and the ordinary space ignores rows it cannot open without any warning. It protects against someone who forces the ordinary password; an expert with several old copies of the file and the ordinary password may see statistical hints, but never proof.
+
 ## How it works
 
 ```mermaid

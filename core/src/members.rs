@@ -28,8 +28,14 @@ pub enum Claim {
     Add { fingerprint: String, name: String, kind: DeviceKind },
     Rename { fingerprint: String, name: String },
     Remove { fingerprint: String },
-    Profile { fingerprint: String, kind: DeviceKind, addresses: Vec<String>, push: Option<String> },
+    Profile { fingerprint: String, kind: DeviceKind, addresses: Vec<String>, push: Option<String>, #[serde(default = "legacy_version")] version: u32 },
     Inbox { #[serde(with = "crate::encoding::base64")] key: Vec<u8> },
+}
+
+pub const APP_VERSION: u32 = 2;
+
+fn legacy_version() -> u32 {
+    1
 }
 
 impl Claim {
@@ -56,13 +62,17 @@ impl Claim {
         match self {
             Self::Add { name, .. } | Self::Rename { name, .. } => device_name(name).map(drop),
             Self::Remove { .. } | Self::Inbox { .. } => Ok(()),
-            Self::Profile { addresses, push, .. } => {
+            Self::Profile { addresses, push, version, .. } => {
                 let bad_address = addresses.iter().any(|address| {
                     address.is_empty()
                         || address.len() > MAX_ADDRESS
                         || !address.chars().all(|character| character.is_ascii_alphanumeric() || ".-:[]".contains(character))
                 });
-                if addresses.len() > MAX_ADDRESSES || bad_address || push.as_ref().is_some_and(|push| push.is_empty() || push.len() > MAX_PUSH) {
+                if addresses.len() > MAX_ADDRESSES
+                    || bad_address
+                    || *version == 0
+                    || push.as_ref().is_some_and(|push| push.is_empty() || push.len() > MAX_PUSH)
+                {
                     return Err(invalid("a device profile is malformed"));
                 }
                 Ok(())
@@ -154,7 +164,19 @@ pub fn sign_device(claim: Claim, at: u64, key: &[u8], sign: impl FnOnce(&[u8]) -
     if !matches!(claim, Claim::Profile { .. }) || claim.fingerprint() != fingerprint(key) {
         return Err(invalid("a device signs only its own profile"));
     }
-    seal(&Body { format: crate::format::CURRENT, claim, at, signer: Signer::Device { key: key.to_vec() } }, sign)
+    let claim = match claim {
+        Claim::Profile { fingerprint, kind, addresses, push, .. } => Claim::Profile { fingerprint, kind, addresses, push, version: APP_VERSION },
+        other => other,
+    };
+    seal(
+        &Body {
+            format: crate::format::CURRENT,
+            claim,
+            at,
+            signer: Signer::Device { key: key.to_vec() },
+        },
+        sign,
+    )
 }
 
 pub fn version(statement: &[u8]) -> Option<u32> {
@@ -208,6 +230,7 @@ pub struct Member {
     pub addresses: Vec<String>,
     pub push: Option<String>,
     pub added: u64,
+    pub version: u32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -257,6 +280,7 @@ impl Members {
                         addresses: Vec::new(),
                         push: None,
                         added: statement.at,
+                        version: legacy_version(),
                     });
                     member.name = name.clone();
                     member.kind = *kind;
@@ -278,12 +302,13 @@ impl Members {
             latest.retain(|(owner, slot), _| owner != fingerprint || *slot == 0);
         }
         for statement in valid.iter().filter(|statement| !statement.by_vault) {
-            if let Claim::Profile { fingerprint, kind, addresses, push } = &statement.claim
+            if let Claim::Profile { fingerprint, kind, addresses, push, version } = &statement.claim
                 && let Some(member) = members.devices.get_mut(fingerprint)
             {
                 member.kind = *kind;
                 member.addresses = addresses.clone();
                 member.push = push.clone();
+                member.version = *version;
                 latest.insert((fingerprint.clone(), 3), statement.digest.clone());
             }
         }
@@ -350,6 +375,7 @@ mod tests {
                 kind: DeviceKind::Mobile,
                 addresses: addresses.iter().map(|address| address.to_string()).collect(),
                 push: push.map(str::to_owned),
+                version: APP_VERSION,
             };
             sign_device(claim, at, &self.key, |message| {
                 let mut signature = vec![0; 4627];
@@ -438,9 +464,9 @@ mod tests {
         let long = "x".repeat(MAX_DEVICE_NAME + 1);
         assert!(sign_vault(Claim::Add { fingerprint: desk.fingerprint(), name: long, kind: DeviceKind::Desktop }, 1, &header, &keys).is_err());
         assert!(sign_vault(Claim::Remove { fingerprint: "short".into() }, 1, &header, &keys).is_err());
-        let profile = Claim::Profile { fingerprint: desk.fingerprint(), kind: DeviceKind::Desktop, addresses: vec!["a b".into()], push: None };
+        let profile = Claim::Profile { fingerprint: desk.fingerprint(), kind: DeviceKind::Desktop, addresses: vec!["a b".into()], push: None, version: APP_VERSION };
         assert!(sign_device(profile, 1, &desk.key, |_| Ok(vec![])).is_err());
-        let stolen = Claim::Profile { fingerprint: Device::new().fingerprint(), kind: DeviceKind::Desktop, addresses: vec![], push: None };
+        let stolen = Claim::Profile { fingerprint: Device::new().fingerprint(), kind: DeviceKind::Desktop, addresses: vec![], push: None, version: APP_VERSION };
         assert!(sign_device(stolen, 1, &desk.key, |_| Ok(vec![])).is_err());
         assert_eq!(device_name("  Pixel  ").unwrap(), "Pixel");
         assert!(device_name("tab\there").is_err());

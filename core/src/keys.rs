@@ -18,6 +18,11 @@ const HEADER_AAD: &[u8] = b"tessera/header/v1";
 const ITEM_PURPOSE: &[u8] = b"tessera/item/v1";
 const ATTACHMENT_PURPOSE: &[u8] = b"tessera/attachment/v1";
 const GENERATED_PURPOSE: &[u8] = b"tessera/generated/v1";
+pub(crate) const HIDDEN_LABEL: &[u8] = b"tessera/hidden/v1";
+pub(crate) const HIDDEN_ROOT_LABEL: &[u8] = b"tessera/hidden/root/v1";
+pub(crate) const OUTER_PURPOSE: &[u8] = b"tessera/outer/v1";
+pub(crate) const HIDDEN_ITEM_PURPOSE: &[u8] = b"tessera/hidden/item/v1";
+pub(crate) const HIDDEN_ATTACHMENT_PURPOSE: &[u8] = b"tessera/hidden/attachment/v1";
 const ENTRY_LEN: usize = 4 + KEY_LEN;
 const LINK_DOMAIN: &[u8] = b"tessera/header/link/v1";
 const SEAL_DOMAIN: &[u8] = b"tessera/header/seal/v1";
@@ -55,11 +60,25 @@ impl Header {
         Self::wrap(password, kdf, Id::random()?, 1, roots, Signer::generate()?, Vec::new())
     }
 
-    pub fn unlock(&self, password: &[u8]) -> Result<Keys> {
+    pub fn check_format(&self) -> Result<()> {
         if self.format != FORMAT && self.format != LEGACY_FORMAT {
             return Err(invalid(format!("unsupported vault format {}", self.format)));
         }
-        let kek = self.kdf.stretch(password)?;
+        Ok(())
+    }
+
+    pub fn master(&self, password: &[u8]) -> Result<Key> {
+        self.check_format()?;
+        self.kdf.stretch(password)
+    }
+
+    pub fn unlock(&self, password: &[u8]) -> Result<Keys> {
+        let kek = self.master(password)?;
+        self.unlock_with(&kek)
+    }
+
+    pub fn unlock_with(&self, kek: &Key) -> Result<Keys> {
+        self.check_format()?;
         let plain = kek
             .open(&Self::aad(self.format, self.vault, self.epoch, &self.kdf, self.signer.as_deref()), &self.wrapped)
             .map_err(|_| Error::WrongPassword)?;
@@ -89,6 +108,7 @@ impl Header {
         if keys.epoch != self.epoch {
             return Err(Error::Rekeyed);
         }
+        let kdf = KdfParams { salt: self.kdf.salt.clone(), ..kdf };
         let epoch = keys.epoch.checked_add(1).ok_or(Error::Crypto)?;
         let mut roots = keys.roots();
         roots.insert(epoch, Key::random()?);
@@ -375,7 +395,7 @@ impl Keys {
 
     pub fn seal_item(&self, item: &Item) -> Result<Vec<u8>> {
         crate::format::check_item(item)?;
-        let plain = Zeroizing::new(serde_json::to_vec(item).map_err(|_| Error::Corrupt)?);
+        let plain = Zeroizing::new(crate::hidden::pad(serde_json::to_vec(item).map_err(|_| Error::Corrupt)?));
         self.at(self.epoch)?.item.seal(&aad(ITEM_PURPOSE, self.epoch, &item.id), &plain)
     }
 
@@ -398,6 +418,36 @@ impl Keys {
         Ok(item)
     }
 
+    pub fn for_hidden(epoch: u32, master: &Key) -> Result<Self> {
+        let item = master.derive(ITEM_PURPOSE)?;
+        let attachment = master.derive(ATTACHMENT_PURPOSE)?;
+        let generated = master.derive(GENERATED_PURPOSE)?;
+        let mut epochs = BTreeMap::new();
+        epochs.insert(epoch, EpochKeys { root: master.clone(), item, attachment, generated });
+        Ok(Self { epoch, epochs, signer: None })
+    }
+
+    pub fn outer_key(&self) -> Result<Key> {
+        let oldest = self.epochs.values().next().ok_or(Error::Corrupt)?;
+        oldest.root.derive(OUTER_PURPOSE)
+    }
+
+    pub fn vault_seed(&self) -> Result<u64> {
+        let oldest = self.epochs.values().next().ok_or(Error::Corrupt)?;
+        let key = oldest.root.derive(b"tessera/chaff/seed/v1")?;
+        let bytes: [u8; 8] = key.as_bytes()[..8].try_into().map_err(|_| Error::Corrupt)?;
+        let seed = u64::from_be_bytes(bytes);
+        Ok(if seed == 0 { 1 } else { seed })
+    }
+
+    pub fn item_key(&self, epoch: u32) -> Result<&Key> {
+        match self.epochs.get(&epoch) {
+            Some(keys) => Ok(&keys.item),
+            None if epoch > self.epoch => Err(Error::Rekeyed),
+            None => Err(Error::Corrupt),
+        }
+    }
+
     pub fn seal_attachment(&self, id: Id, data: &[u8]) -> Result<Vec<u8>> {
         self.at(self.epoch)?.attachment.seal(&aad(ATTACHMENT_PURPOSE, self.epoch, &id), data)
     }
@@ -415,7 +465,7 @@ impl Keys {
     }
 }
 
-fn aad(purpose: &[u8], epoch: u32, id: &Id) -> Vec<u8> {
+pub(crate) fn aad(purpose: &[u8], epoch: u32, id: &Id) -> Vec<u8> {
     let mut aad = purpose.to_vec();
     aad.extend_from_slice(&epoch.to_be_bytes());
     aad.extend_from_slice(id.as_bytes());
@@ -484,7 +534,8 @@ mod tests {
         future.format = crate::format::CURRENT + 1;
         let future_sealed = keys.seal_item(&future).unwrap();
         assert!(matches!(keys.open_item(future.id, 1, &future_sealed), Err(Error::Newer)));
-        assert_eq!(keys.at(1).unwrap().item.open(&aad(ITEM_PURPOSE, 1, &future.id), &future_sealed).unwrap().as_slice(), serde_json::to_vec(&future).unwrap().as_slice(), "the newer row stays intact");
+        let intact = keys.at(1).unwrap().item.open(&aad(ITEM_PURPOSE, 1, &future.id), &future_sealed).unwrap();
+        assert_eq!(intact.trim_ascii_end(), serde_json::to_vec(&future).unwrap().as_slice(), "the newer row stays intact");
     }
 
     #[test]

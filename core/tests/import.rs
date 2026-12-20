@@ -110,7 +110,7 @@ fn a_backup_with_an_oversize_entry_skips_it_without_failing_the_rest() {
     let mut small = tessera_core::Item::new(Id::random().unwrap(), Kind::Note, stamp);
     small.set(field::TITLE, Some("Small".into()), false, stamp);
     small.set(field::NOTES, Some("ok".into()), false, stamp);
-    let backup = backup::Backup { items: vec![huge, small], files: Vec::new() };
+    let backup = backup::Backup { items: vec![huge, small], files: Vec::new(), opaque: Vec::new(), vault: None, header_kdf: None };
     let sealed = backup::seal(&backup, VAULT_WORD, kdf(), NOW).unwrap();
     let parsed = import::read(Format::TesseraBackup, &sealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
     assert!(titled(&parsed, "Huge").warnings.iter().any(|warning| matches!(warning, Warning::TooLarge(title) if title == "Huge")));

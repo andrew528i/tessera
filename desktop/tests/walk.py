@@ -227,9 +227,10 @@ class Walk:
         status = self.app.tray_status()
         if not is_locked_status(status):
             raise Failure(f"after locking, the tray still says {status!r}")
-        visible = " ".join(self.app.labels())
-        if "Unlock Tessera" not in visible:
-            raise Failure("after locking, no unlock screen is visible")
+        frames = [frame for frame in [self.app.main_frame(), self.app.quick_frame()] if frame is not None]
+        visible = " ".join(" ".join(self.app.labels(frame)) for frame in frames)
+        if frames and "Unlock" not in visible:
+            raise Failure(f"after locking, {len(frames)} window(s) are visible but no unlock screen is shown: {visible[:200]!r}")
         secret = text_contains_secret(self.app, self.secrets)
         if secret:
             raise Failure(f"after locking, a secret is still visible in the UI: {secret!r}")

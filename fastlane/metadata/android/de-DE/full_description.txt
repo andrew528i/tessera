@@ -8,13 +8,21 @@ Die Geräte kommunizieren über TLS 1.3 mit ML-KEM-1024-Schlüsselaustausch und 
 
 <b>Autofill erledigt das für dich</b>
 • Logins direkt unter dem Feld oder über der Tastatur, in Apps und in Chrome, Vanadium und anderen Browsern
-• Ein starkes Passwort für jedes Registrierungsformular, sofort gespeichert, damit es nie auf halbem Weg verloren geht
+• Bessere Felderkennung: Hinweise, Eingabetypen und Beschriftungen werden genauer gelesen, damit Telefonnummer, Datum oder Suchfeld nicht als Login gelten und ein neues Passwort von einem vorhandenen unterschieden wird
+• Ein starkes Passwort für jedes Registrierungsformular, sofort gespeichert, damit es nie auf halbem Weg verloren geht; ein geändertes oder zurückgesetztes Passwort aktualisiert den vorhandenen Eintrag, das alte bleibt im Verlauf
 • Ein Tippen speichert neue und geänderte Logins sowie WLAN-Passwörter, die du in den Einstellungen eingibst
 • Passkeys und Passwörter für Apps über Credential Manager ab Android 14
-• Zwei-Faktor-Codes mit Live-Countdown
+• Zwei-Faktor-Codes mit Live-Countdown, und getrennte Codefelder werden Zeichen für Zeichen ausgefüllt
 
 <b>Alles an einem Ort</b>
-Logins, sichere Notizen und Karten, mit scharfen Website-Icons direkt von den Websites selbst. Tags wie 2FA, Passkey und WLAN kommen von allein dazu, und ein Schnellfilter findet alles mit wenigen Fingertipps. Eine Kachel in den Schnelleinstellungen und ein Widget auf dem Startbildschirm durchsuchen den Tresor, ohne die App zu öffnen.
+Logins, sichere Notizen und Karten, mit scharfen Website-Icons direkt von den Websites, geteilt zwischen deinen Geräten. Tags wie 2FA, Passkey und WLAN kommen von allein dazu, und ein Schnellfilter findet alles mit wenigen Fingertipps. Eine Kachel in den Schnelleinstellungen und ein Widget auf dem Startbildschirm durchsuchen den Tresor, ohne die App zu öffnen.
+
+<b>Neu in 1.2</b>
+• Ein helles Design oder das Systemdesign des Telefons; hell und dunkel auf Android und am Computer
+• Eine Sperreinstellung für alle Oberflächen: beim Verlassen von Tessera, nach 1, 3, 5 oder 15 Minuten, nach einer Stunde, beim Ausschalten des Bildschirms oder erst beim Neustart des Telefons
+• Mehrere Einträge gleichzeitig auswählen und in eine Gruppe oder in den Papierkorb verschieben, mit Rückgängig; beim Löschen einer Gruppe fragt Tessera, wohin ihre Einträge sollen
+• Importüberprüfung mit Vorschau: jeder Eintrag, seine Änderungen und frühere Versionen sind vor dem Import sichtbar, Passwörter bleiben bis zur Bestätigung verborgen
+• Ein versteckter Bereich für Eingeweihte: ein optionales zweites Passwort öffnet einen eigenen Bereich im selben Tresor. Ob er existiert, lässt sich aus der Datei, der Synchronisierung oder der App nicht beweisen, doch ein Fachmann mit mehreren alten Kopien und dem normalen Passwort kann Hinweise sehen, und vor Schadsoftware oder einem Blick auf den Bildschirm schützt er nicht
 
 <b>Nichts geht verloren</b>
 Änderungen, die gleichzeitig auf verschiedenen Geräten gemacht werden, werden Feld für Feld zusammengeführt, ältere Versionen bleiben im Verlauf jedes Eintrags, gelöschte Einträge warten 30 Tage im Papierkorb, und ein verschlüsseltes Backup holt auf einem neuen Smartphone alles zurück.
@@ -23,4 +31,4 @@ Logins, sichere Notizen und Karten, mit scharfen Website-Icons direkt von den We
 Keine Werbung, keine Analyse, kein Tracking. Entsperren per Fingerabdruck, automatische Sperre, blockierte Screenshots und eine unscharfe Vorschau in den letzten Apps.
 
 <b>Auf deinem Computer</b>
-Tessera läuft auch unter Linux, mit Kommandozeile, Terminal-UI und einem Desktop-Overlay für KDE Plasma. Es ist Open Source: github.com/andrew528i/tessera
+Tessera läuft auch unter Linux, mit Kommandozeile, Terminal-UI und Tessera Desktop für Wayland-Desktops: ein Tastenkürzel öffnet es, es tippt oder kopiert, was du brauchst, folgt dem hellen oder dunklen Systemdesign und teilt Website-Icons mit deinem Telefon. Es ist Open Source: github.com/andrew528i/tessera

@@ -8,13 +8,21 @@ Os dispositivos se comunicam por TLS 1.3 com troca de chaves ML-KEM-1024 e ident
 
 <b>Preenchimento automático para você</b>
 • Logins sugeridos logo abaixo do campo ou acima do teclado, em apps e no Chrome, Vanadium e outros navegadores
-• Uma senha forte em cada formulário de cadastro, salva na hora para nunca se perder no meio do caminho
+• Melhor detecção de campos: dicas, tipos de entrada e rótulos são lidos com mais cuidado, então telefone, data ou campo de busca não são confundidos com login, e uma senha nova é distinguida da atual
+• Uma senha forte em cada formulário de cadastro, salva na hora para nunca se perder no meio do caminho; senhas alteradas ou redefinidas atualizam o login existente e a antiga fica no histórico
 • Um toque para salvar logins novos e alterados, e senhas de Wi-Fi digitadas nas Configurações
 • Chaves de acesso e senhas para apps pelo Credential Manager no Android 14 ou mais recente
-• Códigos de dois fatores com contagem regressiva ao vivo
+• Códigos de dois fatores com contagem regressiva ao vivo, e campos separados são preenchidos um caractere por vez
 
 <b>Tudo em um só lugar</b>
-Logins, notas seguras e cartões, com ícones nítidos baixados dos próprios sites. Tags como 2FA, Chave de acesso e Wi-Fi são adicionadas sozinhas, e um filtro rápido encontra qualquer coisa em poucos toques. Um bloco nas Configurações rápidas e um widget na tela inicial pesquisam no cofre sem abrir o app.
+Logins, notas seguras e cartões, com ícones nítidos baixados dos próprios sites e compartilhados entre seus dispositivos. Tags como 2FA, Chave de acesso e Wi-Fi são adicionadas sozinhas, e um filtro rápido encontra qualquer coisa em poucos toques. Um bloco nas Configurações rápidas e um widget na tela inicial pesquisam no cofre sem abrir o app.
+
+<b>Novidades da versão 1.2</b>
+• Tema claro ou o tema do sistema do celular; claro e escuro no Android e no computador
+• Um único ajuste de bloqueio para todas as telas: ao sair do Tessera, após 1, 3, 5 ou 15 minutos, após uma hora, ao desligar a tela ou só quando o celular reiniciar
+• Selecionar vários itens de uma vez para mover para um grupo ou para a lixeira, com Desfazer; ao excluir um grupo, o Tessera pergunta para onde vão seus itens
+• Revisão da importação com prévia: cada item, o que ele altera e suas versões anteriores aparecem antes de importar, e as senhas ficam ocultas até a confirmação
+• Um espaço oculto, para quem sabe que ele existe: uma segunda senha opcional abre um espaço separado no mesmo cofre. Nem o arquivo, nem a sincronização, nem o app permitem provar que ele existe, mas um especialista com várias cópias antigas e a senha comum pode ver indícios, e ele não protege contra programas maliciosos nem contra quem olha a tela
 
 <b>Nada se perde</b>
 Edições feitas em dispositivos diferentes ao mesmo tempo são mescladas campo a campo, versões antigas ficam no histórico de cada item, itens excluídos esperam 30 dias na lixeira, e um backup criptografado traz tudo de volta em um celular novo.
@@ -23,4 +31,4 @@ Edições feitas em dispositivos diferentes ao mesmo tempo são mescladas campo 
 Sem anúncios, sem análises, sem rastreamento. Desbloqueio por digital, bloqueio automático, capturas de tela bloqueadas e prévia desfocada nos apps recentes.
 
 <b>No seu computador</b>
-Tessera também roda no Linux, com linha de comando, interface de terminal e um overlay de desktop para o KDE Plasma. É código aberto: github.com/andrew528i/tessera
+O Tessera também roda no Linux, com linha de comando, interface de terminal e o Tessera Desktop para áreas de trabalho Wayland: um atalho o abre, ele digita ou copia o que você precisa, acompanha o tema claro ou escuro do sistema e compartilha os ícones dos sites com o celular. É código aberto: github.com/andrew528i/tessera

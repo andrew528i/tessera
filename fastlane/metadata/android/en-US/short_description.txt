@@ -1,1 +1,1 @@
-Passwords synced directly between your own devices. No account or cloud needed.
+Post-quantum passwords on your devices. No account or cloud needed.

@@ -8,13 +8,21 @@ I dispositivi comunicano tramite TLS 1.3 con scambio di chiavi ML-KEM-1024 e ide
 
 <b>La compilazione automatica pensa a tutto</b>
 • Credenziali suggerite proprio sotto il campo o sopra la tastiera, nelle app e in Chrome, Vanadium e altri browser
-• Una password robusta in ogni modulo di registrazione, salvata subito così non va mai persa a metà strada
+• Riconoscimento dei campi migliorato: suggerimenti, tipi di input ed etichette vengono letti con più cura, così un numero di telefono, una data o un campo di ricerca non passano per credenziali e una password nuova si distingue da quella attuale
+• Una password robusta in ogni modulo di registrazione, salvata subito così non va mai persa a metà strada; una password cambiata o reimpostata aggiorna le credenziali esistenti e la vecchia resta nella cronologia
 • Un tocco per salvare credenziali nuove e modificate, e le password Wi-Fi digitate nelle Impostazioni
 • Passkey e password per le app tramite Credential Manager su Android 14 e versioni successive
-• Codici a due fattori con conto alla rovescia in tempo reale
+• Codici a due fattori con conto alla rovescia in tempo reale, e i campi separati si riempiono un carattere alla volta
 
 <b>Tutto in un unico posto</b>
-Credenziali, note sicure e carte, con icone nitide scaricate direttamente dai siti. Tag come 2FA, Passkey e Wi-Fi vengono aggiunti da soli, e un filtro rapido trova qualsiasi cosa in un paio di tocchi. Un riquadro nelle Impostazioni rapide e un widget nella schermata Home cercano nella cassaforte senza aprire l'app.
+Credenziali, note sicure e carte, con icone nitide scaricate direttamente dai siti e condivise tra i tuoi dispositivi. Tag come 2FA, Passkey e Wi-Fi vengono aggiunti da soli, e un filtro rapido trova qualsiasi cosa in un paio di tocchi. Un riquadro nelle Impostazioni rapide e un widget nella schermata Home cercano nella cassaforte senza aprire l'app.
+
+<b>Novità della versione 1.2</b>
+• Tema chiaro o il tema di sistema del telefono; chiaro e scuro su Android e sul computer
+• Un'unica impostazione di blocco per ogni superficie: uscendo da Tessera, dopo 1, 3, 5 o 15 minuti, dopo un'ora, allo spegnimento dello schermo o solo al riavvio del telefono
+• Selezionare più elementi insieme per spostarli in un gruppo o nel cestino, con Annulla; eliminando un gruppo Tessera chiede dove vanno i suoi elementi
+• Revisione dell'importazione con anteprima: ogni elemento, le sue modifiche e le versioni precedenti sono visibili prima di importare, e le password restano nascoste fino alla conferma
+• Uno spazio nascosto, per chi lo conosce: una seconda password facoltativa apre uno spazio separato nella stessa cassaforte. Né il file, né la sincronizzazione, né l'app permettono di dimostrare che esiste, ma un esperto con diverse copie vecchie e la password normale può vederne indizi, e non protegge da software dannoso né da chi guarda lo schermo
 
 <b>Non si perde nulla</b>
 Le modifiche fatte contemporaneamente su dispositivi diversi vengono unite campo per campo, le versioni precedenti restano nella cronologia di ogni elemento, gli elementi eliminati restano 30 giorni nel cestino e un backup cifrato riporta tutto su un nuovo telefono.
@@ -23,4 +31,4 @@ Le modifiche fatte contemporaneamente su dispositivi diversi vengono unite campo
 Niente pubblicità, niente analisi, niente tracciamento. Sblocco con impronta digitale, blocco automatico, screenshot bloccati e anteprima sfocata tra le app recenti.
 
 <b>Sul tuo computer</b>
-Tessera funziona anche su Linux, con riga di comando, interfaccia da terminale e un overlay desktop per KDE Plasma. È open source: github.com/andrew528i/tessera
+Tessera funziona anche su Linux, con riga di comando, interfaccia da terminale e Tessera Desktop per i desktop Wayland: una scorciatoia lo apre, digita o copia quello che serve, segue il tema chiaro o scuro di sistema e condivide le icone dei siti con il telefono. È open source: github.com/andrew528i/tessera

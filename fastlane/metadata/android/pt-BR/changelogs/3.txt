@@ -1,0 +1,7 @@
+Novidades da 1.2:
+- Tema claro ou do sistema
+- Um bloqueio: saída, 1, 3, 5, 15 minutos, uma hora, tela desligada, reinício
+- Seleção múltipla: mover ou excluir, com Desfazer; excluir um grupo pergunta o destino
+- Melhor detecção de campos e salvamento; senhas alteradas atualizam o login
+- Revisão da importação com prévia
+- Espaço oculto: uma segunda senha abre um espaço separado. Provar que existe é impossível, mas um especialista com cópias antigas e a senha comum pode ver indícios

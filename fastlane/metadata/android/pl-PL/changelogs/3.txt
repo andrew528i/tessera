@@ -1,0 +1,7 @@
+Nowości w 1.2:
+- Jasny lub systemowy motyw
+- Jedna blokada: wyjście, 1, 3, 5, 15 minut, godzina, wyłączenie ekranu, restart
+- Zaznaczanie wielu wpisów: przenieś lub usuń, z cofnięciem; usuwanie grupy pyta o miejsce
+- Lepsze rozpoznawanie pól i zapisywanie; zmienione hasło aktualizuje dane logowania
+- Przegląd importu z podglądem
+- Ukryta przestrzeń: drugie hasło otwiera osobną przestrzeń. Istnienia nie da się udowodnić, ale ekspert ze starymi kopiami i zwykłym hasłem może dostrzec poszlaki

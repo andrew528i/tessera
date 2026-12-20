@@ -1,0 +1,39 @@
+{
+  "name": "en.wikipedia.org",
+  "pages": {
+    "https://en.wikipedia.org/": {
+      "chain": [
+        {
+          "url": "https://en.wikipedia.org/",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "final": "https://en.wikipedia.org/",
+      "hosts": [
+        "en.wikipedia.org"
+      ],
+      "status": 200,
+      "content_type": "text/html; charset=UTF-8",
+      "file": "page.html"
+    }
+  },
+  "responses": {
+    "https://en.wikipedia.org/favicon.ico": {
+      "status": 200,
+      "content_type": "image/vnd.microsoft.icon",
+      "file": "favicon.ico",
+      "bytes": 2734
+    },
+    "https://en.wikipedia.org/apple-touch-icon.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "apple-touch-icon.png",
+      "bytes": 1313
+    },
+    "https://en.wikipedia.org/favicon.svg": {
+      "status": 404,
+      "content_type": "text/html; charset=utf-8"
+    }
+  }
+}

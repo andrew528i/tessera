@@ -1,0 +1,39 @@
+{
+  "name": "x.com",
+  "pages": {
+    "https://x.com/": {
+      "chain": [
+        {
+          "url": "https://x.com/",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "final": "https://x.com/",
+      "hosts": [
+        "x.com"
+      ],
+      "status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "file": "page.html"
+    }
+  },
+  "responses": {
+    "https://x.com/apple-touch-icon.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "apple-touch-icon.png",
+      "bytes": 13160
+    },
+    "https://x.com/favicon.ico": {
+      "status": 200,
+      "content_type": "image/x-icon",
+      "file": "favicon.ico",
+      "bytes": 549
+    },
+    "https://x.com/favicon.svg": {
+      "status": 404,
+      "content_type": "text/html; charset=UTF-8"
+    }
+  }
+}

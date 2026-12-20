@@ -1,0 +1,376 @@
+
+
+<!doctype html>
+<html lang="ru">
+
+<head>
+	<meta charset="utf-8" />
+	<link rel="apple-touch-icon" sizes="76x76" href="/assets/img/apple-icon.png" />
+	<link rel="icon" type="image/png" href="/images/favicon.ico" />
+	<meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+	<title>Личный кабинет</title>
+
+	<meta content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0' name='viewport' />
+	<meta name="viewport" content="width=device-width" />
+
+	<!-- Canonical SEO -->
+
+	<link rel="manifest" href="/manifest.webmanifest">
+
+	<!-- Bootstrap core CSS     -->
+	<link href="/assets/css/bootstrap.min.css" rel="stylesheet" />
+
+	<!--  Material Dashboard CSS    -->
+	<link href="/assets/css/material-dashboard.css" rel="stylesheet"/>
+
+	<link rel="stylesheet" href="/assets/css/login-style.css?v=1">
+
+	<!--     Fonts and icons     -->
+	<link href="/assets/css/font-awesome.min.css" rel="stylesheet">
+
+	<link href="/assets/css/fonts.css" rel="stylesheet">
+
+	<link rel="stylesheet" href="/assets/css/loader.css">
+
+	<link rel="prefetch" href="/assets/fonts/material-icons.woff2">
+
+	<script type="text/javascript">
+	if ((""+location).match(/[\x26\x3f]rs_ifr=([^\x26\x3f]+).*?[\x26\x3f]rs_uri=([^\x26\x3f]+)/)) {
+	    document.cookie = "rs_pending=" + escape(unescape(RegExp.$1) + "?rs_uri=" + RegExp.$2) + "; path=/";
+	}
+	</script>
+
+
+	<script>
+		if (navigator.serviceWorker) {
+		  navigator.serviceWorker.register('/sw.js?ver=2').then(function(registration) {
+			console.log('ServiceWorker registration successful with scope:',  registration.scope);
+		  }).catch(function(error) {
+			console.log('ServiceWorker registration failed:', error);
+		  });
+		}
+	</script>
+	
+	<style>
+        .esia-login-button {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .esia-login-button .btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            background-color: #0b5ed7;
+        }
+        .esia-login-button img {
+            margin-right: 10px;
+        }
+	</style>
+	
+</head>
+
+<body>
+	<div class="curtain">
+	</div>
+	<div class="loader">
+	  <div class="loader__figure"></div>
+	</div>
+
+	<div class="wrapper wrapper-full-page">
+		<div class="full-page">
+
+			<div class="content">
+				<div class="container">
+
+					<div class="row" style="margin-top: 140px;">
+						<div class="col-md-4 col-sm-6 col-md-offset-4 col-sm-offset-3">
+
+							<div class="card login-form-card">
+								<form id="login-form" action="" method="post" novalidate="novalidate">
+									<a class="card-header card-header-icon" data-background-color="rose" href="https://www.seven-sky.net" style="width: 63px; height: 63px;padding: 8px;">
+										<!-- <i class="material-icons">contacts</i> -->
+										<img src="/assets/images/ss-logo.svg" style="width: 45px; height: 45px;" />
+									</a>
+									<div class="card-content">
+										<h4 class="card-title"><strong>Личный кабинет</strong></h4>
+										<div class="form-group label-floating is-empty">
+											<h5 style="margin-bottom: 0;">Войти с помощью</h5>
+											<a class="btn btn-just-icon  btn-vk" href="https://oauth.vk.com/authorize?redirect_uri=https%3A%2F%2Flk.seven-sky.net%2Flogin%2Fvk_login.jsp&response_type=code&client_id=6310491">
+												<i class="fa fa-vk"> </i>
+											</a>
+											<!--
+											<a class="btn btn-just-icon btn-facebook" href="https://www.facebook.com/dialog/oauth?redirect_uri=https%3A%2F%2Flk.seven-sky.net%2Flogin%2Ffb_login.jsp&response_type=code&client_id=1762336054057210">
+												<i class="fa fa-facebook"> </i>
+											</a>
+											-->
+
+											<a class="btn btn-just-icon  btn-odnoklassniki" href="http://www.odnoklassniki.ru/oauth/authorize?redirect_uri=https%3A%2F%2Flk.seven-sky.net%2Flogin%2Fok_login.jsp&response_type=code&client_id=1260454144">
+												<i class="fa fa-odnoklassniki"> </i>
+											</a>
+											<!--
+											<a class="btn btn-just-icon  btn-google" href="https://accounts.google.com/o/oauth2/auth?redirect_uri=https%3A%2F%2Flk.seven-sky.net%2Flogin%2Fgoogle_login.jsp&response_type=code&client_id=437871224208-793idblrdfg8lk67hl8kta611j0812aq.apps.googleusercontent.com&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.profile" >
+												<i class="fa fa-google"> </i>
+											-->
+
+											</a>
+											<a class="btn btn-just-icon  btn-yandex" href="https://oauth.yandex.ru/authorize?response_type=code&client_id=c34b5a5dcd2e4f9987f4952a16a75f81">
+												<img src="/assets/images/ya.svg"/>
+											</a>
+											<!--
+											<a class="btn btn-just-icon  btn-instagram" href="https://api.instagram.com/oauth/authorize?response_type=code&client_id=4eb8a924028c44938f8ca8c49f595fc9&redirect_uri=https%3A%2F%2Flk.seven-sky.net%2Flogin%2Finstagram_login.jsp">
+											</a>												<i class="fa fa-instagram"> </i>
+											-->	
+											
+											 <a href="https://www.seven-sky.net/app-redirect-download" target="_blank" ><img style="height: auto; width: 50%;" src="images/mob_auth.jpg" title="Скачай мобильное приложение"></a>
+
+										</div>
+										<div class="form-group label-floating" style="margin-top: 0px;">
+											<label class="control-label">Логин</label>
+											<input class="form-control" name="p_logname" type="text" required="true" aria-required="true" id="login">
+										<span class="material-input"></span></div>
+										<div class="form-group label-floating">
+											<label class="control-label">Пароль</label>
+											<input class="form-control" name="p_pwd" type="password" required="true" aria-required="true" id="password">
+											<button class="show-password" type="button">показать</button>
+										<span class="material-input"></span></div>
+
+									 <!--    <div class="category form-category"><star>*</star> Обязательные поля</div> -->
+
+										<div class="form-footer text-right">
+											<div class="checkbox pull-left">
+												<label style="letter-spacing: -1px;">
+													<input type="checkbox" name="optionsCheckboxes" id="remember-me"><span class="checkbox-material"></span>
+													Запомнить меня
+												</label>
+											</div>
+
+											<button type="submit" class="btn btn-success btn-fill" style="padding: 12px 55px">Войти<div class="ripple-container"></div></button>
+
+											<!--
+											  <div class="esia-login-button">
+												<a href="esia-login" class="btn">
+													<img src="resources/images/esia-logo.png" alt="Госуслуги" width="24" height="24">
+													Войти через Госуслуги
+												</a>
+											</div>
+											-->
+											
+
+		
+											<div>
+												<a href="/pass_recovery.jsp" style="color: #0645ad;margin-right: 4px;">Забыли пароль?</a>
+											</div>
+										</div>
+
+									</div>
+								</form>
+							</div>
+
+						</div>
+					</div>
+				</div>
+			</div>
+
+
+			<video autoplay="autoplay" loop="loop" class="full-page-video">
+				<source src="/assets/video/city.mp4" type="video/mp4">
+				<source src="/assets/video/city.webm" type="video/webm">
+			</video>
+
+		</div>
+	</div>
+</body>
+
+	<!--   Core JS Files   -->
+	<script src="/assets/js/jquery-3.1.1.min.js" type="text/javascript"></script>
+	<script src="/assets/js/jquery-ui.min.js" type="text/javascript"></script>
+	<script src="/assets/js/bootstrap.min.js" type="text/javascript"></script>
+	<script src="/assets/js/material.min.js" type="text/javascript"></script>
+	<script src="/assets/js/perfect-scrollbar.jquery.min.js" type="text/javascript"></script>
+
+	<!-- Forms Validations Plugin -->
+	<script src="/assets/js/jquery.validate.min.js"></script>
+
+	<!-- TagsInput Plugin -->
+	<script src="/assets/js/jquery.tagsinput.js"></script>
+
+	<!--  Notifications Plugin, full documentation here: http://bootstrap-notify.remabledesigns.com/    -->
+	<script src="/assets/js/bootstrap-notify.js"></script>
+
+	<!-- Material Dashboard javascript methods -->
+	<script src="/assets/js/material-dashboard.js"></script>
+
+	<script src="/assets/js/localforage.js"></script>
+
+	<script>
+		$(function(){
+
+			localforage.getItem('login').then(function(value) {
+				if ( value != null) {
+					$('#login').val( value );
+					$('#login').change();
+
+					localforage.getItem('password').then(function(value) {
+						if ( value != null) {
+							$('#password').val( value );
+							$('#password').change();
+
+							$('#remember-me').prop('checked', true);
+						}
+					});
+				}
+			});
+
+			let isLoading = false;
+			$('#login-form').submit(function(e){
+				e.preventDefault();
+
+				if (isLoading) return;
+
+				var login = $('#login').val().trim();
+				var password = $('#password').val().trim();
+
+				if ( $('#remember-me').prop('checked') && login !== '' && password !== '' ) {
+					localforage.setItem('login', $('#login').val());
+					localforage.setItem('password', $('#password').val());
+				} else {
+					localforage.removeItem('login');
+					localforage.removeItem('password');
+				}
+
+				isLoading = true;
+				$.ajax({
+					url: '/ajax/login.jsp',
+					data: { login: login, password: password },
+					method: 'POST',
+					dataType: 'json',
+					timeout: 60000,
+					complete: function() {
+
+					},
+					error: function() {
+							isLoading = false;
+							$.notify({
+									icon: "",
+									message: "Ошибка соединения",
+								},{
+									type: 'warning',
+									allow_dismiss: false,
+									timer: 2000,
+									delay: 2000,
+									placement: {
+										from: 'top',
+										align: 'center'
+									}
+							});
+					},
+					success: function( data ) {
+						isLoading = false;
+						if ( data.res ) {
+							$('.curtain').fadeIn(1000, 'linear', function() {
+								window.location = 'index.jsp';
+							});
+							$('.loader').fadeIn(1000);
+							$('.loader__figure').fadeIn(1000);
+						} else {
+							$('#login').parent().addClass('has-error');
+							$('#password').parent().addClass('has-error');
+
+							$.notify({
+									icon: "notifications",
+									message: "Неверный логин или пароль"
+
+								},{
+									type: 'danger',
+									timer: 2000,
+									delay: 2000,
+									placement: {
+										from: 'top',
+										align: 'center'
+									}
+							});
+						}
+					}
+				});
+			});
+
+			$('#login-form').validate({
+				errorPlacement: function(error, element) {
+					$(element).parent('div').addClass('has-error');
+				}
+			});
+
+			var timeout = setTimeout(function() {
+				$('.login-form-card').css({
+					'opacity': 0.4
+				});
+			}, 30000);
+
+			var showForm = function() {
+				clearTimeout( timeout );
+				$('.login-form-card').css({
+					'opacity': 1
+				});
+
+				timeout = setTimeout(function() {
+					$('.login-form-card').css({
+						'opacity': 0.4
+					});
+				}, 30000);
+			};
+
+			document.addEventListener( 'mousemove', showForm );
+			$('.form-control').on('input', function() {
+				showForm();
+			});
+
+			if ( get( 'p_logname' ) != null && get( 'p_pwd' ) != null ) {
+				$('#login').val( get( 'p_logname' ) );
+				$('#password').val( get( 'p_pwd' ) );
+
+				$('#login-form').submit();
+			}
+
+			$('.show-password').click(function(){
+				var $password = $(this).parent().find('input');
+
+				if ( $password.prop('type') == 'password' ) {
+					$password.prop('type', 'text');
+					$(this).text('скрыть');
+				} else {
+					$password.prop('type', 'password');
+					$(this).text('показать');
+				}
+
+				$password.focus();
+			});
+		});
+
+		function windowOpen( _this ) {
+			var win = window.open(_this.href, '', 'scrollbars=1');
+			win.addEventListener('load', function() {
+				console.log(this.hasData);
+			}, false);
+		}
+
+		function get(name){
+		   if(name=(new RegExp('[?&]'+encodeURIComponent(name)+'=([^&]*)')).exec(location.search))
+			  return decodeURIComponent(name[1]);
+		}
+
+		window.addEventListener('beforeinstallprompt', function(e) {
+		  e.userChoice.then(function(choiceResult) {
+
+
+			if(choiceResult.outcome == 'dismissed') {
+			}
+			else {
+			  $.ajax({
+			  	url: 'https://totalizator.seven-sky.net/lk/appInstallInfo'
+			  });
+			}
+		  });
+		});
+	</script>
+</html>

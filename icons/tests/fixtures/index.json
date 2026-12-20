@@ -1,0 +1,17 @@
+{
+  "recorded_at": "2026-12-20",
+  "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+  "accept_language": "en-US,en;q=0.9,ru;q=0.8",
+  "sites": {
+    "gosuslugi.ru": "gosuslugi.ru/fixture.json",
+    "rutracker.org": "rutracker.org/fixture.json",
+    "developer.mozilla.org": "developer.mozilla.org/fixture.json",
+    "esbuild.github.io": "esbuild.github.io/fixture.json",
+    "en.wikipedia.org": "en.wikipedia.org/fixture.json",
+    "web.dev": "web.dev/fixture.json",
+    "github.com": "github.com/fixture.json",
+    "lk.seven-sky.net": "lk.seven-sky.net/fixture.json",
+    "apple.com": "apple.com/fixture.json",
+    "x.com": "x.com/fixture.json"
+  }
+}

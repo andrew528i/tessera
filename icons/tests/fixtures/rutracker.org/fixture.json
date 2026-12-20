@@ -1,0 +1,109 @@
+{
+  "name": "rutracker.org",
+  "pages": {
+    "https://rutracker.org/": {
+      "chain": [
+        {
+          "url": "https://rutracker.org/",
+          "status": 301,
+          "location": "https://rutracker.org/forum/index.php"
+        },
+        {
+          "url": "https://rutracker.org/forum/index.php",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "final": "https://rutracker.org/forum/index.php",
+      "hosts": [
+        "rutracker.org"
+      ],
+      "status": 200,
+      "content_type": "text/html; charset=Windows-1251",
+      "file": "page.html"
+    },
+    "https://www.rutracker.org/": {
+      "chain": [
+        {
+          "url": "https://www.rutracker.org/",
+          "status": 301,
+          "location": "https://rutracker.org/"
+        },
+        {
+          "url": "https://rutracker.org/",
+          "status": 301,
+          "location": "https://rutracker.org/forum/index.php"
+        },
+        {
+          "url": "https://rutracker.org/forum/index.php",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "final": "https://rutracker.org/forum/index.php",
+      "hosts": [
+        "www.rutracker.org",
+        "rutracker.org"
+      ],
+      "status": 200,
+      "content_type": "text/html; charset=Windows-1251",
+      "file": "page-www.rutracker.org.html"
+    }
+  },
+  "responses": {
+    "https://rutracker.org/forum/index.php": {
+      "status": 200,
+      "content_type": "text/html; charset=Windows-1251",
+      "file": "forum_index.php",
+      "bytes": 97613
+    },
+    "https://rutracker.org/manifest.json": {
+      "status": 200,
+      "content_type": "application/json",
+      "file": "manifest.json",
+      "bytes": 416
+    },
+    "https://rutracker.org/favicon-32x32.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "favicon-32x32.png",
+      "bytes": 826
+    },
+    "https://rutracker.org/favicon-16x16.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "favicon-16x16.png",
+      "bytes": 632
+    },
+    "https://rutracker.org/favicon.ico": {
+      "status": 200,
+      "content_type": "image/x-icon",
+      "file": "favicon.ico",
+      "bytes": 6518
+    },
+    "https://rutracker.org/android-chrome-192x192.png": {
+      "status": 403,
+      "content_type": "text/html; charset=UTF-8"
+    },
+    "https://rutracker.org/android-chrome-256x256.png": {
+      "status": 403,
+      "content_type": "text/html; charset=UTF-8"
+    },
+    "https://rutracker.org/safari-pinned-tab.svg": {
+      "status": 403,
+      "content_type": "text/html; charset=UTF-8"
+    },
+    "https://rutracker.org/apple-touch-icon.png": {
+      "status": 403,
+      "content_type": "text/html; charset=UTF-8"
+    },
+    "https://rutracker.org/mstile-144x144.png": {
+      "status": 403,
+      "content_type": "text/html; charset=UTF-8"
+    },
+    "https://rutracker.org/favicon.svg": {
+      "status": 404,
+      "content_type": "text/html"
+    }
+  }
+}

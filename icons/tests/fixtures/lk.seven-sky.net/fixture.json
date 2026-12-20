@@ -1,0 +1,87 @@
+{
+  "name": "lk.seven-sky.net",
+  "pages": {
+    "https://lk.seven-sky.net/": {
+      "chain": [
+        {
+          "url": "https://lk.seven-sky.net/",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "final": "https://lk.seven-sky.net/",
+      "hosts": [
+        "lk.seven-sky.net"
+      ],
+      "status": 200,
+      "content_type": "text/html;charset=utf-8",
+      "file": "page.html"
+    }
+  },
+  "responses": {
+    "https://lk.seven-sky.net/assets/img/apple-icon.png": {
+      "status": 404,
+      "content_type": "text/html; charset=utf-8"
+    },
+    "https://lk.seven-sky.net/manifest.webmanifest": {
+      "status": 200,
+      "content_type": "application/octet-stream",
+      "file": "manifest.webmanifest",
+      "bytes": 840
+    },
+    "https://lk.seven-sky.net/images/favicon.ico": {
+      "status": 200,
+      "content_type": "image/x-icon",
+      "file": "images_favicon.ico",
+      "bytes": 860
+    },
+    "https://lk.seven-sky.net/apple-touch-icon.png": {
+      "status": 404,
+      "content_type": "text/html; charset=utf-8"
+    },
+    "https://lk.seven-sky.net/favicon.svg": {
+      "status": 404,
+      "content_type": "text/html; charset=utf-8"
+    },
+    "https://lk.seven-sky.net/favicon.ico": {
+      "status": 404,
+      "content_type": "text/html; charset=utf-8"
+    },
+    "https://lk.seven-sky.net/assets/images/logo-48.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "assets_images_logo-48.png",
+      "bytes": 2640
+    },
+    "https://lk.seven-sky.net/assets/images/logo-72.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "assets_images_logo-72.png",
+      "bytes": 4002
+    },
+    "https://lk.seven-sky.net/assets/images/logo-96.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "assets_images_logo-96.png",
+      "bytes": 5787
+    },
+    "https://lk.seven-sky.net/assets/images/logo-144.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "assets_images_logo-144.png",
+      "bytes": 8978
+    },
+    "https://lk.seven-sky.net/assets/images/logo-168.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "assets_images_logo-168.png",
+      "bytes": 10641
+    },
+    "https://lk.seven-sky.net/assets/images/logo-192.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "assets_images_logo-192.png",
+      "bytes": 12328
+    }
+  }
+}

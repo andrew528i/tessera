@@ -1,0 +1,89 @@
+{
+  "name": "web.dev",
+  "pages": {
+    "https://web.dev/": {
+      "chain": [
+        {
+          "url": "https://web.dev/",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "final": "https://web.dev/",
+      "hosts": [
+        "web.dev"
+      ],
+      "status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "file": "page.html"
+    }
+  },
+  "responses": {
+    "https://web.dev/_pwa/web/manifest.json": {
+      "status": 200,
+      "content_type": "application/json",
+      "file": "_pwa_web_manifest.json",
+      "bytes": 1050
+    },
+    "https://web.dev/_pwa/web/icons/icon-72x72.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "_pwa_web_icons_icon-72x72.png",
+      "bytes": 555
+    },
+    "https://web.dev/_pwa/web/icons/icon-96x96.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "_pwa_web_icons_icon-96x96.png",
+      "bytes": 682
+    },
+    "https://web.dev/_pwa/web/icons/icon-128x128.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "_pwa_web_icons_icon-128x128.png",
+      "bytes": 794
+    },
+    "https://web.dev/_pwa/web/icons/icon-144x144.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "_pwa_web_icons_icon-144x144.png",
+      "bytes": 894
+    },
+    "https://web.dev/_pwa/web/icons/icon-152x152.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "_pwa_web_icons_icon-152x152.png",
+      "bytes": 912
+    },
+    "https://web.dev/_pwa/web/icons/icon-192x192.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "_pwa_web_icons_icon-192x192.png",
+      "bytes": 1097
+    },
+    "https://web.dev/_pwa/web/icons/icon-384x384.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "_pwa_web_icons_icon-384x384.png",
+      "bytes": 2041
+    },
+    "https://web.dev/_pwa/web/icons/icon-512x512.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "_pwa_web_icons_icon-512x512.png",
+      "bytes": 2666
+    },
+    "https://www.gstatic.com/devrel-devsite/prod/v44f2b410b630921124fa07b0778c464f7712d8f06e1bd27c873fa41e09eb5079/web/images/favicon.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "devrel-devsite_prod_v44f2b410b630921124fa07b0778c464f7712d8f06e1bd27c873fa41e09eb5079_web_images_favicon.png",
+      "bytes": 363
+    },
+    "https://www.gstatic.com/devrel-devsite/prod/v44f2b410b630921124fa07b0778c464f7712d8f06e1bd27c873fa41e09eb5079/web/images/touchicon-180.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "devrel-devsite_prod_v44f2b410b630921124fa07b0778c464f7712d8f06e1bd27c873fa41e09eb5079_web_images_touchicon-180.png",
+      "bytes": 1025
+    }
+  }
+}

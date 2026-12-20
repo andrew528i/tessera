@@ -138,30 +138,8 @@ fn safe_package(package: &str) -> Option<String> {
 fn rounded(picture: &RgbaImage) -> RgbaImage {
     let side = picture.width() as f32;
     let radius = side * CORNER;
-    let corner = picture.get_pixel(0, 0);
-    let corner_red = corner[0] as f32 / 255.0;
-    let corner_green = corner[1] as f32 / 255.0;
-    let corner_blue = corner[2] as f32 / 255.0;
-    let corner_saturation = corner_red.max(corner_green).max(corner_blue) - corner_red.min(corner_green).min(corner_blue);
-    let corner_luminance = 0.299 * corner_red + 0.587 * corner_green + 0.114 * corner_blue;
-    let light = corner[3] >= 200 && corner_luminance >= 0.80 && corner_saturation < 0.20;
     let mut rounded = picture.clone();
     for (x, y, pixel) in rounded.enumerate_pixels_mut() {
-        if light && pixel[3] > 0 {
-            let red = pixel[0] as f32 / 255.0;
-            let green = pixel[1] as f32 / 255.0;
-            let blue = pixel[2] as f32 / 255.0;
-            let saturation = red.max(green).max(blue) - red.min(green).min(blue);
-            let luminance = 0.299 * red + 0.587 * green + 0.114 * blue;
-            if luminance > 0.80 && saturation < 0.20 {
-                pixel[3] = (pixel[3] as f32 * ((0.95 - luminance) / 0.13).clamp(0.0, 1.0)).round() as u8;
-            }
-            if saturation < 0.22 && luminance < 0.60 {
-                pixel[0] = 255;
-                pixel[1] = 255;
-                pixel[2] = 255;
-            }
-        }
         let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
         let dx = (radius - px).max(px - (side - radius)).max(0.0);
         let dy = (radius - py).max(py - (side - radius)).max(0.0);
@@ -191,6 +169,20 @@ mod tests {
         assert_eq!(tile.get_pixel(191, 191)[3], 0);
         assert_eq!(tile.get_pixel(96, 96).0, [51, 102, 153, 255]);
         assert_eq!(tile.get_pixel(96, 1)[3], 255);
+    }
+
+    #[test]
+    fn a_dark_logo_keeps_its_colour_on_a_light_tile() {
+        let mut picture = RgbaImage::from_pixel(192, 192, image::Rgba([255, 255, 255, 255]));
+        for y in 60..132 {
+            for x in 60..132 {
+                picture.put_pixel(x, y, image::Rgba([36, 41, 46, 255]));
+            }
+        }
+        let tile = rounded(&picture);
+        assert_eq!(tile.get_pixel(96, 4).0, [255, 255, 255, 255], "the light tile stays opaque");
+        assert_eq!(tile.get_pixel(96, 18).0, [255, 255, 255, 255], "the light tile stays light");
+        assert_eq!(tile.get_pixel(96, 96).0, [36, 41, 46, 255], "a dark logo is not painted white");
     }
 
     #[test]

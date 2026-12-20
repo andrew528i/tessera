@@ -973,13 +973,14 @@ private fun ReviewList(
         if (preview.rows.isNotEmpty()) {
             SearchField(query, onFocus = {}, onChange = onQuery)
         }
+        val cover = Palette.background
         LazyColumn(
             Modifier
                 .weight(1f)
                 .drawWithContent {
                     drawContent()
                     // Hide clipped glyph tips from the row scrolling under the search field.
-                    drawRect(Palette.background, Offset.Zero, Size(size.width, 4.dp.toPx()))
+                    drawRect(cover, Offset.Zero, Size(size.width, 4.dp.toPx()))
                 }
                 .testTag("importReviewList"),
             contentPadding = PaddingValues(bottom = 24.dp),

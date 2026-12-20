@@ -68,6 +68,10 @@
     <string name="settings_lock_now">Verrouiller maintenant</string>
 
     <string name="settings_appearance_section">Apparence</string>
+    <string name="settings_theme">Thème</string>
+    <string name="theme_system">Système</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
     <string name="settings_website_icons">Icônes des sites web</string>
     <string name="settings_website_icons_subtitle">Récupérées directement sur les sites</string>
 

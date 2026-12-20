@@ -43,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -70,6 +71,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -126,57 +128,14 @@ fun rememberWebsiteIcon(websites: List<String>): ImageBitmap? {
             websites.mapNotNull(Search::site).distinct().forEach { site ->
                 val found = WebsiteIcons.load(context, site) ?: return@forEach
                 if (found.width > (value?.width ?: 0)) {
-                    value = normalizeIcon(found)
+                    value = found
                     shown = site
                 }
             }
-            shown?.let { site -> WebsiteIcons.sharper(context, site)?.let { value = normalizeIcon(it) } }
+            shown?.let { site -> WebsiteIcons.sharper(context, site)?.let { value = it } }
         }
     }
     return icon
-}
-
-internal fun normalizeIcon(source: ImageBitmap): ImageBitmap {
-    val width = source.width
-    val height = source.height
-    if (width <= 0 || height <= 0) return source
-    val pixels = IntArray(width * height)
-    source.readPixels(pixels)
-    val corner = pixels[0]
-    val cornerRed = ((corner shr 16) and 0xFF) / 255f
-    val cornerGreen = ((corner shr 8) and 0xFF) / 255f
-    val cornerBlue = (corner and 0xFF) / 255f
-    val cornerSaturation = maxOf(cornerRed, cornerGreen, cornerBlue) - minOf(cornerRed, cornerGreen, cornerBlue)
-    val cornerLuminance = 0.299f * cornerRed + 0.587f * cornerGreen + 0.114f * cornerBlue
-    if ((corner ushr 24) < 200 || cornerLuminance < 0.80f || cornerSaturation >= 0.20f) return source
-    fun alphaOf(index: Int) = (pixels[index] ushr 24) and 0xFF
-    for (index in pixels.indices) {
-        val color = pixels[index]
-        val alpha = alphaOf(index)
-        if (alpha == 0) continue
-        val red = (color shr 16) and 0xFF
-        val green = (color shr 8) and 0xFF
-        val blue = color and 0xFF
-        val r = red / 255f
-        val g = green / 255f
-        val b = blue / 255f
-        val saturation = maxOf(r, g, b) - minOf(r, g, b)
-        val luminance = 0.299f * r + 0.587f * g + 0.114f * b
-        var outAlpha = alpha.toFloat()
-        var outRed = red
-        var outGreen = green
-        var outBlue = blue
-        if (luminance > 0.80f && saturation < 0.20f) {
-            outAlpha *= ((0.95f - luminance) / 0.13f).coerceIn(0f, 1f)
-        }
-        if (saturation < 0.22f && luminance < 0.60f) {
-            outRed = 255
-            outGreen = 255
-            outBlue = 255
-        }
-        pixels[index] = (outAlpha.toInt().coerceIn(0, 255) shl 24) or (outRed shl 16) or (outGreen shl 8) or outBlue
-    }
-    return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 @Composable
@@ -190,11 +149,16 @@ fun Tile(
     iconTag: String = "tileIcon",
 ) {
     val shape = RoundedCornerShape(size * 0.28f)
+    val hasImage = icon != null || painter != null
     val base = modifier.size(size).clip(shape)
     val image = if (logo) Modifier.size(size * 0.625f) else Modifier.fillMaxSize()
     val scale = if (logo) ContentScale.Fit else ContentScale.Crop
     Box(
-        modifier = base.background(if (icon != null || painter != null) Palette.logoTile else Palette.tile(title)),
+        modifier = if (hasImage) {
+            base.background(Palette.logoTile).border(0.5.dp, Palette.logoBorder, shape)
+        } else {
+            base.background(Palette.tile(title))
+        },
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null) {
@@ -204,7 +168,7 @@ fun Tile(
         } else {
             Text(
                 text = title.trim().firstOrNull()?.uppercase() ?: "?",
-                color = Palette.text,
+                color = Palette.letter,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = (size.value * 0.4f).sp,
             )
@@ -213,11 +177,11 @@ fun Tile(
 }
 
 @Composable
-fun Mark(size: Dp) {
+fun Mark(size: Dp, modifier: Modifier = Modifier) {
     val gap = size * 0.08f
     val tile = (size - gap) / 2
     val shape = RoundedCornerShape(tile * 0.22f)
-    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+    Column(modifier.clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(gap)) {
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             Box(Modifier.size(tile).clip(shape).background(Palette.text))
             Box(Modifier.size(tile).clip(shape).background(Palette.accent))
@@ -479,12 +443,13 @@ fun Countdown(remaining: Long, period: Long, modifier: Modifier = Modifier, size
         remaining <= 10 -> Palette.warning
         else -> Palette.accent
     }
+    val track = Palette.outline
     Box(
         modifier = modifier.size(size).drawBehind {
             val stroke = 3.dp.toPx()
             val inset = stroke / 2
             val arc = Size(this.size.width - stroke, this.size.height - stroke)
-            drawArc(Palette.outline, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
+            drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
             drawArc(color, -90f, 360f * fraction, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
         },
         contentAlignment = Alignment.Center,
@@ -634,6 +599,8 @@ fun TagChip(tag: Tag, count: Int, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+@Composable
+@ReadOnlyComposable
 fun tagTint(tag: Tag): Color = when (tag) {
     Tag.NOTE -> Palette.warning
     Tag.CARD -> Palette.coral

@@ -34,6 +34,8 @@ pub mod ffi {
         fn trayHide();
         #[rust_name = "apply_language"]
         fn applyLanguage(language: &QString) -> bool;
+        #[rust_name = "apply_theme"]
+        fn applyTheme(dark: bool);
         #[rust_name = "translate_text"]
         fn translate(context: &QString, text: &QString) -> QString;
     }
@@ -53,6 +55,10 @@ pub fn tr(text: &str) -> String {
 
 pub fn apply_language(language: &str) -> bool {
     ffi::apply_language(&QString::from(language))
+}
+
+pub fn apply_theme(dark: bool) {
+    ffi::apply_theme(dark);
 }
 
 pub fn trn(text: &str, args: &[&str]) -> String {

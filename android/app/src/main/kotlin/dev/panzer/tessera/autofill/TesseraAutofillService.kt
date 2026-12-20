@@ -784,13 +784,19 @@ internal suspend fun entryTile(context: Context, title: String, urls: List<Strin
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         canvas.save()
         canvas.clipPath(shape)
+        canvas.drawColor(dev.panzer.tessera.ui.theme.LightColors.logoTile.toArgb())
         canvas.drawBitmap(icon, Rect(left, top, left + side, top + side), RectF(0f, 0f, size.toFloat(), size.toFloat()), paint)
         canvas.restore()
+        canvas.drawPath(shape, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = size * 0.018f
+            color = dev.panzer.tessera.ui.theme.LightColors.logoBorder.toArgb()
+        })
     } else {
         canvas.drawPath(shape, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.tile(title).toArgb() })
         val letter = title.trim().firstOrNull()?.uppercase() ?: "?"
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Palette.text.toArgb()
+            color = Palette.letter.toArgb()
             textSize = size * 0.4f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER

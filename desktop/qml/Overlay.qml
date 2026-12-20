@@ -566,7 +566,11 @@ ApplicationWindow {
         if (currentTag && present.indexOf(currentTag) < 0) {
             currentTag = ""
         }
-        tagChips = present.map(tag => ({ "name": tag, "label": theme.tagLabels[tag] + "  " + counts[tag], "tint": theme.tagTints[tag] }))
+        tagChips = present.map(tag => ({
+            "name": tag,
+            "label": ((theme.tagLabels || {})[tag] || tag) + "  " + counts[tag],
+            "tint": (theme.tagTints || {})[tag] || theme.placeholderText
+        }))
     }
 
     function selectTag(name) {

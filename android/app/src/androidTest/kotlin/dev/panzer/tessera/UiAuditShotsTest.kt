@@ -1,5 +1,6 @@
 package dev.panzer.tessera
 
+import android.content.res.Configuration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.SemanticsActions
@@ -29,6 +30,7 @@ import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.quick.QuickActivity
 import dev.panzer.tessera.ui.MainActivity
+import dev.panzer.tessera.ui.theme.ThemeMode
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -41,16 +43,29 @@ class UiAuditShotsTest {
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private val arguments = InstrumentationRegistry.getArguments()
     private val password = arguments.getString("password") ?: "correct horse battery"
-    private val language = arguments.getString("lang") ?: "en"
     private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as TesseraApplication
+    private val language = app.resources.configuration.locales[0].language
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
     @org.junit.After
     fun leaveTheVaultUnpaired() {
-        runBlocking { runCatching { app.reset(password) } }
+        runBlocking {
+            runCatching { app.reset(password) }
+            runCatching { app.settings.setTheme(ThemeMode.SYSTEM) }
+        }
     }
-    private val shots = "/sdcard/Download/ui-audit-shots/$language"
+    private val shots = "/sdcard/Download/wave-5-k-shots/$language"
+    private var currentFolder = "light"
+
+    private fun waitForTheme(mode: ThemeMode) {
+        val night = mode == ThemeMode.DARK
+        val deadline = System.currentTimeMillis() + 15_000
+        while ((compose.activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES != night) {
+            check(System.currentTimeMillis() < deadline) { "the $mode theme did not apply" }
+            Thread.sleep(100)
+        }
+    }
 
     private fun SemanticsNodeInteractionsProvider.exists(tag: String) =
         onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -101,9 +116,9 @@ class UiAuditShotsTest {
 
     private fun shot(name: String) {
         compose.waitForIdle()
-        Thread.sleep(450)
-        device.executeShellCommand("mkdir -p $shots")
-        device.executeShellCommand("screencap -p $shots/$name.png")
+        Thread.sleep(350)
+        device.executeShellCommand("mkdir -p $shots/$currentFolder")
+        device.executeShellCommand("screencap -p $shots/$currentFolder/$name.png")
     }
 
     private fun hold(tag: String) {
@@ -129,6 +144,17 @@ class UiAuditShotsTest {
 
     @Test
     fun captureAllScreens() {
+        for ((mode, folder) in listOf(ThemeMode.LIGHT to "light", ThemeMode.DARK to "dark")) {
+            runBlocking { app.settings.setTheme(mode) }
+            waitForTheme(mode)
+            currentFolder = folder
+            compose.waitForIdle()
+            Thread.sleep(500)
+            captureFlow()
+        }
+    }
+
+    private fun captureFlow() {
         runBlocking {
             if (app.vault.stage.value != Stage.Unpaired) runCatching { app.reset(password) }
             app.settings.setSetupSeen(0)

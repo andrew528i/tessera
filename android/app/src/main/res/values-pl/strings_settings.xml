@@ -71,6 +71,10 @@
     <string name="settings_lock_now">Zablokuj teraz</string>
 
     <string name="settings_appearance_section">Wygląd</string>
+    <string name="settings_theme">Motyw</string>
+    <string name="theme_system">Systemowy</string>
+    <string name="theme_light">Jasny</string>
+    <string name="theme_dark">Ciemny</string>
     <string name="settings_website_icons">Ikony stron</string>
     <string name="settings_website_icons_subtitle">Pobierane bezpośrednio ze stron</string>
 

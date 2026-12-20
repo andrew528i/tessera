@@ -98,6 +98,7 @@ import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
+import dev.panzer.tessera.ui.theme.ThemeMode
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -156,6 +157,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     var changing by remember { mutableStateOf(false) }
     var pickingLock by remember { mutableStateOf(false) }
+    var pickingTheme by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var resetting by remember { mutableStateOf(false) }
     val now = rememberNow()
@@ -369,6 +371,15 @@ fun SettingsScreen(
             Column {
                 SectionLabel(stringResource(R.string.settings_appearance_section))
                 Panel {
+                    Column {
+                        SettingRow(
+                            title = stringResource(R.string.settings_theme),
+                            subtitle = null,
+                            onClick = { pickingTheme = true },
+                            trailing = { Text(themeChoice(settings.theme), color = Palette.accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 12.dp)) },
+                            tag = "theme",
+                        )
+                        Divider()
                     SettingRow(
                         title = stringResource(R.string.settings_website_icons),
                         subtitle = stringResource(R.string.settings_website_icons_subtitle),
@@ -382,6 +393,7 @@ fun SettingsScreen(
                             }, tag = "iconsToggle")
                         },
                     )
+                    }
                 }
             }
             ImportExportSettings(onMessage, onImport = onImport, exportOpen = exporting, onExportOpenChange = { exporting = it })
@@ -415,6 +427,41 @@ fun SettingsScreen(
             },
             onDone = { resetting = false },
         )
+    }
+
+    if (pickingTheme) {
+        Ungated {
+            AlertDialog(
+                onDismissRequest = { pickingTheme = false },
+                modifier = Modifier.veiled().widthIn(max = 380.dp).fillMaxWidth(0.96f),
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+                containerColor = Palette.surface,
+                title = { Text(stringResource(R.string.settings_theme)) },
+                text = {
+                    Column {
+                        ThemeMode.CHOICES.forEach { choice ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(MaterialTheme.shapes.small)
+                                    .selectable(selected = settings.theme == choice, role = Role.RadioButton) {
+                                        pickingTheme = false
+                                        scope.launch(Dispatchers.Main.immediate) { app.settings.setTheme(choice) }
+                                    }
+                                    .padding(vertical = 10.dp)
+                                    .testTag("theme:${choice.key}"),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = settings.theme == choice, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = Palette.accent))
+                                Spacer(Modifier.width(12.dp))
+                                Text(themeChoice(choice), color = Palette.text)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { pickingTheme = false }) { Text(stringResource(R.string.settings_close)) } },
+            )
+        }
     }
 
     if (pickingLock) {
@@ -916,6 +963,13 @@ private fun HealthPanel(ids: List<String>, entries: List<Entry>, kind: String, o
 }
 
 private const val TRASH_DAYS = 30L
+
+@Composable
+private fun themeChoice(mode: ThemeMode): String = when (mode) {
+    ThemeMode.SYSTEM -> stringResource(R.string.theme_system)
+    ThemeMode.LIGHT -> stringResource(R.string.theme_light)
+    ThemeMode.DARK -> stringResource(R.string.theme_dark)
+}
 
 @Composable
 private fun lockChoice(mode: LockAfter): String = when (mode) {

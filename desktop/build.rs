@@ -3,7 +3,7 @@ use std::path::Path;
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 use qt_build_utils::{QResource, QResourceFile, QResources};
 
-const QML: [&str; 19] = [
+const QML: [&str; 20] = [
     "qml/AppDialog.qml",
     "qml/Main.qml",
     "qml/Overlay.qml",
@@ -18,6 +18,7 @@ const QML: [&str; 19] = [
     "qml/Mark.qml",
     "qml/OverlayButton.qml",
     "qml/TesseraPalette.qml",
+    "qml/ThemeState.qml",
     "qml/TotpBadge.qml",
     "qml/ImportExport.qml",
     "qml/Activity.qml",
@@ -29,6 +30,7 @@ fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut resources_files: Vec<QResourceFile> = [
         "qml/Search.js",
+        "qml/Theme.js",
         "qml/Groups.js",
         "qml/qr-code.png",
         "qml/icons/source-tessera.svg",

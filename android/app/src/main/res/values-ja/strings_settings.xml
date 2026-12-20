@@ -62,6 +62,10 @@
     <string name="settings_lock_now">今すぐロック</string>
 
     <string name="settings_appearance_section">表示</string>
+    <string name="settings_theme">テーマ</string>
+    <string name="theme_system">システム</string>
+    <string name="theme_light">ライト</string>
+    <string name="theme_dark">ダーク</string>
     <string name="settings_website_icons">ウェブサイトのアイコン</string>
     <string name="settings_website_icons_subtitle">サイトから直接取得</string>
 

@@ -1411,6 +1411,13 @@ impl Controller {
         }
     }
 
+    pub fn set_theme(&mut self, theme: String) {
+        if settings::THEMES.contains(&theme.as_str()) && self.settings.theme != theme {
+            self.settings.theme = theme;
+            self.save_settings();
+        }
+    }
+
     pub fn set_lock_after(&mut self, minutes: u32) {
         if settings::LOCK_CHOICES.contains(&minutes) && self.settings.lock_after != minutes {
             self.settings.lock_after = minutes;
@@ -2625,11 +2632,15 @@ mod tests {
         controller.set_language("ru".into());
         controller.set_tray_icon(false);
         controller.set_website_icons(false);
+        controller.set_theme("neon".into());
+        assert_eq!(controller.settings.theme, "system", "only the offered themes are accepted");
+        controller.set_theme("light".into());
         controller.set_generator("pin".into(), 8);
         let saved = settings::load(directory.path());
         assert_eq!((saved.shortcut.as_str(), saved.autostart, saved.lock_after, saved.clipboard_seconds), ("Meta+Shift+P", true, 240, 60));
         assert_eq!((saved.language.as_str(), saved.tray_icon, saved.website_icons), ("ru", false, false));
         assert_eq!((saved.generator_style.as_str(), saved.generator_length), ("pin", 8));
+        assert_eq!(saved.theme, "light");
         controller.set_shortcut(String::new());
         assert_eq!(controller.settings.shortcut, "");
         assert!(controller.take_effects().iter().any(|effect| matches!(effect, Effect::BindShortcut(None))));

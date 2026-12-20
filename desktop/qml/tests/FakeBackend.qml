@@ -5,6 +5,8 @@ QtObject {
     property bool mainVisible: true
     property string mainSection: "passwords"
     property bool undoAvailable: false
+    property bool systemDark: false
+    property bool appliedThemeDark: false
     property bool sshKeys: false
     property string generatorLengths: "{\"strong\":{\"from\":8,\"to\":64,\"initial\":20},\"words\":{\"from\":4,\"to\":8,\"initial\":4},\"pin\":{\"from\":4,\"to\":12,\"initial\":6},\"letters\":{\"from\":8,\"to\":64,\"initial\":20},\"symbols\":{\"from\":8,\"to\":64,\"initial\":20}}"
     property var prefs: ({
@@ -23,6 +25,7 @@ QtObject {
         "generatorStyle": "strong",
         "generatorLength": 20,
         "websiteIcons": true,
+        "theme": "system",
         "vault": true,
         "listening": "",
         "recovery": false
@@ -112,6 +115,8 @@ QtObject {
     function setClipboardSeconds(seconds) { prefs.clipboardSeconds = seconds; record("setClipboardSeconds", [seconds]); commit() }
     function setGenerator(style, length) { prefs.generatorStyle = style; prefs.generatorLength = length; record("setGenerator", [style, length]); commit() }
     function setWebsiteIcons(enabled) { prefs.websiteIcons = enabled; record("setWebsiteIcons", [enabled]); commit() }
+    function setTheme(theme) { prefs.theme = theme; record("setTheme", [theme]); commit() }
+    function applyThemeDark(dark) { appliedThemeDark = dark; record("applyThemeDark", [dark]) }
     function dismissSetup() { prefs.setupDone = true; record("dismissSetup"); commit() }
     function setListen(enabled) { record("setListen", [enabled]) }
     function addDevice(name) { record("addDevice", [name]) }

@@ -186,8 +186,12 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
             Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Tessera", style = MaterialTheme.typography.displaySmall, color = Palette.text)
-                        SyncLine(sync, newerFormat = newerFormat, onNewerFormat = { newerFormatHelp = true })
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Mark(28.dp, Modifier.testTag("titleMark"))
+                            Spacer(Modifier.width(10.dp))
+                            Text("Tessera", style = MaterialTheme.typography.displaySmall, color = Palette.text)
+                        }
+                        SyncLine(sync, newerFormat = newerFormat, onNewerFormat = { newerFormatHelp = true }, modifier = Modifier.padding(start = 38.dp))
                     }
                     IconAction(Icons.Rounded.Lock, stringResource(R.string.vault_lock), onClick = { vault.lock() }, tint = Palette.muted, tag = "lock")
                     IconAction(Icons.Rounded.Settings, stringResource(R.string.vault_settings), onClick = onSettings, tint = Palette.muted, tag = "settings")
@@ -374,7 +378,7 @@ private class Collapsing(private val scope: CoroutineScope) {
 }
 
 @Composable
-private fun SyncLine(sync: SyncState, newerFormat: Boolean, onNewerFormat: () -> Unit) {
+private fun SyncLine(sync: SyncState, newerFormat: Boolean, onNewerFormat: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val now = rememberNow()
     var fresh by remember { mutableStateOf(false) }
@@ -410,7 +414,7 @@ private fun SyncLine(sync: SyncState, newerFormat: Boolean, onNewerFormat: () ->
         color = color,
         maxLines = if (newerFormat) 2 else 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
+        modifier = modifier
             .padding(top = 2.dp, bottom = 14.dp)
             .then(if (newerFormat) Modifier.clickable(role = Role.Button, onClick = onNewerFormat) else Modifier)
             .testTag("syncStatus"),

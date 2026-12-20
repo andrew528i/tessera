@@ -1013,6 +1013,7 @@ class AutofillActivity : SheetActivity() {
         val scroll = rememberScrollState()
         val fade by remember { derivedStateOf { scroll.canScrollForward } }
         val fadeWidth = 36.dp
+        val fadeColor = Palette.raised
         Box(
             Modifier
                 .fillMaxWidth()
@@ -1021,7 +1022,7 @@ class AutofillActivity : SheetActivity() {
                     if (fade) {
                         val width = fadeWidth.toPx()
                         drawRect(
-                            brush = Brush.horizontalGradient(listOf(Color.Transparent, Palette.raised), startX = size.width - width, endX = size.width),
+                            brush = Brush.horizontalGradient(listOf(Color.Transparent, fadeColor), startX = size.width - width, endX = size.width),
                             topLeft = Offset(size.width - width, 0f),
                             size = Size(width, size.height),
                         )

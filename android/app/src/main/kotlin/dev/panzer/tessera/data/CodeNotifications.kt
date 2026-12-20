@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import androidx.core.content.ContextCompat
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -54,8 +55,10 @@ object CodeNotifications {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val title = context.getString(R.string.sms_code_from, source)
+        val accent = ContextCompat.getColor(context, R.color.accent)
         val notification = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_autofill)
+            .setColor(accent)
             .setContentTitle(title)
             .setContentText(context.getString(R.string.sms_tap_to_copy))
             .setCategory(Notification.CATEGORY_STATUS)
@@ -68,6 +71,7 @@ object CodeNotifications {
             .setPublicVersion(
                 Notification.Builder(context, channel)
                     .setSmallIcon(R.drawable.ic_autofill)
+                    .setColor(accent)
                     .setContentTitle(if (mail) title else context.getString(R.string.sms_code))
                     .build(),
             )

@@ -65,6 +65,10 @@
     <string name="settings_lock_now">Lock now</string>
 
     <string name="settings_appearance_section">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
     <string name="settings_website_icons">Website icons</string>
     <string name="settings_website_icons_subtitle">Fetched from the sites themselves</string>
 

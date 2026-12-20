@@ -9,6 +9,7 @@
 #include <QtCore/QVariant>
 #include <QtGui/QAction>
 #include <QtGui/QClipboard>
+#include <QtGui/QPalette>
 #include <QtGui/QDesktopServices>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
@@ -120,6 +121,45 @@ void copyText(const QString& text, bool secret)
         data->setData(QStringLiteral("x-kde-passwordManagerHint"), QByteArrayLiteral("secret"));
     }
     QGuiApplication::clipboard()->setMimeData(data);
+}
+
+void applyTheme(bool dark)
+{
+    QPalette palette;
+    if (dark) {
+        palette.setColor(QPalette::Window, QColor(QStringLiteral("#141619")));
+        palette.setColor(QPalette::WindowText, QColor(QStringLiteral("#edeff2")));
+        palette.setColor(QPalette::Base, QColor(QStringLiteral("#1c1f23")));
+        palette.setColor(QPalette::AlternateBase, QColor(QStringLiteral("#23272c")));
+        palette.setColor(QPalette::Text, QColor(QStringLiteral("#edeff2")));
+        palette.setColor(QPalette::Button, QColor(QStringLiteral("#1c1f23")));
+        palette.setColor(QPalette::ButtonText, QColor(QStringLiteral("#edeff2")));
+        palette.setColor(QPalette::Highlight, QColor(QStringLiteral("#3d8bfd")));
+        palette.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#ffffff")));
+        palette.setColor(QPalette::ToolTipBase, QColor(QStringLiteral("#1c1f23")));
+        palette.setColor(QPalette::ToolTipText, QColor(QStringLiteral("#edeff2")));
+    } else {
+        palette.setColor(QPalette::Window, QColor(QStringLiteral("#f4f5f7")));
+        palette.setColor(QPalette::WindowText, QColor(QStringLiteral("#16181b")));
+        palette.setColor(QPalette::Base, QColor(QStringLiteral("#ffffff")));
+        palette.setColor(QPalette::AlternateBase, QColor(QStringLiteral("#e8eaee")));
+        palette.setColor(QPalette::Text, QColor(QStringLiteral("#16181b")));
+        palette.setColor(QPalette::Button, QColor(QStringLiteral("#edeff2")));
+        palette.setColor(QPalette::ButtonText, QColor(QStringLiteral("#16181b")));
+        palette.setColor(QPalette::Highlight, QColor(QStringLiteral("#2f6feb")));
+        palette.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#ffffff")));
+        palette.setColor(QPalette::ToolTipBase, QColor(QStringLiteral("#ffffff")));
+        palette.setColor(QPalette::ToolTipText, QColor(QStringLiteral("#16181b")));
+    }
+    if (QGuiApplication::instance()) {
+        QApplication::setPalette(palette);
+    }
+    if (trayMenu) {
+        trayMenu->setPalette(palette);
+        trayMenu->setStyleSheet(dark
+            ? QStringLiteral("QMenu { background: #1c1f23; color: #edeff2; border: 1px solid #282c32; } QMenu::item:selected { background: #262c35; } QMenu::separator { height: 1px; background: #282c32; }")
+            : QStringLiteral("QMenu { background: #ffffff; color: #16181b; border: 1px solid #dde0e5; } QMenu::item:selected { background: #e6e9ef; } QMenu::separator { height: 1px; background: #dde0e5; }"));
+    }
 }
 
 void prepareApplication()

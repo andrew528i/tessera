@@ -1877,4 +1877,22 @@ mod tests {
         assert_eq!(verdict.roles, vec![Role::Other, Role::Password]);
         assert!(verdict.usernames.is_empty());
     }
+
+    #[test]
+    fn a_phone_field_with_a_password_type_and_a_cyrillic_login_word_is_not_a_username() {
+        let field = Field {
+            key: "phone".into(),
+            title: Some("логин".into()),
+            html_type: "password".into(),
+            kind: FieldKind::Phone,
+            visible: true,
+            max_length: -1,
+            ..Field::default()
+        };
+        let verdict = classify_fields(vec![field]);
+        assert_eq!(verdict.roles, vec![Role::Other]);
+        assert_eq!(verdict.reasons, vec!["phone field"]);
+        assert!(verdict.usernames.is_empty());
+        assert!(verdict.passwords.is_empty());
+    }
 }

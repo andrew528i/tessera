@@ -317,8 +317,15 @@ class Vault(
         nameNetworks()
         reload()
         _hiddenInfo.value = runCatching { call { it.hiddenStatus() } }.getOrNull()
+        val hiddenBefore = hiddenOpen || lastSpaceHidden
         hiddenOpen = runCatching { call { it.isHidden() } }.getOrDefault(false)
         lastSpaceHidden = hiddenOpen
+        if (!hiddenOpen && hiddenBefore) {
+            RecentLogins.clear()
+            ConfirmedSaves.clear()
+            PendingGenerated.clearAll()
+            BrowserDomains.clear()
+        }
     }
 
     fun isHidden(): Boolean = hiddenOpen

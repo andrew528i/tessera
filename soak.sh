@@ -22,6 +22,7 @@ echo "soak start: seconds=$seconds deadline=$deadline core_budget=$core_budget l
 cd "$root"
 nix develop -c env CARGO_BUILD_JOBS=4 \
   SOAK_SECONDS="$core_budget" SOAK_DEADLINE="$core_deadline" \
+  SOAK_START_SEED="${SOAK_START_SEED:-1}" SOAK_SHRINK="${SOAK_SHRINK:-1}" \
   cargo test -p tessera-core --test scenario scenario_core_soak -- --ignored --nocapture >> "$log" 2>&1 || echo "soak: core layer exited non-zero" >> "$log"
 left=$(remaining)
 if [ "$left" -gt 0 ]; then

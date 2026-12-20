@@ -194,6 +194,10 @@ def hide_quick(app):
         wait("the quick window to hide", lambda: not app.quick_visible(), 8.0)
 
 
+def is_locked_status(text):
+    return "is locked" in text.lower()
+
+
 def text_contains_secret(app, secrets):
     visible = " ".join(app.labels())
     for secret in secrets:
@@ -221,7 +225,7 @@ class Walk:
 
     def check_locked_ui(self):
         status = self.app.tray_status()
-        if "locked" not in status.lower():
+        if not is_locked_status(status):
             raise Failure(f"after locking, the tray still says {status!r}")
         visible = " ".join(self.app.labels())
         if "Unlock Tessera" not in visible:
@@ -262,7 +266,7 @@ class Walk:
 
     def action_lock(self):
         self.app.tray_click("Lock")
-        wait("the locked tray state", lambda: "locked" in self.app.tray_status().lower(), 10.0)
+        wait("the locked tray state", lambda: is_locked_status(self.app.tray_status()), 10.0)
         self.locked = True
         self.check_locked_ui()
         return "tray Lock"
@@ -271,7 +275,7 @@ class Walk:
         self.app.tray_click("Unlock…")
         wait("the quick unlock window from the tray", self.app.quick_visible, 10.0)
         self.app.unlock_quick()
-        wait("the unlocked tray state", lambda: "locked" not in self.app.tray_status().lower(), 10.0)
+        wait("the unlocked tray state", lambda: not is_locked_status(self.app.tray_status()), 10.0)
         self.locked = False
         hide_quick(self.app)
         return "tray Unlock… with the master password"

@@ -72,11 +72,13 @@ android {
             dimension = "store"
             signingConfig = signingConfigs.getByName("release")
             buildConfigField("boolean", "SMS", "true")
+            buildConfigField("boolean", "NOTIFICATION_CODES", "true")
         }
         create("play") {
             dimension = "store"
             signingConfig = signingConfigs.getByName("upload")
             buildConfigField("boolean", "SMS", "false")
+            buildConfigField("boolean", "NOTIFICATION_CODES", "false")
         }
     }
 

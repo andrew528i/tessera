@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.widget.Toast
+import dev.panzer.tessera.BuildConfig
 import dev.panzer.tessera.R
 
 object CodeNotifications {
@@ -31,8 +32,9 @@ object CodeNotifications {
 
     fun show(context: Context, code: SmsCode) {
         if (!allowed(context)) return
-        val manager = context.getSystemService(NotificationManager::class.java)
         val mail = code.app != null
+        if (mail && !BuildConfig.NOTIFICATION_CODES) return
+        val manager = context.getSystemService(NotificationManager::class.java)
         val channel = if (mail) MAIL_CHANNEL else SMS_CHANNEL
         manager.createNotificationChannel(
             NotificationChannel(

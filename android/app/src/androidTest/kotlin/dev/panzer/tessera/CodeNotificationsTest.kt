@@ -97,6 +97,7 @@ class CodeNotificationsTest {
 
     @Before
     fun prepare() {
+        assumeTrue("codes from notifications are only in the full build", BuildConfig.NOTIFICATION_CODES)
         val password = arguments.getString("password")
         val link = arguments.getString("link2")
         assumeTrue("needs a test hub, run make check", password != null && link != null)

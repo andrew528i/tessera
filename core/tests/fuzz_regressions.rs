@@ -185,11 +185,10 @@ fn f10_a_focused_phone_field_is_not_a_manual_username() {
 }
 
 #[test]
-#[ignore = "F-11"]
 fn f11_a_migration_secret_survives_the_rendered_link() {
     let text = std::str::from_utf8(include_bytes!("fuzz-regressions/F-11.bin")).unwrap();
-    let parsed = Totp::parse(text).unwrap();
-    assert_eq!(Totp::parse(&parsed.uri()).unwrap(), parsed);
+    let error = Totp::parse(text).unwrap_err();
+    assert!(error.to_string().contains("too short"), "{error}");
 }
 
 #[test]

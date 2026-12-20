@@ -212,6 +212,9 @@ impl Totp {
         if totp.secret.is_empty() {
             return Err(invalid("the export has no secret"));
         }
+        if totp.secret.len() < MIN_SECRET {
+            return Err(invalid("the TOTP secret is too short"));
+        }
         totp.algorithm = match algorithm {
             0 | 1 => Algorithm::Sha1,
             2 => Algorithm::Sha256,
@@ -706,6 +709,23 @@ mod tests {
         let link = format!("otpauth-migration://offline?data={}", percent_encode(&base64::engine::general_purpose::STANDARD.encode(&two)));
         assert!(Totp::parse(&link).unwrap_err().to_string().contains("2 accounts"));
         assert!(Totp::parse("otpauth-migration://offline?data=%%%").is_err());
+    }
+
+    #[test]
+    fn a_migration_secret_shorter_than_a_link_accepts_is_refused() {
+        fn bytes(field: u8, value: &[u8]) -> Vec<u8> {
+            let mut out = vec![(field << 3) | 2, value.len() as u8];
+            out.extend_from_slice(value);
+            out
+        }
+        let mut account = bytes(1, &[0u8; MIN_SECRET - 1]);
+        account.extend(bytes(2, b"ACME:john@example.com"));
+        account.extend([4 << 3, 2, 5 << 3, 2, 6 << 3, 2]);
+        let payload = bytes(1, &account);
+        use base64::Engine;
+        let data = base64::engine::general_purpose::STANDARD.encode(&payload);
+        let link = format!("otpauth-migration://offline?data={}", percent_encode(&data));
+        assert!(Totp::parse(&link).unwrap_err().to_string().contains("too short"));
     }
 
     #[test]

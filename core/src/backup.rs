@@ -14,13 +14,29 @@ const MAX_HEADER: usize = 4096;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Info {
     pub created: u64,
-    kdf: KdfParams,
+    pub kdf: KdfParams,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Backup {
     pub items: Vec<Item>,
     pub files: Vec<File>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub opaque: Vec<Opaque>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vault: Option<Id>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub header_kdf: Option<KdfParams>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Opaque {
+    pub id: Id,
+    pub epoch: u32,
+    #[serde(with = "crate::encoding::base64")]
+    pub vector: Vec<u8>,
+    #[serde(with = "crate::encoding::base64")]
+    pub blob: Vec<u8>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -117,7 +133,7 @@ mod tests {
         let mut item = Item::new(Id([1; 16]), Kind::Login, Stamp { millis: 1, counter: 0, device: Id([2; 16]) });
         item.set(field::TITLE, Some("Mail".into()), false, Stamp { millis: 2, counter: 0, device: Id([2; 16]) });
         item.set(field::PASSWORD, Some("secret".into()), true, Stamp { millis: 2, counter: 0, device: Id([2; 16]) });
-        Backup { items: vec![item], files: vec![File { id: Id([3; 16]), data: b"file".to_vec() }] }
+        Backup { items: vec![item], files: vec![File { id: Id([3; 16]), data: b"file".to_vec() }], opaque: Vec::new(), vault: None, header_kdf: None }
     }
 
     #[test]

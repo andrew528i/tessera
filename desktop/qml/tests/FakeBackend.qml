@@ -137,9 +137,9 @@ QtObject {
     function saveEntry(request) { record("saveEntry", [request]) }
     function saveEntryFrom(editor, request) { record("saveEntryFrom", [editor, request]); fake.saveEntry(request) }
     function revertVersion(path, version) { record("revertVersion", [path, version]) }
-    function changePassword(current, fresh, confirm) { record("changePassword", [current, fresh, confirm]) }
+    function changePassword(current, fresh, confirm, hidden, hiddenConfirm) { record("changePassword", [current, fresh, confirm, hidden, hiddenConfirm]) }
     function recover(password) { record("recover", [password]) }
-    function initVault(password, confirm, name, importAfter) { record("initVault", [password, confirm, name, importAfter]) }
+    function initVault(password, confirm, name, importAfter, hidden, hiddenConfirm) { record("initVault", [password, confirm, name, importAfter, hidden, hiddenConfirm]) }
     function joinVault(link, password, name) { record("joinVault", [link, password, name]) }
     function finishOnboarding() {
         info = Object.assign({}, info, { "vault": true, "unlocked": true })

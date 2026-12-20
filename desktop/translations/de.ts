@@ -2855,6 +2855,30 @@
         <source>Restorable for 30 days</source>
         <translation>30 Tage lang wiederherstellbar</translation>
     </message>
+    <message>
+        <source>Add a hidden space (optional)</source>
+        <translation>Versteckten Bereich hinzufügen (optional)</translation>
+    </message>
+    <message>
+        <source>Hidden password (at least 8 characters)</source>
+        <translation>Verstecktes Passwort (mindestens 8 Zeichen)</translation>
+    </message>
+    <message>
+        <source>Repeat the hidden password</source>
+        <translation>Verstecktes Passwort wiederholen</translation>
+    </message>
+    <message>
+        <source>Create a hidden space</source>
+        <translation>Versteckten Bereich erstellen</translation>
+    </message>
+    <message>
+        <source>Deniability is weaker: not every device understands the hidden space yet</source>
+        <translation>Die Abstreitbarkeit ist schwächer: Noch versteht nicht jedes Gerät den versteckten Bereich</translation>
+    </message>
+    <message>
+        <source>Deniability is weaker: the hidden space is larger than its target</source>
+        <translation>Die Abstreitbarkeit ist schwächer: Der versteckte Bereich ist größer als sein Ziel</translation>
+    </message>
 </context>
 <context>
     <name>Overlay</name>
@@ -4490,6 +4514,16 @@
         <location filename="rust.cpp" line="1"/>
         <source>The scanned code was not saved.</source>
         <translation>Der gescannte Code wurde nicht gespeichert.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="129"/>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>Das versteckte Passwort braucht mindestens 8 Zeichen</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="128"/>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>Das versteckte Passwort muss sich vom normalen Passwort unterscheiden</translation>
     </message>
 </context>
 <context>

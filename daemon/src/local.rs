@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tessera_api::{
     ActivityView, ApiError, AppView, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedFile, ExportedPasskey, FieldInput, WebsiteIconView,
-    File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, ImportPreviewView, ImportReport, InviteView,
+    File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, HiddenView, ImportPreviewView, ImportReport, InviteView,
     Moved, Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
 };
 use tessera_core::clock::now_millis;
@@ -133,6 +133,7 @@ impl Session {
         match request {
             Request::Status => self.status(),
             Request::Init { password } => self.init(&password),
+            Request::InitWithHidden { password, hidden } => self.init_with_hidden(&password, Some(&hidden)),
             Request::Unlock { password } => self.unlock(&password),
             Request::Lock => {
                 self.lock();
@@ -330,6 +331,7 @@ impl Session {
                 done()
             }
             Request::ChangePassword { current, new } => self.change_password(&current, &new),
+            Request::ChangePasswordWithHidden { current, new, hidden } => self.change_password_with_hidden(&current, &new, Some(&hidden)),
             Request::Sync => self.shared.handle.block_on(self.shared.sync_all()).and_then(ok),
             Request::Devices => devices(&self.shared),
             Request::Invite { name } => invite(&self.shared, vault, name.as_deref()),
@@ -437,6 +439,7 @@ impl Session {
             }
             Request::Status
             | Request::Init { .. }
+            | Request::InitWithHidden { .. }
             | Request::Unlock { .. }
             | Request::Lock
             | Request::Pair { .. }
@@ -449,10 +452,21 @@ impl Session {
 
     fn status(&mut self) -> Reply {
         let sync = self.shared.status();
+        let mut hidden = false;
+        let mut hidden_status = None;
         let (recovery, newer_format) = match self.vault.as_mut() {
             Some(vault) => {
                 let recovery = vault.needs_recovery().unwrap_or(false);
                 let newer_format = vault.newer_format().unwrap_or(false);
+                if vault.space() == tessera_core::Space::Hidden {
+                    hidden = true;
+                    hidden_status = vault.hidden_status().ok().flatten().map(|status| HiddenView {
+                        waiting_for_devices: status.waiting_for_devices,
+                        weaker_deniability: status.weaker_deniability,
+                        entries: status.entries as u32,
+                        opaque_rows: status.opaque_rows as u32,
+                    });
+                }
                 (recovery, newer_format)
             }
             None => (false, false),
@@ -466,15 +480,27 @@ impl Session {
             sync_error: sync.error,
             recovery,
             newer_format,
+            hidden,
+            hidden_status,
         })
     }
 
     fn init(&mut self, password: &Secret) -> Reply {
+        self.init_with_hidden(password, None)
+    }
+
+    fn init_with_hidden(&mut self, password: &Secret, hidden: Option<&Secret>) -> Reply {
         if Vault::is_set_up(&self.shared.replica)? {
             return Err(ApiError::new(ErrorCode::Invalid, "this device already holds a vault"));
         }
         check_password(password)?;
-        let mut vault = Vault::create(&self.shared.replica, password.as_bytes(), KdfParams::recommended()?)?;
+        if let Some(hidden) = hidden {
+            if hidden.as_bytes() == password.as_bytes() {
+                return Err(ApiError::new(ErrorCode::Invalid, "the hidden password must be different from the ordinary one"));
+            }
+            check_password(hidden)?;
+        }
+        let mut vault = Vault::create_with_hidden(&self.shared.replica, password.as_bytes(), hidden.map(|secret| secret.as_bytes()), KdfParams::recommended()?)?;
         let statement = vault.sign_claim(self.shared.self_claim())?;
         vault.add_statements(&[statement])?;
         self.opened(vault);
@@ -579,6 +605,10 @@ impl Session {
     }
 
     fn change_password(&mut self, current: &Secret, new: &Secret) -> Reply {
+        self.change_password_with_hidden(current, new, None)
+    }
+
+    fn change_password_with_hidden(&mut self, current: &Secret, new: &Secret, hidden: Option<&Secret>) -> Reply {
         let vault = self.vault.take().ok_or_else(locked)?;
         let verified = vault.header().and_then(|header| header.unlock(current.as_bytes()));
         if let Err(error) = verified {
@@ -589,8 +619,25 @@ impl Session {
             self.vault = Some(vault);
             return Err(error);
         }
+        if let Some(hidden) = hidden {
+            if let Err(error) = check_password(hidden) {
+                self.vault = Some(vault);
+                return Err(error);
+            }
+            if hidden.as_bytes() == current.as_bytes() || hidden.as_bytes() == new.as_bytes() {
+                self.vault = Some(vault);
+                return Err(ApiError::new(ErrorCode::Invalid, "the hidden password must be different from the ordinary one"));
+            }
+        }
         let mut vault = vault;
-        let result = vault.change_password(new.as_bytes(), KdfParams::recommended()?).map(|_| vault).map_err(ApiError::from);
+        let result = (|| -> tessera_core::Result<Vault> {
+            vault.change_password(new.as_bytes(), KdfParams::recommended()?)?;
+            if let Some(hidden) = hidden {
+                vault.create_hidden_space(new.as_bytes(), hidden.as_bytes())?;
+            }
+            Ok(vault)
+        })()
+        .map_err(ApiError::from);
         match result {
             Ok(vault) => {
                 self.dirty = true;

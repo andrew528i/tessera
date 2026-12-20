@@ -1,0 +1,378 @@
+package dev.panzer.tessera
+
+import android.content.pm.ApplicationInfo
+import android.view.WindowManager
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.printToString
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import dev.panzer.tessera.autofill.RecentLogins
+import dev.panzer.tessera.autofill.Target
+import dev.panzer.tessera.data.Diagnostics
+import dev.panzer.tessera.data.Stage
+import dev.panzer.tessera.ui.MainActivity
+import java.io.File
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import uniffi.tessera.FieldValue
+import uniffi.tessera.Kind
+
+@RunWith(AndroidJUnit4::class)
+class HiddenSpaceTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val arguments = InstrumentationRegistry.getArguments()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(instrumentation)
+    private val app = instrumentation.targetContext.applicationContext as TesseraApplication
+    private val target = instrumentation.context.packageName
+    private val ordinary = "correct horse battery"
+    private val hidden = "quiet hidden battery"
+
+    private fun shell(command: String) = device.executeShellCommand(command)
+
+    private fun SemanticsNodeInteractionsProvider.exists(tag: String) =
+        onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(tag: String, millis: Long = 60_000) {
+        try {
+            compose.waitUntil(millis) { compose.exists(tag) }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("\"$tag\" did not appear, the screen shows:\n" + compose.onRoot().printToString(), timeout)
+        }
+    }
+
+    private fun type(tag: String, text: String) {
+        compose.onNodeWithTag(tag).performTextClearance()
+        compose.onNodeWithTag(tag).performTextInput(text)
+    }
+
+    private fun field(hint: String): UiObject2 =
+        device.wait(Until.findObject(By.hint(hint)), 15_000)
+            ?: error("no \"$hint\" field, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+
+    private fun pick(text: String): UiObject2 =
+        device.wait(Until.findObject(By.text(text)), 15_000)
+            ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+
+    private fun setupAutofill() {
+        shell("settings put secure autofill_service ${app.packageName}/dev.panzer.tessera.autofill.TesseraAutofillService")
+        val plain = "$target/dev.panzer.tessera.PlainKeyboard"
+        shell("ime enable $plain")
+        shell("ime set $plain")
+    }
+
+    private fun showMain() {
+        shell("am start -W -n ${app.packageName}/dev.panzer.tessera.ui.MainActivity")
+        device.waitForIdle()
+    }
+
+    private fun form() {
+        device.wait(Until.findObject(By.text("No thanks")), 1_500)?.click()
+        shell("am start -W -f 0x10008000 -n $target/dev.panzer.tessera.LoginFormActivity --es fields username,password")
+        device.wait(Until.findObject(By.textStartsWith("filled:")), 10_000)
+            ?: error("the login form did not open")
+    }
+
+    private fun filled(expected: String) {
+        device.wait(Until.findObject(By.text("filled: $expected")), 10_000) ?: error("the form does not show $expected")
+    }
+
+    private fun unlockUi(password: String, hiddenSpace: Boolean) {
+        waitFor("password")
+        compose.onNodeWithTag("password").performTextInput(password)
+        compose.onNodeWithTag("unlock").performClick()
+        waitFor("entries")
+        assertEquals(hiddenSpace, app.vault.hiddenInfo.value != null)
+        assertEquals(hiddenSpace, app.vault.isHidden())
+    }
+
+    private fun fresh(password: String) {
+        shell("pm grant ${app.packageName} android.permission.POST_NOTIFICATIONS")
+        shell("pm grant ${app.packageName} android.permission.ACCESS_LOCAL_NETWORK")
+        shell("pm grant ${app.packageName} android.permission.RECEIVE_SMS")
+        runBlocking {
+            if (app.vault.stage.value == Stage.Unpaired) return@runBlocking
+            if (app.vault.stage.value != Stage.Unlocked) app.vault.unlock(password)
+            app.vault.enter()
+            app.vault.reset(password)
+        }
+        waitFor("createVault")
+    }
+
+    private fun leaveFresh(password: String) {
+        runBlocking {
+            if (app.vault.stage.value == Stage.Unpaired) return@runBlocking
+            if (app.vault.stage.value != Stage.Unlocked) app.vault.unlock(password)
+            app.vault.enter()
+            app.vault.reset(password)
+        }
+    }
+
+    private fun createFromUi(password: String, name: String, hiddenPassword: String?) {
+        waitFor("createVault")
+        compose.onNodeWithTag("createVault").performClick()
+        waitFor("newPassword")
+        type("newPassword", password)
+        type("repeatPassword", password)
+        compose.onNodeWithTag("create").assertIsEnabled()
+        if (hiddenPassword != null) {
+            compose.onNodeWithTag("hiddenToggle").performScrollTo().performClick()
+            waitFor("hiddenPassword")
+            type("hiddenPassword", hiddenPassword)
+            type("hiddenRepeat", hiddenPassword)
+        }
+        type("deviceName", name)
+        compose.onNodeWithTag("create").assertIsEnabled().performClick()
+        waitFor("bring")
+        compose.onNodeWithTag("bringSkip").performClick()
+        waitFor("setup")
+        compose.onNodeWithTag("setupDone").performScrollTo().performClick()
+        waitFor("entries")
+    }
+
+    private fun textFiles(): List<File> {
+        val roots = listOfNotNull(app.filesDir, app.cacheDir, app.noBackupFilesDir, app.getExternalFilesDir(null), app.filesDir.parentFile?.let { File(it, "shared_prefs") })
+        return roots.flatMap { root -> root.walkTopDown().filter { it.isFile }.toList() }
+    }
+
+    private fun contains(file: File, marker: String): Boolean = runCatching { file.readBytes().toString(Charsets.ISO_8859_1).contains(marker) }.getOrDefault(false)
+
+    @After
+    fun clean() {
+        runCatching { instrumentation.runOnMainSync { app.vault.lock() } }
+        RecentLogins.forget(Target(null, target))
+        runCatching { shell("settings delete secure autofill_service") }
+        runCatching { shell("ime set com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME") }
+    }
+
+    @Test
+    fun createsAtSetupUnlocksEachSpaceOnlyAndLeavesNoTrace() {
+        assumeTrue("needs a freshly installed app, run make check", arguments.getString("fresh") != null)
+        fresh(ordinary)
+        compose.onNodeWithTag("createVault").performClick()
+        waitFor("newPassword")
+        type("newPassword", ordinary)
+        type("repeatPassword", ordinary)
+        compose.onNodeWithTag("hiddenToggle").performScrollTo().performClick()
+        waitFor("hiddenPassword")
+        type("hiddenPassword", ordinary)
+        type("hiddenRepeat", ordinary)
+        compose.onNodeWithTag("create").assertIsNotEnabled()
+        type("hiddenPassword", hidden)
+        type("hiddenRepeat", hidden)
+        type("deviceName", "Hidden phone")
+        compose.onNodeWithTag("create").assertIsEnabled().performClick()
+        waitFor("bring")
+        compose.onNodeWithTag("bringSkip").performClick()
+        waitFor("setup")
+        compose.onNodeWithTag("setupDone").performScrollTo().performClick()
+        waitFor("entries")
+
+        val hiddenTitle = "hidden-audit-title-73"
+        val hiddenDomain = "hidden-audit.example"
+        compose.onNodeWithTag("lock").performClick()
+        waitFor("password")
+        unlockUi(hidden, hiddenSpace = true)
+        runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", hiddenTitle, false),
+                    FieldValue("username", "hidden-user-73", false),
+                    FieldValue("password", "hidden-pass-73", true),
+                    FieldValue("urls", "https://$hiddenDomain", false),
+                ),
+                null,
+            )
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Hidden autofill login", false),
+                    FieldValue("username", "hiddenuser", false),
+                    FieldValue("password", "hiddenpass", true),
+                    FieldValue("urls", "androidapp://$target", false),
+                ),
+                null,
+            )
+        }
+        waitFor("entry:$hiddenTitle")
+
+        val secureBefore = runBlocking { app.settings.values.first().secureScreen }
+        runBlocking { app.settings.setSecureScreen(false) }
+        compose.waitUntil(5_000) { app.vault.hiddenInfo.value != null }
+        val flags = compose.activity.window.attributes.flags
+        assertTrue("FLAG_SECURE stays on while the hidden space is open", flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+        runBlocking { app.settings.setSecureScreen(secureBefore) }
+
+        setupAutofill()
+        form()
+        field("Username").click()
+        pick("Hidden autofill login").click()
+        filled("hiddenuser/hiddenpass//")
+        device.pressBack()
+        device.pressBack()
+        showMain()
+
+        val biometricError = assertThrows(Exception::class.java) { runBlocking { app.vault.keySecret() } }
+        assertTrue("a hidden space keeps biometrics for the ordinary space only: $biometricError", biometricError.toString().contains("Biometrics open only the ordinary space"))
+
+        compose.onNodeWithTag("lock").performClick()
+        waitFor("password")
+        assertNull(app.vault.hiddenInfo.value)
+        unlockUi(ordinary, hiddenSpace = false)
+        compose.onNodeWithTag("entry:$hiddenTitle").assertDoesNotExist()
+        runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Ordinary autofill login", false),
+                    FieldValue("username", "ordinaryuser", false),
+                    FieldValue("password", "ordinarypass", true),
+                    FieldValue("urls", "androidapp://$target", false),
+                ),
+                null,
+            )
+            assertTrue("ordinary space has a biometric secret", app.vault.keySecret().isNotEmpty())
+        }
+        form()
+        field("Username").click()
+        assertNotNull("only the ordinary login is offered", device.wait(Until.findObject(By.text("Ordinary autofill login")), 10_000))
+        assertFalse("the hidden login is not offered in the ordinary space", device.hasObject(By.text("Hidden autofill login")))
+        pick("Ordinary autofill login").click()
+        filled("ordinaryuser/ordinarypass//")
+        device.pressBack()
+        device.pressBack()
+        showMain()
+
+        compose.onNodeWithTag("lock").performClick()
+        waitFor("password")
+        unlockUi(hidden, hiddenSpace = true)
+        form()
+        field("Username").click()
+        assertNotNull("the hidden login is offered in the hidden space", device.wait(Until.findObject(By.text("Hidden autofill login")), 10_000))
+        assertFalse("the ordinary login is not offered in the hidden space", device.hasObject(By.text("Ordinary autofill login")))
+        device.pressBack()
+        device.pressBack()
+        showMain()
+        compose.onNodeWithTag("lock").performClick()
+        waitFor("password")
+
+        val hiddenLockedTitle = "hidden-locked-title-73"
+        val hiddenLockedUser = "hidden-locked-user-73"
+        val hiddenLockedPass = "hidden-locked-pass-73"
+        val hiddenLockedDomain = "hidden-locked.example"
+        runBlocking {
+            app.vault.saveLocked(
+                hiddenLockedDomain,
+                null,
+                hiddenLockedTitle,
+                hiddenLockedUser,
+                hiddenLockedPass,
+                "https://$hiddenLockedDomain",
+                null,
+            )
+            assertEquals("the vault stays locked after a hidden locked save", Stage.Locked, app.vault.stage.value)
+            assertTrue("a hidden locked save keeps no local draft", app.locked.load().isEmpty())
+            app.vault.unlock(ordinary)
+            app.vault.enter()
+            assertTrue("the ordinary space never sees the hidden locked save", app.vault.entries.value.none { it.title == hiddenLockedTitle })
+            assertTrue(app.vault.entries.value.none { it.username == hiddenLockedUser })
+            app.vault.lock()
+            app.vault.unlock(hidden)
+            app.vault.enter()
+            assertTrue("the hidden space applies its locked save", app.vault.entries.value.any { it.title == hiddenLockedTitle })
+            assertTrue(app.vault.applyPending(notify = false) == 0)
+            app.vault.lock()
+        }
+        waitFor("password")
+
+        assertTrue(app.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP == 0)
+        val files = textFiles()
+        for (file in files) {
+            for (marker in listOf(hiddenTitle, hiddenDomain, hidden, hiddenLockedTitle, hiddenLockedDomain, hiddenLockedUser, hiddenLockedPass)) {
+                assertFalse("${file.path} mentions a hidden value", contains(file, marker))
+            }
+        }
+        assertFalse("no website icon is cached for a hidden site", File(File(app.cacheDir, "website-icons"), "$hiddenDomain.png").exists())
+        val journal = Diagnostics.records().joinToString("\n") { "${it.area} ${it.message}" }
+        for (marker in listOf(hiddenTitle, hiddenDomain, hidden, hiddenLockedTitle, hiddenLockedDomain, hiddenLockedUser, hiddenLockedPass)) {
+            assertFalse("the diagnostics journal mentions a hidden value: $journal", journal.contains(marker))
+        }
+        assertFalse("the diagnostics journal mentions the hidden space: $journal", journal.lowercase().contains("hidden space"))
+        leaveFresh(ordinary)
+    }
+
+    @Test
+    fun createsLaterThroughChangeMasterPassword() {
+        assumeTrue("needs a freshly installed app, run make check", arguments.getString("fresh") != null)
+        fresh(ordinary)
+        createFromUi(ordinary, "Later phone", null)
+        val next = "second ordinary battery"
+        val laterHidden = "later hidden battery"
+
+        compose.onNodeWithTag("settings").performClick()
+        waitFor("changePassword")
+        compose.onNodeWithTag("changePassword").performScrollTo().performClick()
+        waitFor("currentPassword")
+        type("currentPassword", ordinary)
+        type("newPassword", next)
+        type("repeatPassword", next)
+        compose.onNodeWithTag("hiddenCreateToggle").performClick()
+        waitFor("hiddenPassword")
+        type("hiddenPassword", next)
+        type("hiddenRepeat", next)
+        compose.onNodeWithTag("confirmChange").assertIsNotEnabled()
+        type("hiddenPassword", laterHidden)
+        type("hiddenRepeat", laterHidden)
+        compose.onNodeWithTag("confirmChange").assertIsEnabled().performClick()
+        compose.waitUntil(30_000) { !compose.exists("confirmChange") }
+        compose.onNodeWithTag("back").performScrollTo().performClick()
+        waitFor("entries")
+
+        compose.onNodeWithTag("lock").performClick()
+        waitFor("password")
+        unlockUi(laterHidden, hiddenSpace = true)
+        compose.onNodeWithTag("lock").performClick()
+        waitFor("password")
+        unlockUi(next, hiddenSpace = false)
+        compose.onNodeWithTag("lock").performClick()
+        waitFor("password")
+        compose.onNodeWithTag("password").performTextInput(laterHidden)
+        compose.onNodeWithTag("unlock").performClick()
+        waitFor("entries")
+        assertTrue("the hidden space opens again after locking the ordinary one", app.vault.isHidden())
+        leaveFresh(next)
+    }
+}

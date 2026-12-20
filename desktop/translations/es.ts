@@ -2855,6 +2855,30 @@
         <source>Restorable for 30 days</source>
         <translation>Se pueden restaurar durante 30 días</translation>
     </message>
+    <message>
+        <source>Add a hidden space (optional)</source>
+        <translation>Añadir un espacio oculto (opcional)</translation>
+    </message>
+    <message>
+        <source>Hidden password (at least 8 characters)</source>
+        <translation>Contraseña oculta (al menos 8 caracteres)</translation>
+    </message>
+    <message>
+        <source>Repeat the hidden password</source>
+        <translation>Repite la contraseña oculta</translation>
+    </message>
+    <message>
+        <source>Create a hidden space</source>
+        <translation>Crear un espacio oculto</translation>
+    </message>
+    <message>
+        <source>Deniability is weaker: not every device understands the hidden space yet</source>
+        <translation>La negación es más débil: aún no todos los dispositivos entienden el espacio oculto</translation>
+    </message>
+    <message>
+        <source>Deniability is weaker: the hidden space is larger than its target</source>
+        <translation>La negación es más débil: el espacio oculto es más grande que su objetivo</translation>
+    </message>
 </context>
 <context>
     <name>Overlay</name>
@@ -4490,6 +4514,16 @@
         <location filename="rust.cpp" line="1"/>
         <source>The scanned code was not saved.</source>
         <translation>El código escaneado no se guardó.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="129"/>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>La contraseña oculta necesita al menos 8 caracteres</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="128"/>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>La contraseña oculta debe ser diferente de la contraseña normal</translation>
     </message>
 </context>
 <context>

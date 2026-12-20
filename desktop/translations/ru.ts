@@ -2855,6 +2855,30 @@
         <source>Restorable for 30 days</source>
         <translation>Можно восстановить в течение 30 дней</translation>
     </message>
+    <message>
+        <source>Add a hidden space (optional)</source>
+        <translation>Добавить скрытое пространство (необязательно)</translation>
+    </message>
+    <message>
+        <source>Hidden password (at least 8 characters)</source>
+        <translation>Скрытый пароль (не менее 8 символов)</translation>
+    </message>
+    <message>
+        <source>Repeat the hidden password</source>
+        <translation>Повторите скрытый пароль</translation>
+    </message>
+    <message>
+        <source>Create a hidden space</source>
+        <translation>Создать скрытое пространство</translation>
+    </message>
+    <message>
+        <source>Deniability is weaker: not every device understands the hidden space yet</source>
+        <translation>Правдоподобное отрицание слабее: пока не все устройства понимают скрытое пространство</translation>
+    </message>
+    <message>
+        <source>Deniability is weaker: the hidden space is larger than its target</source>
+        <translation>Правдоподобное отрицание слабее: скрытое пространство больше целевого размера</translation>
+    </message>
 </context>
 <context>
     <name>Overlay</name>
@@ -4490,6 +4514,16 @@
         <location filename="rust.cpp" line="1"/>
         <source>The scanned code was not saved.</source>
         <translation>Отсканированный код не сохранён.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="129"/>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>Скрытому паролю нужно не менее 8 символов</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="128"/>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>Скрытый пароль должен отличаться от обычного пароля</translation>
     </message>
 </context>
 <context>

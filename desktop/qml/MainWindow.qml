@@ -82,6 +82,7 @@ Window {
     property string purgePath: ""
     property bool purgeOpen: false
     property bool changePasswordOpen: false
+    property bool changeHiddenOpen: false
     property bool recordingShortcut: false
     property string recordedShortcut: ""
     property string lastError: ""
@@ -367,6 +368,9 @@ Window {
         changeCurrent.text = ""
         changeNew.text = ""
         changeRepeat.text = ""
+        changeHiddenOpen = false
+        changeHidden.text = ""
+        changeHiddenRepeat.text = ""
         unlock.clearPassword()
         welcome.clearPasswords()
         importExportView.reset()
@@ -1456,13 +1460,17 @@ Window {
 
     component WelcomePanel: Item {
         id: welcomeRoot
-        function goto(mode) { main.welcomeMode = mode; main.wizardError = "" }
+        property bool createHidden: false
+        function goto(mode) { main.welcomeMode = mode; main.wizardError = ""; createHidden = false }
         function clearPasswords() {
             createPassword.text = ""
             createRepeat.text = ""
+            createHiddenPassword.text = ""
+            createHiddenRepeat.text = ""
             joinPassword.text = ""
+            createHidden = false
         }
-        function submitCreate() { main.api.initVault(createPassword.field.text, createRepeat.field.text, createName.field.text, main.welcomeImport) }
+        function submitCreate() { main.api.initVault(createPassword.field.text, createRepeat.field.text, createName.field.text, main.welcomeImport, createHidden ? createHiddenPassword.field.text : "", createHidden ? createHiddenRepeat.field.text : "") }
         function submitJoin() { main.api.joinVault(joinLink.field.text, joinPassword.field.text, joinName.field.text) }
         ColumnLayout {
             objectName: "welcomeChoices"
@@ -1527,6 +1535,9 @@ Window {
             LabeledField { id: createPassword; objectName: "createPassword"; label: qsTr("Master password (at least 8 characters)"); secret: true; echo: false }
             LabeledField { id: createRepeat; objectName: "createRepeat"; label: qsTr("Repeat the password"); secret: true }
             LabeledField { id: createName; objectName: "createName"; label: qsTr("Device name") }
+            OverlayButton { objectName: "createHiddenToggle"; variant: "quiet"; Layout.alignment: Qt.AlignLeft; text: qsTr("Add a hidden space (optional)"); onClicked: welcomeRoot.createHidden = !welcomeRoot.createHidden }
+            LabeledField { visible: welcomeRoot.createHidden; id: createHiddenPassword; objectName: "createHiddenPassword"; label: qsTr("Hidden password (at least 8 characters)"); secret: true }
+            LabeledField { visible: welcomeRoot.createHidden; id: createHiddenRepeat; objectName: "createHiddenRepeat"; label: qsTr("Repeat the hidden password"); secret: true }
             Label { visible: main.wizardError.length > 0; text: main.wizardError; color: theme.danger; font.pixelSize: 12 }
             RowLayout {
                 spacing: 8
@@ -3338,6 +3349,14 @@ Window {
         if (status.syncError && status.syncError.length > 0) {
             return qsTr("Sync failed - %1").arg(status.syncError)
         }
+        if (status.hidden && status.hiddenStatus) {
+            if (status.hiddenStatus.waitingForDevices) {
+                return qsTr("Deniability is weaker: not every device understands the hidden space yet")
+            }
+            if (status.hiddenStatus.weakerDeniability) {
+                return qsTr("Deniability is weaker: the hidden space is larger than its target")
+            }
+        }
         if (status.recovery) {
             return qsTr("Recovery needed")
         }
@@ -3481,6 +3500,7 @@ Window {
 
     Dialog {
         id: changePasswordDialog
+        objectName: "changePasswordDialog"
         visible: main.changePasswordOpen
         title: qsTr("Change master password")
         modal: true
@@ -3492,10 +3512,13 @@ Window {
             LabeledField { id: changeCurrent; objectName: "changeCurrent"; label: qsTr("Current password"); secret: true }
             LabeledField { id: changeNew; objectName: "changeNew"; label: qsTr("New password (at least 8 characters)"); secret: true }
             LabeledField { id: changeRepeat; objectName: "changeRepeat"; label: qsTr("Repeat the new password"); secret: true }
+            OverlayButton { objectName: "changeHiddenToggle"; variant: "quiet"; Layout.alignment: Qt.AlignLeft; text: qsTr("Create a hidden space"); onClicked: main.changeHiddenOpen = !main.changeHiddenOpen }
+            LabeledField { visible: main.changeHiddenOpen; id: changeHidden; objectName: "changeHidden"; label: qsTr("Hidden password (at least 8 characters)"); secret: true }
+            LabeledField { visible: main.changeHiddenOpen; id: changeHiddenRepeat; objectName: "changeHiddenRepeat"; label: qsTr("Repeat the hidden password"); secret: true }
         }
         standardButtons: Dialog.Ok | Dialog.Cancel
-        onAccepted: main.api.changePassword(changeCurrent.text, changeNew.text, changeRepeat.text)
-        onClosed: { main.changePasswordOpen = false; changeCurrent.text = ""; changeNew.text = ""; changeRepeat.text = "" }
+        onAccepted: main.api.changePassword(changeCurrent.text, changeNew.text, changeRepeat.text, main.changeHiddenOpen ? changeHidden.text : "", main.changeHiddenOpen ? changeHiddenRepeat.text : "")
+        onClosed: { main.changePasswordOpen = false; main.changeHiddenOpen = false; changeCurrent.text = ""; changeNew.text = ""; changeRepeat.text = ""; changeHidden.text = ""; changeHiddenRepeat.text = "" }
     }
 
 

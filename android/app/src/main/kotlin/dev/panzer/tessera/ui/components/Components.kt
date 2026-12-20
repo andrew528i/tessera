@@ -124,15 +124,16 @@ fun rememberWebsiteIcon(websites: List<String>, retryIcon: Boolean = false): Ima
             }
         }
         if (value == null) {
+            val hidden = vault.isHidden()
             var shown: String? = null
             websites.mapNotNull(Search::site).distinct().forEach { site ->
-                val found = WebsiteIcons.load(context, site) ?: return@forEach
+                val found = WebsiteIcons.load(context, site, fetch = !hidden) ?: return@forEach
                 if (found.width > (value?.width ?: 0)) {
                     value = found
                     shown = site
                 }
             }
-            if (retryIcon) {
+            if (retryIcon && !hidden) {
                 val target = shown ?: websites.mapNotNull(Search::site).firstOrNull()
                 target?.let { site -> WebsiteIcons.retry(context, site)?.let { value = it } }
             }

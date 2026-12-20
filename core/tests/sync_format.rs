@@ -160,7 +160,11 @@ fn a_newer_row_and_statement_are_kept_intact_and_reported_without_data_loss() {
     let stored = page.versions.iter().find(|version| version.id == future.id).expect("the newer row is stored");
     assert_eq!(stored.blob, future.blob, "the newer row stays byte for byte");
     assert!(phone_replica.statements().unwrap().iter().any(|statement| statement == &future.statement), "the newer statement is kept unchanged");
-    assert_eq!(phone_replica.version_count().unwrap(), 3, "two rows from the desk and nothing invented");
+    assert_eq!(
+        phone_replica.version_count().unwrap(),
+        Replica::open(&desk.path).unwrap().version_count().unwrap(),
+        "every row arrives from the desk and nothing is invented"
+    );
 
     let mut tablet = Device::join("tablet", &phone);
     tablet.unlock();

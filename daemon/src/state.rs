@@ -342,7 +342,7 @@ impl Shared {
         if profile_matches(member, &addresses) {
             return Ok(false);
         }
-        let claim = Claim::Profile { fingerprint: self.me.clone(), kind: DeviceKind::Desktop, addresses, push: None };
+        let claim = Claim::Profile { fingerprint: self.me.clone(), kind: DeviceKind::Desktop, addresses, push: None, version: tessera_core::members::APP_VERSION };
         let statement = sign_device(claim, now_millis(), self.identity.spki(), |message| self.identity.sign(message))?;
         drop(replica);
         lock(&self.server).add_statement(&statement)?;
@@ -458,7 +458,10 @@ impl Shared {
 }
 
 fn profile_matches(member: &Member, addresses: &[String]) -> bool {
-    member.kind == DeviceKind::Desktop && member.addresses == addresses && member.push.is_none()
+    member.kind == DeviceKind::Desktop
+        && member.addresses == addresses
+        && member.push.is_none()
+        && member.version == tessera_core::members::APP_VERSION
 }
 
 pub fn address(host: &str, port: u16) -> String {

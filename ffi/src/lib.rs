@@ -986,6 +986,14 @@ pub struct InboxResult {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct HiddenInfo {
+    pub waiting_for_devices: bool,
+    pub weaker_deniability: bool,
+    pub entries: u32,
+    pub opaque_rows: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct PeerInfo {
     pub fingerprint: String,
     pub name: String,
@@ -1033,6 +1041,7 @@ pub struct Tessera {
     serving: Mutex<Option<Serving>>,
     push: Mutex<Option<Option<String>>>,
     journal: Mutex<Option<PathBuf>>,
+    hidden_last: Mutex<Option<Vec<u8>>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -1103,6 +1112,7 @@ impl Tessera {
             serving: Mutex::new(None),
             push: Mutex::new(None),
             journal: Mutex::new(None),
+            hidden_last: Mutex::new(None),
         }))
     }
 
@@ -1119,7 +1129,46 @@ impl Tessera {
     }
 
     pub fn create_vault(&self, password: String, name: String) -> Outcome<()> {
-        self.found(&Zeroizing::new(password), &name, KdfParams::recommended()?)
+        self.found_with_hidden(&Zeroizing::new(password), None, &name, KdfParams::recommended()?)
+    }
+
+    pub fn create_vault_with_hidden(&self, password: String, hidden: Option<String>, name: String) -> Outcome<()> {
+        let hidden = hidden.map(Zeroizing::new);
+        if let Some(hidden) = &hidden {
+            if hidden.as_str() == password {
+                return Err(TesseraError::Invalid { detail: "the hidden password must be different from the ordinary one".into() });
+            }
+            check_password(hidden)?;
+        }
+        self.found_with_hidden(&Zeroizing::new(password), hidden.as_deref().map(|hidden| hidden.as_bytes()), &name, KdfParams::recommended()?)
+    }
+
+    pub fn create_hidden_space(&self, current: String, hidden: String) -> Outcome<()> {
+        let current = Zeroizing::new(current);
+        let hidden = Zeroizing::new(hidden);
+        check_password(&hidden)?;
+        if current.as_str() == hidden.as_str() {
+            return Err(TesseraError::Invalid { detail: "the hidden password must be different from the ordinary one".into() });
+        }
+        self.with(|vault| {
+            vault.create_hidden_space(current.as_bytes(), hidden.as_bytes())?;
+            Ok(())
+        })
+    }
+
+    pub fn hidden_status(&self) -> Outcome<Option<HiddenInfo>> {
+        self.with(|vault| {
+            Ok(vault.hidden_status()?.map(|status| HiddenInfo {
+                waiting_for_devices: status.waiting_for_devices,
+                weaker_deniability: status.weaker_deniability,
+                entries: status.entries as u32,
+                opaque_rows: status.opaque_rows as u32,
+            }))
+        })
+    }
+
+    pub fn is_hidden(&self) -> bool {
+        lock(&self.vault).as_ref().is_some_and(|vault| vault.space() == tessera_core::Space::Hidden)
     }
 
     pub fn backup_created(&self, backup: Vec<u8>) -> Outcome<u64> {
@@ -1127,7 +1176,8 @@ impl Tessera {
     }
 
     pub fn restore_vault(&self, backup: Vec<u8>, password: String, name: String) -> Outcome<ImportResult> {
-        self.restore_from(&backup, &Zeroizing::new(password), &name, KdfParams::recommended()?)
+        let info = backup::info(&backup)?;
+        self.restore_from(&backup, &Zeroizing::new(password), &name, info.kdf)
     }
 
     pub fn export_backup(&self, password: String) -> Outcome<Vec<u8>> {
@@ -1304,6 +1354,7 @@ impl Tessera {
         self.stop_serving();
         let _guard = lock(&self.syncing);
         self.lock();
+        *lock(&self.hidden_last) = None;
         self.remove(&[VAULT_FILES, &[IDENTITY_FILE]].concat())
     }
 
@@ -1316,6 +1367,7 @@ impl Tessera {
         if Vault::is_set_up(&self.replica)? {
             return Err(TesseraError::Invalid { detail: "This phone already holds a vault".into() });
         }
+        *lock(&self.hidden_last) = None;
         let invite = Invite::parse(&link)?;
         let target = address.unwrap_or_else(|| invite.address());
         let _guard = lock(&self.syncing);
@@ -1493,7 +1545,13 @@ impl Tessera {
 
     pub fn unlock(&self, password: String) -> Outcome<()> {
         let password = Zeroizing::new(password);
-        let vault = Vault::unlock(&self.replica, password.as_bytes())?;
+        let mut vault = Vault::unlock(&self.replica, password.as_bytes())?;
+        let hidden = if vault.space() == tessera_core::Space::Hidden {
+            Some(vault.hidden_inbox_public()?.unwrap_or_default())
+        } else {
+            None
+        };
+        *lock(&self.hidden_last) = hidden;
         *lock(&self.vault) = Some(vault);
         Ok(())
     }
@@ -1503,6 +1561,7 @@ impl Tessera {
         let keys = Keys::from_secret(&secret)?;
         let mut vault = Vault::with_keys(&self.replica, keys)?;
         vault.entries()?;
+        *lock(&self.hidden_last) = None;
         *lock(&self.vault) = Some(vault);
         Ok(())
     }
@@ -1510,6 +1569,9 @@ impl Tessera {
     pub fn key_secret(&self) -> Outcome<Vec<u8>> {
         let guard = lock(&self.vault);
         let vault = guard.as_ref().ok_or(TesseraError::Locked)?;
+        if vault.space() == tessera_core::Space::Hidden {
+            return Err(TesseraError::Invalid { detail: "Biometrics open only the ordinary space".into() });
+        }
         Ok(vault.keys().to_secret().to_vec())
     }
 
@@ -1885,6 +1947,9 @@ impl Tessera {
     }
 
     pub fn can_save_locked(&self) -> Outcome<bool> {
+        if lock(&self.hidden_last).is_some() {
+            return Ok(true);
+        }
         Ok(self.open_replica()?.members()?.inbox.is_some())
     }
 
@@ -1927,7 +1992,14 @@ impl Tessera {
             as_new,
             via_app,
         };
-        let record = inbox::save_locked(&self.replica, &payload, self.identity.spki().to_vec(), |message| self.identity.sign(message))?;
+        let hidden = lock(&self.hidden_last).clone();
+        let record = match hidden {
+            Some(public) if public.is_empty() => {
+                return Err(TesseraError::Invalid { detail: "every device must be updated before this save can be kept".into() });
+            }
+            Some(public) => inbox::save_locked_hidden(&self.replica, &payload, &public, self.identity.spki().to_vec(), |message| self.identity.sign(message))?,
+            None => inbox::save_locked(&self.replica, &payload, self.identity.spki().to_vec(), |message| self.identity.sign(message))?,
+        };
         Ok(record.to_string())
     }
 
@@ -2000,11 +2072,31 @@ impl Tessera {
     }
 
     pub fn change_password(&self, current: String, new: String) -> Outcome<()> {
+        self.change_password_with_hidden(current, new, None)
+    }
+
+    pub fn change_password_with_hidden(&self, current: String, new: String, hidden: Option<String>) -> Outcome<()> {
         let current = Zeroizing::new(current);
         let new = Zeroizing::new(new);
         check_password(&new)?;
-        let mut vault = Vault::unlock(&self.replica, current.as_bytes())?;
-        vault.change_password(new.as_bytes(), KdfParams::recommended()?)?;
+        let hidden = hidden.map(Zeroizing::new);
+        if let Some(hidden) = &hidden {
+            check_password(hidden)?;
+            if hidden.as_str() == current.as_str() || hidden.as_str() == new.as_str() {
+                return Err(TesseraError::Invalid { detail: "the hidden password must be different from the ordinary one".into() });
+            }
+        }
+        let current_vault = Vault::unlock(&self.replica, current.as_bytes())?;
+        let mut vault = current_vault;
+        if hidden.is_none() {
+            vault.change_password(new.as_bytes(), KdfParams::recommended()?)?;
+        } else {
+            let header = vault.header()?;
+            let next = KdfParams { salt: header.kdf.salt.clone(), ..KdfParams::recommended()? };
+            vault.change_password(new.as_bytes(), next)?;
+            vault.create_hidden_space(new.as_bytes(), hidden.as_ref().unwrap().as_bytes())?;
+        }
+        *lock(&self.hidden_last) = None;
         *lock(&self.vault) = Some(vault);
         Ok(())
     }
@@ -2026,6 +2118,7 @@ impl Tessera {
         match work(vault) {
             Err(TesseraError::Rekeyed) => {
                 *guard = None;
+                *lock(&self.hidden_last) = None;
                 Err(TesseraError::Rekeyed)
             }
             other => other,
@@ -2039,14 +2132,19 @@ impl Tessera {
     }
 
     fn found(&self, password: &str, name: &str, kdf: KdfParams) -> Outcome<()> {
+        self.found_with_hidden(password, None, name, kdf)
+    }
+
+    fn found_with_hidden(&self, password: &str, hidden: Option<&[u8]>, name: &str, kdf: KdfParams) -> Outcome<()> {
         if Vault::is_set_up(&self.replica)? {
             return Err(TesseraError::Invalid { detail: "This phone already holds a vault".into() });
         }
         check_password(password)?;
         let name = device_name(name)?;
-        let mut vault = Vault::create(&self.replica, password.as_bytes(), kdf)?;
+        let mut vault = Vault::create_with_hidden(&self.replica, password.as_bytes(), hidden, kdf)?;
         let statement = vault.sign_claim(Claim::Add { fingerprint: self.fingerprint(), name, kind: DeviceKind::Mobile })?;
         vault.add_statements(&[statement])?;
+        *lock(&self.hidden_last) = None;
         *lock(&self.vault) = Some(vault);
         self.publish_profile()
     }
@@ -2055,13 +2153,19 @@ impl Tessera {
         self.with(|vault| Ok(vault.backup(password.as_bytes(), kdf, now_millis())?))
     }
 
-    fn restore_from(&self, backup: &[u8], password: &str, name: &str, kdf: KdfParams) -> Outcome<ImportResult> {
+    fn restore_from(&self, backup: &[u8], password: &str, name: &str, _kdf: KdfParams) -> Outcome<ImportResult> {
         if Vault::is_set_up(&self.replica)? {
             return Err(TesseraError::Invalid { detail: "This phone already holds a vault".into() });
         }
+        let info = backup::info(backup)?;
         let (_, opened) = backup::open(backup, password.as_bytes())?;
+        let kdf = opened.header_kdf.clone().unwrap_or(info.kdf);
         self.found(password, name, kdf)?;
-        let imported = self.with(|vault| Ok(vault.import(&opened)?));
+        let imported = self.with(|vault| {
+            let imported = vault.import(&opened)?;
+            let _ = vault.restore_opaque(&opened)?;
+            Ok(imported)
+        });
         match imported {
             Ok(imported) => Ok(imported.into()),
             Err(error) => {
@@ -2104,10 +2208,14 @@ impl Tessera {
         };
         let addresses = lock(&self.serving).as_ref().map_or_else(|| member.addresses.clone(), |serving| vec![serving.address.clone()]);
         let push = lock(&self.push).clone().unwrap_or_else(|| member.push.clone());
-        if member.kind == DeviceKind::Mobile && member.addresses == addresses && member.push == push {
+        if member.kind == DeviceKind::Mobile
+            && member.addresses == addresses
+            && member.push == push
+            && member.version == tessera_core::members::APP_VERSION
+        {
             return Ok(());
         }
-        let claim = Claim::Profile { fingerprint: me, kind: DeviceKind::Mobile, addresses, push };
+        let claim = Claim::Profile { fingerprint: me, kind: DeviceKind::Mobile, addresses, push, version: tessera_core::members::APP_VERSION };
         let statement = sign_device(claim, now_millis(), self.identity.spki(), |message| self.identity.sign(message))?;
         replica.add_statement(&statement)?;
         Ok(())
@@ -2997,6 +3105,73 @@ mod tests {
         assert!(tessera.entries().unwrap().is_empty());
         assert_eq!(tessera.undo_import(imported.activity).unwrap(), 0);
         assert!(tessera.groups().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_locked_save_after_the_hidden_space_is_applied_only_by_the_hidden_space() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera
+            .create_vault_with_hidden("correct horse battery".into(), Some("quiet hidden battery".into()), "Pixel".into())
+            .unwrap();
+        let add = Claim::Add { fingerprint: tessera.fingerprint(), name: "Pixel".into(), kind: DeviceKind::Mobile };
+        let statement = {
+            let guard = lock(&tessera.vault);
+            guard.as_ref().expect("new vault").sign_claim(add).unwrap()
+        };
+        tessera.with(|vault| Ok(vault.add_statements(&[statement])?)).unwrap();
+        tessera.unlock("quiet hidden battery".into()).unwrap();
+        tessera.lock();
+        assert!(tessera.can_save_locked().unwrap());
+        let save = |title: &str, username: &str, password: &str, domain: &str| {
+            tessera
+                .save_locked(
+                    Some(domain.into()),
+                    None,
+                    title.into(),
+                    Some(username.into()),
+                    password.into(),
+                    None,
+                    None,
+                    None,
+                    None,
+                    1_000,
+                    None,
+                    None,
+                    false,
+                    false,
+                )
+                .unwrap()
+        };
+        let hidden_record = save("Hidden locked", "hidden-user", "hidden-pass", "hidden.example");
+        assert_eq!(hidden_record.len(), 32);
+        tessera.unlock("correct horse battery".into()).unwrap();
+        assert!(tessera.apply_inbox().unwrap().is_empty(), "the ordinary space never applies a hidden save");
+        assert!(tessera.entries().unwrap().is_empty());
+        tessera.lock();
+        tessera.unlock("quiet hidden battery".into()).unwrap();
+        let results = tessera.apply_inbox().unwrap();
+        assert_eq!(results.len(), 1, "{results:?}");
+        assert!(results[0].applied);
+        assert_eq!(results[0].record, hidden_record);
+        assert_eq!(results[0].title.as_deref(), Some("Hidden locked"));
+        assert!(tessera.entries().unwrap().iter().any(|entry| entry.title == "Hidden locked"));
+        tessera.lock();
+
+        tessera.unlock("correct horse battery".into()).unwrap();
+        tessera.lock();
+        let ordinary_record = save("Ordinary locked", "ordinary-user", "ordinary-pass", "ordinary.example");
+        tessera.lock();
+        tessera.unlock("quiet hidden battery".into()).unwrap();
+        assert!(tessera.apply_inbox().unwrap().is_empty(), "the hidden space ignores an ordinary inbox save");
+        assert!(!tessera.entries().unwrap().iter().any(|entry| entry.title == "Ordinary locked"));
+        tessera.lock();
+        tessera.unlock("correct horse battery".into()).unwrap();
+        let results = tessera.apply_inbox().unwrap();
+        assert_eq!(results.len(), 1, "{results:?}");
+        assert!(results[0].applied);
+        assert_eq!(results[0].record, ordinary_record);
+        assert!(tessera.entries().unwrap().iter().any(|entry| entry.title == "Ordinary locked"));
     }
 
     #[test]

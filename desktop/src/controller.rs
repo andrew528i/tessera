@@ -1654,7 +1654,7 @@ impl Controller {
         }
     }
 
-    pub fn init_vault(&mut self, password: Zeroizing<String>, confirm: Zeroizing<String>, _name: String, import_after: bool) {
+    pub fn init_vault(&mut self, password: Zeroizing<String>, confirm: Zeroizing<String>, _name: String, import_after: bool, hidden: Zeroizing<String>, hidden_confirm: Zeroizing<String>) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
             return;
         }
@@ -1666,9 +1666,27 @@ impl Controller {
             self.failed("The passwords do not match");
             return;
         }
+        if !hidden.is_empty() {
+            if hidden.chars().count() < 8 {
+                self.failed("The hidden password needs at least 8 characters");
+                return;
+            }
+            if hidden.as_str() != hidden_confirm.as_str() {
+                self.failed("The passwords do not match");
+                return;
+            }
+            if hidden.as_str() == password.as_str() {
+                self.failed("The hidden password must be different from the ordinary one");
+                return;
+            }
+        }
         self.onboarding(
             move |client| {
-                client.init(&password)?;
+                if hidden.is_empty() {
+                    client.init(&password)?;
+                } else {
+                    client.init_with_hidden(&password, &hidden)?;
+                }
                 client.unlock(&password)
             },
             import_after,
@@ -1954,7 +1972,7 @@ impl Controller {
         }
     }
 
-    pub fn change_password(&mut self, current: Zeroizing<String>, new: Zeroizing<String>, confirm: Zeroizing<String>) {
+    pub fn change_password(&mut self, current: Zeroizing<String>, new: Zeroizing<String>, confirm: Zeroizing<String>, hidden: Zeroizing<String>, hidden_confirm: Zeroizing<String>) {
         if new.chars().count() < 8 {
             self.failed("The master password needs at least 8 characters");
             return;
@@ -1963,7 +1981,30 @@ impl Controller {
             self.failed("The passwords do not match");
             return;
         }
-        self.mutate(move |client| client.change_password(&current, &new), "Master password changed");
+        if !hidden.is_empty() {
+            if hidden.chars().count() < 8 {
+                self.failed("The hidden password needs at least 8 characters");
+                return;
+            }
+            if hidden.as_str() != hidden_confirm.as_str() {
+                self.failed("The passwords do not match");
+                return;
+            }
+            if hidden.as_str() == current.as_str() || hidden.as_str() == new.as_str() {
+                self.failed("The hidden password must be different from the ordinary one");
+                return;
+            }
+        }
+        self.mutate(
+            move |client| {
+                if hidden.is_empty() {
+                    client.change_password(&current, &new)
+                } else {
+                    client.change_password_with_hidden(&current, &new, &hidden)
+                }
+            },
+            "Master password changed",
+        );
     }
 
     pub fn recover(&mut self, password: Zeroizing<String>) {
@@ -2058,6 +2099,8 @@ impl Controller {
         self.editor_main = None;
         self.editor_quick = None;
         self.pending_edit = None;
+        self.last_search.clear();
+        self.last_search_time = None;
         if let Some(pending) = self.pending_totp.take() {
             self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri: pending.uri });
         }
@@ -2123,12 +2166,14 @@ impl Controller {
         eprintln!("Tessera returned {} entries", entries.len());
         let mut wanted = BTreeSet::new();
         let hidden = self.hidden_space();
-        let icons_shown = self.settings.website_icons;
+        let icons_shown = self.settings.website_icons && !hidden;
         for entry in &mut entries {
             let site = entry["urls"].as_str().unwrap_or_default().lines().map(icons::site).find(|site| !site.is_empty()).unwrap_or_default();
             let mut icon = if icons_shown { self.icons.shown(&site) } else { String::new() };
             if let Some(app) = entry["app"].as_str().map(str::to_owned) {
-                if let Some(data) = entry["appIcon"].as_str().filter(|data| !data.is_empty()) {
+                if let Some(data) = entry["appIcon"].as_str().filter(|data| !data.is_empty())
+                    && !hidden
+                {
                     self.icons.remember_app(&app, data);
                 }
                 let app_icon = self.icons.app_shown(&app);
@@ -2181,7 +2226,7 @@ impl Controller {
     }
 
     fn hidden_space(&self) -> bool {
-        false
+        self.status.as_ref().is_some_and(|status| status.hidden)
     }
 
     fn fetch_icons(&mut self, sites: BTreeSet<String>) {
@@ -3011,6 +3056,8 @@ mod tests {
             sync_error: Some("Phone did not answer".into()),
             recovery: false,
             newer_format: false,
+            hidden: false,
+            hidden_status: None,
         });
         let state = controller.tray_state(1_000_000);
         assert_eq!(state.icon, crate::tray::ICON_LOCKED, "a locked client stays locked even when the daemon reports a sync problem");
@@ -3644,6 +3691,32 @@ mod tests {
     }
 
     #[test]
+    fn hidden_entries_do_not_fetch_or_cache_website_icons() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.status = Some(Status {
+            vault: true,
+            unlocked: true,
+            devices: 1,
+            listening: None,
+            last_sync: None,
+            sync_error: None,
+            recovery: false,
+            newer_format: false,
+            hidden: true,
+            hidden_status: None,
+        });
+        let client = fixture.controller.client.clone();
+        client
+            .save_entry(&json!({ "kind": "login", "title": "Hidden", "values": { "urls": "https://hidden.example.com" } }))
+            .unwrap();
+        fixture.controller.load_entries(false);
+        fixture.settle();
+        let tiles = fixture.cache.path().join("tiles");
+        assert!(!tiles.join("hidden.example.com.png").exists());
+        assert!(!fixture.controller.fetching_icons);
+    }
+
+    #[test]
     fn the_list_shows_the_icon_of_the_first_website_and_fetches_only_new_ones() {
         let mut fixture = Fixture::unlocked();
         let client = fixture.controller.client.clone();
@@ -3783,5 +3856,41 @@ mod tests {
         assert!(icons.contains(&("shared.example".to_owned(), 256)), "{icons:?}");
         let shown = fixture.controller.icons.shown("shared.example");
         assert!(shown.ends_with("tiles/shared.example.png?q=0"), "{shown}");
+    }
+
+    #[test]
+    fn hidden_space_unlocks_with_its_password_and_lock_returns_to_unlock() {
+        let daemon = Daemon::start();
+        let client = daemon.client();
+        client.change_password_with_hidden(crate::testing::MASTER, "second ordinary", "quiet hidden").unwrap();
+        client.lock_session();
+        assert!(client.unlock("quiet hidden").is_ok());
+        let status = client.status().unwrap();
+        assert!(status.hidden, "{status:?}");
+        let hidden = status.hidden_status.unwrap();
+        assert!(hidden.opaque_rows >= 64 && hidden.entries == 0);
+        client.save_entry(&json!({ "kind": "login", "title": "Hidden entry", "values": { "password": "secret" } })).unwrap();
+        assert_eq!(client.status().unwrap().hidden_status.unwrap().entries, 1);
+        client.lock_session();
+        assert!(client.unlock("second ordinary").is_ok(), "the ordinary password opens the ordinary vault again");
+        assert!(!client.status().unwrap().hidden);
+        let listed = format!("{:?}", client.entries().unwrap());
+        assert!(!listed.contains("Hidden entry"));
+        client.lock_session();
+        assert!(client.unlock("quiet hidden").is_ok());
+        assert!(format!("{:?}", client.entries().unwrap()).contains("Hidden entry"));
+        client.lock_session();
+        assert!(client.unlock("wrong password").is_err());
+    }
+
+    #[test]
+    fn locking_forgets_the_last_quick_search() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.remember_search("hidden site".into());
+        controller.lock_session(true);
+        controller.take_effects();
+        assert!(controller.last_search.is_empty());
+        assert!(controller.last_search_time.is_none());
     }
 }

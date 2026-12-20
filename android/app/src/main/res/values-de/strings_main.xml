@@ -129,4 +129,11 @@
     <string name="browser_hint_row_title">Autofill in %1$s</string>
     <string name="setup_codes_title">Codes aus Benachrichtigungen</string>
     <string name="setup_codes_text">Liest Einmalcodes und Bestätigungslinks aus Benachrichtigungen von Gmail und anderen Mail-Apps und bietet den Code beim Tippen an. Codes bleiben 5 Minuten im Speicher und werden nie gespeichert.</string>
+    <string name="hidden_add_option">Versteckten Bereich hinzufügen (optional)</string>
+    <string name="hidden_password">Verstecktes Passwort (mindestens 8 Zeichen)</string>
+    <string name="hidden_repeat">Verstecktes Passwort wiederholen</string>
+    <string name="hidden_different">Das versteckte Passwort muss sich vom Master-Passwort unterscheiden</string>
+    <string name="hidden_create_option">Versteckten Bereich erstellen</string>
+    <string name="hidden_warning_waiting">Die Abstreitbarkeit ist schwächer: Noch versteht nicht jedes Gerät den versteckten Bereich</string>
+    <string name="hidden_warning_size">Die Abstreitbarkeit ist schwächer: Der versteckte Bereich ist größer als sein Ziel</string>
 </resources>

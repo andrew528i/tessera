@@ -123,8 +123,9 @@ class MainActivity : FragmentActivity() {
         }
         setContent {
             val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
-            LaunchedEffect(settings.secureScreen) {
-                if (settings.secureScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            val hiddenInfo by app.vault.hiddenInfo.collectAsStateWithLifecycle()
+            LaunchedEffect(settings.secureScreen, hiddenInfo != null, hiddenInfo?.waitingForDevices, hiddenInfo?.weakerDeniability) {
+                if (settings.secureScreen || hiddenInfo != null) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
             LaunchedEffect(veil) { veil.follow(lifecycle) }

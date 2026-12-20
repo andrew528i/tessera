@@ -43,6 +43,11 @@ object PendingGenerated {
     fun clear(target: Target) {
         key(target)?.let(pending::remove)
     }
+
+    @Synchronized
+    fun clearAll() {
+        pending.clear()
+    }
 }
 
 object BrowserDomains {
@@ -61,6 +66,11 @@ object BrowserDomains {
         domains.entries.removeAll { now - it.value.second !in 0 until KEEP_MILLIS }
         val key = packageName?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return domains[key]?.first
+    }
+
+    @Synchronized
+    fun clear() {
+        domains.clear()
     }
 }
 
@@ -104,6 +114,11 @@ object RecentLogins {
     @Synchronized
     fun forget(target: Target) {
         key(target)?.let(logins::remove)
+    }
+
+    @Synchronized
+    fun clear() {
+        logins.clear()
     }
 }
 
@@ -152,6 +167,11 @@ object ConfirmedSaves {
     fun anonymous(target: Target, password: String, now: Long = System.currentTimeMillis()): Boolean {
         saved.removeAll { now - it.at > KEEP_MILLIS }
         return saved.any { sameTarget(it, target) && it.password == password && it.username == null }
+    }
+
+    @Synchronized
+    fun clear() {
+        saved.clear()
     }
 }
 

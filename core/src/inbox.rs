@@ -6,8 +6,9 @@ use rusqlite::TransactionBehavior;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use crate::crypto::Key;
+use crate::crypto::{Key, SEAL_OVERHEAD};
 use crate::error::{Error, Result, invalid};
+use crate::hidden;
 use crate::generated::Origin;
 use crate::id::{ID_LEN, Id};
 use crate::keys;
@@ -28,6 +29,11 @@ const MAGIC: &str = "inbox";
 const DOMAIN: &[u8] = b"tessera/inbox/v1";
 const KEY_PURPOSE: &[u8] = b"tessera/inbox/payload/v1";
 const AAD_DOMAIN: &[u8] = b"tessera/inbox/aad/v1";
+const HIDDEN_DOMAIN: &[u8] = b"tessera/hidden-inbox/v1";
+const HIDDEN_PAYLOAD_PURPOSE: &[u8] = b"tessera/hidden-inbox/payload/v1";
+const HIDDEN_AAD_DOMAIN: &[u8] = b"tessera/hidden-inbox/aad/v1";
+pub const HIDDEN_CHUNK: usize = 640;
+pub const HIDDEN_FIELD: &str = "custom.hiddenInbox";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LockedLogin {
@@ -209,6 +215,7 @@ pub struct AppliedRecord {
     pub result: Option<crate::save::SaveOutcome>,
 }
 
+#[derive(Clone)]
 pub struct KeyPair {
     pub public: Vec<u8>,
     pub secret: Zeroizing<Vec<u8>>,
@@ -257,9 +264,212 @@ pub fn seal(public: &[u8], vault: Id, record: Id, payload: &LockedLogin, signer:
 pub fn discard_locked(path: &Path, record: Id) -> Result<()> {
     let mut db = replica::open(path)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let rows = replica::siblings(&tx, record)?;
+    if let Some(header) = replica::header(&tx)? {
+        let outer = hidden::outer_key_for(&header)?;
+        let opaque = rows.iter().any(|row| hidden::outer_open(&outer, row.epoch, row.id, &row.blob).is_ok());
+        if opaque && !rows.is_empty() {
+            let last = rows.last().expect("checked above");
+            let inner_len = last.blob.len().checked_sub(SEAL_OVERHEAD).ok_or(Error::Corrupt)?;
+            let mut inner = Zeroizing::new(vec![0u8; inner_len]);
+            crate::crypto::fill_random(&mut inner)?;
+            let blob = hidden::outer_seal(&outer, last.epoch, record, &inner)?;
+            let vector = replica::stamp_vector(&tx, Vector::joined(rows.iter().map(|row| &row.vector)), &rows)?;
+            replica::store_version(&tx, &Version { id: record, vector, epoch: last.epoch, blob }, None)?;
+            tx.commit()?;
+            return Ok(());
+        }
+    }
     tx.execute("DELETE FROM versions WHERE id = ?1", [record])?;
     tx.commit()?;
     Ok(())
+}
+
+pub fn encode_keypair(pair: &KeyPair) -> String {
+    let mut bytes = Vec::with_capacity(pair.public.len() + pair.secret.len());
+    bytes.extend_from_slice(&pair.public);
+    bytes.extend_from_slice(&pair.secret);
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD.encode(bytes)
+}
+
+pub fn decode_keypair(text: &str) -> Result<KeyPair> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(text).map_err(|_| Error::Corrupt)?;
+    if bytes.len() != PUBLIC_KEY_LEN + SECRET_KEY_LEN {
+        return Err(Error::Corrupt);
+    }
+    let public = bytes[..PUBLIC_KEY_LEN].to_vec();
+    let secret = Zeroizing::new(bytes[PUBLIC_KEY_LEN..].to_vec());
+    let key = DecapsulationKey::new(&ML_KEM_1024, &secret).map_err(|_| Error::Corrupt)?;
+    drop(key);
+    Ok(KeyPair { public, secret })
+}
+
+pub fn keypair_parts(pair: &KeyPair) -> Vec<String> {
+    let encoded = encode_keypair(pair);
+    encoded
+        .as_bytes()
+        .chunks(HIDDEN_CHUNK)
+        .enumerate()
+        .map(|(index, chunk)| format!("{index:03}:{}", std::str::from_utf8(chunk).expect("base64 is ascii")))
+        .collect()
+}
+
+pub fn join_keypair_parts(parts: &[String]) -> Result<String> {
+    let mut sorted: Vec<&String> = parts.iter().collect();
+    sorted.sort();
+    let mut encoded = String::new();
+    for (index, part) in sorted.iter().enumerate() {
+        let (prefix, chunk) = part.split_once(':').ok_or(Error::Corrupt)?;
+        if prefix.parse::<usize>().map_err(|_| Error::Corrupt)? != index {
+            return Err(Error::Corrupt);
+        }
+        encoded.push_str(chunk);
+    }
+    Ok(encoded)
+}
+
+pub struct HiddenRecord {
+    pub signer: Vec<u8>,
+    pub payload: LockedLogin,
+}
+
+fn hidden_aad(format: u32, vault: Id, id: &Id) -> Vec<u8> {
+    let mut aad = HIDDEN_AAD_DOMAIN.to_vec();
+    aad.extend_from_slice(&format.to_be_bytes());
+    aad.extend_from_slice(vault.as_bytes());
+    aad.extend_from_slice(id.as_bytes());
+    aad
+}
+
+fn ordinary_envelope_len(payload_json: &[u8], signer_len: usize, signature_len: usize) -> Result<usize> {
+    let sealed_len = payload_json.len() + SEAL_OVERHEAD;
+    let probe = Envelope {
+        body: Unsigned {
+            magic: MAGIC.to_owned(),
+            format: FORMAT,
+            id: Id::default(),
+            vault: Id::default(),
+            signer: vec![0; signer_len],
+            kem: vec![0; CIPHERTEXT_LEN],
+            sealed: vec![0; sealed_len],
+        },
+        signature: vec![0; signature_len],
+    };
+    Ok(serde_json::to_vec(&probe).map_err(|_| Error::Corrupt)?.len())
+}
+
+pub fn hidden_envelope_len(payload: &LockedLogin, signer_len: usize, signature_len: usize) -> Result<usize> {
+    let payload = payload.clone().normalize();
+    payload.check()?;
+    let payload_json = serde_json::to_vec(&payload).map_err(|_| Error::Corrupt)?;
+    ordinary_envelope_len(&payload_json, signer_len, signature_len)
+}
+
+pub fn save_locked_hidden(
+    path: &Path,
+    payload: &LockedLogin,
+    hidden_public: &[u8],
+    signer: Vec<u8>,
+    sign: impl FnOnce(&[u8]) -> Result<Vec<u8>>,
+) -> Result<Id> {
+    let mut db = replica::open(path)?;
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let header = replica::header(&tx)?.ok_or_else(|| invalid("this device holds no vault yet"))?;
+    let members = Members::compute(Some(&header), &replica::statements(&tx)?);
+    if !members.contains(&members::fingerprint(&signer)) {
+        return Err(invalid("this device is not in the vault"));
+    }
+    if hidden_public.len() != PUBLIC_KEY_LEN {
+        return Err(invalid("the hidden inbox key is malformed"));
+    }
+    let record = Id::random()?;
+    let payload = LockedLogin { device: replica::device(&tx)?, ..payload.clone() }.normalize();
+    payload.check()?;
+    let payload_json = serde_json::to_vec(&payload).map_err(|_| Error::Corrupt)?;
+    let mut message = HIDDEN_DOMAIN.to_vec();
+    message.extend_from_slice(header.vault.as_bytes());
+    message.extend_from_slice(record.as_bytes());
+    message.extend_from_slice(&payload_json);
+    let signature = sign(&message)?;
+    let envelope_len = ordinary_envelope_len(&payload_json, signer.len(), signature.len())?;
+    let inner_len = envelope_len.checked_sub(SEAL_OVERHEAD).ok_or(Error::Corrupt)?;
+    let plain_len = inner_len.checked_sub(CIPHERTEXT_LEN + SEAL_OVERHEAD).ok_or(Error::Corrupt)?;
+    let base = 4 + signer.len() + 4 + payload_json.len() + 4 + signature.len();
+    if plain_len < base {
+        return Err(Error::Corrupt);
+    }
+    let mut plain = Vec::with_capacity(plain_len);
+    plain.extend_from_slice(&(signer.len() as u32).to_be_bytes());
+    plain.extend_from_slice(&signer);
+    plain.extend_from_slice(&(payload_json.len() as u32).to_be_bytes());
+    plain.extend_from_slice(&payload_json);
+    plain.extend_from_slice(&(signature.len() as u32).to_be_bytes());
+    plain.extend_from_slice(&signature);
+    plain.resize(plain_len, b' ');
+    let key = EncapsulationKey::new(&ML_KEM_1024, hidden_public).map_err(|_| Error::Crypto)?;
+    let (ciphertext, shared) = key.encapsulate().map_err(|_| Error::Crypto)?;
+    if ciphertext.as_ref().len() != CIPHERTEXT_LEN {
+        return Err(Error::Crypto);
+    }
+    let seal_key = Key::from_slice(shared.as_ref())?.derive(HIDDEN_PAYLOAD_PURPOSE)?;
+    let sealed = seal_key.seal(&hidden_aad(FORMAT, header.vault, &record), &plain)?;
+    let mut inner = Vec::with_capacity(ciphertext.as_ref().len() + sealed.len());
+    inner.extend_from_slice(ciphertext.as_ref());
+    inner.extend_from_slice(&sealed);
+    if inner.len() != inner_len {
+        return Err(Error::Corrupt);
+    }
+    let outer = hidden::outer_key_for(&header)?;
+    let blob = hidden::outer_seal(&outer, header.epoch, record, &inner)?;
+    if blob.len() != envelope_len {
+        return Err(Error::Corrupt);
+    }
+    let vector = replica::stamp_vector(&tx, Vector::default(), &[])?;
+    replica::store_version(&tx, &Version { id: record, vector, epoch: header.epoch, blob }, None)?;
+    tx.commit()?;
+    Ok(record)
+}
+
+pub fn open_hidden_record(secret: &[u8], vault: Id, record: Id, inner: &[u8]) -> Result<HiddenRecord> {
+    if secret.len() != SECRET_KEY_LEN || inner.len() < CIPHERTEXT_LEN + SEAL_OVERHEAD {
+        return Err(invalid("the saved login cannot be decrypted"));
+    }
+    let ciphertext = &inner[..CIPHERTEXT_LEN];
+    let sealed = &inner[CIPHERTEXT_LEN..];
+    let key = DecapsulationKey::new(&ML_KEM_1024, secret).map_err(|_| Error::Corrupt)?;
+    let shared = key.decapsulate(Ciphertext::from(ciphertext)).map_err(|_| Error::Corrupt)?;
+    let seal_key = Key::from_slice(shared.as_ref())?.derive(HIDDEN_PAYLOAD_PURPOSE)?;
+    let plain = seal_key.open(&hidden_aad(FORMAT, vault, &record), sealed)?;
+    let read_u32 = |offset: &mut usize| -> Result<usize> {
+        let bytes = plain.get(*offset..*offset + 4).ok_or(Error::Corrupt)?;
+        *offset += 4;
+        Ok(u32::from_be_bytes(bytes.try_into().map_err(|_| Error::Corrupt)?) as usize)
+    };
+    let mut offset = 0usize;
+    let signer_len = read_u32(&mut offset)?;
+    let signer = plain.get(offset..offset + signer_len).ok_or(Error::Corrupt)?.to_vec();
+    offset += signer_len;
+    let payload_len = read_u32(&mut offset)?;
+    let payload_json = plain.get(offset..offset + payload_len).ok_or(Error::Corrupt)?.to_vec();
+    offset += payload_len;
+    let signature_len = read_u32(&mut offset)?;
+    let signature = plain.get(offset..offset + signature_len).ok_or(Error::Corrupt)?;
+    offset += signature_len;
+    if plain.get(offset..).is_none_or(|padding| padding.iter().any(|byte| *byte != b' ')) {
+        return Err(Error::Corrupt);
+    }
+    let payload: LockedLogin = serde_json::from_slice(&payload_json).map_err(|_| Error::Corrupt)?;
+    payload.check()?;
+    let mut message = HIDDEN_DOMAIN.to_vec();
+    message.extend_from_slice(vault.as_bytes());
+    message.extend_from_slice(record.as_bytes());
+    message.extend_from_slice(&payload_json);
+    if !crate::keys::verify(&signer, &message, signature) {
+        return Err(invalid("the signature is wrong"));
+    }
+    Ok(HiddenRecord { signer, payload: payload.normalize() })
 }
 
 pub fn save_locked(path: &Path, payload: &LockedLogin, signer: Vec<u8>, sign: impl FnOnce(&[u8]) -> Result<Vec<u8>>) -> Result<Id> {

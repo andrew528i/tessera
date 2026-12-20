@@ -106,7 +106,7 @@ TestCase {
         press("createSubmit")
         const created = fake.last("initVault")
         verify(created !== null)
-        compare(created, ["initVault", "correct horse", "correct horse", "Desk", false])
+        compare(created, ["initVault", "correct horse", "correct horse", "Desk", false, "", ""])
 
         main.welcomeMode = "choices"
         press("welcomeJoinButton")
@@ -115,6 +115,80 @@ TestCase {
         named("joinName").field.text = "Desk"
         press("joinSubmit")
         compare(fake.last("joinVault"), ["joinVault", "tessera://PAIR", "correct horse", "Desk"])
+    }
+
+    function test_welcome_offers_the_quiet_hidden_space_option() {
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        settle()
+        press("welcomeCreateButton")
+        settle()
+        verify(!named("createHiddenPassword").visible)
+        verify(!named("createHiddenRepeat").visible)
+        named("createPassword").field.text = "correct horse"
+        named("createRepeat").field.text = "correct horse"
+        named("createName").field.text = "Desk"
+        press("createHiddenToggle")
+        settle()
+        verify(named("createHiddenPassword").visible)
+        verify(named("createHiddenRepeat").visible)
+        named("createHiddenPassword").field.text = "quiet hidden"
+        named("createHiddenRepeat").field.text = "quiet hidden"
+        press("createSubmit")
+        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", false, "quiet hidden", "quiet hidden"])
+        main.welcomeMode = "choices"
+        main.welcomeImport = false
+        settle()
+    }
+
+    function test_change_master_password_can_create_a_hidden_space() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("settings")
+        settle()
+        press("changePasswordButton")
+        settle()
+        const dialog = findChild(main, "changePasswordDialog")
+        verify(dialog !== null, "the change password dialog exists")
+        named("changeCurrent").field.text = "correct horse"
+        named("changeNew").field.text = "second ordinary"
+        named("changeRepeat").field.text = "second ordinary"
+        verify(!named("changeHidden").visible)
+        press("changeHiddenToggle")
+        settle()
+        verify(named("changeHidden").visible)
+        named("changeHidden").field.text = "quiet hidden"
+        named("changeHiddenRepeat").field.text = "quiet hidden"
+        dialog.accept()
+        settle()
+        compare(fake.last("changePassword"), ["changePassword", "correct horse", "second ordinary", "second ordinary", "quiet hidden", "quiet hidden"])
+        dialog.close()
+        settle()
+    }
+
+    function test_hidden_space_deniability_warning_is_shown_inside_the_hidden_space() {
+        fake.info = Object.assign({}, fake.info, {
+            "vault": true, "unlocked": true, "hidden": true,
+            "hiddenStatus": { "waitingForDevices": true, "weakerDeniability": false, "entries": 1, "opaqueRows": 64 }
+        })
+        main.reloadStatus()
+        settle()
+        compare(named("statusLine").text, "Deniability is weaker: not every device understands the hidden space yet")
+        fake.info = Object.assign({}, fake.info, {
+            "hiddenStatus": { "waitingForDevices": false, "weakerDeniability": true, "entries": 65, "opaqueRows": 64 }
+        })
+        main.reloadStatus()
+        settle()
+        compare(named("statusLine").text, "Deniability is weaker: the hidden space is larger than its target")
+        fake.info = Object.assign({}, fake.info, {
+            "hiddenStatus": { "waitingForDevices": false, "weakerDeniability": false, "entries": 1, "opaqueRows": 64 }
+        })
+        main.reloadStatus()
+        settle()
+        verify(named("statusLine").text.indexOf("Deniability") < 0)
+        fake.info = Object.assign({}, fake.info, { "hidden": false, "hiddenStatus": null })
+        main.reloadStatus()
+        settle()
     }
 
     function centerOf(name) {
@@ -292,7 +366,7 @@ TestCase {
             named("createRepeat").field.text = "correct horse"
             named("createName").field.text = "Desk"
             press("createSubmit")
-            compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", true])
+            compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", true, "", ""])
             fake.finishOnboarding()
             settle()
             const view = named("mainImportExport")

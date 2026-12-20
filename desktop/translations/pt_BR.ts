@@ -2855,6 +2855,30 @@
         <source>Restorable for 30 days</source>
         <translation>Restauráveis por 30 dias</translation>
     </message>
+    <message>
+        <source>Add a hidden space (optional)</source>
+        <translation>Adicionar um espaço oculto (opcional)</translation>
+    </message>
+    <message>
+        <source>Hidden password (at least 8 characters)</source>
+        <translation>Senha oculta (pelo menos 8 caracteres)</translation>
+    </message>
+    <message>
+        <source>Repeat the hidden password</source>
+        <translation>Repita a senha oculta</translation>
+    </message>
+    <message>
+        <source>Create a hidden space</source>
+        <translation>Criar um espaço oculto</translation>
+    </message>
+    <message>
+        <source>Deniability is weaker: not every device understands the hidden space yet</source>
+        <translation>A negação é mais fraca: nem todos os dispositivos entendem o espaço oculto ainda</translation>
+    </message>
+    <message>
+        <source>Deniability is weaker: the hidden space is larger than its target</source>
+        <translation>A negação é mais fraca: o espaço oculto é maior que o alvo</translation>
+    </message>
 </context>
 <context>
     <name>Overlay</name>
@@ -4490,6 +4514,16 @@
         <location filename="rust.cpp" line="1"/>
         <source>The scanned code was not saved.</source>
         <translation>O código escaneado não foi salvo.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="129"/>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>A senha oculta precisa de pelo menos 8 caracteres</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="128"/>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>A senha oculta deve ser diferente da senha comum</translation>
     </message>
 </context>
 <context>

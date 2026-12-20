@@ -176,13 +176,15 @@ fn f09_a_rename_at_the_same_time_as_add_survives() {
 
 #[test]
 fn f10_a_focused_phone_field_is_not_a_manual_username() {
-    let mut field = Field::default();
-    field.key = "phone".into();
-    field.label = Some("Phone number".into());
-    field.kind = FieldKind::Phone;
-    field.visible = true;
-    field.focused = true;
-    field.max_length = -1;
+    let field = Field {
+        key: "phone".into(),
+        label: Some("Phone number".into()),
+        kind: FieldKind::Phone,
+        visible: true,
+        focused: true,
+        max_length: -1,
+        ..Field::default()
+    };
     let input = Input { fields: vec![field], manual: true, ..Input::default() };
     let verdict = form::classify(&input);
     assert!(!verdict.usernames.contains(&0), "a phone field became a username on a manual request");
@@ -198,24 +200,28 @@ fn f11_a_migration_secret_survives_the_rendered_link() {
 
 #[test]
 fn f12_a_phone_field_with_number_is_not_a_username() {
-    let mut masked = Field::default();
-    masked.key = "card".into();
-    masked.label = Some("Card number".into());
-    masked.kind = FieldKind::Phone;
-    masked.masked = true;
-    masked.visible = true;
-    masked.max_length = -1;
+    let masked = Field {
+        key: "card".into(),
+        label: Some("Card number".into()),
+        kind: FieldKind::Phone,
+        masked: true,
+        visible: true,
+        max_length: -1,
+        ..Field::default()
+    };
     let verdict = form::classify(&Input { fields: vec![masked], ..Input::default() });
     assert!(!verdict.usernames.contains(&0), "a masked card-number field became a username");
 
-    let mut phone = Field::default();
-    phone.key = "phone".into();
-    phone.label = Some("Last name".into());
-    phone.hint = Some("phoneNumber".into());
-    phone.autocomplete = "current-password".into();
-    phone.kind = FieldKind::Phone;
-    phone.visible = true;
-    phone.max_length = -1;
+    let phone = Field {
+        key: "phone".into(),
+        label: Some("Last name".into()),
+        hint: Some("phoneNumber".into()),
+        autocomplete: "current-password".into(),
+        kind: FieldKind::Phone,
+        visible: true,
+        max_length: -1,
+        ..Field::default()
+    };
     let verdict = form::classify(&Input { fields: vec![phone], ..Input::default() });
     assert!(!verdict.usernames.contains(&0), "a phoneNumber field with a password hint became a username");
 }

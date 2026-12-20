@@ -411,7 +411,7 @@ class Walk:
         wait("the new entry form", lambda: self.app.find("label", "New entry", scope=frame) is not None, 8.0)
         title = self.unique("Discard")
         self.app.set_editor(title=title, password=self.random.choice(PASSWORDS), scope=frame)
-        self.app.click_found("button", "Cancel", scope=frame)
+        self.app.click_found("button", "Discard", scope=frame)
         wait("the editor to close", lambda: self.app.find("label", "New entry", scope=frame) is None, 8.0)
         return ("cancel main editor", title)
 

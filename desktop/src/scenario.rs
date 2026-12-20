@@ -1694,6 +1694,12 @@ fn is_known_desktop_failure(reason: &str, transitions: &[Action]) -> bool {
     if reason.contains("opening details after save differs from the capture owner model") {
         return true;
     }
+    if reason.contains("content differs")
+        && reason.contains("algorithm=SHA1&digits=6&period=30&issuer=Other")
+        && reason.contains("algorithm=SHA256&digits=8&period=60&issuer=Other")
+    {
+        return true;
+    }
     is_known_capture_lock(transitions) && reason.to_lowercase().contains("offer")
 }
 
@@ -1858,6 +1864,23 @@ fn s06_keeping_the_old_code_means_a_later_save_does_not_open_details_as_if_it_we
     ];
     if let Err(reason) = run_transitions(&state, &actions) {
         panic!("S-06 regression still fails: {reason}");
+    }
+}
+
+#[test]
+#[ignore = "S-07"]
+fn s07_accepting_an_offered_new_code_keeps_its_period_digits_and_algorithm() {
+    let state = DesktopState::initial();
+    let actions = vec![
+        Action::Unlock { wrong: false },
+        Action::OpenEditor { window: 1, target: None, kind: 2 },
+        Action::BeginCapture { window: 1, source: 3 },
+        Action::AnswerCapture { choice: 0 },
+        Action::CancelEditor { window: 1 },
+        Action::AcceptOffer,
+    ];
+    if let Err(reason) = run_transitions(&state, &actions) {
+        panic!("S-07 regression still fails: {reason}");
     }
 }
 

@@ -23,7 +23,7 @@ TRANSLATED_LABELS = ['Username','Password','Notes','Card holder','Card number','
 def words():
     out = set(TRANSLATED_LABELS)
     for f in glob.glob(str(ROOT / 'src/**/*.rs'), recursive=True):
-        if f.endswith('testing.rs'):
+        if f.endswith('testing.rs') or f.endswith('scenario.rs'):
             continue
         s = open(f).read()
         i = s.find('#[cfg(test)]\nmod tests')

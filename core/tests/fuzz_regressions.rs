@@ -112,7 +112,6 @@ fn f04_an_item_that_seals_opens_again() {
 }
 
 #[test]
-#[ignore = "F-05"]
 fn f05_a_totp_issuer_with_a_colon_round_trips() {
     let text = std::str::from_utf8(include_bytes!("fuzz-regressions/F-05.bin")).unwrap();
     let parsed = Totp::parse(text).unwrap();

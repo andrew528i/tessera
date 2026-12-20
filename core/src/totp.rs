@@ -97,10 +97,15 @@ impl Totp {
 
     fn otpauth(rest: &str) -> Result<Self> {
         let (label, query) = rest.split_once('?').unwrap_or((rest, ""));
-        let label = percent_decode(label)?;
         let (issuer, account) = match label.split_once(':') {
-            Some((issuer, account)) => (Some(issuer.trim().to_owned()), account.trim().to_owned()),
-            None => (None, label.trim().to_owned()),
+            Some((issuer, account)) => (Some(percent_decode(issuer)?.trim().to_owned()), percent_decode(account)?.trim().to_owned()),
+            None => {
+                let label = percent_decode(label)?;
+                match label.split_once(':') {
+                    Some((issuer, account)) => (Some(issuer.trim().to_owned()), account.trim().to_owned()),
+                    None => (None, label.trim().to_owned()),
+                }
+            }
         };
         let options = Self::options(query, &[])?;
         Self::build(options, issuer, Some(account))
@@ -227,6 +232,7 @@ impl Totp {
         let label = match (&self.issuer, &self.account) {
             (Some(issuer), Some(account)) => format!("{}:{}", percent_encode(issuer), percent_encode(account)),
             (Some(issuer), None) => percent_encode(issuer),
+            (None, Some(account)) if account.contains(':') => format!(":{}", percent_encode(account)),
             (None, Some(account)) => percent_encode(account),
             (None, None) => String::new(),
         };
@@ -594,6 +600,23 @@ mod tests {
         assert_eq!(totp.account.as_deref(), Some("john.doe@email.com"));
         assert_eq!((totp.algorithm, totp.digits, totp.period), (Algorithm::Sha256, 7, 60));
         assert_eq!(Totp::parse(&totp.uri()).unwrap(), totp);
+    }
+
+    #[test]
+    fn an_issuer_with_a_colon_round_trips() {
+        let totp = Totp::parse("otpauth://totp/ACME:user?secret=JBSWY3DPEHPK3PXP&issuer=ACME:Corp").unwrap();
+        assert_eq!(totp.issuer.as_deref(), Some("ACME:Corp"));
+        assert_eq!(totp.account.as_deref(), Some("user"));
+        let uri = totp.uri();
+        assert!(uri.starts_with("otpauth://totp/ACME%3ACorp:user?secret=JBSWY3DPEHPK3PXP&"), "{uri}");
+        assert_eq!(Totp::parse(&uri).unwrap(), totp);
+        let encoded = Totp::parse("otpauth://totp/GitHub%3Ame%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=GitHub").unwrap();
+        assert_eq!(encoded.issuer.as_deref(), Some("GitHub"));
+        assert_eq!(encoded.account.as_deref(), Some("me@example.com"));
+        let account_only = Totp::parse("otpauth://totp/:user:name?secret=JBSWY3DPEHPK3PXP").unwrap();
+        assert_eq!(account_only.issuer, None);
+        assert_eq!(account_only.account.as_deref(), Some("user:name"));
+        assert_eq!(Totp::parse(&account_only.uri()).unwrap(), account_only);
     }
 
     #[test]

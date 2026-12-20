@@ -168,6 +168,7 @@ impl Merged {
 
 fn merge_rows(keys: &Keys, rows: Vec<Row>) -> Merged {
     let mut merged = Merged { item: None, readable: Vec::new(), unreadable: Vec::new(), newer: Vec::new() };
+    let mut items = Vec::new();
     for row in rows {
         let opened = match keys.open_item(row.id, row.epoch, &row.blob) {
             Ok(opened) => opened,
@@ -180,24 +181,14 @@ fn merge_rows(keys: &Keys, rows: Vec<Row>) -> Merged {
                 continue;
             }
         };
-        let joined = match merged.item.take() {
-            None => Ok(opened),
-            Some(mut item) => {
-                let previous = item.clone();
-                item.merge(&opened).map(|_| item).map_err(|_| previous)
-            }
-        };
-        match joined {
-            Ok(item) => {
-                merged.item = Some(item);
-                merged.readable.push(row);
-            }
-            Err(previous) => {
-                merged.item = Some(previous);
-                merged.unreadable.push(row);
-            }
+        if items.first().is_some_and(|first: &Item| first.id != opened.id || first.kind != opened.kind) {
+            merged.unreadable.push(row);
+            continue;
         }
+        items.push(opened);
+        merged.readable.push(row);
     }
+    merged.item = Item::merge_many(items).ok();
     merged
 }
 

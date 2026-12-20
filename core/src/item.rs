@@ -263,7 +263,7 @@ impl Item {
         });
     }
 
-    pub fn merge(&mut self, other: &Item) -> Result<()> {
+    fn merge_body(&mut self, other: &Item) -> Result<()> {
         if self.id != other.id || self.kind != other.kind {
             return Err(Error::Corrupt);
         }
@@ -275,7 +275,6 @@ impl Item {
         if self.is_purged() {
             return Ok(());
         }
-        let sides = [(self.content(), self.fields.clone()), (other.content(), other.fields.clone())];
         for (name, theirs) in &other.fields {
             if self.fields.get(name).is_none_or(|ours| newer(&theirs.stamp, theirs, &ours.stamp, ours)) {
                 self.fields.insert(name.clone(), theirs.clone());
@@ -293,24 +292,31 @@ impl Item {
             };
             self.attachments.insert(*id, merged);
         }
-        self.history.extend(other.history.iter().cloned());
-        if self.kind != Kind::Group {
-            let merged = self.content();
-            for (content, fields) in sides {
-                if content.is_empty() || content == merged {
-                    continue;
-                }
-                let replaced = self
-                    .fields
-                    .iter()
-                    .filter(|(name, field)| !META_FIELDS.contains(&name.as_str()) && fields.get(*name).map(|side| side.stamp) != Some(field.stamp))
-                    .map(|(_, field)| field.stamp)
-                    .max();
-                if let Some(stamp) = replaced {
-                    self.history.push(Version { stamp, fields: content });
-                }
+        Ok(())
+    }
+
+    fn push_sides(&mut self, sides: Vec<(BTreeMap<String, Value>, BTreeMap<String, Field>)>) {
+        if self.kind == Kind::Group {
+            return;
+        }
+        let merged = self.content();
+        for (content, fields) in sides {
+            if content.is_empty() || content == merged {
+                continue;
+            }
+            let replaced = self
+                .fields
+                .iter()
+                .filter(|(name, field)| !META_FIELDS.contains(&name.as_str()) && fields.get(*name).map(|side| side.stamp) != Some(field.stamp))
+                .map(|(_, field)| field.stamp)
+                .max();
+            if let Some(stamp) = replaced {
+                self.history.push(Version { stamp, fields: content });
             }
         }
+    }
+
+    fn finish_history(&mut self) {
         self.history.sort();
         let mut kept: Vec<BTreeMap<String, Value>> = Vec::new();
         self.history.retain(|version| {
@@ -321,7 +327,49 @@ impl Item {
             fresh
         });
         self.trim_history();
+    }
+
+    pub fn merge(&mut self, other: &Item) -> Result<()> {
+        if self.id != other.id || self.kind != other.kind {
+            return Err(Error::Corrupt);
+        }
+        let sides = vec![(self.content(), self.fields.clone()), (other.content(), other.fields.clone())];
+        self.merge_body(other)?;
+        if self.is_purged() {
+            return Ok(());
+        }
+        self.history.extend(other.history.iter().cloned());
+        self.push_sides(sides);
+        self.finish_history();
         Ok(())
+    }
+
+    pub(crate) fn merge_many(items: Vec<Item>) -> Result<Item> {
+        let mut iter = items.into_iter();
+        let Some(mut merged) = iter.next() else {
+            return Err(Error::Corrupt);
+        };
+        let others: Vec<Item> = iter.collect();
+        for other in &others {
+            if merged.id != other.id || merged.kind != other.kind {
+                return Err(Error::Corrupt);
+            }
+        }
+        if merged.is_purged() || others.iter().any(|other| other.purged.is_some()) {
+            for other in &others {
+                merged.merge_body(other)?;
+            }
+            return Ok(merged);
+        }
+        let mut sides = vec![(merged.content(), merged.fields.clone())];
+        for other in &others {
+            sides.push((other.content(), other.fields.clone()));
+            merged.history.extend(other.history.iter().cloned());
+            merged.merge_body(other)?;
+        }
+        merged.push_sides(sides);
+        merged.finish_history();
+        Ok(merged)
     }
 
     fn trim_history(&mut self) {
@@ -482,6 +530,35 @@ mod tests {
         let mut again = left.clone();
         again.merge(&right).unwrap();
         assert_eq!(again, left, "merging the same state again changes nothing");
+    }
+
+    #[test]
+    fn merging_many_versions_keeps_only_stored_contents() {
+        let mut base = login();
+        base.set(field::TITLE, Some("Start".into()), false, stamp(1, 1));
+        let mut first = base.clone();
+        first.remember(stamp(2, 1));
+        first.set(field::NOTES, Some("one".into()), false, stamp(2, 1));
+        let mut second = base.clone();
+        second.remember(stamp(3, 2));
+        second.set(field::PASSWORD, Some("two".into()), true, stamp(3, 2));
+        let mut third = base.clone();
+        third.remember(stamp(4, 3));
+        third.set(field::URLS, Some("https://three.test".into()), false, stamp(4, 3));
+        let forward = Item::merge_many(vec![first.clone(), second.clone(), third.clone()]).unwrap();
+        let backward = Item::merge_many(vec![third.clone(), second.clone(), first.clone()]).unwrap();
+        assert_eq!(forward, backward, "the order of the concurrent versions does not matter");
+        let mut blended = first.clone();
+        blended.merge(&second).unwrap();
+        assert_eq!(forward.value(field::NOTES), Some("one"));
+        assert_eq!(forward.value(field::PASSWORD), Some("two"));
+        assert_eq!(forward.value(field::URLS), Some("https://three.test"));
+        let contents: Vec<BTreeMap<String, Value>> = forward.history.iter().map(|version| version.fields.clone()).collect();
+        assert!(contents.contains(&first.content()));
+        assert!(contents.contains(&second.content()));
+        assert!(contents.contains(&third.content()));
+        assert!(!contents.contains(&blended.content()), "a blend of two concurrent versions never enters History");
+        assert_eq!(forward.history.len(), 4);
     }
 
     #[test]

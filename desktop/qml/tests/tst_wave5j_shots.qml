@@ -11,8 +11,9 @@ TestCase {
     property var fake: null
     property string language: "en"
     property string mode: "light"
+    property bool canShoot: false
 
-    readonly property string base: "/home/master/Workspace/mine/tessera-specs/wave-5-j-shots/desktop/"
+    readonly property string base: "/home/master/Workspace/mine/tessera-specs/integration-5r-shots/desktop/"
 
     function rows() {
         return [
@@ -32,9 +33,11 @@ TestCase {
         main.height = 820
         main.setEntries(rows(), ["Personal"])
         const request = new XMLHttpRequest()
-        request.open("GET", "file:///tmp/w5j-lang.txt", false)
+        request.open("GET", "file:///home/master/.hermes/cache/scratch/w5r-qml-lang.txt", false)
         request.send()
-        language = request.responseText.trim() === "ru" ? "ru" : "en"
+        const wanted = request.responseText.trim()
+        language = wanted === "ru" ? "ru" : "en"
+        canShoot = wanted === "ru" || wanted === "en"
         main.reloadSettings()
         main.reloadStatus()
         tryVerify(() => main.visible, 3000, "the window shows")
@@ -92,10 +95,20 @@ TestCase {
         wait(60)
     }
 
+    function applyMode(value) {
+        mode = value
+        fake.systemDark = value === "dark"
+        fake.prefs.theme = value
+        main.reloadSettings()
+        settle()
+    }
+
     function test_shots() {
-        for (const value of ["dark"]) {
-            mode = value
-            settle()
+        if (!canShoot) {
+            return
+        }
+        for (const value of ["light", "dark"]) {
+            applyMode(value)
             fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false, "hidden": false, "hiddenStatus": null })
             main.reloadStatus()
             main.welcomeMode = "create"

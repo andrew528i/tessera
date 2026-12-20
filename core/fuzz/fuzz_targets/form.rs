@@ -283,7 +283,7 @@ fn password_signal(field: &Field) -> bool {
     if field.masked || field.number_password || field.html_type.eq_ignore_ascii_case("password") {
         return true;
     }
-    mentions(field, &["passw", "passcode", "passphrase", "парол"])
+    form::password_words(&field_texts(field).join(" "))
 }
 
 fn check_verdict(input: &Input, verdict: &Verdict) {

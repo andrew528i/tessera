@@ -265,8 +265,8 @@ fn other_codes(raw: &str) -> bool {
     ) || POST_CODE.is_match(raw)
 }
 
-fn password_words(raw: &str) -> bool {
-    contains_any(raw, &["passw", "passcode", "passphrase", "пароль", "парол"]) || PASSWORD_FRAS.is_match(raw)
+pub fn password_words(raw: &str) -> bool {
+    contains_any(raw, &["passw", "passcode", "passphrase", "newpass", "пароль", "парол"]) || PASSWORD_FRAS.is_match(raw)
 }
 
 fn current_words(raw: &str) -> bool {
@@ -1894,5 +1894,14 @@ mod tests {
         assert_eq!(verdict.reasons, vec!["phone field"]);
         assert!(verdict.usernames.is_empty());
         assert!(verdict.passwords.is_empty());
+    }
+
+    #[test]
+    fn newpass_is_a_password_word_for_the_judge_and_the_oracle() {
+        assert!(password_words("newpass"));
+        let field = field(Some("newpass"), FieldKind::Text, &["newpass"]);
+        let verdict = classify_fields(vec![field]);
+        assert_eq!(verdict.roles, vec![Role::Password]);
+        assert_eq!(verdict.passwords, vec![0]);
     }
 }

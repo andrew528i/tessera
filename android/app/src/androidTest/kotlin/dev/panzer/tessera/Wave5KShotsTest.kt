@@ -20,6 +20,7 @@ import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.ui.MainActivity
 import dev.panzer.tessera.ui.theme.ThemeMode
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -43,13 +44,21 @@ class Wave5KShotsTest {
     private val link = arguments.getString("link")
     private val language = app.resources.configuration.locales[0].language
     private val root = "/sdcard/Download/wave-5-k-shots/$language"
+    private val prompts = setOf(Prompts.SERVICE, Prompts.NETWORK, Prompts.SMS, Prompts.NOTIFICATIONS)
+    private var setup = 0
+    private var declined: Set<String> = emptySet()
+    private var theme = ThemeMode.SYSTEM
 
     private val unlocked = object : ExternalResource() {
         override fun before() {
             assumeTrue("needs a test hub, run make check", link != null)
             runBlocking {
+                val current = app.settings.values.first()
+                setup = current.setupSeen
+                declined = current.declined
+                theme = current.theme
                 app.settings.setSetupSeen(SETUP_VERSION)
-                app.settings.decline(setOf(Prompts.SERVICE, Prompts.NETWORK, Prompts.SMS, Prompts.NOTIFICATIONS))
+                app.settings.decline(prompts)
                 if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Shots phone")
                 if (app.vault.stage.value != Stage.Unlocked) {
                     app.vault.unlock(password)
@@ -181,6 +190,13 @@ class Wave5KShotsTest {
 
     @org.junit.After
     fun leaveClean() {
-        runBlocking { runCatching { app.settings.setTheme(ThemeMode.SYSTEM) } }
+        runBlocking {
+            runCatching { app.settings.setTheme(theme) }
+            runCatching { app.settings.setSetupSeen(setup) }
+            runCatching {
+                app.settings.forgetDeclined(prompts)
+                app.settings.decline(declined)
+            }
+        }
     }
 }

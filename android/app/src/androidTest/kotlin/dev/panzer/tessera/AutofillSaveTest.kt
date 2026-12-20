@@ -164,6 +164,109 @@ class AutofillSaveTest {
         return echo.removePrefix("filled: $prefix").substringBefore('/')
     }
 
+    @Test
+    fun aPasswordOnlyResetUpdatesTheOnlyLoginAndSaysSo() {
+        val entry = runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Atlassian", false),
+                    FieldValue("username", "tigardrew+bitbucket@gmail.com", false),
+                    FieldValue("password", "old-reset-pass-1", true),
+                    FieldValue("urls", "androidapp://$target", false),
+                ),
+                null,
+            )
+        }
+        form("password")
+        type("Password", "new-reset-pass-1")
+        pick("Sign in").click()
+        offerSave()
+        confirmation()
+        val texts = visibleTexts()
+        assertTrue("the confirmation says the password was updated: $texts", texts.contains(app.getString(R.string.autofill_updated_title)))
+        assertTrue("the confirmation names the entry and login: $texts", texts.contains(app.getString(R.string.autofill_outcome_pair, "Atlassian", "tigardrew+bitbucket@gmail.com")))
+        assertTrue("the confirmation says where the old password went: $texts", texts.contains(app.getString(R.string.autofill_history_hint)))
+        waitFor("the only login is updated in place") { secret(entry) == "new-reset-pass-1" }
+        val related = app.vault.entries.value.filter { entry -> entry.urls.any { it.contains(target) } }
+        assertEquals("no duplicate login is created", 1, related.size)
+        assertTrue("no empty login is created", related.none { it.username.isNullOrEmpty() })
+        val history = runBlocking { app.vault.history(entry) }
+        assertTrue("the old password is in the history", history.any { version -> version.fields.any { it.name == "password" && it.value == "old-reset-pass-1" } })
+        device.pressBack()
+    }
+
+    @Test
+    fun aPasswordOnlyResetWithSeveralLoginsAsksWhichOne() {
+        runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Atlassian", false),
+                    FieldValue("username", "first@example.com", false),
+                    FieldValue("password", "first-old-pass", true),
+                    FieldValue("urls", "androidapp://$target", false),
+                ),
+                null,
+            )
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Atlassian work", false),
+                    FieldValue("username", "second@example.com", false),
+                    FieldValue("password", "second-old-pass", true),
+                    FieldValue("urls", "androidapp://$target", false),
+                ),
+                null,
+            )
+        }
+        form("password")
+        type("Password", "both-new-pass")
+        pick("Sign in").click()
+        offerSave()
+        destination(app.getString(R.string.autofill_picker_update, "Atlassian work"))
+        assertTrue("the picker asks which login", device.findObject(By.text(app.getString(R.string.autofill_picker_update, "Atlassian"))) != null)
+        assertTrue("a password-only reset never offers a new login without a username", device.findObject(By.text(app.getString(R.string.autofill_destination_new))) == null)
+        pick(app.getString(R.string.autofill_picker_update, "Atlassian work")).click()
+        primaryButton().click()
+        confirmation()
+        waitFor("the picked login is updated") { app.vault.entries.value.any { it.title == "Atlassian work" && secret(it.id) == "both-new-pass" } }
+        val first = app.vault.entries.value.single { it.title == "Atlassian" }
+        val second = app.vault.entries.value.single { it.title == "Atlassian work" }
+        assertEquals("the other login keeps its password", "first-old-pass", secret(first.id))
+        val related = app.vault.entries.value.filter { entry -> entry.urls.any { it.contains(target) } }
+        assertEquals("no login without a username is created", 2, related.size)
+        assertTrue("no empty login is created", related.none { it.username.isNullOrEmpty() })
+        val history = runBlocking { app.vault.history(second.id) }
+        assertTrue("the old password is in the history", history.any { version -> version.fields.any { it.name == "password" && it.value == "second-old-pass" } })
+        device.pressBack()
+    }
+
+    @Test
+    fun aPasswordOnlyResetNeverSavesALoginWithoutAUsername() {
+        form("password")
+        type("Password", "no-login-pass-1")
+        pick("Sign in").click()
+        offerSave()
+        sheetField()
+        val save = device.wait(Until.findObject(By.text(app.getString(R.string.autofill_save_confirm)).pkg(app.packageName)), 15_000)
+            ?: error("no save sheet, visible: " + visibleTexts())
+        save.click()
+        Thread.sleep(500)
+        assertTrue("Save does nothing while the login is empty", app.vault.entries.value.none { entry -> runBlocking { app.vault.item(entry.id) }.fields.any { it.name == "password" && it.value == "no-login-pass-1" } })
+        sheetField().text = "typed-reset@example.com"
+        waitFor("the login is saved with its username") {
+            val button = device.findObject(By.text(app.getString(R.string.autofill_save_confirm)).pkg(app.packageName))
+            if (button != null && app.vault.entries.value.none { it.username == "typed-reset@example.com" }) runCatching { button.click() }
+            app.vault.entries.value.any { it.username == "typed-reset@example.com" && secret(it.id) == "no-login-pass-1" }
+        }
+        confirmation()
+        val related = app.vault.entries.value.filter { entry -> entry.urls.any { it.contains(target) } }
+        assertEquals("only the typed login is saved", 1, related.size)
+        assertTrue("no login without a username is saved", related.none { it.username.isNullOrEmpty() })
+        device.pressBack()
+    }
+
     private fun secret(id: String): String? = runBlocking { app.vault.item(id) }.fields.firstOrNull { it.name == "password" }?.value
 
     private fun freshGroup(name: String): String = runBlocking {
@@ -184,9 +287,14 @@ class AutofillSaveTest {
     }
 
     private fun type(hint: String, text: String) {
-        field(hint).click()
+        val node = field(hint)
+        node.click()
         dismiss()
         shell("input text $text")
+        waitFor("the \"$hint\" field holds \"$text\"") {
+            val shown = runCatching { device.findObject(By.hint(hint))?.text }.getOrNull()
+            shown == text || runCatching { device.findObject(By.textStartsWith("filled:"))?.text }.getOrNull()?.contains(text) == true
+        }
     }
 
     @Before

@@ -57,6 +57,10 @@ class LockedSaveTest {
         field(hint).click()
         if (device.wait(Until.hasObject(By.text("Pick another login")), 1_500)) device.pressBack()
         shell("input text $text")
+        waitFor("the \"$hint\" field holds \"$text\"") {
+            val shown = runCatching { device.findObject(By.hint(hint))?.text }.getOrNull()
+            shown == text || runCatching { device.findObject(By.textStartsWith("filled:"))?.text }.getOrNull()?.contains(text) == true
+        }
     }
 
     private fun submit() {

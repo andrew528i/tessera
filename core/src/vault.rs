@@ -2012,6 +2012,9 @@ fn save_in_batch(
         return Ok(SavedLogin { outcome, restore });
     }
     let mut title = if request.title.trim().is_empty() { "Login".to_owned() } else { request.title.clone() };
+    if name.is_none() && !request.signup {
+        return Err(invalid("a login needs a username"));
+    }
     let mut distinct = request.as_new;
     let url = request.target.url();
     for attempt in 1..=1000usize {
@@ -3233,6 +3236,70 @@ mod tests {
         assert_eq!(item.value(field::NOTES), Some("keep me"));
         assert_eq!(item.value("custom.Code"), Some("1234"));
         assert!(item.history.iter().any(|version| !version.fields.contains_key(field::USERNAME) && version.fields.get(field::PASSWORD).is_some_and(|value| value.value == "old")));
+    }
+
+    #[test]
+    fn a_password_only_reset_updates_the_only_login_and_never_creates_without_a_username() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let request = |password: &str, update: Option<Id>| SaveRequest {
+            target: crate::save::Target { domain: Some("id.atlassian.com".into()), ..Default::default() },
+            title: "Atlassian".into(),
+            username: None,
+            password: Zeroizing::new(password.into()),
+            current: None,
+            signup: false,
+            changing: false,
+            picked: None,
+            as_new: false,
+            group: None,
+            update,
+            id: None,
+        };
+        assert!(vault.save_login(&request("new-secret", None)).is_err());
+        assert!(vault.entries().unwrap().is_empty(), "a login without a username is never created");
+
+        let first = vault
+            .create_item(
+                Kind::Login,
+                &[
+                    Change::set(field::TITLE, "Atlassian"),
+                    Change::set(field::USERNAME, "me@example.com"),
+                    Change::secret(field::PASSWORD, "old-secret"),
+                    Change::set(field::URLS, "https://id.atlassian.com"),
+                ],
+            )
+            .unwrap();
+        let outcome = vault.save_login(&request("only-secret", None)).unwrap();
+        assert!(matches!(outcome, SaveOutcome::UpdatedPassword { id, .. } if id == first), "{outcome:?}");
+        let item = vault.item(first).unwrap();
+        assert_eq!(item.value(field::PASSWORD), Some("only-secret"));
+        assert_eq!(item.value(field::USERNAME), Some("me@example.com"));
+        assert!(item.history.iter().any(|version| version.fields.get(field::PASSWORD).is_some_and(|value| value.value == "old-secret")));
+        assert_eq!(vault.entries().unwrap().len(), 1);
+
+        let second = vault
+            .create_item(
+                Kind::Login,
+                &[
+                    Change::set(field::TITLE, "Atlassian work"),
+                    Change::set(field::USERNAME, "work@example.com"),
+                    Change::secret(field::PASSWORD, "work-secret"),
+                    Change::set(field::URLS, "https://id.atlassian.com"),
+                ],
+            )
+            .unwrap();
+        let matched = vault.match_save(&request("later-secret", None)).unwrap();
+        assert_eq!(matched.entry, None);
+        assert!(matched.choice);
+        assert_eq!(matched.related, 2);
+        assert!(vault.save_login(&request("later-secret", None)).is_err());
+        assert_eq!(vault.entries().unwrap().len(), 2);
+        let outcome = vault.save_login(&request("later-secret", Some(second))).unwrap();
+        assert!(matches!(outcome, SaveOutcome::UpdatedPassword { id, .. } if id == second), "{outcome:?}");
+        assert_eq!(vault.item(second).unwrap().value(field::PASSWORD), Some("later-secret"));
+        assert_eq!(vault.item(first).unwrap().value(field::PASSWORD), Some("only-secret"));
+        assert_eq!(vault.entries().unwrap().len(), 2);
     }
 
     fn login(vault: &mut Vault, title: &str, password: &str) -> Id {

@@ -74,6 +74,7 @@ pub struct SaveMatch {
     pub title: Option<String>,
     pub reason: &'static str,
     pub related: usize,
+    pub choice: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -261,18 +262,19 @@ fn current_of(current: &Option<Zeroizing<String>>) -> Option<&str> {
 pub fn match_save(candidates: &[Candidate], request: &SaveRequest) -> SaveMatch {
     let related: Vec<&Candidate> = rank(candidates, &request.target).into_iter().filter(|candidate| belongs(candidate, &request.target)).collect();
     let count = related.len();
-    let name = request.username.as_deref();
+    let name = request.username.as_deref().map(str::trim).filter(|name| !name.is_empty());
     if request.as_new {
-        return SaveMatch { entry: None, title: None, reason: "the user asked for a new login", related: count };
+        return SaveMatch { entry: None, title: None, reason: "the user asked for a new login", related: count, choice: false };
     }
     if let Some(id) = request.update {
         return match candidates.iter().find(|candidate| candidate.id == id) {
-            Some(candidate) => SaveMatch { entry: Some(id), title: Some(candidate.title.clone()), reason: "the login picked in the sheet", related: count },
-            None => SaveMatch { entry: None, title: None, reason: "the picked login is gone", related: count },
+            Some(candidate) => SaveMatch { entry: Some(id), title: Some(candidate.title.clone()), reason: "the login picked in the sheet", related: count, choice: false },
+            None => SaveMatch { entry: None, title: None, reason: "the picked login is gone", related: count, choice: false },
         };
     }
     let existing: Option<&Candidate>;
     let reason: &'static str;
+    let mut choice = false;
     if request.changing {
         let current = current_of(&request.current);
         existing = related
@@ -289,26 +291,33 @@ pub fn match_save(candidates: &[Candidate], request: &SaveRequest) -> SaveMatch 
             "it is the login picked for the change form"
         };
     } else if request.signup {
-        existing = related
-            .iter()
-            .copied()
-            .find(|candidate| {
-                name.is_some_and(|name| {
+        existing = match name {
+            Some(name) => related
+                .iter()
+                .copied()
+                .find(|candidate| {
                     same_username(candidate.username.as_deref(), name)
                         && (request.target.domain.is_some() || password_is(candidate, &request.password))
                 })
-            })
-            .or_else(|| related.iter().copied().find(|candidate| username_empty(candidate.username.as_deref()) && password_is(candidate, &request.password)))
-            .or_else(|| {
-                let only = related.first().copied()?;
-                let direct = request
-                    .target
-                    .domain
-                    .as_deref()
-                    .is_some_and(|domain| hosts(&only.urls).iter().any(|known| base(known) == base(domain)));
-                (name.is_none() && related.len() == 1 && request.target.domain.is_some() && !direct).then_some(only)
-            });
-        reason = if existing.is_some() { "the login belongs to this target" } else { "a new sign-up login" };
+                .or_else(|| related.iter().copied().find(|candidate| username_empty(candidate.username.as_deref()) && password_is(candidate, &request.password))),
+            None => related
+                .iter()
+                .copied()
+                .find(|candidate| password_is(candidate, &request.password))
+                .or_else(|| {
+                    if related.len() == 1 { related.first().copied() } else { None }
+                }),
+        };
+        if existing.is_none() && name.is_none() && related.len() > 1 {
+            choice = true;
+        }
+        reason = if existing.is_some() {
+            "the login belongs to this target"
+        } else if choice {
+            "several logins of this target could take it"
+        } else {
+            "a new sign-up login"
+        };
     } else if current_of(&request.current).is_some_and(|current| current != request.password.as_str()) {
         let current = current_of(&request.current).unwrap_or("");
         existing = related.iter().copied().find(|candidate| password_is(candidate, current));
@@ -321,16 +330,24 @@ pub fn match_save(candidates: &[Candidate], request: &SaveRequest) -> SaveMatch 
             .or_else(|| related.iter().copied().find(|candidate| username_empty(candidate.username.as_deref()) && password_is(candidate, &request.password)));
         reason = if existing.is_some() { "the login belongs to this target" } else { "a new login" };
     } else {
-        existing = related.iter().copied().find(|candidate| password_is(candidate, &request.password)).or_else(|| {
+        let by_password = related.iter().copied().find(|candidate| password_is(candidate, &request.password));
+        existing = by_password.or_else(|| {
             if related.len() == 1 { related.first().copied() } else { None }
         });
-        reason = if existing.is_some() {
-            if related.iter().any(|candidate| password_is(candidate, &request.password)) { "the password matches a login of this target" } else { "it is the only login of this target" }
+        if existing.is_none() && related.len() > 1 {
+            choice = true;
+        }
+        reason = if by_password.is_some() {
+            "the password matches a login of this target"
+        } else if existing.is_some() {
+            "it is the only login of this target"
+        } else if choice {
+            "several logins of this target could take it"
         } else {
-            "a new login"
+            "a new login needs a username"
         };
     }
-    SaveMatch { entry: existing.map(|candidate| candidate.id), title: existing.map(|candidate| candidate.title.clone()), reason, related: count }
+    SaveMatch { entry: existing.map(|candidate| candidate.id), title: existing.map(|candidate| candidate.title.clone()), reason, related: count, choice }
 }
 
 #[cfg(test)]
@@ -441,7 +458,7 @@ mod tests {
         signup.signup = true;
         assert_eq!(match_save(&entries, &signup).entry, Some(Id([1; 16])));
         let fresh = match_save(&entries, &request(target(Some("new.example"), None), "New", None, "p"));
-        assert_eq!((fresh.entry, fresh.reason), (None, "a new login"));
+        assert_eq!((fresh.entry, fresh.reason), (None, "a new login needs a username"));
     }
 
     #[test]
@@ -528,5 +545,30 @@ mod tests {
         assert_eq!(match_save(&entries, &second).entry, None);
         let alone = request(target(Some("ostrovok.ru"), None), "Ostrovok", None, "new");
         assert_eq!(match_save(&entries, &alone).entry, Some(Id([1; 16])));
+    }
+
+    #[test]
+    fn a_password_only_reset_updates_the_only_login_and_asks_when_there_are_several() {
+        let atlas = login(1, "Atlassian", Some("me@example.com"), &["https://id.atlassian.com"], "old");
+        let second = login(2, "Atlassian work", Some("work@example.com"), &["https://id.atlassian.com"], "other");
+        let reset = request(target(Some("id.atlassian.com"), None), "Atlassian", None, "new");
+        let found = match_save(&[atlas.clone()], &reset);
+        assert_eq!(found.entry, Some(Id([1; 16])));
+        assert_eq!(found.reason, "it is the only login of this target");
+        assert!(!found.choice);
+        let found = match_save(&[atlas.clone(), second.clone()], &reset);
+        assert_eq!(found.entry, None);
+        assert_eq!(found.related, 2);
+        assert_eq!(found.reason, "several logins of this target could take it");
+        assert!(found.choice);
+        let found = match_save(&[], &reset);
+        assert_eq!(found.entry, None);
+        assert!(!found.choice);
+        assert_eq!(found.reason, "a new login needs a username");
+        let mut signup = reset.clone();
+        signup.signup = true;
+        let found = match_save(&[atlas.clone()], &signup);
+        assert_eq!(found.entry, Some(Id([1; 16])), "a password-only reset is never a new account");
+        assert!(match_save(&[atlas, second], &signup).choice);
     }
 }

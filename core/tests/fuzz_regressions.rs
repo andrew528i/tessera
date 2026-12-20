@@ -77,7 +77,6 @@ impl Remote for Stuck {
 }
 
 #[test]
-#[ignore = "F-01"]
 fn f01_sync_stops_when_the_peer_page_does_not_advance() {
     let mut replica = Replica::open_with_logs(Path::new(":memory:"), Some(Path::new("/dev/null/never-created"))).unwrap();
     replica.adopt(Some(&fake_header()), &[]).unwrap();

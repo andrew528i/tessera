@@ -335,9 +335,7 @@ fn session_case(rest: &[u8]) {
     let mut replica = fresh_replica(Some(fake_header()));
     let mut remote = Hostile { page, calls: 0 };
     let result = pollster::block_on(sync::sync(&mut replica, "peer", &mut remote));
-    if !fuzz_support::known("F-01") {
-        assert!(remote.calls <= 64, "sync kept pulling pages without making progress: {result:?}");
-    }
+    assert!(remote.calls <= 64, "sync kept pulling pages without making progress: {result:?}");
     if result.is_ok() {
         let _ = replica.version_count().unwrap();
     }

@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import uniffi.tessera.WebsiteIconStore
+import uniffi.tessera.websiteIconFetchAllowed
 import uniffi.tessera.websiteIconSize
 
 object WebsiteIcons {
@@ -33,15 +34,17 @@ object WebsiteIcons {
         val host = Search.site(url) ?: return null
         if (!enabled(context)) return null
         memory.get(host)?.let { return it.asImageBitmap() }
-        shared(context, host)?.let { return it }
-        val data = fetched(host) { if (fetch) store(context).loadIcon(host, onVpn(context)) else store(context).cachedIcon(host) }
-        if (data != null) remember(context, host, data)
+        val allowed = allowed(context, host)
+        if (allowed) shared(context, host)?.let { return it }
+        val data = fetched(host) { if (fetch && allowed) store(context).loadIcon(host, onVpn(context)) else store(context).cachedIcon(host) }
+        if (data != null && allowed) remember(context, host, data)
         return data?.let { bitmap(it.pixels) }?.also { memory.put(host, it) }?.asImageBitmap()
     }
 
     suspend fun retry(context: Context, url: String): ImageBitmap? {
         val host = Search.site(url) ?: return null
         if (!enabled(context)) return null
+        if (!allowed(context, host)) return null
         onRetry?.invoke(host)
         val data = fetched(host) { store(context).retry(host, onVpn(context)) } ?: return null
         remember(context, host, data)
@@ -51,6 +54,7 @@ object WebsiteIcons {
     suspend fun refresh(context: Context, url: String): ImageBitmap? {
         val host = Search.site(url) ?: return null
         if (!enabled(context)) return null
+        if (!allowed(context, host)) return null
         val data = fetched(host) { store(context).refreshIcon(host, onVpn(context)) } ?: return null
         remember(context, host, data)
         return data.let { bitmap(it.pixels) }?.also { memory.put(host, it) }?.asImageBitmap()
@@ -83,6 +87,11 @@ object WebsiteIcons {
 
     private suspend fun enabled(context: Context): Boolean =
         (context.applicationContext as dev.panzer.tessera.TesseraApplication).settings.values.first().websiteIcons
+
+    private fun allowed(context: Context, host: String): Boolean {
+        val vault = (context.applicationContext as TesseraApplication).vault
+        return websiteIconFetchAllowed(vault.isHidden(), host)
+    }
 
     private fun bitmap(pixels: ByteArray): Bitmap =
         createBitmap(size, size, Bitmap.Config.ARGB_8888).apply { copyPixelsFromBuffer(ByteBuffer.wrap(pixels)) }

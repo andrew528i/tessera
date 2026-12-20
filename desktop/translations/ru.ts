@@ -4472,8 +4472,8 @@
         <translation>В ней 1 запись.</translation>
     </message>
     <message>
-        <source>Move them to</source>
-        <translation>Переместить в</translation>
+        <source>Move them to another group</source>
+        <translation>Переместить в другую группу</translation>
     </message>
     <message>
         <source>Move them to the trash</source>

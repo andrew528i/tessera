@@ -4472,8 +4472,8 @@
         <translation>Tem 1 item.</translation>
     </message>
     <message>
-        <source>Move them to</source>
-        <translation>Mover para</translation>
+        <source>Move them to another group</source>
+        <translation>Mover para outro grupo</translation>
     </message>
     <message>
         <source>Move them to the trash</source>

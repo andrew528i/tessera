@@ -4472,8 +4472,8 @@
         <translation>Zawiera 1 wpis.</translation>
     </message>
     <message>
-        <source>Move them to</source>
-        <translation>Przenieś do</translation>
+        <source>Move them to another group</source>
+        <translation>Przenieś do innej grupy</translation>
     </message>
     <message>
         <source>Move them to the trash</source>

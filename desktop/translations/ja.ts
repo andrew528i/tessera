@@ -4472,8 +4472,8 @@
         <translation>項目が 1 件あります。</translation>
     </message>
     <message>
-        <source>Move them to</source>
-        <translation>移動先</translation>
+        <source>Move them to another group</source>
+        <translation>別のグループに移動</translation>
     </message>
     <message>
         <source>Move them to the trash</source>

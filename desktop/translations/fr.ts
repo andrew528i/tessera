@@ -4472,8 +4472,8 @@
         <translation>Il contient 1 entrée.</translation>
     </message>
     <message>
-        <source>Move them to</source>
-        <translation>Les déplacer vers</translation>
+        <source>Move them to another group</source>
+        <translation>Les déplacer vers un autre groupe</translation>
     </message>
     <message>
         <source>Move them to the trash</source>

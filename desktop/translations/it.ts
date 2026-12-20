@@ -4472,8 +4472,8 @@
         <translation>Contiene 1 voce.</translation>
     </message>
     <message>
-        <source>Move them to</source>
-        <translation>Spostali in</translation>
+        <source>Move them to another group</source>
+        <translation>Spostali in un altro gruppo</translation>
     </message>
     <message>
         <source>Move them to the trash</source>

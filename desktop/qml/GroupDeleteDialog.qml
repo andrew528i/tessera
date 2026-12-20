@@ -72,10 +72,10 @@ Dialog {
             Layout.fillWidth: true
             spacing: 6
 
-            RadioButton {
+            TesseraRadio {
                 objectName: "groupDeleteMove"
                 checked: !dialog.toTrash
-                text: qsTr("Move them to")
+                text: qsTr("Move them to another group")
                 onClicked: dialog.toTrash = false
             }
 
@@ -102,7 +102,7 @@ Dialog {
                 }
             }
 
-            RadioButton {
+            TesseraRadio {
                 objectName: "groupDeleteTrash"
                 checked: dialog.toTrash
                 text: qsTr("Move them to the trash")

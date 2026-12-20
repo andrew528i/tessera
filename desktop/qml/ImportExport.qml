@@ -1451,14 +1451,14 @@ ColumnLayout {
             font.pixelSize: 13
             font.weight: Font.DemiBold
         }
-        RadioButton {
+        TesseraRadio {
             objectName: "importPlaceFolders"
             text: qsTr("Keep folders as groups")
             checked: importExport.placement === "folders"
             enabled: !importExport.busy
             onClicked: importExport.placement = "folders"
         }
-        RadioButton {
+        TesseraRadio {
             objectName: "importPlaceGroup"
             text: qsTr("Put everything in one group")
             checked: importExport.placement === "group"
@@ -1472,7 +1472,7 @@ ColumnLayout {
             text: importExport.groupName
             onTextChanged: importExport.groupName = text
         }
-        RadioButton {
+        TesseraRadio {
             objectName: "importPlaceNone"
             text: qsTr("No group")
             checked: importExport.placement === "none"

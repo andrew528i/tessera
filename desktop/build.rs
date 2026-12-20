@@ -3,7 +3,7 @@ use std::path::Path;
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 use qt_build_utils::{QResource, QResourceFile, QResources};
 
-const QML: [&str; 21] = [
+const QML: [&str; 22] = [
     "qml/AppDialog.qml",
     "qml/Main.qml",
     "qml/Overlay.qml",
@@ -19,6 +19,7 @@ const QML: [&str; 21] = [
     "qml/Mark.qml",
     "qml/OverlayButton.qml",
     "qml/TesseraPalette.qml",
+    "qml/TesseraRadio.qml",
     "qml/ThemeState.qml",
     "qml/TotpBadge.qml",
     "qml/ImportExport.qml",

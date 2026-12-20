@@ -92,7 +92,7 @@ rustPlatform.buildRustPackage {
     export XDG_RUNTIME_DIR=$TMPDIR/run
     mkdir -p "$XDG_RUNTIME_DIR"
     chmod 700 "$XDG_RUNTIME_DIR"
-    bus=$(dbus-daemon --session --fork --print-address=1 --print-pid=1)
+    bus=$(dbus-daemon --config-file=${dbus}/share/dbus-1/session.conf --fork --print-address=1 --print-pid=1)
     export DBUS_SESSION_BUS_ADDRESS=$(printf '%s\n' "$bus" | sed -n 1p)
     export TESSERAD=${lib.getExe' tessera "tesserad"}
   '';

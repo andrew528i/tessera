@@ -100,7 +100,7 @@ pub fn extract_link(text: &str) -> Option<String> {
         .map(|found| {
             found
                 .as_str()
-                .trim_end_matches(|character: char| matches!(character, '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '>' | '"' | '\''))
+                .trim_end_matches(['.', ',', ';', ':', '!', '?', ')', ']', '}', '>', '"', '\''])
                 .to_owned()
         })
         .find(|link| LINK_HINT.is_match(link))

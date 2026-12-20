@@ -94,11 +94,12 @@ class Wave5KAutofillShotsTest {
     fun captureTheAutofillSavedConfirmation() {
         for ((mode, folder) in listOf(ThemeMode.LIGHT to "light", ThemeMode.DARK to "dark")) {
             setTheme(mode)
+            val secret = if (mode == ThemeMode.LIGHT) "correct-horse-42" else "correct-horse-43"
             shell("am start -W -f 0x10008000 -n $target/dev.panzer.tessera.LoginFormActivity --es fields username,password")
             device.wait(Until.findObject(By.textStartsWith("filled:")), 10_000)
                 ?: error("the login form did not open")
             type("Username", "alex.morgan")
-            type("Password", "correct-horse-42")
+            type("Password", secret)
             pick("Sign in").click()
             val prompt = device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)
                 ?: error("the save prompt did not appear, visible: " + device.findObjects(By.textContains("")).mapNotNull { it.text }.joinToString(", "))

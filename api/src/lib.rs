@@ -19,6 +19,7 @@ pub type Secret = Zeroizing<String>;
 pub enum Request {
     Status,
     Init { password: Secret },
+    InitWithHidden { password: Secret, hidden: Secret },
     Unlock { password: Secret },
     Lock,
     Pair { link: Secret, name: String },
@@ -52,6 +53,7 @@ pub enum Request {
     Generate { style: Style },
     Health,
     ChangePassword { current: Secret, new: Secret },
+    ChangePasswordWithHidden { current: Secret, new: Secret, hidden: Secret },
     Sync,
     Devices,
     Invite { #[serde(default)] name: Option<String> },
@@ -678,6 +680,18 @@ pub struct Status {
     pub recovery: bool,
     #[serde(default)]
     pub newer_format: bool,
+    #[serde(default)]
+    pub hidden: bool,
+    #[serde(default)]
+    pub hidden_status: Option<HiddenView>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HiddenView {
+    pub waiting_for_devices: bool,
+    pub weaker_deniability: bool,
+    pub entries: u32,
+    pub opaque_rows: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

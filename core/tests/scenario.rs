@@ -267,7 +267,7 @@ struct Val {
     protected: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Slot {
     seq: u64,
     value: Option<Val>,
@@ -287,7 +287,7 @@ fn merge_slot(left: &Slot, right: &Slot) -> Slot {
     if slot_order(right) > slot_order(left) { right.clone() } else { left.clone() }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct GroupSlot {
     seq: u64,
     value: Option<u16>,
@@ -303,7 +303,7 @@ fn merge_group(left: &GroupSlot, right: &GroupSlot) -> GroupSlot {
     if (right.seq, right.value) > (left.seq, left.value) { right.clone() } else { left.clone() }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct TrashSlot {
     seq: u64,
     value: Option<u64>,
@@ -319,13 +319,13 @@ fn merge_trash(left: &TrashSlot, right: &TrashSlot) -> TrashSlot {
     if (right.seq, right.value) > (left.seq, left.value) { right.clone() } else { left.clone() }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct ModelVersion {
     seq: u64,
     content: BTreeMap<String, Val>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct EntryModel {
     kind: MKind,
     fields: BTreeMap<String, Slot>,
@@ -428,9 +428,70 @@ impl GroupModel {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct ModelVector(BTreeMap<u8, u64>);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum VectorRelation {
+    Equal,
+    Newer,
+    Older,
+    Concurrent,
+}
+
+impl ModelVector {
+    fn get(&self, device: u8) -> u64 {
+        self.0.get(&device).copied().unwrap_or(0)
+    }
+
+    fn set(&mut self, device: u8, counter: u64) {
+        if counter > 0 {
+            self.0.insert(device, counter);
+        }
+    }
+
+    fn join(&mut self, other: &ModelVector) {
+        for (device, counter) in &other.0 {
+            let entry = self.0.entry(*device).or_insert(0);
+            *entry = (*entry).max(*counter);
+        }
+    }
+
+    fn relation(&self, other: &ModelVector) -> VectorRelation {
+        let mut newer = false;
+        let mut older = false;
+        for device in self.0.keys().chain(other.0.keys()) {
+            match self.get(*device).cmp(&other.get(*device)) {
+                std::cmp::Ordering::Greater => newer = true,
+                std::cmp::Ordering::Less => older = true,
+                std::cmp::Ordering::Equal => {}
+            }
+        }
+        match (newer, older) {
+            (false, false) => VectorRelation::Equal,
+            (true, false) => VectorRelation::Newer,
+            (false, true) => VectorRelation::Older,
+            (true, true) => VectorRelation::Concurrent,
+        }
+    }
+
+    fn covers(&self, other: &ModelVector) -> bool {
+        matches!(self.relation(other), VectorRelation::Equal | VectorRelation::Newer)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct StoredRow {
+    vector: ModelVector,
+    item: EntryModel,
+}
+
 #[derive(Clone, Debug)]
 struct DeviceModel {
     entries: BTreeMap<u16, EntryModel>,
+    rows: BTreeMap<u16, Vec<StoredRow>>,
+    device: u8,
+    counter: u64,
     groups: BTreeMap<u16, GroupModel>,
     records: BTreeMap<String, BTreeSet<u16>>,
     record_seqs: BTreeMap<String, u64>,
@@ -439,12 +500,119 @@ struct DeviceModel {
 }
 
 impl DeviceModel {
-    fn new(locked: bool) -> Self {
-        Self { entries: BTreeMap::new(), groups: BTreeMap::new(), records: BTreeMap::new(), record_seqs: BTreeMap::new(), locked, used: BTreeSet::new() }
+    fn new(locked: bool, device: u8) -> Self {
+        Self {
+            entries: BTreeMap::new(),
+            rows: BTreeMap::new(),
+            device,
+            counter: 0,
+            groups: BTreeMap::new(),
+            records: BTreeMap::new(),
+            record_seqs: BTreeMap::new(),
+            locked,
+            used: BTreeSet::new(),
+        }
     }
 
     fn used_keys(&self) -> BTreeSet<u16> {
         self.records.values().flatten().copied().collect()
+    }
+
+    fn joined_rows(&self, key: u16) -> ModelVector {
+        let mut joined = ModelVector::default();
+        if let Some(rows) = self.rows.get(&key) {
+            for row in rows {
+                joined.join(&row.vector);
+            }
+        }
+        joined
+    }
+
+    fn next_row_vector(&mut self, key: u16) -> ModelVector {
+        let mut vector = self.joined_rows(key);
+        self.counter += 1;
+        vector.set(self.device, self.counter);
+        vector
+    }
+
+    fn store_row(&mut self, key: u16, mut row: StoredRow) -> bool {
+        let rows = self.rows.entry(key).or_default();
+        if let Some(twin) = rows.iter().find(|twin| twin.item == row.item) {
+            if !twin.vector.covers(&row.vector) {
+                row.vector.join(&twin.vector);
+            }
+        }
+        let mut dominated: Vec<usize> = Vec::new();
+        let mut concurrent = 0usize;
+        for (index, sibling) in rows.iter().enumerate() {
+            match sibling.vector.relation(&row.vector) {
+                VectorRelation::Newer => return false,
+                VectorRelation::Equal if sibling.item <= row.item => return false,
+                VectorRelation::Equal | VectorRelation::Older => dominated.push(index),
+                VectorRelation::Concurrent => concurrent += 1,
+            }
+        }
+        assert!(concurrent < 64, "too many concurrent entry versions in the model");
+        for index in dominated.into_iter().rev() {
+            rows.remove(index);
+        }
+        rows.push(row);
+        true
+    }
+
+    fn recompute(&mut self, key: u16) {
+        let Some(rows) = self.rows.get(&key) else {
+            return;
+        };
+        if rows.is_empty() {
+            self.entries.remove(&key);
+            return;
+        }
+        let items: Vec<EntryModel> = rows.iter().map(|row| row.item.clone()).collect();
+        self.entries.insert(key, merge_entries(items));
+    }
+
+    fn refresh_views(&mut self) {
+        let keys: Vec<u16> = self.rows.keys().copied().collect();
+        for key in keys {
+            self.recompute(key);
+        }
+    }
+
+    fn store_written(&mut self, key: u16, item: EntryModel) {
+        let vector = self.next_row_vector(key);
+        let stored = self.store_row(key, StoredRow { vector, item });
+        assert!(stored, "a saved row must replace its siblings");
+        self.recompute(key);
+    }
+
+    fn write_entry(&mut self, key: u16, work: impl FnOnce(&mut EntryModel)) {
+        let mut item = self.entries.get(&key).cloned().unwrap_or_else(|| panic!("write to an unknown entry {key}"));
+        work(&mut item);
+        self.store_written(key, item);
+    }
+
+    fn create_entry(&mut self, key: u16, item: EntryModel) {
+        let mut vector = ModelVector::default();
+        self.counter += 1;
+        vector.set(self.device, self.counter);
+        let stored = self.store_row(key, StoredRow { vector, item });
+        assert!(stored, "a new row must be stored");
+        self.recompute(key);
+    }
+
+    fn settle(&mut self) {
+        let keys: Vec<u16> = self.rows.iter().filter(|(_, rows)| rows.len() > 1).map(|(key, _)| *key).collect();
+        for key in keys {
+            self.recompute(key);
+            let Some(item) = self.entries.get(&key).cloned() else {
+                continue;
+            };
+            let vector = self.joined_rows(key);
+            let stored = self.store_row(key, StoredRow { vector, item });
+            assert!(stored, "settling must replace the concurrent rows");
+            self.recompute(key);
+        }
     }
 
     fn live_entries(&self) -> impl Iterator<Item = (u16, &EntryModel)> {
@@ -485,6 +653,7 @@ struct ModelState {
     names: Vec<String>,
     next_id: u16,
     next_slot: u8,
+    next_device: u8,
     seq: u64,
     fake_days: u64,
     expect: Expect,
@@ -638,10 +807,11 @@ impl ReferenceStateMachine for CoreMachine {
     fn init_state() -> BoxedStrategy<Self::State> {
         (2usize..=3)
             .prop_map(|count| ModelState {
-                devices: (0..count).map(|_| DeviceModel::new(false)).collect(),
+                devices: (0..count).map(|index| DeviceModel::new(false, index as u8)).collect(),
                 names: (0..count).map(|index| format!("d{index}")).collect(),
                 next_id: 1,
                 next_slot: count as u8,
+                next_device: count as u8,
                 seq: 1,
                 fake_days: 0,
                 expect: Expect::None,
@@ -997,7 +1167,7 @@ impl ReferenceStateMachine for CoreMachine {
                     entry.apply(&changes, seq);
                     let key = state.next_id;
                     state.next_id += 1;
-                    state.current_mut(*device).entries.insert(key, entry);
+                    state.current_mut(*device).create_entry(key, entry);
                     state.expect = Expect::Ok;
                 }
             }
@@ -1010,9 +1180,10 @@ impl ReferenceStateMachine for CoreMachine {
                 if duplicate {
                     state.expect = Expect::Error;
                 } else {
-                    let item = state.current_mut(*device).entries.get_mut(entry).unwrap();
-                    item.remember(seq);
-                    item.apply(&changes, seq);
+                    state.current_mut(*device).write_entry(*entry, |item| {
+                        item.remember(seq);
+                        item.apply(&changes, seq);
+                    });
                 }
             }
             Action::EditSeveral { device, entry, title, username, password } => {
@@ -1026,9 +1197,10 @@ impl ReferenceStateMachine for CoreMachine {
                 if duplicate {
                     state.expect = Expect::Error;
                 } else {
-                    let item = state.current_mut(*device).entries.get_mut(entry).unwrap();
-                    item.remember(seq);
-                    item.apply(&changes, seq);
+                    state.current_mut(*device).write_entry(*entry, |item| {
+                        item.remember(seq);
+                        item.apply(&changes, seq);
+                    });
                 }
             }
             Action::EditLoaded { device, entry, field: field_index, value } => {
@@ -1039,9 +1211,10 @@ impl ReferenceStateMachine for CoreMachine {
                 if duplicate {
                     state.expect = Expect::Error;
                 } else {
-                    let item = state.current_mut(*device).entries.get_mut(entry).unwrap();
-                    item.remember(seq);
-                    item.apply(&changes, seq);
+                    state.current_mut(*device).write_entry(*entry, |item| {
+                        item.remember(seq);
+                        item.apply(&changes, seq);
+                    });
                 }
             }
             Action::Rename { device, entry, title } => {
@@ -1050,9 +1223,10 @@ impl ReferenceStateMachine for CoreMachine {
                 if update_would_duplicate(state.current(*device), *entry, &changes) {
                     state.expect = Expect::Error;
                 } else {
-                    let item = state.current_mut(*device).entries.get_mut(entry).unwrap();
-                    item.remember(seq);
-                    item.apply(&changes, seq);
+                    state.current_mut(*device).write_entry(*entry, |item| {
+                        item.remember(seq);
+                        item.apply(&changes, seq);
+                    });
                 }
             }
             Action::AddWebsite { device, entry, site } => {
@@ -1065,9 +1239,10 @@ impl ReferenceStateMachine for CoreMachine {
                     urls.push(url);
                 }
                 let changes = vec![(field::URLS.to_owned(), Some(urls.join("\n")).filter(|text| !text.is_empty()), false)];
-                let item = state.current_mut(*device).entries.get_mut(entry).unwrap();
-                item.remember(seq);
-                item.apply(&changes, seq);
+                state.current_mut(*device).write_entry(*entry, |item| {
+                    item.remember(seq);
+                    item.apply(&changes, seq);
+                });
             }
             Action::RemoveWebsite { device, entry, site } => {
                 state.seq += 1;
@@ -1077,9 +1252,10 @@ impl ReferenceStateMachine for CoreMachine {
                 let urls: Vec<String> = current.lines().map(str::to_owned).filter(|line| !line.is_empty() && !line.eq_ignore_ascii_case(&url)).collect();
                 let joined = urls.join("\n");
                 let changes = vec![(field::URLS.to_owned(), Some(joined).filter(|text| !text.is_empty()), false)];
-                let item = state.current_mut(*device).entries.get_mut(entry).unwrap();
-                item.remember(seq);
-                item.apply(&changes, seq);
+                state.current_mut(*device).write_entry(*entry, |item| {
+                    item.remember(seq);
+                    item.apply(&changes, seq);
+                });
             }
             Action::MoveToGroup { device, entry, group } => {
                 state.seq += 1;
@@ -1087,10 +1263,11 @@ impl ReferenceStateMachine for CoreMachine {
                 if !valid {
                     state.expect = Expect::Error;
                 } else {
-                    let item = state.current_mut(*device).entries.get_mut(entry).unwrap();
-                    if item.group.value != *group {
-                        item.group = GroupSlot { seq, value: *group };
-                    }
+                    state.current_mut(*device).write_entry(*entry, |item| {
+                        if item.group.value != *group {
+                            item.group = GroupSlot { seq, value: *group };
+                        }
+                    });
                 }
             }
             Action::CreateGroup { device, name } => {
@@ -1128,10 +1305,11 @@ impl ReferenceStateMachine for CoreMachine {
             Action::Trash { device, entry } => {
                 state.seq += 1;
                 let now_day = 0;
-                let item = state.current_mut(*device).entries.get_mut(entry).unwrap();
-                if item.trashed.value.is_none() {
-                    item.trashed = TrashSlot { seq, value: Some(now_day) };
-                }
+                state.current_mut(*device).write_entry(*entry, |item| {
+                    if item.trashed.value.is_none() {
+                        item.trashed = TrashSlot { seq, value: Some(now_day) };
+                    }
+                });
             }
             Action::RestoreTrash { device, entry } => {
                 state.seq += 1;
@@ -1141,7 +1319,7 @@ impl ReferenceStateMachine for CoreMachine {
                     if duplicate {
                         state.expect = Expect::Error;
                     } else {
-                        state.current_mut(*device).entries.get_mut(entry).unwrap().trashed = TrashSlot { seq, value: None };
+                        state.current_mut(*device).write_entry(*entry, |item| item.trashed = TrashSlot { seq, value: None });
                         state.expect = Expect::Ok;
                     }
                 } else {
@@ -1150,41 +1328,43 @@ impl ReferenceStateMachine for CoreMachine {
             }
             Action::Purge { device, entry } => {
                 state.seq += 1;
-                state.current_mut(*device).entries.get_mut(entry).unwrap().purge();
+                state.current_mut(*device).write_entry(*entry, |item| item.purge());
             }
             Action::Advance { device, days } => {
                 state.fake_days += u64::from(*days);
                 state.seq += 1;
                 let now = state.fake_days;
-                let current = state.current_mut(*device);
-                let purged: Vec<u16> = current
+                let purged: Vec<u16> = state
+                    .current(*device)
                     .entries
                     .iter()
                     .filter(|(_, entry)| !entry.purged && entry.trashed.value.is_some_and(|day| now.saturating_sub(day) >= 30))
                     .map(|(key, _)| *key)
                     .collect();
                 for key in purged {
-                    current.entries.get_mut(&key).unwrap().purge();
+                    state.current_mut(*device).write_entry(key, |item| item.purge());
                 }
             }
             Action::RestoreVersion { device, entry, seq: version } => {
                 state.seq += 1;
-                let item = state.current_mut(*device).entries.get_mut(entry).unwrap();
-                let content = item.history.iter().find(|candidate| candidate.seq == *version).unwrap().content.clone();
-                item.remember(seq);
-                let names: Vec<String> = item.content().into_keys().chain(content.keys().cloned()).collect();
-                for name in names {
-                    let value = content.get(&name);
-                    item.set_field(&name, value.map(|value| value.text.clone()), value.is_some_and(|value| value.protected), seq);
-                }
+                let content = state.current(*device).entries[entry].history.iter().find(|candidate| candidate.seq == *version).unwrap().content.clone();
+                state.current_mut(*device).write_entry(*entry, |item| {
+                    item.remember(seq);
+                    let names: Vec<String> = item.content().into_keys().chain(content.keys().cloned()).collect();
+                    for name in names {
+                        let value = content.get(&name);
+                        item.set_field(&name, value.map(|value| value.text.clone()), value.is_some_and(|value| value.protected), seq);
+                    }
+                });
             }
             Action::OpenVersion { .. } => {}
             Action::AttachTotp { device, entry, which } => {
                 state.seq += 1;
                 let changes = vec![(field::TOTP.to_owned(), Some(totp_text(*which).to_owned()), true)];
-                let item = state.current_mut(*device).entries.get_mut(entry).unwrap();
-                item.remember(seq);
-                item.apply(&changes, seq);
+                state.current_mut(*device).write_entry(*entry, |item| {
+                    item.remember(seq);
+                    item.apply(&changes, seq);
+                });
             }
             Action::AttachTotpNew { device, which } => {
                 state.seq += 1;
@@ -1204,7 +1384,7 @@ impl ReferenceStateMachine for CoreMachine {
                     entry.apply(&changes, seq);
                     let key = state.next_id;
                     state.next_id += 1;
-                    state.current_mut(*device).entries.insert(key, entry);
+                    state.current_mut(*device).create_entry(key, entry);
                     state.expect = Expect::Ok;
                 }
             }
@@ -1218,11 +1398,11 @@ impl ReferenceStateMachine for CoreMachine {
                         state.next_id += 1;
                         let mut entry = EntryModel::new(kind);
                         entry.apply(&changes, seq);
-                        state.current_mut(*device).entries.insert(key, entry);
+                        state.current_mut(*device).create_entry(key, entry);
                         expect = SaveExpect::Created { key: Some(key), title };
                     }
                     Some(SaveEffect::Updated(key, entry)) => {
-                        state.current_mut(*device).entries.insert(key, entry);
+                        state.current_mut(*device).store_written(key, entry);
                         match &mut expect {
                             SaveExpect::UpdatedPassword { key: expect_key, .. } | SaveExpect::AddedLogin { key: expect_key, .. } => *expect_key = key,
                             _ => {}
@@ -1244,15 +1424,28 @@ impl ReferenceStateMachine for CoreMachine {
                 apply_import_model(&mut state, transition, seq);
             }
             Action::Sync { client, server } => {
-                let (left, right) = merge_models(&state.devices[*client as usize], &state.devices[*server as usize]);
-                let locked_client = state.devices[*client as usize].locked;
-                let locked_server = state.devices[*server as usize].locked;
-                let mut merged_client = left;
-                let mut merged_server = right;
-                merged_client.locked = locked_client;
-                merged_server.locked = locked_server;
-                state.devices[*client as usize] = merged_client;
-                state.devices[*server as usize] = merged_server;
+                let client_index = *client as usize;
+                let server_index = *server as usize;
+                let from_server: Vec<(u16, StoredRow)> = row_snapshot(&state.devices[server_index]);
+                for (key, row) in from_server {
+                    state.devices[client_index].store_row(key, row);
+                }
+                let from_client: Vec<(u16, StoredRow)> = row_snapshot(&state.devices[client_index]);
+                for (key, row) in from_client {
+                    state.devices[server_index].store_row(key, row);
+                }
+                let (groups, records, record_seqs) = merge_shared(&state.devices[client_index], &state.devices[server_index]);
+                for index in [client_index, server_index] {
+                    let device = &mut state.devices[index];
+                    device.groups = groups.clone();
+                    device.records = records.clone();
+                    device.record_seqs = record_seqs.clone();
+                    device.refresh_views();
+                    if !device.locked {
+                        device.settle();
+                    }
+                    device.used = device.used_keys();
+                }
             }
             Action::Lock { device } => {
                 state.current_mut(*device).locked = true;
@@ -1268,6 +1461,9 @@ impl ReferenceStateMachine for CoreMachine {
                 state.next_slot += 1;
                 let mut clone = state.devices[*source as usize].clone();
                 clone.locked = false;
+                clone.device = state.next_device;
+                state.next_device += 1;
+                clone.counter = 0;
                 state.devices.push(clone);
                 state.names.push(format!("d{name_slot}"));
             }
@@ -1576,24 +1772,20 @@ fn entry_from_changes(kind: MKind, changes: &[ChangeTuple]) -> EntryModel {
     entry
 }
 
-fn merge_models(left: &DeviceModel, right: &DeviceModel) -> (DeviceModel, DeviceModel) {
-    let mut entries = BTreeMap::new();
-    let keys: BTreeSet<u16> = left.entries.keys().chain(right.entries.keys()).copied().collect();
-    for key in keys {
-        let entry = match (left.entries.get(&key), right.entries.get(&key)) {
-            (Some(a), Some(b)) => {
-                if a == b {
-                    a.clone()
-                } else {
-                    merge_entry(a, b)
-                }
-            }
-            (Some(a), None) => a.clone(),
-            (None, Some(b)) => b.clone(),
-            (None, None) => unreachable!(),
-        };
-        entries.insert(key, entry);
+fn row_snapshot(device: &DeviceModel) -> Vec<(u16, StoredRow)> {
+    let mut rows = Vec::new();
+    for (key, siblings) in &device.rows {
+        for row in siblings {
+            rows.push((*key, row.clone()));
+        }
     }
+    rows
+}
+
+fn merge_shared(
+    left: &DeviceModel,
+    right: &DeviceModel,
+) -> (BTreeMap<u16, GroupModel>, BTreeMap<String, BTreeSet<u16>>, BTreeMap<String, u64>) {
     let mut groups = BTreeMap::new();
     let group_keys: BTreeSet<u16> = left.groups.keys().chain(right.groups.keys()).copied().collect();
     for key in group_keys {
@@ -1636,30 +1828,42 @@ fn merge_models(left: &DeviceModel, right: &DeviceModel) -> (DeviceModel, Device
         };
         records.insert(name.clone(), keys);
     }
-    let mut temp = DeviceModel { entries, groups, records, record_seqs, locked: false, used: BTreeSet::new() };
-    temp.used = temp.used_keys();
-    let merged = temp;
-    (merged.clone(), merged)
+    (groups, records, record_seqs)
 }
 
-fn merge_entry(left: &EntryModel, right: &EntryModel) -> EntryModel {
-    assert_eq!(left.kind, right.kind, "merged entries must be of one kind");
-    if left.purged || right.purged {
-        let mut entry = EntryModel::new(left.kind);
+fn merge_entries(items: Vec<EntryModel>) -> EntryModel {
+    let mut iter = items.into_iter();
+    let Some(first) = iter.next() else {
+        panic!("merged entries must not be empty");
+    };
+    let rest: Vec<EntryModel> = iter.collect();
+    let kind = first.kind;
+    for other in &rest {
+        assert_eq!(other.kind, kind, "merged entries must be of one kind");
+    }
+    if first.purged || rest.iter().any(|item| item.purged) {
+        let mut entry = EntryModel::new(kind);
         entry.purge();
         return entry;
     }
-    let sides = [(left.content(), left.fields.clone()), (right.content(), right.fields.clone())];
-    let mut fields = left.fields.clone();
-    for (name, slot) in &right.fields {
-        let merged = match fields.get(name) {
-            Some(ours) => merge_slot(ours, slot),
-            None => slot.clone(),
-        };
-        fields.insert(name.clone(), merged);
+    let mut fields = first.fields.clone();
+    let mut group = first.group.clone();
+    let mut trashed = first.trashed.clone();
+    let mut history = first.history.clone();
+    let mut sides = vec![(first.content(), first.fields.clone())];
+    for other in rest {
+        for (name, slot) in &other.fields {
+            let merged = match fields.get(name) {
+                Some(ours) => merge_slot(ours, slot),
+                None => slot.clone(),
+            };
+            fields.insert(name.clone(), merged);
+        }
+        group = merge_group(&group, &other.group);
+        trashed = merge_trash(&trashed, &other.trashed);
+        sides.push((other.content(), other.fields.clone()));
+        history.extend(other.history);
     }
-    let mut history = left.history.clone();
-    history.extend(right.history.clone());
     let merged_content: BTreeMap<String, Val> = fields
         .iter()
         .filter_map(|(name, slot)| slot.value.as_ref().map(|value| (name.clone(), value.clone())))
@@ -1691,14 +1895,7 @@ fn merge_entry(left: &EntryModel, right: &EntryModel) -> EntryModel {
         let excess = history.len() - 10;
         history.drain(..excess);
     }
-    EntryModel {
-        kind: left.kind,
-        fields,
-        group: merge_group(&left.group, &right.group),
-        trashed: merge_trash(&left.trashed, &right.trashed),
-        history,
-        purged: false,
-    }
+    EntryModel { kind, fields, group, trashed, history, purged: false }
 }
 
 const FORMAT_SOURCES: [&str; 7] = ["Chrome", "Firefox", "Apple Passwords", "1Password", "KeePassXC", "Bitwarden", "Bitwarden"];
@@ -1970,10 +2167,10 @@ fn apply_import_model(state: &mut ModelState, action: &Action, seq: u64) {
     if let Some(entry) = sim.created {
         let key = state.next_id;
         state.next_id += 1;
-        state.current_mut(*device).entries.insert(key, entry);
+        state.current_mut(*device).create_entry(key, entry);
     }
     if let Some((key, entry)) = sim.updated {
-        state.current_mut(*device).entries.insert(key, entry);
+        state.current_mut(*device).store_written(key, entry);
     }
 }
 

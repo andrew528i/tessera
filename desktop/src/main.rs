@@ -1,6 +1,8 @@
 mod backend;
 mod client;
 mod controller;
+#[cfg(test)]
+mod scenario;
 mod features;
 mod icons;
 mod native;

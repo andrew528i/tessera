@@ -762,6 +762,35 @@ impl Controller {
         );
     }
 
+    #[cfg(test)]
+    pub(crate) fn start_editor_capture_for_test(&mut self, editor: String, path: String, site: String, old_totp: String) {
+        let open = match editor.as_str() {
+            "main" => self.editor_main.as_deref() == Some(path.as_str()),
+            "quick" => self.editor_quick.as_deref() == Some(path.as_str()),
+            _ => false,
+        };
+        if self.editor_qr_active || self.locking || self.reading_value || self.loading_entries || !open {
+            return;
+        }
+        self.editor_qr_generation += 1;
+        self.editor_qr_active = true;
+        self.reading_value = true;
+        self.last_activity = self.clock.uptime();
+        self.qr_editor = editor;
+        self.qr_path = path;
+        self.qr_site = site;
+        self.qr_old = Zeroizing::new(old_totp);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn complete_editor_capture_for_test(&mut self, raw: String) {
+        if !self.editor_qr_active {
+            return;
+        }
+        let token = self.editor_qr_generation;
+        self.editor_totp_captured(token, Ok(raw));
+    }
+
     pub fn capture_editor_totp(&mut self, editor: String, path: String, site: String, old_totp: String) {
         let open = match editor.as_str() {
             "main" => self.editor_main.as_deref() == Some(path.as_str()),

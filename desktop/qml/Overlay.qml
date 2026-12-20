@@ -27,6 +27,7 @@ ApplicationWindow {
     property bool undoAvailable: false
     property bool holdFocus: false
     property bool hadFocus: false
+    property var focusLossIsExplicit: () => true
     required property var searchEntries
     required property var typedValue
     required property var typedShown
@@ -1259,11 +1260,14 @@ ApplicationWindow {
         if (active) {
             hadFocus = true
         } else {
-            focusLost()
+            focusLost(focusLossIsExplicit())
         }
     }
 
-    function focusLost() {
+    function focusLost(explicit = true) {
+        if (!explicit) {
+            return
+        }
         if (hadFocus && visible && !holdFocus && !loading && !savingEntry && !helpVisible && !unlockVisible
             && !(view === "details" && entryDetails.passkeyExporting)) {
             hadFocus = false

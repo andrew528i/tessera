@@ -21,6 +21,8 @@ pub mod ffi {
         fn clearClipboard();
         #[rust_name = "fit_windows"]
         fn fitWindows(height: i32);
+        #[rust_name = "overlay_contains_cursor"]
+        fn overlayContainsCursor() -> bool;
         #[rust_name = "open_url"]
         fn openUrl(url: &QString);
         fn quit();

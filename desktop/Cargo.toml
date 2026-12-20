@@ -28,7 +28,7 @@ tessera-api = { path = "../api" }
 tessera-core = { path = "../core" }
 tessera-icons = { path = "../icons" }
 url = "2.5"
-x11rb = { version = "0.14", features = ["xtest"] }
+x11rb = { version = "0.14", features = ["xinput", "xtest"] }
 zbus = { version = "6.6", default-features = false, features = ["default-rt", "proxy", "service"] }
 zeroize = "1.9"
 
@@ -37,6 +37,8 @@ cxx-qt-build = "0.10"
 qt-build-utils = "0.10"
 
 [dev-dependencies]
+proptest = "1.12"
+proptest-state-machine = "0.9"
 tempfile = "3.27"
 
 [profile.release]

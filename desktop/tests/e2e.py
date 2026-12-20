@@ -642,6 +642,36 @@ class X11:
             ctypes.c_void_p,
         ]
         self.x11.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+
+        class XWindowAttributes(ctypes.Structure):
+            _fields_ = [
+                ("x", ctypes.c_int),
+                ("y", ctypes.c_int),
+                ("width", ctypes.c_int),
+                ("height", ctypes.c_int),
+                ("border_width", ctypes.c_int),
+                ("depth", ctypes.c_int),
+                ("visual", ctypes.c_void_p),
+                ("root", ctypes.c_ulong),
+                ("class_", ctypes.c_int),
+                ("bit_gravity", ctypes.c_int),
+                ("win_gravity", ctypes.c_int),
+                ("backing_store", ctypes.c_int),
+                ("backing_planes", ctypes.c_ulong),
+                ("backing_pixel", ctypes.c_ulong),
+                ("save_under", ctypes.c_int),
+                ("colormap", ctypes.c_ulong),
+                ("map_installed", ctypes.c_int),
+                ("map_state", ctypes.c_int),
+                ("all_event_masks", ctypes.c_long),
+                ("your_event_mask", ctypes.c_long),
+                ("do_not_propagate_mask", ctypes.c_long),
+                ("override_redirect", ctypes.c_int),
+                ("screen", ctypes.c_void_p),
+            ]
+
+        self.XWindowAttributes = XWindowAttributes
+        self.x11.XGetWindowAttributes.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(XWindowAttributes)]
         self.xtst.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
         self.xtst.XTestFakeKeyEvent.restype = ctypes.c_int
         self.xtst.XTestFakeMotionEvent.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong]
@@ -661,6 +691,34 @@ class X11:
         time.sleep(0.05)
         self.xtst.XTestFakeButtonEvent(self.dpy, 1, 0, 0)
         self.x11.XSync(self.dpy, 0)
+
+    def move(self, x, y):
+        self.xtst.XTestFakeMotionEvent(self.dpy, -1, x, y, 0)
+        self.x11.XSync(self.dpy, 0)
+
+    def button(self, button, pressed):
+        self.xtst.XTestFakeButtonEvent(self.dpy, button, 1 if pressed else 0, 0)
+        self.x11.XSync(self.dpy, 0)
+
+    def key(self, symbol):
+        keycode = self.x11.XKeysymToKeycode(self.dpy, symbol)
+        self.xtst.XTestFakeKeyEvent(self.dpy, keycode, 1, 0)
+        self.xtst.XTestFakeKeyEvent(self.dpy, keycode, 0, 0)
+        self.x11.XSync(self.dpy, 0)
+
+    def focus_none(self):
+        root = self.x11.XDefaultRootWindow(self.dpy)
+        self.x11.XSetInputFocus(self.dpy, ctypes.c_ulong(root), 1, 0)
+        self.x11.XSync(self.dpy, 0)
+
+    def click_elsewhere(self, x, y):
+        self.move(x, y)
+        time.sleep(0.05)
+        self.button(1, True)
+        time.sleep(0.05)
+        self.focus_none()
+        time.sleep(0.05)
+        self.button(1, False)
 
     def focus(self, width_min=None, width_max=None):
         root = self.x11.XDefaultRootWindow(self.dpy)
@@ -697,6 +755,10 @@ class X11:
             if width_min is not None and width.value < width_min:
                 continue
             if width_max is not None and width.value > width_max:
+                continue
+            attributes = self.XWindowAttributes()
+            self.x11.XGetWindowAttributes(self.dpy, ctypes.c_ulong(window), ctypes.byref(attributes))
+            if attributes.map_state != 2:
                 continue
             self.x11.XSetInputFocus(self.dpy, ctypes.c_ulong(window), 2, 0)
             self.x11.XSync(self.dpy, 0)
@@ -1028,6 +1090,59 @@ def run(binary, daemon, fixture):
         app.dbus_show()
         wait("the quick window to hide after the shortcut", lambda: not app.quick_visible(), 8.0)
         print("the global shortcut opens the quick window")
+
+        # A pointer that leaves keeps the quick window; focus-follows-mouse moves focus too.
+        if app.main_visible():
+            app.focus_main()
+            app.send_combo([CONTROL_L], ord("w"))
+            wait("the main window to close for the pointer checks", lambda: not app.main_visible(), 8.0)
+        app.dbus_show()
+        wait("the quick window for the pointer checks", app.quick_visible, 8.0)
+        time.sleep(0.3)
+        qframe = app.quick_frame()
+        area = app.extents(qframe)
+        if area is None:
+            raise Failure("the quick window has no screen area")
+        app.x11.move(area.x + area.width // 2, area.y + area.height // 2)
+        time.sleep(0.15)
+        app.x11.move(5, 5)
+        time.sleep(0.4)
+        if not app.quick_visible():
+            raise Failure("the quick window closed when the pointer left it")
+        app.x11.focus_none()
+        time.sleep(0.5)
+        if not app.quick_visible():
+            raise Failure("the quick window closed when focus followed the pointer out of it")
+        print("the quick window stays when the pointer leaves, with and without focus-follows-mouse")
+
+        app.x11.click_elsewhere(5, 5)
+        wait("the quick window to close after a click outside", lambda: not app.quick_visible(), 8.0)
+        app.dbus_show()
+        wait("the quick window before the pointer click check", app.quick_visible, 8.0)
+        time.sleep(0.3)
+        app.x11.click_elsewhere(5, 5)
+        wait("the quick window to close after a click while active", lambda: not app.quick_visible(), 8.0)
+        print("a click outside closes the quick window")
+
+        app.dbus_show()
+        wait("the quick window before the escape check", app.quick_visible, 8.0)
+        time.sleep(0.3)
+        qframe = app.quick_frame()
+        search = wait("the quick search field before Escape", lambda: next(iter(app.editable_nodes(qframe)), None), 5.0)
+        try:
+            search.queryComponent().grabFocus()
+        except Exception:
+            pass
+        app.set_text(search, "")
+        time.sleep(0.2)
+        app.x11.focus(width_max=700)
+        time.sleep(0.4)
+        app.x11.key(0xFF1B)
+        wait("the quick window to close on Escape", lambda: not app.quick_visible(), 8.0)
+        print("Escape closes the quick window")
+
+        app.tray_click("Open Tessera")
+        wait("the main window back after the quick window checks", app.main_visible, 10.0)
 
         # Hide the main window, then every tray item must still work.
         app.focus_main()

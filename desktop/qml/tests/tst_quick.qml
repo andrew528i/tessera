@@ -73,6 +73,17 @@ OverlayTestCase {
         compare(closeRequests, [true])
     }
 
+    function test_a_pointer_focus_loss_keeps_the_quick_window() {
+        root.openOverlay("")
+        settle()
+        root.hadFocus = true
+        root.focusLost(false)
+        compare(closeRequests, [])
+        verify(root.hadFocus)
+        root.focusLost()
+        compare(closeRequests, [true])
+    }
+
     function test_undo_appears_next_to_the_message_while_a_trash_can_be_undone() {
         root.openOverlay("")
         settle()

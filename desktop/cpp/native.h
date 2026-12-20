@@ -10,6 +10,7 @@ void copyText(const QString& text, bool secret);
 QString clipboardText();
 void clearClipboard();
 void fitWindows(int height);
+bool overlayContainsCursor();
 void openUrl(const QString& url);
 void quit();
 int execApplication();

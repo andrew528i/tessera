@@ -174,6 +174,9 @@ pub mod qobject {
         #[qinvokable]
         fn close(self: Pin<&mut Backend>);
         #[qinvokable]
+        #[cxx_name = "focusLossIsExplicit"]
+        fn focus_loss_is_explicit(self: &Backend) -> bool;
+        #[qinvokable]
         #[cxx_name = "searchEntries"]
         fn search_entries(self: &Backend, candidates: &QString, query: &QString) -> QString;
         #[qinvokable]
@@ -572,6 +575,11 @@ impl Backend {
             Event::ImportTotp(uri) => controller.import_totp(&uri),
             Event::OpenFile(path) => controller.open_import(path),
             Event::Locked => controller.screen_locked(),
+            Event::PointerPress => {
+                if controller.window.visible && !controller.main.visible && !native::overlay_contains_cursor() {
+                    controller.close();
+                }
+            }
             Event::Tray(id) => match id.as_str() {
                 "toggle" => controller.show(),
                 "open" => controller.open_main(String::new()),
@@ -797,6 +805,10 @@ impl qobject::Backend {
 
     pub fn close(self: Pin<&mut Self>) {
         self.drive(Controller::close);
+    }
+
+    pub fn focus_loss_is_explicit(&self) -> bool {
+        platform::focus_loss_is_explicit()
     }
 
     pub fn search_entries(&self, candidates: &QString, query: &QString) -> QString {

@@ -186,6 +186,7 @@ impl Desktop {
         let connection = future::block_on(zbus::connection::Builder::session().name(SERVICE).serve_at(PATH, service).build())
             .map_err(|error| format!("Cannot register the {SERVICE} service: {error}"))?;
         watch_locks(sink.clone());
+        watch_pointer(sink.clone());
         let _ = TRAY_SINK.set(sink);
         let windows = follow_windows(&connection);
         Ok(Self { _connection: connection, windows })
@@ -194,6 +195,64 @@ impl Desktop {
     pub fn follows_windows(&self) -> bool {
         self.windows
     }
+}
+
+pub fn focus_loss_is_explicit() -> bool {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::ConnectionExt as _;
+    if std::env::var_os("DISPLAY").is_none() {
+        return true;
+    }
+    let Ok((connection, screen_number)) = x11rb::connect(None) else {
+        return true;
+    };
+    let root = connection.setup().roots[screen_number].root;
+    let reply = match connection.query_pointer(root) {
+        Ok(cookie) => match cookie.reply() {
+            Ok(reply) => reply,
+            Err(_) => return true,
+        },
+        Err(_) => return true,
+    };
+    u16::from(reply.mask) & 0x1F48 != 0
+}
+
+fn watch_pointer(sink: Sink) {
+    if std::env::var_os("DISPLAY").is_none() {
+        return;
+    }
+    thread::spawn(move || {
+        use x11rb::connection::Connection;
+        use x11rb::protocol::Event as XEvent;
+        use x11rb::protocol::xinput::{self, ConnectionExt as _};
+        let Ok((connection, screen_number)) = x11rb::connect(None) else {
+            return;
+        };
+        let Ok(cookie) = connection.xinput_xi_query_version(2, 0) else {
+            return;
+        };
+        let Ok(version) = cookie.reply() else {
+            return;
+        };
+        if (version.major_version, version.minor_version) < (2, 0) {
+            return;
+        }
+        let root = connection.setup().roots[screen_number].root;
+        let mask = xinput::EventMask { deviceid: 0, mask: vec![xinput::XIEventMask::RAW_BUTTON_PRESS] };
+        let Ok(cookie) = connection.xinput_xi_select_events(root, &[mask]) else {
+            return;
+        };
+        if cookie.check().is_err() {
+            return;
+        }
+        loop {
+            match connection.wait_for_event() {
+                Ok(XEvent::XinputRawButtonPress(_)) => sink(Event::PointerPress),
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+    });
 }
 
 struct Service {

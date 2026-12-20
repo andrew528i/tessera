@@ -8,7 +8,10 @@ mod linux;
 pub mod shortcut;
 
 #[cfg(target_os = "linux")]
-pub use linux::{Desktop, Typer, hand_over, import_totp, newer_install, notify, on_vpn, open_running, register_app, running, screenshot, show_running, tray_action};
+pub use linux::{
+    Desktop, Typer, focus_loss_is_explicit, hand_over, import_totp, newer_install, notify, on_vpn, open_running, register_app, running,
+    screenshot, show_running, tray_action,
+};
 
 pub enum Event {
     Show,
@@ -18,6 +21,7 @@ pub enum Event {
     OpenFile(String),
     Locked,
     Tray(String),
+    PointerPress,
 }
 
 pub fn tray_available() -> bool {

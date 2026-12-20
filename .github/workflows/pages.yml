@@ -30,8 +30,8 @@ jobs:
         run: |
           mkdir -p _site/images
           cp site/* _site/
-          cp docs/logo.svg docs/screenshots/hero.png docs/screenshots/every-day.png docs/screenshots/autofill.png docs/screenshots/desktop.png _site/images/
-          cp docs/social.png _site/images/social.png
+          cp docs/logo.svg docs/social.png _site/images/
+          if [ -d docs/images ]; then cp docs/images/*.png _site/images/ 2>/dev/null || true; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

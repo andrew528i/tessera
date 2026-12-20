@@ -28,13 +28,13 @@
   <main>
     <section class="hero">
       <img class="hero-logo" src="images/logo.svg" alt="" width="72" height="72">
-      <h1>Your passwords live on your devices,<br><span>not in someone's cloud</span></h1>
+      <h1>Your passwords live on your devices,<br><span>and sync directly between them</span></h1>
       <p class="lead">Tessera is a password manager for Android and Linux. Every phone and computer you add keeps a full encrypted copy and syncs with the others directly, with post-quantum encryption. No account or cloud needed.</p>
       <div class="actions">
-        <span class="button primary disabled" title="Tessera is in testing on Google Play">Google Play: coming soon</span>
+        <span class="button primary disabled" title="Tessera is in closed testing on Google Play">Google Play: closed test</span>
         <a class="button" href="https://github.com/andrew528i/tessera">Source on GitHub</a>
       </div>
-      <img class="hero-shot" src="images/hero.png" alt="Tessera on a phone: the vault, autofill in Chrome, a strong password for a sign-up and a saved Wi-Fi network">
+      <img class="hero-shot" src="images/hero.png" alt="Tessera on a phone: the vault with a live 2FA code and autofill in Chrome">
     </section>
 
     <section id="features" class="features">
@@ -46,27 +46,46 @@
         </article>
         <article>
           <h3>A strong password for every sign-up</h3>
-          <p>Tessera offers one on every new account and saves it at once, so a password is never lost halfway through a form.</p>
+          <p>Tessera offers one on every new account, saves it at once and keeps it in a history until a login takes it, so a password is never lost halfway through a form.</p>
         </article>
         <article>
           <h3>Two-factor codes built in</h3>
-          <p>Live one-time codes with a countdown next to the login they belong to, and passkeys through Credential Manager.</p>
+          <p>Live one-time codes with a countdown next to the login they belong to, passkeys through Credential Manager, and codes split across separate boxes filled one character at a time.</p>
         </article>
         <article>
           <h3>More than logins</h3>
-          <p>Cards, secure notes and Wi-Fi passwords, with sharp website icons fetched from the sites themselves.</p>
+          <p>Cards, secure notes and Wi-Fi passwords, with sharp website icons fetched from the sites themselves and shared between your devices.</p>
+        </article>
+        <article>
+          <h3>Several entries at once</h3>
+          <p>Select entries to move them to a group or to the trash in one step, with Undo. Deleting a group asks where its entries should go.</p>
+        </article>
+        <article>
+          <h3>Bring your passwords over</h3>
+          <p>Import from KeePassXC, 1Password, Bitwarden, Apple Passwords and the browsers, with a review before anything changes and a preview of each entry and its earlier versions.</p>
+        </article>
+        <article>
+          <h3>Light and dark, one lock setting</h3>
+          <p>System, light or dark theme, and one clear lock setting for every surface, from leaving the app to a phone restart.</p>
         </article>
         <article>
           <h3>Nothing is lost</h3>
           <p>Edits on different devices merge field by field, older versions stay in history, the trash keeps entries for 30 days, and an encrypted backup restores everything.</p>
         </article>
         <article>
+          <h3>A hidden space, openly described</h3>
+          <p>An optional second password opens a separate space inside the same vault. It protects against someone forcing the ordinary password, not against everything; <a href="https://github.com/andrew528i/tessera/blob/master/docs/hidden-space.md">the limits are written down plainly</a>.</p>
+        </article>
+        <article>
           <h3>Private by default</h3>
-          <p>No ads, no analytics, no tracking. Fingerprint unlock, auto-lock after a few idle minutes, blocked screenshots and a blurred preview in recent apps.</p>
+          <p>No ads, no analytics, no tracking. Fingerprint unlock, auto-lock, blocked screenshots and a blurred preview in recent apps.</p>
         </article>
       </div>
-      <img class="wide" src="images/every-day.png" alt="The vault with a field menu held open beside the finger, an entry with a live 2FA code, the password generator and a saved Wi-Fi network">
-      <img class="wide" src="images/autofill.png" alt="Logins offered under the field in Chrome, a strong password for a sign-up, saved at once, and a Wi-Fi password saved from Settings">
+      <img class="wide" src="images/every-day.png" alt="The vault with a field menu, an entry with a live 2FA code, the password generator and a saved Wi-Fi network">
+      <img class="wide" src="images/autofill.png" alt="Logins offered in Chrome, a strong password for a sign-up and a Wi-Fi password saved from Settings">
+      <img class="wide" src="images/light.png" alt="Tessera in the light theme">
+      <img class="wide" src="images/select.png" alt="Several entries selected with actions to move them to a group or the trash">
+      <img class="wide" src="images/import.png" alt="Import review with a preview of an entry and its earlier versions">
     </section>
 
     <section id="security" class="security">
@@ -82,15 +101,15 @@
         </div>
         <div>
           <h3>Open source</h3>
-          <p>Every line of the app, the sync protocol and the desktop tools is on GitHub under MIT and GPL-3.0, tested from the cryptography core to the screens. Read our <a href="https://github.com/andrew528i/tessera/blob/master/PRIVACY.md">privacy policy</a> and <a href="https://github.com/andrew528i/tessera/blob/master/SECURITY.md">how to report a vulnerability</a>.</p>
+          <p>Every line of the app, the sync protocol and the desktop tools is on GitHub under MIT and GPL-3.0, tested from the cryptography core to the screens. Read the <a href="https://github.com/andrew528i/tessera/blob/master/docs/security.md">security model</a>, our <a href="https://github.com/andrew528i/tessera/blob/master/PRIVACY.md">privacy policy</a> and <a href="https://github.com/andrew528i/tessera/blob/master/SECURITY.md">how to report a vulnerability</a>.</p>
         </div>
       </div>
     </section>
 
     <section id="desktop" class="desktop">
       <h2>On your computer too</h2>
-      <p class="lead">A small daemon for Linux keeps the same vault on your computer, with a command line, a terminal UI and Tessera Desktop: on any Wayland desktop one shortcut opens it, and it types the login or the one-time code into the window you were in.</p>
-      <img class="wide" src="images/desktop.png" alt="Tessera Desktop: a group of entries with icons and tags, a card with its last four digits, and the card opened with its details hidden">
+      <p class="lead">A small daemon for Linux keeps the same vault on your computer, with a command line, a terminal UI and Tessera Desktop: on any Wayland desktop one shortcut opens it, and it types the login or the one-time code into the window you were in. It follows the system light or dark theme, shares website icons with your phone, and comes in nine languages.</p>
+      <img class="wide" src="images/desktop.png" alt="Tessera Desktop: entries with icons and tags, a card with its last four digits, and the card opened with its details hidden">
     </section>
 
     <section id="faq" class="faq">
@@ -101,11 +120,23 @@
       </details>
       <details>
         <summary>What if I lose my phone?</summary>
-        <p>Your other devices still have the whole vault and can add a new phone. With only one device, keep an encrypted backup: Settings, Backup.</p>
+        <p>Your other devices still have the whole vault and can add a new phone. With only one device, keep an encrypted backup: Settings, Export.</p>
       </details>
       <details>
         <summary>Can you recover my master password?</summary>
         <p>No, and nobody else can. It never leaves your devices, so choose one you will remember.</p>
+      </details>
+      <details>
+        <summary>Is there a Google Play version?</summary>
+        <p>Yes, the app is in closed testing on Google Play. The Play build has no SMS or notification access; the build from GitHub can offer codes from SMS and, with permission, from mail notifications. Everything else is the same.</p>
+      </details>
+      <details>
+        <summary>What is the hidden space?</summary>
+        <p>An optional second password opens a separate set of entries inside the same vault. Nobody can prove from the file, sync traffic or the app that it exists, but an expert with several old copies and the ordinary password may see statistical hints, and it does not protect against malware or a watched screen. <a href="https://github.com/andrew528i/tessera/blob/master/docs/hidden-space.md">The limits are written down plainly.</a></p>
+      </details>
+      <details>
+        <summary>How do I move from another password manager?</summary>
+        <p>Export your passwords from KeePassXC, 1Password, Bitwarden, Apple Passwords or your browser, then import the file in Tessera: on the phone under Settings, Import, or in Tessera Desktop under Import and export. A review shows what is new, what updates an existing entry and what conflicts, with a preview before anything changes.</p>
       </details>
       <details>
         <summary>Does it work away from home?</summary>

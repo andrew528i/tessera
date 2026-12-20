@@ -97,10 +97,15 @@ impl Totp {
 
     fn otpauth(rest: &str) -> Result<Self> {
         let (label, query) = rest.split_once('?').unwrap_or((rest, ""));
-        let label = percent_decode(label)?;
         let (issuer, account) = match label.split_once(':') {
-            Some((issuer, account)) => (Some(issuer.trim().to_owned()), account.trim().to_owned()),
-            None => (None, label.trim().to_owned()),
+            Some((issuer, account)) => (Some(percent_decode(issuer)?.trim().to_owned()), percent_decode(account)?.trim().to_owned()),
+            None => {
+                let label = percent_decode(label)?;
+                match label.split_once(':') {
+                    Some((issuer, account)) => (Some(issuer.trim().to_owned()), account.trim().to_owned()),
+                    None => (None, label.trim().to_owned()),
+                }
+            }
         };
         let options = Self::options(query, &[])?;
         Self::build(options, issuer, Some(account))
@@ -207,6 +212,9 @@ impl Totp {
         if totp.secret.is_empty() {
             return Err(invalid("the export has no secret"));
         }
+        if totp.secret.len() < MIN_SECRET {
+            return Err(invalid("the TOTP secret is too short"));
+        }
         totp.algorithm = match algorithm {
             0 | 1 => Algorithm::Sha1,
             2 => Algorithm::Sha256,
@@ -226,7 +234,8 @@ impl Totp {
     pub fn uri(&self) -> String {
         let label = match (&self.issuer, &self.account) {
             (Some(issuer), Some(account)) => format!("{}:{}", percent_encode(issuer), percent_encode(account)),
-            (Some(issuer), None) => percent_encode(issuer),
+            (Some(issuer), None) => format!("{}:", percent_encode(issuer)),
+            (None, Some(account)) if account.contains(':') => format!(":{}", percent_encode(account)),
             (None, Some(account)) => percent_encode(account),
             (None, None) => String::new(),
         };
@@ -597,6 +606,33 @@ mod tests {
     }
 
     #[test]
+    fn an_issuer_with_a_colon_round_trips() {
+        let totp = Totp::parse("otpauth://totp/ACME:user?secret=JBSWY3DPEHPK3PXP&issuer=ACME:Corp").unwrap();
+        assert_eq!(totp.issuer.as_deref(), Some("ACME:Corp"));
+        assert_eq!(totp.account.as_deref(), Some("user"));
+        let uri = totp.uri();
+        assert!(uri.starts_with("otpauth://totp/ACME%3ACorp:user?secret=JBSWY3DPEHPK3PXP&"), "{uri}");
+        assert_eq!(Totp::parse(&uri).unwrap(), totp);
+        let encoded = Totp::parse("otpauth://totp/GitHub%3Ame%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=GitHub").unwrap();
+        assert_eq!(encoded.issuer.as_deref(), Some("GitHub"));
+        assert_eq!(encoded.account.as_deref(), Some("me@example.com"));
+        let account_only = Totp::parse("otpauth://totp/:user:name?secret=JBSWY3DPEHPK3PXP").unwrap();
+        assert_eq!(account_only.issuer, None);
+        assert_eq!(account_only.account.as_deref(), Some("user:name"));
+        assert_eq!(Totp::parse(&account_only.uri()).unwrap(), account_only);
+    }
+
+    #[test]
+    fn a_query_issuer_without_an_account_round_trips() {
+        let totp = Totp::parse("key=JBSWY3DPEHPK3PXP&issuer=ACME").unwrap();
+        assert_eq!(totp.issuer.as_deref(), Some("ACME"));
+        assert_eq!(totp.account, None);
+        let uri = totp.uri();
+        assert!(uri.starts_with("otpauth://totp/ACME:?secret=JBSWY3DPEHPK3PXP&"), "{uri}");
+        assert_eq!(Totp::parse(&uri).unwrap(), totp);
+    }
+
+    #[test]
     fn bare_secrets_are_accepted_in_any_case_with_spaces() {
         let totp = Totp::parse("hxdm vjec jjws rb3h wizr 4ifu gftm xboz").unwrap();
         assert_eq!(totp, Totp::new("HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ").unwrap());
@@ -673,6 +709,23 @@ mod tests {
         let link = format!("otpauth-migration://offline?data={}", percent_encode(&base64::engine::general_purpose::STANDARD.encode(&two)));
         assert!(Totp::parse(&link).unwrap_err().to_string().contains("2 accounts"));
         assert!(Totp::parse("otpauth-migration://offline?data=%%%").is_err());
+    }
+
+    #[test]
+    fn a_migration_secret_shorter_than_a_link_accepts_is_refused() {
+        fn bytes(field: u8, value: &[u8]) -> Vec<u8> {
+            let mut out = vec![(field << 3) | 2, value.len() as u8];
+            out.extend_from_slice(value);
+            out
+        }
+        let mut account = bytes(1, &[0u8; MIN_SECRET - 1]);
+        account.extend(bytes(2, b"ACME:john@example.com"));
+        account.extend([4 << 3, 2, 5 << 3, 2, 6 << 3, 2]);
+        let payload = bytes(1, &account);
+        use base64::Engine;
+        let data = base64::engine::general_purpose::STANDARD.encode(&payload);
+        let link = format!("otpauth-migration://offline?data={}", percent_encode(&data));
+        assert!(Totp::parse(&link).unwrap_err().to_string().contains("too short"));
     }
 
     #[test]

@@ -158,6 +158,17 @@ fn login_token(raw: &str) -> Option<String> {
     Some(token.to_owned())
 }
 
+fn tail(text: &str, limit: usize) -> &str {
+    if text.len() <= limit {
+        return text;
+    }
+    let mut start = text.len() - limit;
+    while !text.is_char_boundary(start) {
+        start += 1;
+    }
+    &text[start..]
+}
+
 pub fn label_login(text: &str) -> Option<String> {
     for pattern in [&*LOGIN_IS, &*LOGIN_WITH] {
         for captures in pattern.captures_iter(text) {
@@ -180,7 +191,7 @@ pub fn label_login(text: &str) -> Option<String> {
             if near_exclude {
                 continue;
             }
-            let window = &before[before.len().saturating_sub(48)..];
+            let window = tail(&before, 48);
             if EMAIL_ACCOUNT_CONTEXT.iter().any(|word| window.contains(word)) && !contextual_emails.iter().any(|known| known.eq_ignore_ascii_case(email)) {
                 contextual_emails.push(email.to_owned());
             }
@@ -1552,6 +1563,14 @@ mod tests {
         assert_eq!(label_login("Log in with ti****@gmail.com"), None);
         assert_eq!(label_login("Username is required"), None);
         assert_eq!(label_login("Need help? Contact support@example.com"), None);
+        assert_eq!(
+            label_login("Ваш код дтвееЀавлен на email: ur@eaple.com"),
+            Some("ur@eaple.com".into())
+        );
+        assert_eq!(
+            label_login("Уважаемый пользователь, ваш логин для входа в систему: test@example.com"),
+            Some("test@example.com".into())
+        );
         let mut password_field = password("Password", &["new-password"]);
         password_field.key = "password".into();
         let verdict = classify(&Input {

@@ -7,10 +7,19 @@ edition = "2024"
 [package.metadata]
 cargo-fuzz = true
 
+[lib]
+name = "fuzz_support"
+path = "src/lib.rs"
+
 [dependencies]
+arbitrary = { version = "1.4", features = ["derive"] }
+aws-lc-rs = "1.19"
 libfuzzer-sys = "0.4"
+pollster = "0.4"
+prost = "0.14"
 serde_json = "1.0"
 tessera-core = { path = ".." }
+tessera-net = { path = "../../net" }
 
 [workspace]
 members = ["."]
@@ -39,6 +48,62 @@ bench = false
 [[bin]]
 name = "totp"
 path = "fuzz_targets/totp.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sync"
+path = "fuzz_targets/sync.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "backup"
+path = "fuzz_targets/backup.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "import_keepass"
+path = "fuzz_targets/import_keepass.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "import_bitwarden"
+path = "fuzz_targets/import_bitwarden.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "import_onepassword"
+path = "fuzz_targets/import_onepassword.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "import_browsers"
+path = "fuzz_targets/import_browsers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "site"
+path = "fuzz_targets/site.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "form"
+path = "fuzz_targets/form.rs"
 test = false
 doc = false
 bench = false

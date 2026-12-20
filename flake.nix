@@ -2,9 +2,13 @@
   description = "Tessera, a post-quantum password manager that keeps your vault on your own devices";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs.rust-overlay = {
+    url = "github:oxalica/rust-overlay";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
 
   outputs =
-    { self, nixpkgs }:
+    { self, nixpkgs, rust-overlay }:
     let
       systems = [
         "x86_64-linux"
@@ -41,6 +45,19 @@
             rust-analyzer
           ];
         };
+        fuzz =
+          let
+            fuzzPkgs = pkgs.extend (import rust-overlay);
+          in
+          fuzzPkgs.mkShell {
+            packages = with fuzzPkgs; [
+              rust-bin.nightly.latest.default
+              cargo-fuzz
+              cmake
+              protobuf
+              llvmPackages_21.llvm
+            ];
+          };
       });
 
       formatter = each (pkgs: pkgs.nixfmt-rfc-style);

@@ -47,12 +47,21 @@ pub fn base(host: &str) -> String {
 pub fn host(url: &str) -> String {
     let url = url.trim().to_lowercase();
     let rest = url.split_once("://").map_or(url.as_str(), |(_, rest)| rest);
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let authority = rest.split(['/', '?', '#', '\\']).next().unwrap_or("");
     let authority = authority.rsplit_once('@').map_or(authority, |(_, authority)| authority);
     let host = if let Some(rest) = authority.strip_prefix('[') {
-        rest.split(']').next().unwrap_or(rest)
+        match rest.split_once(']') {
+            Some((inside, after)) if after.is_empty() || after.strip_prefix(':').is_some_and(|port| port.chars().all(|character| character.is_ascii_digit())) => inside,
+            _ => "",
+        }
+    } else if authority.contains('[') || authority.contains(']') {
+        ""
     } else {
-        authority.split(':').next().unwrap_or(authority)
+        match authority.split_once(':') {
+            Some((host, port)) if host.contains(':') || !port.chars().all(|character| character.is_ascii_digit()) => "",
+            Some((host, _)) => host,
+            None => authority,
+        }
     };
     let host = host.strip_prefix("www.").unwrap_or(host);
     host.to_owned()
@@ -173,5 +182,19 @@ mod tests {
         assert_eq!(site("androidapp://com.slack"), None);
         assert_eq!(app("androidapp://com.Slack"), Some("com.slack".to_owned()));
         assert_eq!(host("https://user@www.Example.com:8443/path"), "example.com");
+    }
+
+    #[test]
+    fn a_backslash_ends_the_authority_like_a_browser() {
+        assert_eq!(site("https://\\@bank.com"), None);
+        assert_eq!(site("https://user\\@bank.com"), Some("user".to_owned()));
+        assert_eq!(site("https://evil.com\\@bank.com"), Some("evil.com".to_owned()));
+        assert_eq!(site("https://bank.com\\.evil.com"), Some("bank.com".to_owned()));
+        assert!(same_site(&host("https://evil.com\\@bank.com"), "evil.com"));
+        assert!(!same_site(&host("https://evil.com\\@bank.com"), "bank.com"));
+        assert_eq!(site("https://[bank.com"), None);
+        assert_eq!(site("https://[::1]evil.com"), None);
+        assert_eq!(site("https://bank.com:abc"), None);
+        assert_eq!(site("https://bank.com:80"), Some("bank.com".to_owned()));
     }
 }

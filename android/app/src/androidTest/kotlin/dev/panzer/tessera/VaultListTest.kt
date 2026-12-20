@@ -691,6 +691,18 @@ class VaultListTest {
     }
 
     @Test
+    fun theSyncLineStartsAtTheContentEdge() {
+        waitFor("entries")
+        val density = app.resources.displayMetrics.density
+        val mark = compose.onNodeWithTag("titleMark", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithTag("titleText", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val sync = compose.onNodeWithTag("syncStatus", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("the mark starts on the content edge: ${mark.left}", Math.abs(mark.left - 20f * density) <= 2f)
+        assertTrue("the sync line starts with the mark: ${sync.left} vs ${mark.left}", Math.abs(sync.left - mark.left) <= 1f)
+        assertTrue("the sync line sits tight under the title: ${sync.top - title.bottom}", sync.top - title.bottom >= 0f && sync.top - title.bottom <= 6f * density)
+    }
+
+    @Test
     fun theOneTimeCodeIsThereWithTheEntryOnTheFirstFrame() {
         runBlocking {
             app.vault.create(

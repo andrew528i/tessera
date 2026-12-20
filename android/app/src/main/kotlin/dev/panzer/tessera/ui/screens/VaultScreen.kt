@@ -270,9 +270,9 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Mark(28.dp, Modifier.testTag("titleMark"))
                                 Spacer(Modifier.width(10.dp))
-                                Text("Tessera", style = MaterialTheme.typography.displaySmall, color = Palette.text)
+                                Text("Tessera", style = MaterialTheme.typography.displaySmall, color = Palette.text, modifier = Modifier.testTag("titleText"))
                             }
-                            SyncLine(sync, newerFormat = newerFormat, onNewerFormat = { newerFormatHelp = true }, modifier = Modifier.padding(start = 38.dp))
+                            SyncLine(sync, newerFormat = newerFormat, onNewerFormat = { newerFormatHelp = true })
                         }
                         IconAction(Icons.Rounded.Lock, stringResource(R.string.vault_lock), onClick = { vault.lock() }, tint = Palette.muted, tag = "lock")
                         IconAction(Icons.Rounded.Settings, stringResource(R.string.vault_settings), onClick = onSettings, tint = Palette.muted, tag = "settings")

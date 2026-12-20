@@ -288,10 +288,14 @@ TestCase {
     }
 
     function verifyOuterGrid() {
+        const panel = child("panel")
+        compare(panel.x, root.panelX)
+        compare(panel.y, root.preferredY)
+        compare(panel.width, root.panelWidth)
         const column = child("mainColumn")
         compare(column.x, 16)
         compare(column.y, 14)
-        compare(column.width, root.width - 32)
+        compare(column.width, root.panelWidth - 32)
         compare(root.panelHeight - (column.y + column.height), 14)
     }
 

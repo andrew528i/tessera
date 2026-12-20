@@ -73,14 +73,13 @@ OverlayTestCase {
         compare(closeRequests, [true])
     }
 
-    function test_a_pointer_focus_loss_keeps_the_quick_window() {
+    function test_the_backdrop_closes_the_launcher_but_the_panel_does_not() {
         root.openOverlay("")
         settle()
         root.hadFocus = true
-        root.focusLost(false)
+        click(child("panelClick"))
         compare(closeRequests, [])
-        verify(root.hadFocus)
-        root.focusLost()
+        clickAt(child("backdrop"), 8, 8)
         compare(closeRequests, [true])
     }
 

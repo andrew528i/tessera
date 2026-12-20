@@ -9,11 +9,9 @@
 #include <QtCore/QVariant>
 #include <QtGui/QAction>
 #include <QtGui/QClipboard>
-#include <QtGui/QCursor>
 #include <QtGui/QDesktopServices>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
-#include <QtGui/QRegion>
 #include <QtGui/QIcon>
 #include <QtGui/QWindow>
 #include <QtGui/QPainter>
@@ -203,33 +201,6 @@ QString clipboardText()
 void clearClipboard()
 {
     QGuiApplication::clipboard()->clear();
-}
-
-void fitWindows(int height)
-{
-    for (QWindow* window : QGuiApplication::topLevelWindows()) {
-        if (window->objectName() == QStringLiteral("overlayWindow")) {
-            window->setMask(QRegion(0, 0, window->width(), height));
-        }
-    }
-}
-
-bool overlayContainsCursor()
-{
-    const QPoint cursor = QCursor::pos();
-    for (QWindow* window : QGuiApplication::topLevelWindows()) {
-        if (window->objectName() == QStringLiteral("overlayWindow") && window->isVisible()) {
-            if (!window->geometry().contains(cursor)) {
-                return false;
-            }
-            const QRegion mask = window->mask();
-            if (!mask.isEmpty() && !mask.contains(window->mapFromGlobal(cursor))) {
-                return false;
-            }
-            return true;
-        }
-    }
-    return false;
 }
 
 void openUrl(const QString& url)

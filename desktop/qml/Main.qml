@@ -133,7 +133,6 @@ Item {
         totpReplacement: (oldValue, newValue, site) => backend.totpReplacement(oldValue, newValue, site)
         cardFace: (number, url, tile) => JSON.parse(backend.cardFace(number, url, tile))
         holdFocus: backend.mainVisible
-        focusLossIsExplicit: () => backend.focusLossIsExplicit()
 
         onGeneratorStyleChanged: backend.setGenerator(overlay.generatorStyle, overlay.generatorLength)
         onGeneratorLengthChanged: backend.setGenerator(overlay.generatorStyle, overlay.generatorLength)
@@ -172,8 +171,6 @@ Item {
         onUndoImportRequested: id => backend.undoImport(id)
         onExportRequested: (password, path) => backend.exportFile(password, path)
         onGenerateRequested: (style, length) => backend.generatePassword(style, length)
-        onPanelHeightChanged: backend.fitPanel(panelHeight)
-        onWidthChanged: backend.fitPanel(panelHeight)
     }
 
     MainWindow {

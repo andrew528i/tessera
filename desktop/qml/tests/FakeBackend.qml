@@ -71,7 +71,6 @@ QtObject {
     function statusJson() { return JSON.stringify(fake.info) }
     function importSources() { return JSON.stringify(fake.sources) }
     function trayAvailable() { return fake.tray }
-    function focusLossIsExplicit() { return true }
     function searchEntries(candidates, query) {
         return JSON.stringify(JSON.parse(candidates).map((entry, index) => index).filter(index => JSON.parse(candidates)[index].title.toLowerCase().indexOf(query.toLowerCase()) >= 0))
     }

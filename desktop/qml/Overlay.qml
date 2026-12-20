@@ -8,16 +8,18 @@ import "Groups.js" as Groups
 ApplicationWindow {
     id: window
     objectName: "overlayWindow"
-    width: 580
-    height: fixedHeight
+    readonly property int panelWidth: 580
+    width: Screen.width > 0 ? Screen.width : 1280
+    height: Screen.height > 0 ? Screen.height : 800
     visible: false
     title: qsTr("Tessera")
     flags: Qt.Dialog | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     color: "transparent"
-    x: Screen.virtualX + Math.round((Screen.width - width) / 2)
-    y: preferredY
-    readonly property int preferredY: Screen.virtualY + Math.round(Math.max(24, Screen.height / 2 - 240))
-    readonly property int fixedHeight: Math.max(320, screenHeight - (preferredY - Screen.virtualY) - 24)
+    x: Screen.virtualX
+    y: Screen.virtualY
+    readonly property int panelX: Math.round((width - panelWidth) / 2)
+    readonly property int preferredY: Math.round(Math.max(24, height / 2 - 240))
+    readonly property int fixedHeight: Math.max(320, screenHeight - preferredY - 24)
     readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, mainColumn.implicitHeight + 28))
     property real panelHeight: targetHeight
 
@@ -27,7 +29,6 @@ ApplicationWindow {
     property bool undoAvailable: false
     property bool holdFocus: false
     property bool hadFocus: false
-    property var focusLossIsExplicit: () => true
     required property var searchEntries
     required property var typedValue
     required property var typedShown
@@ -76,7 +77,8 @@ ApplicationWindow {
     property var smsCode: null
     property alias generatorStyle: generatedView.style
     property alias generatorLength: generatedView.length
-    readonly property int screenHeight: Screen.height > 0 ? Screen.height : 800
+    readonly property int screenWidth: width > 0 ? width : 1280
+    readonly property int screenHeight: height > 0 ? height : 800
     readonly property int rowPitch: 50
     readonly property int maxListHeight: rowPitch * Math.max(2, Math.min(7, Math.floor((screenHeight - 258) / rowPitch))) - 2
     readonly property color errorColor: theme.danger
@@ -516,7 +518,6 @@ ApplicationWindow {
         if (view !== "editor") {
             view = "list"
         }
-        y = preferredY
         show()
         raise()
         requestActivate()
@@ -1260,14 +1261,11 @@ ApplicationWindow {
         if (active) {
             hadFocus = true
         } else {
-            focusLost(focusLossIsExplicit())
+            focusLost()
         }
     }
 
-    function focusLost(explicit = true) {
-        if (!explicit) {
-            return
-        }
+    function focusLost() {
         if (hadFocus && visible && !holdFocus && !loading && !savingEntry && !helpVisible && !unlockVisible
             && !(view === "details" && entryDetails.passkeyExporting)) {
             hadFocus = false
@@ -1278,7 +1276,6 @@ ApplicationWindow {
     onVisibleChanged: {
         if (visible) {
             hadFocus = false
-            y = preferredY
             Qt.callLater(focusCurrentField)
         } else {
             hiddenAt = Date.now()
@@ -1288,12 +1285,6 @@ ApplicationWindow {
             if (view === "details") {
                 clearDetailsSecrets()
             }
-        }
-    }
-
-    onPreferredYChanged: {
-        if (visible) {
-            y = preferredY
         }
     }
 
@@ -1333,16 +1324,38 @@ ApplicationWindow {
     palette.disabled.windowText: theme.faint
 
     Rectangle {
+        id: backdrop
+        objectName: "backdrop"
+        anchors.fill: parent
+        color: Qt.rgba(0, 0, 0, 0.22)
+
+        MouseArea {
+            objectName: "backdropClick"
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            onClicked: window.closeRequested()
+        }
+    }
+
+    Rectangle {
+        id: panel
         objectName: "panel"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
+        x: window.panelX
+        y: window.preferredY
+        width: window.panelWidth
         height: window.panelHeight
         radius: 12
         color: palette.window
         border.color: palette.mid
         border.width: 1
         clip: true
+
+        MouseArea {
+            objectName: "panelClick"
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            onPressed: mouse => mouse.accepted = true
+        }
 
         ColumnLayout {
             id: mainColumn
@@ -2188,9 +2201,9 @@ ApplicationWindow {
         visible: window.duplicateOpen
         title: qsTr("This entry already exists")
         modal: true
-        x: Math.round((window.width - width) / 2)
-        y: Math.round((window.height - height) / 2)
-        width: Math.min(420, window.width - 32)
+        x: Math.round(panel.x + (panel.width - width) / 2)
+        y: Math.round(panel.y + Math.max(0, (panel.height - height) / 2))
+        width: Math.min(420, panel.width - 32)
         contentItem: ColumnLayout {
             spacing: 10
             Label {

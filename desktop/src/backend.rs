@@ -174,9 +174,6 @@ pub mod qobject {
         #[qinvokable]
         fn close(self: Pin<&mut Backend>);
         #[qinvokable]
-        #[cxx_name = "focusLossIsExplicit"]
-        fn focus_loss_is_explicit(self: &Backend) -> bool;
-        #[qinvokable]
         #[cxx_name = "searchEntries"]
         fn search_entries(self: &Backend, candidates: &QString, query: &QString) -> QString;
         #[qinvokable]
@@ -284,9 +281,6 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "generatePassword"]
         fn generate_password(self: Pin<&mut Backend>, style: &QString, length: i32);
-        #[qinvokable]
-        #[cxx_name = "fitPanel"]
-        fn fit_panel(self: Pin<&mut Backend>, height: f64);
         #[qinvokable]
         #[cxx_name = "loadCodes"]
         fn load_codes(self: Pin<&mut Backend>);
@@ -575,11 +569,6 @@ impl Backend {
             Event::ImportTotp(uri) => controller.import_totp(&uri),
             Event::OpenFile(path) => controller.open_import(path),
             Event::Locked => controller.screen_locked(),
-            Event::PointerPress => {
-                if controller.window.visible && !controller.main.visible && !native::overlay_contains_cursor() {
-                    controller.close();
-                }
-            }
             Event::Tray(id) => match id.as_str() {
                 "toggle" => controller.show(),
                 "open" => controller.open_main(String::new()),
@@ -807,10 +796,6 @@ impl qobject::Backend {
         self.drive(Controller::close);
     }
 
-    pub fn focus_loss_is_explicit(&self) -> bool {
-        platform::focus_loss_is_explicit()
-    }
-
     pub fn search_entries(&self, candidates: &QString, query: &QString) -> QString {
         QString::from(controller::search_entries(&candidates.to_string(), &query.to_string()).as_str())
     }
@@ -995,10 +980,6 @@ impl qobject::Backend {
     pub fn generate_password(self: Pin<&mut Self>, style: &QString, length: i32) {
         let style = controller::generator_style(&style.to_string(), length);
         self.drive(move |controller| controller.generate_password(style));
-    }
-
-    pub fn fit_panel(self: Pin<&mut Self>, height: f64) {
-        native::fit_windows(height.ceil() as i32);
     }
 
     pub fn load_codes(self: Pin<&mut Self>) {

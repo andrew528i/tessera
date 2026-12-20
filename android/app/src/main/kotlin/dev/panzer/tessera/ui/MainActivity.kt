@@ -90,6 +90,7 @@ import dev.panzer.tessera.ui.screens.VaultScreen
 import dev.panzer.tessera.ui.theme.Palette
 import dev.panzer.tessera.ui.theme.TesseraTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import uniffi.tessera.Kind
@@ -409,13 +410,15 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                 onOpened()
             }
         }
-        val inboxNotice by TesseraApplication.of(activity).vault.lockedNotice.collectAsStateWithLifecycle()
-        LaunchedEffect(inboxNotice) {
-            val applied = inboxNotice ?: return@LaunchedEffect
-            val text = applied.joinToString("\n") { SavedOutcomes.lockedMessage(activity, it) }
-            val result = snackbar.showSnackbar(text, actionLabel = activity.getString(R.string.journal_title), duration = SnackbarDuration.Long)
-            TesseraApplication.of(activity).vault.clearLockedNotice()
-            if (result == SnackbarResult.ActionPerformed) navigation.navigate("journal")
+        LaunchedEffect(Unit) {
+            val vault = TesseraApplication.of(activity).vault
+            vault.lockedNotice.collect { applied ->
+                if (applied.isNullOrEmpty()) return@collect
+                vault.clearLockedNotice()
+                val text = applied.joinToString("\n") { SavedOutcomes.lockedMessage(activity, it) }
+                val result = snackbar.showSnackbar(text, actionLabel = activity.getString(R.string.journal_title), duration = SnackbarDuration.Long)
+                if (result == SnackbarResult.ActionPerformed) navigation.navigate("journal")
+            }
         }
         var recovery by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { recovery = runCatching { TesseraApplication.of(activity).vault.needsRecovery() }.getOrDefault(false) }

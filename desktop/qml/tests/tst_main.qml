@@ -340,6 +340,14 @@ TestCase {
         compare(strip.model[3].label, "Personal  1")
     }
 
+    function test_moving_one_entry_to_the_trash_needs_no_confirmation() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.deleteSelected()
+        compare(fake.last("deleteEntries"), ["deleteEntries", "[\"/Work/GitHub\"]"])
+        verify(item("Move this entry to the trash?") === null, "a single entry moves to the trash without a confirmation")
+    }
+
     function test_selecting_entries_multi_select_and_moving_to_trash_offers_undo() {
         settle()
         const github = named("entryRow:GitHub")

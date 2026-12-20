@@ -630,8 +630,21 @@ Window {
         if (paths.length === 0) {
             return
         }
+        if (paths.length === 1) {
+            applyDelete(paths)
+            return
+        }
         deleteConfirmPaths = paths
         deleteConfirmOpen = true
+    }
+
+    function applyDelete(paths) {
+        api.deleteEntries(JSON.stringify(paths))
+        selectedPaths = []
+        if (paths.indexOf(selectedPath) >= 0) {
+            selectedPath = ""
+            detailsEntry = ({})
+        }
     }
 
     function confirmDeleteSelected() {
@@ -640,12 +653,7 @@ Window {
         if (paths.length === 0) {
             return
         }
-        api.deleteEntries(JSON.stringify(paths))
-        selectedPaths = []
-        if (paths.indexOf(selectedPath) >= 0) {
-            selectedPath = ""
-            detailsEntry = ({})
-        }
+        applyDelete(paths)
     }
 
     function clearSelection() {

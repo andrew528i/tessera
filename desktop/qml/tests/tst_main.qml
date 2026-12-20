@@ -368,12 +368,27 @@ TestCase {
         settle()
         const target = findChild(main, "selectionMoveGroup:Personal")
         verify(target !== null, "the move menu lists the groups")
+        verify(findChild(main, "selectionMoveGroup:Work") === null, "the group the entries are already in is left out")
+        verify(findChild(main, "selectionMoveGeneral").visible, "General is still offered")
         target.triggered()
         wait(0)
         const moved = fake.last("moveEntries")
         compare(moved[3], "Personal")
         compare(JSON.parse(moved[1]).length, 2)
         compare(main.selectedPaths.length, 0)
+    }
+
+    function test_selection_leaves_out_general_when_every_entry_is_already_there() {
+        main.setEntries([
+            { "title": "Draft", "url": "", "username": "", "group": "", "path": "/Draft", "kind": "note", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "" }
+        ], ["Work", "Personal"])
+        main.selectedPath = "/Draft"
+        main.selectedPaths = ["/Draft"]
+        settle()
+        press("selectionMove")
+        settle()
+        verify(findChild(main, "selectionMoveGeneral").visible === false, "General is left out when every entry is already there")
+        verify(findChild(main, "selectionMoveGroup:Work") !== null, "the other groups are offered")
     }
 
     function test_group_delete_dialog_asks_where_the_entries_go() {

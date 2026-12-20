@@ -418,6 +418,9 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
     if (pickingGroup) {
         val ids = selectedIds.toList()
         val previous = entries.filter { it.id in selectedIds }.associate { it.id to it.groupId }
+        val currentGroups = entries.filter { it.id in selectedIds }.map { it.groupId }.toSet()
+        val sameGroup = currentGroups.size == 1
+        val commonGroup = currentGroups.singleOrNull()
         fun moveTo(groupId: String?, name: String?) {
             pickingGroup = false
             if (ids.isEmpty()) return
@@ -439,9 +442,13 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
             ModalBottomSheet(onDismissRequest = { pickingGroup = false }, modifier = Modifier.veiled(), containerColor = Palette.surface) {
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
                     Text(stringResource(R.string.vault_move_to_group), style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.padding(bottom = 8.dp))
-                    GroupChoiceRow(stringResource(R.string.entry_general), "moveTo:none") { moveTo(null, null) }
+                    if (!sameGroup || commonGroup != null) {
+                        GroupChoiceRow(stringResource(R.string.entry_general), "moveTo:none") { moveTo(null, null) }
+                    }
                     groups.forEach { group ->
-                        GroupChoiceRow(group.name, "moveTo:${group.name}") { moveTo(group.id, group.name) }
+                        if (!sameGroup || commonGroup != group.id) {
+                            GroupChoiceRow(group.name, "moveTo:${group.name}") { moveTo(group.id, group.name) }
+                        }
                     }
                 }
             }

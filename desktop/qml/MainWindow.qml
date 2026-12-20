@@ -688,6 +688,20 @@ Window {
         }
     }
 
+    function selectionCommonGroup() {
+        const paths = selectedPaths.length > 0 ? selectedPaths : (selectedPath ? [selectedPath] : [])
+        if (paths.length === 0) {
+            return null
+        }
+        const groups = paths.map(path => itemById(path).group || "")
+        return groups.every(group => group === groups[0]) ? groups[0] : null
+    }
+
+    function selectionMoveGroups() {
+        const current = selectionCommonGroup()
+        return groupList().filter(name => name !== current)
+    }
+
     function moveSelectedTo(group) {
         const paths = selectedPaths.length > 0 ? selectedPaths : (selectedPath ? [selectedPath] : [])
         if (paths.length === 0) {
@@ -1735,11 +1749,12 @@ Window {
                     objectName: "selectionMoveMenu"
                     MenuItem {
                         objectName: "selectionMoveGeneral"
+                        visible: main.selectionCommonGroup() !== ""
                         text: qsTr("General")
                         onTriggered: main.moveSelectedTo("")
                     }
                     Instantiator {
-                        model: main.groupList()
+                        model: main.selectionMoveGroups()
                         delegate: MenuItem {
                             required property string modelData
                             objectName: "selectionMoveGroup:" + modelData
@@ -1914,12 +1929,12 @@ Window {
                             MenuItem { objectName: "entryEdit"; visible: main.selectedPaths.length <= 1; text: qsTr("Edit"); onTriggered: main.startEdit() }
                             Menu { id: moveMenu; objectName: "moveToMenu"; title: qsTr("Move to group");
                                 Repeater {
-                                    model: main.groupList()
+                                    model: main.selectionMoveGroups()
                                     delegate: MenuItem { required property var modelData; required property int index; text: modelData; onTriggered: main.moveSelectedTo(modelData) }
                                 }
                                 MenuSeparator {}
                                 MenuItem { text: qsTr("New group…"); onTriggered: main.createGroupFromMenu() }
-                                MenuItem { text: qsTr("General"); onTriggered: main.moveSelectedTo("") }
+                                MenuItem { visible: main.selectionCommonGroup() !== ""; text: qsTr("General"); onTriggered: main.moveSelectedTo("") }
                             }
                             MenuItem { objectName: "entryTrash"; text: qsTr("Move to trash"); onTriggered: main.deleteSelected() }
                         }

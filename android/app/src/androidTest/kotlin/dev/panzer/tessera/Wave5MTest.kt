@@ -260,6 +260,7 @@ class Wave5MTest {
         login("Sel Alpha", "alpha@example.com", "select-alpha-Secret", work)
         login("Sel Beta", "beta@example.com", "select-beta-Secret", work)
         login("Sel Gamma", "gamma@example.com", "select-gamma-Secret", home)
+        login("Sel Plain", "plain@example.com", "select-plain-Secret")
         try {
             waitFor("entries")
             waitFor("group:Select work")
@@ -295,6 +296,7 @@ class Wave5MTest {
             compose.onNodeWithTag("selectionMove").performClick()
             waitFor("moveTo:Select home")
             assertTrue("the picker offers General", compose.exists("moveTo:none"))
+            assertTrue("the group the entries are already in is left out", !compose.exists("moveTo:Select work"))
             compose.onNodeWithTag("moveTo:Select home").performClick()
             waitForText("1 entry moved to Select home")
             waitForText("Undo")
@@ -328,6 +330,20 @@ class Wave5MTest {
             waitFor("selectionBar")
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
             waitGone("selectionBar")
+
+            compose.onNodeWithTag("search").performTextInput("plain")
+            waitFor("entry:Sel Plain")
+            hold("entry:Sel Plain")
+            compose.onNodeWithTag("hold:select").performClick()
+            waitFor("selectionBar")
+            compose.onNodeWithTag("selectionMove").performClick()
+            waitFor("moveTo:Select work")
+            assertTrue("General is left out when every selected entry is already there", !compose.exists("moveTo:none"))
+            device.pressBack()
+            waitGone("moveTo:Select work")
+            compose.onNodeWithTag("selectionClose").performClick()
+            waitGone("selectionBar")
+            compose.onNodeWithTag("search").performTextClearance()
         } finally {
             removeGroups("Select work", "Select home")
         }

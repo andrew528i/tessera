@@ -636,6 +636,7 @@ impl Controller {
                         Ok((id.to_string(), title))
                     }
                     Destination::New { title, username } => {
+                        let settings = crate::totp::settings(uri.as_str());
                         let request = serde_json::json!({
                             "originalPath": "",
                             "kind": "login",
@@ -648,9 +649,9 @@ impl Controller {
                                 "totp": uri.as_str(),
                                 "notes": ""
                             },
-                            "period": 30,
-                            "digits": 6,
-                            "algorithm": "SHA1"
+                            "period": settings.period,
+                            "digits": settings.digits,
+                            "algorithm": settings.algorithm
                         });
                         let path = client.save_entry(&request)?;
                         client.mark_used(&path)?;
@@ -3072,6 +3073,25 @@ mod tests {
         assert_eq!(entry["hasTotp"], true);
         assert!(entry["recent"].as_f64().unwrap() > 0.0);
         assert!(entries.iter().all(|entry| entry["title"] != "Imported TOTP"));
+    }
+
+    #[test]
+    fn an_offered_new_code_keeps_its_uri_parameters() {
+        let mut fixture = Fixture::unlocked();
+        let uri = "otpauth://totp/Other:bob?secret=KRSXG5CTMVRXEZLU&algorithm=SHA256&digits=8&period=60&issuer=Other";
+        fixture.controller.import_totp(uri.into());
+        fixture.settle();
+        fixture.controller.accept_totp_offer();
+        let saved = fixture.settle();
+        let path = updates(&saved)
+            .into_iter()
+            .find_map(|update| update.strip_prefix("saved open main ").map(str::to_owned))
+            .expect("the saved entry is opened");
+        let stored = fixture.controller.client.value(&path, "totpUri").unwrap();
+        let stored = stored.to_string();
+        assert!(stored.contains("algorithm=SHA256"), "{stored}");
+        assert!(stored.contains("digits=8"), "{stored}");
+        assert!(stored.contains("period=60"), "{stored}");
     }
 
     #[test]

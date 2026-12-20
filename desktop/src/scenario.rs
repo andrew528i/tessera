@@ -1880,7 +1880,6 @@ fn s06_keeping_the_old_code_means_a_later_save_does_not_open_details_as_if_it_we
 }
 
 #[test]
-#[ignore = "S-07"]
 fn s07_accepting_an_offered_new_code_keeps_its_period_digits_and_algorithm() {
     let state = DesktopState::initial();
     let actions = vec![

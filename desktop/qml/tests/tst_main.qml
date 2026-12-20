@@ -780,6 +780,21 @@ TestCase {
         return found
     }
 
+    function test_the_sidebar_header_and_status_line_share_the_content_edge() {
+        main.selectSection("passwords")
+        settle()
+        const sidebar = named("sidebar")
+        const status = named("statusLine")
+        const mark = named("sidebarMark")
+        const sections = descendants(sidebar).filter(item => item.objectName && item.objectName.indexOf("section:") === 0)
+        verify(sidebar !== null && status !== null && mark !== null, "the sidebar header and status are shown")
+        verify(sections.length > 0, "the sidebar sections are shown")
+        const statusX = status.mapToItem(sidebar, 0, 0).x
+        compare(statusX, sections[0].mapToItem(sidebar, 0, 0).x, "the status line shares the content edge with the sections")
+        const markX = mark.mapToItem(sidebar, 0, 0).x
+        verify(statusX < markX, "the status line sits on the content edge, not under the title beside the mark: " + statusX + " vs " + markX)
+    }
+
     function test_ctrl_a_and_shift_arrows_select_the_passwords_list() {
         settle()
         mouseClick(named("entryRow:GitHub"), 20, 20)

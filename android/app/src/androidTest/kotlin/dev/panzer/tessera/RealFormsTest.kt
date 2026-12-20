@@ -150,6 +150,18 @@ class RealFormsTest {
     }
 
     @Test
+    fun aPhoneFieldWithANumberWordAndAPasswordHintIsNotAUsername() {
+        val before = launch(
+            "t:real_sign_in|f:hint=Phone number,input=phone,hints=current-password|f:hint=Email,input=email,hints=email|f:hint=Password,input=password,hints=password",
+        )
+        field(1)
+        val segment = fresh(before)
+        assertEquals(listOf("Other", "Username", "Password"), roles(segment))
+        assertTrue(decided(segment), decided(segment).contains("usernames=1 passwords=1"))
+        device.pressBack()
+    }
+
+    @Test
     fun newPasswordIsReadFromTheScreenAndFromTheHints() {
         val signup = launch("t:real_create_account|f:hint=Email,input=email,hints=email|f:hint=Password,input=password,hints=password")
         field(1)

@@ -166,7 +166,6 @@ fn f09_a_rename_at_the_same_time_as_add_survives() {
 }
 
 #[test]
-#[ignore = "F-10"]
 fn f10_a_focused_phone_field_is_not_a_manual_username() {
     let field = Field {
         key: "phone".into(),
@@ -190,7 +189,6 @@ fn f11_a_migration_secret_survives_the_rendered_link() {
 }
 
 #[test]
-#[ignore = "F-12"]
 fn f12_a_phone_field_with_number_is_not_a_username() {
     let masked = Field {
         key: "card".into(),

@@ -283,7 +283,7 @@ fn password_signal(field: &Field) -> bool {
     if field.masked || field.number_password || field.html_type.eq_ignore_ascii_case("password") {
         return true;
     }
-    mentions(field, &["passw", "passcode", "passphrase", "парол"])
+    form::password_words(&field_texts(field).join(" "))
 }
 
 fn check_verdict(input: &Input, verdict: &Verdict) {
@@ -331,15 +331,17 @@ fn check_verdict(input: &Input, verdict: &Verdict) {
     assert!(verdict.steps as usize <= input.previous.len());
     for (index, field) in input.fields.iter().enumerate() {
         if field.kind == FieldKind::Phone
-            && !mentions(field, &["user", "login", "email", "почт", "account", "identifier", "ник", "username", "e-mail"])
+            && !mentions(
+                field,
+                &[
+                    "user", "login", "email", "почт", "account", "identifier", "ник", "username", "e-mail", "логин",
+                    "имя пользователя", "аккаунт", "идентификатор", "счет", "счёт", "benutzer", "konto", "usuario", "cuenta",
+                    "correo", "utilisateur", "compte", "courriel", "utente", "posta elettronica", "użytkownik", "uzytkownik",
+                    "poczta", "usuário", "conta", "correio", "ユーザー", "アカウント", "メール",
+                ],
+            )
         {
-            let manual_phone = input.manual && field.focused;
-            let number_word = field_texts(field).iter().any(|text| text.contains("number"));
-            if !((fuzz_support::known("F-10") && manual_phone)
-                || (fuzz_support::known("F-12") && (field.masked || number_word)))
-            {
-                assert!(!verdict.usernames.contains(&index), "a phone field without a login word became a username");
-            }
+            assert!(!verdict.usernames.contains(&index), "a phone field without a login word became a username");
         }
     }
     if input.fields.iter().all(|field| !password_signal(field)) {

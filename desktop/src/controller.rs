@@ -1092,7 +1092,9 @@ impl Controller {
                 match saved {
                     Ok(path) if controller.client.unlocked() => {
                         controller.reading_value = false;
-                        let captured = controller.pending_capture.as_ref().is_some_and(|pending| pending.path.is_empty() || pending.path == path);
+                        let captured = controller.pending_capture.as_ref().is_some_and(|pending| {
+                            pending.editor == editor && (pending.path.is_empty() || pending.path == path)
+                        });
                         if captured {
                             controller.pending_capture = None;
                             controller.ui(Update::EntrySavedOpen { editor, path });

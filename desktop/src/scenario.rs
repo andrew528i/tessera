@@ -1843,7 +1843,6 @@ fn s03_a_new_entry_says_it_is_new_and_an_update_says_it_was_updated() {
 }
 
 #[test]
-#[ignore = "S-05"]
 fn s05_a_capture_from_the_quick_window_does_not_own_a_save_in_the_main_window() {
     let state = DesktopState::initial();
     let actions = vec![

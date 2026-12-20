@@ -131,7 +131,7 @@
     <string name="setup_codes_title">Códigos de notificaciones</string>
     <string name="setup_codes_text">Lee códigos de un solo uso y enlaces de confirmación en notificaciones de Gmail y otras apps de correo, y ofrece el código mientras escribes. Los códigos se guardan en memoria 5 minutos y nunca se guardan.</string>
     <string name="hidden_add_option">Añadir un espacio oculto (opcional)</string>
-    <string name="hidden_password">Contraseña oculta (al menos 8 caracteres)</string>
+    <string name="hidden_password">Contraseña oculta, mínimo 8 caracteres</string>
     <string name="hidden_repeat">Repite la contraseña oculta</string>
     <string name="hidden_different">La contraseña oculta debe ser diferente de la contraseña maestra</string>
     <string name="hidden_create_option">Crear un espacio oculto</string>

@@ -136,7 +136,7 @@
     <string name="setup_codes_title">Коды из уведомлений</string>
     <string name="setup_codes_text">Читает одноразовые коды и ссылки подтверждения в уведомлениях Gmail и других почтовых приложений и предлагает код, когда вы его вводите. Коды хранятся в памяти 5 минут и никогда не сохраняются.</string>
     <string name="hidden_add_option">Добавить скрытое пространство (необязательно)</string>
-    <string name="hidden_password">Скрытый пароль (не менее 8 символов)</string>
+    <string name="hidden_password">Скрытый пароль, не менее 8 символов</string>
     <string name="hidden_repeat">Повторите скрытый пароль</string>
     <string name="hidden_different">Скрытый пароль должен отличаться от мастер-пароля</string>
     <string name="hidden_create_option">Создать скрытое пространство</string>

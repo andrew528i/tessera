@@ -149,6 +149,7 @@ Item {
         onDetailsRequested: (path, hasTotp, silent, totpPeriod) => backend.loadDetails(path, hasTotp, silent, totpPeriod)
         onEditRequested: path => backend.editEntry(path)
         onEditorTotpCaptureRequested: (path, site, oldTotp) => backend.captureEditorTotp("quick", path, site, oldTotp)
+        onEditorTotpDiscardedRequested: path => backend.discardEditorTotp("quick", path)
         onTotpImportRequested: (path, uri) => backend.importTotpIntoEntry(path, uri)
         onTotpReofferRequested: uri => backend.reofferTotp(uri)
         onEditorStateRequested: (open, path) => backend.noteEditor("quick", open, path)

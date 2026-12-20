@@ -1991,7 +1991,10 @@ Window {
                     onSaveRequested: function(request) { main.api.saveEntryFrom("main", JSON.stringify(request)) }
                     onGenerateRequested: {}
                     onTotpCaptureRequested: main.api.captureEditorTotp("main", editorForm.originalPath, editorForm.title.trim(), editorForm.totpUri)
-                    onTotpDiscarded: main.showMessage(qsTr("The scanned code was not saved."), false)
+                    onTotpDiscarded: {
+                        main.api.discardEditorTotp("main", editorForm.originalPath)
+                        main.showMessage(qsTr("The scanned code was not saved."), false)
+                    }
                     onCancelRequested: main.cancelEditor()
                     onCloseRequested: main.cancelEditor()
                 }

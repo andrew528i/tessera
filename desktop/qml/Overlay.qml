@@ -89,6 +89,7 @@ ApplicationWindow {
     signal detailsRequested(string path, bool hasTotp, bool silent, int totpPeriod)
     signal editRequested(string path)
     signal editorTotpCaptureRequested(string path, string site, string oldTotp)
+    signal editorTotpDiscardedRequested(string path)
     signal totpReofferRequested(string uri)
     signal editorStateRequested(bool open, string path)
     signal totpImportRequested(string path, string uri)
@@ -1467,7 +1468,10 @@ ApplicationWindow {
                 }
                 onGenerateRequested: window.generateRequested(generatedView.styleSpec.name, generatedView.styleLength)
                 onTotpCaptureRequested: window.editorTotpCaptureRequested(entryForm.originalPath, entryForm.title.trim(), entryForm.totpUri)
-                onTotpDiscarded: window.notify(qsTr("The scanned code was not saved."))
+                onTotpDiscarded: {
+                    window.editorTotpDiscardedRequested(entryForm.originalPath)
+                    window.notify(qsTr("The scanned code was not saved."))
+                }
                 onCancelRequested: window.requestDiscard()
                 maxCardsHeight: Math.max(160, window.fixedHeight - 150 - (window.helpVisible ? helpGrid.implicitHeight + 10 : 0))
                 onCloseRequested: window.closeEditor()

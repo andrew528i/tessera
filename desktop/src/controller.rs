@@ -555,6 +555,12 @@ impl Controller {
         }
     }
 
+    pub fn discard_editor_totp(&mut self, editor: String, path: String) {
+        if self.pending_capture.as_ref().is_some_and(|pending| pending.editor == editor && pending.path == path) {
+            self.pending_capture = None;
+        }
+    }
+
     fn offer_totp(&mut self, uri: Zeroizing<String>) {
         if self.offering_totp {
             self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri });
@@ -3019,6 +3025,21 @@ mod tests {
         let shown = updates(&controller.take_effects());
         assert_eq!(shown, [format!("editor totp main /Work/Google {uri} true")]);
         controller.note_editor("main".into(), false, String::new());
+    }
+
+    #[test]
+    fn keeping_the_old_code_discards_the_pending_capture() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.note_editor("main".into(), true, String::new());
+        fixture.controller.capture_editor_totp("main".into(), String::new(), "Mail".into(), "otpauth://totp/Mail:old?secret=JBSWY3DPEHPK3PXP&issuer=Mail".into());
+        fixture.controller.take_effects();
+        let fresh = "otpauth://totp/Mail:new?secret=KRSXG5DSMRVXIZLT&issuer=Mail".to_owned();
+        fixture.controller.editor_totp_captured(fixture.controller.editor_qr_generation, Ok(fresh));
+        fixture.controller.take_effects();
+        fixture.controller.discard_editor_totp("main".into(), String::new());
+        fixture.controller.note_editor("main".into(), false, String::new());
+        let shown = updates(&fixture.controller.take_effects());
+        assert!(shown.iter().all(|update| !update.starts_with("totp offer")), "{shown:?}");
     }
 
     #[test]

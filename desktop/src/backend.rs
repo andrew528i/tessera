@@ -264,6 +264,9 @@ pub mod qobject {
         #[cxx_name = "saveEntryFrom"]
         fn save_entry_from(self: Pin<&mut Backend>, editor: &QString, request: &QString);
         #[qinvokable]
+        #[cxx_name = "discardEditorTotp"]
+        fn discard_editor_totp(self: Pin<&mut Backend>, editor: &QString, path: &QString);
+        #[qinvokable]
         #[cxx_name = "selectSms"]
         fn select_sms(self: Pin<&mut Backend>, code: &QString, action: &QString);
         #[qinvokable]
@@ -951,6 +954,12 @@ impl qobject::Backend {
         let editor = editor.to_string();
         let request: Value = serde_json::from_str(&request.to_string()).unwrap_or_default();
         self.drive(move |controller| controller.save_entry_from(editor, request));
+    }
+
+    pub fn discard_editor_totp(self: Pin<&mut Self>, editor: &QString, path: &QString) {
+        let editor = editor.to_string();
+        let path = path.to_string();
+        self.drive(move |controller| controller.discard_editor_totp(editor, path));
     }
 
     pub fn select_sms(self: Pin<&mut Self>, code: &QString, action: &QString) {

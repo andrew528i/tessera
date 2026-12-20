@@ -1423,9 +1423,14 @@ impl StateMachineTest for DesktopMachine {
             }
             Action::AnswerCapture { .. } => {
                 let capture = old_ref.capture.as_ref().expect("model capture");
+                let captured_editor = capture.editor;
+                let captured_path = capture.key.map(|key| sut.path(key)).unwrap_or_default();
                 let normalized = normalize_capture(&capture.raw).expect("model capture normalizes");
                 sut.controller.complete_editor_capture_for_test(capture.raw.clone());
                 let trace = sut.settle(false);
+                if matches!(&expect, Expect::CaptureDone { applied: false, .. }) {
+                    sut.controller.discard_editor_totp(captured_editor.name().to_owned(), captured_path);
+                }
                 match &expect {
                     Expect::CaptureDone { editor, uri, replace, applied } => {
                         let found = trace
@@ -1861,7 +1866,6 @@ fn s05_a_capture_from_the_quick_window_does_not_own_a_save_in_the_main_window() 
 }
 
 #[test]
-#[ignore = "S-06"]
 fn s06_keeping_the_old_code_means_a_later_save_does_not_open_details_as_if_it_were_captured() {
     let state = DesktopState::initial();
     let actions = vec![

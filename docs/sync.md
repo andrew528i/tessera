@@ -1,0 +1,41 @@
+# Sync and devices
+
+Tessera has no server. Every phone and computer you add keeps a full encrypted copy of the vault and syncs with the others directly.
+
+## How the mesh works
+
+- Every device syncs with every other device it can reach, found by its key over mDNS, without fixed host names. Addresses change; keys do not.
+- Devices talk over TLS 1.3 with ML-KEM-1024 key exchange and ML-DSA-87 identities. A device's fingerprint is its name on the network.
+- A computer can serve the others with `services.tessera.listen.enable = true` in the NixOS module, on TCP port 7700 by default. A device without a host name offers its local network address.
+- Devices never need to be on the same network at the same time. Each one keeps the full vault and syncs whenever it meets another one again.
+
+## Pairing a device
+
+Any device of the vault can bring in a new one: Settings → Devices → Add device on a phone, or `tessera device add` on a computer. It shows a QR code and a link, valid for five minutes and for one device. Scan the code or paste the link on the new device; it joins the vault with everything in it.
+
+Adding, renaming and removing devices are statements signed with the vault's ML-DSA-87 key. Even a locked device can check them, and only someone who knows the master password can change who belongs to the vault. Removing a device means it can no longer sync.
+
+## Merging
+
+- Entries merge field by field, not as whole documents. Each field carries a hybrid logical clock stamp, so concurrent edits on two devices settle without ping-pong, and version vectors tell each side what the other still lacks.
+- Every change to an entry keeps the earlier version in History.
+- Deleted entries move to the trash and wait 30 days before they are purged on the next open after that.
+- Groups, tags and website icons sync the same way. Website icons are small records outside the entry list.
+
+## Locked devices and background sync
+
+- A locked device still relays encrypted changes for others and stores what it receives; it decrypts them on the next unlock, without the master password.
+- On Android, background sync runs every three hours on Wi-Fi, by default on and can be turned off in Settings. It fetches encrypted changes only.
+- Optional push wake-ups: your own computer can wake the phone through Google's Firebase Cloud Messaging when the vault changes. The phone shares its push token only with your computers, and a wake-up message carries no vault data.
+- A save made while the vault is locked waits in the inbox and is applied at the next unlock. The hidden space has its own opaque inbox, described in [hidden-space.md](hidden-space.md).
+
+## Backups are separate
+
+Sync is between devices that are still in the vault. An encrypted `.tessera` backup is a file you keep, and restores a vault on a new phone or merges into a vault in use: see [import.md](import.md).
+
+## Devices and reset
+
+- Settings → Devices (or `tessera device list`) shows the devices of the vault; rename or remove one there.
+- Settings → Sync now, or `tessera sync`, syncs at once.
+- Settings → This phone → Reset Tessera takes the phone out of the vault and clears only Tessera's own data. Your other devices keep their copies.
+- If the master password was changed on two devices at the same moment, some changes on one device may have been saved under the other password; `tessera recover` brings them back.

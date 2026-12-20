@@ -1,0 +1,63 @@
+# Features
+
+Tessera is a password manager for Android and Linux. Every device keeps a full encrypted copy of the vault and syncs with the others directly. No account or cloud needed, post-quantum cryptography end to end.
+
+## Entries
+
+- Logins with one or more websites, secure notes, and cards that show their last four digits in the list and the number in groups of four
+- TOTP codes with a live countdown, and passkeys stored in the entry
+- Tags computed on the fly (2FA, Passkey, Wi-Fi, App, Note, Card) with a filter that appears only while you search
+- Groups with rename and reorder; deleting a group asks whether its entries move to another group or to the trash, and an empty group gets a plain confirmation
+- Selecting several entries at once: on Android from the hold menu, on Desktop with Ctrl or Shift click, then move them to a group or to the trash in one synced change, with Undo
+- Each entry keeps its earlier versions in History, and any version can be restored
+- Trash: deleted entries wait 30 days, can be restored, or emptied for good
+- Password check for reused and weak passwords
+- Password generator for passwords and passphrases; generated passwords are kept in a history until a login takes them
+- Sharp website icons fetched from the sites themselves, never through a third party. Good icons are shared between your devices through the vault, and letter tiles are used for entries without one
+
+## Autofill on Android
+
+- Logins suggested right under the field or as chips above the keyboard, in apps and in Chrome, Vanadium and other browsers, whichever your keyboard supports
+- Touch and hold an entry and slide to the field you need: in the vault list it is copied, in the autofill picker it goes into the field you came from, for sign-ins that ask for one thing per screen
+- Field reading and form judgement live in the Rust core: hints, input types, labels and visible text, in nine languages. It tells a login from a phone number, a date or a search field, tells a new password from a current one, reads a username shown only as a label, and links an app-saved login to its verified website domains
+- Strong password suggestion on sign-up and password-change forms, filled once and saved after you submit, so a password is never lost halfway through a sign-up
+- Save prompts for new and changed logins, and for Wi-Fi passwords typed in Settings, named after the network. A change or reset page updates the existing login, with the old password kept in History
+- Passkeys and passwords for apps through Credential Manager on Android 14 and newer
+- One-time codes split across separate boxes are filled one character per box
+- Saving while locked: a login saved before the next unlock waits in the inbox and is applied when you unlock Tessera
+- A hint when Chrome is set to its own autofill instead of Tessera, naming Chrome's "Autofill using another service" setting
+- Codes from SMS and from notifications are available in the GitHub build only, see [android.md](android.md)
+
+## Appearance and lock
+
+- Theme: System, Light or Dark, System by default, on Android and Desktop
+- One lock setting on Android: When I leave Tessera, After 1, 3, 5 or 15 minutes, After 1 hour, When the screen turns off, or Only when the phone restarts. After 3 minutes by default. A fill session after you fill a field lasts up to a minute idle and five minutes in total
+- Fingerprint unlock, auto-lock, screenshots blocked and a blurred preview in recent apps
+- Clipboard clears itself after a short time: 30 seconds on Android, 15 seconds by default on Desktop
+
+## Computer
+
+- `tesserad`, a small daemon packaged as a NixOS module with a hardened systemd sandbox
+- `tessera`, a command line and a terminal UI for everything the phone can do
+- Tessera Desktop, a compact window for Wayland desktops: one shortcut opens it, it types the username, password or TOTP for you, copies any field and shows every website of an entry with the same icons as the phone. On KDE Plasma it also picks the entry from the focused window and stops typing if that window changes. See [desktop.md](desktop.md)
+
+## Sync and devices
+
+- A full mesh: every device syncs with every other one it can reach, found by its key over mDNS, without fixed host names
+- Pairing by QR code or link, valid for five minutes and for one device
+- Entries merge field by field when two devices edit the same entry at the same time; entries are never overwritten as a whole
+- Encrypted backups to a single `.tessera` file, restore on a fresh device, merge into a vault in use, and a reset of Tessera on a device that takes it out of the vault and clears only Tessera's own data
+- A locked device still relays encrypted changes and decrypts them on the next unlock. See [sync.md](sync.md)
+
+## Hidden space
+
+A second password can open a separate set of entries inside the same vault. There is no settings item; it is created during vault setup or through Settings → Security → Change master password → Create a hidden space. It protects against someone who forces the ordinary password, not against everything: [hidden-space.md](hidden-space.md) explains the limits openly.
+
+## Private by default
+
+No ads, no analytics, no tracking. No Tessera account and no Tessera server. See [PRIVACY.md](../PRIVACY.md).
+
+## Roadmap
+
+- An optional relay that keeps encrypted changes for devices that are never on the same network, without ever seeing a password
+- Tessera Desktop on macOS

@@ -1,0 +1,53 @@
+# Security
+
+Tessera guards passwords, so security reports get priority over everything else. Report a vulnerability privately, as [SECURITY.md](../SECURITY.md) describes.
+
+## Cryptography
+
+| What | How |
+| --- | --- |
+| Master password | Argon2id, 256 MiB, 3 passes, 4 lanes, unwraps the vault keys |
+| Entries and files | AES-256-GCM with keys derived through HKDF-SHA512, one key per purpose and key epoch |
+| Device identity | ML-DSA-87 key pair per device, its fingerprint is the device's name on the network |
+| Transport | TLS 1.3 only, ML-KEM-1024 key exchange, raw ML-DSA-87 public keys, AES-256-GCM |
+| Device list | Statements signed with the vault's ML-DSA-87 key, a new key epoch on every password change |
+| Backups | One `.tessera` file, Argon2id from the master password entered at export time, AES-256-GCM over the whole content with the header as associated data |
+
+No RSA or elliptic curves anywhere in the protocol.
+
+## One core everywhere
+
+The vault, the sync protocol and the cryptography live in one Rust workspace. The phone links it through UniFFI, the computer runs it as `tesserad`, and the CLI, TUI and Tessera Desktop talk to the daemon over a Unix socket that only its owner can open. Form judgement and field reading for autofill, the lock and fill-session rules, import and the hidden space live in the same core, so the clients only present the rules.
+
+## Entries merge, they do not overwrite
+
+Each field carries a hybrid logical clock stamp, so concurrent edits on two devices merge field by field and settle without ping-pong. Version vectors decide what each side still lacks. Older versions stay in each entry's history.
+
+## The device list is signed
+
+Adding, renaming and removing devices are statements signed with the vault's ML-DSA-87 key. Even a locked device can check them, and only someone who knows the master password can change who belongs to the vault. A password change starts a new key epoch on every device.
+
+## A locked device still relays
+
+Phones fetch encrypted changes in the background without the master password and decrypt them on the next unlock. A locked device stores, syncs and re-wraps opaque rows without opening them. Locked saves wait in the inbox and are applied at the next unlock, only for the space that made them.
+
+## Network exposure
+
+- **Sync traffic:** someone on your network can see that two devices talk and how much they exchange, never what.
+- **Website icons:** to show a website's icon, the app asks that website directly, the same way a browser would. No third party is involved, and no icon is fetched for a hidden entry.
+- **Push wake-ups:** while background sync is on, the phone gets a push token from Google's Firebase Cloud Messaging and shares it only with your own computers, so they can wake the phone when the vault changes. A wake-up message carries no vault data.
+- **No server, no analytics:** there is no Tessera account or Tessera server, no ads, no analytics and no tracking.
+
+## Hidden space
+
+A second password can open a separate set of entries inside the same vault. The protection is that nobody can prove the space exists, not that nobody suspects it; it does not protect against malware or a watched screen. The full threat model, storage and limits are in [hidden-space.md](hidden-space.md).
+
+## What Tessera does not do
+
+- It cannot recover a forgotten master password. There is no reset link and no recovery key; keep the password, and a backup, somewhere safe.
+- It cannot protect a device that is already compromised while the vault is unlocked on it.
+- It does not protect against a person who watches the screen while a hidden space is open, or against malware on the device.
+
+## Reporting
+
+Please report security issues privately, see [SECURITY.md](../SECURITY.md). Weaknesses that need an already compromised and unlocked device are out of scope.

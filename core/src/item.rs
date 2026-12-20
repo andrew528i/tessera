@@ -41,6 +41,9 @@ pub mod field {
     pub const APP_PACKAGE: &str = "app.package";
     pub const APP_NAME: &str = "app.name";
     pub const APP_ICON: &str = "app.icon";
+    pub const WEBSITE_HOST: &str = "website.host";
+    pub const WEBSITE_ICON: &str = "website.icon";
+    pub const WEBSITE_QUALITY: &str = "website.quality";
 }
 
 const META_FIELDS: [&str; 2] = [field::GROUP, field::TRASHED];
@@ -85,11 +88,12 @@ pub enum Kind {
     Inbox,
     InboxKey,
     AppIcon,
+    WebsiteIcon,
 }
 
 impl Kind {
     pub fn is_record(self) -> bool {
-        matches!(self, Kind::Usage | Kind::Generated | Kind::Activity | Kind::Inbox | Kind::InboxKey | Kind::AppIcon)
+        matches!(self, Kind::Usage | Kind::Generated | Kind::Activity | Kind::Inbox | Kind::InboxKey | Kind::AppIcon | Kind::WebsiteIcon)
     }
 }
 

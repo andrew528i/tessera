@@ -2044,6 +2044,7 @@ dependencies = [
  "prost",
  "serde_json",
  "tessera-core",
+ "tessera-icons",
  "tessera-net",
 ]
 
@@ -2054,6 +2055,7 @@ dependencies = [
  "image",
  "regex",
  "resvg",
+ "serde",
  "serde_json",
  "ureq",
  "url",

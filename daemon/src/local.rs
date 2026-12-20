@@ -12,7 +12,7 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use serde_json::Value;
 use tessera_api::{
-    ActivityView, ApiError, AppView, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedFile, ExportedPasskey, FieldInput,
+    ActivityView, ApiError, AppView, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedFile, ExportedPasskey, FieldInput, WebsiteIconView,
     File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, ImportPreviewView, ImportReport, InviteView,
     Moved, Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
 };
@@ -187,6 +187,15 @@ impl Session {
                     .map(|app| AppView { package: app.package, name: app.name, icon: app.icon.map(|bytes| STANDARD.encode(bytes)) })
                     .collect();
                 ok(apps)
+            }
+            Request::WebsiteIcon { host } => ok(vault.website_icon(&host)?.map(website_icon_view)),
+            Request::WebsiteIcons => ok(vault.website_icons()?.into_iter().map(website_icon_view).collect::<Vec<_>>()),
+            Request::RememberWebsiteIcon { host, icon, quality } => {
+                let bytes = STANDARD
+                    .decode(icon)
+                    .map_err(|_| ApiError::new(ErrorCode::Invalid, "the website icon is not valid base64"))?;
+                let quality = tessera_core::websites::parse_quality(&quality)?;
+                ok(vault.remember_website_icon(&host, &bytes, &quality)?)
             }
             Request::Reveal { id, field, version } => {
                 let item = entry_of(vault, id)?;
@@ -639,10 +648,21 @@ fn invite(shared: &Shared, vault: &Vault, name: Option<&str>) -> Reply {
     ok(InviteView { link: Zeroizing::new(invite.uri()), expires: now_millis() + INVITE_MILLIS })
 }
 
+fn website_icon_view(icon: tessera_core::websites::WebsiteIcon) -> WebsiteIconView {
+    WebsiteIconView {
+        host: icon.host,
+        icon: STANDARD.encode(icon.icon),
+        score: icon.quality.score(),
+        good: icon.quality.good(),
+        quality: serde_json::to_string(&icon.quality).unwrap_or_default(),
+    }
+}
+
 fn mutates(request: &Request) -> bool {
     matches!(
         request,
-        Request::Create { .. }
+        Request::RememberWebsiteIcon { .. }
+            | Request::Create { .. }
             | Request::Update { .. }
             | Request::Move { .. }
             | Request::MoveMany { .. }

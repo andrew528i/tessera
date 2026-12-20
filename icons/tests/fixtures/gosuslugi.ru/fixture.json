@@ -1,0 +1,63 @@
+{
+  "name": "gosuslugi.ru",
+  "pages": {
+    "https://gosuslugi.ru/": {
+      "chain": [
+        {
+          "url": "https://gosuslugi.ru/",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "final": "https://gosuslugi.ru/",
+      "hosts": [
+        "gosuslugi.ru"
+      ],
+      "status": 200,
+      "content_type": "text/html",
+      "file": "page.html"
+    },
+    "https://www.gosuslugi.ru/": {
+      "chain": [
+        {
+          "url": "https://www.gosuslugi.ru/",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "final": "https://www.gosuslugi.ru/",
+      "hosts": [
+        "www.gosuslugi.ru"
+      ],
+      "status": 200,
+      "content_type": "text/html",
+      "file": "page-www.gosuslugi.ru.html"
+    }
+  },
+  "responses": {
+    "https://gosuslugi.ru/favicon.ico": {
+      "status": 200,
+      "content_type": "image/x-icon",
+      "file": "favicon.ico",
+      "bytes": 1150
+    },
+    "https://gosuslugi.ru/apple-touch-icon.png": {
+      "status": 200,
+      "content_type": "text/html",
+      "file": "apple-touch-icon.png",
+      "bytes": 9376
+    },
+    "https://gosuslugi.ru/favicon.svg": {
+      "status": 200,
+      "content_type": "text/html",
+      "file": "favicon.svg",
+      "bytes": 9376
+    },
+    "https://gu-st.ru/content/opengraph/thumbnail.png": {
+      "status": 200,
+      "content_type": "image/webp",
+      "file": "content_opengraph_thumbnail.png",
+      "bytes": 15076
+    }
+  }
+}

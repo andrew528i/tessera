@@ -669,3 +669,23 @@ fn app_names_and_icons_sync_to_the_other_devices_without_becoming_entries() {
     assert_eq!(desk.vault().apps().unwrap().len(), 2, "one record per package");
     assert_eq!(sync(&mut desk, &mut phone), Report::default());
 }
+
+#[test]
+fn a_good_website_icon_is_shared_with_the_other_device() {
+    let mut desk = Device::founder("desk");
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock(PASSWORD).unwrap();
+    let mut png = Vec::new();
+    image::RgbaImage::from_pixel(192, 192, image::Rgba([230, 40, 40, 255]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let high = tessera_icons::Quality { source: tessera_icons::SourceKind::AppleTouch, pixels: 192, opaque: true, vector: false };
+    assert!(desk.vault().remember_website_icon("rutracker.org", &png, &high).unwrap());
+    sync(&mut phone, &mut desk);
+    let shared = phone.vault().website_icon("rutracker.org").unwrap().expect("the icon arrived from the other device");
+    assert_eq!(shared.icon, png);
+    assert_eq!(shared.quality, high);
+    assert!(phone.vault().entries().unwrap().is_empty(), "the shared icon is not an entry on the receiving device");
+    phone.vault().remember_website_icon("rutracker.org", &png, &tessera_icons::Quality { source: tessera_icons::SourceKind::Icon, pixels: 16, opaque: false, vector: false }).unwrap();
+    assert_eq!(phone.vault().website_icon("rutracker.org").unwrap().unwrap().quality, high, "a poor icon never replaces a shared good one");
+}

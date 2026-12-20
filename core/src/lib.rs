@@ -30,6 +30,7 @@ pub mod site;
 pub mod sync;
 pub mod totp;
 pub mod vault;
+pub mod websites;
 pub mod vector;
 
 pub use activity::{Action, Activity};

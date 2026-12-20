@@ -29,6 +29,9 @@ pub enum Request {
     Trashed,
     Item { id: Id },
     Apps,
+    WebsiteIcon { host: String },
+    WebsiteIcons,
+    RememberWebsiteIcon { host: String, icon: String, quality: String },
     Reveal { id: Id, field: String, #[serde(default)] version: Option<Stamp> },
     Totp { id: Id },
     Used { id: Id },
@@ -643,6 +646,18 @@ pub struct AppView {
     pub name: String,
     #[serde(default)]
     pub icon: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WebsiteIconView {
+    pub host: String,
+    pub icon: String,
+    #[serde(default)]
+    pub quality: String,
+    #[serde(default)]
+    pub score: u32,
+    #[serde(default)]
+    pub good: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

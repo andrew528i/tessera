@@ -2815,7 +2815,7 @@ impl StateMachineTest for CoreMachine {
                     .vault()
                     .items()
                     .unwrap()
-                    .filter(|item| !matches!(item.kind, Kind::Usage | Kind::Activity | Kind::Inbox | Kind::InboxKey | Kind::AppIcon))
+                    .filter(|item| !matches!(item.kind, Kind::Usage | Kind::Activity | Kind::Inbox | Kind::InboxKey | Kind::AppIcon | Kind::WebsiteIcon))
                     .map(|item| (item.id, item.clone()))
                     .collect();
                 let backed: BTreeMap<Id, Item> = backup.items.iter().cloned().map(|item| (item.id, item)).collect();

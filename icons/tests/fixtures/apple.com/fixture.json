@@ -1,0 +1,51 @@
+{
+  "name": "apple.com",
+  "pages": {
+    "https://apple.com/": {
+      "chain": [
+        {
+          "url": "https://apple.com/",
+          "status": 301,
+          "location": "https://www.apple.com/"
+        },
+        {
+          "url": "https://www.apple.com/",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "final": "https://www.apple.com/",
+      "hosts": [
+        "apple.com",
+        "www.apple.com"
+      ],
+      "status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "file": "page.html"
+    }
+  },
+  "responses": {
+    "https://www.apple.com/apple-touch-icon.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "apple-touch-icon.png",
+      "bytes": 4506
+    },
+    "https://www.apple.com/favicon.ico": {
+      "status": 200,
+      "content_type": "image/x-icon",
+      "file": "favicon.ico",
+      "bytes": 22382
+    },
+    "https://www.apple.com/favicon.svg": {
+      "status": 404,
+      "content_type": "text/html; charset=utf-8"
+    },
+    "https://www.apple.com/ac/structured-data/images/open_graph_logo.png?202610011401": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "ac_structured-data_images_open_graph_logo.png",
+      "bytes": 11847
+    }
+  }
+}

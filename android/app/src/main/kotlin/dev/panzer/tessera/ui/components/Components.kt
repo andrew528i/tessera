@@ -104,12 +104,12 @@ import uniffi.tessera.Entry
 import uniffi.tessera.Tag
 
 @Composable
-fun Avatar(title: String, size: Dp = 42.dp, websites: List<String> = emptyList()) {
-    Tile(title, rememberWebsiteIcon(websites), size)
+fun Avatar(title: String, size: Dp = 42.dp, websites: List<String> = emptyList(), retryIcon: Boolean = false) {
+    Tile(title, rememberWebsiteIcon(websites, retryIcon), size)
 }
 
 @Composable
-fun rememberWebsiteIcon(websites: List<String>): ImageBitmap? {
+fun rememberWebsiteIcon(websites: List<String>, retryIcon: Boolean = false): ImageBitmap? {
     val context = LocalContext.current
     val icon by produceState<ImageBitmap?>(null, websites) {
         val packages = websites.mapNotNull { url ->
@@ -132,7 +132,10 @@ fun rememberWebsiteIcon(websites: List<String>): ImageBitmap? {
                     shown = site
                 }
             }
-            shown?.let { site -> WebsiteIcons.sharper(context, site)?.let { value = it } }
+            if (retryIcon) {
+                val target = shown ?: websites.mapNotNull(Search::site).firstOrNull()
+                target?.let { site -> WebsiteIcons.retry(context, site)?.let { value = it } }
+            }
         }
     }
     return icon

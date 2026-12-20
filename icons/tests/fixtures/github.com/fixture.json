@@ -1,0 +1,75 @@
+{
+  "name": "github.com",
+  "pages": {
+    "https://github.com/": {
+      "chain": [
+        {
+          "url": "https://github.com/",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "final": "https://github.com/",
+      "hosts": [
+        "github.com"
+      ],
+      "status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "file": "page.html"
+    }
+  },
+  "responses": {
+    "https://github.githubassets.com/favicons/favicon.svg": {
+      "status": 200,
+      "content_type": "image/svg+xml",
+      "file": "favicons_favicon.svg",
+      "bytes": 959
+    },
+    "https://github.githubassets.com/favicons/favicon.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "favicons_favicon.png",
+      "bytes": 958
+    },
+    "https://github.com/manifest.json": {
+      "status": 200,
+      "content_type": "application/manifest+json; charset=utf-8",
+      "file": "manifest.json",
+      "bytes": 1464
+    },
+    "https://github.com/fluidicon.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "fluidicon.png",
+      "bytes": 33270
+    },
+    "https://github.githubassets.com/assets/pinned-octocat-093da3e6fa40.svg": {
+      "status": 200,
+      "content_type": "image/svg+xml",
+      "file": "assets_pinned-octocat-093da3e6fa40.svg",
+      "bytes": 1009
+    },
+    "https://images.ctfassets.net/8aevphvgewt8/76epZKB2wF998m4e4bLLXn/c505f20b00ec70b88b1be5aec42c4be4/OG_image.jpg": {
+      "status": 200,
+      "content_type": "image/jpeg",
+      "file": "8aevphvgewt8_76epZKB2wF998m4e4bLLXn_c505f20b00ec70b88b1be5aec42c4be4_OG_image.jpg",
+      "bytes": 126590
+    },
+    "https://github.com/apple-touch-icon.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "apple-touch-icon.png",
+      "bytes": 10942
+    },
+    "https://github.com/favicon.svg": {
+      "status": 406,
+      "content_type": "image/svg+xml"
+    },
+    "https://github.com/favicon.ico": {
+      "status": 200,
+      "content_type": "image/x-icon",
+      "file": "favicon.ico",
+      "bytes": 6518
+    }
+  }
+}

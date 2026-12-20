@@ -143,6 +143,10 @@ object CoreMessages {
         "the file ended early",
         "the statement is not valid for this vault",
         "the vault already has a signing key",
+        "the website address is not a host name",
+        "the website icon is not a tile picture",
+        "the website icon is too large",
+        "the website icon quality is not valid",
         "unknown field {}",
         "unsupported vault format {}",
     )

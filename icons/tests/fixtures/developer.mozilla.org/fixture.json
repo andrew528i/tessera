@@ -1,0 +1,64 @@
+{
+  "name": "developer.mozilla.org",
+  "pages": {
+    "https://developer.mozilla.org/": {
+      "chain": [
+        {
+          "url": "https://developer.mozilla.org/",
+          "status": 302,
+          "location": "https://developer.mozilla.org/en-US/"
+        },
+        {
+          "url": "https://developer.mozilla.org/en-US/",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "final": "https://developer.mozilla.org/en-US/",
+      "hosts": [
+        "developer.mozilla.org"
+      ],
+      "status": 200,
+      "content_type": "text/html",
+      "file": "page.html"
+    }
+  },
+  "responses": {
+    "https://developer.mozilla.org/manifest.json": {
+      "status": 200,
+      "content_type": "application/json",
+      "file": "manifest.json",
+      "bytes": 381
+    },
+    "https://developer.mozilla.org/apple-touch-icon.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "apple-touch-icon.png",
+      "bytes": 2171
+    },
+    "https://developer.mozilla.org/favicon-192x192.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "favicon-192x192.png",
+      "bytes": 2171
+    },
+    "https://developer.mozilla.org/favicon-512x512.png": {
+      "status": 200,
+      "content_type": "image/png",
+      "file": "favicon-512x512.png",
+      "bytes": 4849
+    },
+    "https://developer.mozilla.org/favicon.ico": {
+      "status": 200,
+      "content_type": "image/x-icon",
+      "file": "favicon.ico",
+      "bytes": 763
+    },
+    "https://developer.mozilla.org/favicon.svg": {
+      "status": 200,
+      "content_type": "image/svg+xml",
+      "file": "favicon.svg",
+      "bytes": 536
+    }
+  }
+}

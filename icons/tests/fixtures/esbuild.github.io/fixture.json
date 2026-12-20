@@ -1,0 +1,37 @@
+{
+  "name": "esbuild.github.io",
+  "pages": {
+    "https://esbuild.github.io/": {
+      "chain": [
+        {
+          "url": "https://esbuild.github.io/",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "final": "https://esbuild.github.io/",
+      "hosts": [
+        "esbuild.github.io"
+      ],
+      "status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "file": "page.html"
+    }
+  },
+  "responses": {
+    "https://esbuild.github.io/favicon.svg": {
+      "status": 200,
+      "content_type": "image/svg+xml",
+      "file": "favicon.svg",
+      "bytes": 241
+    },
+    "https://esbuild.github.io/favicon.ico": {
+      "status": 404,
+      "content_type": "text/html; charset=utf-8"
+    },
+    "https://esbuild.github.io/apple-touch-icon.png": {
+      "status": 404,
+      "content_type": "text/html; charset=utf-8"
+    }
+  }
+}

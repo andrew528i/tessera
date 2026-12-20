@@ -130,6 +130,45 @@ struct PendingTotp {
     old_account: Option<String>,
 }
 
+struct SavedOutcome {
+    path: String,
+    title: String,
+    username: String,
+    created: bool,
+    password_changed: bool,
+    is_login: bool,
+}
+
+fn saved_outcome_message(outcome: &SavedOutcome) -> String {
+    let mut detail = outcome.title.trim().to_owned();
+    let username = outcome.username.trim();
+    if !username.is_empty() {
+        if !detail.is_empty() {
+            detail.push_str(" · ");
+        }
+        detail.push_str(username);
+    }
+    let head = if outcome.created {
+        crate::native::tr("Saved to Tessera")
+    } else if outcome.password_changed {
+        crate::native::tr("Password updated in Tessera")
+    } else if outcome.is_login {
+        crate::native::tr("Login updated in Tessera")
+    } else {
+        crate::native::tr("Entry updated in Tessera")
+    };
+    let mut message = if detail.is_empty() {
+        head
+    } else {
+        format!("{head} · {detail}")
+    };
+    if !outcome.created && outcome.password_changed {
+        message.push_str(" · ");
+        message.push_str(&crate::native::tr("The old password is in History"));
+    }
+    message
+}
+
 pub struct Controller {
     pub window: Window,
     pub main: Main,
@@ -1083,6 +1122,17 @@ impl Controller {
             return;
         }
         let editor = if editor.is_empty() { "main".to_owned() } else { editor };
+        let created = request.get("originalPath").and_then(Value::as_str).unwrap_or_default().is_empty();
+        let is_login = request.get("kind").and_then(Value::as_str).unwrap_or("login") == "login";
+        let title = request.get("title").and_then(Value::as_str).unwrap_or_default().trim().to_owned();
+        let values = request.get("values");
+        let username_given = values
+            .and_then(|values| values.get("username"))
+            .map(|value| value.as_str().unwrap_or_default().trim().to_owned());
+        let password_changed = values
+            .and_then(|values| values.get("password"))
+            .and_then(Value::as_str)
+            .is_some_and(|password| !password.is_empty());
         let token = self.session_generation;
         self.reading_value = true;
         self.ui(Update::Loading(true));
@@ -1090,23 +1140,37 @@ impl Controller {
         self.ui(Update::StatusText("Saving the entry…".into()));
         let client = self.client.clone();
         self.work(
-            move || client.save_entry(&request),
+            move || -> Outcome<SavedOutcome> {
+                let path = client.save_entry(&request)?;
+                let username = match username_given {
+                    Some(username) => username,
+                    None if created => String::new(),
+                    None => client
+                        .editable(&path)
+                        .map(|editable| editable.values.get("username").cloned().unwrap_or_default())
+                        .unwrap_or_default(),
+                };
+                Ok(SavedOutcome { path, title, username, created, password_changed, is_login })
+            },
             move |controller, saved| {
                 if token != controller.session_generation {
                     return;
                 }
                 match saved {
-                    Ok(path) if controller.client.unlocked() => {
+                    Ok(outcome) if controller.client.unlocked() => {
                         controller.reading_value = false;
                         let captured = controller.pending_capture.as_ref().is_some_and(|pending| {
-                            pending.editor == editor && (pending.path.is_empty() || pending.path == path)
+                            pending.editor == editor && (pending.path.is_empty() || pending.path == outcome.path)
                         });
+                        let message = saved_outcome_message(&outcome);
+                        let path = outcome.path;
                         if captured {
                             controller.pending_capture = None;
                             controller.ui(Update::EntrySavedOpen { editor, path });
                         } else {
                             controller.ui(Update::EntrySaved { editor, path });
                         }
+                        controller.ui(Update::MutationFinished(message));
                         controller.load_entries(true);
                     }
                     Ok(_) => {}
@@ -3322,6 +3386,37 @@ mod tests {
             .save_entry_from("quick".to_owned(), json!({ "originalPath": had, "kind": "login", "title": "Mail", "values": { "password": "new" }, "snapshot": snapshot }));
         let events = updates(&fixture.settle());
         assert!(events.iter().any(|event| event == &format!("saved quick {had}")), "{events:?}");
+    }
+
+    #[test]
+    fn a_save_says_new_entry_or_updated_entry_with_the_name_and_username() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.save_entry_from(
+            "main".into(),
+            json!({ "originalPath": "", "kind": "login", "title": "Mail", "values": { "username": "me@example.com", "password": "old" } }),
+        );
+        let saved = updates(&fixture.settle());
+        assert!(saved.contains(&"done Saved to Tessera · Mail · me@example.com".to_owned()), "{saved:?}");
+        let path = fixture
+            .controller
+            .client
+            .entries()
+            .unwrap()
+            .0
+            .iter()
+            .find(|entry| entry["title"] == "Mail")
+            .and_then(|entry| entry["path"].as_str().map(str::to_owned))
+            .unwrap();
+        let snapshot = fixture.controller.client.editable(&path).unwrap().snapshot;
+        fixture.controller.save_entry_from(
+            "main".into(),
+            json!({ "originalPath": path, "kind": "login", "title": "Mail", "values": { "password": "new" }, "snapshot": snapshot }),
+        );
+        let updated = updates(&fixture.settle());
+        assert!(
+            updated.contains(&"done Password updated in Tessera · Mail · me@example.com · The old password is in History".to_owned()),
+            "{updated:?}"
+        );
     }
 
     #[test]

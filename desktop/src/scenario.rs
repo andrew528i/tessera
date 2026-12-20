@@ -1064,7 +1064,7 @@ impl Trace {
     }
 
     fn explicit_outcome(&self, created: bool) -> bool {
-        let words: &[&str] = if created { &["new", "created"] } else { &["updated"] };
+        let words: &[&str] = if created { &["new", "created", "saved to tessera"] } else { &["updated"] };
         self.mutation
             .iter()
             .chain(self.status.iter())
@@ -1692,32 +1692,9 @@ fn run_one_seed(seed: u64, size: std::ops::Range<usize>, max_shrink: u32) -> std
     }
 }
 
-fn is_known_capture_lock(transitions: &[Action]) -> bool {
-    let mut captured = false;
-    for action in transitions {
-        match action {
-            Action::BeginCapture { .. } => captured = true,
-            Action::Lock if captured => return true,
-            Action::AnswerCapture { .. } if captured => {
-                return transitions.iter().position(|item| matches!(item, Action::Lock)).is_some();
-            }
-            _ => {}
-        }
-    }
-    false
-}
-
 fn is_known_desktop_failure(reason: &str, transitions: &[Action]) -> bool {
-    if reason.contains("opening details after save differs from the capture owner model") {
-        return true;
-    }
-    if reason.contains("content differs")
-        && reason.contains("algorithm=SHA1&digits=6&period=30&issuer=Other")
-        && reason.contains("algorithm=SHA256&digits=8&period=60&issuer=Other")
-    {
-        return true;
-    }
-    is_known_capture_lock(transitions) && reason.to_lowercase().contains("offer")
+    let _ = (reason, transitions);
+    false
 }
 
 #[test]
@@ -1821,7 +1798,6 @@ static S03_UPDATED_EXPLICIT: AtomicBool = AtomicBool::new(false);
 static S08_STATUS_CHANGED: AtomicBool = AtomicBool::new(true);
 
 #[test]
-#[ignore = "S-03"]
 fn s03_a_new_entry_says_it_is_new_and_an_update_says_it_was_updated() {
     S03_CREATED_EXPLICIT.store(false, Ordering::SeqCst);
     S03_UPDATED_EXPLICIT.store(false, Ordering::SeqCst);

@@ -4232,5 +4232,30 @@
         <source>Auto-Type cannot type this value. Copy it instead.</source>
         <translation>Auto-Type no puede escribir este valor. Cópialo en su lugar.</translation>
     </message>
+    <message>
+        <location filename="rust.cpp" line="76"/>
+        <source>Saved to Tessera</source>
+        <translation>Guardado en Tessera</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="61"/>
+        <source>Password updated in Tessera</source>
+        <translation>Contraseña actualizada en Tessera</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="43"/>
+        <source>Login updated in Tessera</source>
+        <translation>Inicio de sesión actualizado en Tessera</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="26"/>
+        <source>Entry updated in Tessera</source>
+        <translation>Entrada actualizada en Tessera</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="120"/>
+        <source>The old password is in History</source>
+        <translation>La contraseña anterior está en el Historial</translation>
+    </message>
 </context>
 </TS>

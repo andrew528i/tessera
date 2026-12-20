@@ -3203,9 +3203,15 @@ enum HiddenAction {
     CreateOrdinary { title: u8, password: u8 },
     EditOrdinary { key: u16, title: u8 },
     DeleteOrdinary { key: u16 },
+    MoveManyOrdinary { first: u16, second: Option<u16> },
+    TrashManyOrdinary { first: u16, second: Option<u16> },
+    DeleteGroupOrdinary { trash: bool },
     CreateHidden { title: u8, password: u8 },
     EditHidden { key: u16, title: u8 },
     DeleteHidden { key: u16 },
+    MoveManyHidden { first: u16, second: Option<u16> },
+    TrashManyHidden { first: u16, second: Option<u16> },
+    DeleteGroupHidden { trash: bool },
     LockedInbox { title: u8, password: u8 },
 }
 
@@ -3325,26 +3331,98 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
     };
     let count = size.start + (next() as usize % (size.end - size.start).max(1));
     let mut actions = Vec::new();
-    for _ in 0..count {
-        let ord_keys: Vec<u16> = state.ordinary.keys().copied().collect();
-        let hid_keys: Vec<u16> = state.hidden.keys().copied().collect();
-        let roll = next() % 100;
-        let action = if roll < 24 {
-            HiddenAction::CreateOrdinary { title: (next() % 3) as u8, password: (next() % 3) as u8 }
-        } else if roll < 40 && !ord_keys.is_empty() {
-            HiddenAction::EditOrdinary { key: ord_keys[(next() as usize) % ord_keys.len()], title: (next() % 3) as u8 }
-        } else if roll < 50 && !ord_keys.is_empty() {
-            HiddenAction::DeleteOrdinary { key: ord_keys[(next() as usize) % ord_keys.len()] }
-        } else if roll < 75 && state.hidden.len() < 30 {
-            HiddenAction::CreateHidden { title: (next() % 3) as u8, password: (next() % 3) as u8 }
-        } else if roll < 88 && !hid_keys.is_empty() {
-            HiddenAction::EditHidden { key: hid_keys[(next() as usize) % hid_keys.len()], title: (next() % 3) as u8 }
-        } else if roll < 92 {
-            HiddenAction::LockedInbox { title: (next() % 3) as u8, password: (next() % 3) as u8 }
-        } else if !hid_keys.is_empty() {
-            HiddenAction::DeleteHidden { key: hid_keys[(next() as usize) % hid_keys.len()] }
+    let mut gen_next = 1u16;
+    let mut ord_keys: Vec<u16> = Vec::new();
+    let mut hid_keys: Vec<u16> = Vec::new();
+    let mut ord_group: Option<Vec<u16>> = None;
+    let mut hid_group: Option<Vec<u16>> = None;
+    let pick = |next: &mut dyn FnMut() -> u64, keys: &[u16]| -> (u16, Option<u16>) {
+        let at = (next() as usize) % keys.len();
+        let first = keys[at];
+        if keys.len() > 1 && next() % 2 == 0 {
+            let second = keys[(at + 1 + (next() as usize) % (keys.len() - 1)) % keys.len()];
+            (first, Some(second))
         } else {
+            (first, None)
+        }
+    };
+    for _ in 0..count {
+        let roll = next() % 100;
+        let action = if roll < 16 {
+            let key = gen_next;
+            gen_next += 1;
+            ord_keys.push(key);
+            HiddenAction::CreateOrdinary { title: (next() % 3) as u8, password: (next() % 3) as u8 }
+        } else if roll < 26 && !ord_keys.is_empty() {
+            let key = ord_keys[(next() as usize) % ord_keys.len()];
+            HiddenAction::EditOrdinary { key, title: (next() % 3) as u8 }
+        } else if roll < 34 && !ord_keys.is_empty() {
+            let key = ord_keys[(next() as usize) % ord_keys.len()];
+            ord_keys.retain(|held| *held != key);
+            HiddenAction::DeleteOrdinary { key }
+        } else if roll < 42 && !ord_keys.is_empty() && ord_group.is_none() {
+            let (first, second) = pick(&mut next, &ord_keys);
+            let mut keys = vec![first];
+            if let Some(second) = second {
+                keys.push(second);
+            }
+            ord_group = Some(keys.clone());
+            HiddenAction::MoveManyOrdinary { first, second }
+        } else if roll < 46 && !ord_keys.is_empty() {
+            let (first, second) = pick(&mut next, &ord_keys);
+            ord_keys.retain(|held| *held != first && Some(*held) != second);
+            HiddenAction::TrashManyOrdinary { first, second }
+        } else if roll < 52 && ord_group.is_some() {
+            let trash = next() % 2 == 0;
+            if trash {
+                for key in ord_group.take().unwrap_or_default() {
+                    ord_keys.retain(|held| *held != key);
+                }
+            } else {
+                ord_group = None;
+            }
+            HiddenAction::DeleteGroupOrdinary { trash }
+        } else if roll < 74 && hid_keys.len() < 30 {
+            let key = gen_next;
+            gen_next += 1;
+            hid_keys.push(key);
             HiddenAction::CreateHidden { title: (next() % 3) as u8, password: (next() % 3) as u8 }
+        } else if roll < 82 && !hid_keys.is_empty() {
+            let key = hid_keys[(next() as usize) % hid_keys.len()];
+            HiddenAction::EditHidden { key, title: (next() % 3) as u8 }
+        } else if roll < 86 && !hid_keys.is_empty() {
+            let key = hid_keys[(next() as usize) % hid_keys.len()];
+            hid_keys.retain(|held| *held != key);
+            HiddenAction::DeleteHidden { key }
+        } else if roll < 90 && !hid_keys.is_empty() && hid_group.is_none() {
+            let (first, second) = pick(&mut next, &hid_keys);
+            let mut keys = vec![first];
+            if let Some(second) = second {
+                keys.push(second);
+            }
+            hid_group = Some(keys.clone());
+            HiddenAction::MoveManyHidden { first, second }
+        } else if roll < 94 && !hid_keys.is_empty() {
+            let (first, second) = pick(&mut next, &hid_keys);
+            hid_keys.retain(|held| *held != first && Some(*held) != second);
+            HiddenAction::TrashManyHidden { first, second }
+        } else if roll < 98 && hid_group.is_some() {
+            let trash = next() % 2 == 0;
+            if trash {
+                for key in hid_group.take().unwrap_or_default() {
+                    hid_keys.retain(|held| *held != key);
+                }
+            } else {
+                hid_group = None;
+            }
+            HiddenAction::DeleteGroupHidden { trash }
+        } else if hid_keys.len() < 30 {
+            let key = gen_next;
+            gen_next += 1;
+            hid_keys.push(key);
+            HiddenAction::CreateHidden { title: (next() % 3) as u8, password: (next() % 3) as u8 }
+        } else {
+            HiddenAction::LockedInbox { title: (next() % 3) as u8, password: (next() % 3) as u8 }
         };
         actions.push(action);
     }
@@ -3353,18 +3431,20 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
     }
     let titles = ["Shop", "Mail", "Bank"];
     let secrets = ["pass-one", "pass-two", "pass-three"];
+    let mut ordinary_group: Option<(Id, Id, Vec<u16>)> = None;
+    let mut hidden_group: Option<(Id, Vec<u16>)> = None;
     for (step, action) in actions.iter().enumerate() {
         let ordinary_before = ordinary_items_snapshot(&mut hidden_vault);
         let hidden_before = hidden_snapshot(&mut hidden_view);
         match action {
             HiddenAction::CreateOrdinary { title, password } => {
-                let name = format!("{} {step}", titles[*title as usize % 3]);
+                let key = state.next;
+                state.next += 1;
+                let name = format!("{} {key}", titles[*title as usize % 3]);
                 let secret = secrets[*password as usize % 3].to_owned();
                 let changes = [Change::set(field::TITLE, &name), Change::secret(field::PASSWORD, &secret)];
                 hidden_vault.create_item(Kind::Login, &changes).map_err(|error| format!("step {step}: {error}\n{}", describe_hidden(&state, &actions[..=step])))?;
                 plain_vault.create_item(Kind::Login, &changes).map_err(|error| format!("plain step {step}: {error}"))?;
-                let key = state.next;
-                state.next += 1;
                 state.ordinary.insert(key, (name, secret));
             }
             HiddenAction::EditOrdinary { key, title } => {
@@ -3384,14 +3464,59 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
                 plain_vault.trash_item(id_plain).map_err(|error| error.to_string())?;
                 state.ordinary.remove(key);
             }
+            HiddenAction::MoveManyOrdinary { first, second } => {
+                let keys: Vec<u16> = std::iter::once(*first).chain(second.iter().copied()).collect();
+                let name = format!("Batch {step}");
+                let mut ids = Vec::new();
+                let mut plain_ids = Vec::new();
+                for key in &keys {
+                    ids.push(ordinary_id(&mut hidden_vault, &state, *key)?);
+                    plain_ids.push(ordinary_id(&mut plain_vault, &state, *key)?);
+                }
+                let group = hidden_vault.create_group(&name).map_err(|error| error.to_string())?;
+                let plain_group = plain_vault.create_group(&name).map_err(|error| error.to_string())?;
+                hidden_vault.move_many(&ids, Some(group)).map_err(|error| format!("step {step}: {error}"))?;
+                plain_vault.move_many(&plain_ids, Some(plain_group)).map_err(|error| format!("plain step {step}: {error}"))?;
+                ordinary_group = Some((group, plain_group, keys));
+            }
+            HiddenAction::TrashManyOrdinary { first, second } => {
+                let keys: Vec<u16> = std::iter::once(*first).chain(second.iter().copied()).collect();
+                let mut ids = Vec::new();
+                let mut plain_ids = Vec::new();
+                for key in &keys {
+                    ids.push(ordinary_id(&mut hidden_vault, &state, *key)?);
+                    plain_ids.push(ordinary_id(&mut plain_vault, &state, *key)?);
+                }
+                hidden_vault.trash_many(&ids).map_err(|error| format!("step {step}: {error}"))?;
+                plain_vault.trash_many(&plain_ids).map_err(|error| format!("plain step {step}: {error}"))?;
+                for key in &keys {
+                    state.ordinary.remove(key);
+                }
+                if let Some((_, _, grouped)) = &mut ordinary_group {
+                    grouped.retain(|key| !keys.contains(key));
+                }
+            }
+            HiddenAction::DeleteGroupOrdinary { trash } => {
+                let Some((group, plain_group, keys)) = ordinary_group.take() else {
+                    return Err(format!("step {step}: no ordinary group to delete"));
+                };
+                let target = if *trash { GroupTarget::Trash } else { GroupTarget::Group(None) };
+                hidden_vault.delete_group(group, target).map_err(|error| format!("step {step}: {error}"))?;
+                plain_vault.delete_group(plain_group, target).map_err(|error| format!("plain step {step}: {error}"))?;
+                if *trash {
+                    for key in &keys {
+                        state.ordinary.remove(key);
+                    }
+                }
+            }
             HiddenAction::CreateHidden { title, password } => {
-                let name = format!("{} {step}", titles[*title as usize % 3]);
+                let key = state.next;
+                state.next += 1;
+                let name = format!("{} {key}", titles[*title as usize % 3]);
                 let secret = secrets[*password as usize % 3].to_owned();
                 let id = hidden_view
                     .create_item(Kind::Login, &[Change::set(field::TITLE, &name), Change::secret(field::PASSWORD, &secret)])
                     .map_err(|error| format!("hidden step {step}: {error}\n{}", describe_hidden(&state, &actions[..=step])))?;
-                let key = state.next;
-                state.next += 1;
                 state.hidden.insert(key, (name, secret));
                 hidden_view.item(id).map_err(|error| error.to_string())?;
             }
@@ -3407,6 +3532,43 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
                 let id = hidden_id(&mut hidden_view, &state, *key)?;
                 hidden_view.purge_item(id).map_err(|error| error.to_string())?;
                 state.hidden.remove(key);
+            }
+            HiddenAction::MoveManyHidden { first, second } => {
+                let keys: Vec<u16> = std::iter::once(*first).chain(second.iter().copied()).collect();
+                let name = format!("Quiet batch {step}");
+                let mut ids = Vec::new();
+                for key in &keys {
+                    ids.push(hidden_id(&mut hidden_view, &state, *key)?);
+                }
+                let group = hidden_view.create_group(&name).map_err(|error| format!("hidden step {step}: {error}"))?;
+                hidden_view.move_many(&ids, Some(group)).map_err(|error| format!("hidden step {step}: {error}"))?;
+                hidden_group = Some((group, keys));
+            }
+            HiddenAction::TrashManyHidden { first, second } => {
+                let keys: Vec<u16> = std::iter::once(*first).chain(second.iter().copied()).collect();
+                let mut ids = Vec::new();
+                for key in &keys {
+                    ids.push(hidden_id(&mut hidden_view, &state, *key)?);
+                }
+                hidden_view.trash_many(&ids).map_err(|error| format!("hidden step {step}: {error}"))?;
+                for key in &keys {
+                    state.hidden.remove(key);
+                }
+                if let Some((_, grouped)) = &mut hidden_group {
+                    grouped.retain(|key| !keys.contains(key));
+                }
+            }
+            HiddenAction::DeleteGroupHidden { trash } => {
+                let Some((group, keys)) = hidden_group.take() else {
+                    return Err(format!("step {step}: no hidden group to delete"));
+                };
+                let target = if *trash { GroupTarget::Trash } else { GroupTarget::Group(None) };
+                hidden_view.delete_group(group, target).map_err(|error| format!("hidden step {step}: {error}"))?;
+                if *trash {
+                    for key in &keys {
+                        state.hidden.remove(key);
+                    }
+                }
             }
             HiddenAction::LockedInbox { title, password } => {
                 let payload = LockedLogin {
@@ -3437,12 +3599,22 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
         let ordinary_after = ordinary_items_snapshot(&mut hidden_vault);
         let hidden_after = hidden_snapshot(&mut hidden_view);
         match action {
-            HiddenAction::CreateOrdinary { .. } | HiddenAction::EditOrdinary { .. } | HiddenAction::DeleteOrdinary { .. } => {
+            HiddenAction::CreateOrdinary { .. }
+            | HiddenAction::EditOrdinary { .. }
+            | HiddenAction::DeleteOrdinary { .. }
+            | HiddenAction::MoveManyOrdinary { .. }
+            | HiddenAction::TrashManyOrdinary { .. }
+            | HiddenAction::DeleteGroupOrdinary { .. } => {
                 if !hidden_before.is_empty() || !hidden_after.is_empty() {
                     assert_eq!(hidden_before, hidden_after, "rule 9: an ordinary action changed hidden data at step {step}: {}", describe_hidden(&state, &actions[..=step]));
                 }
             }
-            HiddenAction::CreateHidden { .. } | HiddenAction::EditHidden { .. } | HiddenAction::DeleteHidden { .. } => {
+            HiddenAction::CreateHidden { .. }
+            | HiddenAction::EditHidden { .. }
+            | HiddenAction::DeleteHidden { .. }
+            | HiddenAction::MoveManyHidden { .. }
+            | HiddenAction::TrashManyHidden { .. }
+            | HiddenAction::DeleteGroupHidden { .. } => {
                 assert_eq!(ordinary_before, ordinary_after, "rule 9: a hidden action changed ordinary data at step {step}: {}", describe_hidden(&state, &actions[..=step]));
             }
             HiddenAction::LockedInbox { .. } => {

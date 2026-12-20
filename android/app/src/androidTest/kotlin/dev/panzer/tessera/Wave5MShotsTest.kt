@@ -28,6 +28,7 @@ import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.ui.MainActivity
 import dev.panzer.tessera.ui.components.ALL_GROUPS
 import dev.panzer.tessera.ui.theme.ThemeMode
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -51,13 +52,21 @@ class Wave5MShotsTest {
     private val context = instrumentation.context
     private val password = arguments.getString("password") ?: "correct horse battery"
     private val link = arguments.getString("link")
+    private val prompts = setOf(Prompts.SERVICE, Prompts.NETWORK, Prompts.SMS, Prompts.NOTIFICATIONS)
+    private var setup = 0
+    private var declined: Set<String> = emptySet()
+    private var theme = ThemeMode.SYSTEM
 
     private val unlocked = object : ExternalResource() {
         override fun before() {
             assumeTrue("needs a test hub, run make check", link != null)
             runBlocking {
+                val current = app.settings.values.first()
+                setup = current.setupSeen
+                declined = current.declined
+                theme = current.theme
                 app.settings.setSetupSeen(SETUP_VERSION)
-                app.settings.decline(setOf(Prompts.SERVICE, Prompts.NETWORK, Prompts.SMS, Prompts.NOTIFICATIONS))
+                app.settings.decline(prompts)
                 if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Shots phone")
                 if (app.vault.stage.value != Stage.Unlocked) {
                     app.vault.unlock(password)
@@ -301,7 +310,14 @@ class Wave5MShotsTest {
 
     @After
     fun leaveClean() {
-        runBlocking { runCatching { app.settings.setTheme(ThemeMode.SYSTEM) } }
+        runBlocking {
+            runCatching { app.settings.setTheme(theme) }
+            runCatching { app.settings.setSetupSeen(setup) }
+            runCatching {
+                app.settings.forgetDeclined(prompts)
+                app.settings.decline(declined)
+            }
+        }
         shell("content delete --uri content://media/external/downloads --where _display_name='$PREVIEW_FILE'")
         shell("find /sdcard/Download -name '$PREVIEW_FILE' -delete")
     }

@@ -401,6 +401,7 @@ enum Expect {
     OfferUnavailable,
     OfferAccepted { destination: OfferDestination, key: Option<u16> },
     OfferDuplicate,
+    OfferError,
     OfferRejected,
     Restore { key: u16 },
     AutoTyped { field: String, value: Option<String> },
@@ -879,24 +880,28 @@ impl ReferenceStateMachine for DesktopMachine {
                     }
                     OfferDestination::New { title, username } => {
                         let username_text = username.clone().unwrap_or_default();
-                        let identity = identity_of(MKind::Login, &title, &username_text);
-                        let duplicate = state.entries.values().any(|entry| entry.identity() == identity);
-                        if duplicate {
-                            state.expect = Expect::OfferDuplicate;
+                        if title.trim().is_empty() || title.contains(['\n', '\r']) || username_text.contains(['\n', '\r']) {
+                            state.expect = Expect::OfferError;
                         } else {
-                            let key = state.next_id;
-                            state.next_id += 1;
-                            let mut entry = EntryModel::new(MKind::Login);
-                            let fields = [
-                                (field::TITLE.to_owned(), Some(title.clone()), false),
-                                (field::USERNAME.to_owned(), Some(username_text), false),
-                                (field::TOTP.to_owned(), Some(core_totp(&offer.uri)), true),
-                            ];
-                            entry.apply(&fields, seq);
-                            state.entries.insert(key, entry);
-                            state.revisions.insert(key, seq);
-                            state.offer = None;
-                            state.expect = Expect::OfferAccepted { destination: offer.destination, key: Some(key) };
+                            let identity = identity_of(MKind::Login, &title, &username_text);
+                            let duplicate = state.entries.values().any(|entry| entry.identity() == identity);
+                            if duplicate {
+                                state.expect = Expect::OfferDuplicate;
+                            } else {
+                                let key = state.next_id;
+                                state.next_id += 1;
+                                let mut entry = EntryModel::new(MKind::Login);
+                                let fields = [
+                                    (field::TITLE.to_owned(), Some(title.clone()), false),
+                                    (field::USERNAME.to_owned(), Some(username_text), false),
+                                    (field::TOTP.to_owned(), Some(core_totp(&offer.uri)), true),
+                                ];
+                                entry.apply(&fields, seq);
+                                state.entries.insert(key, entry);
+                                state.revisions.insert(key, seq);
+                                state.offer = None;
+                                state.expect = Expect::OfferAccepted { destination: offer.destination, key: Some(key) };
+                            }
                         }
                     }
                 }
@@ -1473,6 +1478,10 @@ impl StateMachineTest for DesktopMachine {
                     Expect::OfferDuplicate => {
                         assert!(trace.duplicate, "accepting a duplicate code should report a duplicate, trace {trace:?}");
                         assert!(!trace.save_success(), "a duplicate code must not create an entry");
+                    }
+                    Expect::OfferError => {
+                        assert!(!trace.errors.is_empty(), "accepting an invalid offered code should report an error, trace {trace:?}");
+                        assert!(!trace.save_success(), "an invalid offered code must not create an entry");
                     }
                     _ => {}
                 }

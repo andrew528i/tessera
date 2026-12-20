@@ -7,7 +7,6 @@ ColumnLayout {
     property bool busy: false
     property bool creatingNew: false
     property string editingPath: ""
-    property string deletePath: ""
     property int groupCount: 0
     property int currentIndex: -1
     property string newGroupError: ""
@@ -18,7 +17,7 @@ ColumnLayout {
     signal closeRequested()
     signal createRequested(string path)
     signal renameRequested(string oldPath, string newPath)
-    signal deleteRequested(string path)
+    signal deleteRequested(string path, int count)
 
     onCreateRequested: path => renamedTo = path
     onRenameRequested: (oldPath, newPath) => renamedTo = newPath
@@ -26,7 +25,6 @@ ColumnLayout {
     function setGroups(groups) {
         creatingNew = false
         editingPath = ""
-        deletePath = ""
         groupModel.clear()
         for (const group of groups) {
             groupModel.append(group)
@@ -41,27 +39,23 @@ ColumnLayout {
 
     function startNew() {
         editingPath = ""
-        deletePath = ""
         newGroupName.text = ""
         creatingNew = true
         Qt.callLater(function() { newGroupName.forceActiveFocus() })
     }
 
     function busyEditing() {
-        return creatingNew || editingPath !== "" || deletePath !== ""
+        return creatingNew || editingPath !== ""
     }
 
     function cancelEditing() {
         creatingNew = false
         editingPath = ""
-        deletePath = ""
         manager.forceActiveFocus()
     }
 
     function activate() {
-        if (deletePath) {
-            deleteRequested(deletePath)
-        } else if (!busyEditing()) {
+        if (!busyEditing()) {
             renameCurrent()
         }
     }
@@ -80,19 +74,16 @@ ColumnLayout {
         const path = currentPath()
         if (path) {
             creatingNew = false
-            deletePath = ""
             editingPath = path
         }
     }
 
     function deleteCurrent() {
         const path = currentPath()
-        if (path && deletePath === path) {
-            deleteRequested(path)
-        } else if (path) {
+        if (path && currentIndex >= 0 && currentIndex < groupModel.count) {
             creatingNew = false
             editingPath = ""
-            deletePath = path
+            deleteRequested(path, groupModel.get(currentIndex).count)
         }
     }
 
@@ -180,7 +171,7 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(320, groupModel.count * 52 + (manager.editingPath || manager.deletePath ? 40 : 0))
+        Layout.preferredHeight: Math.min(320, groupModel.count * 52 + (manager.editingPath ? 40 : 0))
         radius: 8
         color: palette.base
         border.width: 1
@@ -203,7 +194,6 @@ ColumnLayout {
             required property string path
             required property int count
             readonly property bool editing: manager.editingPath === path
-            readonly property bool deleting: manager.deletePath === path
             onEditingChanged: {
                 if (editing) {
                     Qt.callLater(function() {
@@ -213,7 +203,7 @@ ColumnLayout {
                 }
             }
             width: groupList.width
-            height: editing || deleting ? 90 : 52
+            height: editing ? 90 : 52
             color: manager.currentIndex === index ? Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.14) : "transparent"
 
             ColumnLayout {
@@ -245,7 +235,7 @@ ColumnLayout {
                     OverlayButton {
                         objectName: "groupRenameButton"
                         variant: "quiet"
-                        visible: !editing && !deleting
+                        visible: !editing
                         text: qsTr("Rename")
                         enabled: !manager.busy
                         onClicked: manager.editingPath = path
@@ -253,10 +243,10 @@ ColumnLayout {
                     OverlayButton {
                         objectName: "groupDeleteButton"
                         variant: "danger"
-                        visible: !editing && !deleting
+                        visible: !editing
                         text: qsTr("Delete")
                         enabled: !manager.busy
-                        onClicked: manager.deletePath = path
+                        onClicked: manager.deleteRequested(path, count)
                     }
                 }
 
@@ -292,29 +282,6 @@ ColumnLayout {
                     }
                 }
 
-                RowLayout {
-                    visible: deleting
-                    Layout.fillWidth: true
-                    Label {
-                        Layout.fillWidth: true
-                        text: qsTr("Delete this group? Its entries move to General.")
-                        elide: Text.ElideRight
-                        color: palette.windowText
-                        font.pixelSize: 11
-                    }
-                    OverlayButton {
-                        text: qsTr("Cancel")
-                        enabled: !manager.busy
-                        onClicked: manager.deletePath = ""
-                    }
-                    OverlayButton {
-                        objectName: "confirmDeleteGroupButton"
-                        variant: "danger"
-                        text: qsTr("Delete group")
-                        enabled: !manager.busy
-                        onClicked: manager.deleteRequested(path)
-                    }
-                }
             }
 
             MouseArea {

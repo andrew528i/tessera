@@ -1639,6 +1639,118 @@
         <source>“%1”: %2</source>
         <translation>«%1»: %2</translation>
     </message>
+    <message>
+        <source>Conflicts</source>
+        <translation>Конфликты</translation>
+    </message>
+    <message>
+        <source>Conflicts with “%1”</source>
+        <translation>Конфликт с «%1»</translation>
+    </message>
+    <message>
+        <source>Enter the master password to show hidden fields</source>
+        <translation>Введите мастер-пароль, чтобы показать скрытые поля</translation>
+    </message>
+    <message>
+        <source>In Tessera</source>
+        <translation>В Tessera</translation>
+    </message>
+    <message>
+        <source>In the file</source>
+        <translation>В файле</translation>
+    </message>
+    <message>
+        <source>New entries</source>
+        <translation>Новые записи</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Обновления</translation>
+    </message>
+    <message>
+        <source>Updates “%1”</source>
+        <translation>Обновляет «%1»</translation>
+    </message>
+    <message>
+        <source>CVV</source>
+        <translation>CVV</translation>
+    </message>
+    <message>
+        <source>Card holder</source>
+        <translation>Владелец карты</translation>
+    </message>
+    <message>
+        <source>Card number</source>
+        <translation>Номер карты</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Expiry</source>
+        <translation>Срок действия</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Скрыть</translation>
+    </message>
+    <message>
+        <source>History</source>
+        <translation>История</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Загрузка…</translation>
+    </message>
+    <message>
+        <source>New entry</source>
+        <translation>Новая запись</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>Заметки</translation>
+    </message>
+    <message>
+        <source>One-time code</source>
+        <translation>Одноразовый код</translation>
+    </message>
+    <message>
+        <source>PIN</source>
+        <translation>PIN-код</translation>
+    </message>
+    <message>
+        <source>Passphrase</source>
+        <translation>Кодовая фраза</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Пароль</translation>
+    </message>
+    <message>
+        <source>Private key</source>
+        <translation>Закрытый ключ</translation>
+    </message>
+    <message>
+        <source>Public key</source>
+        <translation>Открытый ключ</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Показать</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>Имя пользователя</translation>
+    </message>
+    <message>
+        <source>Websites</source>
+        <translation>Сайты</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2715,6 +2827,34 @@
         <source>Dark</source>
         <translation>Тёмная</translation>
     </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>Выбрано: %1</translation>
+    </message>
+    <message>
+        <source>Move %1 entries to the trash?</source>
+        <translation>Переместить %1 записей в корзину?</translation>
+    </message>
+    <message>
+        <source>Move this entry to the trash?</source>
+        <translation>Переместить эту запись в корзину?</translation>
+    </message>
+    <message>
+        <source>Replace the code for %1 at %2?</source>
+        <translation>Заменить код для %1 на %2?</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Выбрать все</translation>
+    </message>
+    <message>
+        <source>The saved code is for %1.</source>
+        <translation>Сохранённый код — для %1.</translation>
+    </message>
+    <message>
+        <source>Restorable for 30 days</source>
+        <translation>Можно восстановить в течение 30 дней</translation>
+    </message>
 </context>
 <context>
     <name>Overlay</name>
@@ -3244,6 +3384,10 @@
         <location filename="../qml/Overlay.qml" line="175"/>
         <source>Open in window</source>
         <translation>Открыть в окне</translation>
+    </message>
+    <message>
+        <source>The scanned code was not saved.</source>
+        <translation>Отсканированный код не сохранён.</translation>
     </message>
 </context>
 <context>
@@ -4251,6 +4395,105 @@
         <location filename="rust.cpp" line="1"/>
         <source>Auto-Type cannot type this value. Copy it instead.</source>
         <translation>Auto-Type не может ввести это значение. Скопируйте его вместо этого.</translation>
+    </message>
+    <message>
+        <source>%1 moved back</source>
+        <translation>%1 возвращено назад</translation>
+    </message>
+    <message>
+        <source>%1 moved to %2</source>
+        <translation>%1 перемещено в %2</translation>
+    </message>
+    <message>
+        <source>%1 moved to General</source>
+        <translation>%1 перемещено в Общие</translation>
+    </message>
+    <message>
+        <source>%1 moved to the trash</source>
+        <translation>%1 перемещено в корзину</translation>
+    </message>
+    <message>
+        <source>%1 restored from the trash</source>
+        <translation>%1 восстановлено из корзины</translation>
+    </message>
+    <message>
+        <source>Deleting the group</source>
+        <translation>Удаление группы</translation>
+    </message>
+    <message>
+        <source>Group “%1” deleted · %2 moved to %3</source>
+        <translation>Группа «%1» удалена · %2 перемещено в %3</translation>
+    </message>
+    <message>
+        <source>Group “%1” deleted · %2 moved to the trash</source>
+        <translation>Группа «%1» удалена · %2 перемещено в корзину</translation>
+    </message>
+    <message>
+        <source>Group “%1” restored</source>
+        <translation>Группа «%1» восстановлена</translation>
+    </message>
+    <message>
+        <source>Moving</source>
+        <translation>Перемещение</translation>
+    </message>
+    <message>
+        <source>Moving back</source>
+        <translation>Возврат</translation>
+    </message>
+    <message>
+        <source>Moving to the trash</source>
+        <translation>Перемещение в корзину</translation>
+    </message>
+    <message>
+        <source>Restoring</source>
+        <translation>Восстановление</translation>
+    </message>
+    <message>
+        <source>Restoring from the trash</source>
+        <translation>Восстановление из корзины</translation>
+    </message>
+    <message>
+        <source>Restoring the group</source>
+        <translation>Восстановление группы</translation>
+    </message>
+</context>
+<context>
+    <name>GroupDeleteDialog</name>
+    <message>
+        <source>Delete the group “%1”?</source>
+        <translation>Удалить группу «%1»?</translation>
+    </message>
+    <message>
+        <source>It has %1 entries.</source>
+        <translation>В ней %1 записей.</translation>
+    </message>
+    <message>
+        <source>It has 1 entry.</source>
+        <translation>В ней 1 запись.</translation>
+    </message>
+    <message>
+        <source>Move them to</source>
+        <translation>Переместить в</translation>
+    </message>
+    <message>
+        <source>Move them to the trash</source>
+        <translation>Переместить в корзину</translation>
+    </message>
+    <message>
+        <source>Restorable for 30 days</source>
+        <translation>Можно восстановить в течение 30 дней</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Delete group</source>
+        <translation>Удалить группу</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Общие</translation>
     </message>
 </context>
 </TS>

@@ -1639,6 +1639,118 @@
         <source>“%1”: %2</source>
         <translation>「%1」: %2</translation>
     </message>
+    <message>
+        <source>Conflicts</source>
+        <translation>競合</translation>
+    </message>
+    <message>
+        <source>Conflicts with “%1”</source>
+        <translation>「%1」と競合</translation>
+    </message>
+    <message>
+        <source>Enter the master password to show hidden fields</source>
+        <translation>非表示の項目を表示するにはマスターパスワードを入力してください</translation>
+    </message>
+    <message>
+        <source>In Tessera</source>
+        <translation>Tessera 内</translation>
+    </message>
+    <message>
+        <source>In the file</source>
+        <translation>ファイル内</translation>
+    </message>
+    <message>
+        <source>New entries</source>
+        <translation>新しい項目</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>更新</translation>
+    </message>
+    <message>
+        <source>Updates “%1”</source>
+        <translation>「%1」を更新</translation>
+    </message>
+    <message>
+        <source>CVV</source>
+        <translation>CVV</translation>
+    </message>
+    <message>
+        <source>Card holder</source>
+        <translation>カード名義人</translation>
+    </message>
+    <message>
+        <source>Card number</source>
+        <translation>カード番号</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>Expiry</source>
+        <translation>有効期限</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>非表示</translation>
+    </message>
+    <message>
+        <source>History</source>
+        <translation>履歴</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>読み込み中…</translation>
+    </message>
+    <message>
+        <source>New entry</source>
+        <translation>新しい項目</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>メモ</translation>
+    </message>
+    <message>
+        <source>One-time code</source>
+        <translation>ワンタイムコード</translation>
+    </message>
+    <message>
+        <source>PIN</source>
+        <translation>PIN</translation>
+    </message>
+    <message>
+        <source>Passphrase</source>
+        <translation>パスフレーズ</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>パスワード</translation>
+    </message>
+    <message>
+        <source>Private key</source>
+        <translation>秘密鍵</translation>
+    </message>
+    <message>
+        <source>Public key</source>
+        <translation>公開鍵</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>表示</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>タイトル</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>ユーザー名</translation>
+    </message>
+    <message>
+        <source>Websites</source>
+        <translation>ウェブサイト</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2715,6 +2827,34 @@
         <source>Dark</source>
         <translation>ダーク</translation>
     </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>%1 件選択中</translation>
+    </message>
+    <message>
+        <source>Move %1 entries to the trash?</source>
+        <translation>%1 件の項目をごみ箱に移動しますか？</translation>
+    </message>
+    <message>
+        <source>Move this entry to the trash?</source>
+        <translation>この項目をごみ箱に移動しますか？</translation>
+    </message>
+    <message>
+        <source>Replace the code for %1 at %2?</source>
+        <translation>%2 の %1 のコードを置き換えますか？</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>すべて選択</translation>
+    </message>
+    <message>
+        <source>The saved code is for %1.</source>
+        <translation>保存済みのコードは %1 用です。</translation>
+    </message>
+    <message>
+        <source>Restorable for 30 days</source>
+        <translation>30 日間は復元できます</translation>
+    </message>
 </context>
 <context>
     <name>Overlay</name>
@@ -3244,6 +3384,10 @@
         <location filename="../qml/Overlay.qml" line="175"/>
         <source>Open in window</source>
         <translation>ウィンドウで開く</translation>
+    </message>
+    <message>
+        <source>The scanned code was not saved.</source>
+        <translation>スキャンしたコードは保存されませんでした。</translation>
     </message>
 </context>
 <context>
@@ -4251,6 +4395,105 @@
         <location filename="rust.cpp" line="1"/>
         <source>Auto-Type cannot type this value. Copy it instead.</source>
         <translation>Auto-Type はこの値を入力できません。代わりにコピーしてください。</translation>
+    </message>
+    <message>
+        <source>%1 moved back</source>
+        <translation>%1 件を元に戻しました</translation>
+    </message>
+    <message>
+        <source>%1 moved to %2</source>
+        <translation>%1 件を %2 に移動しました</translation>
+    </message>
+    <message>
+        <source>%1 moved to General</source>
+        <translation>%1 件を 一般 に移動しました</translation>
+    </message>
+    <message>
+        <source>%1 moved to the trash</source>
+        <translation>%1 件をごみ箱に移動しました</translation>
+    </message>
+    <message>
+        <source>%1 restored from the trash</source>
+        <translation>%1 件をごみ箱から復元しました</translation>
+    </message>
+    <message>
+        <source>Deleting the group</source>
+        <translation>グループを削除中</translation>
+    </message>
+    <message>
+        <source>Group “%1” deleted · %2 moved to %3</source>
+        <translation>グループ「%1」を削除 · %2 件を %3 に移動</translation>
+    </message>
+    <message>
+        <source>Group “%1” deleted · %2 moved to the trash</source>
+        <translation>グループ「%1」を削除 · %2 件をごみ箱に移動</translation>
+    </message>
+    <message>
+        <source>Group “%1” restored</source>
+        <translation>グループ「%1」を復元しました</translation>
+    </message>
+    <message>
+        <source>Moving</source>
+        <translation>移動中</translation>
+    </message>
+    <message>
+        <source>Moving back</source>
+        <translation>元に戻しています</translation>
+    </message>
+    <message>
+        <source>Moving to the trash</source>
+        <translation>ごみ箱に移動中</translation>
+    </message>
+    <message>
+        <source>Restoring</source>
+        <translation>復元中</translation>
+    </message>
+    <message>
+        <source>Restoring from the trash</source>
+        <translation>ごみ箱から復元中</translation>
+    </message>
+    <message>
+        <source>Restoring the group</source>
+        <translation>グループを復元中</translation>
+    </message>
+</context>
+<context>
+    <name>GroupDeleteDialog</name>
+    <message>
+        <source>Delete the group “%1”?</source>
+        <translation>グループ「%1」を削除しますか？</translation>
+    </message>
+    <message>
+        <source>It has %1 entries.</source>
+        <translation>項目が %1 件あります。</translation>
+    </message>
+    <message>
+        <source>It has 1 entry.</source>
+        <translation>項目が 1 件あります。</translation>
+    </message>
+    <message>
+        <source>Move them to</source>
+        <translation>移動先</translation>
+    </message>
+    <message>
+        <source>Move them to the trash</source>
+        <translation>ごみ箱に移動</translation>
+    </message>
+    <message>
+        <source>Restorable for 30 days</source>
+        <translation>30 日間は復元できます</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>Delete group</source>
+        <translation>グループを削除</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>一般</translation>
     </message>
 </context>
 </TS>

@@ -271,4 +271,63 @@ OverlayTestCase {
         tryVerify(() => root.view === "importExport", 5000, "the import opens after unlock")
         compare(child("importExport").filePath, "/tmp/later.tessera")
     }
+
+    function test_review_sections_open_a_row_preview_with_a_quick_check() {
+        root.showImportExport()
+        const view = child("importExport")
+        view.filePath = "/tmp/shop.csv"
+        view.password = "secret"
+        root.setImportPreview({
+            "total": 3, "logins": 3, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "skipped": [],
+            "rows": [
+                { "key": "c1", "title": "Shop", "status": { "kind": "conflict", "existing_id": "e1" }, "in_recycle_bin": false },
+                { "key": "n1", "title": "New one", "status": { "kind": "new" }, "in_recycle_bin": false },
+                { "key": "p1", "title": "Old", "status": { "kind": "copy", "existing_id": "e2" }, "in_recycle_bin": false }
+            ]
+        })
+        settle()
+        compare(child("importPreviewConflicts").text, "▾ Conflicts · 1")
+        compare(child("importPreviewNew").text, "▾ New entries · 1")
+        compare(child("importPreviewAlready").text, "▸ Already in Tessera · 1")
+        click(child("importPreviewRow:c1"))
+        compare(importRowRequests, [["/tmp/shop.csv", "secret", "", "c1"]])
+        root.setImportRowDetails({
+            "key": "c1", "title": "Shop", "status": { "kind": "conflict", "existing_id": "e1" },
+            "fields": [
+                { "name": "password", "value": "fresh-secret", "protected": true, "shown": "fresh-secret", "masked": "••••••" }
+            ],
+            "existing": { "id": "e1", "title": "Shop", "fields": [
+                { "name": "password", "value": "old-secret", "protected": true, "shown": "old-secret", "masked": "••••••" }
+            ] },
+            "history": [{ "at": 1700000000000, "fields": [{ "name": "password", "value": "older-secret", "protected": true, "shown": "older-secret", "masked": "••••••" }] }]
+        })
+        settle()
+        verify(child("importPreviewTitle") !== null && child("importPreviewTitle").visible, "the row preview opens")
+        compare(child("importPreviewTitle").text, "Shop")
+        compare(child("importPreviewStatus").text, "Conflicts with “Shop”")
+        compare(child("importPreviewFile:password").text, "••••••")
+        compare(child("importPreviewExisting:password").text, "••••••")
+        compare(child("importPreviewHistory").text, "History · 1")
+        compare(child("importPreviewVersionField:password").text, "••••••")
+        click(child("importPreviewShow"))
+        settle()
+        verify(child("importPreviewCheckPassword") !== null, "the quick check asks for the master password")
+        child("importPreviewCheckPassword").text = "secret"
+        click(child("importPreviewCheckConfirm"))
+        compare(verifyRequests, ["secret"])
+        root.setPasswordChecked(false, "Wrong password")
+        settle()
+        verify(child("importPreviewCheckError").visible, "a wrong password is shown")
+        compare(child("importPreviewFile:password").text, "••••••")
+        child("importPreviewCheckPassword").text = "secret"
+        click(child("importPreviewCheckConfirm"))
+        root.setPasswordChecked(true, "")
+        settle()
+        compare(child("importPreviewFile:password").text, "fresh-secret")
+        compare(child("importPreviewExisting:password").text, "old-secret")
+        compare(child("importPreviewVersionField:password").text, "older-secret")
+        click(child("importPreviewClose"))
+        settle()
+        verify(child("importPreviewTitle") === null || !child("importPreviewTitle").visible, "the row preview closes")
+    }
 }

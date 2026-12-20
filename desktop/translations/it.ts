@@ -1639,6 +1639,118 @@
         <source>“%1”: %2</source>
         <translation>«%1»: %2</translation>
     </message>
+    <message>
+        <source>Conflicts</source>
+        <translation>Conflitti</translation>
+    </message>
+    <message>
+        <source>Conflicts with “%1”</source>
+        <translation>Conflitto con «%1»</translation>
+    </message>
+    <message>
+        <source>Enter the master password to show hidden fields</source>
+        <translation>Inserisci la password principale per mostrare i campi nascosti</translation>
+    </message>
+    <message>
+        <source>In Tessera</source>
+        <translation>Su Tessera</translation>
+    </message>
+    <message>
+        <source>In the file</source>
+        <translation>Nel file</translation>
+    </message>
+    <message>
+        <source>New entries</source>
+        <translation>Nuove voci</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Aggiornamenti</translation>
+    </message>
+    <message>
+        <source>Updates “%1”</source>
+        <translation>Aggiorna «%1»</translation>
+    </message>
+    <message>
+        <source>CVV</source>
+        <translation>CVV</translation>
+    </message>
+    <message>
+        <source>Card holder</source>
+        <translation>Titolare</translation>
+    </message>
+    <message>
+        <source>Card number</source>
+        <translation>Numero della carta</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Expiry</source>
+        <translation>Scadenza</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Nascondi</translation>
+    </message>
+    <message>
+        <source>History</source>
+        <translation>Cronologia</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Caricamento…</translation>
+    </message>
+    <message>
+        <source>New entry</source>
+        <translation>Nuovo elemento</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>Note</translation>
+    </message>
+    <message>
+        <source>One-time code</source>
+        <translation>Codice monouso</translation>
+    </message>
+    <message>
+        <source>PIN</source>
+        <translation>PIN</translation>
+    </message>
+    <message>
+        <source>Passphrase</source>
+        <translation>Passphrase</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Password</translation>
+    </message>
+    <message>
+        <source>Private key</source>
+        <translation>Chiave privata</translation>
+    </message>
+    <message>
+        <source>Public key</source>
+        <translation>Chiave pubblica</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostra</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titolo</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>Nome utente</translation>
+    </message>
+    <message>
+        <source>Websites</source>
+        <translation>Siti web</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2715,6 +2827,34 @@
         <source>Dark</source>
         <translation>Scuro</translation>
     </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>%1 selezionati</translation>
+    </message>
+    <message>
+        <source>Move %1 entries to the trash?</source>
+        <translation>Spostare %1 voci nel cestino?</translation>
+    </message>
+    <message>
+        <source>Move this entry to the trash?</source>
+        <translation>Spostare questa voce nel cestino?</translation>
+    </message>
+    <message>
+        <source>Replace the code for %1 at %2?</source>
+        <translation>Sostituire il codice per %1 su %2?</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Seleziona tutto</translation>
+    </message>
+    <message>
+        <source>The saved code is for %1.</source>
+        <translation>Il codice salvato è per %1.</translation>
+    </message>
+    <message>
+        <source>Restorable for 30 days</source>
+        <translation>Recuperabili per 30 giorni</translation>
+    </message>
 </context>
 <context>
     <name>Overlay</name>
@@ -3244,6 +3384,10 @@
         <location filename="../qml/Overlay.qml" line="175"/>
         <source>Open in window</source>
         <translation>Apri nella finestra</translation>
+    </message>
+    <message>
+        <source>The scanned code was not saved.</source>
+        <translation>Il codice scansionato non è stato salvato.</translation>
     </message>
 </context>
 <context>
@@ -4251,6 +4395,105 @@
         <location filename="rust.cpp" line="1"/>
         <source>Auto-Type cannot type this value. Copy it instead.</source>
         <translation>Auto-Type non può digitare questo valore. Copialo invece.</translation>
+    </message>
+    <message>
+        <source>%1 moved back</source>
+        <translation>%1 riportati indietro</translation>
+    </message>
+    <message>
+        <source>%1 moved to %2</source>
+        <translation>%1 spostati in %2</translation>
+    </message>
+    <message>
+        <source>%1 moved to General</source>
+        <translation>%1 spostati in Generale</translation>
+    </message>
+    <message>
+        <source>%1 moved to the trash</source>
+        <translation>%1 spostati nel cestino</translation>
+    </message>
+    <message>
+        <source>%1 restored from the trash</source>
+        <translation>%1 ripristinati dal cestino</translation>
+    </message>
+    <message>
+        <source>Deleting the group</source>
+        <translation>Eliminazione del gruppo</translation>
+    </message>
+    <message>
+        <source>Group “%1” deleted · %2 moved to %3</source>
+        <translation>Gruppo «%1» eliminato · %2 spostati in %3</translation>
+    </message>
+    <message>
+        <source>Group “%1” deleted · %2 moved to the trash</source>
+        <translation>Gruppo «%1» eliminato · %2 spostati nel cestino</translation>
+    </message>
+    <message>
+        <source>Group “%1” restored</source>
+        <translation>Gruppo «%1» ripristinato</translation>
+    </message>
+    <message>
+        <source>Moving</source>
+        <translation>Spostamento</translation>
+    </message>
+    <message>
+        <source>Moving back</source>
+        <translation>Ripristino posizione</translation>
+    </message>
+    <message>
+        <source>Moving to the trash</source>
+        <translation>Spostamento nel cestino</translation>
+    </message>
+    <message>
+        <source>Restoring</source>
+        <translation>Ripristino</translation>
+    </message>
+    <message>
+        <source>Restoring from the trash</source>
+        <translation>Ripristino dal cestino</translation>
+    </message>
+    <message>
+        <source>Restoring the group</source>
+        <translation>Ripristino del gruppo</translation>
+    </message>
+</context>
+<context>
+    <name>GroupDeleteDialog</name>
+    <message>
+        <source>Delete the group “%1”?</source>
+        <translation>Eliminare il gruppo «%1»?</translation>
+    </message>
+    <message>
+        <source>It has %1 entries.</source>
+        <translation>Contiene %1 voci.</translation>
+    </message>
+    <message>
+        <source>It has 1 entry.</source>
+        <translation>Contiene 1 voce.</translation>
+    </message>
+    <message>
+        <source>Move them to</source>
+        <translation>Spostali in</translation>
+    </message>
+    <message>
+        <source>Move them to the trash</source>
+        <translation>Spostali nel cestino</translation>
+    </message>
+    <message>
+        <source>Restorable for 30 days</source>
+        <translation>Recuperabili per 30 giorni</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Delete group</source>
+        <translation>Elimina gruppo</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Generale</translation>
     </message>
 </context>
 </TS>

@@ -10,6 +10,7 @@ Dialog {
     property string messageObjectName: ""
     property string acceptObjectName: "dialogAccept"
     property string rejectObjectName: "dialogReject"
+    property string acceptVariant: "primary"
 
     parent: Overlay.overlay
     modal: true
@@ -68,7 +69,7 @@ Dialog {
             }
             OverlayButton {
                 objectName: control.acceptObjectName
-                variant: "primary"
+                variant: control.acceptVariant
                 text: control.acceptText
                 onClicked: control.accept()
             }

@@ -1664,19 +1664,17 @@ fn merge_entry(left: &EntryModel, right: &EntryModel) -> EntryModel {
         .iter()
         .filter_map(|(name, slot)| slot.value.as_ref().map(|value| (name.clone(), value.clone())))
         .collect();
-    if left.kind != MKind::Login || true {
-        for (content, side_fields) in &sides {
-            if content.is_empty() || *content == merged_content {
-                continue;
-            }
-            let replaced = fields
-                .iter()
-                .filter(|(name, slot)| side_fields.get(*name).map(|side| side.seq) != Some(slot.seq))
-                .map(|(_, slot)| slot.seq)
-                .max();
-            if let Some(seq) = replaced {
-                history.push(ModelVersion { seq, content: content.clone() });
-            }
+    for (content, side_fields) in &sides {
+        if content.is_empty() || *content == merged_content {
+            continue;
+        }
+        let replaced = fields
+            .iter()
+            .filter(|(name, slot)| side_fields.get(*name).map(|side| side.seq) != Some(slot.seq))
+            .map(|(_, slot)| slot.seq)
+            .max();
+        if let Some(seq) = replaced {
+            history.push(ModelVersion { seq, content: content.clone() });
         }
     }
     history.sort_by(|a, b| (a.seq, &a.content).cmp(&(b.seq, &b.content)));

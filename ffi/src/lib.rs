@@ -2968,7 +2968,7 @@ mod tests {
         tessera.unlock("quiet hidden battery".into()).unwrap();
         tessera.lock();
         assert!(tessera.can_save_locked().unwrap());
-        let save = |target: &str, title: &str, username: &str, password: &str, domain: &str| {
+        let save = |title: &str, username: &str, password: &str, domain: &str| {
             tessera
                 .save_locked(
                     Some(domain.into()),
@@ -2988,7 +2988,7 @@ mod tests {
                 )
                 .unwrap()
         };
-        let hidden_record = save("hidden", "Hidden locked", "hidden-user", "hidden-pass", "hidden.example");
+        let hidden_record = save("Hidden locked", "hidden-user", "hidden-pass", "hidden.example");
         assert_eq!(hidden_record.len(), 32);
         tessera.unlock("correct horse battery".into()).unwrap();
         assert!(tessera.apply_inbox().unwrap().is_empty(), "the ordinary space never applies a hidden save");
@@ -3005,7 +3005,7 @@ mod tests {
 
         tessera.unlock("correct horse battery".into()).unwrap();
         tessera.lock();
-        let ordinary_record = save("ordinary", "Ordinary locked", "ordinary-user", "ordinary-pass", "ordinary.example");
+        let ordinary_record = save("Ordinary locked", "ordinary-user", "ordinary-pass", "ordinary.example");
         tessera.lock();
         tessera.unlock("quiet hidden battery".into()).unwrap();
         assert!(tessera.apply_inbox().unwrap().is_empty(), "the hidden space ignores an ordinary inbox save");

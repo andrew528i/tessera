@@ -449,12 +449,16 @@ impl DesktopState {
     fn used_totp_candidates(&self) -> Vec<TotpEntry> {
         self.entries
             .iter()
-            .map(|(key, entry)| TotpEntry {
-                id: Id([*key as u8; 16]),
-                title: entry.value(field::TITLE).unwrap_or_default().to_owned(),
-                username: entry.value(field::USERNAME).filter(|name| !name.is_empty()).map(str::to_owned),
-                urls: entry.value(field::URLS).unwrap_or_default().lines().map(str::to_owned).collect(),
-                has_totp: entry.value(field::TOTP).is_some(),
+            .map(|(key, entry)| {
+                let mut id = [0u8; 16];
+                id[..2].copy_from_slice(&key.to_le_bytes());
+                TotpEntry {
+                    id: Id(id),
+                    title: entry.value(field::TITLE).unwrap_or_default().to_owned(),
+                    username: entry.value(field::USERNAME).filter(|name| !name.is_empty()).map(str::to_owned),
+                    urls: entry.value(field::URLS).unwrap_or_default().lines().map(str::to_owned).collect(),
+                    has_totp: entry.value(field::TOTP).is_some(),
+                }
             })
             .collect()
     }
@@ -577,7 +581,7 @@ impl ReferenceStateMachine for DesktopMachine {
             }
             Action::BeginCapture { window, .. } => state.unlocked && has_editor(*window) && state.capture.is_none(),
             Action::AnswerCapture { .. } => state.capture.is_some(),
-            Action::AcceptOffer | Action::RejectOffer => state.unlocked && state.offer.is_some(),
+            Action::AcceptOffer | Action::RejectOffer => state.unlocked && state.offer.is_some() && state.capture.is_none(),
             Action::RestoreVersion { entry, .. } => {
                 state.unlocked && state.capture.is_none() && state.entries.get(entry).is_some_and(|item| !item.history.is_empty())
             }
@@ -853,6 +857,8 @@ impl ReferenceStateMachine for DesktopMachine {
                                     key: editor.key,
                                     uri: normalized.clone(),
                                 });
+                            } else if state.pending_marker.as_ref().is_some_and(|marker| marker.editor == capture.editor && marker.key == capture.key) {
+                                state.pending_marker = None;
                             }
                             state.expect = Expect::CaptureDone { editor: capture.editor, uri: normalized, replace, applied };
                         } else if state.unlocked {
@@ -1184,6 +1190,7 @@ impl Sut {
                     }
                     Effect::Type { text, .. } => {
                         trace.status.push(format!("typed {}", text.as_str()));
+                        self.controller.typing_done(Ok(()));
                     }
                     Effect::CancelTyping | Effect::Quit | Effect::BindShortcut(_) | Effect::ApplyAutostart(_) | Effect::OpenUrl(_) | Effect::HandOver(_) => {}
                     Effect::Notify(message) => trace.status.push(message),

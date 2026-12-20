@@ -48,12 +48,6 @@ struct StoredQuality {
     vector: bool,
 }
 
-impl Default for SourceKind {
-    fn default() -> Self {
-        Self::WellKnown
-    }
-}
-
 impl Quality {
     pub fn score(&self) -> u32 {
         if self.vector {
@@ -261,7 +255,7 @@ impl<W: Web> Icons<W> {
             return false;
         }
         let marker = self.file(host, "retry");
-        !modified(&marker).is_some_and(|at| now().saturating_sub(at) < millis(SHARPEN))
+        modified(&marker).is_none_or(|at| now().saturating_sub(at) >= millis(SHARPEN))
     }
 
     pub fn refresh(&self, host: &str, vpn: bool) -> Option<RgbaImage> {
@@ -785,7 +779,7 @@ mod tests {
         cleared: AtomicUsize,
     }
 
-    impl<'a> Web for &'a CookieProbe {
+    impl Web for &CookieProbe {
         fn page(&self, address: &str) -> Option<Page> {
             let parsed = url::Url::parse(address).ok()?;
             let host = parsed.host_str()?.to_owned();

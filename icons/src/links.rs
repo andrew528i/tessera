@@ -9,7 +9,7 @@ static METAS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<meta\b[^>]*>"
 const PICTURES: [&str; 5] = ["og:image", "og:image:url", "twitter:image", "msapplication-tileimage", "image"];
 const LIMIT: usize = 32;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SourceKind {
     Icon,
@@ -17,6 +17,7 @@ pub enum SourceKind {
     MaskIcon,
     Manifest,
     OpenGraph,
+    #[default]
     WellKnown,
 }
 
@@ -140,7 +141,7 @@ pub fn manifest_icons(json: &str, manifest: &Url) -> Vec<Candidate> {
             ))
         })
         .collect();
-    listed.sort_by(|first, second| second.0.cmp(&first.0));
+    listed.sort_by_key(|item| std::cmp::Reverse(item.0));
     distinct(listed.into_iter().map(|(_, candidate)| candidate))
 }
 
@@ -223,8 +224,7 @@ fn decode_entities(text: &str) -> String {
     if !text.contains('&') {
         return text.to_owned();
     }
-    let decoded = text.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">");
-    decoded
+    text.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">")
 }
 
 fn resolve(href: Option<&str>, base: &Url) -> Option<String> {

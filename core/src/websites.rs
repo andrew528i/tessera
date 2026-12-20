@@ -180,7 +180,7 @@ mod tests {
         assert!(vault.remember_website_icon("example.com", &icon, &quality(16, false, false)).unwrap());
         assert!(vault.remember_website_icon("example.com", &icon, &quality(192, true, false)).unwrap());
         assert_eq!(vault.website_icon("example.com").unwrap().unwrap().quality.pixels, 192);
-        assert!(vault.backup(b"password", KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap(), 1).unwrap().len() > 0);
+        assert!(!vault.backup(b"password", KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap(), 1).unwrap().is_empty());
         vault.create_item(Kind::Login, &[crate::Change::set(field::TITLE, "Mail")]).unwrap();
         assert_eq!(vault.entries().unwrap().len(), 1);
     }

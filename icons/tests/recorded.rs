@@ -208,11 +208,7 @@ fn render_screenshot_icons() {
     fs::create_dir_all(&out).unwrap();
     let mut rendered = serde_json::Map::new();
     for name in ["gosuslugi.ru", "rutracker.org", "lk.seven-sky.net", "github.com", "apple.com", "x.com", "en.wikipedia.org", "web.dev"] {
-        let site = match name {
-            "en.wikipedia.org" => "en.wikipedia.org",
-            "web.dev" => "web.dev",
-            other => other,
-        };
+        let site = name;
         let (_directory, icons) = load(name);
         let Some(data) = icons.load_data(site, false) else {
             panic!("no icon for {name}");

@@ -77,7 +77,6 @@ impl Remote for Stuck {
 }
 
 #[test]
-#[ignore = "F-01"]
 fn f01_sync_stops_when_the_peer_page_does_not_advance() {
     let mut replica = Replica::open_with_logs(Path::new(":memory:"), Some(Path::new("/dev/null/never-created"))).unwrap();
     replica.adopt(Some(&fake_header()), &[]).unwrap();
@@ -100,7 +99,6 @@ fn f03_a_backslash_authority_is_not_bank_dot_com() {
 }
 
 #[test]
-#[ignore = "F-04"]
 fn f04_an_item_that_seals_opens_again() {
     let data = include_bytes!("fuzz-regressions/F-04.bin");
     assert_eq!(data[0], 0);
@@ -126,7 +124,6 @@ fn f06_a_totp_query_issuer_round_trips() {
 }
 
 #[test]
-#[ignore = "F-07"]
 fn f07_item_merge_does_not_depend_on_order_for_format() {
     let data = include_bytes!("fuzz-regressions/F-07.bin");
     let split = data.iter().position(|byte| *byte == 0).unwrap();
@@ -148,7 +145,6 @@ fn f08_a_malformed_kdbx_is_an_error_not_a_panic() {
 }
 
 #[test]
-#[ignore = "F-09"]
 fn f09_a_rename_at_the_same_time_as_add_survives() {
     let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
     let (header, keys) = Header::create(b"fuzz", kdf).unwrap();

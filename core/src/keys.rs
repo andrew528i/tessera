@@ -387,9 +387,6 @@ impl Keys {
     pub fn open_item(&self, id: Id, epoch: u32, blob: &[u8]) -> Result<Item> {
         let plain = self.at(epoch)?.item.open(&aad(ITEM_PURPOSE, epoch, &id), blob)?;
         let version = crate::format::version_of(&plain).ok_or(Error::Corrupt)?;
-        if version == 0 {
-            return Err(Error::Corrupt);
-        }
         if version > crate::format::CURRENT {
             return Err(Error::Newer);
         }
@@ -478,6 +475,10 @@ mod tests {
         let opened = keys.open_item(current.id, 1, &old_sealed).unwrap();
         assert_eq!(opened, Item::new(current.id, Kind::Login, current.created), "an older row reads as the current model");
         assert_eq!(opened.format, crate::format::CURRENT);
+
+        let same = format!(r#"{{"format":0,"id":"{}","kind":"login","created":{{"m":1,"c":0,"d":"{}"}},"fields":{{}}}}"#, current.id, current.created.device);
+        let same_sealed = keys.seal_plain(&current.id, same.as_bytes()).unwrap();
+        assert_eq!(keys.open_item(current.id, 1, &same_sealed).unwrap(), Item::new(current.id, Kind::Login, current.created), "a zero format marker still opens");
 
         let mut future = current.clone();
         future.format = crate::format::CURRENT + 1;

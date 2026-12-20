@@ -24,12 +24,7 @@ fuzz_target!(|data: &[u8]| {
         assert_eq!(right, second);
         return;
     }
-    let mut right_formatted = right.clone();
-    if fuzz_support::known("F-07") {
-        left.format = 0;
-        right_formatted.format = 0;
-    }
-    assert_eq!(left, right_formatted, "merge order changes the result");
+    assert_eq!(left, right, "merge order changes the result");
     assert_eq!(left.id, first.id);
     assert_eq!(left.kind, first.kind);
     assert_eq!(left.created, first.created.min(second.created));

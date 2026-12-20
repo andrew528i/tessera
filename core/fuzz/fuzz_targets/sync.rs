@@ -188,9 +188,7 @@ fn signed_cases(rest: &[u8]) {
             let add = members::sign_vault(Claim::Add { fingerprint: fingerprint.clone(), name, kind: DeviceKind::Mobile }, at, header, keys).unwrap();
             let rename = members::sign_vault(Claim::Rename { fingerprint: fingerprint.clone(), name: renamed.clone() }, at.saturating_add(1), header, keys).unwrap();
             let members = Members::compute(Some(header), &[add, rename]);
-            if !(fuzz_support::known("F-09") && at == u64::MAX) {
-                assert_eq!(members.get(&fingerprint).unwrap().name, renamed);
-            }
+            assert_eq!(members.get(&fingerprint).unwrap().name, renamed);
         }
         2 => {
             let fingerprint = fingerprintish(&mut u);
@@ -335,9 +333,7 @@ fn session_case(rest: &[u8]) {
     let mut replica = fresh_replica(Some(fake_header()));
     let mut remote = Hostile { page, calls: 0 };
     let result = pollster::block_on(sync::sync(&mut replica, "peer", &mut remote));
-    if !fuzz_support::known("F-01") {
-        assert!(remote.calls <= 64, "sync kept pulling pages without making progress: {result:?}");
-    }
+    assert!(remote.calls <= 64, "sync kept pulling pages without making progress: {result:?}");
     if result.is_ok() {
         let _ = replica.version_count().unwrap();
     }

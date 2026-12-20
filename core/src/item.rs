@@ -145,7 +145,7 @@ pub struct Attachment {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Item {
-    #[serde(default = "crate::format::default_version")]
+    #[serde(default = "crate::format::default_version", deserialize_with = "crate::format::item_version")]
     pub format: u32,
     pub id: Id,
     pub kind: Kind,
@@ -246,7 +246,7 @@ impl Item {
             return;
         }
         let fields = self.content();
-        if fields.is_empty() || self.history.last().is_some_and(|last| last.fields == fields) {
+        if fields.is_empty() || self.history.iter().any(|version| version.fields == fields) {
             return;
         }
         self.history.push(Version { stamp, fields });
@@ -268,6 +268,7 @@ impl Item {
             return Err(Error::Corrupt);
         }
         self.created = self.created.min(other.created);
+        self.format = self.format.max(other.format);
         if let Some(stamp) = other.purged {
             self.purge(stamp);
         }
@@ -481,6 +482,44 @@ mod tests {
         let mut again = left.clone();
         again.merge(&right).unwrap();
         assert_eq!(again, left, "merging the same state again changes nothing");
+    }
+
+    #[test]
+    fn a_zero_format_marker_reads_as_the_current_one() {
+        let item: Item = serde_json::from_str(
+            r#"{"format":0,"id":"00000000000000000000000000000001","kind":"login","created":{"m":1,"c":0,"d":"11111111111111111111111111111111"}}"#,
+        )
+        .unwrap();
+        assert_eq!(item.format, crate::format::CURRENT);
+    }
+
+    #[test]
+    fn merge_reconciles_the_format_marker() {
+        let first = login();
+        let mut second = login();
+        second.format = crate::format::CURRENT + 1;
+        let mut left = first.clone();
+        left.merge(&second).unwrap();
+        let mut right = second.clone();
+        right.merge(&first).unwrap();
+        assert_eq!(left, right);
+        assert_eq!(left.format, crate::format::CURRENT + 1);
+    }
+
+    #[test]
+    fn history_keeps_each_content_once() {
+        let mut item = login();
+        let first = stamp(10, 1);
+        let second = stamp(20, 1);
+        let third = stamp(30, 1);
+        item.set(field::PASSWORD, Some("old".into()), true, first);
+        item.remember(first);
+        item.set(field::PASSWORD, Some("new".into()), true, second);
+        item.remember(second);
+        item.set(field::PASSWORD, Some("old".into()), true, third);
+        item.remember(third);
+        let contents: Vec<&str> = item.history.iter().map(|version| version.fields[field::PASSWORD].value.as_str()).collect();
+        assert_eq!(contents, ["old", "new"]);
     }
 
     #[test]

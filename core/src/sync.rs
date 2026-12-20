@@ -257,6 +257,10 @@ pub async fn sync<R: Remote>(replica: &mut Replica, peer: &str, remote: &mut R) 
         if page.next < since {
             return Err(Error::Network("the other device answered with an older position".into()));
         }
+        if page.more && page.next == since {
+            replica.note("sync", &format!("stopped pulling from {peer}: the page does not advance"));
+            return Err(Error::Network("the other device answered with a page that does not advance".into()));
+        }
         let applied = replica.take_page(peer, welcome.hello.log, &page)?;
         report.received += applied.versions + applied.blobs;
         since = page.next;

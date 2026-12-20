@@ -30,11 +30,12 @@ fuzz_target!(|data: &[u8]| {
         assert_eq!(again, item);
         if tessera_core::format::check_item(&item).is_ok() {
             let blob = keys().seal_item(&item).expect("an item within the limits seals");
-            if item.format != tessera_core::format::CURRENT && fuzz_support::known("F-04") {
-                return;
+            let opened = keys().open_item(item.id, 1, &blob);
+            if item.format > tessera_core::format::CURRENT {
+                assert!(matches!(opened, Err(tessera_core::Error::Newer)));
+            } else {
+                assert_eq!(opened.expect("a sealed item opens with its own key"), item);
             }
-            let opened = keys().open_item(item.id, 1, &blob).expect("a sealed item opens with its own key");
-            assert_eq!(opened, item);
         }
         return;
     }

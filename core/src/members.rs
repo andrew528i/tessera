@@ -218,13 +218,23 @@ pub struct Members {
     pub inbox: Option<Vec<u8>>,
 }
 
+fn rank(claim: &Claim) -> u8 {
+    match claim {
+        Claim::Add { .. } => 0,
+        Claim::Rename { .. } => 1,
+        Claim::Remove { .. } => 2,
+        Claim::Inbox { .. } => 3,
+        Claim::Profile { .. } => 4,
+    }
+}
+
 impl Members {
     pub fn compute(header: Option<&Header>, statements: &[Vec<u8>]) -> Members {
         let Some(header) = header else {
             return Members::default();
         };
         let mut valid: Vec<Statement> = statements.iter().filter_map(|statement| read(statement, header)).collect();
-        valid.sort_by(|left, right| (left.at, &left.digest).cmp(&(right.at, &right.digest)));
+        valid.sort_by(|left, right| (left.at, rank(&left.claim), &left.digest).cmp(&(right.at, rank(&right.claim), &right.digest)));
         let mut members = Members::default();
         let mut latest: BTreeMap<(String, u8), Vec<u8>> = BTreeMap::new();
         for statement in valid.iter().filter(|statement| statement.by_vault) {
@@ -379,6 +389,19 @@ mod tests {
         assert!(members.removed.contains(&phone.fingerprint()));
         assert!(members.keep.contains(&crate::replica::hash(&removal)));
         assert_eq!(members.keep.len(), 2);
+    }
+
+    #[test]
+    fn a_rename_at_the_same_time_as_its_add_applies_after_it() {
+        let (header, keys) = Header::create(b"pw", test_kdf()).unwrap();
+        let phone = Device::new();
+        let add = add(&phone, "old", 5, &header, &keys);
+        let rename = sign_vault(Claim::Rename { fingerprint: phone.fingerprint(), name: "new".into() }, 5, &header, &keys).unwrap();
+        for pair in [[add.clone(), rename.clone()], [rename, add]] {
+            let members = Members::compute(Some(&header), &pair);
+            let member = members.get(&phone.fingerprint()).unwrap();
+            assert_eq!((member.name.as_str(), member.added), ("new", 5));
+        }
     }
 
     #[test]

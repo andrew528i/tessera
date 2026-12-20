@@ -778,6 +778,66 @@ mod tests {
         assert_eq!(icons.size("pick.example"), Some(256));
     }
 
+    #[derive(Default)]
+    struct CookieProbe {
+        jar: Mutex<HashMap<String, String>>,
+        sent: Mutex<Vec<(String, bool)>>,
+        cleared: AtomicUsize,
+    }
+
+    impl<'a> Web for &'a CookieProbe {
+        fn page(&self, address: &str) -> Option<Page> {
+            let parsed = url::Url::parse(address).ok()?;
+            let host = parsed.host_str()?.to_owned();
+            let had = guard(&self.jar).contains_key(&host);
+            guard(&self.sent).push((host.clone(), had));
+            guard(&self.jar).insert(host.clone(), "session=1".to_owned());
+            Some(Page { html: Some(String::new()), hosts: vec![host], address: parsed })
+        }
+
+        fn download(&self, address: &str) -> Option<Vec<u8>> {
+            let parsed = url::Url::parse(address).ok()?;
+            let host = parsed.host_str()?.to_owned();
+            let had = guard(&self.jar).contains_key(&host);
+            guard(&self.sent).push((host, had));
+            None
+        }
+
+        fn clear_cookies(&self) {
+            self.cleared.fetch_add(1, Ordering::SeqCst);
+            guard(&self.jar).clear();
+        }
+    }
+
+    #[test]
+    fn fetch_cookies_are_forgotten_between_sites_and_after_a_fetch() {
+        let fake = CookieProbe::default();
+        let directory = tempfile::tempdir().unwrap();
+        let icons = Icons::new(directory.path(), &fake);
+        assert!(icons.load("first.example", false).is_none());
+        assert!(guard(&fake.jar).is_empty(), "no cookie outlives a fetch");
+        assert!(fake.cleared.load(Ordering::SeqCst) >= 2, "the jar is cleared before and after a fetch");
+        guard(&fake.sent).clear();
+        let cleared = fake.cleared.load(Ordering::SeqCst);
+        assert!(icons.load("second.example", false).is_none());
+        assert!(guard(&fake.jar).is_empty());
+        assert!(fake.cleared.load(Ordering::SeqCst) > cleared);
+        let sent = guard(&fake.sent).clone();
+        assert!(!sent.is_empty());
+        assert!(!sent[0].1, "a new site gets no cookie from the previous fetch");
+        let mut seen: Vec<&String> = Vec::new();
+        for (host, had) in &sent {
+            assert!(host == "second.example" || host == "www.second.example", "unexpected host {host}");
+            if *had {
+                assert!(seen.contains(&host), "a cookie was sent before that site set one: {sent:?}");
+            }
+            seen.push(host);
+        }
+        let mut names: Vec<String> = fs::read_dir(directory.path()).unwrap().flatten().filter_map(|entry| entry.file_name().into_string().ok()).collect();
+        names.sort();
+        assert!(names.iter().all(|name| name.ends_with(".missing")), "only the icon cache is kept on disk: {names:?}");
+    }
+
     #[test]
     fn an_opaque_icon_scores_above_a_transparent_one_of_the_same_size() {
         let transparent = Quality { source: SourceKind::Icon, pixels: 180, opaque: false, vector: false };

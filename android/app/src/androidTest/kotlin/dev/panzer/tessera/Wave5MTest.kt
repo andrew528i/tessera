@@ -339,10 +339,13 @@ class Wave5MTest {
             compose.onNodeWithTag("selectionMove").performClick()
             waitFor("moveTo:Select work")
             assertTrue("General is left out when every selected entry is already there", !compose.exists("moveTo:none"))
-            device.pressBack()
-            waitGone("moveTo:Select work")
-            compose.onNodeWithTag("selectionClose").performClick()
+            compose.onNodeWithTag("moveTo:Select home").performClick()
+            waitForText("1 entry moved to Select home")
+            waitForText("Undo")
+            compose.waitUntil(10_000) { app.vault.entries.value.single { it.title == "Sel Plain" }.groupId == home }
             waitGone("selectionBar")
+            compose.onNode(hasText("Undo")).performClick()
+            compose.waitUntil(15_000) { app.vault.entries.value.single { it.title == "Sel Plain" }.groupId == null }
             compose.onNodeWithTag("search").performTextClearance()
         } finally {
             removeGroups("Select work", "Select home")

@@ -1,6 +1,7 @@
 import QtCore
 import QtQuick
 import dev.panzer.tessera.desktop
+import "Theme.js" as ThemeJs
 
 Item {
     id: root
@@ -33,8 +34,31 @@ Item {
         }
     }
 
+    function systemDarkNow() {
+        if (typeof Qt.styleHints === "undefined" || !Qt.styleHints) {
+            return true
+        }
+        return Qt.styleHints.colorScheme !== Qt.ColorScheme.Light
+    }
+
+    function applyTheme(settings) {
+        const state = ThemeJs.state()
+        const mode = (settings && settings.theme) ? settings.theme : "system"
+        const systemDark = systemDarkNow()
+        if (state.mode !== mode) {
+            state.mode = mode
+        }
+        if (state.systemDark !== systemDark) {
+            state.systemDark = systemDark
+        }
+        if (backend.applyThemeDark) {
+            backend.applyThemeDark(state.dark)
+        }
+    }
+
     function applySettings() {
         const settings = JSON.parse(backend.settingsJson())
+        applyTheme(settings)
         if (overlay.generatorStyle !== settings.generatorStyle) {
             overlay.generatorStyle = settings.generatorStyle
         }
@@ -56,6 +80,12 @@ Item {
         applySettings()
         applyStatus()
         backend.requestStatus()
+    }
+
+    Connections {
+        target: typeof Qt.styleHints !== "undefined" ? Qt.styleHints : null
+        ignoreUnknownSignals: true
+        function onColorSchemeChanged() { root.applySettings() }
     }
 
     Connections {

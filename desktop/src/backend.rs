@@ -366,6 +366,12 @@ pub mod qobject {
         #[cxx_name = "setWebsiteIcons"]
         fn set_website_icons(self: Pin<&mut Backend>, enabled: bool);
         #[qinvokable]
+        #[cxx_name = "setTheme"]
+        fn set_theme(self: Pin<&mut Backend>, theme: &QString);
+        #[qinvokable]
+        #[cxx_name = "applyThemeDark"]
+        fn apply_theme_dark(self: &Backend, dark: bool);
+        #[qinvokable]
         #[cxx_name = "dismissSetup"]
         fn dismiss_setup(self: Pin<&mut Backend>);
         #[qinvokable]
@@ -1024,6 +1030,7 @@ impl qobject::Backend {
             "generatorStyle": settings.generator_style,
             "generatorLength": settings.generator_length,
             "websiteIcons": settings.website_icons,
+            "theme": settings.theme,
             "vault": status.is_some_and(|status| status.vault),
             "listening": status.and_then(|status| status.listening.clone()),
             "recovery": status.is_some_and(|status| status.recovery),
@@ -1177,6 +1184,15 @@ impl qobject::Backend {
 
     pub fn set_website_icons(self: Pin<&mut Self>, enabled: bool) {
         self.drive(move |controller| controller.set_website_icons(enabled));
+    }
+
+    pub fn set_theme(self: Pin<&mut Self>, theme: &QString) {
+        let theme = theme.to_string();
+        self.drive(move |controller| controller.set_theme(theme));
+    }
+
+    pub fn apply_theme_dark(&self, dark: bool) {
+        crate::native::apply_theme(dark);
     }
 
     pub fn dismiss_setup(self: Pin<&mut Self>) {

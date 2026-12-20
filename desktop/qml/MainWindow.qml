@@ -5,6 +5,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtQuick.Window
 import "Groups.js" as Groups
+import "Theme.js" as ThemeJs
 
 Window {
     id: main
@@ -105,6 +106,7 @@ Window {
     readonly property var lockChoices: [[15, qsTr("15 minutes")], [60, qsTr("1 hour")], [240, qsTr("4 hours")], [1440, qsTr("24 hours")], [0, qsTr("Never")]]
     readonly property var clipboardChoices: [[15, qsTr("15 seconds")], [30, qsTr("30 seconds")], [60, qsTr("1 minute")], [120, qsTr("2 minutes")]]
     readonly property var generatorStyles: [["strong", qsTr("Strong")], ["words", qsTr("Words")], ["pin", qsTr("PIN")], ["letters", qsTr("Letters")], ["symbols", qsTr("Symbols")]]
+    readonly property var themeChoices: [["system", qsTr("System")], ["light", qsTr("Light")], ["dark", qsTr("Dark")]]
     readonly property var generatorLengths: api ? JSON.parse(api.generatorLengths) : ({})
     readonly property var sectionNames: [["passwords", qsTr("Passwords")], ["devices", qsTr("Devices")], ["health", qsTr("Password check")], ["activity", qsTr("Journal")], ["importExport", qsTr("Import and export")], ["trash", qsTr("Trash")], ["settings", qsTr("Settings")]]
 
@@ -147,6 +149,12 @@ Window {
         function onMainSectionChanged() { if (main.api && main.section !== main.api.mainSection) main.section = main.api.mainSection }
         function onMainShown() { main.present() }
         function onOpenEntryRequested(path) { main.showEntry(path) }
+    }
+
+    Connections {
+        target: typeof Qt.styleHints !== "undefined" ? Qt.styleHints : null
+        ignoreUnknownSignals: true
+        function onColorSchemeChanged() { main.applyTheme() }
     }
 
     function present() {
@@ -192,11 +200,37 @@ Window {
         openPendingImport()
     }
 
+    function systemDarkNow() {
+        if (api && typeof api.systemDark !== "undefined") {
+            return !!api.systemDark
+        }
+        if (typeof Qt.styleHints === "undefined" || !Qt.styleHints) {
+            return true
+        }
+        return Qt.styleHints.colorScheme !== Qt.ColorScheme.Light
+    }
+
+    function applyTheme() {
+        const state = ThemeJs.state()
+        const mode = (settings && settings.theme) ? settings.theme : "system"
+        const systemDark = systemDarkNow()
+        if (state.mode !== mode) {
+            state.mode = mode
+        }
+        if (state.systemDark !== systemDark) {
+            state.systemDark = systemDark
+        }
+        if (api && api.applyThemeDark) {
+            api.applyThemeDark(state.dark)
+        }
+    }
+
     function reloadSettings() {
         if (!api) {
             return
         }
         settings = JSON.parse(api.settingsJson())
+        applyTheme()
         if (status.known === undefined) {
             reloadStatus()
         }
@@ -329,8 +363,25 @@ Window {
         }
     }
 
+    function searchCandidates(list) {
+        return list.map(entry => ({
+            "title": entry.title || "",
+            "username": entry.username || "",
+            "urls": (entry.urls || entry.url || "").split("\n").filter(url => url.length > 0),
+            "group": entry.group || "",
+            "tags": entry.tags || "",
+            "touched": Math.round((entry.recent || 0) * 1000),
+            "boost": 0
+        }))
+    }
+
+    function rankSearch(list, query) {
+        const ranked = api.searchEntries(JSON.stringify(searchCandidates(list)), query)
+        return typeof ranked === "string" ? JSON.parse(ranked) : ranked
+    }
+
     function filtered() {
-        return Groups.filterEntries(entries, searchText, (candidates, query) => api.searchEntries(JSON.stringify(candidates), query), currentGroup, ungrouped, "")
+        return Groups.filterEntries(entries, searchText, (candidates, query) => rankSearch(candidates, query), currentGroup, ungrouped, "")
     }
 
     function groupList() {
@@ -951,14 +1002,23 @@ Window {
                 anchors.margins: main.width < 980 ? 6 : 12
                 spacing: main.height < 560 ? 4 : 6
 
-                Label {
-                    text: qsTr("Tessera")
-                    color: theme.windowText
-                    font.pixelSize: 17
-                    font.weight: Font.DemiBold
+                RowLayout {
                     Layout.leftMargin: 8
                     Layout.topMargin: 4
                     Layout.bottomMargin: 6
+                    spacing: 8
+                    Mark {
+                        objectName: "sidebarMark"
+                        size: 14
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+                    Label {
+                        text: qsTr("Tessera")
+                        color: theme.windowText
+                        font.pixelSize: 17
+                        font.weight: Font.DemiBold
+                        Layout.alignment: Qt.AlignVCenter
+                    }
                 }
 
                 Repeater {
@@ -2966,6 +3026,27 @@ Window {
                     }
                 }
 
+                Label { text: qsTr("Appearance"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+                SettingsCard {
+                    SettingsChoiceRow {
+                        label: qsTr("Theme")
+                        options: main.themeChoices
+                        currentValue: main.settings.theme || "system"
+                        prefix: "theme"
+                        onPicked: value => main.api.setTheme(value)
+                    }
+                    SettingsDivider {}
+                    SettingsRow {
+                        label: qsTr("Website icons")
+                        ToggleSwitch {
+                            objectName: "websiteIconsToggle"
+                            Layout.alignment: Qt.AlignVCenter
+                            checked: main.settings.websiteIcons
+                            onToggled: main.api.setWebsiteIcons(!main.settings.websiteIcons)
+                        }
+                    }
+                }
+
                 Label { text: qsTr("Passwords"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
                 SettingsCard {
                     SettingsChoiceRow {
@@ -2983,16 +3064,6 @@ Window {
                         prefix: "generatorLength"
                         numeric: true
                         onPicked: value => main.api.setGenerator(main.settings.generatorStyle, value)
-                    }
-                    SettingsDivider {}
-                    SettingsRow {
-                        label: qsTr("Website icons")
-                        ToggleSwitch {
-                            objectName: "websiteIconsToggle"
-                            Layout.alignment: Qt.AlignVCenter
-                            checked: main.settings.websiteIcons
-                            onToggled: main.api.setWebsiteIcons(!main.settings.websiteIcons)
-                        }
                     }
                 }
 
@@ -3178,7 +3249,7 @@ Window {
         let inside = order.inside
         let others = order.others
         if (query && query.trim().length > 0) {
-            const rank = (candidates) => api.searchEntries(JSON.stringify(candidates), query)
+            const rank = (candidates) => rankSearch(candidates, query)
             const insideRank = rank(inside)
             inside = insideRank.map(index => inside[index]).filter(Boolean)
             const othersRank = rank(others)

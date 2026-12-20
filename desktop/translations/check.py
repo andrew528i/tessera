@@ -14,7 +14,7 @@ IDENTICAL_ALLOWED = {
     'Samsung Internet', 'DuckDuckGo', 'Vanadium', '1Password', 'Bitwarden', 'Login', 'MM/YY', 'Name', 'Note', 'Notes', 'PIN',
     'Passkey', 'Passphrase', 'Password', 'SMS', 'Secret', '%1 s', 'Super+P', 'TOTP', 'Tessera', 'Visible',
     '1 login', '%1 logins', '1 note', '%1 notes', '1 passkey', '%1 passkeys',
-    'Website', 'Websites', 'ssh-ed25519 AAAA…', 'tesserad: {error}', '{}: {error}',
+    'Website', 'Websites', 'ssh-ed25519 AAAA…', 'tesserad: {error}', '{}: {error}', 'System',
 }
 CYRILLIC_TESSERA = re.compile(r'[Тт][её][сс][её][рp]', re.IGNORECASE)
 JAPANESE_TESSERA = re.compile(r'テッセラ|テセラ')

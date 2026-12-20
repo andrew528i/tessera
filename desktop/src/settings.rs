@@ -10,6 +10,7 @@ pub const DEFAULT_GENERATOR_LENGTH: u32 = 20;
 pub const LOCK_CHOICES: [u32; 5] = [15, 60, 240, 1440, 0];
 pub const CLIPBOARD_CHOICES: [u32; 4] = [15, 30, 60, 120];
 pub const LANGUAGES: [&str; 10] = ["system", "en", "de", "es", "fr", "it", "ja", "pl", "pt_BR", "ru"];
+pub const THEMES: [&str; 3] = ["system", "light", "dark"];
 const SETTINGS_FILE: &str = "settings.ini";
 const MANAGED_FILE: &str = "managed.ini";
 
@@ -29,6 +30,7 @@ pub struct Settings {
     pub generator_style: String,
     pub generator_length: u32,
     pub website_icons: bool,
+    pub theme: String,
 }
 
 impl Default for Settings {
@@ -48,6 +50,7 @@ impl Default for Settings {
             generator_style: DEFAULT_GENERATOR_STYLE.to_owned(),
             generator_length: DEFAULT_GENERATOR_LENGTH,
             website_icons: true,
+            theme: "system".to_owned(),
         }
     }
 }
@@ -155,6 +158,7 @@ pub fn load(directory: &Path) -> Settings {
     let autostart_managed = managed.flag("general", "autostart").is_some();
     let language = stored.get("general", "language").filter(|value| LANGUAGES.contains(value)).unwrap_or("system");
     let style = stored.get("generator", "style").filter(|value| !value.is_empty()).unwrap_or(DEFAULT_GENERATOR_STYLE);
+    let theme = stored.get("general", "theme").filter(|value| THEMES.contains(value)).unwrap_or("system");
     Settings {
         shortcut,
         shortcut_managed,
@@ -170,6 +174,7 @@ pub fn load(directory: &Path) -> Settings {
         generator_style: style.to_owned(),
         generator_length: stored.number("generator", "length").unwrap_or(defaults.generator_length),
         website_icons: stored.flag("passwords", "website-icons").unwrap_or(defaults.website_icons),
+        theme: theme.to_owned(),
     }
 }
 
@@ -186,6 +191,7 @@ pub fn save(directory: &Path, settings: &Settings) -> std::io::Result<()> {
     general.insert("language".to_owned(), settings.language.clone());
     general.insert("setup-done".to_owned(), settings.setup_done.to_string());
     general.insert("background-noticed".to_owned(), settings.background_notified.to_string());
+    general.insert("theme".to_owned(), settings.theme.clone());
     ini.sections.insert("general".to_owned(), general);
     let mut security = BTreeMap::new();
     security.insert("lock-after".to_owned(), settings.lock_after.to_string());
@@ -248,6 +254,7 @@ mod tests {
             generator_style: "pin".into(),
             generator_length: 8,
             website_icons: false,
+            theme: "dark".into(),
             ..Settings::default()
         };
         save(directory.path(), &settings).unwrap();
@@ -259,7 +266,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         fs::write(
             settings_path(directory.path()),
-            "[general]\nlanguage=klingon\ntray-icon=maybe\n[security]\nlock-after=7\nclipboard-seconds=999\n",
+            "[general]\nlanguage=klingon\ntray-icon=maybe\ntheme=neon\n[security]\nlock-after=7\nclipboard-seconds=999\n",
         )
         .unwrap();
         let settings = load(directory.path());
@@ -267,6 +274,7 @@ mod tests {
         assert!(settings.tray_icon);
         assert_eq!(settings.lock_after, DEFAULT_LOCK_AFTER);
         assert_eq!(settings.clipboard_seconds, DEFAULT_CLIPBOARD);
+        assert_eq!(settings.theme, "system");
         let directory = tempfile::tempdir().unwrap();
         fs::write(settings_path(directory.path()), "[security]\nlock-after=0\n").unwrap();
         assert_eq!(load(directory.path()).lock_after, 0, "never is a real choice");

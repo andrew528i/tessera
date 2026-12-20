@@ -86,6 +86,12 @@ object CoreMessages {
         "this Firefox profile has a primary password; export the logins from Firefox to a file" to R.string.core_import_firefox_primary_password,
         "The file changed since it was read; read it again" to R.string.core_import_changed,
         "entry {} is not a conflict" to R.string.core_import_not_conflict,
+        "the hidden password needs at least 8 characters" to R.string.core_hidden_password_short,
+        "the hidden password must be different from the ordinary one" to R.string.core_hidden_password_same,
+        "this vault already has a hidden space with that password" to R.string.core_hidden_already_exists,
+        "every device needs to update before the hidden space can change" to R.string.core_hidden_waiting_for_change,
+        "every device must be updated before this save can be kept" to R.string.core_hidden_waiting_for_save,
+        "Biometrics open only the ordinary space" to R.string.core_biometrics_ordinary_only,
     )
 
     val internal: Set<String> = setOf(
@@ -150,6 +156,11 @@ object CoreMessages {
         "the website icon quality is not valid",
         "unknown field {}",
         "unsupported vault format {}",
+        "opaque rows are restored from the ordinary space",
+        "a hidden space is created from the ordinary space",
+        "the ordinary master password is changed from the ordinary space",
+        "the hidden inbox key is malformed",
+        "the signature is wrong",
     )
 
     private val patterns: List<Pair<Regex, Int>> = translated.map { (template, message) ->

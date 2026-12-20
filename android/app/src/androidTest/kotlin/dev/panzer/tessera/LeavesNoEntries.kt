@@ -22,7 +22,9 @@ class LeavesNoEntries : ExternalResource() {
         device.executeShellCommand("am force-stop $context")
         val kept = kept ?: return
         runBlocking {
-            if (!unlock()) return@runBlocking
+            val unlocked = unlock()
+            app.vault.clearLockedNotice()
+            if (!unlocked) return@runBlocking
             app.vault.reload()
             ids().filter { it !in kept }.forEach { id -> runCatching { app.vault.purge(id) } }
         }

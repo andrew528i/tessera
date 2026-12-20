@@ -1337,4 +1337,29 @@ TestCase {
         compare(main.selectedPaths.length, 3)
         main.clearSelection()
     }
+
+    function test_clearing_secrets_clears_the_typed_passwords() {
+        main.selectSection("passwords")
+        settle()
+        const field = named("mainUnlockPassword")
+        const unlock = named("mainUnlockButton")
+        verify(field !== null && unlock !== null)
+        field.text = "correct horse battery"
+        settle()
+        verify(unlock.enabled, "the typed password enables Unlock")
+        main.clearSecrets()
+        settle()
+        compare(field.text, "")
+        verify(!unlock.enabled, "clearing secrets disables Unlock")
+        compare(main.entries.length, 0)
+        compare(main.selectedPath, "")
+    }
+
+    function test_keyboard_selection_reaches_the_last_entry() {
+        for (let step = 0; step < 5; ++step) {
+            main.moveSelection(1, false)
+        }
+        settle()
+        compare(main.selectedPath, "/Personal/Mail")
+    }
 }

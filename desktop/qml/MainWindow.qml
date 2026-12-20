@@ -326,7 +326,7 @@ Window {
     }
 
     function clearSecrets() {
-        editorForm.reset()
+        passwords.resetEditor()
         main.editorResetRequested()
         editing = false
         creatingEntry = false
@@ -367,10 +367,8 @@ Window {
         changeCurrent.text = ""
         changeNew.text = ""
         changeRepeat.text = ""
-        mainUnlockPassword.text = ""
-        createPassword.text = ""
-        createRepeat.text = ""
-        joinPassword.text = ""
+        unlock.clearPassword()
+        welcome.clearPasswords()
         importExportView.reset()
         activityView.reset()
         lastError = ""
@@ -499,7 +497,7 @@ Window {
             main.selectedPaths = []
         }
         main.selectEntry(path)
-        entryList.positionViewAtIndex(index, ListView.Contain)
+        passwords.scrollToEntry(index)
     }
 
     function itemById(id) {
@@ -1316,6 +1314,7 @@ Window {
                     Layout.fillHeight: true
 
                     PasswordsView {
+                        id: passwords
                         anchors.fill: parent
                         visible: main.section === "passwords"
                         objectName: "passwordsView"
@@ -1458,6 +1457,11 @@ Window {
     component WelcomePanel: Item {
         id: welcomeRoot
         function goto(mode) { main.welcomeMode = mode; main.wizardError = "" }
+        function clearPasswords() {
+            createPassword.text = ""
+            createRepeat.text = ""
+            joinPassword.text = ""
+        }
         function submitCreate() { main.api.initVault(createPassword.field.text, createRepeat.field.text, createName.field.text, main.welcomeImport) }
         function submitJoin() { main.api.joinVault(joinLink.field.text, joinPassword.field.text, joinName.field.text) }
         ColumnLayout {
@@ -1557,6 +1561,7 @@ Window {
     }
 
     component UnlockPanel: Item {
+        function clearPassword() { mainUnlockPassword.text = "" }
         ColumnLayout {
             anchors.left: parent.left
             anchors.top: parent.top
@@ -1584,6 +1589,8 @@ Window {
     property bool sideUnlockPanel: false
 
     component PasswordsView: Item {
+        function resetEditor() { editorForm.reset() }
+        function scrollToEntry(index) { entryList.positionViewAtIndex(index, ListView.Contain) }
         Connections {
             target: main
             function onFocusSearchRequested() { searchField.focusInput() }

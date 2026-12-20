@@ -150,6 +150,9 @@ pub fn normalize(text: &str) -> Option<String> {
 }
 
 pub fn portal_available() -> bool {
+    if super::guard::check("GlobalShortcuts").is_err() {
+        return false;
+    }
     futures_lite::future::block_on(async {
         let Ok(portal) = GlobalShortcuts::new().await else {
             return false;
@@ -189,6 +192,7 @@ pub struct Portal {
 
 impl Portal {
     pub fn bind(shortcut: &str, sink: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
+        super::guard::check("GlobalShortcuts")?;
         let combination = parse(shortcut).ok_or_else(|| "The shortcut needs Ctrl, Alt or Meta and a key".to_owned())?;
         let portal = Self { running: Arc::new(AtomicBool::new(true)) };
         let trigger = combination.trigger();
@@ -216,6 +220,7 @@ impl Portal {
 }
 
 async fn run_portal(trigger: &str, running: &AtomicBool, sink: Arc<dyn Fn() + Send + Sync>) -> Result<(), String> {
+    super::guard::check("GlobalShortcuts")?;
     let portal = GlobalShortcuts::new().await.map_err(|error| error.to_string())?;
     let session = portal.create_session(CreateSessionOptions::default()).await.map_err(|error| error.to_string())?;
     let shortcut = NewShortcut::new(SHORTCUT_ID, "Open Tessera").preferred_trigger(Some(trigger));
@@ -253,6 +258,7 @@ async fn run_portal(trigger: &str, running: &AtomicBool, sink: Arc<dyn Fn() + Se
 }
 
 async fn configure_portal() -> Result<(), String> {
+    super::guard::check("GlobalShortcuts")?;
     let portal = GlobalShortcuts::new().await.map_err(|error| error.to_string())?;
     let session = portal.create_session(CreateSessionOptions::default()).await.map_err(|error| error.to_string())?;
     let request = portal
@@ -305,6 +311,7 @@ pub struct X11Grab {
 
 impl X11Grab {
     pub fn bind(shortcut: &str, sink: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
+        super::guard::check("the X11 shortcut grab")?;
         let combination = parse(shortcut).ok_or_else(|| "The shortcut needs Ctrl, Alt or Meta and a key".to_owned())?;
         let symbol = keysym(&combination.key).ok_or_else(|| format!("The shortcut key {} is not supported on X11", combination.key))?;
         let running = Arc::new(AtomicBool::new(true));

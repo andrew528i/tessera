@@ -33,6 +33,10 @@ const SCREEN_LOCKS: [&str; 3] = ["org.freedesktop.ScreenSaver", "org.kde.screens
 type Sink = Arc<dyn Fn(Event) + Send + Sync>;
 
 pub fn register_app() {
+    if let Err(error) = super::guard::check("the desktop portal registration") {
+        eprintln!("{error}");
+        return;
+    }
     let registered = future::block_on(async {
         let app = ashpd::AppID::try_from(SERVICE).map_err(|error| error.to_string())?;
         ashpd::register_host_app(app).await.map_err(|error| error.to_string())
@@ -43,10 +47,16 @@ pub fn register_app() {
 }
 
 pub fn running() -> bool {
+    if super::guard::check("the running Desktop service").is_err() {
+        return false;
+    }
     future::block_on(async { owned(&Connection::session().await?).await }).unwrap_or(false)
 }
 
 pub fn show_running() -> bool {
+    if super::guard::check("the running Desktop service").is_err() {
+        return false;
+    }
     future::block_on(async {
         let connection = Connection::session().await?;
         if !owned(&connection).await? {
@@ -59,6 +69,9 @@ pub fn show_running() -> bool {
 }
 
 pub fn open_running(path: &str) -> bool {
+    if super::guard::check("the running Desktop service").is_err() {
+        return false;
+    }
     future::block_on(async {
         let connection = Connection::session().await?;
         if !owned(&connection).await? {
@@ -81,6 +94,7 @@ async fn owned(connection: &Connection) -> zbus::Result<bool> {
 }
 
 pub fn import_totp(uri: &str) -> Result<(), String> {
+    super::guard::check("the running Desktop service")?;
     future::block_on(async {
         let connection = Connection::session().await?;
         connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "importTotp", &(uri,)).await
@@ -90,6 +104,10 @@ pub fn import_totp(uri: &str) -> Result<(), String> {
 }
 
 pub fn hand_over() {
+    if let Err(error) = super::guard::check("the running Desktop service") {
+        eprintln!("{error}");
+        return;
+    }
     let reloaded = future::block_on(async {
         let connection = Connection::session().await?;
         connection.call_method(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", Some("org.freedesktop.DBus"), "ReloadConfig", &()).await
@@ -122,6 +140,10 @@ fn program(service: &str) -> Option<&str> {
 }
 
 pub fn notify(message: &str) {
+    if let Err(error) = super::guard::check("desktop notifications") {
+        eprintln!("{error}");
+        return;
+    }
     let sent = future::block_on(async {
         let connection = Connection::session().await?;
         let hints: HashMap<&str, Variant<'_>> = HashMap::new();
@@ -151,6 +173,7 @@ pub fn on_vpn() -> bool {
 }
 
 pub fn screenshot(interactive: bool) -> Result<Option<PathBuf>, String> {
+    super::guard::check("the screen capture portal")?;
     let taken = future::block_on(async { Screenshot::request().interactive(interactive).modal(true).send().await?.response() });
     match taken {
         Ok(screenshot) => url::Url::parse(screenshot.uri().as_str())
@@ -181,6 +204,7 @@ pub struct Desktop {
 
 impl Desktop {
     pub fn start(sink: impl Fn(Event) + Send + Sync + 'static) -> Result<Self, String> {
+        super::guard::check("the Desktop service")?;
         let sink: Sink = Arc::new(sink);
         let service = Service { sink: sink.clone() };
         let connection = future::block_on(zbus::connection::Builder::session().name(SERVICE).serve_at(PATH, service).build())
@@ -258,6 +282,10 @@ fn watch_locks(sink: Sink) {
 }
 
 fn follow_windows(connection: &Connection) -> bool {
+    if let Err(error) = super::guard::check("the KWin window script") {
+        eprintln!("{error}");
+        return false;
+    }
     let script = match write_kwin_script() {
         Ok(script) => script,
         Err(error) => {
@@ -322,6 +350,7 @@ impl Typer {
 }
 
 async fn type_into_portal(text: &str, restore: &Mutex<Option<String>>, live: &impl Fn() -> bool, allowed: &impl Fn() -> bool) -> Result<(), String> {
+    super::guard::check("RemoteDesktop")?;
     if text.is_empty() {
         return Err(crate::native::tr("The selected value is empty"));
     }

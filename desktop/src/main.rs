@@ -24,6 +24,19 @@ const USAGE: &str = "Usage: tessera-desktop [--scan-qr | --service] [FILE]\n\nWi
 
 static BROKEN: AtomicBool = AtomicBool::new(false);
 
+#[cfg(test)]
+#[used]
+#[unsafe(link_section = ".init_array")]
+static ISOLATION_GUARD: extern "C" fn() = stop_unless_isolated;
+
+#[cfg(test)]
+extern "C" fn stop_unless_isolated() {
+    if let Err(error) = platform::guard::check("cargo test for desktop") {
+        eprintln!("{error}");
+        std::process::exit(1);
+    }
+}
+
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {

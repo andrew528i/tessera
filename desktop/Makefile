@@ -1,0 +1,37 @@
+ROOT := $(abspath ..)
+CARGO ?= cargo
+CARGO_BUILD_JOBS ?= 4
+TESSERAD ?= $(ROOT)/target/debug/tesserad
+DESKTOP_BIN ?= $(CURDIR)/target/release/tessera-desktop
+FIXTURE ?= $(ROOT)/core/tests/fixtures/backup.tessera
+PYTHON ?= python3
+QMLTESTRUNNER ?= qmltestrunner
+WALK_SECONDS ?= 60
+SEED ?= 0
+ISOLATED := $(CURDIR)/isolated.sh
+
+.PHONY: tesserad build test qml translations e2e walk soak
+
+tesserad:
+	@cd $(ROOT) && CARGO_BUILD_JOBS=$(CARGO_BUILD_JOBS) $(CARGO) build --bin tesserad
+
+build:
+	@CARGO_BUILD_JOBS=$(CARGO_BUILD_JOBS) $(CARGO) build --release --bin tessera-desktop
+
+test: tesserad
+	@TESSERAD=$(TESSERAD) TESSERA_ISOLATED_DISPLAY=offscreen $(ISOLATED) $(CARGO) test --bin tessera-desktop
+
+qml:
+	@TESSERA_ISOLATED_DISPLAY=offscreen $(ISOLATED) $(QMLTESTRUNNER) -input qml/tests
+
+translations:
+	@$(PYTHON) translations/check.py
+
+e2e:
+	@TESSERA_ISOLATED_DISPLAY=xvfb $(ISOLATED) $(PYTHON) -u tests/e2e.py $(DESKTOP_BIN) $(TESSERAD) $(FIXTURE)
+
+walk:
+	@TESSERA_ISOLATED_DISPLAY=xvfb $(ISOLATED) $(PYTHON) -u tests/walk.py $(DESKTOP_BIN) $(TESSERAD) $(FIXTURE) --seconds $(WALK_SECONDS) --seed $(SEED)
+
+soak:
+	@TESSERA_ISOLATED_DISPLAY=xvfb TESSERAD_BIN=$(TESSERAD) TESSERA_DESKTOP_BIN=$(DESKTOP_BIN) $(ISOLATED) ./soak.sh

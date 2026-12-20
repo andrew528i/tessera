@@ -20,6 +20,19 @@ class Failure(Exception):
     pass
 
 
+def assert_isolated():
+    if os.environ.get("TESSERA_ISOLATED") != "1":
+        raise Failure("Desktop tests only run in an isolated session: use make -C desktop e2e (or test)")
+    bus = os.environ.get("DBUS_SESSION_BUS_ADDRESS", "").split(",")[0].strip()
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+    uid = os.getuid()
+    defaults = {f"unix:path=/run/user/{uid}/bus"}
+    if runtime:
+        defaults.add(f"unix:path={runtime}/bus")
+    if not bus.startswith("unix:") or bus in defaults:
+        raise Failure(f"Desktop tests refuse the session bus {bus!r}: use make -C desktop e2e")
+
+
 def wait(describe, predicate, timeout=15.0, interval=0.1):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -44,6 +57,7 @@ def totp_code(secret, digits=6, period=30):
 
 class Desktop:
     def __init__(self, binary, daemon, fixture):
+        assert_isolated()
         self.binary = pathlib.Path(binary).resolve()
         self.daemon = pathlib.Path(daemon).resolve()
         self.fixture = pathlib.Path(fixture).resolve()

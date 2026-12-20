@@ -2,6 +2,10 @@
 # Long Desktop budgets (scenario chains + real-binary UI walks).
 # Wired into `make soak`; runs under the shared heavy lock, nice/ionice and stops by a set time.
 set -euo pipefail
+if [ "${TESSERA_ISOLATED:-}" != "1" ]; then
+  echo "desktop soak: run it through make -C desktop soak (an isolated session is required)" >&2
+  exit 2
+fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 scenario_seconds=${SOAK_SECONDS:-3600}
 walk_seconds=${UI_WALK_SECONDS:-1800}

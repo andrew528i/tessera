@@ -78,11 +78,14 @@ def check_current():
             continue
         root = ET.parse(path).getroot()
         seen = {}
+        seen_in = {}
         for ctx in root.findall('context'):
+            ctx_name = ctx.findtext('name')
             for msg in ctx.findall('message'):
                 src = msg.findtext('source')
                 if src is None:
                     continue
+                seen_in.setdefault(src, set()).add(ctx_name)
                 translation = msg.find('translation')
                 text = (translation.text if translation is not None else '') or ''
                 if translation is not None and translation.attrib.get('type') in ('obsolete', 'unfinished', 'vanished') or not text.strip():
@@ -97,6 +100,8 @@ def check_current():
                 seen[src] = True
         for src in sorted(expected - set(seen)):
             problems.append(f'{lang}.ts: missing source {src!r}')
+        for src in sorted(rust - {src for src, names in seen_in.items() if 'rust' in names}):
+            problems.append(f'{lang}.ts: Rust string {src!r} is not in the rust context')
     return problems
 
 def unwrapped_literals():

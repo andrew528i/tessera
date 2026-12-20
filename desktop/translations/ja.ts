@@ -4456,6 +4456,41 @@
         <source>Restoring the group</source>
         <translation>グループを復元中</translation>
     </message>
+    <message>
+        <location filename="rust.cpp" line="76"/>
+        <source>Saved to Tessera</source>
+        <translation>Tessera に保存しました</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="61"/>
+        <source>Password updated in Tessera</source>
+        <translation>Tessera でパスワードを更新しました</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="43"/>
+        <source>Login updated in Tessera</source>
+        <translation>Tessera でログインを更新しました</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="26"/>
+        <source>Entry updated in Tessera</source>
+        <translation>Tessera で項目を更新しました</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="120"/>
+        <source>The old password is in History</source>
+        <translation>以前のパスワードは履歴にあります</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="1"/>
+        <source>General</source>
+        <translation>一般</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="1"/>
+        <source>The scanned code was not saved.</source>
+        <translation>スキャンしたコードは保存されていません。</translation>
+    </message>
 </context>
 <context>
     <name>GroupDeleteDialog</name>
@@ -4494,31 +4529,6 @@
     <message>
         <source>General</source>
         <translation>一般</translation>
-    </message>
-    <message>
-        <location filename="rust.cpp" line="76"/>
-        <source>Saved to Tessera</source>
-        <translation>Tessera に保存しました</translation>
-    </message>
-    <message>
-        <location filename="rust.cpp" line="61"/>
-        <source>Password updated in Tessera</source>
-        <translation>Tessera でパスワードを更新しました</translation>
-    </message>
-    <message>
-        <location filename="rust.cpp" line="43"/>
-        <source>Login updated in Tessera</source>
-        <translation>Tessera でログインを更新しました</translation>
-    </message>
-    <message>
-        <location filename="rust.cpp" line="26"/>
-        <source>Entry updated in Tessera</source>
-        <translation>Tessera で項目を更新しました</translation>
-    </message>
-    <message>
-        <location filename="rust.cpp" line="120"/>
-        <source>The old password is in History</source>
-        <translation>以前のパスワードは履歴にあります</translation>
     </message>
 </context>
 </TS>

@@ -4456,6 +4456,41 @@
         <source>Restoring the group</source>
         <translation>Restaurando el grupo</translation>
     </message>
+    <message>
+        <location filename="rust.cpp" line="76"/>
+        <source>Saved to Tessera</source>
+        <translation>Guardado en Tessera</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="61"/>
+        <source>Password updated in Tessera</source>
+        <translation>Contraseña actualizada en Tessera</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="43"/>
+        <source>Login updated in Tessera</source>
+        <translation>Inicio de sesión actualizado en Tessera</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="26"/>
+        <source>Entry updated in Tessera</source>
+        <translation>Entrada actualizada en Tessera</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="120"/>
+        <source>The old password is in History</source>
+        <translation>La contraseña anterior está en el Historial</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="1"/>
+        <source>General</source>
+        <translation>General</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="1"/>
+        <source>The scanned code was not saved.</source>
+        <translation>El código escaneado no se guardó.</translation>
+    </message>
 </context>
 <context>
     <name>GroupDeleteDialog</name>
@@ -4494,31 +4529,6 @@
     <message>
         <source>General</source>
         <translation>General</translation>
-    </message>
-    <message>
-        <location filename="rust.cpp" line="76"/>
-        <source>Saved to Tessera</source>
-        <translation>Guardado en Tessera</translation>
-    </message>
-    <message>
-        <location filename="rust.cpp" line="61"/>
-        <source>Password updated in Tessera</source>
-        <translation>Contraseña actualizada en Tessera</translation>
-    </message>
-    <message>
-        <location filename="rust.cpp" line="43"/>
-        <source>Login updated in Tessera</source>
-        <translation>Inicio de sesión actualizado en Tessera</translation>
-    </message>
-    <message>
-        <location filename="rust.cpp" line="26"/>
-        <source>Entry updated in Tessera</source>
-        <translation>Entrada actualizada en Tessera</translation>
-    </message>
-    <message>
-        <location filename="rust.cpp" line="120"/>
-        <source>The old password is in History</source>
-        <translation>La contraseña anterior está en el Historial</translation>
     </message>
 </context>
 </TS>

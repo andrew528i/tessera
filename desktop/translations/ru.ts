@@ -2833,7 +2833,7 @@
     </message>
     <message>
         <source>Move %1 entries to the trash?</source>
-        <translation>Переместить %1 записей в корзину?</translation>
+        <translation>Переместить в корзину? Записей: %1</translation>
     </message>
     <message>
         <source>Move this entry to the trash?</source>
@@ -3403,7 +3403,7 @@
     <message>
         <location filename="rust.cpp" line="2"/>
         <source>%1 entries</source>
-        <translation>Записи %1</translation>
+        <translation>Записей: %1</translation>
     </message>
     <message>
         <location filename="rust.cpp" line="3"/>
@@ -4465,7 +4465,7 @@
     </message>
     <message>
         <source>It has %1 entries.</source>
-        <translation>В ней %1 записей.</translation>
+        <translation>Записей в группе: %1.</translation>
     </message>
     <message>
         <source>It has 1 entry.</source>

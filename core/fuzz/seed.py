@@ -54,7 +54,7 @@ def main() -> None:
     targets = [
         "sync", "merge", "header", "item", "backup",
         "import_keepass", "import_bitwarden", "import_onepassword", "import_browsers",
-        "totp", "site", "form",
+        "totp", "site", "form", "icons",
     ]
     for target in targets:
         (corpus / target).mkdir(parents=True, exist_ok=True)
@@ -186,6 +186,19 @@ def main() -> None:
     ]
     for index, seed in enumerate(site_seeds):
         write_seed(corpus / "site", f"seed-{index}.txt", seed.encode())
+
+    icons = corpus / "icons"
+    for path in sorted((REPO / "icons" / "tests" / "fixtures").glob("*/*")):
+        if path.is_file() and path.suffix in {".html", ".json"}:
+            write_seed(icons, path.parent.name + "-" + path.name, path.read_bytes())
+    icons_seeds = [
+        "<link rel=icon href=/favicon.ico sizes=32x32><link rel=apple-touch-icon href='/t.png'>",
+        "<link rel=manifest href=/manifest.json><meta property=og:image content=https://a.example/x.png>",
+        "<LINK REL=\"ICON\" HREF=\"//cdn.example/i.svg\" TYPE=\"image/svg+xml\">",
+        "{\"icons\":[{\"src\":\"/i.png\",\"sizes\":\"192x192\"},{\"src\":\"/m.svg\",\"purpose\":\"monochrome\"}]}",
+    ]
+    for index, seed in enumerate(icons_seeds):
+        write_seed(icons, f"seed-{index}.txt", seed.encode())
 
     form_seeds = [
         "Sign in\nEmail\nPassword",

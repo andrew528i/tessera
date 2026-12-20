@@ -19,6 +19,7 @@ pollster = "0.4"
 prost = "0.14"
 serde_json = "1.0"
 tessera-core = { path = ".." }
+tessera-icons = { path = "../../icons" }
 tessera-net = { path = "../../net" }
 
 [workspace]
@@ -104,6 +105,13 @@ bench = false
 [[bin]]
 name = "form"
 path = "fuzz_targets/form.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "icons"
+path = "fuzz_targets/icons.rs"
 test = false
 doc = false
 bench = false

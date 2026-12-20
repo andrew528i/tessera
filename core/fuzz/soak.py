@@ -16,7 +16,7 @@ FUZZ = REPO / "core" / "fuzz"
 TARGETS = [
     "sync", "merge", "header", "item", "backup",
     "import_keepass", "import_bitwarden", "import_onepassword", "import_browsers",
-    "totp", "site", "form",
+    "totp", "site", "form", "icons",
 ]
 LIMITS = {
     "sync": {"max_len": 131072, "timeout": 10, "rss": 1024},
@@ -31,6 +31,7 @@ LIMITS = {
     "totp": {"max_len": 8192, "timeout": 5, "rss": 512},
     "site": {"max_len": 4096, "timeout": 5, "rss": 512},
     "form": {"max_len": 16384, "timeout": 5, "rss": 512},
+    "icons": {"max_len": 131072, "timeout": 5, "rss": 512},
 }
 
 

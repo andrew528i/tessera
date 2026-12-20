@@ -364,6 +364,12 @@ TestCase {
         main.selectedPath = "/Work/GitHub"
         main.selectedPaths = ["/Work/GitHub", "/Work/GitLab"]
         settle()
+        const bar = named("selectionBar")
+        for (const controlName of ["selectionCount", "selectionSelectAll", "selectionMove", "selectionTrash", "selectionClear"]) {
+            const control = named(controlName)
+            verify(effectivelyVisible(control), controlName + " is visible")
+            verify(control.mapToItem(bar, control.width, 0).x <= bar.width + 0.5, controlName + " stays inside the selection bar")
+        }
         press("selectionMove")
         settle()
         const target = findChild(main, "selectionMoveGroup:Personal")

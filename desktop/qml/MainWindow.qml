@@ -1702,9 +1702,10 @@ Window {
                     }
                 }
 
-                RowLayout {
+                Flow {
                     objectName: "selectionBar"
                     Layout.fillWidth: true
+                    Layout.preferredHeight: implicitHeight
                     visible: main.selectedPaths.length > 0
                     spacing: 6
                     Label {
@@ -1713,7 +1714,6 @@ Window {
                         color: theme.windowText
                         font.pixelSize: 12
                     }
-                    Item { Layout.fillWidth: true }
                     OverlayButton {
                         objectName: "selectionSelectAll"
                         variant: "quiet"

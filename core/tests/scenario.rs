@@ -11,7 +11,6 @@ use proptest::test_runner::{Config as RunnerConfig, RngSeed, TestCaseError, Test
 use proptest_state_machine::{ReferenceStateMachine, StateMachineTest};
 use tempfile::TempDir;
 use tessera_core::crypto::KdfParams;
-use tessera_core::generated::Origin;
 use tessera_core::id::Id;
 use tessera_core::item::field;
 use tessera_core::members::{Claim, DeviceKind};
@@ -53,10 +52,6 @@ fn site_url(index: u8) -> String {
     format!("https://{}", SITES[(index as usize) % SITES.len()])
 }
 
-fn site_index(domain: &str) -> Option<u8> {
-    SITES.iter().position(|site| *site == domain).map(|index| index as u8)
-}
-
 fn site_base(url: &str) -> String {
     let url = url.trim().to_lowercase();
     let rest = url.split_once("://").map_or(url.as_str(), |(_, rest)| rest);
@@ -65,13 +60,11 @@ fn site_base(url: &str) -> String {
 }
 
 const GROUP_NAMES: [&str; 5] = ["Work", "Family", "Travel", "Money", "Работа"];
-const TOTP_SECRET_A: &str = "JBSWY3DPEHPK3PXP";
-const TOTP_SECRET_B: &str = "KRSXG5CTMVRXEZLU";
 const TOTP_A: &str = "otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&algorithm=SHA1&digits=6&period=30&issuer=Example";
 const TOTP_B: &str = "otpauth://totp/Other:bob?secret=KRSXG5CTMVRXEZLU&algorithm=SHA256&digits=8&period=60&issuer=Other";
 
 fn totp_text(which: u8) -> &'static str {
-    if which % 2 == 0 { TOTP_A } else { TOTP_B }
+    if which.is_multiple_of(2) { TOTP_A } else { TOTP_B }
 }
 
 const EDIT_FIELDS: [&str; 9] = [
@@ -138,19 +131,6 @@ impl Device {
         self.vault.as_mut().expect("the device is unlocked")
     }
 
-    fn snapshot(&mut self) -> BTreeMap<Id, Item> {
-        self.vault().items().unwrap().filter(|item| !item.kind.is_record()).map(|item| (item.id, item.clone())).collect()
-    }
-
-    fn entries(&mut self) -> Vec<Item> {
-        let mut items: Vec<Item> = self.vault().items().unwrap().filter(|item| item.kind != Kind::Group && !item.kind.is_record()).cloned().collect();
-        items.sort_by_key(|item| item.id);
-        items
-    }
-
-    fn versions(&self) -> usize {
-        Replica::open(&self.path).unwrap().version_count().unwrap()
-    }
 }
 
 struct Direct {
@@ -273,12 +253,6 @@ struct Slot {
     value: Option<Val>,
 }
 
-impl Slot {
-    fn empty() -> Self {
-        Self { seq: 0, value: None }
-    }
-}
-
 fn slot_order(slot: &Slot) -> (u64, Option<(&str, bool)>) {
     (slot.seq, slot.value.as_ref().map(|value| (value.text.as_str(), value.protected)))
 }
@@ -391,11 +365,11 @@ impl EntryModel {
         for (name, value, protected) in changes {
             let mut value = value.clone();
             let mut protected = *protected || is_secret(name);
-            if name == field::TOTP {
-                if let Some(text) = value.as_deref().filter(|text| !text.trim().is_empty()) {
-                    value = Some(text.trim().to_owned());
-                    protected = true;
-                }
+            if name == field::TOTP
+                && let Some(text) = value.as_deref().filter(|text| !text.trim().is_empty())
+            {
+                value = Some(text.trim().to_owned());
+                protected = true;
             }
             if name == field::URLS {
                 value = value.as_deref().map(canonical_urls).filter(|text| !text.is_empty());
@@ -537,10 +511,10 @@ impl DeviceModel {
 
     fn store_row(&mut self, key: u16, mut row: StoredRow) -> bool {
         let rows = self.rows.entry(key).or_default();
-        if let Some(twin) = rows.iter().find(|twin| twin.item == row.item) {
-            if !twin.vector.covers(&row.vector) {
-                row.vector.join(&twin.vector);
-            }
+        if let Some(twin) = rows.iter().find(|twin| twin.item == row.item)
+            && !twin.vector.covers(&row.vector)
+        {
+            row.vector.join(&twin.vector);
         }
         let mut dominated: Vec<usize> = Vec::new();
         let mut concurrent = 0usize;
@@ -643,7 +617,6 @@ enum Expect {
     Ok,
     Error,
     Save(SaveExpect),
-    SaveError,
     Import { added: usize, replaced: usize, copied: usize, skipped_user: usize, skipped_copies: usize, skipped_recycle: usize },
 }
 
@@ -722,31 +695,6 @@ fn nonempty() -> impl Strategy<Value = u8> {
 
 fn site() -> impl Strategy<Value = u8> {
     0u8..SITES.len() as u8
-}
-
-fn entry_key(state: &DeviceModel) -> BoxedStrategy<u16> {
-    let keys: Vec<u16> = state.live_untrashed().map(|(key, _)| key).collect();
-    if keys.is_empty() { Just(0).boxed() } else { prop::sample::select(keys).boxed() }
-}
-
-fn any_entry_key(state: &DeviceModel) -> BoxedStrategy<u16> {
-    let keys: Vec<u16> = state.live_entries().map(|(key, _)| key).collect();
-    if keys.is_empty() { Just(0).boxed() } else { prop::sample::select(keys).boxed() }
-}
-
-fn trashed_key(state: &DeviceModel) -> BoxedStrategy<u16> {
-    let keys: Vec<u16> = state.live_trashed().map(|(key, _)| key).collect();
-    if keys.is_empty() { Just(0).boxed() } else { prop::sample::select(keys).boxed() }
-}
-
-fn version_seq(state: &DeviceModel, key: u16) -> BoxedStrategy<u64> {
-    let seqs: Vec<u64> = state.entries.get(&key).map(|entry| entry.history.iter().map(|version| version.seq).collect()).unwrap_or_default();
-    if seqs.is_empty() { Just(0).boxed() } else { prop::sample::select(seqs).boxed() }
-}
-
-fn group_key(state: &DeviceModel) -> BoxedStrategy<u16> {
-    let keys: Vec<u16> = state.groups.keys().copied().collect();
-    if keys.is_empty() { Just(0).boxed() } else { prop::sample::select(keys).boxed() }
 }
 
 fn pair_strategy(state: &ModelState, predicate: impl Fn(&EntryModel) -> bool) -> BoxedStrategy<(u8, u16)> {
@@ -899,6 +847,7 @@ impl ReferenceStateMachine for CoreMachine {
         }
     }
 
+    #[allow(clippy::vec_init_then_push)]
     fn transitions(state: &Self::State) -> BoxedStrategy<Self::Transition> {
         let count = state.devices.len() as u8;
         let devices = 0u8..count;
@@ -1408,9 +1357,6 @@ impl ReferenceStateMachine for CoreMachine {
                             _ => {}
                         }
                     }
-                    Some(SaveEffect::Already(key, title)) => {
-                        expect = SaveExpect::AlreadyHasPassword { key, title };
-                    }
                     Some(SaveEffect::Duplicate) => {
                         expect = SaveExpect::Duplicate;
                     }
@@ -1418,7 +1364,7 @@ impl ReferenceStateMachine for CoreMachine {
                 }
                 state.expect = Expect::Save(expect);
             }
-            Action::Import { device, .. } => {
+            Action::Import { device: _, .. } => {
                 state.seq += 1;
                 // implemented below
                 apply_import_model(&mut state, transition, seq);
@@ -1563,7 +1509,6 @@ type ChangeTuple = (String, Option<String>, bool);
 enum SaveEffect {
     Created(MKind, Vec<ChangeTuple>, String),
     Updated(u16, EntryModel),
-    Already(u16, String),
     Duplicate,
 }
 
@@ -1582,6 +1527,7 @@ fn find_unique<'a>(related: &[(u16, &'a EntryModel)], mut predicate: impl FnMut(
     if found.next().is_some() { Err(()) } else { Ok(first) }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn simulate_save(
     state: &ModelState,
     device: u8,
@@ -1606,7 +1552,6 @@ fn simulate_save(
     let related: Vec<(u16, &EntryModel)> = model
         .live_untrashed()
         .filter(|(_, entry)| entry.kind.core() == Kind::Login && belongs_domain(entry, domain))
-        .map(|(key, entry)| (key, entry))
         .collect();
     let same_username = |entry: &EntryModel, wanted: &str| entry.value(field::USERNAME).is_some_and(|existing| existing.eq_ignore_ascii_case(wanted));
     let password_is = |entry: &EntryModel, wanted: &str| entry.value(field::PASSWORD) == Some(wanted);
@@ -1782,10 +1727,9 @@ fn row_snapshot(device: &DeviceModel) -> Vec<(u16, StoredRow)> {
     rows
 }
 
-fn merge_shared(
-    left: &DeviceModel,
-    right: &DeviceModel,
-) -> (BTreeMap<u16, GroupModel>, BTreeMap<String, BTreeSet<u16>>, BTreeMap<String, u64>) {
+type SharedState = (BTreeMap<u16, GroupModel>, BTreeMap<String, BTreeSet<u16>>, BTreeMap<String, u64>);
+
+fn merge_shared(left: &DeviceModel, right: &DeviceModel) -> SharedState {
     let mut groups = BTreeMap::new();
     let group_keys: BTreeSet<u16> = left.groups.keys().chain(right.groups.keys()).copied().collect();
     for key in group_keys {
@@ -2083,6 +2027,7 @@ fn rename_title(model: &DeviceModel, kind: MKind, changes: &[ChangeTuple], sourc
     changes.to_vec()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn simulate_import(
     state: &ModelState,
     device: u8,
@@ -2292,7 +2237,6 @@ impl StateMachineTest for CoreMachine {
     fn apply(mut sut: Self::SystemUnderTest, ref_state: &ModelState, transition: Action) -> Self::SystemUnderTest {
         let old_ref = sut.last_ref.borrow().clone().expect("previous model state");
         std::thread::sleep(Duration::from_millis(2));
-        let seq = old_ref.seq;
         let expect = ref_state.expect.clone();
         match &transition {
             Action::Create { device, kind, title, a, b, site } => {                let index = *device as usize;
@@ -2646,7 +2590,7 @@ impl StateMachineTest for CoreMachine {
                     let vault = sut.devices[*source as usize].vault();
                     vault.sign_claim(Claim::Add { fingerprint: fingerprint_name, name: name.clone(), kind: DeviceKind::Mobile }).unwrap()
                 };
-                sut.devices[*source as usize].vault().add_statements(&[claim.clone()]).unwrap();
+                sut.devices[*source as usize].vault().add_statements(std::slice::from_ref(&claim)).unwrap();
                 for (index, device) in sut.devices.iter().enumerate() {
                     if index != *source as usize {
                         let _ = Replica::open(&device.path).unwrap().add_statement(&claim);
@@ -2833,7 +2777,7 @@ fn compare_all(sut: &mut Sut, ref_state: &ModelState) {
             });
             assert_eq!(actual_group, entry.group.value, "device {index}: entry {key} group differs");
             assert_eq!(actual.trashed_at().is_some(), entry.trashed.value.is_some(), "device {index}: entry {key} trash state differs");
-            assert_eq!(actual.history.len(), entry.history.len(), "device {index}: entry {key} history length differs: actual {:?} model {:?}", actual.history.iter().map(|v| actual_version_content(v)).collect::<Vec<_>>(), entry.history.iter().map(|v| v.content.clone()).collect::<Vec<_>>());
+            assert_eq!(actual.history.len(), entry.history.len(), "device {index}: entry {key} history length differs: actual {:?} model {:?}", actual.history.iter().map(actual_version_content).collect::<Vec<_>>(), entry.history.iter().map(|v| v.content.clone()).collect::<Vec<_>>());
             let mut previous: Option<tessera_core::clock::Stamp> = None;
             for (version, expected_version) in actual.history.iter().zip(&entry.history) {
                 assert_eq!(actual_version_content(version), expected_version.content, "device {index}: entry {key} history version {expected_version:?} differs");
@@ -2845,10 +2789,10 @@ fn compare_all(sut: &mut Sut, ref_state: &ModelState) {
             }
         }
         for (key, entry) in &model.entries {
-            if entry.purged {
-                if let Some(id) = sut.ids.get(key) {
-                    assert!(!actual_entries.contains_key(id), "device {index}: purged entry {key} is still visible");
-                }
+            if entry.purged
+                && let Some(id) = sut.ids.get(key)
+            {
+                assert!(!actual_entries.contains_key(id), "device {index}: purged entry {key} is still visible");
             }
         }
         for id in actual_entries.keys() {
@@ -2944,22 +2888,7 @@ fn describe_chain(initial: &ModelState, transitions: &[Action]) -> String {
     lines.join("\n")
 }
 
-fn run_transitions(initial: &ModelState, transitions: &[Action], verbose: bool) -> std::result::Result<(), String> {
-    let config = RunnerConfig { cases: 1, failure_persistence: None, ..RunnerConfig::default() };
-    let state = initial.clone();
-    let actions = transitions.to_vec();
-    let outcome = catch_unwind(AssertUnwindSafe(move || {
-        CoreMachine::test_sequential(config, state, actions, None);
-    }));
-    match outcome {
-        Ok(()) => {
-            let _ = verbose;
-            Ok(())
-        }
-        Err(payload) => Err(panic_text(payload)),
-    }
-}
-
+#[allow(clippy::result_large_err)]
 fn run_one_seed(seed: u64, size: std::ops::Range<usize>, max_shrink: u32) -> std::result::Result<usize, (String, Vec<Action>, ModelState)> {
     let config = RunnerConfig {
         cases: 1,
@@ -3044,7 +2973,7 @@ fn scenario_core_saved_chains() {
 fn scenario_core_soak() {
     let seconds: u64 = std::env::var("SOAK_SECONDS").ok().and_then(|value| value.parse().ok()).unwrap_or(7200);
     let deadline_epoch: Option<u64> = std::env::var("SOAK_DEADLINE").ok().and_then(|value| value.parse().ok());
-    let start_seed: u64 = std::env::var("SOAK_START_SEED").ok().and_then(|value| value.parse().ok()).unwrap_or_else(|| tessera_core::clock::now_millis());
+    let start_seed: u64 = std::env::var("SOAK_START_SEED").ok().and_then(|value| value.parse().ok()).unwrap_or_else(tessera_core::clock::now_millis);
     let max_shrink: u32 = std::env::var("SOAK_SHRINK").ok().and_then(|value| value.parse().ok()).unwrap_or(1);
     let started = Instant::now();
     let mut seed = start_seed;
@@ -3079,7 +3008,7 @@ fn scenario_core_soak() {
         }
         chains += 1;
         seed = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        if chains % 25 == 0 {
+        if chains.is_multiple_of(25) {
             eprintln!("soak: {chains} chains, {failures} failures, {}s", started.elapsed().as_secs());
         }
     }

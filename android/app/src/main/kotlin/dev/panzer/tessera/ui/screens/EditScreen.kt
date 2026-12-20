@@ -299,82 +299,31 @@ fun EditScreen(
             ?: resources.getString(kindNames.getValue(kind))
 
     fun applyItem(item: ItemDetails, merge: Boolean) {
-        val freshValues = mutableMapOf<String, String>()
-        val freshOriginal = mutableMapOf<String, String>()
-        val freshCustom = mutableListOf<CustomField>()
-        var freshTitle = ""
-        item.fields.forEach { field ->
-            when {
-                field.name.startsWith(PASSKEY) -> return@forEach
-                field.name == TITLE -> {
-                    freshTitle = field.value
-                    freshOriginal[TITLE] = field.value
-                }
-                kindFields.getValue(item.entry.kind).any { it.name == field.name } -> {
-                    val typed = typedValue(field.name, field.value) ?: field.value
-                    freshValues[field.name] = typed
-                    freshOriginal[field.name] = typed
-                }
-                else -> {
-                    freshCustom += CustomField(field.name.removePrefix(CUSTOM), field.value, field.protected)
-                    freshOriginal[field.name] = field.value
-                }
-            }
-        }
-        val named = item.fields.associate { it.name to it.value }
-        val freshPasskey = named[PASSKEY_RP]?.takeIf { it.isNotEmpty() }?.let { rp ->
-            listOfNotNull(rp, named[PASSKEY_NAME]?.ifEmpty { null }).joinToString("  ·  ")
-        }
         if (merge && item.revision != revision) return
-        val savedTitle = title
-        val savedValues = values.toMap()
-        val savedCustom = custom.toList()
-        val savedBaseline = baseline.toMap()
-        val savedOriginalFields = originalFields.toList()
-        val savedGroup = group
-        val savedOriginalGroup = originalGroup
-        val savedDropPasskey = dropPasskey
-        kind = item.entry.kind
-        tags = item.entry.tags
-        title = freshTitle
+        val next = EditRules.apply(draft(), item, merge)
+        kind = next.kind
+        tags = next.tags
+        title = next.title
         values.clear()
-        values.putAll(freshValues)
+        values.putAll(next.values)
         original.clear()
-        original.putAll(freshOriginal)
+        original.putAll(next.original)
         baseline.clear()
-        baseline.putAll(freshOriginal)
+        baseline.putAll(next.baseline)
         custom.clear()
-        custom.addAll(freshCustom)
+        custom.addAll(next.custom)
         originalFields.clear()
-        originalFields.addAll(freshCustom)
+        originalFields.addAll(next.originalFields)
         passkeyFields.clear()
-        passkeyFields.addAll(item.fields.map { it.name }.filter { it.startsWith(PASSKEY) })
-        passkey = freshPasskey
-        dropPasskey = false
-        group = item.entry.groupId
-        originalGroup = item.entry.groupId
+        passkeyFields.addAll(next.passkeyFields)
+        passkey = next.passkey
+        dropPasskey = next.dropPasskey
+        group = next.group
+        originalGroup = next.originalGroup
         originalCustom.clear()
-        originalCustom.addAll(
-            freshOriginal.keys.filter { name ->
-                name != TITLE && !name.startsWith(PASSKEY) && kindFields.getValue(item.entry.kind).none { it.name == name }
-            },
-        )
-        revision = item.revision
-        loaded = true
-        if (!merge) return
-        if (savedTitle.trim() != savedBaseline[TITLE].orEmpty().trim()) title = savedTitle
-        kindFields.getValue(kind).forEach { spec ->
-            val name = spec.name
-            if (savedValues[name].orEmpty().trim() != savedBaseline[name].orEmpty().trim()) {
-                values[name] = savedValues[name].orEmpty()
-            }
-        }
-        if (savedCustom != savedOriginalFields) {
-            custom.clear()
-            custom.addAll(savedCustom)
-        }
-        if (savedGroup != savedOriginalGroup) group = savedGroup
-        dropPasskey = savedDropPasskey
+        originalCustom.addAll(next.originalCustom)
+        revision = next.revision
+        loaded = next.loaded
     }
 
     LaunchedEffect(id) {
@@ -412,38 +361,7 @@ fun EditScreen(
                 values[TOTP]?.trim()?.takeIf { it.isNotEmpty() }?.let { secret ->
                     runCatching { vault.checkTotp(secret) }.onFailure { throw IllegalArgumentException(resources.getString(R.string.edit_totp_invalid, describe(context, it))) }
                 }
-                val specs = kindFields.getValue(kind)
-                val finalTitle = title.trim().ifEmpty { fallbackTitle() }
-                val fields = buildList {
-                    if (id == null || finalTitle != baseline[TITLE].orEmpty().trim()) {
-                        add(FieldValue(TITLE, finalTitle, false))
-                    }
-                    specs.forEach { spec ->
-                        val now = when {
-                            spec.multiline -> values[spec.name].orEmpty().trimEnd()
-                            else -> values[spec.name].orEmpty().trim()
-                        }
-                        val was = when {
-                            spec.multiline -> baseline[spec.name].orEmpty().trimEnd()
-                            else -> baseline[spec.name].orEmpty().trim()
-                        }
-                        if (id == null) {
-                            if (now.isNotEmpty() || original.containsKey(spec.name)) add(FieldValue(spec.name, now.ifEmpty { null }, spec.secret))
-                        } else if (now != was) {
-                            add(FieldValue(spec.name, now.ifEmpty { null }, spec.secret))
-                        }
-                    }
-                    val kept = custom.filter { it.name.isNotBlank() }.map { CUSTOM + it.name.trim() }.toSet()
-                    custom.filter { it.name.isNotBlank() }.forEach { field ->
-                        val key = CUSTOM + field.name.trim()
-                        val old = originalFields.firstOrNull { it.name == field.name.trim() }
-                        if (id == null || old == null || old.value != field.value || old.protected != field.protected) {
-                            add(FieldValue(key, field.value.ifEmpty { null }, field.protected))
-                        }
-                    }
-                    originalCustom.filter { id != null && it !in kept }.forEach { add(FieldValue(it, null, false)) }
-                    if (dropPasskey) passkeyFields.forEach { add(FieldValue(it, null, false)) }
-                }
+                val fields = EditRules.changes(draft(), id, fallbackTitle())
                 val target = pendingGroup?.let { name -> vault.createGroup(name).also { group = it; pendingGroup = null } } ?: group
                 if (id == null) vault.create(kind, fields, target) else {
                     vault.updateLoaded(id, revision, fields, target)

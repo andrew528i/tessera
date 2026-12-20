@@ -68,6 +68,9 @@ build: $(KEYSTORE) $(UPLOAD_KEYSTORE) rust
 test: $(KEYSTORE) $(UPLOAD_KEYSTORE) rust
 	@$(GRADLE) :app:testFullDebugUnitTest :app:testPlayDebugUnitTest
 
+soak: $(KEYSTORE) $(UPLOAD_KEYSTORE) rust
+	@$(GRADLE) $(if $(SOAK_SECONDS),-Ptessera.soakSeconds=$(SOAK_SECONDS)) $(if $(SOAK_DEADLINE),-Ptessera.soakDeadline=$(SOAK_DEADLINE)) :app:testFullDebugUnitTest --rerun-tasks --tests dev.panzer.tessera.ScenarioControlTest.controlSoak
+
 check: $(KEYSTORE) $(UPLOAD_KEYSTORE) rust
 	@$(GRADLE) :app:assembleFullDebug :app:assembleFullDebugAndroidTest
 	@if [ "$(RUN_SHARDS)" != 1 ]; then $(MAKE) --no-print-directory emulators; fi

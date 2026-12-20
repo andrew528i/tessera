@@ -123,13 +123,14 @@ class Vault(
     val session: StateFlow<FillTarget?> = _session.asStateFlow()
 
     internal var clock: () -> Long = SystemClock::elapsedRealtime
-    internal var lockAfter: LockAfter = DEFAULT_LOCK_AFTER
+    private val sessionLock = VaultLock { clock() }
+    internal var lockAfter: LockAfter
+        get() = sessionLock.lockAfter
+        set(value) {
+            sessionLock.lockAfter = value
+        }
     private val handler = Handler(Looper.getMainLooper())
     private val lockTimer = Runnable { checkLock() }
-    private var lastUsed = 0L
-    private var sessionStarted = 0L
-    private var sessionTouched = 0L
-    private var holds = 0
 
     private val _entries = MutableStateFlow<List<Entry>>(emptyList())
     val entries: StateFlow<List<Entry>> = _entries.asStateFlow()
@@ -178,9 +179,7 @@ class Vault(
         _newerFormat.value = false
         handler.removeCallbacks(lockTimer)
         _session.value = null
-        lastUsed = 0
-        sessionStarted = 0
-        sessionTouched = 0
+        sessionLock.forget()
         if (_stage.value == Stage.Unlocked) _stage.value = Stage.Locked
     }
 
@@ -188,6 +187,7 @@ class Vault(
         val inviter = runCatching { core.inviteHost(link.trim()) }.getOrElse { throw TesseraException.Invalid("This is not a Tessera pairing link") }
         val address = Addresses.resolve(inviter.address) ?: throw TesseraException.Network("${inviter.name} is not on this network")
         network { it.pair(link.trim(), name, address) }
+        sessionLock.forget()
         _stage.value = Stage.Locked
     }
 
@@ -423,8 +423,8 @@ class Vault(
     fun enter() {
         if (!core.isUnlocked()) return
         val now = clock()
+        sessionLock.enter(now)
         _session.value = null
-        lastUsed = now
         _stage.value = Stage.Unlocked
         scheduleLock()
         syncSoon(0)
@@ -436,9 +436,7 @@ class Vault(
     fun enterFill(target: FillTarget) {
         if (!core.isUnlocked()) return
         val now = clock()
-        sessionStarted = now
-        sessionTouched = now
-        lastUsed = now
+        sessionLock.enterFill(target, now)
         _session.value = target
         scheduleLock()
     }
@@ -446,118 +444,108 @@ class Vault(
     @Synchronized
     fun isUnlockedFor(target: FillTarget): Boolean {
         checkLock()
-        if (_stage.value != Stage.Unlocked && _session.value == null) return false
-        val open = _session.value ?: return _stage.value == Stage.Unlocked
-        return sameTarget(open, target)
+        if (!sessionLock.unlocked && sessionLock.session == null) return false
+        val open = sessionLock.session ?: return sessionLock.unlocked
+        return sessionLock.sameTarget(open, target)
     }
 
     @Synchronized
     fun isUiUnlocked(): Boolean {
         checkLock()
-        return _stage.value == Stage.Unlocked && _session.value == null
+        return sessionLock.unlocked && sessionLock.session == null
     }
 
     @Synchronized
     fun inFillSession(): Boolean {
         checkLock()
-        return _session.value != null
+        return sessionLock.session != null
     }
 
     @Synchronized
     fun noteUse() {
-        if (_stage.value != Stage.Unlocked || _session.value != null) return
-        lastUsed = clock()
+        if (!sessionLock.unlocked || sessionLock.session != null) return
+        sessionLock.noteUse(clock())
         scheduleLock()
     }
 
     @Synchronized
     fun setLockAfter(mode: LockAfter) {
-        lockAfter = mode
-        checkLock()
+        val end = sessionLock.setLockAfter(mode, clock())
+        if (end != LockEnd.None) {
+            Diagnostics.log("vault", if (end == LockEnd.Session) "the fill session ended" else "the idle time ended")
+            lock()
+        }
         scheduleLock()
     }
 
     @Synchronized
     fun touchSession(target: FillTarget? = null) {
-        lastUsed = clock()
-        if (_session.value == null) {
-            scheduleLock()
-            return
+        val end = sessionLock.touchSession(target, clock())
+        if (end != LockEnd.None) {
+            Diagnostics.log("vault", if (end == LockEnd.Session) "the fill session ended" else "the idle time ended")
+            lock()
         }
-        val open = _session.value ?: return
-        if (target != null && !sameTarget(open, target)) {
-            scheduleLock()
-            return
-        }
-        sessionTouched = clock()
-        checkLock()
         scheduleLock()
     }
 
     @Synchronized
     fun hold() {
-        holds++
-        if (holds == 1) handler.removeCallbacks(lockTimer)
+        sessionLock.hold()
+        if (sessionLock.isHeld()) handler.removeCallbacks(lockTimer)
     }
 
     @Synchronized
     fun release() {
-        if (holds > 0) holds--
-        if (holds == 0) {
-            checkLock()
+        val end = sessionLock.release(clock())
+        if (end != LockEnd.None) {
+            Diagnostics.log("vault", if (end == LockEnd.Session) "the fill session ended" else "the idle time ended")
+            lock()
+        }
+        if (!sessionLock.isHeld()) {
+            if (end == LockEnd.None) checkLock()
             scheduleLock()
         }
     }
 
     @Synchronized
-    fun isHeld(): Boolean = holds > 0
+    fun isHeld(): Boolean = sessionLock.isHeld()
 
     @Synchronized
     fun checkLock() {
-        if (holds > 0) return
-        if (_stage.value != Stage.Unlocked && _session.value == null) return
-        val now = clock()
-        val events = LockEvents(left = false, screenOff = false, manual = false, restart = false, opened = false)
-        if (_session.value != null) {
-            if (fillSessionEnds(sessionStarted.toULong(), sessionTouched.toULong(), now.toULong(), events)) {
+        when (sessionLock.checkLock(clock())) {
+            LockEnd.Session -> {
                 Diagnostics.log("vault", "the fill session ended")
                 lock()
             }
-            return
-        }
-        if (lockDue(now.toULong(), lastUsed.toULong(), lockAfter, events)) {
-            Diagnostics.log("vault", "the idle time ended")
-            lock()
+            LockEnd.Idle -> {
+                Diagnostics.log("vault", "the idle time ended")
+                lock()
+            }
+            LockEnd.None -> {}
         }
     }
 
     @Synchronized
     fun event(left: Boolean = false, screenOff: Boolean = false, manual: Boolean = false, restart: Boolean = false, opened: Boolean = false) {
-        if (_stage.value != Stage.Unlocked && _session.value == null) return
-        val now = clock()
-        val events = LockEvents(left = left, screenOff = screenOff, manual = manual, restart = restart, opened = opened)
-        if (_session.value != null) {
-            if (fillSessionEnds(sessionStarted.toULong(), sessionTouched.toULong(), now.toULong(), events)) {
+        val end = sessionLock.event(left, screenOff, manual, restart, opened, clock())
+        when (end) {
+            LockEnd.Session -> {
                 Diagnostics.log("vault", "the fill session ended")
                 lock()
             }
-            return
-        }
-        if (lockDue(now.toULong(), lastUsed.toULong(), lockAfter, events)) {
-            Diagnostics.log("vault", "locked by the setting")
-            lock()
+            LockEnd.Idle -> {
+                Diagnostics.log("vault", "locked by the setting")
+                lock()
+            }
+            LockEnd.None -> {}
         }
     }
 
     private fun scheduleLock() {
         handler.removeCallbacks(lockTimer)
-        if (holds > 0) return
+        if (sessionLock.isHeld()) return
         val now = clock()
-        val deadline = when {
-            _session.value != null -> fillSessionDeadline(sessionStarted.toULong(), sessionTouched.toULong()).toLong()
-            _stage.value == Stage.Unlocked -> lockDeadline(lastUsed.toULong(), lockAfter)?.toLong()
-            else -> null
-        } ?: return
+        val deadline = sessionLock.deadline(now) ?: return
         handler.postDelayed(lockTimer, (deadline - now).coerceAtLeast(0L))
     }
 
@@ -566,7 +554,7 @@ class Vault(
 
     private fun isOpen(): Boolean {
         checkLock()
-        return _stage.value == Stage.Unlocked || _session.value != null
+        return sessionLock.unlocked || sessionLock.session != null
     }
 
     fun refreshApp(packageName: String) {
@@ -591,9 +579,7 @@ class Vault(
         backfill = null
         handler.removeCallbacks(lockTimer)
         _session.value = null
-        lastUsed = 0
-        sessionStarted = 0
-        sessionTouched = 0
+        sessionLock.lock()
         core.lock()
         history.forgetMemory()
         forget()

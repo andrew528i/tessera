@@ -129,10 +129,19 @@ pub(super) fn kdbx(bytes: &[u8], secret: Option<&Unlock>) -> Result<Parsed> {
     if let Some(key_file) = secret.key_file {
         key = key.with_keyfile(&mut Cursor::new(key_file)).map_err(|_| Error::Corrupt)?;
     }
-    let database = Database::parse(bytes, key).map_err(|error| match error {
-        keepass::db::DatabaseOpenError::Key(_) => Error::WrongPassword,
-        _ => crate::import::corrupt("KeePassXC database"),
-    })?;
+    if !readable_kdbx(bytes) {
+        return Err(crate::import::corrupt("KeePassXC database"));
+    }
+    let database = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Database::parse(bytes, key))) {
+        Ok(Ok(database)) => database,
+        Ok(Err(error)) => {
+            return Err(match error {
+                keepass::db::DatabaseOpenError::Key(_) => Error::WrongPassword,
+                _ => crate::import::corrupt("KeePassXC database"),
+            });
+        }
+        Err(_) => return Err(crate::import::corrupt("KeePassXC database")),
+    };
     let recycle = database.recycle_bin().map(subtree).unwrap_or_default();
     let mut collected: Vec<(Vec<String>, Found)> = Vec::new();
     let skipped = Vec::new();
@@ -745,9 +754,152 @@ fn passkey_key(passkey: &Passkey) -> Option<String> {
 
 fn host(url: &str) -> Option<&str> {
     let without_scheme = url.split_once("://").map_or(url, |(_, rest)| rest);
-    let host = without_scheme.split(['/', '?', '#']).next()?.trim_end_matches(':');
+    let host = without_scheme.split(['/', '?', '#', '\\']).next()?.trim_end_matches(':');
     let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
     (!host.is_empty()).then_some(host)
+}
+
+fn readable_kdbx(data: &[u8]) -> bool {
+    if data.len() < 12 || data.get(..4) != Some([0x03, 0xd9, 0xa2, 0x9a].as_slice()) {
+        return false;
+    }
+    if data.get(4..8) != Some([0x67, 0xfb, 0x4b, 0xb5].as_slice()) {
+        return true;
+    }
+    match u16::from_le_bytes([data[10], data[11]]) {
+        4 => readable_header4(data),
+        3 => readable_header3(data),
+        _ => true,
+    }
+}
+
+fn readable_header4(data: &[u8]) -> bool {
+    let mut pos = 12usize;
+    loop {
+        let Some(&entry) = data.get(pos) else {
+            return false;
+        };
+        let Some(length) = little_u32(data.get(pos + 1..pos + 5)) else {
+            return false;
+        };
+        let Some(start) = pos.checked_add(5) else {
+            return false;
+        };
+        let Some(end) = start.checked_add(length as usize) else {
+            return false;
+        };
+        let Some(buffer) = data.get(start..end) else {
+            return false;
+        };
+        pos = end;
+        match entry {
+            0 => return true,
+            1 | 2 | 4 | 7 => {}
+            3 => {
+                if buffer.len() < 4 {
+                    return false;
+                }
+            }
+            11 | 12 => {
+                if !readable_variant_dictionary(buffer) {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+}
+
+fn readable_header3(data: &[u8]) -> bool {
+    let mut pos = 12usize;
+    loop {
+        let Some(&entry) = data.get(pos) else {
+            return false;
+        };
+        let Some(length) = little_u16(data.get(pos + 1..pos + 3)) else {
+            return false;
+        };
+        let Some(start) = pos.checked_add(3) else {
+            return false;
+        };
+        let Some(end) = start.checked_add(length as usize) else {
+            return false;
+        };
+        let Some(buffer) = data.get(start..end) else {
+            return false;
+        };
+        pos = end;
+        match entry {
+            0 => return true,
+            1 | 2 | 4 | 5 | 7 | 8 | 9 => {}
+            3 | 10 => {
+                if buffer.len() < 4 {
+                    return false;
+                }
+            }
+            6 => {
+                if buffer.len() < 8 {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+}
+
+fn readable_variant_dictionary(buffer: &[u8]) -> bool {
+    let Some(version) = little_u16(buffer.get(..2)) else {
+        return false;
+    };
+    if version & 0xff00 != 0x0100 {
+        return false;
+    }
+    let mut pos = 2usize;
+    while pos + 9 < buffer.len() {
+        let Some(&kind) = buffer.get(pos) else {
+            return false;
+        };
+        pos += 1;
+        let Some(key_length) = little_u32(buffer.get(pos..pos + 4)) else {
+            return false;
+        };
+        pos += 4;
+        let Some(key_end) = pos.checked_add(key_length as usize).filter(|end| *end <= buffer.len()) else {
+            return false;
+        };
+        pos = key_end;
+        let Some(value_length) = little_u32(buffer.get(pos..pos + 4)) else {
+            return false;
+        };
+        pos += 4;
+        let Some(value_end) = pos.checked_add(value_length as usize).filter(|end| *end <= buffer.len()) else {
+            return false;
+        };
+        let Some(value) = buffer.get(pos..value_end) else {
+            return false;
+        };
+        let readable = match kind {
+            0x04 | 0x0c => value.len() >= 4,
+            0x05 | 0x0d => value.len() >= 8,
+            0x08 | 0x18 | 0x42 => true,
+            _ => false,
+        };
+        if !readable {
+            return false;
+        }
+        pos = value_end;
+    }
+    buffer.get(pos) == Some(&0)
+}
+
+fn little_u16(bytes: Option<&[u8]>) -> Option<u16> {
+    let bytes: [u8; 2] = bytes?.try_into().ok()?;
+    Some(u16::from_le_bytes(bytes))
+}
+
+fn little_u32(bytes: Option<&[u8]>) -> Option<u32> {
+    let bytes: [u8; 4] = bytes?.try_into().ok()?;
+    Some(u32::from_le_bytes(bytes))
 }
 
 fn now_millis() -> i64 {

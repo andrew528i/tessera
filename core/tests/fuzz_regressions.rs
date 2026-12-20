@@ -140,7 +140,6 @@ fn f07_item_merge_does_not_depend_on_order_for_format() {
 }
 
 #[test]
-#[ignore = "F-08"]
 fn f08_a_malformed_kdbx_is_an_error_not_a_panic() {
     let secret = Unlock { password: Some(b"probe-pass"), key_file: None };
     let data = include_bytes!("fuzz-regressions/F-08.bin");

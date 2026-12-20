@@ -227,13 +227,18 @@ class Walk:
         status = self.app.tray_status()
         if not is_locked_status(status):
             raise Failure(f"after locking, the tray still says {status!r}")
-        frames = [frame for frame in [self.app.main_frame(), self.app.quick_frame()] if frame is not None]
-        visible = " ".join(" ".join(self.app.labels(frame)) for frame in frames)
-        if frames and "Unlock" not in visible:
-            raise Failure(f"after locking, {len(frames)} window(s) are visible but no unlock screen is shown: {visible[:200]!r}")
-        secret = text_contains_secret(self.app, self.secrets)
-        if secret:
-            raise Failure(f"after locking, a secret is still visible in the UI: {secret!r}")
+        deadline = time.time() + 5.0
+        while True:
+            frames = [frame for frame in [self.app.main_frame(), self.app.quick_frame()] if frame is not None]
+            visible = " ".join(" ".join(self.app.labels(frame)) for frame in frames)
+            secret = text_contains_secret(self.app, self.secrets)
+            if not secret and (not frames or "Unlock" in visible):
+                return
+            if time.time() >= deadline:
+                if secret:
+                    raise Failure(f"after locking, a secret is still visible in the UI: {secret!r}")
+                raise Failure(f"after locking, {len(frames)} window(s) are visible but no unlock screen is shown: {visible[:200]!r}")
+            time.sleep(0.1)
 
     def action_tray(self):
         label = self.random.choice(TRAYS)

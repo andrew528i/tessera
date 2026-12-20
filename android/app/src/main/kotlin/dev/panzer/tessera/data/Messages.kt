@@ -98,6 +98,7 @@ object CoreMessages {
         "a malformed file was offered",
         "a malformed version was offered",
         "an app name has 1 to {} printable characters",
+        "an entry has no format version",
         "an entry has too many concurrent versions",
         "an entry was edited on more devices than a vault can hold",
         "an oversized device list was offered",

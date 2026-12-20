@@ -97,3 +97,8 @@ fn parse_quality(text: &str) -> Result<Quality, serde_json::Error> {
 pub fn website_icon_size() -> u32 {
     SIZE
 }
+
+#[uniffi::export]
+pub fn website_icon_fetch_allowed(hidden: bool, host: String) -> bool {
+    tessera_core::websites::fetch_allowed(hidden, &host)
+}

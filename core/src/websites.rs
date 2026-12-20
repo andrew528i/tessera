@@ -20,6 +20,10 @@ use crate::vault::Vault;
 pub const MAX_WEBSITE_HOST: usize = 253;
 pub const MAX_WEBSITE_ICON: usize = 128 * 1024;
 
+pub fn fetch_allowed(hidden: bool, host: &str) -> bool {
+    !hidden && host_key(host).is_ok()
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WebsiteIcon {
     pub host: String,
@@ -137,6 +141,14 @@ mod tests {
 
     fn quality(pixels: u32, opaque: bool, vector: bool) -> Quality {
         Quality { source: SourceKind::AppleTouch, pixels, opaque, vector }
+    }
+
+    #[test]
+    fn the_hidden_space_never_fetches_a_website_icon() {
+        assert!(fetch_allowed(false, "example.com"));
+        assert!(!fetch_allowed(true, "example.com"), "a hidden entry would leak its site through DNS");
+        assert!(!fetch_allowed(false, "bad host!"));
+        assert!(!fetch_allowed(false, ""));
     }
 
     #[test]

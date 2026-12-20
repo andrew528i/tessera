@@ -2122,6 +2122,7 @@ impl Controller {
         self.ui(Update::UnlockVisible(false));
         eprintln!("Tessera returned {} entries", entries.len());
         let mut wanted = BTreeSet::new();
+        let hidden = self.hidden_space();
         let icons_shown = self.settings.website_icons;
         for entry in &mut entries {
             let site = entry["urls"].as_str().unwrap_or_default().lines().map(icons::site).find(|site| !site.is_empty()).unwrap_or_default();
@@ -2142,7 +2143,7 @@ impl Controller {
             entry["iconQuality"] = Value::from(0);
             entry["sites"] = Value::from(site.clone());
             entry["site"] = Value::from(site.clone());
-            if !site.is_empty() && icons_shown {
+            if !site.is_empty() && icons_shown && tessera_core::websites::fetch_allowed(hidden, &site) {
                 wanted.insert(site);
             }
         }
@@ -2179,7 +2180,13 @@ impl Controller {
         }
     }
 
+    fn hidden_space(&self) -> bool {
+        false
+    }
+
     fn fetch_icons(&mut self, sites: BTreeSet<String>) {
+        let hidden = self.hidden_space();
+        let sites: BTreeSet<String> = sites.into_iter().filter(|site| tessera_core::websites::fetch_allowed(hidden, site)).collect();
         if self.fetching_icons || sites.is_empty() {
             return;
         }
@@ -2189,7 +2196,7 @@ impl Controller {
         self.effects.push(Effect::Work(Box::new(move |deliver: &dyn Fn(Reply)| {
             let vpn = crate::platform::on_vpn();
             if let Ok(shared) = client.website_icons() {
-                for view in shared.into_iter().filter(|view| view.good) {
+                for view in shared.into_iter().filter(|view| view.good && tessera_core::websites::fetch_allowed(hidden, &view.host)) {
                     if let Some(tile) = icons.adopt_shared(&view.host, &view.icon, &view.quality) {
                         deliver(Box::new(move |controller: &mut Controller| controller.icon_ready(tile.site, tile.url, tile.quality)));
                     }
@@ -2208,6 +2215,8 @@ impl Controller {
     }
 
     fn retry_icons(&mut self, sites: BTreeSet<String>) {
+        let hidden = self.hidden_space();
+        let sites: BTreeSet<String> = sites.into_iter().filter(|site| tessera_core::websites::fetch_allowed(hidden, site)).collect();
         if !self.settings.website_icons || sites.is_empty() {
             return;
         }

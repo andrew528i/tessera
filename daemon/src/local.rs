@@ -238,11 +238,8 @@ impl Session {
                 done()
             }
             Request::MoveMany { moves } => {
-                let mut moved = 0;
-                for movement in moves {
-                    vault.move_to(movement.id, movement.group)?;
-                    moved += 1;
-                }
+                let movements: Vec<(tessera_core::Id, Option<tessera_core::Id>)> = moves.iter().map(|movement| (movement.id, movement.group)).collect();
+                let moved = vault.move_each(&movements)?;
                 ok(Moved { moved })
             }
             Request::Trash { id } => {
@@ -274,8 +271,16 @@ impl Session {
                 vault.move_group(id, index)?;
                 done()
             }
-            Request::DeleteGroup { id } => {
-                vault.delete_group(id)?;
+            Request::DeleteGroup { id, to_trash, group } => {
+                let target = if to_trash { tessera_core::GroupTarget::Trash } else { tessera_core::GroupTarget::Group(group) };
+                let moved = vault.delete_group(id, target)?;
+                ok(Moved { moved })
+            }
+            Request::TrashMany { ids } => ok(Moved { moved: vault.trash_many(&ids)? }),
+            Request::RestoreMany { ids } => ok(Moved { moved: vault.restore_many(&ids)? }),
+            Request::RestoreGroup { name, ids } => ok(Created { id: vault.restore_group(&name, &ids)? }),
+            Request::VerifyPassword { password } => {
+                vault.header()?.unlock(password.as_bytes())?;
                 done()
             }
             Request::Attach { id, name, data } => {
@@ -398,6 +403,11 @@ impl Session {
                 let parsed = read_import(&path, password.as_ref().map(|value| value.as_str()), key_file.as_deref())?;
                 let preview = vault.import_preview(&parsed)?;
                 ok(ImportPreviewView::of(&parsed, &preview))
+            }
+            Request::ImportRow { path, password, key_file, key } => {
+                let parsed = read_import(&path, password.as_ref().map(|value| value.as_str()), key_file.as_deref())?;
+                let details = vault.import_row_details(&parsed, &key)?;
+                ok(tessera_api::ImportRowDetailsView::of(&details))
             }
             Request::ImportFile { path, password, key_file, placement, choices } => {
                 let parsed = read_import(&path, password.as_ref().map(|value| value.as_str()), key_file.as_deref())?;
@@ -643,6 +653,9 @@ fn mutates(request: &Request) -> bool {
             | Request::RenameGroup { .. }
             | Request::MoveGroup { .. }
             | Request::DeleteGroup { .. }
+            | Request::TrashMany { .. }
+            | Request::RestoreMany { .. }
+            | Request::RestoreGroup { .. }
             | Request::Attach { .. }
             | Request::Detach { .. }
             | Request::Revert { .. }

@@ -141,6 +141,46 @@ pub struct UndoPreview {
     pub undone: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GroupTarget {
+    Group(Option<Id>),
+    Trash,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RowField {
+    pub name: String,
+    pub value: String,
+    pub protected: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RowVersion {
+    pub at: u64,
+    pub fields: Vec<RowField>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RowExisting {
+    pub id: Id,
+    pub title: String,
+    pub group: String,
+    pub fields: Vec<RowField>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RowDetails {
+    pub key: String,
+    pub kind: Kind,
+    pub title: String,
+    pub username: String,
+    pub group: Option<String>,
+    pub status: RowStatus,
+    pub fields: Vec<RowField>,
+    pub history: Vec<RowVersion>,
+    pub existing: Option<RowExisting>,
+}
+
 pub struct Vault {
     pub(crate) db: Connection,
     path: PathBuf,
@@ -569,38 +609,93 @@ impl Vault {
     }
 
     pub fn move_to(&mut self, id: Id, group: Option<Id>) -> Result<()> {
+        self.move_each(&[(id, group)]).map(drop)
+    }
+
+    pub fn move_many(&mut self, ids: &[Id], group: Option<Id>) -> Result<usize> {
+        let moves: Vec<(Id, Option<Id>)> = ids.iter().map(|id| (*id, group)).collect();
+        self.move_each(&moves)
+    }
+
+    pub fn move_each(&mut self, moves: &[(Id, Option<Id>)]) -> Result<usize> {
         self.write(|batch| {
-            if let Some(group) = group {
+            let mut checked = BTreeSet::new();
+            for (_, group) in moves {
+                let Some(group) = *group else { continue };
+                if !checked.insert(group) {
+                    continue;
+                }
                 let target = batch.load(group)?;
                 if target.kind != Kind::Group || target.trashed_at().is_some() {
                     return Err(Error::NotFound);
                 }
             }
-            let mut item = batch.entry(id)?;
-            item.set(field::GROUP, group.map(|group| group.to_string()), false, batch.stamp);
-            batch.save(item)
+            let mut seen = BTreeSet::new();
+            let mut changed = 0;
+            for (id, group) in moves {
+                if !seen.insert(*id) {
+                    continue;
+                }
+                let mut item = batch.entry(*id)?;
+                if item.group() == *group {
+                    continue;
+                }
+                item.set(field::GROUP, group.map(|group| group.to_string()), false, batch.stamp);
+                batch.save(item)?;
+                changed += 1;
+            }
+            Ok(changed)
         })
     }
 
     pub fn trash_item(&mut self, id: Id) -> Result<()> {
+        self.trash_many(&[id]).map(drop)
+    }
+
+    pub fn trash_many(&mut self, ids: &[Id]) -> Result<usize> {
         self.write(|batch| {
-            let mut item = batch.entry(id)?;
-            if item.trashed_at().is_none() {
+            let mut seen = BTreeSet::new();
+            let mut trashed = 0;
+            for id in ids {
+                if !seen.insert(*id) {
+                    continue;
+                }
+                let mut item = batch.entry(*id)?;
+                if item.trashed_at().is_some() {
+                    continue;
+                }
                 item.set(field::TRASHED, Some(batch.stamp.millis.to_string()), false, batch.stamp);
+                batch.save(item)?;
+                trashed += 1;
             }
-            batch.save(item)
+            Ok(trashed)
         })
     }
 
     pub fn restore_item(&mut self, id: Id) -> Result<()> {
-        let taken = self.identities()?;
+        self.restore_many(&[id]).map(drop)
+    }
+
+    pub fn restore_many(&mut self, ids: &[Id]) -> Result<usize> {
+        let mut taken = self.identities()?;
         self.write(|batch| {
-            let mut item = batch.entry(id)?;
-            if item.trashed_at().is_some() {
+            let mut seen = BTreeSet::new();
+            let mut restored = 0;
+            for id in ids {
+                if !seen.insert(*id) {
+                    continue;
+                }
+                let mut item = batch.entry(*id)?;
+                if item.trashed_at().is_none() {
+                    continue;
+                }
                 check_unique(&taken, &item)?;
+                taken.push((identity(&item), item.id));
+                item.set(field::TRASHED, None, false, batch.stamp);
+                batch.save(item)?;
+                restored += 1;
             }
-            item.set(field::TRASHED, None, false, batch.stamp);
-            batch.save(item)
+            Ok(restored)
         })
     }
 
@@ -672,22 +767,69 @@ impl Vault {
         })
     }
 
-    pub fn delete_group(&mut self, id: Id) -> Result<()> {
+    pub fn delete_group(&mut self, id: Id, target: GroupTarget) -> Result<usize> {
         self.refresh()?;
-        let members: Vec<Id> = self
+        if let GroupTarget::Group(Some(destination)) = target {
+            if destination == id {
+                return Err(invalid("cannot move the entries into the group being deleted"));
+            }
+            let group = self.cache.get(&destination).ok_or(Error::NotFound)?;
+            if group.kind != Kind::Group || group.is_purged() || group.trashed_at().is_some() {
+                return Err(Error::NotFound);
+            }
+        }
+        let members: Vec<(Id, bool)> = self
             .cache
             .values()
-            .filter(|item| item.kind != Kind::Group && !item.is_purged() && item.group() == Some(id))
-            .map(|item| item.id)
+            .filter(|item| item.kind != Kind::Group && !item.kind.is_record() && !item.is_purged() && item.group() == Some(id))
+            .map(|item| (item.id, item.trashed_at().is_none()))
             .collect();
+        let moved = members.iter().filter(|(_, live)| *live).count();
         self.write(|batch| {
             let group = batch.group(id)?;
-            for member in &members {
+            for (member, live) in &members {
                 let mut item = batch.load(*member)?;
-                item.set(field::GROUP, None, false, batch.stamp);
+                match target {
+                    GroupTarget::Group(destination) => {
+                        item.set(field::GROUP, destination.map(|group| group.to_string()), false, batch.stamp);
+                    }
+                    GroupTarget::Trash => {
+                        item.set(field::GROUP, None, false, batch.stamp);
+                        if *live {
+                            item.set(field::TRASHED, Some(batch.stamp.millis.to_string()), false, batch.stamp);
+                        }
+                    }
+                }
                 batch.save(item)?;
             }
-            batch.purge(group)
+            batch.purge(group)?;
+            Ok(moved)
+        })
+    }
+
+    pub fn restore_group(&mut self, name: &str, ids: &[Id]) -> Result<Id> {
+        let name = self.group_name(name, None)?;
+        let mut taken = self.identities()?;
+        self.write(|batch| {
+            let mut group = batch.insert(Kind::Group)?;
+            group.set(field::TITLE, Some(name.clone()), false, batch.stamp);
+            let group_id = group.id;
+            batch.save(group)?;
+            let mut seen = BTreeSet::new();
+            for id in ids {
+                if !seen.insert(*id) {
+                    continue;
+                }
+                let mut item = batch.entry(*id)?;
+                if item.trashed_at().is_some() {
+                    check_unique(&taken, &item)?;
+                    taken.push((identity(&item), item.id));
+                }
+                item.set(field::GROUP, Some(group_id.to_string()), false, batch.stamp);
+                item.set(field::TRASHED, None, false, batch.stamp);
+                batch.save(item)?;
+            }
+            Ok(group_id)
         })
     }
 
@@ -774,6 +916,66 @@ impl Vault {
     pub fn import_preview(&mut self, parsed: &Parsed) -> Result<ImportPreview> {
         self.refresh()?;
         self.preview_parsed(parsed)
+    }
+
+    pub fn import_row_details(&mut self, parsed: &Parsed, key: &str) -> Result<RowDetails> {
+        self.refresh()?;
+        let preview = self.preview_parsed(parsed)?;
+        let row = preview.rows.into_iter().find(|row| row.key == key).ok_or(Error::NotFound)?;
+        let draft = parsed.drafts.iter().find(|draft| draft.key == key).ok_or(Error::NotFound)?;
+        let fields = ordered_fields(normalized_fields(&draft.changes)?);
+        let backup_item = if parsed.format == Format::TesseraBackup {
+            draft.key.parse::<Id>().ok().and_then(|id| parsed.backup.as_ref()?.items.iter().find(|item| item.id == id))
+        } else {
+            None
+        };
+        let mut history: Vec<RowVersion> = backup_item
+            .map(|item| {
+                item.history
+                    .iter()
+                    .map(|version| RowVersion {
+                        at: version.stamp.millis,
+                        fields: ordered_fields(
+                            version
+                                .fields
+                                .iter()
+                                .map(|(name, value)| (name.clone(), (value.value.clone(), value.protected || is_secret_field(name))))
+                                .collect(),
+                        ),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        history.sort_by_key(|version| version.at);
+        let existing = match &row.status {
+            RowStatus::Conflict { existing_id, existing_title, existing_group, .. }
+            | RowStatus::Update { existing_id, existing_title, existing_group, .. } => self.cache.get(existing_id).map(|item| {
+                let fields = item
+                    .fields
+                    .iter()
+                    .filter(|(name, _)| name.as_str() != field::GROUP && name.as_str() != field::TRASHED)
+                    .filter_map(|(name, field)| {
+                        field
+                            .value
+                            .as_ref()
+                            .map(|value| (name.clone(), (value.clone(), field.protected || is_secret_field(name))))
+                    })
+                    .collect();
+                RowExisting { id: *existing_id, title: existing_title.clone(), group: existing_group.clone(), fields: ordered_fields(fields) }
+            }),
+            _ => None,
+        };
+        Ok(RowDetails {
+            key: row.key,
+            kind: row.kind,
+            title: row.title,
+            username: row.username,
+            group: row.group,
+            status: row.status,
+            fields,
+            history,
+            existing,
+        })
     }
 
     fn preview_parsed(&self, parsed: &Parsed) -> Result<ImportPreview> {
@@ -2069,6 +2271,37 @@ impl PreviewIndex {
     }
 }
 
+fn ordered_fields(fields: BTreeMap<String, (String, bool)>) -> Vec<RowField> {
+    let order = [
+        field::TITLE,
+        field::USERNAME,
+        field::PASSWORD,
+        field::TOTP,
+        field::URLS,
+        field::CARD_HOLDER,
+        field::CARD_NUMBER,
+        field::CARD_EXPIRY,
+        field::CARD_CVV,
+        field::CARD_PIN,
+        field::SSH_PUBLIC,
+        field::SSH_PRIVATE,
+        field::SSH_PASSPHRASE,
+        field::NOTES,
+    ];
+    let mut names: Vec<&String> = fields.keys().collect();
+    names.sort_by_key(|name| {
+        let known = order.iter().position(|candidate| candidate == name);
+        (known.unwrap_or(order.len()), name.strip_prefix(crate::item::CUSTOM_PREFIX).map(str::to_lowercase))
+    });
+    names
+        .into_iter()
+        .filter_map(|name| {
+            let (value, protected) = fields.get(name)?;
+            Some(RowField { name: name.clone(), value: value.clone(), protected: *protected })
+        })
+        .collect()
+}
+
 fn normalized_fields(changes: &[Change]) -> Result<BTreeMap<String, (String, bool)>> {
     let mut fields = BTreeMap::new();
     for change in normalize(changes)? {
@@ -2567,7 +2800,7 @@ mod tests {
         vault.move_group(echo, 5).unwrap();
         assert_eq!(names(&mut vault), ["Charlie", "Bravo", "Zulu", "delta", "Aardvark", "Echo"]);
         assert!(matches!(vault.move_group(Id([9; ID_LEN]), 0), Err(Error::NotFound)));
-        vault.delete_group(charlie).unwrap();
+        vault.delete_group(charlie, GroupTarget::Group(None)).unwrap();
         assert!(matches!(vault.move_group(charlie, 0), Err(Error::NotFound)));
     }
 
@@ -3009,5 +3242,216 @@ mod tests {
         assert_eq!(item.value(field::NOTES), Some("keep me"));
         assert_eq!(item.value("custom.Code"), Some("1234"));
         assert!(item.history.iter().any(|version| !version.fields.contains_key(field::USERNAME) && version.fields.get(field::PASSWORD).is_some_and(|value| value.value == "old")));
+    }
+
+    fn login(vault: &mut Vault, title: &str, password: &str) -> Id {
+        vault
+            .create_item(
+                Kind::Login,
+                &[
+                    Change::set(field::TITLE, title),
+                    Change::set(field::USERNAME, format!("{title}@example.com")),
+                    Change::secret(field::PASSWORD, password),
+                    Change::set(field::NOTES, "keep the note"),
+                    Change::set(field::URLS, "https://example.com"),
+                ],
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn deleting_a_group_moves_its_entries_to_the_chosen_group_in_one_change() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let work = vault.create_group("Work").unwrap();
+        let home = vault.create_group("Home").unwrap();
+        let first = login(&mut vault, "First", "secret-first");
+        let second = login(&mut vault, "Second", "secret-second");
+        let outside = login(&mut vault, "Outside", "secret-outside");
+        vault.move_many(&[first, second], Some(work)).unwrap();
+        let trashed = login(&mut vault, "Trashed", "secret-trashed");
+        vault.move_to(trashed, Some(work)).unwrap();
+        vault.trash_item(trashed).unwrap();
+        let before_first = vault.item(first).unwrap().clone();
+        let before_second = vault.item(second).unwrap().clone();
+        let moved = vault.delete_group(work, GroupTarget::Group(Some(home))).unwrap();
+        assert_eq!(moved, 2, "only live entries are counted");
+        assert!(vault.groups().unwrap().iter().all(|group| group.id != work), "the group is gone");
+        assert_eq!(vault.item(first).unwrap().group(), Some(home));
+        assert_eq!(vault.item(second).unwrap().group(), Some(home));
+        assert_eq!(vault.item(outside).unwrap().group(), None);
+        assert_eq!(vault.item(trashed).unwrap().group(), Some(home), "trashed entries follow too");
+        assert!(vault.item(trashed).unwrap().trashed_at().is_some());
+        let after_first = vault.item(first).unwrap().clone();
+        let after_second = vault.item(second).unwrap().clone();
+        assert_eq!(after_first.content(), before_first.content(), "only the group field changes");
+        assert_eq!(after_second.content(), before_second.content());
+        assert_eq!(after_first.history, before_first.history);
+        assert_eq!(after_second.history, before_second.history);
+        assert_eq!(after_first.fields[field::GROUP].stamp, after_second.fields[field::GROUP].stamp, "the whole move shares one stamp");
+        assert!(matches!(vault.delete_group(home, GroupTarget::Group(Some(home))), Err(Error::Invalid(_))));
+        assert!(matches!(vault.delete_group(work, GroupTarget::Group(None)), Err(Error::NotFound)));
+        assert_eq!(vault.item(first).unwrap().group(), Some(home), "a refused deletion changes nothing");
+        assert!(matches!(vault.delete_group(home, GroupTarget::Group(Some(Id([9; ID_LEN])))), Err(Error::NotFound)));
+        assert!(vault.groups().unwrap().iter().any(|group| group.id == home));
+    }
+
+    #[test]
+    fn deleting_a_group_to_the_trash_keeps_its_entries_restorable_and_the_undo_recreates_the_group() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let work = vault.create_group("Work").unwrap();
+        let first = login(&mut vault, "First", "secret-first");
+        let second = login(&mut vault, "Second", "secret-second");
+        vault.move_many(&[first, second], Some(work)).unwrap();
+        let moved = vault.delete_group(work, GroupTarget::Trash).unwrap();
+        assert_eq!(moved, 2);
+        assert!(vault.groups().unwrap().is_empty());
+        assert!(vault.entries().unwrap().is_empty());
+        let trashed = vault.trashed().unwrap();
+        assert_eq!(trashed.len(), 2);
+        assert!(trashed.iter().all(|item| item.group().is_none()));
+        let trashed_at = vault.item(first).unwrap().trashed_at().unwrap();
+        assert_eq!(Some(trashed_at), vault.item(second).unwrap().trashed_at());
+        assert_eq!(vault.purge_expired(trashed_at + TRASH_MILLIS - 1).unwrap(), 0, "still restorable before 30 days");
+        assert_eq!(vault.purge_expired(trashed_at + TRASH_MILLIS).unwrap(), 2, "gone after 30 days");
+
+        let later = login(&mut vault, "Later", "secret-later");
+        let other = vault.create_group("Later group").unwrap();
+        vault.move_many(&[later], Some(other)).unwrap();
+        let restored_id = vault.restore_group("Restored", &[later]).unwrap();
+        let groups = vault.groups().unwrap();
+        assert!(groups.iter().any(|group| group.id == restored_id && group.name == "Restored" && group.count == 1));
+        assert_eq!(vault.item(later).unwrap().group(), Some(restored_id));
+        assert_eq!(vault.entries().unwrap().len(), 1);
+
+        let later_trashed = vault.trash_many(&[later]).unwrap();
+        assert_eq!(later_trashed, 1);
+        let after = vault.restore_group("Restored trash", &[later]).unwrap();
+        assert_eq!(vault.item(later).unwrap().group(), Some(after), "undo restores from the trash as well");
+        assert!(vault.item(later).unwrap().trashed_at().is_none());
+        assert_eq!(vault.groups().unwrap().into_iter().find(|group| group.id == after).unwrap().count, 1);
+    }
+
+    #[test]
+    fn moving_trashing_and_restoring_many_entries_changes_one_field_per_entry_in_one_change() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let work = vault.create_group("Work").unwrap();
+        let first = login(&mut vault, "First", "secret-first");
+        let second = login(&mut vault, "Second", "secret-second");
+        let third = login(&mut vault, "Third", "secret-third");
+        vault.update(first, &[Change::secret(field::PASSWORD, "secret-first-new")]).unwrap();
+        let before: Vec<_> = [first, second, third].iter().map(|id| vault.item(*id).unwrap().clone()).collect();
+        let moved = vault.move_many(&[first, second, third], Some(work)).unwrap();
+        assert_eq!(moved, 3);
+        for (id, old) in [first, second, third].iter().zip(&before) {
+            let item = vault.item(*id).unwrap();
+            assert_eq!(item.group(), Some(work));
+            assert_eq!(item.content(), old.content(), "only the group field changes");
+            assert_eq!(item.history, old.history);
+        }
+        let stamps: Vec<_> = [first, second, third].iter().map(|id| vault.item(*id).unwrap().fields[field::GROUP].stamp).collect();
+        assert!(stamps.iter().all(|stamp| *stamp == stamps[0]), "one stamp for the whole batch");
+        assert_eq!(vault.move_many(&[first, second], Some(work)).unwrap(), 0, "entries already in the group are not rewritten");
+
+        let trashed = vault.trash_many(&[first, second]).unwrap();
+        assert_eq!(trashed, 2);
+        assert_eq!(vault.entries().unwrap().len(), 1);
+        let trashed_at = vault.item(first).unwrap().trashed_at().unwrap();
+        assert_eq!(Some(trashed_at), vault.item(second).unwrap().trashed_at());
+        assert_eq!(vault.item(first).unwrap().group(), Some(work), "trashing keeps the group");
+        assert_eq!(vault.trash_many(&[first]).unwrap(), 0, "an entry already in the trash is not trashed twice");
+
+        let restored = vault.restore_many(&[first, second]).unwrap();
+        assert_eq!(restored, 2);
+        assert_eq!(vault.entries().unwrap().len(), 3);
+        assert_eq!(vault.item(first).unwrap().group(), Some(work));
+        assert_eq!(vault.item(second).unwrap().value(field::PASSWORD), Some("secret-second"));
+
+        let other = vault.create_group("Other").unwrap();
+        let back = vault.move_each(&[(first, None), (second, Some(other))]).unwrap();
+        assert_eq!(back, 2);
+        assert_eq!(vault.item(first).unwrap().group(), None);
+        assert_eq!(vault.item(second).unwrap().group(), Some(other));
+        assert!(matches!(vault.move_many(&[first, third], Some(Id([9; ID_LEN]))), Err(Error::NotFound)));
+        assert_eq!(vault.item(first).unwrap().group(), None, "a refused batch leaves every entry as it was");
+        assert_eq!(vault.item(third).unwrap().group(), Some(work));
+
+        vault.trash_many(&[third]).unwrap();
+        let _ = vault.delete_group(work, GroupTarget::Group(None)).unwrap();
+        login(&mut vault, "Third", "secret-duplicate");
+        assert!(matches!(vault.restore_many(&[third]), Err(Error::Duplicate { .. })));
+        assert_eq!(vault.trashed().unwrap().len(), 1, "the refused restore leaves the entry in the trash");
+    }
+
+    #[test]
+    fn import_row_details_shows_the_file_fields_the_existing_side_and_its_history() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let mut vault = Vault::create(&path, b"password", test_kdf()).unwrap();
+        let existing = vault
+            .create_item(
+                Kind::Login,
+                &[
+                    Change::set(field::TITLE, "Mail"),
+                    Change::set(field::USERNAME, "me@example.com"),
+                    Change::secret(field::PASSWORD, "old-secret"),
+                    Change::set(field::NOTES, "Old note"),
+                    Change::set(field::URLS, "https://old.example.com"),
+                ],
+            )
+            .unwrap();
+        vault.update(existing, &[Change::secret(field::PASSWORD, "older-secret")]).unwrap();
+        let xml = r#"<?xml version="1.0" encoding="utf-8"?>
+            <KeePassFile><Root><Group><Name>Root</Name>
+            <Entry><UUID>AAECAwQFBgcICQoLDA0ODw==</UUID>
+              <String><Key>Title</Key><Value>Mail</Value></String>
+              <String><Key>UserName</Key><Value>me@example.com</Value></String>
+              <String><Key>Password</Key><Protected>True</Protected><Value>new-secret</Value></String>
+              <String><Key>URL</Key><Value>https://old.example.com</Value></String>
+              <String><Key>Notes</Key><Value>Imported note</Value></String>
+              <String><Key>TimeOtp-Secret-Base32</Key><Value>JBSWY3DPEHPK3PXP</Value></String>
+            </Entry>
+            <Entry><UUID>AQEBAQEBAQEBAQEBAQEBAQ==</UUID>
+              <String><Key>Title</Key><Value>Fresh</Value></String>
+              <String><Key>UserName</Key><Value>fresh@example.com</Value></String>
+              <String><Key>Password</Key><Protected>True</Protected><Value>fresh-secret</Value></String>
+            </Entry>
+            </Group></Root></KeePassFile>"#;
+        let parsed = crate::import::read(Format::KeePassXml, xml.as_bytes(), None).unwrap();
+        let conflict = vault.import_row_details(&parsed, "uuid:AAECAwQFBgcICQoLDA0ODw==").unwrap();
+        assert_eq!(conflict.kind, Kind::Login);
+        assert_eq!(conflict.title, "Mail");
+        assert!(matches!(conflict.status, RowStatus::Conflict { existing_id, .. } if existing_id == existing));
+        let names: Vec<&str> = conflict.fields.iter().map(|field| field.name.as_str()).collect();
+        assert_eq!(names.first(), Some(&field::TITLE));
+        assert_eq!(conflict.fields.iter().find(|field| field.name == field::PASSWORD).map(|field| field.value.as_str()), Some("new-secret"));
+        assert!(conflict.fields.iter().find(|field| field.name == field::PASSWORD).unwrap().protected);
+        let side = conflict.existing.unwrap();
+        assert_eq!(side.id, existing);
+        assert_eq!(side.title, "Mail");
+        assert_eq!(side.fields.iter().find(|field| field.name == field::PASSWORD).map(|field| field.value.as_str()), Some("older-secret"));
+        assert!(side.fields.iter().find(|field| field.name == field::PASSWORD).unwrap().protected);
+        assert_eq!(side.fields.iter().find(|field| field.name == field::NOTES).map(|field| field.value.as_str()), Some("Old note"));
+        assert!(conflict.history.is_empty(), "a KeePass export carries no imported history");
+
+        let fresh = vault.import_row_details(&parsed, "uuid:AQEBAQEBAQEBAQEBAQEBAQ==").unwrap();
+        assert_eq!(fresh.status, RowStatus::New);
+        assert!(fresh.existing.is_none());
+        assert_eq!(fresh.fields.iter().find(|field| field.name == field::PASSWORD).map(|field| field.value.as_str()), Some("fresh-secret"));
+        assert!(matches!(vault.import_row_details(&parsed, "uuid:missing"), Err(Error::NotFound)));
+
+        let sealed = vault.backup(b"password", test_kdf(), 10).unwrap();
+        let mut restored_vault = Vault::create(&directory.path().join("other.db"), b"other password", test_kdf()).unwrap();
+        let backup = crate::import::read(Format::TesseraBackup, &sealed, Some(&crate::import::Unlock { password: Some(b"password"), key_file: None })).unwrap();
+        let key = backup.drafts[0].key.clone();
+        let details = restored_vault.import_row_details(&backup, &key).unwrap();
+        assert_eq!(details.status, RowStatus::New);
+        assert!(!details.history.is_empty(), "our own backup keeps the entry history");
+        assert!(details.history.iter().any(|version| version.fields.iter().any(|field| field.name == field::PASSWORD && field.value == "old-secret")));
+        assert!(details.history.iter().all(|version| version.fields.iter().all(|field| field.name != field::TITLE || !field.value.is_empty())));
+        let password = details.history.iter().flat_map(|version| &version.fields).find(|field| field.name == field::PASSWORD).unwrap();
+        assert!(password.protected);
     }
 }

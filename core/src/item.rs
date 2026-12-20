@@ -246,7 +246,7 @@ impl Item {
             return;
         }
         let fields = self.content();
-        if fields.is_empty() || self.history.last().is_some_and(|last| last.fields == fields) {
+        if fields.is_empty() || self.history.iter().any(|version| version.fields == fields) {
             return;
         }
         self.history.push(Version { stamp, fields });
@@ -481,6 +481,22 @@ mod tests {
         let mut again = left.clone();
         again.merge(&right).unwrap();
         assert_eq!(again, left, "merging the same state again changes nothing");
+    }
+
+    #[test]
+    fn history_keeps_each_content_once() {
+        let mut item = login();
+        let first = stamp(10, 1);
+        let second = stamp(20, 1);
+        let third = stamp(30, 1);
+        item.set(field::PASSWORD, Some("old".into()), true, first);
+        item.remember(first);
+        item.set(field::PASSWORD, Some("new".into()), true, second);
+        item.remember(second);
+        item.set(field::PASSWORD, Some("old".into()), true, third);
+        item.remember(third);
+        let contents: Vec<&str> = item.history.iter().map(|version| version.fields[field::PASSWORD].value.as_str()).collect();
+        assert_eq!(contents, ["old", "new"]);
     }
 
     #[test]

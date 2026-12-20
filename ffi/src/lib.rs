@@ -625,6 +625,79 @@ pub enum ImportRowStatus {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct MoveInput {
+    pub id: String,
+    pub group: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ImportField {
+    pub name: String,
+    pub value: String,
+    pub protected: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ImportVersion {
+    pub at: u64,
+    pub fields: Vec<ImportField>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ImportExisting {
+    pub id: String,
+    pub title: String,
+    pub group: String,
+    pub fields: Vec<ImportField>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ImportRowDetails {
+    pub key: String,
+    pub kind: Kind,
+    pub title: String,
+    pub username: String,
+    pub group: Option<String>,
+    pub status: ImportRowStatus,
+    pub fields: Vec<ImportField>,
+    pub history: Vec<ImportVersion>,
+    pub existing: Option<ImportExisting>,
+}
+
+fn import_field(field: &tessera_core::RowField) -> ImportField {
+    ImportField { name: field.name.clone(), value: field.value.clone(), protected: field.protected }
+}
+
+fn import_row_details(details: tessera_core::RowDetails) -> ImportRowDetails {
+    let status = match &details.status {
+        tessera_core::RowStatus::New => ImportRowStatus::New,
+        tessera_core::RowStatus::Copy => ImportRowStatus::Copy,
+        tessera_core::RowStatus::Conflict { .. } => ImportRowStatus::Conflict,
+        tessera_core::RowStatus::Update { .. } => ImportRowStatus::Update,
+    };
+    ImportRowDetails {
+        key: details.key,
+        kind: Kind::of(details.kind).unwrap_or(Kind::Login),
+        title: details.title,
+        username: details.username,
+        group: details.group,
+        status,
+        fields: details.fields.iter().map(import_field).collect(),
+        history: details
+            .history
+            .iter()
+            .map(|version| ImportVersion { at: version.at, fields: version.fields.iter().map(import_field).collect() })
+            .collect(),
+        existing: details.existing.map(|existing| ImportExisting {
+            id: existing.id.to_string(),
+            title: existing.title,
+            group: existing.group,
+            fields: existing.fields.iter().map(import_field).collect(),
+        }),
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct ImportRow {
     pub key: String,
     pub kind: Kind,
@@ -1091,6 +1164,12 @@ impl Tessera {
             warnings: parsed.warnings.iter().map(warning_info).collect(),
             rows: preview.rows.iter().map(import_row).collect(),
         })
+    }
+
+    pub fn preview_row_details(&self, format: ImportFormat, data: Vec<u8>, password: Option<String>, key_file: Option<Vec<u8>>, key: String) -> Outcome<ImportRowDetails> {
+        let password = password.map(Zeroizing::new);
+        let parsed = read_import(format, &data, password.as_ref(), key_file.as_deref())?;
+        self.with(|vault| Ok(import_row_details(vault.import_row_details(&parsed, &key)?)))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1563,14 +1642,38 @@ impl Tessera {
         self.with(|vault| Ok(vault.move_to(target, group)?))
     }
 
+    pub fn move_many(&self, ids: Vec<String>, group: Option<String>) -> Outcome<u32> {
+        let ids = ids.iter().map(|id| self::id(id)).collect::<Outcome<Vec<_>>>()?;
+        let group = group.as_deref().map(self::id).transpose()?;
+        self.with(|vault| Ok(vault.move_many(&ids, group)? as u32))
+    }
+
+    pub fn move_each(&self, moves: Vec<MoveInput>) -> Outcome<u32> {
+        let moves = moves
+            .iter()
+            .map(|movement| Ok((self::id(&movement.id)?, movement.group.as_deref().map(self::id).transpose()?)))
+            .collect::<Outcome<Vec<_>>>()?;
+        self.with(|vault| Ok(vault.move_each(&moves)? as u32))
+    }
+
     pub fn trash(&self, id: String) -> Outcome<()> {
         let target = self::id(&id)?;
         self.with(|vault| Ok(vault.trash_item(target)?))
     }
 
+    pub fn trash_many(&self, ids: Vec<String>) -> Outcome<u32> {
+        let ids = ids.iter().map(|id| self::id(id)).collect::<Outcome<Vec<_>>>()?;
+        self.with(|vault| Ok(vault.trash_many(&ids)? as u32))
+    }
+
     pub fn restore(&self, id: String) -> Outcome<()> {
         let target = self::id(&id)?;
         self.with(|vault| Ok(vault.restore_item(target)?))
+    }
+
+    pub fn restore_many(&self, ids: Vec<String>) -> Outcome<u32> {
+        let ids = ids.iter().map(|id| self::id(id)).collect::<Outcome<Vec<_>>>()?;
+        self.with(|vault| Ok(vault.restore_many(&ids)? as u32))
     }
 
     pub fn export_passkey(&self, id: String, password: String) -> Outcome<String> {
@@ -1608,9 +1711,26 @@ impl Tessera {
         self.with(|vault| Ok(vault.move_group(target, index as usize)?))
     }
 
-    pub fn delete_group(&self, id: String) -> Outcome<()> {
+    pub fn delete_group(&self, id: String, trash: bool, group: Option<String>) -> Outcome<u32> {
         let target = self::id(&id)?;
-        self.with(|vault| Ok(vault.delete_group(target)?))
+        let destination = match group.as_deref() {
+            Some(group) if !trash => Some(self::id(group)?),
+            _ => None,
+        };
+        let kind = if trash { tessera_core::GroupTarget::Trash } else { tessera_core::GroupTarget::Group(destination) };
+        self.with(|vault| Ok(vault.delete_group(target, kind)? as u32))
+    }
+
+    pub fn restore_group(&self, name: String, ids: Vec<String>) -> Outcome<String> {
+        let ids = ids.iter().map(|id| self::id(id)).collect::<Outcome<Vec<_>>>()?;
+        self.with(|vault| Ok(vault.restore_group(&name, &ids)?.to_string()))
+    }
+
+    pub fn check_password(&self, password: String) -> Outcome<()> {
+        self.with(|vault| {
+            vault.header()?.unlock(password.as_bytes())?;
+            Ok(())
+        })
     }
 
     pub fn check_totp(&self, text: String) -> Outcome<()> {

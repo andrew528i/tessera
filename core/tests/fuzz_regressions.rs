@@ -94,7 +94,6 @@ fn f02_label_login_survives_a_cyrillic_email_line() {
 }
 
 #[test]
-#[ignore = "F-03"]
 fn f03_a_backslash_authority_is_not_bank_dot_com() {
     let text = std::str::from_utf8(include_bytes!("fuzz-regressions/F-03.bin")).unwrap();
     let url = format!("https://{text}@bank.com");

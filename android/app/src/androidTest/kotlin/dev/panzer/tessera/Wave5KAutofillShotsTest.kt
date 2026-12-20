@@ -102,12 +102,12 @@ class Wave5KAutofillShotsTest {
             type("Password", secret)
             pick("Sign in").click()
             val prompt = device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)
-                ?: error("the save prompt did not appear, visible: " + device.findObjects(By.textContains("")).mapNotNull { it.text }.joinToString(", "))
+                ?: error("the save prompt did not appear, visible: " + device.findObjects(By.textContains("")).mapNotNull { runCatching { it.text }.getOrNull() }.joinToString(", "))
             prompt.click()
             val change = app.getString(R.string.autofill_change)
             val deadline = System.currentTimeMillis() + 15_000
             while (device.findObject(By.text(change).pkg(app.packageName)) == null) {
-                assertTrue("the saved confirmation did not appear, visible: " + device.findObjects(By.textContains("")).mapNotNull { it.text }.joinToString(", "), System.currentTimeMillis() < deadline)
+                assertTrue("the saved confirmation did not appear, visible: " + device.findObjects(By.textContains("")).mapNotNull { runCatching { it.text }.getOrNull() }.joinToString(", "), System.currentTimeMillis() < deadline)
                 Thread.sleep(100)
             }
             Thread.sleep(500)

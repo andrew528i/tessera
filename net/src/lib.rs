@@ -1,6 +1,6 @@
 pub mod client;
 pub mod codes;
-mod convert;
+pub mod convert;
 pub mod identity;
 pub mod invites;
 pub mod pairing;

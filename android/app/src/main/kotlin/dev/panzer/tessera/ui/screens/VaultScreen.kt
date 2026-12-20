@@ -186,7 +186,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
         selecting = false
         selectedIds = emptySet()
     }
-    BackHandler(enabled = selecting) { leaveSelection() }
+    BackHandler(enabled = selecting && !pickingGroup) { leaveSelection() }
     val filter = groupFilter(filterKey)
     val tags = remember(entries) { entries.flatMap { it.tags }.distinct().sorted() }
     val tag = tags.firstOrNull { it.name == tagName }

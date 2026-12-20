@@ -22,7 +22,7 @@ test: tesserad
 	@TESSERAD=$(TESSERAD) TESSERA_ISOLATED_DISPLAY=offscreen $(ISOLATED) $(CARGO) test --bin tessera-desktop
 
 qml:
-	@TESSERA_ISOLATED_DISPLAY=offscreen $(ISOLATED) $(QMLTESTRUNNER) -input qml/tests
+	@TESSERA_ISOLATED_DISPLAY=offscreen QML_XHR_ALLOW_FILE_READ=1 $(ISOLATED) $(QMLTESTRUNNER) -input qml/tests
 
 translations:
 	@$(PYTHON) translations/check.py

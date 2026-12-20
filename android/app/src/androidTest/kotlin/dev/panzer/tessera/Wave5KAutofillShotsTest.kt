@@ -115,8 +115,9 @@ class Wave5KAutofillShotsTest {
             shell("screencap -p $root/$folder/14-autofill-confirmation.png")
             device.findObject(By.text(change).pkg(app.packageName))?.click()
             val save = app.getString(R.string.autofill_save_confirm)
+            val update = app.getString(R.string.autofill_save_update)
             val shown = System.currentTimeMillis() + 15_000
-            while (device.findObject(By.text(save).pkg(app.packageName)) == null) {
+            while (device.findObject(By.text(save).pkg(app.packageName)) == null && device.findObject(By.text(update).pkg(app.packageName)) == null) {
                 assertTrue("the save sheet did not appear", System.currentTimeMillis() < shown)
                 Thread.sleep(100)
             }

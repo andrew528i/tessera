@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use tempfile::TempDir;
 use tessera_core::crypto::KdfParams;
 use tessera_core::hidden::{self, ChaffState, Space, VaultSize};
+use tessera_core::inbox::{self, LockedLogin};
 use tessera_core::item::field;
 use tessera_core::members::{self, Claim, DeviceKind, APP_VERSION};
 use tessera_core::{Change, Error, Kind, Vault};
@@ -511,6 +512,31 @@ fn chaff_policy_respects_the_hard_ceilings_over_years() {
     assert!(added_after_seed < 3650 * 5, "daily cap holds");
 }
 
+fn ks_statistic_ties(a: &[f64], b: &[f64]) -> f64 {
+    let mut a = a.to_vec();
+    let mut b = b.to_vec();
+    a.sort_by(|x, y| x.partial_cmp(y).unwrap());
+    b.sort_by(|x, y| x.partial_cmp(y).unwrap());
+    let (n, m) = (a.len() as f64, b.len() as f64);
+    let (mut i, mut j, mut d) = (0usize, 0usize, 0f64);
+    while i < a.len() || j < b.len() {
+        let next = match (a.get(i), b.get(j)) {
+            (Some(x), Some(y)) => x.min(*y),
+            (Some(x), None) => *x,
+            (None, Some(y)) => *y,
+            (None, None) => break,
+        };
+        while i < a.len() && a[i] <= next {
+            i += 1;
+        }
+        while j < b.len() && b[j] <= next {
+            j += 1;
+        }
+        d = d.max((i as f64 / n - j as f64 / m).abs());
+    }
+    d
+}
+
 fn ks_statistic(a: &[f64], b: &[f64]) -> f64 {
     let mut a = a.to_vec();
     let mut b = b.to_vec();
@@ -604,4 +630,281 @@ fn deniability_simulation_does_not_tell_groups_apart() {
     let worst = results.iter().map(|(_, d, critical)| d / critical).fold(0.0f64, f64::max);
     eprintln!("deniability simulation: {vaults} vaults per group over {years} years, worst D/critical={worst:.3}");
     assert!(worst < 1.0, "the groups are distinguishable: {results:?}");
+}
+
+
+fn sign_with(pair: &aws_lc_rs::signature::PqdsaKeyPair, message: &[u8]) -> tessera_core::Result<Vec<u8>> {
+    let mut signature = vec![0; 4627];
+    let length = pair.sign(message, &mut signature).map_err(|_| Error::Crypto)?;
+    signature.truncate(length);
+    Ok(signature)
+}
+
+fn locked_payload(title: &str, username: &str, password: &str, domain: &str) -> LockedLogin {
+    LockedLogin {
+        title: title.to_owned(),
+        username: Some(username.to_owned()),
+        password: password.to_owned(),
+        domain: Some(domain.to_owned()),
+        package: None,
+        origin: None,
+        created: 1_700_000_000_000,
+        device: Default::default(),
+        update: None,
+        group: None,
+        as_new: false,
+        via_app: false,
+    }
+}
+
+fn with_member(vault: &mut Vault, pair: &aws_lc_rs::signature::PqdsaKeyPair, key: &[u8], fingerprint: &str) {
+    let add = vault
+        .sign_claim(Claim::Add { fingerprint: fingerprint.to_owned(), name: "Tester".into(), kind: DeviceKind::Desktop })
+        .unwrap();
+    let profile = profile_statement(pair, key, fingerprint, APP_VERSION);
+    vault.add_statements(&[add, profile]).unwrap();
+}
+
+#[test]
+fn hidden_inbox_key_chunks_keep_the_chaff_shape() {
+    let (plain_fixture, _plain) = fixture(None);
+    let (hidden_fixture, _hidden) = fixture(Some(HIDDEN));
+    let plain_rows = opaque_ids(&plain_fixture.path);
+    let hidden_rows = opaque_ids(&hidden_fixture.path);
+    assert_eq!(hidden_rows.len(), plain_rows.len(), "hidden inbox key chunks reuse chaff rows");
+    let sizes = |path: &PathBuf| -> Vec<usize> {
+        let db = rusqlite::Connection::open(path).unwrap();
+        let mut statement = db.prepare("SELECT blob FROM versions").unwrap();
+        let mut out: Vec<usize> = statement
+            .query_map([], |row| row.get::<_, Vec<u8>>(0))
+            .unwrap()
+            .map(|row| tessera_core::hidden::bucket_of_blob(row.unwrap().len()).unwrap_or(0))
+            .collect();
+        out.sort();
+        out
+    };
+    assert_eq!(sizes(&hidden_fixture.path), sizes(&plain_fixture.path), "hidden inbox key chunks keep the size distribution");
+    let mut hidden = Vault::unlock(&hidden_fixture.path, HIDDEN).unwrap();
+    assert!(hidden.hidden_inbox_public().unwrap().is_some(), "the hidden space has its own inbox key");
+    assert!(hidden.entries().unwrap().is_empty(), "the key chunks are not hidden entries");
+}
+
+#[test]
+fn hidden_inbox_key_waits_until_every_device_understands_opaque_rows() {
+    let (fixture, mut vault) = fixture(None);
+    let vault_id = vault.header().unwrap().vault;
+    let (pair, key, fingerprint) = new_device();
+    let add = vault
+        .sign_claim(Claim::Add { fingerprint: fingerprint.clone(), name: "Old phone".into(), kind: DeviceKind::Mobile })
+        .unwrap();
+    vault.add_statements(&[add]).unwrap();
+    let opaque = opaque_ids(&fixture.path);
+    let db = rusqlite::Connection::open(&fixture.path).unwrap();
+    for id in &opaque {
+        db.execute("DELETE FROM versions WHERE id = ?1", [id]).unwrap();
+    }
+    db.execute("DELETE FROM versions WHERE id = ?1", [hidden::aux_id(vault_id)]).unwrap();
+    drop(db);
+    drop(vault);
+    let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    let before = opaque_ids(&fixture.path).len();
+    ordinary.create_hidden_space(ORDINARY, HIDDEN).unwrap();
+    let created = opaque_ids(&fixture.path).len();
+    assert!(created <= before + 1, "hidden creation writes only its root while an old device is listed, got {created} vs {before}");
+    drop(ordinary);
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    assert!(hidden.hidden_inbox_public().unwrap().is_none(), "no hidden inbox key rows before the last device updates");
+    assert_eq!(opaque_ids(&fixture.path).len(), created, "unlocking the hidden space writes no opaque key rows");
+    drop(hidden);
+    let profile = profile_statement(&pair, &key, &fingerprint, APP_VERSION);
+    let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    ordinary.add_statements(&[profile]).unwrap();
+    ordinary
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "After update")])
+        .unwrap();
+    drop(ordinary);
+    let seeded = opaque_ids(&fixture.path).len();
+    assert!(seeded > created, "chaff is seeded once every device understands opaque rows");
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    assert!(hidden.hidden_inbox_public().unwrap().is_some(), "the hidden inbox key is installed once chaff exists");
+    assert_eq!(opaque_ids(&fixture.path).len(), seeded, "the key chunks reuse chaff rows instead of adding rows");
+}
+
+#[test]
+fn hidden_inbox_save_is_opaque_and_only_hidden_unlocks_it() {
+    let (fixture, mut vault) = fixture(Some(HIDDEN));
+    let (pair, key, fingerprint) = new_device();
+    with_member(&mut vault, &pair, &key, &fingerprint);
+    drop(vault);
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let public = hidden.hidden_inbox_public().unwrap().unwrap();
+    drop(hidden);
+    let payload = locked_payload("Hidden Inbox Title", "hidden-inbox-user", "hidden-inbox-pass", "hidden-inbox.example");
+    let record = inbox::save_locked_hidden(&fixture.path, &payload, &public, key.clone(), |message| sign_with(&pair, message)).unwrap();
+    let blob = {
+        let db = rusqlite::Connection::open(&fixture.path).unwrap();
+        db.query_row("SELECT blob FROM versions WHERE id = ?1", [record], |row| row.get::<_, Vec<u8>>(0)).unwrap()
+    };
+    assert!(!inbox::looks_like(&blob), "the hidden record is not a plaintext inbox envelope");
+    for needle in [b"Hidden Inbox Title".as_slice(), b"hidden-inbox-user", b"hidden-inbox-pass", b"hidden-inbox.example"] {
+        assert!(!blob.windows(needle.len()).any(|window| window == needle), "plaintext leaked into the opaque inbox row");
+    }
+
+    let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    assert!(ordinary.apply_inbox(2_000, "Desk").unwrap().is_empty(), "the ordinary space never applies a hidden inbox record");
+    assert!(titles(&mut ordinary).is_empty());
+    assert!(ordinary.activity().unwrap().is_empty());
+    let still_there = {
+        let db = rusqlite::Connection::open(&fixture.path).unwrap();
+        db.query_row("SELECT COUNT(*) FROM versions WHERE id = ?1", [record], |row| row.get::<_, i64>(0)).unwrap()
+    };
+    assert_eq!(still_there, 1i64, "the ordinary space leaves the opaque row alone");
+    drop(ordinary);
+
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let results = hidden.apply_inbox(2_001, "Desk").unwrap();
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(results[0].applied, "{results:?}");
+    assert_eq!(results[0].record, record);
+    assert_eq!(titles(&mut hidden), ["Hidden Inbox Title"]);
+    let activity = hidden.activity().unwrap();
+    assert_eq!(activity[0].action, tessera_core::activity::Action::Inbox);
+    assert!(hidden.apply_inbox(2_002, "Desk").unwrap().is_empty(), "an applied hidden record is tombstoned");
+    let still_tombstoned = {
+        let db = rusqlite::Connection::open(&fixture.path).unwrap();
+        db.query_row("SELECT COUNT(*) FROM versions WHERE id = ?1", [record], |row| row.get::<_, i64>(0)).unwrap()
+    };
+    assert_eq!(still_tombstoned, 1i64, "the opaque row is never deleted, it becomes the hidden tombstone");
+    drop(hidden);
+
+    let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    assert!(titles(&mut ordinary).is_empty(), "the ordinary space never sees the hidden entry");
+    assert!(ordinary.apply_inbox(2_003, "Desk").unwrap().is_empty());
+}
+
+#[test]
+fn hidden_inbox_record_has_the_same_size_as_an_ordinary_inbox_record() {
+    let (hidden_fixture, mut hidden_vault) = fixture(Some(HIDDEN));
+    let (plain_fixture, mut plain_vault) = fixture(None);
+    let (pair, key, fingerprint) = new_device();
+    with_member(&mut hidden_vault, &pair, &key, &fingerprint);
+    with_member(&mut plain_vault, &pair, &key, &fingerprint);
+    drop(hidden_vault);
+    drop(plain_vault);
+    let hidden_public = Vault::unlock(&hidden_fixture.path, HIDDEN).unwrap().hidden_inbox_public().unwrap().unwrap();
+    for (index, title) in ["Shop", "Mail with a longer title", "Bank"].into_iter().enumerate() {
+        let payload = locked_payload(title, "user@example.com", "pass-123", "example.com");
+        let ordinary = inbox::save_locked(&plain_fixture.path, &payload, key.clone(), |message| sign_with(&pair, message)).unwrap();
+        let hidden = inbox::save_locked_hidden(&hidden_fixture.path, &payload, &hidden_public, key.clone(), |message| sign_with(&pair, message)).unwrap();
+        let length = |path: &PathBuf, id: tessera_core::Id| -> usize {
+            let db = rusqlite::Connection::open(path).unwrap();
+            let blob: Vec<u8> = db.query_row("SELECT blob FROM versions WHERE id = ?1", [id], |row| row.get(0)).unwrap();
+            blob.len()
+        };
+        let plain_len = length(&plain_fixture.path, ordinary);
+        let hidden_len = length(&hidden_fixture.path, hidden);
+        assert_eq!(hidden_len, plain_len, "payload {index}: hidden record length equals ordinary record length");
+    }
+}
+
+#[test]
+fn hidden_inbox_records_sync_and_apply_only_when_hidden_is_unlocked() {
+    let (fixture, mut vault) = fixture(Some(HIDDEN));
+    let (pair, key, fingerprint) = new_device();
+    with_member(&mut vault, &pair, &key, &fingerprint);
+    drop(vault);
+    let header = Vault::unlock(&fixture.path, ORDINARY).unwrap().header().unwrap();
+    let statements = tessera_core::sync::Replica::open(&fixture.path).unwrap().statements().unwrap();
+    let dir = TempDir::new().unwrap();
+    let second = dir.path().join("second.db");
+    tessera_core::sync::Replica::open(&second).unwrap().join(&header, &statements).unwrap();
+    let hidden_public = Vault::unlock(&fixture.path, HIDDEN).unwrap().hidden_inbox_public().unwrap().unwrap();
+    let payload = locked_payload("Synced Hidden", "sync-user", "sync-pass", "sync.example");
+    let record = inbox::save_locked_hidden(&fixture.path, &payload, &hidden_public, key.clone(), |message| sign_with(&pair, message)).unwrap();
+    sync_pair(&second, "second", &fixture.path, "first");
+    let mut ordinary = Vault::unlock(&second, ORDINARY).unwrap();
+    assert!(ordinary.apply_inbox(2_000, "Phone").unwrap().is_empty(), "ordinary space ignores the synced hidden record");
+    drop(ordinary);
+    let mut hidden = Vault::unlock(&second, HIDDEN).unwrap();
+    let results = hidden.apply_inbox(2_001, "Phone").unwrap();
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(results[0].applied);
+    assert_eq!(results[0].record, record);
+    assert_eq!(titles(&mut hidden), ["Synced Hidden"]);
+}
+
+#[test]
+fn discarding_a_hidden_inbox_record_keeps_an_opaque_row() {
+    let (fixture, mut vault) = fixture(Some(HIDDEN));
+    let (pair, key, fingerprint) = new_device();
+    with_member(&mut vault, &pair, &key, &fingerprint);
+    drop(vault);
+    let public = Vault::unlock(&fixture.path, HIDDEN).unwrap().hidden_inbox_public().unwrap().unwrap();
+    let payload = locked_payload("Discarded", "user", "pass", "discard.example");
+    let record = inbox::save_locked_hidden(&fixture.path, &payload, &public, key.clone(), |message| sign_with(&pair, message)).unwrap();
+    let before = {
+        let db = rusqlite::Connection::open(&fixture.path).unwrap();
+        db.query_row("SELECT blob FROM versions WHERE id = ?1", [record], |row| row.get::<_, Vec<u8>>(0)).unwrap()
+    };
+    inbox::discard_locked(&fixture.path, record).unwrap();
+    let after = {
+        let db = rusqlite::Connection::open(&fixture.path).unwrap();
+        db.query_row("SELECT blob FROM versions WHERE id = ?1", [record], |row| row.get::<_, Vec<u8>>(0)).unwrap()
+    };
+    assert_eq!(before.len(), after.len(), "the hidden inbox row keeps its shape when discarded");
+    assert!(!inbox::looks_like(&after));
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    assert!(hidden.apply_inbox(2_000, "Desk").unwrap().is_empty());
+    assert!(titles(&mut hidden).is_empty());
+}
+
+
+fn simulate_inbox_traffic(seed: u64, years: usize, signer_len: usize) -> (f64, f64) {
+    let mut count = 0usize;
+    let mut bytes = 0usize;
+    for year in 0..years as u64 {
+        let events = (hidden::chance(seed, b"inbox-events", year) * 6.0) as usize;
+        for event in 0..events {
+            let slot = year * 16 + event as u64;
+            let length = |label: &[u8], low: usize, span: usize| -> usize {
+                low + (hidden::chance(seed, label, slot) * span as f64) as usize
+            };
+            let title = "t".repeat(length(b"inbox-title", 1, 40));
+            let username = "u@e.com".chars().cycle().take(length(b"inbox-user", 1, 60)).collect::<String>();
+            let password = "p".repeat(length(b"inbox-pass", 8, 64));
+            let domain = format!("{}.example", "d".repeat(length(b"inbox-domain", 1, 30)));
+            let payload = locked_payload(&title, &username, &password, &domain);
+            let size = inbox::hidden_envelope_len(&payload, signer_len, 4627).unwrap();
+            count += 1;
+            bytes += size;
+        }
+    }
+    (count as f64, bytes as f64)
+}
+
+#[test]
+fn deniability_inbox_counts_and_sizes_are_indistinguishable() {
+    let (_, key, _) = new_device();
+    let signer_len = key.len();
+    let vaults = 2000usize;
+    let years = 5usize;
+    let mut plain = Vec::with_capacity(vaults);
+    let mut hidden_group = Vec::with_capacity(vaults);
+    for index in 0..vaults {
+        plain.push(simulate_inbox_traffic(split_seed(index, 0x1_B0_2026), years, signer_len));
+        hidden_group.push(simulate_inbox_traffic(split_seed(index, 0x2_B0_2026), years, signer_len));
+    }
+    let critical = 1.36 * (2.0_f64 / vaults as f64).sqrt();
+    let count_d = ks_statistic_ties(
+        &plain.iter().map(|(count, _)| *count).collect::<Vec<_>>(),
+        &hidden_group.iter().map(|(count, _)| *count).collect::<Vec<_>>(),
+    );
+    let size_d = ks_statistic_ties(
+        &plain.iter().map(|(_, bytes)| *bytes).collect::<Vec<_>>(),
+        &hidden_group.iter().map(|(_, bytes)| *bytes).collect::<Vec<_>>(),
+    );
+    eprintln!("inbox deniability KS count: D={count_d:.4}, critical={critical:.4}");
+    eprintln!("inbox deniability KS size: D={size_d:.4}, critical={critical:.4}");
+    assert!(count_d < critical, "inbox counts tell ordinary and hidden saves apart: {count_d} >= {critical}");
+    assert!(size_d < critical, "inbox sizes tell ordinary and hidden saves apart: {size_d} >= {critical}");
 }

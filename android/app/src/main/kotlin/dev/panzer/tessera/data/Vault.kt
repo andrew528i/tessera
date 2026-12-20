@@ -121,6 +121,7 @@ class Vault(
     private var backfill: Job? = null
     private val serving = Mutex()
     @Volatile private var hiddenOpen = false
+    @Volatile private var lastSpaceHidden = false
 
     private val _stage = MutableStateFlow(if (core.isSetUp()) Stage.Locked else Stage.Unpaired)
     val stage: StateFlow<Stage> = _stage.asStateFlow()
@@ -288,6 +289,7 @@ class Vault(
         }
         settings.forgetVault()
         Diagnostics.log("vault", "this phone left its vault and was reset")
+        lastSpaceHidden = false
         forget()
         _sync.value = SyncState()
         _stage.value = Stage.Unpaired
@@ -316,9 +318,12 @@ class Vault(
         reload()
         _hiddenInfo.value = runCatching { call { it.hiddenStatus() } }.getOrNull()
         hiddenOpen = runCatching { call { it.isHidden() } }.getOrDefault(false)
+        lastSpaceHidden = hiddenOpen
     }
 
     fun isHidden(): Boolean = hiddenOpen
+
+    fun isHiddenLastSpace(): Boolean = lastSpaceHidden
 
     fun clearLockedNotice() {
         _lockedNotice.value = null
@@ -340,6 +345,7 @@ class Vault(
         viaApp: Boolean = false,
     ): String {
         val created = System.currentTimeMillis()
+        val hidden = lastSpaceHidden
         val record = withContext(Dispatchers.IO) {
             core.saveLocked(
                 domain,
@@ -358,10 +364,14 @@ class Vault(
                 viaApp,
             )
         }
-        withContext(Dispatchers.IO) {
-            locked.keep(LockedLogin(record, title, username, password, domain, packageName, url, created))
+        if (!hidden) {
+            withContext(Dispatchers.IO) {
+                locked.keep(LockedLogin(record, title, username, password, domain, packageName, url, created))
+            }
+            Diagnostics.log("inbox", "saved a login for ${domain ?: packageName} to the inbox as $record")
+        } else {
+            Diagnostics.log("inbox", "kept a login for the inbox")
         }
-        Diagnostics.log("inbox", "saved a login for ${domain ?: packageName} to the inbox as $record")
         return record
     }
 

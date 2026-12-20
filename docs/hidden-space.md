@@ -60,6 +60,12 @@ Until then nothing opaque beyond the hidden root is written. A hidden space can 
 
 A new `.tessera` backup carries the opaque rows, so restoring it on a fresh device keeps the hidden space. An ordinary import into another vault carries only the open space. An old backup still restores as before. Sync treats opaque rows like every other row; a device with only the ordinary space open stores, syncs and re-wraps them and never drops or repairs them.
 
+### Locked saves through the inbox
+
+When the hidden space was the last open space and the vault is locked, a save goes into the inbox as an opaque hidden record. It uses the same ML-KEM envelope, padding and signature shape as an ordinary inbox record and is exactly as long; to the ordinary space it is one more opaque row it ignores. The hidden space has its own inbox key pair, kept as hidden items in chaff-shaped rows; installing those rows swaps existing chaff rather than adding rows, and waits until every listed device understands opaque rows like all other opaque data. Until then a locked save is refused rather than stored where the ordinary space could see it.
+
+A hidden record is applied only when the hidden space itself is unlocked; the ordinary space never applies or shows it. Discarding a hidden record replaces its plaintext with an opaque tombstone, leaving the row opaque like chaff. A hidden save leaves no local draft on the device.
+
 ## Traces outside the vault
 
 - the diagnostics journal and the activity log say nothing about the hidden space, including unlocks and errors;
@@ -67,5 +73,5 @@ A new `.tessera` backup carries the opaque rows, so restoring it on a fresh devi
 - Recent, search history, notifications, quick tiles, shortcuts and widgets see only the open space;
 - the clipboard is cleared as usual and secure fields disable keyboard learning;
 - Android backup is disabled for the app, and `FLAG_SECURE` stays on while the hidden space is open;
-- the devices list and the inbox do not expose hidden saves;
+- the devices list and the inbox do not expose hidden saves: hidden saves are opaque inbox records applied only by the hidden space, with generic diagnostics lines that carry no title, username, domain or password;
 - on Desktop, the tray, the quick window's history and portal tokens see only the open space.

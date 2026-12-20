@@ -289,17 +289,47 @@ class HiddenSpaceTest {
         compose.onNodeWithTag("lock").performClick()
         waitFor("password")
 
+        val hiddenLockedTitle = "hidden-locked-title-73"
+        val hiddenLockedUser = "hidden-locked-user-73"
+        val hiddenLockedPass = "hidden-locked-pass-73"
+        val hiddenLockedDomain = "hidden-locked.example"
+        runBlocking {
+            app.vault.saveLocked(
+                hiddenLockedDomain,
+                null,
+                hiddenLockedTitle,
+                hiddenLockedUser,
+                hiddenLockedPass,
+                "https://$hiddenLockedDomain",
+                null,
+            )
+            assertEquals("the vault stays locked after a hidden locked save", Stage.Locked, app.vault.stage.value)
+            assertTrue("a hidden locked save keeps no local draft", app.locked.load().isEmpty())
+            app.vault.unlock(ordinary)
+            app.vault.enter()
+            assertTrue("the ordinary space never sees the hidden locked save", app.vault.entries.value.none { it.title == hiddenLockedTitle })
+            assertTrue(app.vault.entries.value.none { it.username == hiddenLockedUser })
+            app.vault.lock()
+            app.vault.unlock(hidden)
+            app.vault.enter()
+            assertTrue("the hidden space applies its locked save", app.vault.entries.value.any { it.title == hiddenLockedTitle })
+            assertTrue(app.vault.applyPending(notify = false) == 0)
+            app.vault.lock()
+        }
+        waitFor("password")
+
         assertTrue(app.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP == 0)
         val files = textFiles()
         for (file in files) {
-            assertFalse("${file.path} mentions the hidden entry", contains(file, hiddenTitle))
-            assertFalse("${file.path} mentions the hidden website", contains(file, hiddenDomain))
-            assertFalse("${file.path} mentions the hidden password", contains(file, hidden))
+            for (marker in listOf(hiddenTitle, hiddenDomain, hidden, hiddenLockedTitle, hiddenLockedDomain, hiddenLockedUser, hiddenLockedPass)) {
+                assertFalse("${file.path} mentions a hidden value", contains(file, marker))
+            }
         }
         assertFalse("no website icon is cached for a hidden site", File(File(app.cacheDir, "website-icons"), "$hiddenDomain.png").exists())
         val journal = Diagnostics.records().joinToString("\n") { "${it.area} ${it.message}" }
-        assertFalse("the diagnostics journal mentions the hidden entry: $journal", journal.contains(hiddenTitle) || journal.contains(hiddenDomain))
-        assertFalse("the diagnostics journal mentions the hidden password: $journal", journal.contains(hidden))
+        for (marker in listOf(hiddenTitle, hiddenDomain, hidden, hiddenLockedTitle, hiddenLockedDomain, hiddenLockedUser, hiddenLockedPass)) {
+            assertFalse("the diagnostics journal mentions a hidden value: $journal", journal.contains(marker))
+        }
         assertFalse("the diagnostics journal mentions the hidden space: $journal", journal.lowercase().contains("hidden space"))
         leaveFresh(ordinary)
     }

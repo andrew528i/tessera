@@ -13,7 +13,8 @@ use tempfile::TempDir;
 use tessera_core::crypto::KdfParams;
 use tessera_core::id::Id;
 use tessera_core::item::field;
-use tessera_core::members::{Claim, DeviceKind};
+use tessera_core::inbox::{self, LockedLogin};
+use tessera_core::members::{self, Claim, DeviceKind, APP_VERSION};
 use tessera_core::protocol::{Blob, Hello, Page, Welcome};
 use tessera_core::save::{SaveOutcome, SaveRequest, Target};
 use tessera_core::sync::{self, Applied, Remote, Replica, Report};
@@ -3032,6 +3033,7 @@ enum HiddenAction {
     CreateHidden { title: u8, password: u8 },
     EditHidden { key: u16, title: u8 },
     DeleteHidden { key: u16 },
+    LockedInbox { title: u8, password: u8 },
 }
 
 struct HiddenRules {
@@ -3094,6 +3096,38 @@ fn column_profile(path: &PathBuf) -> std::result::Result<(usize, Vec<(u32, usize
     Ok((rows.len(), profile))
 }
 
+fn rule9_device() -> (aws_lc_rs::signature::PqdsaKeyPair, Vec<u8>, String) {
+    use aws_lc_rs::encoding::AsDer;
+    use aws_lc_rs::signature::{KeyPair, ML_DSA_87_SIGNING, PqdsaKeyPair};
+    let pair = PqdsaKeyPair::generate(&ML_DSA_87_SIGNING).unwrap();
+    let key = pair.public_key().as_der().unwrap().as_ref().to_vec();
+    let fingerprint = members::fingerprint(&key);
+    (pair, key, fingerprint)
+}
+
+fn rule9_sign(pair: &aws_lc_rs::signature::PqdsaKeyPair, message: &[u8]) -> tessera_core::Result<Vec<u8>> {
+    let mut signature = vec![0; 4627];
+    let length = pair.sign(message, &mut signature).map_err(|_| Error::Crypto)?;
+    signature.truncate(length);
+    Ok(signature)
+}
+
+fn rule9_member(vault: &mut Vault, pair: &aws_lc_rs::signature::PqdsaKeyPair, key: &[u8], fingerprint: &str) -> std::result::Result<(), String> {
+    let add = vault
+        .sign_claim(Claim::Add { fingerprint: fingerprint.to_owned(), name: "Rule9".into(), kind: DeviceKind::Desktop })
+        .map_err(|error| error.to_string())?;
+    let claim = Claim::Profile {
+        fingerprint: fingerprint.to_owned(),
+        kind: DeviceKind::Desktop,
+        addresses: Vec::new(),
+        push: None,
+        version: APP_VERSION,
+    };
+    let profile = members::sign_device(claim, u64::from(APP_VERSION), key, |message| rule9_sign(pair, message))
+        .map_err(|error| error.to_string())?;
+    vault.add_statements(&[add, profile]).map_err(|error| error.to_string())
+}
+
 fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Result<usize, String> {
     let directory = tempfile::tempdir().map_err(|error| error.to_string())?;
     let hidden_path = directory.path().join("hidden.db");
@@ -3101,6 +3135,13 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
     let mut hidden_vault = Vault::create_with_hidden(&hidden_path, PASSWORD, Some(HIDDEN_PASSWORD), kdf()).map_err(|error| error.to_string())?;
     let mut plain_vault = Vault::create_with_hidden(&plain_path, PASSWORD, None, kdf()).map_err(|error| error.to_string())?;
     let mut hidden_view = Vault::unlock(&hidden_path, HIDDEN_PASSWORD).map_err(|error| error.to_string())?;
+    let (rule9_pair, rule9_key, rule9_fingerprint) = rule9_device();
+    rule9_member(&mut hidden_vault, &rule9_pair, &rule9_key, &rule9_fingerprint)?;
+    rule9_member(&mut plain_vault, &rule9_pair, &rule9_key, &rule9_fingerprint)?;
+    let hidden_inbox_public = hidden_view
+        .hidden_inbox_public()
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| "hidden inbox key missing".to_owned())?;
     let mut state = HiddenRules { ordinary: BTreeMap::new(), hidden: BTreeMap::new(), next: 1 };
     let mut rng = seed | 1;
     let mut next = move || {
@@ -3123,14 +3164,19 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
             HiddenAction::DeleteOrdinary { key: ord_keys[(next() as usize) % ord_keys.len()] }
         } else if roll < 75 && state.hidden.len() < 30 {
             HiddenAction::CreateHidden { title: (next() % 3) as u8, password: (next() % 3) as u8 }
-        } else if roll < 90 && !hid_keys.is_empty() {
+        } else if roll < 88 && !hid_keys.is_empty() {
             HiddenAction::EditHidden { key: hid_keys[(next() as usize) % hid_keys.len()], title: (next() % 3) as u8 }
+        } else if roll < 92 {
+            HiddenAction::LockedInbox { title: (next() % 3) as u8, password: (next() % 3) as u8 }
         } else if !hid_keys.is_empty() {
             HiddenAction::DeleteHidden { key: hid_keys[(next() as usize) % hid_keys.len()] }
         } else {
             HiddenAction::CreateHidden { title: (next() % 3) as u8, password: (next() % 3) as u8 }
         };
         actions.push(action);
+    }
+    if !actions.iter().any(|action| matches!(action, HiddenAction::LockedInbox { .. })) {
+        actions.push(HiddenAction::LockedInbox { title: 0, password: 0 });
     }
     let titles = ["Shop", "Mail", "Bank"];
     let secrets = ["pass-one", "pass-two", "pass-three"];
@@ -3189,6 +3235,31 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
                 hidden_view.purge_item(id).map_err(|error| error.to_string())?;
                 state.hidden.remove(key);
             }
+            HiddenAction::LockedInbox { title, password } => {
+                let payload = LockedLogin {
+                    title: format!("{} {step}", titles[*title as usize % 3]),
+                    username: Some("rule9@example.com".into()),
+                    password: secrets[*password as usize % 3].to_owned(),
+                    domain: Some("inbox.example".into()),
+                    package: None,
+                    origin: None,
+                    created: 1_700_000_000_000,
+                    device: Default::default(),
+                    update: None,
+                    group: None,
+                    as_new: false,
+                    via_app: false,
+                };
+                inbox::save_locked_hidden(&hidden_path, &payload, &hidden_inbox_public, rule9_key.clone(), |message| {
+                    rule9_sign(&rule9_pair, message)
+                })
+                .map_err(|error| format!("hidden inbox step {step}: {error}\n{}", describe_hidden(&state, &actions[..=step])))?;
+                inbox::save_locked(&plain_path, &payload, rule9_key.clone(), |message| rule9_sign(&rule9_pair, message))
+                    .map_err(|error| format!("plain inbox step {step}: {error}\n{}", describe_hidden(&state, &actions[..=step])))?;
+                drop(hidden_view);
+                hidden_view = Vault::unlock(&hidden_path, HIDDEN_PASSWORD).map_err(|error| error.to_string())?;
+                hidden_view.hidden_inbox_public().map_err(|error| error.to_string())?;
+            }
         }
         let ordinary_after = ordinary_items_snapshot(&mut hidden_vault);
         let hidden_after = hidden_snapshot(&mut hidden_view);
@@ -3200,6 +3271,10 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
             }
             HiddenAction::CreateHidden { .. } | HiddenAction::EditHidden { .. } | HiddenAction::DeleteHidden { .. } => {
                 assert_eq!(ordinary_before, ordinary_after, "rule 9: a hidden action changed ordinary data at step {step}: {}", describe_hidden(&state, &actions[..=step]));
+            }
+            HiddenAction::LockedInbox { .. } => {
+                assert_eq!(ordinary_before, ordinary_after, "rule 9: a hidden inbox save changed ordinary data at step {step}: {}", describe_hidden(&state, &actions[..=step]));
+                assert_eq!(hidden_before, hidden_after, "rule 9: a locked inbox save changed hidden entries at step {step}: {}", describe_hidden(&state, &actions[..=step]));
             }
         }
         let ordinary_titles: Vec<String> = ordinary_after

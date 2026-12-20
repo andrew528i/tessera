@@ -2088,13 +2088,13 @@ impl Tessera {
         }
         let current_vault = Vault::unlock(&self.replica, current.as_bytes())?;
         let mut vault = current_vault;
-        if hidden.is_none() {
-            vault.change_password(new.as_bytes(), KdfParams::recommended()?)?;
-        } else {
+        if let Some(hidden) = &hidden {
             let header = vault.header()?;
             let next = KdfParams { salt: header.kdf.salt.clone(), ..KdfParams::recommended()? };
             vault.change_password(new.as_bytes(), next)?;
-            vault.create_hidden_space(new.as_bytes(), hidden.as_ref().unwrap().as_bytes())?;
+            vault.create_hidden_space(new.as_bytes(), hidden.as_bytes())?;
+        } else {
+            vault.change_password(new.as_bytes(), KdfParams::recommended()?)?;
         }
         *lock(&self.hidden_last) = None;
         *lock(&self.vault) = Some(vault);

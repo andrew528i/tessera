@@ -3250,7 +3250,9 @@ fn ordinary_items_snapshot(vault: &mut Vault) -> BTreeMap<Id, Item> {
     vault.items().unwrap().cloned().map(|item| (item.id, item)).collect()
 }
 
-fn column_profile(path: &PathBuf) -> std::result::Result<(usize, Vec<(u32, usize, usize, bool, usize)>), String> {
+type ColumnProfile = (usize, Vec<(u32, usize, usize, bool, usize)>);
+
+fn column_profile(path: &PathBuf) -> std::result::Result<ColumnProfile, String> {
     let db = rusqlite::Connection::open(path).map_err(|error| error.to_string())?;
     let mut statement = db.prepare("SELECT id, vector, epoch, blob, source FROM versions ORDER BY id, seq").map_err(|error| error.to_string())?;
     let rows = statement
@@ -3339,7 +3341,7 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
     let pick = |next: &mut dyn FnMut() -> u64, keys: &[u16]| -> (u16, Option<u16>) {
         let at = (next() as usize) % keys.len();
         let first = keys[at];
-        if keys.len() > 1 && next() % 2 == 0 {
+        if keys.len() > 1 && next().is_multiple_of(2) {
             let second = keys[(at + 1 + (next() as usize) % (keys.len() - 1)) % keys.len()];
             (first, Some(second))
         } else {
@@ -3726,7 +3728,7 @@ fn scenario_hidden_rule9_soak() {
         }
         chains += 1;
         seed = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        if chains % 25 == 0 {
+        if chains.is_multiple_of(25) {
             eprintln!("hidden soak: {chains} chains, {}s", started.elapsed().as_secs());
         }
     }

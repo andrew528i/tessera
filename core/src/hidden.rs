@@ -314,10 +314,8 @@ pub fn plan(state: &ChaffState, size: &VaultSize, allowed: bool, now: u64, new_e
             if *opaque_rows >= ceiling || *opaque_bytes >= byte_ceiling {
                 break;
             }
-            if !initial {
-                if next.day_count >= DAILY_CAP {
-                    break;
-                }
+            if !initial && next.day_count >= DAILY_CAP {
+                break;
             }
             *opaque_rows += 1;
             *opaque_bytes += 2048;
@@ -444,7 +442,7 @@ mod tests {
             assert_eq!(ratio, ratio_from_seed(seed * 7919));
             assert_eq!(target_for(0, ratio), FLOOR);
             let target = target_for(1000, ratio);
-            assert!(target >= 500 && target <= 1500);
+            assert!((500..=1500).contains(&target));
         }
     }
 }

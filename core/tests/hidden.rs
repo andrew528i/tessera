@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
 use tessera_core::crypto::KdfParams;
@@ -142,7 +142,7 @@ fn creating_later_reuses_chaff_and_hidden_creation_does_not_change_the_count() {
     let (fixture, mut vault) = fixture(None);
     for index in 0..20 {
         vault
-            .create_item(Kind::Login, &[Change::set(field::TITLE, &format!("Site {index}"))])
+            .create_item(Kind::Login, &[Change::set(field::TITLE, format!("Site {index}"))])
             .unwrap();
     }
     vault.create_hidden_space(ORDINARY, HIDDEN).unwrap();
@@ -153,7 +153,7 @@ fn creating_later_reuses_chaff_and_hidden_creation_does_not_change_the_count() {
     let mut previous = before;
     for index in 0..10 {
         hidden
-            .create_item(Kind::Login, &[Change::set(field::TITLE, &format!("Hidden {index}"))])
+            .create_item(Kind::Login, &[Change::set(field::TITLE, format!("Hidden {index}"))])
             .unwrap();
         let now = opaque_ids(&fixture.path).len();
         assert_eq!(now, previous, "a hidden entry reuses a chaff row while the pool has room");
@@ -229,7 +229,7 @@ fn ordinary_writes_re_wrap_random_opaque_rows() {
     let mut vault = Vault::unlock(&fixture.path, ORDINARY).unwrap();
     for index in 0..5 {
         vault
-            .create_item(Kind::Note, &[Change::set(field::TITLE, &format!("Write {index}"))])
+            .create_item(Kind::Note, &[Change::set(field::TITLE, format!("Write {index}"))])
             .unwrap();
     }
     let db = rusqlite::Connection::open(&fixture.path).unwrap();
@@ -291,14 +291,14 @@ fn chaff_waits_until_every_device_understands_opaque_rows() {
     let statement = vault.sign_claim(Claim::Add { fingerprint: fingerprint.clone(), name: "Old phone".into(), kind: DeviceKind::Mobile }).unwrap();
     vault.add_statements(&[statement]).unwrap();
     for index in 0..120 {
-        vault.create_item(Kind::Login, &[Change::set(field::TITLE, &format!("Site {index}"))]).unwrap();
+        vault.create_item(Kind::Login, &[Change::set(field::TITLE, format!("Site {index}"))]).unwrap();
     }
     assert_eq!(opaque_ids(&fixture.path).len(), before, "chaff does not grow while an old device is in the list");
     let profile = profile_statement(&pair, &key, &fingerprint, APP_VERSION);
     vault.add_statements(&[profile]).unwrap();
     let mut vault = Vault::unlock(&fixture.path, ORDINARY).unwrap();
     for index in 0..64 {
-        vault.create_item(Kind::Login, &[Change::set(field::TITLE, &format!("After update {index}"))]).unwrap();
+        vault.create_item(Kind::Login, &[Change::set(field::TITLE, format!("After update {index}"))]).unwrap();
     }
     assert!(opaque_ids(&fixture.path).len() > before, "chaff starts once the last device reports the new version");
 }
@@ -345,7 +345,7 @@ fn old_backups_still_import_and_existing_vaults_open_unchanged() {
     let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/backup.tessera")).unwrap();
     let info = tessera_core::backup::info(&bytes).unwrap();
     let (_, backup) = tessera_core::backup::open(&bytes, b"correct horse battery").unwrap();
-    assert!(backup.items.len() > 0);
+    assert!(!backup.items.is_empty());
     let directory = TempDir::new().unwrap();
     let path = directory.path().join("replica.db");
     let mut vault = Vault::create(&path, b"correct horse battery", info.kdf).unwrap();
@@ -354,7 +354,7 @@ fn old_backups_still_import_and_existing_vaults_open_unchanged() {
     assert!(Vault::unlock(&path, b"correct horse battery").unwrap().space() == Space::Ordinary);
 }
 
-fn sync_pair(client: &PathBuf, client_name: &str, server: &PathBuf, server_name: &str) {
+fn sync_pair(client: &Path, client_name: &str, server: &Path, server_name: &str) {
     struct Direct {
         server: tessera_core::sync::Replica,
         client: String,
@@ -891,8 +891,8 @@ fn deniability_inbox_counts_and_sizes_are_indistinguishable() {
     let mut plain = Vec::with_capacity(vaults);
     let mut hidden_group = Vec::with_capacity(vaults);
     for index in 0..vaults {
-        plain.push(simulate_inbox_traffic(split_seed(index, 0x1_B0_2026), years, signer_len));
-        hidden_group.push(simulate_inbox_traffic(split_seed(index, 0x2_B0_2026), years, signer_len));
+        plain.push(simulate_inbox_traffic(split_seed(index, 0x01B0_2026), years, signer_len));
+        hidden_group.push(simulate_inbox_traffic(split_seed(index, 0x02B0_2026), years, signer_len));
     }
     let critical = 1.36 * (2.0_f64 / vaults as f64).sqrt();
     let count_d = ks_statistic_ties(

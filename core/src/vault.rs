@@ -2556,7 +2556,7 @@ impl Vault {
             groups.entry(row.id).or_default().push(row);
         }
         enum Found {
-            Record(inbox::HiddenRecord),
+            Record(Box<inbox::HiddenRecord>),
             Rejected(String),
         }
         let mut candidates: Vec<(Id, Found)> = Vec::new();
@@ -2573,7 +2573,7 @@ impl Vault {
                 }
                 match inbox::open_hidden_record(&pair.secret, header.vault, row.id, &inner) {
                     Ok(record) => {
-                        found = Some(Found::Record(record));
+                        found = Some(Found::Record(Box::new(record)));
                         break;
                     }
                     Err(Error::Invalid(message)) => rejected = Some(Found::Rejected(message)),
@@ -2592,7 +2592,7 @@ impl Vault {
                     results.push(inbox::AppliedRecord { record, item: None, applied: false, reason, title: None, username: None, result: None });
                     continue;
                 }
-                Found::Record(record_payload) => record_payload,
+                Found::Record(record_payload) => *record_payload,
             };
             if !members.contains(&crate::members::fingerprint(&payload.signer)) {
                 self.tombstone_inbox(record)?;

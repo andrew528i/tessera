@@ -135,4 +135,11 @@
     <string name="browser_hint_row_title">Autouzupełnianie %1$s</string>
     <string name="setup_codes_title">Kody z powiadomień</string>
     <string name="setup_codes_text">Odczytuje kody jednorazowe i linki potwierdzające z powiadomień Gmaila i innych aplikacji pocztowych i proponuje kod podczas wpisywania. Kody pozostają w pamięci przez 5 minut i nigdy nie są zapisywane.</string>
+    <string name="hidden_add_option">Dodaj ukrytą przestrzeń (opcjonalnie)</string>
+    <string name="hidden_password">Ukryte hasło (co najmniej 8 znaków)</string>
+    <string name="hidden_repeat">Powtórz ukryte hasło</string>
+    <string name="hidden_different">Ukryte hasło musi różnić się od hasła głównego</string>
+    <string name="hidden_create_option">Utwórz ukrytą przestrzeń</string>
+    <string name="hidden_warning_waiting">Zaprzeczalność jest słabsza: nie wszystkie urządzenia rozumieją jeszcze ukrytą przestrzeń</string>
+    <string name="hidden_warning_size">Zaprzeczalność jest słabsza: ukryta przestrzeń jest większa niż jej cel</string>
 </resources>

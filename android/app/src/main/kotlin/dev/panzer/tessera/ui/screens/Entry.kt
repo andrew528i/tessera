@@ -122,18 +122,24 @@ private fun CreateScreen(activity: FragmentActivity, onCreated: () -> Unit) {
     val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
+    var hiddenOpen by remember { mutableStateOf(false) }
+    var hidden by remember { mutableStateOf("") }
+    var hiddenRepeat by remember { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf(Build.MODEL ?: "Phone") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val long = password.length >= MIN_PASSWORD
     val same = repeat == password
+    val hiddenSame = hiddenRepeat == hidden
+    val hiddenDifferent = hidden != password
+    val hiddenOk = !hiddenOpen || (hidden.length >= MIN_PASSWORD && hiddenSame && hiddenDifferent)
 
     fun create() {
-        if (!long || !same || busy) return
+        if (!long || !same || !hiddenOk || busy) return
         busy = true
         error = null
         scope.launch(Dispatchers.Main.immediate) {
-            runCatching { app.vault.createVault(password, name.trim().ifEmpty { "Phone" }) }
+            runCatching { app.vault.createVault(password, name.trim().ifEmpty { "Phone" }, if (hiddenOpen) hidden else null) }
                 .onSuccess { onCreated() }
                 .onFailure { error = describe(activity, it) }
             busy = false
@@ -154,8 +160,15 @@ private fun CreateScreen(activity: FragmentActivity, onCreated: () -> Unit) {
         TesseraTextField(value = repeat, onValueChange = { repeat = it }, label = stringResource(R.string.create_repeat), secret = true, tag = "repeatPassword")
         if (repeat.isNotEmpty() && !same) Text(stringResource(R.string.create_mismatch), color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("passwordMismatch"))
         TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { create() }, tag = "deviceName")
+        QuietButton(stringResource(R.string.hidden_add_option), onClick = { hiddenOpen = !hiddenOpen }, tag = "hiddenToggle")
+        if (hiddenOpen) {
+            TesseraTextField(value = hidden, onValueChange = { hidden = it }, label = stringResource(R.string.hidden_password), secret = true, tag = "hiddenPassword")
+            TesseraTextField(value = hiddenRepeat, onValueChange = { hiddenRepeat = it }, label = stringResource(R.string.hidden_repeat), secret = true, tag = "hiddenRepeat")
+            if (hiddenRepeat.isNotEmpty() && !hiddenSame) Text(stringResource(R.string.create_mismatch), color = Palette.danger, style = MaterialTheme.typography.bodyMedium)
+            if (hidden.isNotEmpty() && !hiddenDifferent) Text(stringResource(R.string.hidden_different), color = Palette.danger, style = MaterialTheme.typography.bodyMedium)
+        }
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("createError")) }
-        PrimaryButton(text = stringResource(R.string.create_button), onClick = { create() }, enabled = long && same, busy = busy, tag = "create")
+        PrimaryButton(text = stringResource(R.string.create_button), onClick = { create() }, enabled = long && same && hiddenOk, busy = busy, tag = "create")
     }
 }
 

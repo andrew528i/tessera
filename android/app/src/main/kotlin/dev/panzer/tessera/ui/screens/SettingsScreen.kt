@@ -467,15 +467,20 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
     var current by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
+    var hiddenOpen by remember { mutableStateOf(false) }
+    var hidden by remember { mutableStateOf("") }
+    var hiddenRepeat by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val hiddenOk = !hiddenOpen || (hidden.length >= 8 && hidden == hiddenRepeat && hidden != current && hidden != new)
 
-    fun ready() = !busy && current.isNotEmpty() && new.length >= 8 && new == repeat
+    fun ready() = !busy && current.isNotEmpty() && new.length >= 8 && new == repeat && hiddenOk
 
     fun change() {
+        if (!ready()) return
         busy = true
         scope.launch(Dispatchers.Main.immediate) {
-            runCatching { app.vault.changePassword(current, new) }
+            runCatching { app.vault.changePassword(current, new, if (hiddenOpen) hidden else null) }
                 .onSuccess {
                     app.biometric.disable()
                     app.settings.setBiometric(false)
@@ -499,6 +504,13 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
                     if (new.isNotEmpty() && new.length < 8) Text(stringResource(R.string.settings_password_short), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
                     TesseraTextField(repeat, { repeat = it }, stringResource(R.string.settings_repeat_password), secret = true, imeAction = ImeAction.Done, onDone = { if (ready()) change() }, tag = "repeatPassword")
                     if (repeat.isNotEmpty() && repeat != new) Text(stringResource(R.string.settings_passwords_differ), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
+                    QuietButton(stringResource(R.string.hidden_create_option), onClick = { hiddenOpen = !hiddenOpen }, tag = "hiddenCreateToggle")
+                    if (hiddenOpen) {
+                        TesseraTextField(hidden, { hidden = it }, stringResource(R.string.hidden_password), secret = true, tag = "hiddenPassword")
+                        TesseraTextField(hiddenRepeat, { hiddenRepeat = it }, stringResource(R.string.hidden_repeat), secret = true, tag = "hiddenRepeat")
+                        if (hidden.isNotEmpty() && (hidden == current || hidden == new)) Text(stringResource(R.string.hidden_different), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
+                        if (hiddenRepeat.isNotEmpty() && hiddenRepeat != hidden) Text(stringResource(R.string.settings_passwords_differ), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
+                    }
                     Text(stringResource(R.string.settings_password_spreads), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
                     error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
                 }

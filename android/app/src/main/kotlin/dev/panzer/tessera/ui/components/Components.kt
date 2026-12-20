@@ -122,15 +122,16 @@ fun rememberWebsiteIcon(websites: List<String>): ImageBitmap? {
             }
         }
         if (value == null) {
+            val hidden = vault.isHidden()
             var shown: String? = null
             websites.mapNotNull(Search::site).distinct().forEach { site ->
-                val found = WebsiteIcons.load(context, site) ?: return@forEach
+                val found = WebsiteIcons.load(context, site, fetch = !hidden) ?: return@forEach
                 if (found.width > (value?.width ?: 0)) {
                     value = normalizeIcon(found)
                     shown = site
                 }
             }
-            shown?.let { site -> WebsiteIcons.sharper(context, site)?.let { value = normalizeIcon(it) } }
+            if (!hidden) shown?.let { site -> WebsiteIcons.sharper(context, site)?.let { value = normalizeIcon(it) } }
         }
     }
     return icon

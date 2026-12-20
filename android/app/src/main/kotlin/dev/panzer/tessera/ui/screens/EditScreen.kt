@@ -886,8 +886,10 @@ private fun SiteIcon(title: String, site: String?) {
             icon = null
             return@LaunchedEffect
         }
+        val hidden = TesseraApplication.of(context).vault.isHidden()
         val cached = WebsiteIcons.load(context, site, fetch = false)
         if (cached != null || asked == 0) icon = cached?.let(::normalizeIcon)
+        if (hidden) return@LaunchedEffect
         if (asked == 0) delay(ICON_REFRESH_DELAY_MILLIS)
         loading = true
         try {

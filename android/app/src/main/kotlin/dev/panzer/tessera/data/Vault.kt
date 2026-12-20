@@ -5,6 +5,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import dev.panzer.tessera.Features
+import dev.panzer.tessera.autofill.BrowserDomains
+import dev.panzer.tessera.autofill.ConfirmedSaves
+import dev.panzer.tessera.autofill.PendingGenerated
+import dev.panzer.tessera.autofill.RecentLogins
 import dev.panzer.tessera.autofill.Target as FillTarget
 import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.USERNAME
@@ -31,6 +35,7 @@ import uniffi.tessera.AttachmentInfo
 import uniffi.tessera.Code
 import uniffi.tessera.Entry
 import uniffi.tessera.FieldValue
+import uniffi.tessera.HiddenInfo
 import uniffi.tessera.ActivityInfo
 import uniffi.tessera.ExportedFile
 import uniffi.tessera.FileImportResult
@@ -115,6 +120,7 @@ class Vault(
     private var pendingSync: Job? = null
     private var backfill: Job? = null
     private val serving = Mutex()
+    @Volatile private var hiddenOpen = false
 
     private val _stage = MutableStateFlow(if (core.isSetUp()) Stage.Locked else Stage.Unpaired)
     val stage: StateFlow<Stage> = _stage.asStateFlow()
@@ -150,6 +156,9 @@ class Vault(
     private val _newerFormat = MutableStateFlow(false)
     val newerFormat: StateFlow<Boolean> = _newerFormat.asStateFlow()
 
+    private val _hiddenInfo = MutableStateFlow<HiddenInfo?>(null)
+    val hiddenInfo: StateFlow<HiddenInfo?> = _hiddenInfo.asStateFlow()
+
     init {
         scope.launch { _sync.value = _sync.value.copy(last = settings.values.first().lastSync) }
     }
@@ -177,6 +186,8 @@ class Vault(
         _groups.value = emptyList()
         _loaded.value = false
         _newerFormat.value = false
+        _hiddenInfo.value = null
+        hiddenOpen = false
         handler.removeCallbacks(lockTimer)
         _session.value = null
         sessionLock.forget()
@@ -191,8 +202,8 @@ class Vault(
         _stage.value = Stage.Locked
     }
 
-    suspend fun createVault(password: String, name: String) {
-        call { it.createVault(password, name) }
+    suspend fun createVault(password: String, name: String, hidden: String? = null) {
+        if (hidden.isNullOrEmpty()) call { it.createVault(password, name) } else call { it.createVaultWithHidden(password, hidden, name) }
         opened()
     }
 
@@ -303,7 +314,11 @@ class Vault(
         applyPending(notify = true)
         nameNetworks()
         reload()
+        _hiddenInfo.value = runCatching { call { it.hiddenStatus() } }.getOrNull()
+        hiddenOpen = runCatching { call { it.isHidden() } }.getOrDefault(false)
     }
+
+    fun isHidden(): Boolean = hiddenOpen
 
     fun clearLockedNotice() {
         _lockedNotice.value = null
@@ -582,12 +597,19 @@ class Vault(
         sessionLock.lock()
         core.lock()
         history.forgetMemory()
+        if (hiddenOpen) {
+            RecentLogins.clear()
+            ConfirmedSaves.clear()
+            PendingGenerated.clearAll()
+            BrowserDomains.clear()
+        }
         forget()
     }
 
     suspend fun reload() {
         val (entries, groups) = call { it.entries() to it.groups() }
         _newerFormat.value = runCatching { call { it.newerFormat() } }.getOrDefault(false)
+        _hiddenInfo.value = runCatching { call { it.hiddenStatus() } }.getOrNull()
         val shown = visible(entries)
         _entries.value = shown
         val shownGroups = visible(groups, entries)
@@ -813,11 +835,20 @@ class Vault(
     suspend fun anyoneReachable(): Boolean =
         Addresses.wifi(context) != null || resolve(call { it.peers() }.filter { !it.`this` }).isNotEmpty()
 
-    suspend fun changePassword(current: String, new: String) {
-        network { it.changePassword(current, new) }
+    suspend fun changePassword(current: String, new: String, hidden: String? = null) {
+        if (hidden.isNullOrEmpty()) network { it.changePassword(current, new) }
+        else network { it.changePasswordWithHidden(current, new, hidden) }
         reload()
         syncSoon(0)
     }
+
+    suspend fun createHiddenSpace(current: String, hidden: String) {
+        network { it.createHiddenSpace(current, hidden) }
+        reload()
+        syncSoon(0)
+    }
+
+    suspend fun hiddenStatus(): HiddenInfo? = call { it.hiddenStatus() }
 
     suspend fun registerPush(token: String) {
         call { it.setPushToken(token) }

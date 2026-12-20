@@ -146,6 +146,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
     val groups by vault.groups.collectAsStateWithLifecycle()
     val sync by vault.sync.collectAsStateWithLifecycle()
     val newerFormat by vault.newerFormat.collectAsStateWithLifecycle()
+    val hiddenInfo by vault.hiddenInfo.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var query by app.filters.query
     var filterKey by app.filters.group
@@ -203,6 +204,11 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                         layout(placeable.width, placeable.height + shift) { placeable.place(0, shift) }
                     },
             ) {
+                if (hiddenInfo?.waitingForDevices == true) {
+                    Text(stringResource(R.string.hidden_warning_waiting), style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.testTag("hiddenWarning"))
+                } else if (hiddenInfo?.weakerDeniability == true) {
+                    Text(stringResource(R.string.hidden_warning_size), style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.testTag("hiddenWarning"))
+                }
                 TurnOnReminder(onPermissions)
                 SearchField(query, onFocus = { searching = it }) { query = it }
                 TagFilter(searching || query.isNotEmpty() || tag != null, tags, entries, tag) { tagName = it?.name }

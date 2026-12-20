@@ -78,6 +78,21 @@ TestCase {
         overlay.frameGeometry = { x: 100, y: 100, width: 500, height: 380 }
         overlay.frameGeometryChanged.emit()
         compare(overlay.frameGeometry.y, 100)
+
+        const quick = kwinWindow("quick", "Tessera", "dev.panzer.tessera.Desktop")
+        quick.desktopFileName = "dev.panzer.tessera.Desktop"
+        quick.fullScreen = true
+        quick.fullScreenChanged = fakeSignal()
+        quick.frameGeometry = { x: 0, y: 0, width: 2560, height: 1400 }
+        quick.frameGeometryChanged = fakeSignal()
+        additionHandler(quick)
+        compare([quick.frameGeometry.x, quick.frameGeometry.y], [0, 0])
+        quick.frameGeometryChanged.emit()
+        compare([quick.frameGeometry.x, quick.frameGeometry.y], [0, 0])
+        quick.fullScreen = false
+        quick.fullScreenChanged.emit()
+        compare([quick.frameGeometry.x, quick.frameGeometry.y], [1920, 500])
+
         additionHandler(first)
         compare(first.frameGeometry, undefined)
 

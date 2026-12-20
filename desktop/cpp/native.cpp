@@ -13,7 +13,6 @@
 #include <QtGui/QDesktopServices>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
-#include <QtGui/QRegion>
 #include <QtGui/QIcon>
 #include <QtGui/QWindow>
 #include <QtGui/QPainter>
@@ -242,15 +241,6 @@ QString clipboardText()
 void clearClipboard()
 {
     QGuiApplication::clipboard()->clear();
-}
-
-void fitWindows(int height)
-{
-    for (QWindow* window : QGuiApplication::topLevelWindows()) {
-        if (window->objectName() == QStringLiteral("overlayWindow")) {
-            window->setMask(QRegion(0, 0, window->width(), height));
-        }
-    }
 }
 
 void openUrl(const QString& url)

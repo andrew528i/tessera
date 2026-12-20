@@ -4495,5 +4495,30 @@
         <source>General</source>
         <translation>Общие</translation>
     </message>
+    <message>
+        <location filename="rust.cpp" line="76"/>
+        <source>Saved to Tessera</source>
+        <translation>Сохранено в Tessera</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="61"/>
+        <source>Password updated in Tessera</source>
+        <translation>Пароль обновлён в Tessera</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="43"/>
+        <source>Login updated in Tessera</source>
+        <translation>Логин обновлён в Tessera</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="26"/>
+        <source>Entry updated in Tessera</source>
+        <translation>Запись обновлена в Tessera</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="120"/>
+        <source>The old password is in History</source>
+        <translation>Старый пароль — в «Истории»</translation>
+    </message>
 </context>
 </TS>

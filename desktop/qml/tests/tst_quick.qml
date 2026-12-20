@@ -73,6 +73,16 @@ OverlayTestCase {
         compare(closeRequests, [true])
     }
 
+    function test_the_backdrop_closes_the_launcher_but_the_panel_does_not() {
+        root.openOverlay("")
+        settle()
+        root.hadFocus = true
+        click(child("panelClick"))
+        compare(closeRequests, [])
+        clickAt(child("backdrop"), 8, 8)
+        compare(closeRequests, [true])
+    }
+
     function test_undo_appears_next_to_the_message_while_a_trash_can_be_undone() {
         root.openOverlay("")
         settle()

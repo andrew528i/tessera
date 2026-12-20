@@ -179,6 +179,7 @@ Item {
         onDetailsRequested: (path, hasTotp, silent, totpPeriod) => backend.loadDetails(path, hasTotp, silent, totpPeriod)
         onEditRequested: path => backend.editEntry(path)
         onEditorTotpCaptureRequested: (path, site, oldTotp) => backend.captureEditorTotp("quick", path, site, oldTotp)
+        onEditorTotpDiscardedRequested: path => backend.discardEditorTotp("quick", path)
         onTotpImportRequested: (path, uri) => backend.importTotpIntoEntry(path, uri)
         onTotpReofferRequested: uri => backend.reofferTotp(uri)
         onEditorStateRequested: (open, path) => backend.noteEditor("quick", open, path)
@@ -203,8 +204,6 @@ Item {
         onUndoImportRequested: id => backend.undoImport(id)
         onExportRequested: (password, path) => backend.exportFile(password, path)
         onGenerateRequested: (style, length) => backend.generatePassword(style, length)
-        onPanelHeightChanged: backend.fitPanel(panelHeight)
-        onWidthChanged: backend.fitPanel(panelHeight)
     }
 
     MainWindow {
@@ -221,8 +220,14 @@ Item {
         onHideRequested: overlay.hide()
         onOpenRequested: search => overlay.openOverlay(search)
         onTargetContextChanged: (caption, resourceClass, desktopFileName) => overlay.setTargetContext(caption, resourceClass, desktopFileName)
-        onUnlockShown: overlay.showUnlock()
-        onSecretsCleared: overlay.clearSecrets()
+        onUnlockShown: {
+            overlay.showUnlock()
+            mainWindow.reloadStatus()
+        }
+        onSecretsCleared: {
+            overlay.clearSecrets()
+            mainWindow.clearSecrets()
+        }
         onEntriesReady: (entries, groups) => {
             const parsedEntries = JSON.parse(entries)
             const parsedGroups = JSON.parse(groups)

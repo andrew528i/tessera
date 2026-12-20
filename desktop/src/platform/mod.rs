@@ -8,7 +8,9 @@ mod linux;
 pub mod shortcut;
 
 #[cfg(target_os = "linux")]
-pub use linux::{Desktop, Typer, hand_over, import_totp, newer_install, notify, on_vpn, open_running, register_app, running, screenshot, show_running, tray_action};
+pub use linux::{
+    Desktop, Typer, hand_over, import_totp, newer_install, notify, on_vpn, open_running, register_app, running, screenshot, show_running, tray_action,
+};
 
 pub enum Event {
     Show,

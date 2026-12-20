@@ -276,6 +276,9 @@ pub mod qobject {
         #[cxx_name = "saveEntryFrom"]
         fn save_entry_from(self: Pin<&mut Backend>, editor: &QString, request: &QString);
         #[qinvokable]
+        #[cxx_name = "discardEditorTotp"]
+        fn discard_editor_totp(self: Pin<&mut Backend>, editor: &QString, path: &QString);
+        #[qinvokable]
         #[cxx_name = "selectSms"]
         fn select_sms(self: Pin<&mut Backend>, code: &QString, action: &QString);
         #[qinvokable]
@@ -293,9 +296,6 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "generatePassword"]
         fn generate_password(self: Pin<&mut Backend>, style: &QString, length: i32);
-        #[qinvokable]
-        #[cxx_name = "fitPanel"]
-        fn fit_panel(self: Pin<&mut Backend>, height: f64);
         #[qinvokable]
         #[cxx_name = "loadCodes"]
         fn load_codes(self: Pin<&mut Backend>);
@@ -987,6 +987,12 @@ impl qobject::Backend {
         self.drive(move |controller| controller.save_entry_from(editor, request));
     }
 
+    pub fn discard_editor_totp(self: Pin<&mut Self>, editor: &QString, path: &QString) {
+        let editor = editor.to_string();
+        let path = path.to_string();
+        self.drive(move |controller| controller.discard_editor_totp(editor, path));
+    }
+
     pub fn select_sms(self: Pin<&mut Self>, code: &QString, action: &QString) {
         let (code, action) = (Zeroizing::new(code.to_string()), action.to_string());
         self.drive(move |controller| controller.select_sms(code, action));
@@ -1014,10 +1020,6 @@ impl qobject::Backend {
     pub fn generate_password(self: Pin<&mut Self>, style: &QString, length: i32) {
         let style = controller::generator_style(&style.to_string(), length);
         self.drive(move |controller| controller.generate_password(style));
-    }
-
-    pub fn fit_panel(self: Pin<&mut Self>, height: f64) {
-        native::fit_windows(height.ceil() as i32);
     }
 
     pub fn load_codes(self: Pin<&mut Self>) {
@@ -1069,7 +1071,7 @@ impl qobject::Backend {
         let value = serde_json::json!({
             "known": status.is_some(),
             "vault": status.is_some_and(|status| status.vault),
-            "unlocked": controller.client().unlocked(),
+            "unlocked": controller.unlocked(),
             "devices": status.map_or(0, |status| status.devices),
             "listening": status.and_then(|status| status.listening.clone()),
             "lastSync": status.and_then(|status| status.last_sync).unwrap_or(0),

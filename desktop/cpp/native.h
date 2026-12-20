@@ -9,7 +9,6 @@ void watchControlKey();
 void copyText(const QString& text, bool secret);
 QString clipboardText();
 void clearClipboard();
-void fitWindows(int height);
 void openUrl(const QString& url);
 void quit();
 int execApplication();

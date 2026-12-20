@@ -133,6 +133,45 @@ struct PendingTotp {
     old_account: Option<String>,
 }
 
+struct SavedOutcome {
+    path: String,
+    title: String,
+    username: String,
+    created: bool,
+    password_changed: bool,
+    is_login: bool,
+}
+
+fn saved_outcome_message(outcome: &SavedOutcome) -> String {
+    let mut detail = outcome.title.trim().to_owned();
+    let username = outcome.username.trim();
+    if !username.is_empty() {
+        if !detail.is_empty() {
+            detail.push_str(" · ");
+        }
+        detail.push_str(username);
+    }
+    let head = if outcome.created {
+        crate::native::tr("Saved to Tessera")
+    } else if outcome.password_changed {
+        crate::native::tr("Password updated in Tessera")
+    } else if outcome.is_login {
+        crate::native::tr("Login updated in Tessera")
+    } else {
+        crate::native::tr("Entry updated in Tessera")
+    };
+    let mut message = if detail.is_empty() {
+        head
+    } else {
+        format!("{head} · {detail}")
+    };
+    if !outcome.created && outcome.password_changed {
+        message.push_str(" · ");
+        message.push_str(&crate::native::tr("The old password is in History"));
+    }
+    message
+}
+
 pub struct Controller {
     pub window: Window,
     pub main: Main,
@@ -262,6 +301,10 @@ impl Controller {
 
     pub fn client(&self) -> &Arc<Client> {
         &self.client
+    }
+
+    pub fn unlocked(&self) -> bool {
+        !self.locking && self.client.unlocked()
     }
 
     pub fn show(&mut self) {
@@ -554,6 +597,12 @@ impl Controller {
         }
     }
 
+    pub fn discard_editor_totp(&mut self, editor: String, path: String) {
+        if self.pending_capture.as_ref().is_some_and(|pending| pending.editor == editor && pending.path == path) {
+            self.pending_capture = None;
+        }
+    }
+
     fn offer_totp(&mut self, uri: Zeroizing<String>) {
         if self.offering_totp {
             self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri });
@@ -635,6 +684,7 @@ impl Controller {
                         Ok((id.to_string(), title))
                     }
                     Destination::New { title, username } => {
+                        let settings = crate::totp::settings(uri.as_str());
                         let request = serde_json::json!({
                             "originalPath": "",
                             "kind": "login",
@@ -647,9 +697,9 @@ impl Controller {
                                 "totp": uri.as_str(),
                                 "notes": ""
                             },
-                            "period": 30,
-                            "digits": 6,
-                            "algorithm": "SHA1"
+                            "period": settings.period,
+                            "digits": settings.digits,
+                            "algorithm": settings.algorithm
                         });
                         let path = client.save_entry(&request)?;
                         client.mark_used(&path)?;
@@ -763,6 +813,35 @@ impl Controller {
                 }
             },
         );
+    }
+
+    #[cfg(test)]
+    pub(crate) fn start_editor_capture_for_test(&mut self, editor: String, path: String, site: String, old_totp: String) {
+        let open = match editor.as_str() {
+            "main" => self.editor_main.as_deref() == Some(path.as_str()),
+            "quick" => self.editor_quick.as_deref() == Some(path.as_str()),
+            _ => false,
+        };
+        if self.editor_qr_active || self.locking || self.reading_value || self.loading_entries || !open {
+            return;
+        }
+        self.editor_qr_generation += 1;
+        self.editor_qr_active = true;
+        self.reading_value = true;
+        self.last_activity = self.clock.uptime();
+        self.qr_editor = editor;
+        self.qr_path = path;
+        self.qr_site = site;
+        self.qr_old = Zeroizing::new(old_totp);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn complete_editor_capture_for_test(&mut self, raw: String) {
+        if !self.editor_qr_active {
+            return;
+        }
+        let token = self.editor_qr_generation;
+        self.editor_totp_captured(token, Ok(raw));
     }
 
     pub fn capture_editor_totp(&mut self, editor: String, path: String, site: String, old_totp: String) {
@@ -1126,6 +1205,17 @@ impl Controller {
             return;
         }
         let editor = if editor.is_empty() { "main".to_owned() } else { editor };
+        let created = request.get("originalPath").and_then(Value::as_str).unwrap_or_default().is_empty();
+        let is_login = request.get("kind").and_then(Value::as_str).unwrap_or("login") == "login";
+        let title = request.get("title").and_then(Value::as_str).unwrap_or_default().trim().to_owned();
+        let values = request.get("values");
+        let username_given = values
+            .and_then(|values| values.get("username"))
+            .map(|value| value.as_str().unwrap_or_default().trim().to_owned());
+        let password_changed = values
+            .and_then(|values| values.get("password"))
+            .and_then(Value::as_str)
+            .is_some_and(|password| !password.is_empty());
         let token = self.session_generation;
         self.reading_value = true;
         self.ui(Update::Loading(true));
@@ -1133,21 +1223,37 @@ impl Controller {
         self.ui(Update::StatusText("Saving the entry…".into()));
         let client = self.client.clone();
         self.work(
-            move || client.save_entry(&request),
+            move || -> Outcome<SavedOutcome> {
+                let path = client.save_entry(&request)?;
+                let username = match username_given {
+                    Some(username) => username,
+                    None if created => String::new(),
+                    None => client
+                        .editable(&path)
+                        .map(|editable| editable.values.get("username").cloned().unwrap_or_default())
+                        .unwrap_or_default(),
+                };
+                Ok(SavedOutcome { path, title, username, created, password_changed, is_login })
+            },
             move |controller, saved| {
                 if token != controller.session_generation {
                     return;
                 }
                 match saved {
-                    Ok(path) if controller.client.unlocked() => {
+                    Ok(outcome) if controller.client.unlocked() => {
                         controller.reading_value = false;
-                        let captured = controller.pending_capture.as_ref().is_some_and(|pending| pending.path.is_empty() || pending.path == path);
+                        let captured = controller.pending_capture.as_ref().is_some_and(|pending| {
+                            pending.editor == editor && (pending.path.is_empty() || pending.path == outcome.path)
+                        });
+                        let message = saved_outcome_message(&outcome);
+                        let path = outcome.path;
                         if captured {
                             controller.pending_capture = None;
                             controller.ui(Update::EntrySavedOpen { editor, path });
                         } else {
                             controller.ui(Update::EntrySaved { editor, path });
                         }
+                        controller.ui(Update::MutationFinished(message));
                         controller.load_entries(true);
                     }
                     Ok(_) => {}
@@ -1265,7 +1371,7 @@ impl Controller {
     pub fn tray_model(&self, now: u64) -> TrayModel {
         let status = self.status.as_ref();
         TrayModel {
-            unlocked: self.client.unlocked(),
+            unlocked: self.unlocked(),
             syncing: self.syncing,
             last_sync: status.and_then(|status| status.last_sync).unwrap_or(0),
             sync_error: status.and_then(|status| status.sync_error.clone()),
@@ -1949,8 +2055,6 @@ impl Controller {
     fn lock_session(&mut self, show_unlock: bool) {
         self.session_generation += 1;
         self.details_generation += 1;
-        self.editor_qr_generation += 1;
-        self.editor_qr_active = false;
         self.editor_main = None;
         self.editor_quick = None;
         self.pending_edit = None;
@@ -1972,6 +2076,7 @@ impl Controller {
         self.clear_clipboard();
         self.ui(Update::ClearSecrets);
         self.ui(if show_unlock { Update::ShowUnlock } else { Update::Hide });
+        self.ui(Update::StatusChanged);
         let client = self.client.clone();
         self.work(
             move || client.lock_session(),
@@ -3011,7 +3116,7 @@ mod tests {
         fixture.clock.pass(Duration::from_secs(1));
         fixture.controller.check_inactivity();
         assert!(fixture.controller.locking);
-        assert_eq!(updates(&fixture.controller.take_effects()), ["clear secrets", "hide"]);
+        assert_eq!(updates(&fixture.controller.take_effects()), ["clear secrets", "hide", "status changed"]);
     }
 
     #[test]
@@ -3069,7 +3174,7 @@ mod tests {
         controller.lock();
         let effects = controller.take_effects();
         assert_eq!(cleared(&effects), ["secret"]);
-        assert_eq!(updates(&effects), ["clear secrets", "unlock"]);
+        assert_eq!(updates(&effects), ["clear secrets", "unlock", "status changed"]);
         assert!(controller.locking);
         for effect in edit {
             if let Effect::Work(work) = effect {
@@ -3145,6 +3250,21 @@ mod tests {
     }
 
     #[test]
+    fn keeping_the_old_code_discards_the_pending_capture() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.note_editor("main".into(), true, String::new());
+        fixture.controller.capture_editor_totp("main".into(), String::new(), "Mail".into(), "otpauth://totp/Mail:old?secret=JBSWY3DPEHPK3PXP&issuer=Mail".into());
+        fixture.controller.take_effects();
+        let fresh = "otpauth://totp/Mail:new?secret=KRSXG5DSMRVXIZLT&issuer=Mail".to_owned();
+        fixture.controller.editor_totp_captured(fixture.controller.editor_qr_generation, Ok(fresh));
+        fixture.controller.take_effects();
+        fixture.controller.discard_editor_totp("main".into(), String::new());
+        fixture.controller.note_editor("main".into(), false, String::new());
+        let shown = updates(&fixture.controller.take_effects());
+        assert!(shown.iter().all(|update| !update.starts_with("totp offer")), "{shown:?}");
+    }
+
+    #[test]
     fn a_capture_whose_editor_switched_entries_is_offered_again_not_applied_elsewhere() {
         let mut fixture = Fixture::unlocked();
         let client = fixture.controller.client.clone();
@@ -3201,6 +3321,25 @@ mod tests {
     }
 
     #[test]
+    fn an_offered_new_code_keeps_its_uri_parameters() {
+        let mut fixture = Fixture::unlocked();
+        let uri = "otpauth://totp/Other:bob?secret=KRSXG5CTMVRXEZLU&algorithm=SHA256&digits=8&period=60&issuer=Other";
+        fixture.controller.import_totp(uri);
+        fixture.settle();
+        fixture.controller.accept_totp_offer();
+        let saved = fixture.settle();
+        let path = updates(&saved)
+            .into_iter()
+            .find_map(|update| update.strip_prefix("saved open main ").map(str::to_owned))
+            .expect("the saved entry is opened");
+        let stored = fixture.controller.client.value(&path, "totpUri").unwrap();
+        let stored = stored.to_string();
+        assert!(stored.contains("algorithm=SHA256"), "{stored}");
+        assert!(stored.contains("digits=8"), "{stored}");
+        assert!(stored.contains("period=60"), "{stored}");
+    }
+
+    #[test]
     fn the_old_code_is_still_restorable_from_history() {
         let fixture = Fixture::unlocked();
         let client = fixture.controller.client.clone();
@@ -3237,6 +3376,29 @@ mod tests {
         assert_eq!(payload["uri"], uri.as_str());
         fixture.controller.reject_totp_offer();
         assert!(updates(&fixture.controller.take_effects()).iter().any(|update| update.contains("not saved")));
+    }
+
+    #[test]
+    fn a_capture_that_finishes_after_a_lock_is_offered_when_unlocked() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.note_editor("quick".into(), true, "/Work/Old".into());
+        fixture.controller.capture_editor_totp("quick".into(), "/Work/Old".into(), "Example".into(), String::new());
+        fixture.controller.take_effects();
+        let token = fixture.controller.editor_qr_generation;
+        fixture.controller.lock();
+        fixture.settle();
+        fixture.controller.take_effects();
+        let uri = "otpauth://totp/Example%3Ame%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Example".to_owned();
+        fixture.controller.editor_totp_captured(token, Ok(uri.clone()));
+        let effects = fixture.controller.take_effects();
+        assert!(updates(&effects).iter().any(|update| update == "unlock"), "{:?}", updates(&effects));
+        fixture.controller.unlock(secret(crate::testing::MASTER));
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.iter().any(|update| update.starts_with("totp offer ")), "{shown:?}");
+        let offer = shown.iter().find(|update| update.starts_with("totp offer ")).unwrap();
+        let payload: Value = serde_json::from_str(offer.trim_start_matches("totp offer ")).unwrap();
+        assert_eq!(payload["uri"], uri.as_str());
     }
 
     #[test]
@@ -3382,6 +3544,37 @@ mod tests {
             .save_entry_from("quick".to_owned(), json!({ "originalPath": had, "kind": "login", "title": "Mail", "values": { "password": "new" }, "snapshot": snapshot }));
         let events = updates(&fixture.settle());
         assert!(events.iter().any(|event| event == &format!("saved quick {had}")), "{events:?}");
+    }
+
+    #[test]
+    fn a_save_says_new_entry_or_updated_entry_with_the_name_and_username() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.save_entry_from(
+            "main".into(),
+            json!({ "originalPath": "", "kind": "login", "title": "Mail", "values": { "username": "me@example.com", "password": "old" } }),
+        );
+        let saved = updates(&fixture.settle());
+        assert!(saved.contains(&"done Saved to Tessera · Mail · me@example.com".to_owned()), "{saved:?}");
+        let path = fixture
+            .controller
+            .client
+            .entries()
+            .unwrap()
+            .0
+            .iter()
+            .find(|entry| entry["title"] == "Mail")
+            .and_then(|entry| entry["path"].as_str().map(str::to_owned))
+            .unwrap();
+        let snapshot = fixture.controller.client.editable(&path).unwrap().snapshot;
+        fixture.controller.save_entry_from(
+            "main".into(),
+            json!({ "originalPath": path, "kind": "login", "title": "Mail", "values": { "password": "new" }, "snapshot": snapshot }),
+        );
+        let updated = updates(&fixture.settle());
+        assert!(
+            updated.contains(&"done Password updated in Tessera · Mail · me@example.com · The old password is in History".to_owned()),
+            "{updated:?}"
+        );
     }
 
     #[test]

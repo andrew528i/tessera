@@ -29,7 +29,7 @@ OverlayTestCase {
         const panel = child("unlockPanel")
         const button = child("unlockButton")
         compare(panel.x, 0)
-        compare(panel.width, root.width - 32)
+        compare(panel.width, root.panelWidth - 32)
         compare(button.x, 0)
         compare(button.width, panel.width)
         compare(button.y, panel.y + panel.height + 10)
@@ -48,31 +48,39 @@ OverlayTestCase {
         const manyResultsHeight = root.panelHeight
         verify(manyResultsHeight > severalResultsHeight, manyResultsHeight + " > " + severalResultsHeight)
         verify(manyResultsHeight <= root.fixedHeight, manyResultsHeight + " <= " + root.fixedHeight)
-        compare(root.height, root.fixedHeight)
+        compare(root.width, root.screenWidth)
+        compare(root.height, root.screenHeight)
     }
 
-    function test_only_the_panel_grows_and_clicks_below_it_pass_through() {
+    function test_the_fullscreen_backdrop_holds_the_panel_while_it_grows() {
+        const windowWidth = root.width
         const windowHeight = root.height
         open("octocat")
         const small = root.panelHeight
         open("")
         const large = root.panelHeight
         verify(large > small, large + " > " + small)
+        compare(root.width, windowWidth)
         compare(root.height, windowHeight)
+        const backdrop = child("backdrop")
+        verify(backdrop !== null)
+        compare(backdrop.width, root.width)
+        compare(backdrop.height, root.height)
+        const panel = child("panel")
+        compare(panel.x + panel.width / 2, root.width / 2)
     }
 
-    function test_top_edge_stays_anchored_during_resize_and_reopen() {
+    function test_panel_stays_anchored_during_resize_and_reopen() {
         const preferredY = root.preferredY
-        compare(root.y, preferredY)
+        compare(child("panel").y, preferredY)
         root.showGenerated()
-        compare(root.y, preferredY)
+        compare(child("panel").y, preferredY)
         click(child("generatorSettingsButton"))
-        compare(root.y, preferredY)
+        compare(child("panel").y, preferredY)
         settle()
-        compare(root.y, preferredY)
-        root.y = preferredY + 100
+        compare(child("panel").y, preferredY)
         root.openOverlay("")
-        compare(root.y, preferredY)
+        compare(child("panel").y, preferredY)
     }
 
     function test_rows_keep_equal_side_margins_when_the_list_scrolls() {
@@ -88,7 +96,7 @@ OverlayTestCase {
         verify(entryList.contentHeight > entryList.height, entryList.contentHeight + " > " + entryList.height)
         const row = entryList.itemAtIndex(0)
         const left = column.x + entryList.x + row.x
-        const right = root.width - (left + row.width)
+        const right = root.panelWidth - (left + row.width)
         compare(left, 16)
         compare(right, 16)
     }

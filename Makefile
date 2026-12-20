@@ -1,11 +1,18 @@
 FUZZ_DIR ?= $(HOME)/.local/share/tessera-fuzz
 STOP ?=
-SOAK_SECONDS ?= 1800
+SOAK_SECONDS ?= 3600
+FUZZ_SECONDS ?= 1800
+UI_WALK_SECONDS ?= 1800
 SOAK_JOBS ?= 1
 FUZZ_CPUS ?= 0-3
 SOAK_KNOWN ?=
 
-.PHONY: soak
+.PHONY: soak fuzz-soak desktop-soak
 
-soak:
-	@TESSERA_FUZZ_DIR=$(FUZZ_DIR) SOAK_SECONDS=$(SOAK_SECONDS) SOAK_JOBS=$(SOAK_JOBS) FUZZ_CPUS=$(FUZZ_CPUS) SOAK_KNOWN="$(SOAK_KNOWN)" core/fuzz/soak.py $(if $(STOP),--stop $(STOP),)
+soak: fuzz-soak desktop-soak
+
+fuzz-soak:
+	@TESSERA_FUZZ_DIR=$(FUZZ_DIR) SOAK_SECONDS=$(FUZZ_SECONDS) SOAK_JOBS=$(SOAK_JOBS) FUZZ_CPUS=$(FUZZ_CPUS) SOAK_KNOWN="$(SOAK_KNOWN)" core/fuzz/soak.py $(if $(STOP),--stop $(STOP),)
+
+desktop-soak:
+	@SOAK_SECONDS=$(SOAK_SECONDS) UI_WALK_SECONDS=$(UI_WALK_SECONDS) STOP="$(STOP)" desktop/soak.sh

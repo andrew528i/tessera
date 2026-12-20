@@ -19,8 +19,6 @@ pub mod ffi {
         fn clipboardText() -> QString;
         #[rust_name = "clear_clipboard"]
         fn clearClipboard();
-        #[rust_name = "fit_windows"]
-        fn fitWindows(height: i32);
         #[rust_name = "open_url"]
         fn openUrl(url: &QString);
         fn quit();

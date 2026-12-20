@@ -37,6 +37,8 @@ cxx-qt-build = "0.10"
 qt-build-utils = "0.10"
 
 [dev-dependencies]
+proptest = "1.12"
+proptest-state-machine = "0.9"
 tempfile = "3.27"
 
 [profile.release]

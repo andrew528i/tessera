@@ -164,7 +164,7 @@ class Desktop:
         self.app = process
         self.processes.append(("app", process))
         self.gio = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-        wait("the main window", lambda: self.frame(width_min=900) is not None, 15.0)
+        wait("the main window", lambda: self.main_frame() is not None, 15.0)
         return process
 
     def stop_app(self):
@@ -294,9 +294,12 @@ class Desktop:
             pass
         return None
 
-    def frame(self, width_min=None, width_max=None, visible=True):
+    def visible_frames(self):
         if self.app_node() is None:
-            return None
+            return []
+        return [node for node in self.find_all(role="frame") if self.extents(node) is not None]
+
+    def frame(self, width_min=None, width_max=None, visible=True):
         for node in self.find_all(role="frame", visible=visible):
             area = self.extents(node)
             if area is None:
@@ -308,11 +311,23 @@ class Desktop:
             return node
         return None
 
+    def main_frame(self):
+        for frame in self.visible_frames():
+            if any(node.getRoleName() == "page tab" for node in self.nodes(frame)):
+                return frame
+        return None
+
+    def quick_frame(self):
+        for frame in self.visible_frames():
+            if not any(node.getRoleName() == "page tab" for node in self.nodes(frame)):
+                return frame
+        return None
+
     def main_visible(self):
-        return self.frame(width_min=700) is not None
+        return self.main_frame() is not None
 
     def quick_visible(self):
-        return self.frame(width_max=700) is not None
+        return self.quick_frame() is not None
 
     def click_tab_layout(self, name):
         tabs = ["Passwords", "Devices", "Password check", "Journal", "Import and export", "Trash", "Settings"]
@@ -398,7 +413,7 @@ class Desktop:
                 if present():
                     return
                 time.sleep(0.1)
-        frame = self.frame(width_min=700)
+        frame = self.main_frame()
         labels = [n.name for n in self.nodes(frame) if self.showing(n) and n.getRoleName() in ("label", "button") and n.name]
         raise Failure(f"the {name} section did not show after {attempts} clicks; visible: {labels[:40]}")
 
@@ -502,25 +517,19 @@ class Desktop:
     # Application actions
 
     def unlock_main(self):
-        field = wait("the main unlock field", lambda: self.find("password text", "", scope=self.frame(width_min=700)), 10.0)
+        field = wait("the main unlock field", lambda: self.find("password text", "", scope=self.main_frame()), 10.0)
         self.set_text(field, MASTER)
-        self.click_found("button", "Unlock", scope=self.frame(width_min=700))
+        self.click_found("button", "Unlock", scope=self.main_frame())
         wait("the unlocked main window", lambda: self.find("button", "Lock") is not None, 15.0)
         self.assert_alive()
 
     def unlock_quick(self):
-        frame = wait("the quick unlock window", lambda: self.frame(width_max=700), 10.0)
+        frame = wait("the quick unlock window", lambda: self.quick_frame(), 10.0)
         field = wait("the quick unlock field", lambda: self.find("password text", "", scope=frame), 5.0)
         self.set_text(field, MASTER)
         self.click_found("label", "Unlock Tessera", scope=frame)
         wait("the unlocked vault", lambda: self.find("button", "Lock") is not None and self.find("button", "Unlock…") is None, 15.0)
         self.assert_alive()
-
-    def main_frame(self):
-        return self.frame(width_min=700)
-
-    def quick_frame(self):
-        return self.frame(width_max=700)
 
     def assert_quick_hidden(self, context):
         if self.quick_visible():
@@ -532,7 +541,7 @@ class Desktop:
     def editor_fields(self, scope=None):
         scope = scope or self.main_frame()
         nodes = self.editable_nodes(scope)
-        if scope is self.main_frame() or (self.extents(scope) and self.extents(scope).width >= 700):
+        if any(node.getRoleName() == "page tab" for node in self.nodes(scope)):
             nodes = [n for n in nodes if self.extents(n).x > 600]
         return sorted(nodes, key=lambda n: self.extents(n).y)
 
@@ -546,7 +555,16 @@ class Desktop:
         candidates.sort(key=lambda n: abs((self.extents(n).y + self.extents(n).height / 2) - (area.y + area.height / 2)))
         return candidates[0]
 
+    def field_text(self, node):
+        try:
+            return node.queryText().getText(0, -1)
+        except Exception:
+            return ""
+
     def set_editor(self, title=None, username=None, password=None, website=None, notes=None, totp=None, scope=None):
+        scope = scope or self.main_frame()
+        if title is None:
+            wait("the edited entry values to load", lambda: (fields := self.editor_fields(scope)) and self.field_text(fields[0]) != "", 5.0)
         if title is not None:
             self.set_text(self.editor_fields(scope)[0], title)
         if username is not None:
@@ -642,6 +660,36 @@ class X11:
             ctypes.c_void_p,
         ]
         self.x11.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+
+        class XWindowAttributes(ctypes.Structure):
+            _fields_ = [
+                ("x", ctypes.c_int),
+                ("y", ctypes.c_int),
+                ("width", ctypes.c_int),
+                ("height", ctypes.c_int),
+                ("border_width", ctypes.c_int),
+                ("depth", ctypes.c_int),
+                ("visual", ctypes.c_void_p),
+                ("root", ctypes.c_ulong),
+                ("class_", ctypes.c_int),
+                ("bit_gravity", ctypes.c_int),
+                ("win_gravity", ctypes.c_int),
+                ("backing_store", ctypes.c_int),
+                ("backing_planes", ctypes.c_ulong),
+                ("backing_pixel", ctypes.c_ulong),
+                ("save_under", ctypes.c_int),
+                ("colormap", ctypes.c_ulong),
+                ("map_installed", ctypes.c_int),
+                ("map_state", ctypes.c_int),
+                ("all_event_masks", ctypes.c_long),
+                ("your_event_mask", ctypes.c_long),
+                ("do_not_propagate_mask", ctypes.c_long),
+                ("override_redirect", ctypes.c_int),
+                ("screen", ctypes.c_void_p),
+            ]
+
+        self.XWindowAttributes = XWindowAttributes
+        self.x11.XGetWindowAttributes.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(XWindowAttributes)]
         self.xtst.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
         self.xtst.XTestFakeKeyEvent.restype = ctypes.c_int
         self.xtst.XTestFakeMotionEvent.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong]
@@ -661,6 +709,34 @@ class X11:
         time.sleep(0.05)
         self.xtst.XTestFakeButtonEvent(self.dpy, 1, 0, 0)
         self.x11.XSync(self.dpy, 0)
+
+    def move(self, x, y):
+        self.xtst.XTestFakeMotionEvent(self.dpy, -1, x, y, 0)
+        self.x11.XSync(self.dpy, 0)
+
+    def button(self, button, pressed):
+        self.xtst.XTestFakeButtonEvent(self.dpy, button, 1 if pressed else 0, 0)
+        self.x11.XSync(self.dpy, 0)
+
+    def key(self, symbol):
+        keycode = self.x11.XKeysymToKeycode(self.dpy, symbol)
+        self.xtst.XTestFakeKeyEvent(self.dpy, keycode, 1, 0)
+        self.xtst.XTestFakeKeyEvent(self.dpy, keycode, 0, 0)
+        self.x11.XSync(self.dpy, 0)
+
+    def focus_none(self):
+        root = self.x11.XDefaultRootWindow(self.dpy)
+        self.x11.XSetInputFocus(self.dpy, ctypes.c_ulong(root), 1, 0)
+        self.x11.XSync(self.dpy, 0)
+
+    def click_elsewhere(self, x, y):
+        self.move(x, y)
+        time.sleep(0.05)
+        self.button(1, True)
+        time.sleep(0.05)
+        self.focus_none()
+        time.sleep(0.05)
+        self.button(1, False)
 
     def focus(self, width_min=None, width_max=None):
         root = self.x11.XDefaultRootWindow(self.dpy)
@@ -697,6 +773,10 @@ class X11:
             if width_min is not None and width.value < width_min:
                 continue
             if width_max is not None and width.value > width_max:
+                continue
+            attributes = self.XWindowAttributes()
+            self.x11.XGetWindowAttributes(self.dpy, ctypes.c_ulong(window), ctypes.byref(attributes))
+            if attributes.map_state != 2:
                 continue
             self.x11.XSetInputFocus(self.dpy, ctypes.c_ulong(window), 2, 0)
             self.x11.XSync(self.dpy, 0)
@@ -989,18 +1069,18 @@ def run(binary, daemon, fixture):
         app.select_section("Import and export")
         app.dbus_open_file(app.fixture)
         wait("the file-open import path", lambda: app.main_visible() and app.find("page tab", "Settings") is not None, 10.0)
-        wait("the import password field", lambda: app.find("password text", "", scope=app.frame(width_min=700)), 10.0)
+        wait("the import password field", lambda: app.find("password text", "", scope=app.main_frame()), 10.0)
         if app.quick_visible():
             raise Failure("the D-Bus file-open path left the quick window open over the main window")
-        field = app.find("password text", "", scope=app.frame(width_min=700))
+        field = app.find("password text", "", scope=app.main_frame())
         app.set_text(field, MASTER)
-        app.click_found("button", "Preview", scope=app.frame(width_min=700))
+        app.click_found("button", "Preview", scope=app.main_frame())
         wait("the import preview", lambda: app.find("label", "Check what will be imported") is not None, 12.0)
-        app.click_found("button", "Continue", scope=app.frame(width_min=700))
+        app.click_found("button", "Continue", scope=app.main_frame())
         wait("the placement step", lambda: app.find("button", "Import") is not None, 8.0)
-        app.click_found("button", "Import", scope=app.frame(width_min=700))
+        app.click_found("button", "Import", scope=app.main_frame())
         wait("the import summary", lambda: app.find("label", "imported", substring=True) is not None, 15.0)
-        app.click_found("button", "Done", scope=app.frame(width_min=700))
+        app.click_found("button", "Done", scope=app.main_frame())
         app.assert_quick_hidden("after finishing the import")
         app.select_section("Passwords")
         wait("the imported entries", lambda: app.find("label", "Backup login", substring=True) is not None, 12.0)
@@ -1028,6 +1108,63 @@ def run(binary, daemon, fixture):
         app.dbus_show()
         wait("the quick window to hide after the shortcut", lambda: not app.quick_visible(), 8.0)
         print("the global shortcut opens the quick window")
+
+        # The quick window is a full-screen backdrop with a centred panel: moving the
+        # pointer off the panel stays inside Tessera, so focus-follows-mouse cannot hide it.
+        if app.main_visible():
+            app.focus_main()
+            app.send_combo([CONTROL_L], ord("w"))
+            wait("the main window to close for the pointer checks", lambda: not app.main_visible(), 8.0)
+        app.dbus_show()
+        wait("the quick window for the pointer checks", app.quick_visible, 8.0)
+        time.sleep(0.3)
+        qframe = app.quick_frame()
+        area = app.extents(qframe)
+        if area is None:
+            raise Failure("the quick window has no screen area")
+        if area.width < 1200 or area.height < 750:
+            raise Failure(f"the quick backdrop does not cover the screen: {area.x},{area.y} {area.width}x{area.height}")
+        search = wait("the quick search field for the pointer checks", lambda: next(iter(app.editable_nodes(qframe)), None), 5.0)
+        search_area = app.extents(search)
+        if search_area is None:
+            raise Failure("the quick search field has no screen area")
+        app.x11.move(search_area.x + search_area.width // 2, search_area.y + search_area.height // 2)
+        time.sleep(0.15)
+        app.x11.move(5, 5)
+        time.sleep(0.5)
+        if not app.quick_visible():
+            raise Failure("the quick window closed when the pointer left its panel")
+        app.x11.focus_none()
+        wait("the quick window to close when another app is activated", lambda: not app.quick_visible(), 8.0)
+        print("the quick window stays when the pointer leaves the panel, and closes when another app is activated")
+
+        app.dbus_show()
+        wait("the quick window before the backdrop click", app.quick_visible, 8.0)
+        time.sleep(0.3)
+        app.x11.click(5, 5)
+        wait("the quick window to close after a click on the backdrop", lambda: not app.quick_visible(), 8.0)
+        print("a click on the backdrop closes the quick window")
+
+        app.dbus_show()
+        wait("the quick window before the escape check", app.quick_visible, 8.0)
+        time.sleep(0.3)
+        qframe = app.quick_frame()
+        area = app.extents(qframe)
+        search = wait("the quick search field before Escape", lambda: next(iter(app.editable_nodes(qframe)), None), 5.0)
+        try:
+            search.queryComponent().grabFocus()
+        except Exception:
+            pass
+        app.set_text(search, "")
+        time.sleep(0.2)
+        app.x11.focus(width_min=area.width)
+        time.sleep(0.4)
+        app.x11.key(0xFF1B)
+        wait("the quick window to close on Escape", lambda: not app.quick_visible(), 8.0)
+        print("Escape closes the quick window")
+
+        app.tray_click("Open Tessera")
+        wait("the main window back after the quick window checks", app.main_visible, 10.0)
 
         # Hide the main window, then every tray item must still work.
         app.focus_main()
@@ -1117,7 +1254,7 @@ def run(binary, daemon, fixture):
             text = "[general]\nlanguage=ru\n" + text
         settings.write_text(text)
         app.start_app()
-        frame = wait("the main frame for the language check", lambda: app.frame(width_min=700), 15.0)
+        frame = wait("the main frame for the language check", lambda: app.main_frame(), 15.0)
         field = wait("the unlock field for the language check", lambda: app.find("password text", "", scope=frame), 10.0)
         app.set_text(field, MASTER)
         app.click_found("button", "Разблокировать", scope=frame)

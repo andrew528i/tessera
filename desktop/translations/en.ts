@@ -2695,6 +2695,38 @@
         <source>Save</source>
         <translation>Save</translation>
     </message>
+    <message>
+        <source>Add a hidden space (optional)</source>
+        <translation>Add a hidden space (optional)</translation>
+    </message>
+    <message>
+        <source>Hidden password (at least 8 characters)</source>
+        <translation>Hidden password (at least 8 characters)</translation>
+    </message>
+    <message>
+        <source>Repeat the hidden password</source>
+        <translation>Repeat the hidden password</translation>
+    </message>
+    <message>
+        <source>Create a hidden space</source>
+        <translation>Create a hidden space</translation>
+    </message>
+    <message>
+        <source>Deniability is weaker: not every device understands the hidden space yet</source>
+        <translation>Deniability is weaker: not every device understands the hidden space yet</translation>
+    </message>
+    <message>
+        <source>Deniability is weaker: the hidden space is larger than its target</source>
+        <translation>Deniability is weaker: the hidden space is larger than its target</translation>
+    </message>
+    <message>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>The hidden password needs at least 8 characters</translation>
+    </message>
+    <message>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>The hidden password must be different from the ordinary one</translation>
+    </message>
 </context>
 <context>
     <name>Overlay</name>

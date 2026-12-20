@@ -713,6 +713,14 @@ impl Client {
     }
 
     pub fn status(&self) -> Outcome<Status> {
+        let mut session = guard(&self.session);
+        if session.connection.is_some() {
+            match self.call::<Status>(&mut session, &Request::Status, UNLOCK_TIMEOUT) {
+                Ok(status) => return Ok(status),
+                Err(failure) if failure.locked() => {}
+                Err(failure) => return Err(failure),
+            }
+        }
         self.alone(&Request::Status, UNLOCK_TIMEOUT)
     }
 
@@ -726,6 +734,14 @@ impl Client {
 
     pub fn init(&self, password: &str) -> Outcome<()> {
         self.alone::<Value>(&Request::Init { password: Zeroizing::new(password.to_owned()) }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn init_with_hidden(&self, password: &str, hidden: &str) -> Outcome<()> {
+        self.alone::<Value>(
+            &Request::InitWithHidden { password: Zeroizing::new(password.to_owned()), hidden: Zeroizing::new(hidden.to_owned()) },
+            REQUEST_TIMEOUT,
+        )
+        .map(drop)
     }
 
     pub fn pair(&self, link: &str, name: &str) -> Outcome<()> {
@@ -803,6 +819,20 @@ impl Client {
         self.call::<Value>(
             &mut session,
             &Request::ChangePassword { current: Zeroizing::new(current.to_owned()), new: Zeroizing::new(new.to_owned()) },
+            REQUEST_TIMEOUT,
+        )
+        .map(drop)
+    }
+
+    pub fn change_password_with_hidden(&self, current: &str, new: &str, hidden: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(
+            &mut session,
+            &Request::ChangePasswordWithHidden {
+                current: Zeroizing::new(current.to_owned()),
+                new: Zeroizing::new(new.to_owned()),
+                hidden: Zeroizing::new(hidden.to_owned()),
+            },
             REQUEST_TIMEOUT,
         )
         .map(drop)

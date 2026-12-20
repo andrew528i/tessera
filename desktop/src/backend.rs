@@ -373,7 +373,15 @@ pub mod qobject {
         fn apply_settings(self: Pin<&mut Backend>);
         #[qinvokable]
         #[cxx_name = "initVault"]
-        fn init_vault(self: Pin<&mut Backend>, password: &QString, confirm: &QString, name: &QString, import_after: bool);
+        fn init_vault(
+            self: Pin<&mut Backend>,
+            password: &QString,
+            confirm: &QString,
+            name: &QString,
+            import_after: bool,
+            hidden: &QString,
+            hidden_confirm: &QString,
+        );
         #[qinvokable]
         #[cxx_name = "joinVault"]
         fn join_vault(self: Pin<&mut Backend>, link: &QString, password: &QString, name: &QString);
@@ -433,7 +441,14 @@ pub mod qobject {
         fn qr_matrix(self: &Backend, text: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "changePassword"]
-        fn change_password(self: Pin<&mut Backend>, current: &QString, fresh: &QString, confirm: &QString);
+        fn change_password(
+            self: Pin<&mut Backend>,
+            current: &QString,
+            fresh: &QString,
+            confirm: &QString,
+            hidden: &QString,
+            hidden_confirm: &QString,
+        );
         #[cxx_name = "recover"]
         fn recover(self: Pin<&mut Backend>, password: &QString);
     }
@@ -1044,6 +1059,13 @@ impl qobject::Backend {
             "syncError": status.and_then(|status| status.sync_error.clone()).unwrap_or_default(),
             "recovery": status.is_some_and(|status| status.recovery),
             "newerFormat": status.is_some_and(|status| status.newer_format),
+            "hidden": status.is_some_and(|status| status.hidden),
+            "hiddenStatus": status.and_then(|status| status.hidden_status.map(|hidden| serde_json::json!({
+                "waitingForDevices": hidden.waiting_for_devices,
+                "weakerDeniability": hidden.weaker_deniability,
+                "entries": hidden.entries,
+                "opaqueRows": hidden.opaque_rows,
+            }))),
             "syncing": controller.syncing,
             "now": (controller::epoch() * 1000.0) as u64,
         });
@@ -1193,9 +1215,23 @@ impl qobject::Backend {
         });
     }
 
-    pub fn init_vault(self: Pin<&mut Self>, password: &QString, confirm: &QString, name: &QString, import_after: bool) {
-        let (password, confirm, name) = (Zeroizing::new(password.to_string()), Zeroizing::new(confirm.to_string()), name.to_string());
-        self.drive(move |controller| controller.init_vault(password, confirm, name, import_after));
+    pub fn init_vault(
+        self: Pin<&mut Self>,
+        password: &QString,
+        confirm: &QString,
+        name: &QString,
+        import_after: bool,
+        hidden: &QString,
+        hidden_confirm: &QString,
+    ) {
+        let (password, confirm, name, hidden, hidden_confirm) = (
+            Zeroizing::new(password.to_string()),
+            Zeroizing::new(confirm.to_string()),
+            name.to_string(),
+            Zeroizing::new(hidden.to_string()),
+            Zeroizing::new(hidden_confirm.to_string()),
+        );
+        self.drive(move |controller| controller.init_vault(password, confirm, name, import_after, hidden, hidden_confirm));
     }
 
     pub fn join_vault(self: Pin<&mut Self>, link: &QString, password: &QString, name: &QString) {
@@ -1293,8 +1329,21 @@ impl qobject::Backend {
         self.drive(move |controller| controller.recover(password));
     }
 
-    pub fn change_password(self: Pin<&mut Self>, current: &QString, fresh: &QString, confirm: &QString) {
-        let (current, fresh, confirm) = (Zeroizing::new(current.to_string()), Zeroizing::new(fresh.to_string()), Zeroizing::new(confirm.to_string()));
-        self.drive(move |controller| controller.change_password(current, fresh, confirm));
+    pub fn change_password(
+        self: Pin<&mut Self>,
+        current: &QString,
+        fresh: &QString,
+        confirm: &QString,
+        hidden: &QString,
+        hidden_confirm: &QString,
+    ) {
+        let (current, fresh, confirm, hidden, hidden_confirm) = (
+            Zeroizing::new(current.to_string()),
+            Zeroizing::new(fresh.to_string()),
+            Zeroizing::new(confirm.to_string()),
+            Zeroizing::new(hidden.to_string()),
+            Zeroizing::new(hidden_confirm.to_string()),
+        );
+        self.drive(move |controller| controller.change_password(current, fresh, confirm, hidden, hidden_confirm));
     }
 }

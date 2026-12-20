@@ -1458,7 +1458,7 @@ impl Controller {
         }
     }
 
-    pub fn init_vault(&mut self, password: Zeroizing<String>, confirm: Zeroizing<String>, _name: String, import_after: bool) {
+    pub fn init_vault(&mut self, password: Zeroizing<String>, confirm: Zeroizing<String>, _name: String, import_after: bool, hidden: Zeroizing<String>, hidden_confirm: Zeroizing<String>) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
             return;
         }
@@ -1470,9 +1470,27 @@ impl Controller {
             self.failed("The passwords do not match");
             return;
         }
+        if !hidden.is_empty() {
+            if hidden.chars().count() < 8 {
+                self.failed("The hidden password needs at least 8 characters");
+                return;
+            }
+            if hidden.as_str() != hidden_confirm.as_str() {
+                self.failed("The passwords do not match");
+                return;
+            }
+            if hidden.as_str() == password.as_str() {
+                self.failed("The hidden password must be different from the ordinary one");
+                return;
+            }
+        }
         self.onboarding(
             move |client| {
-                client.init(&password)?;
+                if hidden.is_empty() {
+                    client.init(&password)?;
+                } else {
+                    client.init_with_hidden(&password, &hidden)?;
+                }
                 client.unlock(&password)
             },
             import_after,
@@ -1740,7 +1758,7 @@ impl Controller {
         }
     }
 
-    pub fn change_password(&mut self, current: Zeroizing<String>, new: Zeroizing<String>, confirm: Zeroizing<String>) {
+    pub fn change_password(&mut self, current: Zeroizing<String>, new: Zeroizing<String>, confirm: Zeroizing<String>, hidden: Zeroizing<String>, hidden_confirm: Zeroizing<String>) {
         if new.chars().count() < 8 {
             self.failed("The master password needs at least 8 characters");
             return;
@@ -1749,7 +1767,30 @@ impl Controller {
             self.failed("The passwords do not match");
             return;
         }
-        self.mutate(move |client| client.change_password(&current, &new), "Master password changed");
+        if !hidden.is_empty() {
+            if hidden.chars().count() < 8 {
+                self.failed("The hidden password needs at least 8 characters");
+                return;
+            }
+            if hidden.as_str() != hidden_confirm.as_str() {
+                self.failed("The passwords do not match");
+                return;
+            }
+            if hidden.as_str() == current.as_str() || hidden.as_str() == new.as_str() {
+                self.failed("The hidden password must be different from the ordinary one");
+                return;
+            }
+        }
+        self.mutate(
+            move |client| {
+                if hidden.is_empty() {
+                    client.change_password(&current, &new)
+                } else {
+                    client.change_password_with_hidden(&current, &new, &hidden)
+                }
+            },
+            "Master password changed",
+        );
     }
 
     pub fn recover(&mut self, password: Zeroizing<String>) {
@@ -1846,6 +1887,8 @@ impl Controller {
         self.editor_main = None;
         self.editor_quick = None;
         self.pending_edit = None;
+        self.last_search.clear();
+        self.last_search_time = None;
         if let Some(pending) = self.pending_totp.take() {
             self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri: pending.uri });
         }
@@ -2697,6 +2740,8 @@ mod tests {
             sync_error: Some("Phone did not answer".into()),
             recovery: false,
             newer_format: false,
+            hidden: false,
+            hidden_status: None,
         });
         let state = controller.tray_state(1_000_000);
         assert_eq!(state.icon, crate::tray::ICON_LOCKED, "a locked client stays locked even when the daemon reports a sync problem");
@@ -3320,5 +3365,41 @@ mod tests {
         assert_eq!((&app["value"], &app["secondary"], &app["app"]), (&json!("Slack Workspace"), &json!("com.slack"), &json!("com.slack")));
         assert!(app["icon"].as_str().unwrap().ends_with("tiles/app-com.slack.png?q=0"));
         assert!(app.get("appIcon").is_none());
+    }
+
+    #[test]
+    fn hidden_space_unlocks_with_its_password_and_lock_returns_to_unlock() {
+        let daemon = Daemon::start();
+        let client = daemon.client();
+        client.change_password_with_hidden(crate::testing::MASTER, "second ordinary", "quiet hidden").unwrap();
+        client.lock_session();
+        assert!(client.unlock("quiet hidden").is_ok());
+        let status = client.status().unwrap();
+        assert!(status.hidden, "{status:?}");
+        let hidden = status.hidden_status.unwrap();
+        assert!(hidden.opaque_rows >= 64 && hidden.entries == 0);
+        client.save_entry(&json!({ "kind": "login", "title": "Hidden entry", "values": { "password": "secret" } })).unwrap();
+        assert_eq!(client.status().unwrap().hidden_status.unwrap().entries, 1);
+        client.lock_session();
+        assert!(client.unlock("second ordinary").is_ok(), "the ordinary password opens the ordinary vault again");
+        assert!(!client.status().unwrap().hidden);
+        let listed = format!("{:?}", client.entries().unwrap());
+        assert!(!listed.contains("Hidden entry"));
+        client.lock_session();
+        assert!(client.unlock("quiet hidden").is_ok());
+        assert!(format!("{:?}", client.entries().unwrap()).contains("Hidden entry"));
+        client.lock_session();
+        assert!(client.unlock("wrong password").is_err());
+    }
+
+    #[test]
+    fn locking_forgets_the_last_quick_search() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.remember_search("hidden site".into());
+        controller.lock_session(true);
+        controller.take_effects();
+        assert!(controller.last_search.is_empty());
+        assert!(controller.last_search_time.is_none());
     }
 }

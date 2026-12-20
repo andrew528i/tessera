@@ -2695,6 +2695,38 @@
         <source>Save</source>
         <translation>保存</translation>
     </message>
+    <message>
+        <source>Add a hidden space (optional)</source>
+        <translation>隠しスペースを追加（任意）</translation>
+    </message>
+    <message>
+        <source>Hidden password (at least 8 characters)</source>
+        <translation>隠しパスワード（8文字以上）</translation>
+    </message>
+    <message>
+        <source>Repeat the hidden password</source>
+        <translation>隠しパスワードを再入力</translation>
+    </message>
+    <message>
+        <source>Create a hidden space</source>
+        <translation>隠しスペースを作成</translation>
+    </message>
+    <message>
+        <source>Deniability is weaker: not every device understands the hidden space yet</source>
+        <translation>否認可能性が弱まります：まだすべての端末が隠しスペースに対応していません</translation>
+    </message>
+    <message>
+        <source>Deniability is weaker: the hidden space is larger than its target</source>
+        <translation>否認可能性が弱まります：隠しスペースが目標サイズを超えています</translation>
+    </message>
+    <message>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>隠しパスワードは8文字以上にしてください</translation>
+    </message>
+    <message>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>隠しパスワードは通常のパスワードと異なる必要があります</translation>
+    </message>
 </context>
 <context>
     <name>Overlay</name>

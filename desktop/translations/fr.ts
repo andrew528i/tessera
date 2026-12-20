@@ -2695,6 +2695,38 @@
         <source>Save</source>
         <translation>Enregistrer</translation>
     </message>
+    <message>
+        <source>Add a hidden space (optional)</source>
+        <translation>Ajouter un espace caché (facultatif)</translation>
+    </message>
+    <message>
+        <source>Hidden password (at least 8 characters)</source>
+        <translation>Mot de passe caché (8 caractères minimum)</translation>
+    </message>
+    <message>
+        <source>Repeat the hidden password</source>
+        <translation>Répétez le mot de passe caché</translation>
+    </message>
+    <message>
+        <source>Create a hidden space</source>
+        <translation>Créer un espace caché</translation>
+    </message>
+    <message>
+        <source>Deniability is weaker: not every device understands the hidden space yet</source>
+        <translation>Le déni est plus faible : tous les appareils ne comprennent pas encore l’espace caché</translation>
+    </message>
+    <message>
+        <source>Deniability is weaker: the hidden space is larger than its target</source>
+        <translation>Le déni est plus faible : l’espace caché dépasse sa cible</translation>
+    </message>
+    <message>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>Le mot de passe caché doit contenir au moins 8 caractères</translation>
+    </message>
+    <message>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>Le mot de passe caché doit différer du mot de passe habituel</translation>
+    </message>
 </context>
 <context>
     <name>Overlay</name>

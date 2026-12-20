@@ -551,7 +551,7 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
                     if (new.isNotEmpty() && new.length < 8) Text(stringResource(R.string.settings_password_short), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
                     TesseraTextField(repeat, { repeat = it }, stringResource(R.string.settings_repeat_password), secret = true, imeAction = ImeAction.Done, onDone = { if (ready()) change() }, tag = "repeatPassword")
                     if (repeat.isNotEmpty() && repeat != new) Text(stringResource(R.string.settings_passwords_differ), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
-                    QuietButton(stringResource(R.string.hidden_create_option), onClick = { hiddenOpen = !hiddenOpen }, tag = "hiddenCreateToggle")
+                    QuietButton(stringResource(R.string.hidden_create_option), onClick = { hiddenOpen = !hiddenOpen }, flush = true, tag = "hiddenCreateToggle")
                     if (hiddenOpen) {
                         TesseraTextField(hidden, { hidden = it }, stringResource(R.string.hidden_password), secret = true, tag = "hiddenPassword")
                         TesseraTextField(hiddenRepeat, { hiddenRepeat = it }, stringResource(R.string.hidden_repeat), secret = true, tag = "hiddenRepeat")

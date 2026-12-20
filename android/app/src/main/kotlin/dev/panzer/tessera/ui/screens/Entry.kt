@@ -160,7 +160,7 @@ private fun CreateScreen(activity: FragmentActivity, onCreated: () -> Unit) {
         TesseraTextField(value = repeat, onValueChange = { repeat = it }, label = stringResource(R.string.create_repeat), secret = true, tag = "repeatPassword")
         if (repeat.isNotEmpty() && !same) Text(stringResource(R.string.create_mismatch), color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("passwordMismatch"))
         TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { create() }, tag = "deviceName")
-        QuietButton(stringResource(R.string.hidden_add_option), onClick = { hiddenOpen = !hiddenOpen }, tag = "hiddenToggle")
+        QuietButton(stringResource(R.string.hidden_add_option), onClick = { hiddenOpen = !hiddenOpen }, flush = true, tag = "hiddenToggle")
         if (hiddenOpen) {
             TesseraTextField(value = hidden, onValueChange = { hidden = it }, label = stringResource(R.string.hidden_password), secret = true, tag = "hiddenPassword")
             TesseraTextField(value = hiddenRepeat, onValueChange = { hiddenRepeat = it }, label = stringResource(R.string.hidden_repeat), secret = true, tag = "hiddenRepeat")

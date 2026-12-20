@@ -377,7 +377,7 @@ impl EntryModel {
             return;
         }
         let content = self.content();
-        if content.is_empty() || self.history.last().is_some_and(|last| last.content == content) {
+        if content.is_empty() || self.history.iter().any(|version| version.content == content) {
             return;
         }
         self.history.push(ModelVersion { seq, content });
@@ -2802,9 +2802,6 @@ fn scenario_core_short_budget() {
     let base = std::env::var("SCENARIO_SEED").ok().and_then(|value| value.parse().ok()).unwrap_or(BASE_SEED);
     for case in 0..cases {
         let seed = base.wrapping_add(case).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-        if seed == S01_SEED {
-            continue;
-        }
         if let Err((reason, transitions, initial)) = run_one_seed(seed, 5..30, 300) {
             let chain = describe_chain(&initial, &transitions);
             panic!("scenario chain failed (seed {seed}): {reason}\n{chain}");
@@ -2815,7 +2812,6 @@ fn scenario_core_short_budget() {
 const S01_SEED: u64 = 10412820003715325923;
 
 #[test]
-#[ignore = "S-01"]
 fn s01_restore_twice_then_sync_converges() {
     if let Err((reason, transitions, initial)) = run_one_seed(S01_SEED, 5..30, 300) {
         let chain = describe_chain(&initial, &transitions);
@@ -2848,14 +2844,6 @@ fn scenario_core_saved_chains() {
     }
 }
 
-fn is_known_s01(transitions: &[Action]) -> bool {
-    let mut restored = std::collections::HashSet::new();
-    transitions.iter().any(|action| match action {
-        Action::RestoreVersion { device, entry, seq } => !restored.insert((*device, *entry, *seq)),
-        _ => false,
-    })
-}
-
 #[test]
 #[ignore = "soak"]
 fn scenario_core_soak() {
@@ -2868,7 +2856,6 @@ fn scenario_core_soak() {
     let mut chains = 0u64;
     let mut steps = 0u64;
     let mut failures = 0u64;
-    let mut known = 0u64;
     loop {
         let elapsed = started.elapsed().as_secs();
         let now_epoch = tessera_core::clock::now_millis() / 1000;
@@ -2878,35 +2865,31 @@ fn scenario_core_soak() {
         match run_one_seed(seed, 5..50, max_shrink) {
             Ok(count) => steps += count as u64,
             Err((reason, transitions, initial)) => {
-                if is_known_s01(&transitions) || reason.contains("history length differs") || reason.contains("history version") || reason.contains("history is not sorted") {
-                    known += 1;
-                } else {
-                    failures += 1;
-                    let chain = describe_chain(&initial, &transitions);
-                    eprintln!("SOAK FAILURE seed={seed} reason={reason}\n{chain}");
-                    print!("SOAK FAILURE seed={seed} reason={reason}\n{chain}\n");
-                    let path = std::env::var("SOAK_FAILURES").unwrap_or_else(|_| {
-                        let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_owned());
-                        format!("{home}/.local/state/tessera-scenarios/core-failures.txt")
-                    });
-                    if let Some(parent) = std::path::Path::new(&path).parent() {
-                        let _ = std::fs::create_dir_all(parent);
-                    }
-                    use std::io::Write;
-                    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
-                        let _ = writeln!(file, "seed={seed}\n{chain}\n---");
-                    }
+                failures += 1;
+                let chain = describe_chain(&initial, &transitions);
+                eprintln!("SOAK FAILURE seed={seed} reason={reason}\n{chain}");
+                print!("SOAK FAILURE seed={seed} reason={reason}\n{chain}\n");
+                let path = std::env::var("SOAK_FAILURES").unwrap_or_else(|_| {
+                    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_owned());
+                    format!("{home}/.local/state/tessera-scenarios/core-failures.txt")
+                });
+                if let Some(parent) = std::path::Path::new(&path).parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                use std::io::Write;
+                if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+                    let _ = writeln!(file, "seed={seed}\n{chain}\n---");
                 }
             }
         }
         chains += 1;
         seed = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
         if chains % 25 == 0 {
-            eprintln!("soak: {chains} chains, {failures} failures, {known} known S-01, {}s", started.elapsed().as_secs());
+            eprintln!("soak: {chains} chains, {failures} failures, {}s", started.elapsed().as_secs());
         }
     }
     let summary = format!(
-        "soak finished: {chains} chains, about {steps} steps, {failures} failures, {known} known S-01, {}s",
+        "soak finished: {chains} chains, about {steps} steps, {failures} failures, {}s",
         started.elapsed().as_secs()
     );
     eprintln!("{summary}");

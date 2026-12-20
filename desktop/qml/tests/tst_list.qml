@@ -266,6 +266,35 @@ OverlayTestCase {
         compare(root.allEntries[0].icon, "file:///gmail.png", "the sharper icon of another address of the entry wins")
     }
 
+    function test_a_retry_for_a_poor_icon_updates_the_details_and_the_row() {
+        const poor = withChanges(entries[0], { "site": "gosuslugi.ru", "sites": "gosuslugi.ru", "icon": "file:///poor.png", "iconQuality": 16 })
+        root.setEntries([poor], ["Personal", "Work"])
+        open("github")
+        root.showDetails()
+        tryVerify(() => findChild(root, "detailsIcon") !== null, 5000, "details show")
+        let image = ""
+        verify(websiteIcon.grabToImage(result => image = result.url.toString(), Qt.size(64, 64)))
+        tryVerify(() => image !== "", 5000, "the retried icon is drawn")
+        root.setWebsiteIcon("gosuslugi.ru", image, 256)
+        tryVerify(() => child("detailsIcon").hasImage, 5000, "the retried icon appears in details")
+        root.detailsAction()
+        tryVerify(() => findChild(child("entryList").itemAtIndex(0), "entryIcon").hasImage, 5000, "the retried icon appears in the row")
+        compare(root.allEntries[0].icon, image)
+    }
+
+    function test_a_shared_icon_arrives_for_every_entry_of_the_site_after_sync() {
+        const first = withChanges(entries[0], { "site": "rutracker.org", "sites": "rutracker.org", "icon": "", "iconQuality": 0 })
+        const second = withChanges(entries[1], { "path": "/Work/GitLab2", "title": "GitLab 2", "site": "rutracker.org", "sites": "rutracker.org", "icon": "", "iconQuality": 0 })
+        root.setEntries([first, second], ["Personal", "Work"])
+        open("")
+        let image = ""
+        verify(websiteIcon.grabToImage(result => image = result.url.toString(), Qt.size(64, 64)))
+        tryVerify(() => image !== "", 5000, "the shared icon is drawn")
+        root.setWebsiteIcon("rutracker.org", image, 256)
+        compare(root.allEntries[0].icon, image, "the first entry gets the shared icon")
+        compare(root.allEntries[1].icon, image, "the second entry of the same site gets the shared icon too")
+    }
+
     function test_notes_and_cards_show_their_kind_and_enter_opens_details() {
         const [note, card] = kindEntries()
         root.setEntries(entries.concat([note, card]), ["Personal", "Work"])

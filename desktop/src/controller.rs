@@ -3717,6 +3717,49 @@ mod tests {
     }
 
     #[test]
+    fn hidden_entries_never_share_or_retry_website_icons() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        client
+            .save_entry(&json!({ "kind": "login", "title": "Hidden", "values": { "urls": "https://hidden.example.com" } }))
+            .unwrap();
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(192, 192, image::Rgba([88, 204, 2, 255])).write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let quality = tessera_core::websites::Quality { source: tessera_icons::SourceKind::Manifest, pixels: 192, opaque: true, vector: false };
+        let replica = fixture._daemon.as_ref().unwrap().state().join("replica.db");
+        let mut core = tessera_core::Vault::unlock(&replica, crate::testing::MASTER.as_bytes()).unwrap();
+        core.remember_website_icon("hidden.example.com", &png.into_inner(), &quality).unwrap();
+        drop(core);
+        fixture.controller.status = Some(Status {
+            vault: true,
+            unlocked: true,
+            devices: 1,
+            listening: None,
+            last_sync: None,
+            sync_error: None,
+            recovery: false,
+            newer_format: false,
+            hidden: true,
+            hidden_status: None,
+        });
+        assert!(fixture.controller.hidden_space(), "the hook follows the open space");
+        fixture.controller.load_entries(false);
+        let effects = fixture.settle();
+        assert!(
+            effects.iter().all(|effect| !matches!(effect, Effect::Ui(Update::WebsiteIcon { .. }))),
+            "a shared icon is never adopted for a hidden entry"
+        );
+        let tiles = fixture.cache.path().join("tiles");
+        assert!(!tiles.join("hidden.example.com.png").exists());
+        assert!(!fixture.controller.fetching_icons);
+        fixture.controller.retry_icons(BTreeSet::from(["hidden.example.com".to_owned()]));
+        let effects = fixture.settle();
+        assert!(effects.iter().all(|effect| !matches!(effect, Effect::Ui(Update::WebsiteIcon { .. }))));
+        assert!(!fixture.controller.icons.retry_requested("hidden.example.com"), "a hidden entry never asks for a better icon");
+        assert!(!fixture.controller.fetching_icons);
+    }
+
+    #[test]
     fn the_list_shows_the_icon_of_the_first_website_and_fetches_only_new_ones() {
         let mut fixture = Fixture::unlocked();
         let client = fixture.controller.client.clone();

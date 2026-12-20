@@ -1874,8 +1874,6 @@ impl Controller {
     fn lock_session(&mut self, show_unlock: bool) {
         self.session_generation += 1;
         self.details_generation += 1;
-        self.editor_qr_generation += 1;
-        self.editor_qr_active = false;
         self.editor_main = None;
         self.editor_quick = None;
         self.pending_edit = None;
@@ -3113,6 +3111,29 @@ mod tests {
         assert_eq!(payload["uri"], uri.as_str());
         fixture.controller.reject_totp_offer();
         assert!(updates(&fixture.controller.take_effects()).iter().any(|update| update.contains("not saved")));
+    }
+
+    #[test]
+    fn a_capture_that_finishes_after_a_lock_is_offered_when_unlocked() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.note_editor("quick".into(), true, "/Work/Old".into());
+        fixture.controller.capture_editor_totp("quick".into(), "/Work/Old".into(), "Example".into(), String::new());
+        fixture.controller.take_effects();
+        let token = fixture.controller.editor_qr_generation;
+        fixture.controller.lock();
+        fixture.settle();
+        fixture.controller.take_effects();
+        let uri = "otpauth://totp/Example%3Ame%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Example".to_owned();
+        fixture.controller.editor_totp_captured(token, Ok(uri.clone()));
+        let effects = fixture.controller.take_effects();
+        assert!(updates(&effects).iter().any(|update| update == "unlock"), "{:?}", updates(&effects));
+        fixture.controller.unlock(secret(crate::testing::MASTER));
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.iter().any(|update| update.starts_with("totp offer ")), "{shown:?}");
+        let offer = shown.iter().find(|update| update.starts_with("totp offer ")).unwrap();
+        let payload: Value = serde_json::from_str(offer.trim_start_matches("totp offer ")).unwrap();
+        assert_eq!(payload["uri"], uri.as_str());
     }
 
     #[test]

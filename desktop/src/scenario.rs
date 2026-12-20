@@ -1795,7 +1795,6 @@ fn scenario_desktop_soak() {
 const S04_SEED: u64 = 0;
 
 #[test]
-#[ignore = "S-04"]
 fn s04_a_capture_that_finishes_after_a_lock_is_offered_again() {
     let state = DesktopState::initial();
     let actions = vec![

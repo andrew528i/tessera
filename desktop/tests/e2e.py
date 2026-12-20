@@ -674,6 +674,23 @@ class X11:
             ctypes.c_void_p,
         ]
         self.x11.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        self.x11.XInternAtom.restype = ctypes.c_ulong
+        self.x11.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+        self.x11.XGetWindowProperty.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_ulong,
+            ctypes.c_ulong,
+            ctypes.c_long,
+            ctypes.c_long,
+            ctypes.c_int,
+            ctypes.c_ulong,
+            ctypes.POINTER(ctypes.c_ulong),
+            ctypes.POINTER(ctypes.c_int),
+            ctypes.POINTER(ctypes.c_ulong),
+            ctypes.POINTER(ctypes.c_ulong),
+            ctypes.POINTER(ctypes.c_void_p),
+        ]
+        self.x11.XFree.argtypes = [ctypes.c_void_p]
 
         class XWindowAttributes(ctypes.Structure):
             _fields_ = [
@@ -797,6 +814,84 @@ class X11:
             return window
         raise Failure("no matching Tessera window to focus")
 
+    def tessera_windows(self):
+        root = self.x11.XDefaultRootWindow(self.dpy)
+        root_ret = ctypes.c_ulong()
+        parent = ctypes.c_ulong()
+        children = ctypes.POINTER(ctypes.c_ulong)()
+        count = ctypes.c_uint()
+        self.x11.XQueryTree(self.dpy, ctypes.c_ulong(root), ctypes.byref(root_ret), ctypes.byref(parent), ctypes.byref(children), ctypes.byref(count))
+        found = []
+        for index in range(count.value):
+            window = children[index]
+            name = ctypes.c_char_p()
+            self.x11.XFetchName(self.dpy, ctypes.c_ulong(window), ctypes.byref(name))
+            if not name.value or name.value.decode() != "Tessera":
+                continue
+            attributes = self.XWindowAttributes()
+            self.x11.XGetWindowAttributes(self.dpy, ctypes.c_ulong(window), ctypes.byref(attributes))
+            if attributes.map_state == 2:
+                found.append(window)
+        return found
+
+    def atom(self, name):
+        return self.x11.XInternAtom(self.dpy, name.encode(), 0)
+
+    def window_property(self, title, name):
+        atom = self.atom(name)
+        for window in self.tessera_windows():
+            actual_type = ctypes.c_ulong()
+            actual_format = ctypes.c_int()
+            items = ctypes.c_ulong()
+            remaining = ctypes.c_ulong()
+            data = ctypes.c_void_p()
+            status = self.x11.XGetWindowProperty(
+                self.dpy,
+                ctypes.c_ulong(window),
+                ctypes.c_ulong(atom),
+                0,
+                64,
+                0,
+                ctypes.c_ulong(0),
+                ctypes.byref(actual_type),
+                ctypes.byref(actual_format),
+                ctypes.byref(items),
+                ctypes.byref(remaining),
+                ctypes.byref(data),
+            )
+            if status == 0 and data.value:
+                try:
+                    if actual_format.value == 32:
+                        values = (ctypes.c_long * items.value).from_address(data.value)
+                        return [int(value) for value in values]
+                    return list(ctypes.string_at(data.value, items.value))
+                finally:
+                    self.x11.XFree(data)
+        return None
+
+    def border_width(self):
+        for window in self.tessera_windows():
+            root_return = ctypes.c_ulong()
+            x = ctypes.c_int()
+            y = ctypes.c_int()
+            width = ctypes.c_uint()
+            height = ctypes.c_uint()
+            border = ctypes.c_uint()
+            depth = ctypes.c_uint()
+            self.x11.XGetGeometry(
+                self.dpy,
+                ctypes.c_ulong(window),
+                ctypes.byref(root_return),
+                ctypes.byref(x),
+                ctypes.byref(y),
+                ctypes.byref(width),
+                ctypes.byref(height),
+                ctypes.byref(border),
+                ctypes.byref(depth),
+            )
+            return int(border.value)
+        return None
+
     def screenshot_png(self, width=1280, height=800):
         import struct
         import zlib
@@ -900,6 +995,7 @@ def run(binary, daemon, fixture):
         app.create_entry("GitHub", username="octocat", password="S3cret!@#", website="github.com", notes="notes v1", totp=uri_one)
         frame = app.main_frame()
         wait("the entry details with a one-time code", lambda: app.find("label", "One-time code", scope=frame) is not None, 8.0)
+        wait("the save outcome message to clear", lambda: not any("Saved to Tessera" in label for label in app.labels(frame)), 10.0)
         if "The entry no longer exists" in app.labels(frame):
             raise Failure("opening a new entry shows 'The entry no longer exists'")
         app.assert_quick_hidden("after saving a new entry")
@@ -1138,6 +1234,15 @@ def run(binary, daemon, fixture):
             raise Failure("the quick window has no screen area")
         if area.width < 1200 or area.height < 750:
             raise Failure(f"the quick backdrop does not cover the screen: {area.x},{area.y} {area.width}x{area.height}")
+        if app.x11.border_width() != 0:
+            raise Failure("the quick window has an X11 border")
+        hints = app.x11.window_property("Tessera", "_MOTIF_WM_HINTS")
+        if hints is None or len(hints) < 3 or (hints[0] & 2 and hints[2] != 0):
+            raise Failure(f"the quick window asks the window manager for decorations: {hints}")
+        kinds = app.x11.window_property("Tessera", "_NET_WM_WINDOW_TYPE") or []
+        if app.x11.atom("_NET_WM_WINDOW_TYPE_DIALOG") in kinds:
+            raise Failure("the quick window is a dialog window the window manager frames")
+        print("the quick window is frameless and has no border")
         search = wait("the quick search field for the pointer checks", lambda: next(iter(app.editable_nodes(qframe)), None), 5.0)
         search_area = app.extents(search)
         if search_area is None:

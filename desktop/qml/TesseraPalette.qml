@@ -19,6 +19,7 @@ QtObject {
     readonly property color warning: dark ? "#f5b544" : "#b0730a"
     readonly property color logoTile: "#f2f3f5"
     readonly property color logoBorder: dark ? "#474e59" : "#c5cbd3"
+    readonly property color backdrop: dark ? "#38000000" : "#29000000"
     readonly property var tagOrder: ["note", "card", "ssh", "wifi", "app", "totp", "passkey", "files"]
     readonly property var tagLabels: ({ "note": "Note", "card": "Card", "ssh": "SSH key", "wifi": "Wi-Fi", "app": "App", "totp": "2FA", "passkey": "Passkey", "files": "Files" })
     readonly property var tagTints: dark

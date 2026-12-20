@@ -1,8 +1,40 @@
 import QtQuick
 import QtTest
+import "../Theme.js" as ThemeJs
 
 OverlayTestCase {
     name: "OverlayQuickFixes"
+
+    function test_the_quick_window_is_frameless_without_a_border_around_the_panel() {
+        open("")
+        verify((root.flags & Qt.FramelessWindowHint) !== 0, "the quick window is frameless")
+        compare(root.flags & Qt.Dialog, 0, "the quick window is not a dialog the window manager decorates")
+        compare(root.color.a, 0, "the window itself is transparent")
+        compare(root.visibility, Window.FullScreen)
+        const backdrop = child("backdrop")
+        compare(backdrop.width, root.width)
+        compare(backdrop.height, root.height)
+        compare(backdrop.border.width, 0, "the backdrop has no border")
+        const panel = child("panel")
+        compare(panel.border.width, 1, "the panel keeps only the design's subtle edge")
+        const paletteComponent = Qt.createComponent(Qt.resolvedUrl("../TesseraPalette.qml"))
+        verify(paletteComponent.status === Component.Ready, paletteComponent.errorString())
+        const palette = paletteComponent.createObject(null)
+        let backdropColor = ""
+        for (const mode of ["dark", "light"]) {
+            ThemeJs.state().mode = mode
+            wait(0)
+            compare(String(panel.color), String(palette.window), "the panel follows the " + mode + " palette")
+            compare(String(panel.border.color), String(palette.mid), "the panel edge follows the " + mode + " palette")
+            compare(String(backdrop.color), String(palette.backdrop), "the backdrop follows the " + mode + " palette")
+            verify(backdropColor !== String(backdrop.color), "the backdrop changes between themes")
+            backdropColor = String(backdrop.color)
+        }
+        palette.destroy()
+        ThemeJs.state().mode = "system"
+        ThemeJs.state().systemDark = false
+        wait(0)
+    }
 
     function test_groups_stay_in_vault_order() {
         root.setEntries(initialEntries(), ["Work", "Personal", "Archive"])

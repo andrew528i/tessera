@@ -1357,7 +1357,8 @@ ApplicationWindow {
         id: backdrop
         objectName: "backdrop"
         anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.22)
+        color: theme.backdrop
+        border.width: 0
 
         MouseArea {
             objectName: "backdropClick"

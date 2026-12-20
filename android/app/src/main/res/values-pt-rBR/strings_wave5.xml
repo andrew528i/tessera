@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_delete_group_title">Excluir o grupo “%1$s”?</string>
-    <string name="settings_delete_move_to">Movê-los para</string>
+    <string name="settings_delete_move_to">Movê-los para outro grupo</string>
     <string name="settings_delete_move_to_trash">Movê-los para a lixeira</string>
     <string name="settings_delete_restorable">Recuperáveis por 30 dias</string>
     <string name="settings_group_deleted_alone">Grupo “%1$s” excluído</string>

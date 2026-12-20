@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_delete_group_title">Usunąć grupę „%1$s”?</string>
-    <string name="settings_delete_move_to">Przenieś je do</string>
+    <string name="settings_delete_move_to">Przenieś je do innej grupy</string>
     <string name="settings_delete_move_to_trash">Przenieś je do kosza</string>
     <string name="settings_delete_restorable">Można przywrócić przez 30 dni</string>
     <string name="settings_group_deleted_alone">Grupa „%1$s” została usunięta</string>

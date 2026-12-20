@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_delete_group_title">グループ「%1$s」を削除しますか？</string>
-    <string name="settings_delete_move_to">移動先</string>
+    <string name="settings_delete_move_to">別のグループに移動</string>
     <string name="settings_delete_move_to_trash">ゴミ箱に移動</string>
     <string name="settings_delete_restorable">30日間は元に戻せます</string>
     <string name="settings_group_deleted_alone">グループ「%1$s」を削除しました</string>

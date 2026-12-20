@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_delete_group_title">Удалить группу «%1$s»?</string>
-    <string name="settings_delete_move_to">Переместить их в</string>
+    <string name="settings_delete_move_to">Переместить в другую группу</string>
     <string name="settings_delete_move_to_trash">Переместить их в корзину</string>
     <string name="settings_delete_restorable">Хранятся в корзине 30 дней</string>
     <string name="settings_group_deleted_alone">Группа «%1$s» удалена</string>

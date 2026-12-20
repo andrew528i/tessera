@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_delete_group_title">Delete the group “%1$s”?</string>
-    <string name="settings_delete_move_to">Move them to</string>
+    <string name="settings_delete_move_to">Move them to another group</string>
     <string name="settings_delete_move_to_trash">Move them to the trash</string>
     <string name="settings_delete_restorable">Restorable for 30 days</string>
     <string name="settings_group_deleted_alone">Group “%1$s” deleted</string>

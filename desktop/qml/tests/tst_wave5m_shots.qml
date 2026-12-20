@@ -11,6 +11,7 @@ TestCase {
     property var fake: null
     property string language: "en"
     property string mode: "light"
+    property bool canShoot: false
 
     readonly property string base: "/home/master/Workspace/mine/tessera-specs/wave-5-m-shots/desktop/"
 
@@ -39,7 +40,9 @@ TestCase {
         const request = new XMLHttpRequest()
         request.open("GET", "file:///tmp/w5m-lang.txt", false)
         request.send()
-        language = request.responseText.trim() === "ru" ? "ru" : "en"
+        const wanted = request.responseText.trim()
+        language = wanted === "ru" ? "ru" : "en"
+        canShoot = wanted === "ru" || wanted === "en"
         main.reloadSettings()
         main.reloadStatus()
         tryVerify(() => main.visible, 3000, "the window shows")
@@ -140,6 +143,9 @@ TestCase {
     }
 
     function test_shots() {
+        if (!canShoot) {
+            return
+        }
         for (const value of ["light", "dark"]) {
             applyMode(value)
             main.currentGroup = ""

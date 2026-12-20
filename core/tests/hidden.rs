@@ -908,3 +908,150 @@ fn deniability_inbox_counts_and_sizes_are_indistinguishable() {
     assert!(count_d < critical, "inbox counts tell ordinary and hidden saves apart: {count_d} >= {critical}");
     assert!(size_d < critical, "inbox sizes tell ordinary and hidden saves apart: {size_d} >= {critical}");
 }
+
+#[test]
+fn a_locked_password_only_reset_goes_to_the_inbox_of_the_open_space() {
+    let (fixture, mut vault) = fixture(Some(HIDDEN));
+    let (pair, key, fingerprint) = new_device();
+    with_member(&mut vault, &pair, &key, &fingerprint);
+    let domain = "id.atlassian.example";
+    let ordinary_id = vault
+        .create_item(
+            Kind::Login,
+            &[
+                Change::set(field::TITLE, "Atlassian"),
+                Change::set(field::USERNAME, "ordinary@example.com"),
+                Change::secret(field::PASSWORD, "old-ordinary"),
+                Change::set(field::URLS, format!("https://{domain}")),
+            ],
+        )
+        .unwrap();
+    drop(vault);
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let public = hidden.hidden_inbox_public().unwrap().unwrap();
+    let hidden_id = hidden
+        .create_item(
+            Kind::Login,
+            &[
+                Change::set(field::TITLE, "Atlassian"),
+                Change::set(field::USERNAME, "quiet@example.com"),
+                Change::secret(field::PASSWORD, "old-hidden"),
+                Change::set(field::URLS, format!("https://{domain}")),
+            ],
+        )
+        .unwrap();
+    drop(hidden);
+    let reset = |password: &str| LockedLogin {
+        title: "Atlassian".into(),
+        username: None,
+        password: password.to_owned(),
+        domain: Some(domain.to_owned()),
+        package: None,
+        origin: None,
+        created: 1_700_000_000_000,
+        device: Default::default(),
+        update: None,
+        group: None,
+        as_new: false,
+        via_app: false,
+    };
+    let hidden_record = inbox::save_locked_hidden(&fixture.path, &reset("new-hidden"), &public, key.clone(), |message| sign_with(&pair, message)).unwrap();
+    let ordinary_record = inbox::save_locked(&fixture.path, &reset("new-ordinary"), key.clone(), |message| sign_with(&pair, message)).unwrap();
+    let password = |vault: &mut Vault, id: tessera_core::Id| vault.item(id).unwrap().value(field::PASSWORD).map(str::to_owned);
+
+    let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    let results = ordinary.apply_inbox(2_000, "Desk").unwrap();
+    assert_eq!(results.len(), 1, "the ordinary space applies only its own record: {results:?}");
+    assert_eq!(results[0].record, ordinary_record);
+    assert!(results[0].applied, "{results:?}");
+    assert_eq!(results[0].result, Some(tessera_core::save::SaveOutcome::UpdatedPassword { id: ordinary_id, title: "Atlassian".into() }));
+    assert_eq!(password(&mut ordinary, ordinary_id).as_deref(), Some("new-ordinary"));
+    assert!(
+        ordinary
+            .item(ordinary_id)
+            .unwrap()
+            .history
+            .iter()
+            .any(|version| version.fields.get(field::PASSWORD).is_some_and(|value| value.value == "old-ordinary")),
+        "the old password is in History"
+    );
+    assert!(matches!(ordinary.item(hidden_id), Err(Error::NotFound)), "the hidden login never appears in the ordinary space");
+    drop(ordinary);
+
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    assert_eq!(password(&mut hidden, hidden_id).as_deref(), Some("old-hidden"), "the ordinary inbox record never reaches the hidden space");
+    let results = hidden.apply_inbox(2_001, "Desk").unwrap();
+    assert_eq!(results.len(), 1, "the hidden space applies only its own record: {results:?}");
+    assert_eq!(results[0].record, hidden_record);
+    assert!(results[0].applied, "{results:?}");
+    assert_eq!(results[0].result, Some(tessera_core::save::SaveOutcome::UpdatedPassword { id: hidden_id, title: "Atlassian".into() }));
+    assert_eq!(password(&mut hidden, hidden_id).as_deref(), Some("new-hidden"));
+    assert!(
+        hidden
+            .item(hidden_id)
+            .unwrap()
+            .history
+            .iter()
+            .any(|version| version.fields.get(field::PASSWORD).is_some_and(|value| value.value == "old-hidden")),
+        "the hidden old password is in its History"
+    );
+    assert!(titles(&mut hidden) == ["Atlassian"], "the hidden space creates no duplicate login");
+    drop(hidden);
+
+    let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    assert_eq!(password(&mut ordinary, ordinary_id).as_deref(), Some("new-ordinary"), "the hidden inbox record never touches the ordinary login");
+    assert!(ordinary.apply_inbox(2_002, "Desk").unwrap().is_empty(), "the hidden record stays opaque to the ordinary space");
+}
+
+#[test]
+fn a_locked_password_only_reset_with_several_logins_never_picks_one() {
+    let (fixture, mut vault) = fixture(Some(HIDDEN));
+    let (pair, key, fingerprint) = new_device();
+    with_member(&mut vault, &pair, &key, &fingerprint);
+    drop(vault);
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let public = hidden.hidden_inbox_public().unwrap().unwrap();
+    for (title, username, password) in [("Atlassian", "first@example.com", "first-old"), ("Atlassian work", "second@example.com", "second-old")] {
+        hidden
+            .create_item(
+                Kind::Login,
+                &[
+                    Change::set(field::TITLE, title),
+                    Change::set(field::USERNAME, username),
+                    Change::secret(field::PASSWORD, password),
+                    Change::set(field::URLS, "https://id.atlassian.example"),
+                ],
+            )
+            .unwrap();
+    }
+    drop(hidden);
+    let payload = LockedLogin {
+        title: "Atlassian".into(),
+        username: None,
+        password: "both-new".into(),
+        domain: Some("id.atlassian.example".into()),
+        package: None,
+        origin: None,
+        created: 1_700_000_000_000,
+        device: Default::default(),
+        update: None,
+        group: None,
+        as_new: false,
+        via_app: false,
+    };
+    let record = inbox::save_locked_hidden(&fixture.path, &payload, &public, key.clone(), |message| sign_with(&pair, message)).unwrap();
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let results = hidden.apply_inbox(2_000, "Desk").unwrap();
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert_eq!(results[0].record, record);
+    assert!(!results[0].applied, "a password-only reset with several logins asks which one and never picks: {results:?}");
+    let passwords: Vec<String> = hidden
+        .entries()
+        .unwrap()
+        .iter()
+        .map(|item| item.value(field::PASSWORD).unwrap_or_default().to_owned())
+        .collect();
+    assert_eq!(passwords.len(), 2);
+    assert!(passwords.contains(&"first-old".to_owned()) && passwords.contains(&"second-old".to_owned()), "{passwords:?}");
+    assert_eq!(titles(&mut hidden), ["Atlassian", "Atlassian work"], "no login is created or removed");
+}

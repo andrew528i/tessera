@@ -618,6 +618,7 @@ enum SaveExpect {
     UpdatedPassword { key: u16, title: String },
     AddedLogin { key: u16, title: String },
     AlreadyHasPassword { key: u16, title: String },
+    NeedsUsername,
     Duplicate,
 }
 
@@ -1751,6 +1752,10 @@ fn simulate_save(
         return Some((Some(SaveEffect::Updated(key, updated)), expect));
     }
 
+    if name.is_none() && !signup {
+        return Some((None, SaveExpect::NeedsUsername));
+    }
+
     let mut title = if title_text.trim().is_empty() { "Login".to_owned() } else { title_text.clone() };
     let mut distinct = as_new;
     let url = site_url(site);
@@ -2652,6 +2657,10 @@ impl StateMachineTest for CoreMachine {
                 let result = sut.devices[index].vault().save_login(&request);
                 match &expect {
                     Expect::Save(SaveExpect::Duplicate) => assert!(matches!(result, Err(Error::Duplicate { .. })), "save should be rejected as duplicate, got {result:?}"),
+                    Expect::Save(SaveExpect::NeedsUsername) => {
+                        assert!(matches!(&result, Err(Error::Invalid(message)) if message == "a login needs a username"), "save should ask for a username, got {result:?}");
+                        assert_eq!(sut.snapshot_device(index), before, "a rejected save must change nothing");
+                    }
                     Expect::Save(expected) => {
                         let outcome = result.expect("save_login should succeed");
                         match (expected, &outcome) {

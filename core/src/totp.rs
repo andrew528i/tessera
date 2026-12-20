@@ -231,7 +231,7 @@ impl Totp {
     pub fn uri(&self) -> String {
         let label = match (&self.issuer, &self.account) {
             (Some(issuer), Some(account)) => format!("{}:{}", percent_encode(issuer), percent_encode(account)),
-            (Some(issuer), None) => percent_encode(issuer),
+            (Some(issuer), None) => format!("{}:", percent_encode(issuer)),
             (None, Some(account)) if account.contains(':') => format!(":{}", percent_encode(account)),
             (None, Some(account)) => percent_encode(account),
             (None, None) => String::new(),
@@ -617,6 +617,16 @@ mod tests {
         assert_eq!(account_only.issuer, None);
         assert_eq!(account_only.account.as_deref(), Some("user:name"));
         assert_eq!(Totp::parse(&account_only.uri()).unwrap(), account_only);
+    }
+
+    #[test]
+    fn a_query_issuer_without_an_account_round_trips() {
+        let totp = Totp::parse("key=JBSWY3DPEHPK3PXP&issuer=ACME").unwrap();
+        assert_eq!(totp.issuer.as_deref(), Some("ACME"));
+        assert_eq!(totp.account, None);
+        let uri = totp.uri();
+        assert!(uri.starts_with("otpauth://totp/ACME:?secret=JBSWY3DPEHPK3PXP&"), "{uri}");
+        assert_eq!(Totp::parse(&uri).unwrap(), totp);
     }
 
     #[test]

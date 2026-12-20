@@ -119,7 +119,6 @@ fn f05_a_totp_issuer_with_a_colon_round_trips() {
 }
 
 #[test]
-#[ignore = "F-06"]
 fn f06_a_totp_query_issuer_round_trips() {
     let text = std::str::from_utf8(include_bytes!("fuzz-regressions/F-06.bin")).unwrap();
     let parsed = Totp::parse(text).unwrap();

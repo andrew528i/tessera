@@ -3166,7 +3166,7 @@ mod tests {
     fn an_offered_new_code_keeps_its_uri_parameters() {
         let mut fixture = Fixture::unlocked();
         let uri = "otpauth://totp/Other:bob?secret=KRSXG5CTMVRXEZLU&algorithm=SHA256&digits=8&period=60&issuer=Other";
-        fixture.controller.import_totp(uri.into());
+        fixture.controller.import_totp(uri);
         fixture.settle();
         fixture.controller.accept_totp_offer();
         let saved = fixture.settle();

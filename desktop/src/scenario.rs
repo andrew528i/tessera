@@ -17,8 +17,8 @@ use tessera_core::totp::{Destination, Totp, Entry as TotpEntry};
 use tessera_core::Kind;
 use zeroize::Zeroizing;
 
-use crate::client::{Client, Editable};
-use crate::controller::{Clock, Controller, Effect, Update};
+use crate::client::Client;
+use crate::controller::{Controller, Effect, Update};
 use crate::settings::Settings;
 use crate::icons::WebsiteIcons;
 use crate::testing::{Daemon, FakeClock, MASTER};
@@ -55,10 +55,6 @@ const TOTP_SECRET_B: &str = "KRSXG5CTMVRXEZLU";
 const TOTP_A: &str = "otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&algorithm=SHA1&digits=6&period=30&issuer=Example";
 const TOTP_B: &str = "otpauth://totp/Other:bob?secret=KRSXG5CTMVRXEZLU&algorithm=SHA256&digits=8&period=60&issuer=Other";
 
-fn totp_text(which: u8) -> &'static str {
-    if which % 2 == 0 { TOTP_A } else { TOTP_B }
-}
-
 const MULTILINE_FIELDS: [&str; 4] = ["notes", "urls", "ssh.public", "ssh.private"];
 const SECRET_FIELDS: [&str; 7] = ["password", "totp", "card.number", "card.cvv", "card.pin", "ssh.private", "ssh.passphrase"];
 
@@ -74,6 +70,7 @@ enum MKind {
 }
 
 impl MKind {
+    #[allow(dead_code)]
     fn core(self) -> Kind {
         match self {
             Self::Login => Kind::Login,
@@ -129,6 +126,7 @@ struct Slot {
 }
 
 impl Slot {
+    #[allow(dead_code)]
     fn empty() -> Self {
         Self { seq: 0, value: None }
     }
@@ -193,11 +191,11 @@ impl EntryModel {
         for (name, value, protected) in changes {
             let mut value = value.clone();
             let mut protected = *protected || is_secret(name);
-            if name == field::TOTP {
-                if let Some(text) = value.as_deref().filter(|text| !text.trim().is_empty()) {
-                    value = Some(text.trim().to_owned());
-                    protected = true;
-                }
+            if name == field::TOTP
+                && let Some(text) = value.as_deref().filter(|text| !text.trim().is_empty())
+            {
+                value = Some(text.trim().to_owned());
+                protected = true;
             }
             if name == field::URLS {
                 value = value.as_deref().map(canonical_urls).filter(|text| !text.is_empty());
@@ -301,7 +299,7 @@ enum DialogWindow {
 
 impl DialogWindow {
     fn from_index(index: u8) -> Self {
-        if index % 2 == 0 { Self::Main } else { Self::Quick }
+        if index.is_multiple_of(2) { Self::Main } else { Self::Quick }
     }
 
     fn name(self) -> &'static str {
@@ -321,6 +319,7 @@ struct EditorModel {
     original_title: String,
     values: BTreeMap<String, String>,
     original: BTreeMap<String, String>,
+    #[allow(dead_code)]
     original_totp: String,
     loaded_revision: u64,
 }
@@ -363,6 +362,7 @@ struct PendingMarker {
 struct CaptureModel {
     editor: DialogWindow,
     key: Option<u16>,
+    #[allow(dead_code)]
     site: String,
     old_totp: String,
     raw: String,
@@ -441,6 +441,7 @@ impl DesktopState {
         }
     }
 
+    #[allow(dead_code)]
     fn live(&self) -> impl Iterator<Item = (u16, &EntryModel)> {
         self.entries.iter().map(|(key, entry)| (*key, entry))
     }
@@ -507,10 +508,12 @@ fn text() -> impl Strategy<Value = u8> {
     0u8..VALUES.len() as u8
 }
 
+#[allow(dead_code)]
 fn nonempty() -> impl Strategy<Value = u8> {
     1u8..VALUES.len() as u8
 }
 
+#[allow(dead_code)]
 fn window_strategy(state: &DesktopState, require_editor: bool) -> BoxedStrategy<u8> {
     if require_editor {
         let windows = open_windows(state);
@@ -560,7 +563,7 @@ impl ReferenceStateMachine for DesktopMachine {
                 !*wrong || !state.unlocked
             }
             Action::Lock => state.unlocked,
-            Action::OpenEditor { window, target, kind } => {
+            Action::OpenEditor { window: _, target, kind } => {
                 state.unlocked
                     && state.capture.is_none()
                     && match target {
@@ -680,7 +683,7 @@ impl ReferenceStateMachine for DesktopMachine {
                         OfferDestination::Existing { key, .. } => (Some(*key), true),
                         OfferDestination::New { .. } => (None, false),
                     };
-                    state.pending_marker = Some(PendingMarker { editor: DialogWindow::Main, key, uri: if key.is_some() { offer.uri.clone() } else { offer.uri.clone() } });
+                    state.pending_marker = Some(PendingMarker { editor: DialogWindow::Main, key, uri: offer.uri.clone() });
                     if matches!(offer.destination, OfferDestination::New { .. }) {
                         state.pending_marker.as_mut().unwrap().key = None;
                     }
@@ -693,8 +696,10 @@ impl ReferenceStateMachine for DesktopMachine {
                     Some(key) => state.entries.get(key).map_or(MKind::from_index(*kind), |entry| entry.kind),
                     None => MKind::from_index(*kind),
                 };
-                if let Some(marker) = &state.pending_marker {
-                    if marker.editor == window {
+                if let Some(marker) = &state.pending_marker
+                    && marker.editor == window
+                {
+                    {
                         let same = match (marker.key, *target) {
                             (None, None) => true,
                             (Some(left), Some(right)) => left == right,
@@ -712,7 +717,6 @@ impl ReferenceStateMachine for DesktopMachine {
                 let (title, values, original, original_title, loaded_revision, original_totp) = match target {
                     Some(key) => {
                         let entry = state.entries.get(key).unwrap();
-                        let content = entry.content();
                         let mut values = BTreeMap::new();
                         for name in kind.form_fields() {
                             values.insert((*name).to_owned(), entry.value(name).unwrap_or("").to_owned());
@@ -803,8 +807,10 @@ impl ReferenceStateMachine for DesktopMachine {
             Action::CancelEditor { window } => {
                 let window = DialogWindow::from_index(*window);
                 state.editors.remove(&window);
-                if let Some(marker) = state.pending_marker.clone() {
-                    if marker.editor == window {
+                if let Some(marker) = state.pending_marker.clone()
+                    && marker.editor == window
+                {
+                    {
                         state.pending_marker = None;
                         if let Some(destination) = state.destination_for(&marker.uri) {
                             state.offer = Some(OfferModel { uri: marker.uri, destination: destination.clone() });
@@ -972,7 +978,7 @@ fn save_model(state: &mut DesktopState, editor: &EditorModel, seq: u64, open_det
             Err(_) => return Expect::Save(SaveOutcome::Error),
         }
     }
-    let username = changed.get(field::USERNAME).cloned().unwrap_or_default();
+    let _username = changed.get(field::USERNAME).cloned().unwrap_or_default();
     if let Some(key) = editor.key {
         if state.revisions.get(&key).copied().unwrap_or(0) != editor.loaded_revision {
             return Expect::Save(SaveOutcome::Error);
@@ -1079,6 +1085,7 @@ impl Trace {
 struct Sut {
     _daemon: Daemon,
     controller: Controller,
+    #[allow(dead_code)]
     clock: FakeClock,
     _cache: TempDir,
     paths: BTreeMap<u16, String>,
@@ -1185,6 +1192,7 @@ impl Sut {
         }
     }
 
+    #[allow(clippy::type_complexity)]
     fn actual_entries(&self) -> BTreeMap<String, (MKind, BTreeMap<String, Val>, Vec<BTreeMap<String, Val>>)> {
         let Ok((entries, _)) = self.controller.client().entries() else {
             return BTreeMap::new();
@@ -1415,7 +1423,7 @@ impl StateMachineTest for DesktopMachine {
                 let window = DialogWindow::from_index(*window);
                 let editor = old_ref.editors.get(&window).expect("model editor");
                 let actual_path = editor.key.map(|key| sut.path(key)).unwrap_or_default();
-                let raw = capture_uri_for(editor, *source);
+                let _raw = capture_uri_for(editor, *source);
                 let old_totp = editor.values.get("totp").cloned().unwrap_or_default();
                 sut.controller.start_editor_capture_for_test(window.name().into(), actual_path, editor.title.trim().to_owned(), old_totp);
                 let trace = sut.settle(false);
@@ -1524,7 +1532,7 @@ impl StateMachineTest for DesktopMachine {
                     match value {
                         Some(expected) => {
                             let prefix = format!("typed {expected}");
-                            assert!(trace.status.iter().any(|text| *text == prefix), "auto-type should type {expected:?}, trace {trace:?}");
+                            assert!(trace.status.contains(&prefix), "auto-type should type {expected:?}, trace {trace:?}");
                         }
                         None => {
                             assert!(!trace.status.iter().any(|text| text.starts_with("typed ")), "auto-type must refuse an empty or multiline value, trace {trace:?}");
@@ -1661,6 +1669,7 @@ fn run_transitions(initial: &DesktopState, transitions: &[Action]) -> std::resul
     outcome.map_err(panic_text)
 }
 
+#[allow(clippy::result_large_err)]
 fn run_one_seed(seed: u64, size: std::ops::Range<usize>, max_shrink: u32) -> std::result::Result<usize, (String, Vec<Action>, DesktopState)> {
     let config = RunnerConfig {
         cases: 1,
@@ -1722,7 +1731,7 @@ fn scenario_desktop_short_budget() {
 fn scenario_desktop_soak() {
     let seconds: u64 = std::env::var("SOAK_SECONDS").ok().and_then(|value| value.parse().ok()).unwrap_or(7200);
     let deadline_epoch: Option<u64> = std::env::var("SOAK_DEADLINE").ok().and_then(|value| value.parse().ok());
-    let start_seed: u64 = std::env::var("SOAK_START_SEED").ok().and_then(|value| value.parse().ok()).unwrap_or_else(|| tessera_core::clock::now_millis());
+    let start_seed: u64 = std::env::var("SOAK_START_SEED").ok().and_then(|value| value.parse().ok()).unwrap_or_else(tessera_core::clock::now_millis);
     let max_shrink: u32 = std::env::var("SOAK_SHRINK").ok().and_then(|value| value.parse().ok()).unwrap_or(1);
     let started = Instant::now();
     let mut seed = start_seed;
@@ -1762,7 +1771,7 @@ fn scenario_desktop_soak() {
         }
         chains += 1;
         seed = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        if chains % 10 == 0 {
+        if chains.is_multiple_of(10) {
             eprintln!("desktop soak: {chains} chains, {failures} failures, {known} known Desktop bugs, {}s", started.elapsed().as_secs());
         }
     }

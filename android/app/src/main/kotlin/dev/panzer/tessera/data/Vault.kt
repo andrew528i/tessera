@@ -41,7 +41,9 @@ import uniffi.tessera.ConflictChoice
 import uniffi.tessera.ImportChoices
 import uniffi.tessera.ImportPreview
 import uniffi.tessera.ImportResult
+import uniffi.tessera.ImportRowDetails
 import uniffi.tessera.InboxResult
+import uniffi.tessera.MoveInput
 import uniffi.tessera.Placement
 import uniffi.tessera.SaveMatch
 import uniffi.tessera.SaveResult
@@ -71,6 +73,11 @@ import uniffi.tessera.lockDue
 import uniffi.tessera.maskedValue
 
 enum class Stage { Unpaired, Locked, Unlocked }
+
+sealed interface DeletionTarget {
+    data class Move(val group: String?) : DeletionTarget
+    data object Trash : DeletionTarget
+}
 
 private operator fun SyncResult.plus(other: SyncResult) = SyncResult(
     received = received + other.received,
@@ -220,6 +227,9 @@ class Vault(
 
     suspend fun previewImport(format: ImportFormat, data: ByteArray, password: String?, keyFile: ByteArray?): ImportPreview =
         call { it.previewImport(format, data, password, keyFile) }
+
+    suspend fun previewRowDetails(format: ImportFormat, data: ByteArray, password: String?, keyFile: ByteArray?, key: String): ImportRowDetails =
+        call { it.previewRowDetails(format, data, password, keyFile, key) }
 
     suspend fun importFile(
         format: ImportFormat,
@@ -717,11 +727,20 @@ class Vault(
 
     suspend fun moveTo(id: String, group: String?) = changed { it.moveTo(id, group) }
 
-    suspend fun moveAll(moves: Map<String, String?>) = changed { core -> moves.forEach { (id, group) -> core.moveTo(id, group) } }
+    suspend fun moveAll(moves: Map<String, String?>): Int {
+        val inputs = moves.map { (id, group) -> MoveInput(id, group) }
+        return changed { it.moveEach(inputs).toInt() }
+    }
+
+    suspend fun moveMany(ids: List<String>, group: String?): Int = changed { it.moveMany(ids, group).toInt() }
 
     suspend fun trash(id: String) = changed { it.trash(id) }
 
+    suspend fun trashMany(ids: List<String>): Int = changed { it.trashMany(ids).toInt() }
+
     suspend fun restore(id: String) = changed { it.restore(id) }
+
+    suspend fun restoreMany(ids: List<String>): Int = changed { it.restoreMany(ids).toInt() }
 
     suspend fun purge(id: String) = changed { it.purge(id) }
 
@@ -733,7 +752,12 @@ class Vault(
 
     suspend fun moveGroup(id: String, index: Int) = changed { it.moveGroup(id, index.toUInt()) }
 
-    suspend fun deleteGroup(id: String) = changed { it.deleteGroup(id) }
+    suspend fun deleteGroup(id: String, target: DeletionTarget = DeletionTarget.Move(null)): Int =
+        changed { it.deleteGroup(id, target is DeletionTarget.Trash, (target as? DeletionTarget.Move)?.group).toInt() }
+
+    suspend fun restoreGroup(name: String, ids: List<String>): String = changed { it.restoreGroup(name, ids) }
+
+    suspend fun checkPassword(password: String) = call { it.checkPassword(password) }
 
     suspend fun attach(id: String, name: String, data: ByteArray): String = changed { it.attach(id, name, data) }
 

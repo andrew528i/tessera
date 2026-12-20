@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_delete_group_title">Excluir o grupo “%1$s”?</string>
+    <string name="settings_delete_move_to">Movê-los para</string>
+    <string name="settings_delete_move_to_trash">Movê-los para a lixeira</string>
+    <string name="settings_delete_restorable">Recuperáveis por 30 dias</string>
+    <string name="settings_group_deleted_alone">Grupo “%1$s” excluído</string>
+    <string name="vault_select">Selecionar</string>
+    <string name="vault_selected_count">%1$d selecionados</string>
+    <string name="vault_selected_close">Sair da seleção</string>
+    <string name="vault_move_to_group">Mover para grupo</string>
+    <string name="import_preview_in_tessera">No Tessera</string>
+    <string name="import_preview_in_file">No arquivo</string>
+    <string name="import_preview_quick_text">Digite a senha mestra para mostrar os campos ocultos.</string>
+    <string name="import_preview_checking">Verificando…</string>
+    <string name="import_preview_new">Novo item</string>
+    <string name="import_preview_copy">Já no Tessera</string>
+    <string name="import_preview_conflict">Conflita com “%1$s”</string>
+    <string name="import_preview_update">Atualiza “%1$s”</string>
+    <string name="import_preview_open">Prévia de %1$s</string>
+    <plurals name="settings_delete_group_count">
+        <item quantity="one">Ele tem %1$d item.</item>
+        <item quantity="other">Ele tem %1$d itens.</item>
+    </plurals>
+    <plurals name="settings_group_deleted_moved">
+        <item quantity="one">Grupo “%1$s” excluído · %2$d item movido para %3$s</item>
+        <item quantity="other">Grupo “%1$s” excluído · %2$d itens movidos para %3$s</item>
+    </plurals>
+    <plurals name="settings_group_deleted_trashed">
+        <item quantity="one">Grupo “%1$s” excluído · %2$d item movido para a lixeira</item>
+        <item quantity="other">Grupo “%1$s” excluído · %2$d itens movidos para a lixeira</item>
+    </plurals>
+    <plurals name="vault_moved_to_group">
+        <item quantity="one">%1$d item movido para %2$s</item>
+        <item quantity="other">%1$d itens movidos para %2$s</item>
+    </plurals>
+    <plurals name="vault_moved_to_general">
+        <item quantity="one">%1$d item movido para Geral</item>
+        <item quantity="other">%1$d itens movidos para Geral</item>
+    </plurals>
+    <plurals name="vault_moved_to_trash">
+        <item quantity="one">%1$d item movido para a lixeira</item>
+        <item quantity="other">%1$d itens movidos para a lixeira</item>
+    </plurals>
+    <string name="import_preview_check_title">Mostrar campos ocultos</string>
+</resources>

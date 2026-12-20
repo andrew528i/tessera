@@ -566,7 +566,7 @@ class VaultListTest {
         hold("group:Pulled two")
         compose.onNodeWithTag("groupMenu:delete").performClick()
         waitFor("confirmDeleteGroup")
-        assertTrue(compose.onAllNodes(hasText("Its 1 item moves to General."), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodes(hasText("It has 1 entry."), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         compose.onNodeWithTag("confirmDeleteGroup").performClick()
         waitGone("group:Pulled two")
         compose.waitUntil(5_000) { app.vault.entries.value.any { it.title == "Grouped login" && it.groupId == null } }
@@ -578,8 +578,10 @@ class VaultListTest {
         waitFor("group:Empty")
         hold("group:Empty")
         compose.onNodeWithTag("groupMenu:delete").performClick()
+        waitFor("confirmDeleteGroup")
+        assertTrue("an empty group has no count or choices", !compose.exists("deleteGroupCount") && !compose.exists("deleteMoveTo") && !compose.exists("deleteToTrash"))
+        compose.onNodeWithTag("confirmDeleteGroup").performClick()
         waitGone("group:Empty")
-        assertTrue("an empty group goes without asking", !compose.exists("confirmDeleteGroup"))
     }
 
     @Test

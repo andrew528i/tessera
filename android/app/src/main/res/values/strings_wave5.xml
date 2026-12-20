@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_delete_group_title">Delete the group “%1$s”?</string>
+    <string name="settings_delete_move_to">Move them to</string>
+    <string name="settings_delete_move_to_trash">Move them to the trash</string>
+    <string name="settings_delete_restorable">Restorable for 30 days</string>
+    <string name="settings_group_deleted_alone">Group “%1$s” deleted</string>
+    <string name="vault_select">Select</string>
+    <string name="vault_selected_count">%1$d selected</string>
+    <string name="vault_selected_close">Stop selecting</string>
+    <string name="vault_move_to_group">Move to group</string>
+    <string name="import_preview_in_tessera">In Tessera</string>
+    <string name="import_preview_in_file">In the file</string>
+    <string name="import_preview_quick_text">Enter the master password to show the hidden fields.</string>
+    <string name="import_preview_checking">Checking…</string>
+    <string name="import_preview_new">New entry</string>
+    <string name="import_preview_copy">Already in Tessera</string>
+    <string name="import_preview_conflict">Conflicts with “%1$s”</string>
+    <string name="import_preview_update">Updates “%1$s”</string>
+    <string name="import_preview_open">Preview %1$s</string>
+    <plurals name="settings_delete_group_count">
+        <item quantity="one">It has %1$d entry.</item>
+        <item quantity="other">It has %1$d entries.</item>
+    </plurals>
+    <plurals name="settings_group_deleted_moved">
+        <item quantity="one">Group “%1$s” deleted · %2$d entry moved to %3$s</item>
+        <item quantity="other">Group “%1$s” deleted · %2$d entries moved to %3$s</item>
+    </plurals>
+    <plurals name="settings_group_deleted_trashed">
+        <item quantity="one">Group “%1$s” deleted · %2$d entry moved to the trash</item>
+        <item quantity="other">Group “%1$s” deleted · %2$d entries moved to the trash</item>
+    </plurals>
+    <plurals name="vault_moved_to_group">
+        <item quantity="one">%1$d entry moved to %2$s</item>
+        <item quantity="other">%1$d entries moved to %2$s</item>
+    </plurals>
+    <plurals name="vault_moved_to_general">
+        <item quantity="one">%1$d entry moved to General</item>
+        <item quantity="other">%1$d entries moved to General</item>
+    </plurals>
+    <plurals name="vault_moved_to_trash">
+        <item quantity="one">%1$d entry moved to the trash</item>
+        <item quantity="other">%1$d entries moved to the trash</item>
+    </plurals>
+    <string name="import_preview_check_title">Show hidden fields</string>
+</resources>

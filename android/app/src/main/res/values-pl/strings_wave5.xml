@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_delete_group_title">Usunąć grupę „%1$s”?</string>
+    <string name="settings_delete_move_to">Przenieś je do</string>
+    <string name="settings_delete_move_to_trash">Przenieś je do kosza</string>
+    <string name="settings_delete_restorable">Można przywrócić przez 30 dni</string>
+    <string name="settings_group_deleted_alone">Grupa „%1$s” została usunięta</string>
+    <string name="vault_select">Wybierz</string>
+    <string name="vault_selected_count">Wybrano: %1$d</string>
+    <string name="vault_selected_close">Zakończ wybieranie</string>
+    <string name="vault_move_to_group">Przenieś do grupy</string>
+    <string name="import_preview_in_tessera">W Tessera</string>
+    <string name="import_preview_in_file">W pliku</string>
+    <string name="import_preview_quick_text">Wpisz hasło główne, aby pokazać ukryte pola.</string>
+    <string name="import_preview_checking">Sprawdzanie…</string>
+    <string name="import_preview_new">Nowy wpis</string>
+    <string name="import_preview_copy">Już w Tessera</string>
+    <string name="import_preview_conflict">Konflikt z „%1$s”</string>
+    <string name="import_preview_update">Aktualizuje „%1$s”</string>
+    <string name="import_preview_open">Podgląd %1$s</string>
+    <plurals name="settings_delete_group_count">
+        <item quantity="one">Ma %1$d wpis.</item>
+        <item quantity="few">Ma %1$d wpisy.</item>
+        <item quantity="many">Ma %1$d wpisów.</item>
+        <item quantity="other">Ma %1$d wpisu.</item>
+    </plurals>
+    <plurals name="settings_group_deleted_moved">
+        <item quantity="one">Grupa „%1$s” usunięta · przeniesiono %2$d wpis do %3$s</item>
+        <item quantity="few">Grupa „%1$s” usunięta · przeniesiono %2$d wpisy do %3$s</item>
+        <item quantity="many">Grupa „%1$s” usunięta · przeniesiono %2$d wpisów do %3$s</item>
+        <item quantity="other">Grupa „%1$s” usunięta · przeniesiono %2$d wpisu do %3$s</item>
+    </plurals>
+    <plurals name="settings_group_deleted_trashed">
+        <item quantity="one">Grupa „%1$s” usunięta · %2$d wpis trafił do kosza</item>
+        <item quantity="few">Grupa „%1$s” usunięta · %2$d wpisy trafiły do kosza</item>
+        <item quantity="many">Grupa „%1$s” usunięta · %2$d wpisów trafiło do kosza</item>
+        <item quantity="other">Grupa „%1$s” usunięta · %2$d wpisu trafiło do kosza</item>
+    </plurals>
+    <plurals name="vault_moved_to_group">
+        <item quantity="one">Przeniesiono %1$d wpis do %2$s</item>
+        <item quantity="few">Przeniesiono %1$d wpisy do %2$s</item>
+        <item quantity="many">Przeniesiono %1$d wpisów do %2$s</item>
+        <item quantity="other">Przeniesiono %1$d wpisu do %2$s</item>
+    </plurals>
+    <plurals name="vault_moved_to_general">
+        <item quantity="one">Przeniesiono %1$d wpis do Ogólne</item>
+        <item quantity="few">Przeniesiono %1$d wpisy do Ogólne</item>
+        <item quantity="many">Przeniesiono %1$d wpisów do Ogólne</item>
+        <item quantity="other">Przeniesiono %1$d wpisu do Ogólne</item>
+    </plurals>
+    <plurals name="vault_moved_to_trash">
+        <item quantity="one">Przeniesiono %1$d wpis do kosza</item>
+        <item quantity="few">Przeniesiono %1$d wpisy do kosza</item>
+        <item quantity="many">Przeniesiono %1$d wpisów do kosza</item>
+        <item quantity="other">Przeniesiono %1$d wpisu do kosza</item>
+    </plurals>
+    <string name="import_preview_check_title">Pokaż ukryte pola</string>
+</resources>

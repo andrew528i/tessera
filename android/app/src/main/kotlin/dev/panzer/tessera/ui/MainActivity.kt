@@ -260,6 +260,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onSettings = { navigation.navigate("settings") },
                         onPermissions = { navigation.navigate("permissions") },
                         onMessage = message,
+                        onUndoable = undoable,
                     )
                 }
             }
@@ -360,7 +361,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                 }
             }
             composable("setup") { Screen { SetupScreen(activity, onDone = { navigation.popBackStack() }) } }
-            composable("groups") { Screen { GroupsScreen(onBack = { navigation.popBackStack() }, onMessage = message) } }
+            composable("groups") { Screen { GroupsScreen(onBack = { navigation.popBackStack() }, onMessage = message, onUndoable = undoable) } }
             composable("devices") {
                 Screen { DevicesScreen(onBack = { navigation.popBackStack() }, onAdd = { navigation.navigate("addDevice") }, onMessage = message) }
             }

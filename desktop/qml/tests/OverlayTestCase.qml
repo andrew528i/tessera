@@ -26,6 +26,8 @@ TestCase {
     property var createdGroups: []
     property var renamedGroups: []
     property var deletedGroups: []
+    property var importRowRequests: []
+    property var verifyRequests: []
     property var smsSelections: []
     property var generatedRequests: []
     property var generatedUses: []
@@ -102,7 +104,8 @@ TestCase {
                             "generatedValues", "savedEntries", "savedSnapshots", "unlockPasswords", "deletedEntries", "passkeyExports",
                             "createdGroups", "renamedGroups", "deletedGroups", "smsSelections", "generatedRequests",
                             "generatedUses", "generatedForgets", "closeRequests", "importPreviewRequests", "importRequests",
-                            "activityRequests", "undoPreviewRequests", "undoImportRequests", "exportRequests", "openInMainRequests"]) {
+                            "activityRequests", "undoPreviewRequests", "undoImportRequests", "exportRequests", "openInMainRequests",
+                            "importRowRequests", "verifyRequests"]) {
             testCase[name] = []
         }
         const component = Qt.createComponent(Qt.resolvedUrl("../Overlay.qml"))
@@ -139,7 +142,7 @@ TestCase {
         record(root.openInMainRequested, "openInMainRequests", path => path)
         record(root.groupCreateRequested, "createdGroups", path => path)
         record(root.groupRenameRequested, "renamedGroups", (oldPath, newPath) => [oldPath, newPath])
-        record(root.groupDeleteRequested, "deletedGroups", path => path)
+        record(root.groupDeleteRequested, "deletedGroups", (path, target) => [path, target])
         record(root.smsCodeSelected, "smsSelections", (code, action) => [code, action])
         record(root.generatedRequested, "generatedRequests", () => "list")
         record(root.freshPasswordRequested, "generatedRequests", () => "fresh")
@@ -147,6 +150,8 @@ TestCase {
         record(root.generatedForgetRequested, "generatedForgets", id => id)
         record(root.closeRequested, "closeRequests", () => true)
         record(root.importPreviewRequested, "importPreviewRequests", (path, password, keyFile) => [path, password, keyFile])
+        record(root.importRowRequested, "importRowRequests", (path, password, keyFile, key) => [path, password, keyFile, key])
+        record(root.verifyRequested, "verifyRequests", password => password)
         record(root.importRequested, "importRequests", (path, password, keyFile, placement, group) => [path, password, keyFile, placement, group])
         record(root.activityRequested, "activityRequests", () => true)
         record(root.undoPreviewRequested, "undoPreviewRequests", id => id)
@@ -250,7 +255,16 @@ TestCase {
     }
 
     function child(name) {
-        return descendants(root.contentItem).find(current => current && current.objectName === name) || null
+        const found = descendants(root.contentItem).find(current => current && current.objectName === name)
+        if (found) return found
+        for (const sheetName of ["importPreviewSheet", "groupDeleteSheet"]) {
+            const sheet = findChild(root, sheetName)
+            if (sheet) {
+                const inside = descendants(sheet).find(current => current && current.objectName === name)
+                if (inside) return inside
+            }
+        }
+        return findChild(root, name)
     }
 
     function withChanges(base, changes) {

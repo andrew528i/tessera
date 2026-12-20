@@ -7,6 +7,7 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -38,10 +41,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -77,7 +83,9 @@ import dev.panzer.tessera.data.BrowserDetection
 import dev.panzer.tessera.data.SourceLogos
 import dev.panzer.tessera.data.AppIcons
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.components.Avatar
 import dev.panzer.tessera.ui.components.Divider
+import dev.panzer.tessera.ui.components.EntryLines
 import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.Pill
 import dev.panzer.tessera.ui.components.IconAction
@@ -86,12 +94,13 @@ import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SearchField
-import dev.panzer.tessera.ui.components.SectionLabel
-import dev.panzer.tessera.ui.components.SelectableRow
+import dev.panzer.tessera.ui.components.SelectionMark
 import dev.panzer.tessera.ui.components.SettingRow
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Tile
 import dev.panzer.tessera.ui.components.Ungated
+import dev.panzer.tessera.ui.components.ago
+import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.CUSTOM
 import dev.panzer.tessera.ui.PASSKEY
@@ -99,6 +108,7 @@ import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.label
 import uniffi.tessera.Kind
 import dev.panzer.tessera.data.AppSettings
+import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -109,10 +119,16 @@ import uniffi.tessera.ImportFormat
 import uniffi.tessera.ConflictChoice
 import uniffi.tessera.ImportChoices
 import uniffi.tessera.ImportPreview
+import uniffi.tessera.ImportExisting
+import uniffi.tessera.ImportField
 import uniffi.tessera.ImportRow
+import uniffi.tessera.ImportRowDetails
 import uniffi.tessera.ImportRowStatus
+import uniffi.tessera.ImportVersion
 import uniffi.tessera.Placement
 import uniffi.tessera.TesseraException
+import uniffi.tessera.maskedValue
+import uniffi.tessera.shownValue
 
 class PickedFile(val uri: Uri, val name: String, val data: ByteArray)
 
@@ -306,11 +322,11 @@ private fun ImportSourcePanel(
                             )
                         },
                         trailing = {
-                            Text(
-                                "›",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = Palette.muted,
-                                modifier = Modifier.rotate(if (browsersExpanded) 90f else 0f),
+                            Icon(
+                                Icons.Rounded.ExpandMore,
+                                contentDescription = null,
+                                tint = Palette.muted,
+                                modifier = Modifier.size(24.dp).rotate(if (browsersExpanded) 0f else -90f),
                             )
                         },
                     )
@@ -483,6 +499,9 @@ fun ImportFlowScreen(
     var busy by remember { mutableStateOf(false) }
     var issue by remember { mutableStateOf<ImportIssue?>(null) }
     var keyHint by remember { mutableStateOf(false) }
+    var previewing by remember { mutableStateOf<ImportRow?>(null) }
+    var previewDetails by remember { mutableStateOf<ImportRowDetails?>(null) }
+    var previewLoading by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -583,6 +602,23 @@ fun ImportFlowScreen(
         }
     }
 
+    fun openPreview(row: ImportRow) {
+        val chosen = format ?: return
+        val picked = file ?: return
+        previewing = row
+        previewDetails = null
+        previewLoading = true
+        scope.launch(Dispatchers.Main.immediate) {
+            runCatching { app.vault.previewRowDetails(chosen, picked.data, password.ifEmpty { null }, keyFile, row.key) }
+                .onSuccess { previewDetails = it }
+                .onFailure {
+                    onMessage(describe(context, it))
+                    previewing = null
+                }
+            previewLoading = false
+        }
+    }
+
     fun back() {
         issue = null
         keyHint = false
@@ -670,6 +706,19 @@ fun ImportFlowScreen(
         }
     }
 
+    if (previewing != null) {
+        BackHandler { previewing = null }
+        ImportRowPreview(
+            row = previewing!!,
+            details = previewDetails,
+            loading = previewLoading,
+            onBack = { previewing = null },
+            onMessage = onMessage,
+            check = { password -> app.vault.checkPassword(password) },
+        )
+        return
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -694,6 +743,7 @@ fun ImportFlowScreen(
                     onConflicts = { conflictChoices = it },
                     defaultConflict = defaultConflict,
                     onDefault = { defaultConflict = it },
+                    onOpen = { openPreview(it) },
                     onNext = {
                         if (skipPlacement) {
                             defaultPlacement()
@@ -936,6 +986,7 @@ private fun ReviewList(
     onConflicts: (Map<String, ConflictChoice>) -> Unit,
     defaultConflict: ConflictChoice,
     onDefault: (ConflictChoice) -> Unit,
+    onOpen: (ImportRow) -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -990,33 +1041,46 @@ private fun ReviewList(
                 val keys = section.rows.map { it.key }
                 val allSelected = keys.isNotEmpty() && keys.all { selectedKeys.contains(it) }
                 item(key = "header:${section.id}") {
-                    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(
-                                Modifier.weight(1f).clickable(role = Role.Button) {
+                                Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) {
                                     expanded = expanded + (section.id to !open)
                                 }.testTag("sectionToggle:${section.id}"),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                SectionLabel(stringResource(section.title) + " · ${section.rows.size}")
-                                Spacer(Modifier.width(6.dp))
-                                Text(if (open) "▾" else "▸", color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    (stringResource(section.title) + " · ${section.rows.size}").uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Palette.faint,
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Icon(
+                                    Icons.Rounded.ExpandMore,
+                                    contentDescription = null,
+                                    tint = Palette.muted,
+                                    modifier = Modifier.size(24.dp).rotate(if (open) 0f else -90f),
+                                )
                             }
                             if (section.id != "conflicts") {
-                                Text(
-                                    stringResource(if (allSelected) R.string.import_select_none else R.string.import_select_all),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = Palette.accent,
-                                    modifier = Modifier.clickable(role = Role.Button) {
+                                Box(
+                                    Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) {
                                         val next = selectedKeys.toMutableSet()
                                         if (allSelected) next.removeAll(keys.toSet())
                                         else next.addAll(keys)
                                         onSelected(next)
-                                    }.padding(6.dp).testTag("sectionSelect:${section.id}"),
-                                )
+                                    }.padding(horizontal = 8.dp).testTag("sectionSelect:${section.id}"),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        stringResource(if (allSelected) R.string.import_select_none else R.string.import_select_all),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Palette.accent,
+                                    )
+                                }
                             }
                         }
                         if (section.id == "conflicts" && open && conflictRows.size > 1) {
@@ -1053,6 +1117,7 @@ private fun ReviewList(
                                 if (!next.add(row.key)) next.remove(row.key)
                                 onSelected(next)
                             },
+                            onOpen = { onOpen(row) },
                             conflictChoice = if (conflict) choiceFor(row) else null,
                             onChoice = { choice -> onConflicts(conflictChoices + (row.key to choice)) },
                         )
@@ -1088,66 +1153,251 @@ private fun ReviewRow(
     row: ImportRow,
     checked: Boolean,
     onToggle: () -> Unit,
+    onOpen: () -> Unit,
     conflictChoice: ConflictChoice?,
     onChoice: (ConflictChoice) -> Unit,
 ) {
     val context = LocalContext.current
     val warnings = warningList(context, row)
     val detail = listOfNotNull(row.username.takeIf { it.isNotEmpty() }, row.host.takeIf { it.isNotEmpty() }).distinct().joinToString(" · ").ifEmpty { null }
-    SelectableRow(
-        title = row.title.ifBlank { stringResource(R.string.vault_untitled) },
-        detail = detail,
-        websites = listOfNotNull(row.host.takeIf { it.isNotEmpty() }),
-        checked = checked,
-        onToggle = onToggle,
-        tag = "importRow:${row.key}",
-        selectable = conflictChoice == null,
-        badge = row.group?.takeIf { it.isNotBlank() }?.let { group -> { Badge(group, Modifier.widthIn(max = 140.dp)) } },
-        note = if (warnings.isNotEmpty()) {
-            {
-                Text(
-                    warnings.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.muted,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        } else {
-            null
-        },
-        footer = if (conflictChoice != null) {
-            {
-                val existing = row.existingTitle.orEmpty()
-                val group = row.existingGroup.orEmpty().takeIf { it.isNotBlank() }?.let { " " + stringResource(R.string.import_conflict_group, it) }.orEmpty()
-                Text(
-                    stringResource(R.string.import_conflict_with, existing, group),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.muted,
-                    modifier = Modifier.padding(start = 56.dp),
-                )
-                if (row.changedFields.isNotEmpty()) {
+    val tint by animateColorAsState(if (conflictChoice == null && checked) Palette.accent.copy(alpha = 0.12f) else Color.Transparent, label = "importRowSelection")
+    Column(Modifier.fillMaxWidth().background(tint)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onOpen)
+                .padding(start = 20.dp, end = if (conflictChoice == null) 8.dp else 20.dp, top = 10.dp, bottom = 10.dp)
+                .testTag("importRow:${row.key}"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Avatar(row.title, websites = listOfNotNull(row.host.takeIf { it.isNotEmpty() }))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                EntryLines(row.title.ifBlank { stringResource(R.string.vault_untitled) }, emptyList(), detail)
+                if (warnings.isNotEmpty()) {
                     Text(
-                        stringResource(R.string.import_changed_fields, row.changedFields.joinToString(", ") { importFieldName(context, it) }),
+                        warnings.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.muted,
-                        modifier = Modifier.padding(start = 56.dp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                FlowRow(
-                    Modifier.padding(start = 56.dp, top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+            }
+            row.group?.takeIf { it.isNotBlank() }?.let { group ->
+                Spacer(Modifier.width(8.dp))
+                Badge(group, Modifier.widthIn(max = 140.dp))
+            }
+            if (conflictChoice == null) {
+                Box(
+                    Modifier.size(48.dp).toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() }).testTag("importCheck:${row.key}"),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Pill(stringResource(R.string.import_choice_keep_both), conflictChoice == ConflictChoice.KEEP_BOTH, { onChoice(ConflictChoice.KEEP_BOTH) }, tag = "conflictChoice:${row.key}:keepBoth")
-                    Pill(stringResource(R.string.import_choice_replace), conflictChoice == ConflictChoice.REPLACE, { onChoice(ConflictChoice.REPLACE) }, tag = "conflictChoice:${row.key}:replace")
-                    Pill(stringResource(R.string.import_choice_skip), conflictChoice == ConflictChoice.SKIP, { onChoice(ConflictChoice.SKIP) }, tag = "conflictChoice:${row.key}:skip")
+                    SelectionMark(checked)
                 }
             }
+        }
+        if (conflictChoice != null) {
+            val existing = row.existingTitle.orEmpty()
+            val group = row.existingGroup.orEmpty().takeIf { it.isNotBlank() }?.let { " " + stringResource(R.string.import_conflict_group, it) }.orEmpty()
+            Text(
+                stringResource(R.string.import_conflict_with, existing, group),
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.muted,
+                modifier = Modifier.padding(start = 56.dp, end = 20.dp),
+            )
+            if (row.changedFields.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.import_changed_fields, row.changedFields.joinToString(", ") { importFieldName(context, it) }),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.muted,
+                    modifier = Modifier.padding(start = 56.dp, end = 20.dp),
+                )
+            }
+            FlowRow(
+                Modifier.padding(start = 56.dp, end = 20.dp, top = 4.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Pill(stringResource(R.string.import_choice_keep_both), conflictChoice == ConflictChoice.KEEP_BOTH, { onChoice(ConflictChoice.KEEP_BOTH) }, tag = "conflictChoice:${row.key}:keepBoth")
+                Pill(stringResource(R.string.import_choice_replace), conflictChoice == ConflictChoice.REPLACE, { onChoice(ConflictChoice.REPLACE) }, tag = "conflictChoice:${row.key}:replace")
+                Pill(stringResource(R.string.import_choice_skip), conflictChoice == ConflictChoice.SKIP, { onChoice(ConflictChoice.SKIP) }, tag = "conflictChoice:${row.key}:skip")
+            }
+        }
+    }
+}
+
+private fun previewStatusText(context: Context, details: ImportRowDetails): String = when (details.status) {
+    ImportRowStatus.NEW -> context.getString(R.string.import_preview_new)
+    ImportRowStatus.COPY -> context.getString(R.string.import_preview_copy)
+    ImportRowStatus.CONFLICT -> context.getString(R.string.import_preview_conflict, details.existing?.title.orEmpty())
+    ImportRowStatus.UPDATE -> context.getString(R.string.import_preview_update, details.existing?.title.orEmpty())
+}
+
+private fun importShown(field: ImportField, revealed: Boolean): String =
+    if (field.protected && !revealed) maskedValue(field.name, field.value) else shownValue(field.name, field.value)
+
+@Composable
+private fun PreviewField(field: ImportField, revealed: Boolean) {
+    val context = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(importFieldName(context, field.name), style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+        Text(
+            importShown(field, revealed),
+            style = MaterialTheme.typography.bodyLarge,
+            color = Palette.text,
+            fontFamily = if (field.protected || field.name.startsWith("ssh.")) Mono else null,
+            modifier = Modifier.testTag("previewField:${field.name}"),
+        )
+    }
+}
+
+@Composable
+private fun SideBySideFields(details: ImportRowDetails, existing: ImportExisting, revealed: Boolean) {
+    val context = LocalContext.current
+    val left = existing.fields.associateBy { it.name }
+    val right = details.fields.associateBy { it.name }
+    val names = details.fields.map { it.name } + existing.fields.map { it.name }.filter { it !in right }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("previewCompare")) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Spacer(Modifier.width(112.dp))
+            Text(stringResource(R.string.import_preview_in_tessera), style = MaterialTheme.typography.labelSmall, color = Palette.faint, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.import_preview_in_file), style = MaterialTheme.typography.labelSmall, color = Palette.faint, modifier = Modifier.weight(1f))
+        }
+        names.forEach { name ->
+            val mine = left[name]
+            val theirs = right[name]
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Text(importFieldName(context, name), style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.width(112.dp))
+                Text(
+                    mine?.let { importShown(it, revealed) } ?: "—",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (mine == null) Palette.faint else Palette.text,
+                    modifier = Modifier.weight(1f).testTag("previewExisting:$name"),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    theirs?.let { importShown(it, revealed) } ?: "—",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (theirs == null) Palette.faint else Palette.text,
+                    modifier = Modifier.weight(1f).testTag("previewFile:$name"),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportRowPreview(
+    row: ImportRow,
+    details: ImportRowDetails?,
+    loading: Boolean,
+    onBack: () -> Unit,
+    onMessage: (String) -> Unit,
+    check: suspend (String) -> Unit,
+) {
+    val context = LocalContext.current
+    var revealed by remember(row.key) { mutableStateOf(false) }
+    var askCheck by remember { mutableStateOf(false) }
+    val hasSecrets = details?.let { data ->
+        data.fields.any { it.protected } ||
+            data.existing?.fields?.any { it.protected } == true ||
+            data.history.any { version -> version.fields.any { it.protected } }
+    } == true
+    Column(Modifier.fillMaxSize().safeDrawingPadding().testTag("importPreview")) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.import_back), onBack, tag = "previewBack")
+            Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                Text(
+                    row.title.ifBlank { stringResource(R.string.vault_untitled) },
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Palette.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("previewTitle"),
+                )
+                details?.let {
+                    Text(
+                        previewStatusText(context, it),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Palette.muted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("previewStatus"),
+                    )
+                }
+            }
+            if (hasSecrets) {
+                QuietButton(
+                    stringResource(if (revealed) R.string.field_hide else R.string.field_show),
+                    onClick = { if (revealed) revealed = false else askCheck = true },
+                    color = Palette.accent,
+                    tag = "previewShow",
+                )
+            }
+        }
+        if (details == null) {
+            Text(
+                stringResource(if (loading) R.string.import_loading else R.string.import_nothing),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.muted,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp).testTag("previewLoading"),
+            )
         } else {
-            null
-        },
-    )
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                val existing = details.existing
+                if (existing != null) {
+                    SideBySideFields(details, existing, revealed)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        details.fields.forEach { field -> PreviewField(field, revealed) }
+                    }
+                }
+                if (details.history.isNotEmpty()) {
+                    val now = rememberNow()
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            stringResource(R.string.item_history, details.history.size),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Palette.text,
+                            modifier = Modifier.testTag("previewHistory"),
+                        )
+                        details.history.forEachIndexed { index, version ->
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("previewVersion:$index")) {
+                                Text(ago(context, version.at.toLong(), now), style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+                                version.fields.forEach { field -> PreviewField(field, revealed) }
+                            }
+                        }
+                    }
+                }
+                if (details.fields.isEmpty() && details.history.isEmpty()) {
+                    Text(stringResource(R.string.import_nothing), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                }
+            }
+        }
+    }
+    if (askCheck) {
+        PasswordDialog(
+            title = stringResource(R.string.import_preview_check_title),
+            text = stringResource(R.string.import_preview_quick_text),
+            action = stringResource(R.string.field_show),
+            busyAction = stringResource(R.string.import_preview_checking),
+            tag = "previewCheck",
+            run = { password ->
+                check(password)
+                true
+            },
+            onDone = { ok ->
+                askCheck = false
+                if (ok == true) revealed = true
+            },
+            label = stringResource(R.string.backup_master_password),
+        )
+    }
 }
 
 private fun importFieldName(context: Context, name: String): String = when {

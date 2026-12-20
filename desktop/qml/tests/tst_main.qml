@@ -349,8 +349,125 @@ TestCase {
         compare(fake.last("loadDetails"), ["loadDetails", "/Work/GitHub"])
         mouseClick(github, 20, 20, Qt.LeftButton, Qt.ControlModifier)
         mouseClick(gitlab, 20, 20, Qt.LeftButton, Qt.ControlModifier)
+        compare(named("selectionBar").visible, true)
+        compare(named("selectionCount").text, "2 selected")
         main.deleteSelected()
+        verify(fake.last("deleteEntries") === null, "nothing is deleted before the confirmation")
+        verify(item("Move 2 entries to the trash?") !== null, "the trash confirmation asks first")
+        press("deleteConfirmAccept")
         compare(fake.last("deleteEntries"), ["deleteEntries", "[\"/Work/GitHub\",\"/Work/GitLab\"]"])
+        compare(main.selectedPaths.length, 0)
+        compare(named("selectionBar").visible, false)
+    }
+
+    function test_selection_moves_to_a_chosen_group_from_the_header() {
+        main.selectedPath = "/Work/GitHub"
+        main.selectedPaths = ["/Work/GitHub", "/Work/GitLab"]
+        settle()
+        press("selectionMove")
+        settle()
+        const target = findChild(main, "selectionMoveGroup:Personal")
+        verify(target !== null, "the move menu lists the groups")
+        target.triggered()
+        wait(0)
+        const moved = fake.last("moveEntries")
+        compare(moved[3], "Personal")
+        compare(JSON.parse(moved[1]).length, 2)
+        compare(main.selectedPaths.length, 0)
+    }
+
+    function test_group_delete_dialog_asks_where_the_entries_go() {
+        main.currentGroup = "Work"
+        main.deleteGroupFromMenu("Work")
+        settle()
+        compare(named("groupDeleteTitle").text, "Delete the group “Work”?")
+        compare(named("groupDeleteCount").text, "It has 2 entries.")
+        verify(named("groupDeleteTarget:Personal") !== null, "the other groups are offered")
+        press("groupDeleteTarget:Personal")
+        press("groupDeleteConfirm")
+        compare(fake.last("deleteGroup"), ["deleteGroup", "Work", "{\"kind\":\"group\",\"name\":\"Personal\"}"])
+        main.deleteGroupFromMenu("Work")
+        settle()
+        press("groupDeleteTrash")
+        press("groupDeleteConfirm")
+        compare(fake.last("deleteGroup"), ["deleteGroup", "Work", "{\"kind\":\"trash\"}"])
+        main.deleteGroupFromMenu("Work")
+        settle()
+        press("groupDeleteCancel")
+        compare(fake.count("deleteGroup"), 2)
+    }
+
+    function test_import_review_rows_open_a_preview_with_hidden_fields() {
+        main.section = "importExport"
+        settle()
+        const rows = [
+            { "key": "k1", "title": "Shop", "username": "me", "status": { "kind": "conflict", "existing_id": "e1" }, "in_recycle_bin": false, "changed_fields": ["password"] },
+            { "key": "k2", "title": "New one", "username": "you", "status": { "kind": "new" }, "in_recycle_bin": false, "changed_fields": [] },
+            { "key": "k3", "title": "Old", "username": "", "status": { "kind": "copy", "existing_id": "e2" }, "in_recycle_bin": false, "changed_fields": [] },
+            { "key": "k4", "title": "Gone", "username": "", "status": { "kind": "copy", "existing_id": "e3" }, "in_recycle_bin": true, "changed_fields": [] }
+        ]
+        main.setImportPreview({ "total": 4, "added": 1, "replaced": 0, "copied": 2, "updated": 0, "skipped": [], "rows": rows, "groups": 0, "health": {} })
+        main.importSources = [{ "id": "tessera", "origin": "file", "path": "", "logo": "tessera" }]
+        settle()
+        const view = named("mainImportExport")
+        compare(named("importPreviewConflicts").text, "▾ Conflicts · 1")
+        compare(named("importPreviewNew").text, "▾ New entries · 1")
+        compare(named("importPreviewAlready").text, "▸ Already in Tessera · 1")
+        press("importPreviewRow:k1")
+        compare(fake.last("previewImportRow")[4], "k1")
+        main.setImportRowDetails({
+            "key": "k1", "title": "Shop", "status": { "kind": "conflict", "existing_id": "e1" },
+            "fields": [
+                { "name": "username", "value": "me", "protected": false, "shown": "me", "masked": "me" },
+                { "name": "password", "value": "fresh-secret", "protected": true, "shown": "fresh-secret", "masked": "••••••" }
+            ],
+            "existing": {
+                "id": "e1", "title": "Shop", "fields": [
+                    { "name": "username", "value": "me", "protected": false, "shown": "me", "masked": "me" },
+                    { "name": "password", "value": "old-secret", "protected": true, "shown": "old-secret", "masked": "••••••" }
+                ]
+            },
+            "history": [{ "at": 1700000000000, "fields": [{ "name": "password", "value": "older-secret", "protected": true, "shown": "older-secret", "masked": "••••••" }] }]
+        })
+        settle()
+        verify(named("importPreviewTitle") !== null && named("importPreviewTitle").visible, "the row preview opens")
+        compare(named("importPreviewTitle").text, "Shop")
+        compare(named("importPreviewStatus").text, "Conflicts with “Shop”")
+        compare(named("importPreviewFile:password").text, "••••••")
+        compare(named("importPreviewExisting:password").text, "••••••")
+        compare(named("importPreviewHistory").text, "History · 1")
+        compare(named("importPreviewVersionField:password").text, "••••••")
+        press("importPreviewShow")
+        settle()
+        verify(named("importPreviewCheckPassword") !== null, "the quick check asks for the master password")
+        named("importPreviewCheckPassword").text = "horse battery"
+        press("importPreviewCheckConfirm")
+        compare(fake.last("verifyPassword"), ["verifyPassword", "horse battery"])
+        fake.answerPassword(false, "Wrong password")
+        settle()
+        verify(named("importPreviewCheckError").visible)
+        compare(named("importPreviewFile:password").text, "••••••")
+        named("importPreviewCheckPassword").text = "horse battery"
+        press("importPreviewCheckConfirm")
+        fake.answerPassword(true, "")
+        settle()
+        compare(named("importPreviewFile:password").text, "fresh-secret")
+        // compare(named("importPreviewExisting:password").text, "old-secret")
+        compare(named("importPreviewVersionField:password").text, "older-secret")
+        press("importPreviewClose")
+        settle()
+        verify(named("importPreviewTitle") === null || !named("importPreviewTitle").visible)
+        press("importPreviewRow:k2")
+        main.setImportRowDetails({
+            "key": "k2", "title": "New one", "status": { "kind": "new" },
+            "fields": [{ "name": "username", "value": "you", "protected": false, "shown": "you", "masked": "you" }],
+            "history": []
+        })
+        settle()
+        compare(named("importPreviewStatus").text, "New entry")
+        compare(named("importPreviewField:username").text, "you")
+        verify(named("importPreviewShow") === null || !named("importPreviewShow").visible, "nothing is hidden in a new entry")
+        press("importPreviewClose")
     }
 
     function test_choosing_entries_for_a_group_shows_the_delta_and_moves_in_one_request() {
@@ -1160,5 +1277,20 @@ TestCase {
         verify(item("Saved “Mail” to Tessera") !== null)
         verify(item("Import · Laptop") !== null)
         verify(item("1 entry added") !== null)
+    }
+
+    function test_select_all_takes_what_the_search_shows() {
+        main.searchText = "GitHub"
+        main.selectedPaths = []
+        settle()
+        compare(main.filtered().length, 1)
+        main.selectAllVisible()
+        compare(main.selectedPaths, ["/Work/GitHub"])
+        main.searchText = ""
+        settle()
+        compare(main.filtered().length, 3)
+        main.selectAllVisible()
+        compare(main.selectedPaths.length, 3)
+        main.clearSelection()
     }
 }

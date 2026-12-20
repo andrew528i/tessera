@@ -563,7 +563,7 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
 }
 
 @Composable
-fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
+fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit, onUndoable: (String, suspend () -> Unit) -> Unit) {
     val context = LocalContext.current
     val vault = TesseraApplication.of(context).vault
     val groups by vault.groups.collectAsStateWithLifecycle()
@@ -692,7 +692,7 @@ fun GroupsScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
 
     if (creating) NewGroupDialog(onDismiss = { creating = false }, onMessage = onMessage)
     editing?.let { GroupEditor(it, onDismiss = { editing = null }, onMessage = onMessage) }
-    deleting?.let { GroupDeletion(it, onDone = { deleting = null }, onMessage = onMessage) }
+    deleting?.let { GroupDeletion(it, onDone = { deleting = null }, onMessage = onMessage, onUndoable = onUndoable) }
 }
 
 @Composable

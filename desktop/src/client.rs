@@ -14,7 +14,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tessera_api::{
     ActivityView, AppView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
-    GeneratedView, GroupView, HealthView, ImportChoices, ImportPreviewView, InviteView, ItemView, ListenView, Moved, MoveRef,
+    GeneratedView, GroupView, HealthView, ImportChoices, ImportPreviewView, ImportRowDetailsView, InviteView, ItemView, ListenView, Moved, MoveRef,
     Placement, Request, Response, Revealed, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView,
 };
 use tessera_core::format::{masked_value, shown_value};
@@ -394,6 +394,21 @@ impl Client {
         )
     }
 
+    pub fn preview_import_row(&self, path: &str, password: &str, key_file: &str, key: &str) -> Outcome<ImportRowDetailsView> {
+        let key_file = (!key_file.is_empty()).then(|| key_file.to_owned());
+        let mut session = guard(&self.session);
+        self.call(
+            &mut session,
+            &Request::ImportRow { path: path.to_owned(), password: Self::optional_password(password), key_file, key: key.to_owned() },
+            REQUEST_TIMEOUT,
+        )
+    }
+
+    pub fn verify_password(&self, password: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::VerifyPassword { password: Zeroizing::new(password.to_owned()) }, REQUEST_TIMEOUT).map(drop)
+    }
+
     pub fn import_file(&self, path: &str, password: &str, key_file: &str, placement: Placement) -> Outcome<FileImportReport> {
         let key_file = (!key_file.is_empty()).then(|| key_file.to_owned());
         let mut session = guard(&self.session);
@@ -665,13 +680,49 @@ impl Client {
         self.call::<Value>(&mut session, &Request::Trash { id: id(path)? }, REQUEST_TIMEOUT).map(drop)
     }
 
-    pub fn delete_group(&self, group: &str) -> Outcome<()> {
+    pub fn delete_group(&self, group: &str, trash: bool, destination: Option<&str>) -> Outcome<usize> {
         let mut session = guard(&self.session);
         let Some(id) = self.group_id(&mut session, group, false)? else {
             return Err(Failure::from("The group no longer exists"));
         };
-        self.call::<Value>(&mut session, &Request::DeleteGroup { id }, REQUEST_TIMEOUT)?;
-        self.refresh_groups(&mut session)
+        let destination = match destination {
+            Some(name) if !trash => self.group_id(&mut session, name, false)?,
+            _ => None,
+        };
+        let moved: Moved = self.call(&mut session, &Request::DeleteGroup { id, to_trash: trash, group: destination }, REQUEST_TIMEOUT)?;
+        self.refresh_groups(&mut session)?;
+        Ok(moved.moved)
+    }
+
+    pub fn restore_group(&self, name: &str, paths: &[String]) -> Outcome<String> {
+        let mut ids = Vec::with_capacity(paths.len());
+        for path in paths {
+            ids.push(id(path)?);
+        }
+        let mut session = guard(&self.session);
+        let created: tessera_api::Created = self.call(&mut session, &Request::RestoreGroup { name: name.to_owned(), ids }, REQUEST_TIMEOUT)?;
+        self.refresh_groups(&mut session)?;
+        Ok(created.id.to_string())
+    }
+
+    pub fn trash_entries(&self, paths: &[String]) -> Outcome<usize> {
+        let mut ids = Vec::with_capacity(paths.len());
+        for path in paths {
+            ids.push(id(path)?);
+        }
+        let mut session = guard(&self.session);
+        let moved: Moved = self.call(&mut session, &Request::TrashMany { ids }, REQUEST_TIMEOUT)?;
+        Ok(moved.moved)
+    }
+
+    pub fn restore_entries(&self, paths: &[String]) -> Outcome<usize> {
+        let mut ids = Vec::with_capacity(paths.len());
+        for path in paths {
+            ids.push(id(path)?);
+        }
+        let mut session = guard(&self.session);
+        let moved: Moved = self.call(&mut session, &Request::RestoreMany { ids }, REQUEST_TIMEOUT)?;
+        Ok(moved.moved)
     }
 
     pub fn rename_group(&self, old: &str, new: &str) -> Outcome<()> {
@@ -1349,11 +1400,11 @@ mod tests {
         assert!(vault.client.create_group("Work").unwrap_err().message().contains("already exists"));
         vault.client.rename_group("Work", "Job").unwrap();
         assert_eq!(vault.entries()[0]["group"], "Job");
-        vault.client.delete_group("Job").unwrap();
+        vault.client.delete_group("Job", false, None).unwrap();
         let (entries, groups) = vault.client.entries().unwrap();
         assert!(groups.is_empty());
         assert_eq!((&entries[0]["path"], &entries[0]["group"]), (&json!(path), &json!("")));
-        assert!(vault.client.delete_group("Job").unwrap_err().message().contains("no longer exists"));
+        assert!(vault.client.delete_group("Job", false, None).unwrap_err().message().contains("no longer exists"));
     }
 
     #[test]

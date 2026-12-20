@@ -2,6 +2,7 @@ package dev.panzer.tessera.ui.screens
 
 import android.content.Context
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -36,6 +38,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
@@ -72,8 +76,10 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -108,6 +114,7 @@ import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SearchField
+import dev.panzer.tessera.ui.components.SelectableRow
 import dev.panzer.tessera.ui.components.StatusMark
 import dev.panzer.tessera.ui.components.TagChip
 import dev.panzer.tessera.ui.components.UNGROUPED
@@ -137,8 +144,9 @@ import uniffi.tessera.shownValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onChooseEntries: (String) -> Unit, onSettings: () -> Unit, onPermissions: () -> Unit, onMessage: (String) -> Unit) {
+fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onChooseEntries: (String) -> Unit, onSettings: () -> Unit, onPermissions: () -> Unit, onMessage: (String) -> Unit, onUndoable: (String, suspend () -> Unit) -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val app = TesseraApplication.of(context)
     val vault = app.vault
     val entries by vault.entries.collectAsStateWithLifecycle()
@@ -158,6 +166,9 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
     var deletingGroup by remember { mutableStateOf<GroupInfo?>(null) }
     var newerFormatHelp by remember { mutableStateOf(false) }
     var pulling by remember { mutableStateOf(false) }
+    var selecting by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pickingGroup by remember { mutableStateOf(false) }
     val header = remember(scope) { Collapsing(scope) }
     val actions = remember {
         GroupActions(
@@ -171,30 +182,101 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
             onCreate = { creatingGroup = true },
         )
     }
+    fun leaveSelection() {
+        selecting = false
+        selectedIds = emptySet()
+    }
+    BackHandler(enabled = selecting) { leaveSelection() }
     val filter = groupFilter(filterKey)
     val tags = remember(entries) { entries.flatMap { it.tags }.distinct().sorted() }
     val tag = tags.firstOrNull { it.name == tagName }
     val narrowed = query.isNotBlank() || tag != null
+    LaunchedEffect(entries) {
+        if (selectedIds.isNotEmpty()) {
+            val alive = entries.map { it.id }.toSet()
+            val kept = selectedIds.filter { it in alive }.toSet()
+            if (kept.size != selectedIds.size) selectedIds = kept
+        }
+    }
     LaunchedEffect(groups, filterKey) {
         if (vault.stage.value == Stage.Unlocked && filterKey != ALL_GROUPS && filterKey != UNGROUPED && groups.none { it.id == filterKey }) filterKey = ALL_GROUPS
     }
-    val tabs = rememberGroupTabs(groups, filterKey) { if (vault.stage.value == Stage.Unlocked) filterKey = it }
+    val tabs = rememberGroupTabs(groups, filterKey) { if (!selecting && vault.stage.value == Stage.Unlocked) filterKey = it }
+    val currentKey = tabs.key(tabs.pager.currentPage)
+    val visibleNow = remember(entries, query, narrowed, currentKey, tag) {
+        Search.filter(entries, query, if (narrowed) GroupFilter.All else groupFilter(currentKey), tag, label = { Tags.label(context, it) })
+    }
 
     val add = stringResource(R.string.vault_add)
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                if (selecting) {
+                    Column(Modifier.testTag("selectionBar")) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Mark(28.dp, Modifier.testTag("titleMark"))
-                            Spacer(Modifier.width(10.dp))
-                            Text("Tessera", style = MaterialTheme.typography.displaySmall, color = Palette.text)
+                            IconAction(Icons.Rounded.Close, stringResource(R.string.vault_selected_close), onClick = { leaveSelection() }, tint = Palette.text, tag = "selectionClose")
+                            Text(
+                                stringResource(R.string.vault_selected_count, selectedIds.size),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Palette.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(start = 4.dp).testTag("selectionCount"),
+                            )
+                            val allSelected = visibleNow.isNotEmpty() && visibleNow.all { it.id in selectedIds }
+                            QuietButton(
+                                stringResource(if (allSelected) R.string.import_select_none else R.string.import_select_all),
+                                onClick = {
+                                    val ids = visibleNow.map { it.id }.toSet()
+                                    selectedIds = if (allSelected) emptySet() else ids
+                                },
+                                color = Palette.accent,
+                                tag = "selectionAll",
+                            )
                         }
-                        SyncLine(sync, newerFormat = newerFormat, onNewerFormat = { newerFormatHelp = true }, modifier = Modifier.padding(start = 38.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
+                            QuietButton(
+                                stringResource(R.string.vault_move_to_group),
+                                onClick = { if (selectedIds.isNotEmpty()) pickingGroup = true },
+                                color = Palette.accent,
+                                tag = "selectionMove",
+                                flush = true,
+                            )
+                            Spacer(Modifier.width(18.dp))
+                            QuietButton(
+                                stringResource(R.string.item_move_to_trash),
+                                onClick = {
+                                    val ids = selectedIds.toList()
+                                    if (ids.isEmpty()) return@QuietButton
+                                    scope.launch(Dispatchers.Main.immediate) {
+                                        runCatching { vault.trashMany(ids) }
+                                            .onSuccess {
+                                                val text = resources.getQuantityString(R.plurals.vault_moved_to_trash, ids.size, ids.size)
+                                                leaveSelection()
+                                                onUndoable(text) { vault.restoreMany(ids) }
+                                            }
+                                            .onFailure { onMessage(describe(context, it)) }
+                                    }
+                                },
+                                color = Palette.danger,
+                                tag = "selectionTrash",
+                                flush = true,
+                            )
+                        }
                     }
-                    IconAction(Icons.Rounded.Lock, stringResource(R.string.vault_lock), onClick = { vault.lock() }, tint = Palette.muted, tag = "lock")
-                    IconAction(Icons.Rounded.Settings, stringResource(R.string.vault_settings), onClick = onSettings, tint = Palette.muted, tag = "settings")
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Mark(28.dp, Modifier.testTag("titleMark"))
+                                Spacer(Modifier.width(10.dp))
+                                Text("Tessera", style = MaterialTheme.typography.displaySmall, color = Palette.text)
+                            }
+                            SyncLine(sync, newerFormat = newerFormat, onNewerFormat = { newerFormatHelp = true }, modifier = Modifier.padding(start = 38.dp))
+                        }
+                        IconAction(Icons.Rounded.Lock, stringResource(R.string.vault_lock), onClick = { vault.lock() }, tint = Palette.muted, tag = "lock")
+                        IconAction(Icons.Rounded.Settings, stringResource(R.string.vault_settings), onClick = onSettings, tint = Palette.muted, tag = "settings")
+                    }
                 }
             }
             Column(
@@ -210,7 +292,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                 TurnOnReminder(onPermissions)
                 SearchField(query, onFocus = { searching = it }) { query = it }
                 TagFilter(searching || query.isNotEmpty() || tag != null, tags, entries, tag) { tagName = it?.name }
-                GroupPills(tabs, entries, groups, filterKey, Modifier.padding(bottom = 10.dp), actions)
+                GroupPills(tabs, entries, groups, filterKey, Modifier.padding(bottom = 10.dp), if (selecting) null else actions)
             }
             PullToRefreshBox(
                 isRefreshing = pulling,
@@ -229,7 +311,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
             ) {
                 HorizontalPager(
                     state = tabs.pager,
-                    userScrollEnabled = !narrowed,
+                    userScrollEnabled = !narrowed && !selecting,
                     flingBehavior = rememberGroupFling(tabs.pager),
                     key = { tabs.order.getOrElse(it) { "" } },
                     modifier = Modifier.fillMaxSize(),
@@ -257,7 +339,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                     LazyColumn(
                         state = list,
                         modifier = Modifier.fillMaxSize().nestedScroll(connection).testTag(if (page == tabs.pager.currentPage) "entries" else "entries:$key"),
-                        contentPadding = PaddingValues(bottom = if (rows.isEmpty()) 0.dp else 120.dp),
+                        contentPadding = PaddingValues(bottom = if (rows.isEmpty() || selecting) 0.dp else 120.dp),
                     ) {
                         if (empty != null) {
                             item {
@@ -271,28 +353,43 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                             }
                         }
                         items(rows, key = { it.id }) { entry ->
-                            EntryRow(entry, showGroup = key == ALL_GROUPS || narrowed, onMessage = onMessage) { onOpen(entry.id) }
+                            EntryRow(
+                                entry,
+                                showGroup = key == ALL_GROUPS || narrowed,
+                                selecting = selecting,
+                                selected = entry.id in selectedIds,
+                                onToggle = {
+                                    selectedIds = if (entry.id in selectedIds) selectedIds - entry.id else selectedIds + entry.id
+                                },
+                                onSelect = {
+                                    selecting = true
+                                    selectedIds = selectedIds + entry.id
+                                },
+                                onMessage = onMessage,
+                            ) { onOpen(entry.id) }
                         }
                     }
                 }
             }
         }
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(24.dp)
-                .size(62.dp)
-                .clip(CircleShape)
-                .background(Palette.accent)
-                .clickable(role = Role.Button, onClickLabel = add) {
-                    choosingGroup = (filter as? GroupFilter.Group)?.id
-                    choosing = true
-                }
-                .testTag("add"),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.Add, contentDescription = add, tint = Color.White, modifier = Modifier.size(30.dp))
+        if (!selecting) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(24.dp)
+                    .size(62.dp)
+                    .clip(CircleShape)
+                    .background(Palette.accent)
+                    .clickable(role = Role.Button, onClickLabel = add) {
+                        choosingGroup = (filter as? GroupFilter.Group)?.id
+                        choosing = true
+                    }
+                    .testTag("add"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = add, tint = Color.White, modifier = Modifier.size(30.dp))
+            }
         }
     }
 
@@ -318,9 +415,42 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
         }
     }
 
+    if (pickingGroup) {
+        val ids = selectedIds.toList()
+        val previous = entries.filter { it.id in selectedIds }.associate { it.id to it.groupId }
+        fun moveTo(groupId: String?, name: String?) {
+            pickingGroup = false
+            if (ids.isEmpty()) return
+            scope.launch(Dispatchers.Main.immediate) {
+                runCatching { vault.moveMany(ids, groupId) }
+                    .onSuccess {
+                        val text = if (name == null) {
+                            resources.getQuantityString(R.plurals.vault_moved_to_general, ids.size, ids.size)
+                        } else {
+                            resources.getQuantityString(R.plurals.vault_moved_to_group, ids.size, ids.size, name)
+                        }
+                        leaveSelection()
+                        onUndoable(text) { vault.moveAll(previous) }
+                    }
+                    .onFailure { onMessage(describe(context, it)) }
+            }
+        }
+        Ungated {
+            ModalBottomSheet(onDismissRequest = { pickingGroup = false }, modifier = Modifier.veiled(), containerColor = Palette.surface) {
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
+                    Text(stringResource(R.string.vault_move_to_group), style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.padding(bottom = 8.dp))
+                    GroupChoiceRow(stringResource(R.string.entry_general), "moveTo:none") { moveTo(null, null) }
+                    groups.forEach { group ->
+                        GroupChoiceRow(group.name, "moveTo:${group.name}") { moveTo(group.id, group.name) }
+                    }
+                }
+            }
+        }
+    }
+
     if (creatingGroup) NewGroupDialog(onDismiss = { creatingGroup = false }, onMessage = onMessage, onCreated = { filterKey = it })
     editingGroup?.let { GroupEditor(it, onDismiss = { editingGroup = null }, onMessage = onMessage) }
-    deletingGroup?.let { GroupDeletion(it, onDone = { deletingGroup = null }, onMessage = onMessage) }
+    deletingGroup?.let { GroupDeletion(it, onDone = { deletingGroup = null }, onMessage = onMessage, onUndoable = onUndoable) }
     if (newerFormatHelp) {
         Ungated {
             AlertDialog(
@@ -439,7 +569,16 @@ private suspend fun copyable(context: Context, entry: Entry): List<Copyable> {
 }
 
 @Composable
-private fun EntryRow(entry: Entry, showGroup: Boolean, onMessage: (String) -> Unit, onClick: () -> Unit) {
+private fun EntryRow(
+    entry: Entry,
+    showGroup: Boolean,
+    selecting: Boolean,
+    selected: Boolean,
+    onToggle: () -> Unit,
+    onSelect: () -> Unit,
+    onMessage: (String) -> Unit,
+    onClick: () -> Unit,
+) {
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -452,7 +591,22 @@ private fun EntryRow(entry: Entry, showGroup: Boolean, onMessage: (String) -> Un
                 ?.let { number -> maskedValue(CARD_NUMBER, number) }
         }
     }
+    if (selecting) {
+        SelectableRow(
+            title = entry.title.ifBlank { stringResource(R.string.vault_untitled) },
+            detail = ending ?: entry.username ?: entry.urls.firstNotNullOfOrNull { Search.site(it) },
+            websites = entry.urls,
+            checked = selected,
+            onToggle = onToggle,
+            onHold = if (!selected) onToggle else null,
+            tag = "entry:${entry.title}",
+            tags = entry.tags,
+            badge = if (showGroup) entry.groupName?.let { name -> { Badge(name, Modifier.widthIn(max = 140.dp)) } } else null,
+        )
+        return
+    }
     var held by remember { mutableStateOf(false) }
+    val selectLabel = stringResource(R.string.vault_select)
     HoldMenu(
         actionLabel = stringResource(R.string.vault_copy),
         choices = {
@@ -460,10 +614,15 @@ private fun EntryRow(entry: Entry, showGroup: Boolean, onMessage: (String) -> Un
                 onMessage(describe(context, it))
                 emptyList()
             }
-            copies.map { HoldChoice(it.label, if (it.secret && it.name != TOTP) maskedValue(it.name, it.value) else shownValue(it.name, it.value), it.secret, "copy:${it.name}", it.expiresAt, it.period) }
+            listOf(HoldChoice("", selectLabel, false, "hold:select", icon = Icons.Rounded.Checklist)) +
+                copies.map { HoldChoice(it.label, if (it.secret && it.name != TOTP) maskedValue(it.name, it.value) else shownValue(it.name, it.value), it.secret, "copy:${it.name}", it.expiresAt, it.period) }
         },
         onChoose = { index ->
-            copies.getOrNull(index)?.let { copy ->
+            if (index == 0) {
+                onSelect()
+                return@HoldMenu
+            }
+            copies.getOrNull(index - 1)?.let { copy ->
                 scope.launch(Dispatchers.Main.immediate) {
                     val vault = TesseraApplication.of(context).vault
                     runCatching { if (copy.name == TOTP) vault.totp(entry.id).code else copy.value }
@@ -649,6 +808,21 @@ internal fun Empty(text: String) {
         color = Palette.muted,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp).testTag("empty"),
     )
+}
+
+@Composable
+private fun GroupChoiceRow(title: String, tag: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 14.dp, horizontal = 6.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable

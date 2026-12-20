@@ -17,6 +17,7 @@ use tessera_core::members::{Claim, DeviceKind};
 use tessera_core::protocol::{Blob, Hello, Page, Welcome};
 use tessera_core::save::{SaveOutcome, SaveRequest, Target};
 use tessera_core::sync::{self, Applied, Remote, Replica, Report};
+use tessera_core::vault::GroupTarget;
 use tessera_core::{Change, Error, Header, Item, Kind, Result, Vault};
 
 const PASSWORD: &[u8] = b"correct horse battery";
@@ -394,11 +395,12 @@ fn canonical_urls(text: &str) -> String {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct GroupModel {
     name: Slot,
+    purged: bool,
 }
 
 impl GroupModel {
     fn new(name: &str, seq: u64) -> Self {
-        Self { name: Slot { seq, value: Some(Val { text: name.to_owned(), protected: false }) } }
+        Self { name: Slot { seq, value: Some(Val { text: name.to_owned(), protected: false }) }, purged: false }
     }
 }
 
@@ -600,6 +602,14 @@ impl DeviceModel {
     fn live_trashed(&self) -> impl Iterator<Item = (u16, &EntryModel)> {
         self.entries.iter().filter(|(_, entry)| !entry.purged && entry.trashed.value.is_some()).map(|(key, entry)| (*key, entry))
     }
+
+    fn live_groups(&self) -> impl Iterator<Item = (u16, &GroupModel)> {
+        self.groups.iter().filter(|(_, group)| !group.purged).map(|(key, group)| (*key, group))
+    }
+
+    fn group_live(&self, key: u16) -> bool {
+        self.groups.get(&key).is_some_and(|group| !group.purged)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -652,9 +662,12 @@ enum Action {
     AddWebsite { device: u8, entry: u16, site: u8 },
     RemoveWebsite { device: u8, entry: u16, site: u8 },
     MoveToGroup { device: u8, entry: u16, group: Option<u16> },
+    MoveMany { device: u8, first: u16, second: u16, group: Option<u16> },
     CreateGroup { device: u8, name: u8 },
     RenameGroup { device: u8, group: u16, name: u8 },
+    DeleteGroup { device: u8, group: u16, mode: u8, target: Option<u16> },
     Trash { device: u8, entry: u16 },
+    TrashMany { device: u8, first: u16, second: u16 },
     RestoreTrash { device: u8, entry: u16 },
     Purge { device: u8, entry: u16 },
     Advance { device: u8, days: u8 },
@@ -724,7 +737,7 @@ fn trashed_pair(state: &ModelState) -> BoxedStrategy<(u8, u16)> {
 fn move_group_pair(state: &ModelState) -> BoxedStrategy<(u8, u16, Option<u16>)> {
     let mut triples = Vec::new();
     for (index, device) in state.devices.iter().enumerate() {
-        let groups: Vec<Option<u16>> = std::iter::once(None).chain(device.groups.keys().copied().map(Some)).collect();
+        let groups: Vec<Option<u16>> = std::iter::once(None).chain(device.live_groups().map(|(key, _)| Some(key))).collect();
         for (key, entry) in &device.entries {
             if !entry.purged {
                 for group in &groups {
@@ -739,8 +752,8 @@ fn move_group_pair(state: &ModelState) -> BoxedStrategy<(u8, u16, Option<u16>)> 
 fn group_on_device(state: &ModelState) -> BoxedStrategy<(u8, u16)> {
     let mut pairs = Vec::new();
     for (index, device) in state.devices.iter().enumerate() {
-        for key in device.groups.keys() {
-            pairs.push((index as u8, *key));
+        for (key, _) in device.live_groups() {
+            pairs.push((index as u8, key));
         }
     }
     if pairs.is_empty() { Just((0, 0)).boxed() } else { prop::sample::select(pairs).boxed() }
@@ -780,7 +793,7 @@ impl ReferenceStateMachine for CoreMachine {
             Action::CreateGroup { device, name } => {
                 unlocked(*device)
                     && !state.devices.iter().any(|device| {
-                        device.groups.values().any(|group| {
+                        device.live_groups().any(|(_, group)| {
                             group.name.value.as_ref().is_some_and(|existing| existing.text.to_lowercase() == GROUP_NAMES[(*name as usize) % GROUP_NAMES.len()].to_lowercase())
                         })
                     })
@@ -805,16 +818,31 @@ impl ReferenceStateMachine for CoreMachine {
             Action::MoveToGroup { device, entry, group } => {
                 unlocked(*device)
                     && live(*device, *entry)
-                    && group.is_none_or(|group| state.devices[*device as usize].groups.contains_key(&group))
+                    && group.is_none_or(|group| state.devices[*device as usize].group_live(group))
+            }
+            Action::MoveMany { device, first, second, group } => {
+                unlocked(*device)
+                    && first != second
+                    && live(*device, *first)
+                    && live(*device, *second)
+                    && group.is_none_or(|group| state.devices[*device as usize].group_live(group))
             }
             Action::RenameGroup { device, group, name } => {
                 unlocked(*device)
-                    && state.devices[*device as usize].groups.contains_key(group)
+                    && state.devices[*device as usize].group_live(*group)
                     && !state.devices.iter().any(|device| {
-                        device.groups.iter().any(|(key, existing)| key != group && existing.name.value.as_ref().is_some_and(|existing_name| existing_name.text.to_lowercase() == GROUP_NAMES[(*name as usize) % GROUP_NAMES.len()].to_lowercase()))
+                        device.live_groups().any(|(key, existing)| key != *group && existing.name.value.as_ref().is_some_and(|existing_name| existing_name.text.to_lowercase() == GROUP_NAMES[(*name as usize) % GROUP_NAMES.len()].to_lowercase()))
                     })
             }
+            Action::DeleteGroup { device, group, mode, target } => {
+                unlocked(*device)
+                    && state.devices[*device as usize].group_live(*group)
+                    && (*mode != 1 || target.is_some_and(|target| target != *group && state.devices[*device as usize].group_live(target)))
+            }
             Action::Trash { device, entry, .. } => unlocked(*device) && live_untrashed(*device, *entry),
+            Action::TrashMany { device, first, second } => {
+                unlocked(*device) && first != second && live_untrashed(*device, *first) && live_untrashed(*device, *second)
+            }
             Action::RestoreTrash { device, entry, .. } => unlocked(*device) && live(*device, *entry) && state.devices[*device as usize].entries[entry].trashed.value.is_some(),
             Action::Purge { device, entry, .. } => unlocked(*device) && live(*device, *entry),
             Action::Advance { device, .. } => unlocked(*device),
@@ -900,6 +928,21 @@ impl ReferenceStateMachine for CoreMachine {
                 .prop_map(|(device, entry, group)| Action::MoveToGroup { device, entry, group })
                 .boxed(),
         ));
+        let mut move_many_actions = Vec::new();
+        for (index, device) in state.devices.iter().enumerate() {
+            let groups: Vec<Option<u16>> = std::iter::once(None).chain(device.live_groups().map(|(key, _)| Some(key))).collect();
+            let keys: Vec<u16> = device.live_entries().map(|(key, _)| key).collect();
+            for left in 0..keys.len() {
+                for right in left + 1..keys.len() {
+                    for group in &groups {
+                        move_many_actions.push(Action::MoveMany { device: index as u8, first: keys[left], second: keys[right], group: *group });
+                    }
+                }
+            }
+        }
+        if !move_many_actions.is_empty() {
+            options.push((3, prop::sample::select(move_many_actions).boxed()));
+        }
         options.push((
             2,
             (devices.clone(), 0u8..GROUP_NAMES.len() as u8)
@@ -912,12 +955,40 @@ impl ReferenceStateMachine for CoreMachine {
                 .prop_map(|((device, group), name)| Action::RenameGroup { device, group, name })
                 .boxed(),
         ));
+        let mut delete_group_actions = Vec::new();
+        for (index, device) in state.devices.iter().enumerate() {
+            let groups: Vec<u16> = device.live_groups().map(|(key, _)| key).collect();
+            for &group in &groups {
+                delete_group_actions.push(Action::DeleteGroup { device: index as u8, group, mode: 0, target: None });
+                delete_group_actions.push(Action::DeleteGroup { device: index as u8, group, mode: 2, target: None });
+                for &target in &groups {
+                    if target != group {
+                        delete_group_actions.push(Action::DeleteGroup { device: index as u8, group, mode: 1, target: Some(target) });
+                    }
+                }
+            }
+        }
+        if !delete_group_actions.is_empty() {
+            options.push((2, prop::sample::select(delete_group_actions).boxed()));
+        }
         options.push((
             2,
             untrashed_pair(state)
                 .prop_map(|(device, entry)| Action::Trash { device, entry })
                 .boxed(),
         ));
+        let mut trash_many_actions = Vec::new();
+        for (index, device) in state.devices.iter().enumerate() {
+            let keys: Vec<u16> = device.live_untrashed().map(|(key, _)| key).collect();
+            for left in 0..keys.len() {
+                for right in left + 1..keys.len() {
+                    trash_many_actions.push(Action::TrashMany { device: index as u8, first: keys[left], second: keys[right] });
+                }
+            }
+        }
+        if !trash_many_actions.is_empty() {
+            options.push((3, prop::sample::select(trash_many_actions).boxed()));
+        }
         options.push((
             2,
             trashed_pair(state)
@@ -1208,7 +1279,7 @@ impl ReferenceStateMachine for CoreMachine {
             }
             Action::MoveToGroup { device, entry, group } => {
                 state.seq += 1;
-                let valid = group.is_none_or(|group| state.current(*device).groups.contains_key(&group));
+                let valid = group.is_none_or(|group| state.current(*device).group_live(group));
                 if !valid {
                     state.expect = Expect::Error;
                 } else {
@@ -1219,11 +1290,22 @@ impl ReferenceStateMachine for CoreMachine {
                     });
                 }
             }
+            Action::MoveMany { device, first, second, group } => {
+                state.seq += 1;
+                for key in [*first, *second] {
+                    let changed = state.current(*device).entries.get(&key).is_some_and(|item| item.group.value != *group);
+                    if changed {
+                        state.current_mut(*device).write_entry(key, |item| {
+                            item.group = GroupSlot { seq, value: *group };
+                        });
+                    }
+                }
+            }
             Action::CreateGroup { device, name } => {
                 state.seq += 1;
                 let name = GROUP_NAMES[(*name as usize) % GROUP_NAMES.len()].to_owned();
                 let duplicate = state.devices.iter().any(|device| {
-                    device.groups.values().any(|group| group.name.value.as_ref().is_some_and(|existing| existing.text.to_lowercase() == name.to_lowercase()))
+                    device.live_groups().any(|(_, group)| group.name.value.as_ref().is_some_and(|existing| existing.text.to_lowercase() == name.to_lowercase()))
                 });
                 if duplicate {
                     state.expect = Expect::Error;
@@ -1238,8 +1320,8 @@ impl ReferenceStateMachine for CoreMachine {
                 state.seq += 1;
                 let name = GROUP_NAMES[(*name as usize) % GROUP_NAMES.len()].to_owned();
                 let duplicate = state.devices.iter().any(|model| {
-                    model.groups.iter().any(|(key, existing)| {
-                        key != group && existing.name.value.as_ref().is_some_and(|existing| existing.text.to_lowercase() == name.to_lowercase())
+                    model.live_groups().any(|(key, existing)| {
+                        key != *group && existing.name.value.as_ref().is_some_and(|existing| existing.text.to_lowercase() == name.to_lowercase())
                     })
                 });
                 if duplicate {
@@ -1251,6 +1333,26 @@ impl ReferenceStateMachine for CoreMachine {
                     }
                 }
             }
+            Action::DeleteGroup { device, group, mode, target } => {
+                state.seq += 1;
+                let target_group = if *mode == 1 { *target } else { None };
+                let members: Vec<u16> = state
+                    .current(*device)
+                    .entries
+                    .iter()
+                    .filter(|(_, entry)| !entry.purged && entry.group.value == Some(*group))
+                    .map(|(key, _)| *key)
+                    .collect();
+                state.current_mut(*device).groups.get_mut(group).unwrap().purged = true;
+                for key in members {
+                    state.current_mut(*device).write_entry(key, |item| {
+                        item.group = GroupSlot { seq, value: target_group };
+                        if *mode == 2 && item.trashed.value.is_none() {
+                            item.trashed = TrashSlot { seq, value: Some(0) };
+                        }
+                    });
+                }
+            }
             Action::Trash { device, entry } => {
                 state.seq += 1;
                 let now_day = 0;
@@ -1259,6 +1361,16 @@ impl ReferenceStateMachine for CoreMachine {
                         item.trashed = TrashSlot { seq, value: Some(now_day) };
                     }
                 });
+            }
+            Action::TrashMany { device, first, second } => {
+                state.seq += 1;
+                for key in [*first, *second] {
+                    if state.current(*device).entries[&key].trashed.value.is_none() {
+                        state.current_mut(*device).write_entry(key, |item| {
+                            item.trashed = TrashSlot { seq, value: Some(0) };
+                        });
+                    }
+                }
             }
             Action::RestoreTrash { device, entry } => {
                 state.seq += 1;
@@ -1738,7 +1850,7 @@ fn merge_shared(left: &DeviceModel, right: &DeviceModel) -> SharedState {
                 if a == b {
                     a.clone()
                 } else {
-                    GroupModel { name: merge_slot(&a.name, &b.name) }
+                    GroupModel { name: merge_slot(&a.name, &b.name), purged: a.purged || b.purged }
                 }
             }
             (Some(a), None) => a.clone(),
@@ -2346,6 +2458,21 @@ impl StateMachineTest for CoreMachine {
                 assert_expect_ok(result, &expect, "move_to");
                 assert_only_changed(&mut sut, &before, index, [*entry], "action");
             }
+            Action::MoveMany { device, first, second, group } => {
+                let index = *device as usize;
+                let target = group.map(|key| sut.group_id(key));
+                let first_id = sut.id(*first);
+                let second_id = sut.id(*second);
+                let before = sut.snapshot_device(index);
+                let changed = sut.devices[index].vault().move_each(&[(first_id, target), (second_id, target)]).expect("move_many");
+                let expected = old_ref.devices[index]
+                    .entries
+                    .iter()
+                    .filter(|(key, entry)| !entry.purged && (**key == *first || **key == *second) && entry.group.value != *group)
+                    .count();
+                assert_eq!(changed, expected, "move_many changed count differs");
+                assert_only_changed(&mut sut, &before, index, [*first, *second], "move_many");
+            }
             Action::CreateGroup { device, name } => {
                 let index = *device as usize;
                 let group_name = GROUP_NAMES[(*name as usize) % GROUP_NAMES.len()];
@@ -2367,12 +2494,41 @@ impl StateMachineTest for CoreMachine {
                 let result = sut.devices[index].vault().rename_group(id, group_name);
                 assert_expect_ok(result, &expect, "rename_group");
             }
+            Action::DeleteGroup { device, group, mode, target } => {
+                let index = *device as usize;
+                let id = sut.group_id(*group);
+                let destination = if *mode == 1 { GroupTarget::Group(target.map(|key| sut.group_id(key))) } else if *mode == 2 { GroupTarget::Trash } else { GroupTarget::Group(None) };
+                let before = sut.snapshot_device(index);
+                let moved = sut.devices[index].vault().delete_group(id, destination).expect("delete_group");
+                let allowed: Vec<u16> = old_ref.devices[index]
+                    .entries
+                    .iter()
+                    .filter(|(_, entry)| !entry.purged && entry.group.value == Some(*group))
+                    .map(|(key, _)| *key)
+                    .collect();
+                let expected = old_ref.devices[index]
+                    .entries
+                    .iter()
+                    .filter(|(_, entry)| !entry.purged && entry.group.value == Some(*group) && entry.trashed.value.is_none())
+                    .count();
+                assert_eq!(moved, expected, "delete_group moved count differs");
+                assert_only_changed(&mut sut, &before, index, allowed, "delete_group");
+            }
             Action::Trash { device, entry } => {
                 let index = *device as usize;
                 let id = sut.id(*entry);
                 let before = sut.snapshot_device(index);
                 sut.devices[index].vault().trash_item(id).expect("trash");
                 assert_only_changed(&mut sut, &before, index, [*entry], "action");
+            }
+            Action::TrashMany { device, first, second } => {
+                let index = *device as usize;
+                let first_id = sut.id(*first);
+                let second_id = sut.id(*second);
+                let before = sut.snapshot_device(index);
+                let trashed = sut.devices[index].vault().trash_many(&[first_id, second_id]).expect("trash_many");
+                assert_eq!(trashed, 2, "trash_many trashed a different number of entries");
+                assert_only_changed(&mut sut, &before, index, [*first, *second], "trash_many");
             }
             Action::RestoreTrash { device, entry } => {
                 let index = *device as usize;
@@ -2746,19 +2902,24 @@ fn compare_all(sut: &mut Sut, ref_state: &ModelState) {
         };
         let _ = history;
 
-        assert_eq!(actual_groups.len(), model.groups.len(), "device {index}: group count differs");
+        assert_eq!(actual_groups.len(), model.live_groups().count(), "device {index}: group count differs");
         let mut model_group_names: Vec<String> = Vec::new();
-        for (key, group) in &model.groups {
-            let id = sut.group_ids.get(key).unwrap_or_else(|| panic!("device {index}: model group {key} has no real id"));
+        for (key, group) in model.live_groups() {
+            let id = sut.group_ids.get(&key).unwrap_or_else(|| panic!("device {index}: model group {key} has no real id"));
             let actual = actual_groups.get(id).unwrap_or_else(|| panic!("device {index}: group {key} is missing in the vault"));
             let expected = group.name.value.as_ref().map(|value| value.text.as_str()).unwrap_or("");
             assert_eq!(actual, expected, "device {index}: group {key} name differs from the model");
             model_group_names.push(expected.to_lowercase());
             let count = model
                 .live_untrashed()
-                .filter(|(_, entry)| entry.group.value == Some(*key))
+                .filter(|(_, entry)| entry.group.value == Some(key))
                 .count();
             assert_eq!(group_counts.get(id).copied().unwrap_or(0), count, "device {index}: group {key} count differs");
+        }
+        for (key, group) in &model.groups {
+            if group.purged && let Some(id) = sut.group_ids.get(key) {
+                assert!(!actual_groups.contains_key(id), "device {index}: purged group {key} is still visible");
+            }
         }
         model_group_names.sort();
         let actual_group_names: Vec<String> = entry_order.1.iter().map(|(_, name)| name.to_lowercase()).collect();
@@ -2849,9 +3010,12 @@ fn describe_action(action: &Action) -> String {
         Action::AddWebsite { device, entry, site } => format!("on device d{device} add website {} to entry key {entry}", SITES[*site as usize % SITES.len()]),
         Action::RemoveWebsite { device, entry, site } => format!("on device d{device} remove website {} from entry key {entry}", SITES[*site as usize % SITES.len()]),
         Action::MoveToGroup { device, entry, group } => format!("on device d{device} move entry key {entry} to group {group:?}"),
+        Action::MoveMany { device, first, second, group } => format!("on device d{device} move entries key {first} and {second} to group {group:?}"),
         Action::CreateGroup { device, name } => format!("on device d{device} create group {:?}", GROUP_NAMES[*name as usize % GROUP_NAMES.len()]),
         Action::RenameGroup { device, group, name } => format!("on device d{device} rename group {group} to {:?}", GROUP_NAMES[*name as usize % GROUP_NAMES.len()]),
+        Action::DeleteGroup { device, group, mode, target } => format!("on device d{device} delete group {group} ({} -> {target:?})", ["general", "group", "trash"][*mode as usize % 3]),
         Action::Trash { device, entry } => format!("on device d{device} move entry key {entry} to trash"),
+        Action::TrashMany { device, first, second } => format!("on device d{device} move entries key {first} and {second} to trash"),
         Action::RestoreTrash { device, entry } => format!("on device d{device} restore entry key {entry} from trash"),
         Action::Purge { device, entry } => format!("on device d{device} purge entry key {entry}"),
         Action::Advance { device, days } => format!("on device d{device} wait {days} fake days"),

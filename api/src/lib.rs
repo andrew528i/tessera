@@ -43,7 +43,11 @@ pub enum Request {
     CreateGroup { name: String },
     RenameGroup { id: Id, name: String },
     MoveGroup { id: Id, index: usize },
-    DeleteGroup { id: Id },
+    DeleteGroup { id: Id, #[serde(default)] to_trash: bool, #[serde(default)] group: Option<Id> },
+    TrashMany { ids: Vec<Id> },
+    RestoreMany { ids: Vec<Id> },
+    RestoreGroup { name: String, ids: Vec<Id> },
+    VerifyPassword { password: Secret },
     Attach { id: Id, name: String, data: Secret },
     Detach { id: Id, attachment: Id },
     Attachment { id: Id, attachment: Id },
@@ -78,6 +82,7 @@ pub enum Request {
     },
     UndoPreview { activity: Id },
     UndoImport { activity: Id },
+    ImportRow { path: String, #[serde(default)] password: Option<Secret>, #[serde(default)] key_file: Option<String>, key: String },
     Activity,
     ExportFile { password: Secret, path: String, #[serde(default)] overwrite: bool },
 }
@@ -331,6 +336,75 @@ impl ImportPreviewView {
                     checked_by_default: row.checked_by_default,
                 })
                 .collect(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportFieldView {
+    pub name: String,
+    pub value: String,
+    pub protected: bool,
+    pub shown: String,
+    pub masked: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportVersionView {
+    pub at: u64,
+    pub fields: Vec<ImportFieldView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportExistingView {
+    pub id: Id,
+    pub title: String,
+    pub group: String,
+    pub fields: Vec<ImportFieldView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportRowDetailsView {
+    pub key: String,
+    pub kind: Kind,
+    pub title: String,
+    pub username: String,
+    pub group: Option<String>,
+    pub status: RowStatusView,
+    pub fields: Vec<ImportFieldView>,
+    pub history: Vec<ImportVersionView>,
+    pub existing: Option<ImportExistingView>,
+}
+
+impl ImportRowDetailsView {
+    pub fn of(details: &tessera_core::RowDetails) -> Self {
+        let fields = |fields: &[tessera_core::RowField]| {
+            fields
+                .iter()
+                .map(|field| ImportFieldView {
+                    name: field.name.clone(),
+                    shown: tessera_core::format::shown_value(&field.name, &field.value),
+                    masked: tessera_core::format::masked_value(&field.name, &field.value),
+                    value: field.value.clone(),
+                    protected: field.protected,
+                })
+                .collect()
+        };
+        Self {
+            key: details.key.clone(),
+            kind: details.kind,
+            title: details.title.clone(),
+            username: details.username.clone(),
+            group: details.group.clone(),
+            status: RowStatusView::of(details.status.clone()),
+            fields: fields(&details.fields),
+            history: details.history.iter().map(|version| ImportVersionView { at: version.at, fields: fields(&version.fields) }).collect(),
+            existing: details.existing.as_ref().map(|existing| ImportExistingView {
+                id: existing.id,
+                title: existing.title.clone(),
+                group: existing.group.clone(),
+                fields: fields(&existing.fields),
+            }),
         }
     }
 }

@@ -16,7 +16,7 @@ use qrcode::QrCode;
 use qrcode::render::unicode::Dense1x2;
 use tessera_api::{
     ActivityView, ApiError, Client, Code, ConflictChoice, Created, DeviceView, Entry, ErrorCode, FieldInput, File,
-    FileImportReport, Generated, GroupView, HealthView, ImportChoices, ImportPreviewView, InviteView, ItemView, Placement, Request,
+    FileImportReport, Generated, GroupView, HealthView, ImportChoices, ImportPreviewView, InviteView, ItemView, Moved, Placement, Request,
     Revealed, Secret, SmsCode, Status, Style, SyncReport, Undone, VersionView,
 };
 use tessera_core::import as core_import;
@@ -1163,8 +1163,9 @@ fn group(client: &mut Client, command: GroupCommand) -> Outcome {
         }
         GroupCommand::Rm { group } => {
             let found = find_group(client, &group)?;
-            call::<()>(client, &Request::DeleteGroup { id: found.id })?;
-            println!("Deleted the group {}; its {} item{} stay without a group", found.name, found.count, if found.count == 1 { "" } else { "s" });
+            let moved: Moved = call(client, &Request::DeleteGroup { id: found.id, to_trash: false, group: None })?;
+            let moved = moved.moved;
+            println!("Deleted the group {}; its {} item{} stay without a group", found.name, moved, if moved == 1 { "" } else { "s" });
             Ok(())
         }
     }

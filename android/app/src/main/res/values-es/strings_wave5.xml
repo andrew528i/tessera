@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_delete_group_title">¿Eliminar el grupo «%1$s»?</string>
+    <string name="settings_delete_move_to">Moverlas a</string>
+    <string name="settings_delete_move_to_trash">Moverlas a la papelera</string>
+    <string name="settings_delete_restorable">Recuperables durante 30 días</string>
+    <string name="settings_group_deleted_alone">Grupo «%1$s» eliminado</string>
+    <string name="vault_select">Seleccionar</string>
+    <string name="vault_selected_count">%1$d seleccionadas</string>
+    <string name="vault_selected_close">Dejar de seleccionar</string>
+    <string name="vault_move_to_group">Mover a grupo</string>
+    <string name="import_preview_in_tessera">En Tessera</string>
+    <string name="import_preview_in_file">En el archivo</string>
+    <string name="import_preview_quick_text">Introduce la contraseña maestra para mostrar los campos ocultos.</string>
+    <string name="import_preview_checking">Comprobando…</string>
+    <string name="import_preview_new">Entrada nueva</string>
+    <string name="import_preview_copy">Ya está en Tessera</string>
+    <string name="import_preview_conflict">Entra en conflicto con «%1$s»</string>
+    <string name="import_preview_update">Actualiza «%1$s»</string>
+    <string name="import_preview_open">Vista previa de %1$s</string>
+    <plurals name="settings_delete_group_count">
+        <item quantity="one">Tiene %1$d entrada.</item>
+        <item quantity="other">Tiene %1$d entradas.</item>
+    </plurals>
+    <plurals name="settings_group_deleted_moved">
+        <item quantity="one">Grupo «%1$s» eliminado · %2$d entrada movida a %3$s</item>
+        <item quantity="other">Grupo «%1$s» eliminado · %2$d entradas movidas a %3$s</item>
+    </plurals>
+    <plurals name="settings_group_deleted_trashed">
+        <item quantity="one">Grupo «%1$s» eliminado · %2$d entrada movida a la papelera</item>
+        <item quantity="other">Grupo «%1$s» eliminado · %2$d entradas movidas a la papelera</item>
+    </plurals>
+    <plurals name="vault_moved_to_group">
+        <item quantity="one">%1$d entrada movida a %2$s</item>
+        <item quantity="other">%1$d entradas movidas a %2$s</item>
+    </plurals>
+    <plurals name="vault_moved_to_general">
+        <item quantity="one">%1$d entrada movida a General</item>
+        <item quantity="other">%1$d entradas movidas a General</item>
+    </plurals>
+    <plurals name="vault_moved_to_trash">
+        <item quantity="one">%1$d entrada movida a la papelera</item>
+        <item quantity="other">%1$d entradas movidas a la papelera</item>
+    </plurals>
+    <string name="import_preview_check_title">Mostrar campos ocultos</string>
+</resources>

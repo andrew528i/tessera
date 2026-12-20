@@ -399,7 +399,7 @@ class BackupFlowTest {
         importXml()
         waitFor("importRow:uuid:AAECAwQFBgcICQoLDA0ODw==")
         waitForText("2 entries")
-        compose.onNodeWithTag("importRow:uuid:AQEBAQEBAQEBAQEBAQEBAQ==").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("importCheck:uuid:AQEBAQEBAQEBAQEBAQEBAQ==").performSemanticsAction(SemanticsActions.OnClick)
         waitForText("Import 1 entry")
         finishXmlImport()
         waitFor("entry:Keep login")
@@ -425,7 +425,7 @@ class BackupFlowTest {
         compose.onNodeWithTag("sectionToggle:recycle").performSemanticsAction(SemanticsActions.OnClick)
         waitFor("importRow:uuid:AQEBAQEBAQEBAQEBAQEBAQ==")
         waitForText("Import 1 entry")
-        compose.onNodeWithTag("importRow:uuid:AQEBAQEBAQEBAQEBAQEBAQ==").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("importCheck:uuid:AQEBAQEBAQEBAQEBAQEBAQ==").performSemanticsAction(SemanticsActions.OnClick)
         waitForText("Import 2 entries")
         finishXmlImport()
         waitFor("entry:Fresh login")
@@ -470,7 +470,8 @@ class BackupFlowTest {
         assertTrue("a conflict row has no checkmark control", conflictConfig.getOrNull(SemanticsProperties.ToggleableState) == null)
         waitForText("Changed: Notes, Password, Websites")
         assertFalse("the review text has no raw field names", compose.onAllNodes(hasText("urls", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-        val freshConfig = compose.onNodeWithTag("importRow:uuid:$fresh").fetchSemanticsNode().config
+        assertFalse("a conflict row has no checkmark control", compose.exists("importCheck:uuid:$uuid"))
+        val freshConfig = compose.onNodeWithTag("importCheck:uuid:$fresh").fetchSemanticsNode().config
         assertTrue("a normal row keeps its checkmark", freshConfig.getOrNull(SemanticsProperties.ToggleableState) != null)
     }
 

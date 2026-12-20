@@ -35,8 +35,22 @@ ColumnLayout {
     property string previewCountsText: ""
     property var previewAlreadyRows: []
     property var previewRecycleRows: []
+    property var previewConflictRows: []
+    property var previewUpdateRows: []
+    property var previewNewRows: []
     property bool alreadyExpanded: false
     property bool recycleExpanded: false
+    property bool conflictsExpanded: true
+    property bool updatesExpanded: true
+    property bool newExpanded: true
+    property bool rowOpen: false
+    property string rowTitle: ""
+    property var rowDetails: ({})
+    property bool rowRevealed: false
+    property bool rowAsking: false
+    property bool rowChecking: false
+    property string rowPassword: ""
+    property string rowCheckError: ""
     property var issueSteps: []
     property bool issueHow: false
     property bool keyHint: false
@@ -46,6 +60,8 @@ ColumnLayout {
 
     signal closeRequested()
     signal previewRequested(string path, string password, string keyFile)
+    signal rowPreviewRequested(string path, string password, string keyFile, string key)
+    signal verifyRequested(string password)
     signal importRequested(string path, string password, string keyFile, string placement, string group)
     signal exportRequested(string password, string path)
     signal healthRequested()
@@ -133,14 +149,18 @@ ColumnLayout {
         }
         Repeater {
             model: differenceRoot.open ? differenceRoot.rows : []
-            Label {
+            OverlayButton {
                 required property var modelData
+                objectName: "importPreviewRow:" + modelData.key
+                variant: "quiet"
+                flush: true
+                alignLeft: true
+                fontSize: 11
                 Layout.fillWidth: true
                 Layout.leftMargin: 14
-                wrapMode: Text.WordWrap
+                Layout.alignment: Qt.AlignLeft
                 text: modelData.title
-                color: palette.placeholderText
-                font.pixelSize: 11
+                onClicked: importExport.openRow(modelData)
             }
         }
     }
@@ -250,8 +270,15 @@ ColumnLayout {
         previewCountsText = ""
         previewAlreadyRows = []
         previewRecycleRows = []
+        previewConflictRows = []
+        previewUpdateRows = []
+        previewNewRows = []
         alreadyExpanded = false
         recycleExpanded = false
+        conflictsExpanded = true
+        updatesExpanded = true
+        newExpanded = true
+        closeRow()
         keyHint = false
         clearIssue()
     }
@@ -594,6 +621,10 @@ ColumnLayout {
             previewCountsText = ""
             previewAlreadyRows = []
             previewRecycleRows = []
+            previewConflictRows = []
+            previewUpdateRows = []
+            previewNewRows = []
+            closeRow()
             keyHint = false
             stage = "pick"
             return
@@ -602,11 +633,139 @@ ColumnLayout {
         preview = value
         const rows = value.rows || []
         previewCountsText = previewCounts(value)
+        previewConflictRows = rows.filter(row => !row.in_recycle_bin && row.status && row.status.kind === "conflict")
+        previewUpdateRows = rows.filter(row => !row.in_recycle_bin && row.status && row.status.kind === "update")
+        previewNewRows = rows.filter(row => !row.in_recycle_bin && (!row.status || row.status.kind === "new"))
         previewAlreadyRows = rows.filter(row => !row.in_recycle_bin && row.status && row.status.kind === "copy")
         previewRecycleRows = rows.filter(row => row.in_recycle_bin)
+        conflictsExpanded = true
+        updatesExpanded = true
+        newExpanded = true
         alreadyExpanded = false
         recycleExpanded = false
+        closeRow()
         stage = "preview"
+    }
+
+    function fieldLabel(name) {
+        switch (name) {
+        case "title": return qsTr("Title")
+        case "username": return qsTr("Username")
+        case "password": return qsTr("Password")
+        case "urls": case "url": return qsTr("Websites")
+        case "totp": return qsTr("One-time code")
+        case "notes": return qsTr("Notes")
+        case "card.holder": return qsTr("Card holder")
+        case "card.number": return qsTr("Card number")
+        case "card.expiry": return qsTr("Expiry")
+        case "card.cvv": return qsTr("CVV")
+        case "card.pin": return qsTr("PIN")
+        case "ssh.public": return qsTr("Public key")
+        case "ssh.private": return qsTr("Private key")
+        case "ssh.passphrase": return qsTr("Passphrase")
+        default:
+            if (String(name).indexOf("custom.") === 0) return String(name).slice(7)
+            return name
+        }
+    }
+
+    function findField(fields, name) {
+        return (fields || []).find(function (field) { return field.name === name }) || null
+    }
+
+    function fieldText(field) {
+        if (!field) return "—"
+        if (field.protected && !importExport.rowRevealed) return field.masked || field.value
+        return field.shown || field.value
+    }
+
+    function hasProtected(details) {
+        const fields = details.fields || []
+        if (fields.some(field => field.protected)) return true
+        if (details.existing && (details.existing.fields || []).some(field => field.protected)) return true
+        return (details.history || []).some(version => (version.fields || []).some(field => field.protected))
+    }
+
+    function previewNames(details) {
+        const names = []
+        for (const field of details.fields || []) {
+            if (names.indexOf(field.name) < 0) names.push(field.name)
+        }
+        for (const field of (details.existing ? details.existing.fields : []) || []) {
+            if (names.indexOf(field.name) < 0) names.push(field.name)
+        }
+        return names
+    }
+
+    function statusText(details) {
+        const status = details.status || {}
+        if (status.kind === "copy") return qsTr("Already in Tessera")
+        if (status.kind === "conflict") return qsTr("Conflicts with “%1”").arg(details.existing ? details.existing.title : "")
+        if (status.kind === "update") return qsTr("Updates “%1”").arg(details.existing ? details.existing.title : "")
+        return qsTr("New entry")
+    }
+
+    function versionTime(at) {
+        return Qt.formatDateTime(new Date(at), Qt.DefaultLocaleShortDate)
+    }
+
+    function openRow(row) {
+        rowTitle = row && row.title ? row.title : ""
+        rowDetails = ({})
+        rowRevealed = false
+        rowAsking = false
+        rowChecking = false
+        rowPassword = ""
+        rowCheckError = ""
+        rowOpen = true
+        rowPreviewRequested(filePath, password, keyFilePath, row ? row.key : "")
+    }
+
+    function setRowDetails(details) {
+        if (!rowOpen) return
+        rowDetails = details || ({})
+    }
+
+    function setPasswordChecked(ok, message) {
+        if (!rowAsking) return
+        rowChecking = false
+        if (ok) {
+            rowRevealed = true
+            rowAsking = false
+            rowCheckError = ""
+            rowPassword = ""
+        } else {
+            rowCheckError = message || qsTr("Wrong password")
+        }
+    }
+
+    function askCheck() {
+        if (rowRevealed) {
+            rowRevealed = false
+            return
+        }
+        rowAsking = true
+        rowChecking = false
+        rowPassword = ""
+        rowCheckError = ""
+    }
+
+    function submitCheck() {
+        if (rowPassword.length === 0 || rowChecking) return
+        rowChecking = true
+        rowCheckError = ""
+        verifyRequested(rowPassword)
+    }
+
+    function closeRow() {
+        rowOpen = false
+        rowTitle = ""
+        rowDetails = ({})
+        rowRevealed = false
+        rowAsking = false
+        rowChecking = false
+        rowPassword = ""
+        rowCheckError = ""
     }
 
     function continueToPlacement() {
@@ -1221,6 +1380,30 @@ ColumnLayout {
             text: importExport.previewCountsText.length > 0 ? importExport.previewCountsText : qsTr("The file holds nothing to import")
         }
         PreviewDifference {
+            prefix: "importPreviewConflicts"
+            caption: qsTr("Conflicts")
+            rows: importExport.previewConflictRows
+            open: importExport.conflictsExpanded
+            visible: importExport.previewConflictRows.length > 0
+            onToggled: importExport.conflictsExpanded = !importExport.conflictsExpanded
+        }
+        PreviewDifference {
+            prefix: "importPreviewUpdates"
+            caption: qsTr("Updates")
+            rows: importExport.previewUpdateRows
+            open: importExport.updatesExpanded
+            visible: importExport.previewUpdateRows.length > 0
+            onToggled: importExport.updatesExpanded = !importExport.updatesExpanded
+        }
+        PreviewDifference {
+            prefix: "importPreviewNew"
+            caption: qsTr("New entries")
+            rows: importExport.previewNewRows
+            open: importExport.newExpanded
+            visible: importExport.previewNewRows.length > 0
+            onToggled: importExport.newExpanded = !importExport.newExpanded
+        }
+        PreviewDifference {
             prefix: "importPreviewAlready"
             caption: qsTr("Already in Tessera")
             rows: importExport.previewAlreadyRows
@@ -1414,5 +1597,273 @@ ColumnLayout {
         nameFilters: ["Tessera (*.tessera)"]
         selectedFile: currentFolder + "/" + importExport.exportDefaultName()
         onAccepted: importExport.chooseExportFile(importExport.localPath(selectedFile))
+    }
+
+    Dialog {
+        id: rowPreviewDialog
+        objectName: "importPreviewDialog"
+        visible: importExport.rowOpen
+        parent: Overlay.overlay
+        modal: true
+        padding: 18
+        width: Math.min(560, parent ? parent.width - 48 : 560)
+        x: parent ? Math.round((parent.width - width) / 2) : 0
+        y: parent ? Math.round((parent.height - height) / 2) : 0
+        header: null
+        footer: null
+        closePolicy: Popup.CloseOnEscape
+        onClosed: importExport.closeRow()
+
+        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
+
+        background: Rectangle {
+            radius: 12
+            color: palette.window
+            border.width: 1
+            border.color: palette.mid
+        }
+
+        contentItem: ColumnLayout {
+            objectName: "importPreviewSheet"
+            spacing: 10
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Label {
+                        objectName: "importPreviewTitle"
+                        Layout.fillWidth: true
+                        text: importExport.rowTitle
+                        color: palette.windowText
+                        font.pixelSize: 17
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+                    Label {
+                        objectName: "importPreviewStatus"
+                        Layout.fillWidth: true
+                        visible: text.length > 0
+                        text: importExport.rowOpen ? importExport.statusText(importExport.rowDetails) : ""
+                        color: palette.placeholderText
+                        font.pixelSize: 12
+                    }
+                }
+                OverlayButton {
+                    objectName: "importPreviewShow"
+                    variant: "quiet"
+                    visible: importExport.rowOpen && importExport.hasProtected(importExport.rowDetails)
+                    text: importExport.rowRevealed ? qsTr("Hide") : qsTr("Show")
+                    onClicked: importExport.askCheck()
+                }
+            }
+
+            ColumnLayout {
+                visible: importExport.rowAsking
+                Layout.fillWidth: true
+                spacing: 6
+                Label {
+                    objectName: "importPreviewQuickText"
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Enter the master password to show hidden fields")
+                    color: palette.placeholderText
+                    font.pixelSize: 11
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    TextField {
+                        objectName: "importPreviewCheckPassword"
+                        Layout.fillWidth: true
+                        echoMode: TextInput.Password
+                        text: importExport.rowPassword
+                        enabled: !importExport.rowChecking
+                        onTextChanged: importExport.rowPassword = text
+                        onAccepted: importExport.submitCheck()
+                    }
+                    OverlayButton {
+                        objectName: "importPreviewCheckConfirm"
+                        variant: "primary"
+                        text: qsTr("Show")
+                        enabled: !importExport.rowChecking && importExport.rowPassword.length > 0
+                        onClicked: importExport.submitCheck()
+                    }
+                }
+                Label {
+                    objectName: "importPreviewCheckError"
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    text: importExport.rowCheckError
+                    color: palette.danger
+                    font.pixelSize: 11
+                    wrapMode: Text.WordWrap
+                }
+            }
+
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(340, body.implicitHeight)
+                clip: true
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                contentWidth: availableWidth
+
+                ColumnLayout {
+                    id: body
+                    width: parent ? parent.width : 500
+                    spacing: 8
+
+                    Label {
+                        objectName: "importPreviewLoading"
+                        visible: importExport.rowDetails.key === undefined
+                        text: qsTr("Loading…")
+                        color: palette.placeholderText
+                        font.pixelSize: 12
+                    }
+
+                    ColumnLayout {
+                        visible: importExport.rowDetails.existing !== undefined
+                        Layout.fillWidth: true
+                        spacing: 6
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Item { Layout.preferredWidth: 110 }
+                            Label {
+                                Layout.fillWidth: true
+                                text: qsTr("In Tessera")
+                                color: palette.placeholderText
+                                font.pixelSize: 10
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: qsTr("In the file")
+                                color: palette.placeholderText
+                                font.pixelSize: 10
+                            }
+                        }
+                        Repeater {
+                            model: importExport.rowDetails.existing !== undefined ? importExport.previewNames(importExport.rowDetails) : []
+                            ColumnLayout {
+                                required property string modelData
+                                Layout.fillWidth: true
+                                spacing: 6
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+                                    Label {
+                                        Layout.preferredWidth: 110
+                                        text: importExport.fieldLabel(modelData)
+                                        color: palette.placeholderText
+                                        font.pixelSize: 11
+                                    }
+                                    Label {
+                                        objectName: "importPreviewExisting:" + modelData
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.WrapAnywhere
+                                        text: importExport.fieldText(importExport.findField(importExport.rowDetails.existing ? importExport.rowDetails.existing.fields : [], modelData))
+                                        color: palette.windowText
+                                        font.pixelSize: 12
+                                    }
+                                    Label {
+                                        objectName: "importPreviewFile:" + modelData
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.WrapAnywhere
+                                        text: importExport.fieldText(importExport.findField(importExport.rowDetails.fields, modelData))
+                                        color: palette.windowText
+                                        font.pixelSize: 12
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Repeater {
+                        model: importExport.rowDetails.existing === undefined && importExport.rowDetails.fields !== undefined ? importExport.rowDetails.fields : []
+                        ColumnLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: 1
+                            Label {
+                                text: importExport.fieldLabel(modelData.name)
+                                color: palette.placeholderText
+                                font.pixelSize: 11
+                            }
+                            Label {
+                                objectName: "importPreviewField:" + modelData.name
+                                Layout.fillWidth: true
+                                wrapMode: Text.WrapAnywhere
+                                text: importExport.fieldText(modelData)
+                                color: palette.windowText
+                                font.pixelSize: 12
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                        visible: (importExport.rowDetails.history || []).length > 0
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Label {
+                            objectName: "importPreviewHistory"
+                            text: qsTr("History") + " · " + ((importExport.rowDetails.history || []).length)
+                            color: palette.windowText
+                            font.pixelSize: 13
+                            font.weight: Font.DemiBold
+                        }
+                        Repeater {
+                            model: importExport.rowDetails.history || []
+                            ColumnLayout {
+                                required property var modelData
+                                required property int index
+                                objectName: "importPreviewVersion:" + index
+                                Layout.fillWidth: true
+                                spacing: 3
+                                Label {
+                                    text: importExport.versionTime(modelData.at)
+                                    color: palette.placeholderText
+                                    font.pixelSize: 11
+                                }
+                                Repeater {
+                                    model: modelData.fields || []
+                                    RowLayout {
+                                        required property var modelData
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label {
+                                            Layout.preferredWidth: 110
+                                            text: importExport.fieldLabel(modelData.name)
+                                            color: palette.placeholderText
+                                            font.pixelSize: 11
+                                        }
+                                        Label {
+                                            objectName: "importPreviewVersionField:" + modelData.name
+                                            Layout.fillWidth: true
+                                            wrapMode: Text.WrapAnywhere
+                                            text: importExport.fieldText(modelData)
+                                            color: palette.windowText
+                                            font.pixelSize: 12
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                OverlayButton {
+                    objectName: "importPreviewClose"
+                    text: qsTr("Close")
+                    onClicked: rowPreviewDialog.close()
+                }
+            }
+        }
     }
 }

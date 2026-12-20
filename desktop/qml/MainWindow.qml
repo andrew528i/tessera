@@ -88,6 +88,9 @@ Window {
     property bool recoverOpen: false
     property string recoverError: ""
     property bool newerFormatOpen: false
+    property bool deleteConfirmOpen: false
+    property var deleteConfirmPaths: []
+    property var importRowDetails: ({})
     readonly property string updateUrl: "https://andrew528i.github.io/tessera/"
     property bool duplicateOpen: false
     property string duplicatePath: ""
@@ -146,6 +149,8 @@ Window {
         function onStatusChanged() { main.reloadStatus() }
         function onWebsiteIconReady(site, icon, quality) { main.setWebsiteIcon(site, icon, quality) }
         function onImportOnboarding() { main.section = "importExport"; importExportView.startOnboarding() }
+        function onImportRowReady(details) { main.setImportRowDetails(JSON.parse(details)) }
+        function onPasswordChecked(ok, message) { main.setPasswordChecked(ok, message) }
         function onMainSectionChanged() { if (main.api && main.section !== main.api.mainSection) main.section = main.api.mainSection }
         function onMainShown() { main.present() }
         function onOpenEntryRequested(path) { main.showEntry(path) }
@@ -625,12 +630,33 @@ Window {
         if (paths.length === 0) {
             return
         }
+        deleteConfirmPaths = paths
+        deleteConfirmOpen = true
+    }
+
+    function confirmDeleteSelected() {
+        const paths = deleteConfirmPaths.slice()
+        deleteConfirmOpen = false
+        if (paths.length === 0) {
+            return
+        }
         api.deleteEntries(JSON.stringify(paths))
         selectedPaths = []
         if (paths.indexOf(selectedPath) >= 0) {
             selectedPath = ""
             detailsEntry = ({})
         }
+    }
+
+    function clearSelection() {
+        selectedPaths = []
+    }
+
+    function groupCount(name) {
+        if (!name) {
+            return entries.filter(entry => !entry.group).length
+        }
+        return entries.filter(entry => entry.group === name || (entry.group && entry.group.startsWith(name + " / "))).length
     }
 
     function moveCurrentGroup(delta) {
@@ -674,7 +700,7 @@ Window {
             moves.push({ "id": path, "group": groupId(group) })
             previous.push({ "id": path, "group": groupId(entry.group || "") })
         }
-        api.moveEntries(JSON.stringify(moves), JSON.stringify(previous))
+        api.moveEntries(JSON.stringify(moves), JSON.stringify(previous), group || "")
         selectedPaths = []
     }
 
@@ -719,7 +745,29 @@ Window {
     }
 
     function deleteGroupFromMenu(name) {
-        api.deleteGroup(name)
+        if (!name || name === ungrouped) {
+            return
+        }
+        groupDeleteDialog.openFor(name, groupCount(name), groupList().filter(group => group !== name))
+    }
+
+    function targetJson(trash, destination) {
+        if (trash) {
+            return JSON.stringify({ "kind": "trash" })
+        }
+        if (destination && destination.length > 0) {
+            return JSON.stringify({ "kind": "group", "name": destination })
+        }
+        return JSON.stringify({ "kind": "group" })
+    }
+
+    function setImportRowDetails(details) {
+        importRowDetails = details || ({})
+        importExportView.setRowDetails(importRowDetails)
+    }
+
+    function setPasswordChecked(ok, message) {
+        importExportView.setPasswordChecked(ok, message)
     }
 
     function chooseEntriesFor(name) {
@@ -782,7 +830,7 @@ Window {
             }
         }
         if (moves.length > 0) {
-            api.moveEntries(JSON.stringify(moves), JSON.stringify(previous))
+            api.moveEntries(JSON.stringify(moves), JSON.stringify(previous), "")
         }
         chooseEntriesOpen = false
     }
@@ -1246,6 +1294,8 @@ Window {
                             onCloseRequested: main.selectSection("passwords")
                             onNotify: message => main.showMessage(message, false)
                             onPreviewRequested: (path, password, keyFile) => main.api.previewImport(path, password, keyFile)
+                            onRowPreviewRequested: (path, password, keyFile, key) => main.api.previewImportRow(path, password, keyFile, key)
+                            onVerifyRequested: password => main.api.verifyPassword(password)
                             onImportRequested: (path, password, keyFile, placement, group) => main.api.importFile(path, password, keyFile, placement, group)
                             onExportRequested: (password, path) => main.api.exportFile(password, path)
                             onHealthRequested: {
@@ -1598,6 +1648,7 @@ Window {
 
                 RowLayout {
                     Layout.fillWidth: true
+                    visible: main.selectedPaths.length === 0
                     spacing: main.width < 980 ? 4 : 6
                     ChipStrip {
                         id: groupStrip
@@ -1634,6 +1685,69 @@ Window {
                         onClicked: groupMenu.popup()
                         ToolTip.visible: hovered
                         ToolTip.text: qsTr("Group menu")
+                    }
+                }
+
+                RowLayout {
+                    objectName: "selectionBar"
+                    Layout.fillWidth: true
+                    visible: main.selectedPaths.length > 0
+                    spacing: 6
+                    Label {
+                        objectName: "selectionCount"
+                        text: qsTr("%1 selected").arg(main.selectedPaths.length)
+                        color: theme.windowText
+                        font.pixelSize: 12
+                    }
+                    Item { Layout.fillWidth: true }
+                    OverlayButton {
+                        objectName: "selectionSelectAll"
+                        variant: "quiet"
+                        text: qsTr("Select all")
+                        fontSize: 11
+                        onClicked: main.selectAllVisible()
+                    }
+                    OverlayButton {
+                        objectName: "selectionMove"
+                        variant: "quiet"
+                        text: qsTr("Move to group")
+                        fontSize: 11
+                        onClicked: selectionMoveMenu.popup()
+                    }
+                    OverlayButton {
+                        objectName: "selectionTrash"
+                        variant: "danger"
+                        text: qsTr("Move to trash")
+                        fontSize: 11
+                        onClicked: main.deleteSelected()
+                    }
+                    OverlayButton {
+                        objectName: "selectionClear"
+                        variant: "quiet"
+                        text: qsTr("Cancel")
+                        fontSize: 11
+                        onClicked: main.clearSelection()
+                    }
+                }
+
+                Menu {
+                    id: selectionMoveMenu
+                    objectName: "selectionMoveMenu"
+                    MenuItem {
+                        objectName: "selectionMoveGeneral"
+                        text: qsTr("General")
+                        onTriggered: main.moveSelectedTo("")
+                    }
+                    Instantiator {
+                        model: main.groupList()
+                        delegate: MenuItem {
+                            required property string modelData
+                            objectName: "selectionMoveGroup:" + modelData
+                            text: modelData
+                            onTriggered: main.moveSelectedTo(modelData)
+                        }
+                        onObjectAdded: (index, object) => selectionMoveMenu.insertItem(index + 1, object)
+                        onObjectRemoved: (index, object) => selectionMoveMenu.removeItem(object)
                     }
                 }
 
@@ -3382,5 +3496,27 @@ Window {
             }
         }
         onClosed: main.duplicateOpen = false
+    }
+
+    AppDialog {
+        id: deleteConfirmDialog
+        objectName: "deleteConfirmDialog"
+        visible: main.deleteConfirmOpen
+        title: main.deleteConfirmPaths.length === 1 ? qsTr("Move this entry to the trash?") : qsTr("Move %1 entries to the trash?").arg(main.deleteConfirmPaths.length)
+        message: qsTr("Restorable for 30 days")
+        acceptText: qsTr("Move to trash")
+        acceptVariant: "danger"
+        rejectText: qsTr("Cancel")
+        acceptObjectName: "deleteConfirmAccept"
+        rejectObjectName: "deleteConfirmCancel"
+        onAccepted: main.confirmDeleteSelected()
+        onRejected: main.deleteConfirmOpen = false
+        onClosed: main.deleteConfirmOpen = false
+    }
+
+    GroupDeleteDialog {
+        id: groupDeleteDialog
+        objectName: "groupDeleteDialog"
+        onConfirmed: (name, trash, destination) => main.api.deleteGroup(name, main.targetJson(trash, destination))
     }
 }

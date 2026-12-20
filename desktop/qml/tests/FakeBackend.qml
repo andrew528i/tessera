@@ -44,6 +44,8 @@ QtObject {
         "now": 2000000000000
     })
     property var calls: []
+    signal importRowReady(string details)
+    signal passwordChecked(bool ok, string message)
     property bool tray: true
     property string nextTotpReplacement: ""
     property var sources: [
@@ -126,11 +128,11 @@ QtObject {
     function restoreEntries(paths) { record("restoreEntries", [paths]) }
     function purgeEntry(path) { record("purgeEntry", [path]) }
     function emptyTrash(paths) { record("emptyTrash", [paths]) }
-    function moveEntries(moves, previous) { record("moveEntries", [moves, previous]) }
+    function moveEntries(moves, previous, label) { record("moveEntries", [moves, previous, label]) }
     function moveGroup(name, index) { record("moveGroup", [name, index]) }
     function createGroup(name) { record("createGroup", [name]) }
     function renameGroup(oldName, newName) { record("renameGroup", [oldName, newName]) }
-    function deleteGroup(name) { record("deleteGroup", [name]) }
+    function deleteGroup(name, target) { record("deleteGroup", [name, target]) }
     function editEntry(path) { record("editEntry", [path]) }
     function saveEntry(request) { record("saveEntry", [request]) }
     function saveEntryFrom(editor, request) { record("saveEntryFrom", [editor, request]); fake.saveEntry(request) }
@@ -157,6 +159,10 @@ QtObject {
     function rejectTotpOffer() { record("rejectTotpOffer") }
     function reofferTotp(uri) { record("reofferTotp", [uri]) }
     function previewImport(path, password, keyFile) { record("previewImport", [path, password, keyFile]) }
+    function previewImportRow(path, password, keyFile, key) { record("previewImportRow", [path, password, keyFile, key]) }
+    function verifyPassword(password) { record("verifyPassword", [password]) }
+    function answerRow(details) { importRowReady(JSON.stringify(details)) }
+    function answerPassword(ok, message) { passwordChecked(ok, message) }
     function importFile(path, password, keyFile, placement, group) { record("importFile", [path, password, keyFile, placement, group]) }
     function exportFile(password, path) {}
     function undoPreview(id) {}

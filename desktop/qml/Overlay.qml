@@ -94,7 +94,7 @@ ApplicationWindow {
     signal passkeyExportRequested(string path, string password, string file)
     signal groupCreateRequested(string path)
     signal groupRenameRequested(string oldPath, string newPath)
-    signal groupDeleteRequested(string path)
+    signal groupDeleteRequested(string path, string target)
     signal saveEntryRequested(var request)
     signal smsCodeSelected(string code, string action)
     signal generatedRequested()
@@ -110,6 +110,8 @@ ApplicationWindow {
     signal setupRequested()
     signal undoRequested()
     signal importPreviewRequested(string path, string password, string keyFile)
+    signal importRowRequested(string path, string password, string keyFile, string key)
+    signal verifyRequested(string password)
     signal importRequested(string path, string password, string keyFile, string placement, string group)
     signal activityRequested()
     signal undoPreviewRequested(string id)
@@ -929,6 +931,29 @@ ApplicationWindow {
         importExportView.setPreview(preview)
     }
 
+    function setImportRowDetails(details) {
+        importExportView.setRowDetails(details)
+    }
+
+    function setPasswordChecked(ok, message) {
+        importExportView.setPasswordChecked(ok, message)
+    }
+
+    function showGroupDelete(path, count) {
+        const name = path.split("/").join(" / ")
+        groupDeleteDialog.openFor(name, count, groupChoices.filter(choice => choice !== name))
+    }
+
+    function deleteTarget(trash, destination) {
+        if (trash) {
+            return JSON.stringify({ "kind": "trash" })
+        }
+        if (destination && destination.length > 0) {
+            return JSON.stringify({ "kind": "group", "name": destination })
+        }
+        return JSON.stringify({ "kind": "group" })
+    }
+
     function importFinished(report) {
         importExportView.setReport(report)
     }
@@ -1364,7 +1389,7 @@ ApplicationWindow {
                 onCloseRequested: window.view = "list"
                 onCreateRequested: function(path) { window.groupCreateRequested(path) }
                 onRenameRequested: function(oldPath, newPath) { window.groupRenameRequested(oldPath, newPath) }
-                onDeleteRequested: function(path) { window.groupDeleteRequested(path) }
+                onDeleteRequested: function(path, count) { window.showGroupDelete(path, count) }
             }
 
             GeneratedPasswords {
@@ -1392,6 +1417,8 @@ ApplicationWindow {
                 onCloseRequested: window.detailsAction()
                 onNotify: message => window.notify(message)
                 onPreviewRequested: (path, password, keyFile) => window.importPreviewRequested(path, password, keyFile)
+                onRowPreviewRequested: (path, password, keyFile, key) => window.importRowRequested(path, password, keyFile, key)
+                onVerifyRequested: password => window.verifyRequested(password)
                 onImportRequested: (path, password, keyFile, placement, group) => window.importRequested(path, password, keyFile, placement, group)
                 onExportRequested: (password, path) => window.exportRequested(password, path)
             }
@@ -2213,5 +2240,11 @@ ApplicationWindow {
     Shortcut {
         sequence: "Escape"
         onActivated: window.escapeAction()
+    }
+
+    GroupDeleteDialog {
+        id: groupDeleteDialog
+        objectName: "groupDeleteDialog"
+        onConfirmed: (name, trash, destination) => window.groupDeleteRequested(name, window.deleteTarget(trash, destination))
     }
 }

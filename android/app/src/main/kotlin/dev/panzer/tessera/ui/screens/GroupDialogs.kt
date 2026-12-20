@@ -2,33 +2,44 @@ package dev.panzer.tessera.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.data.DeletionTarget
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.components.Pill
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Ungated
@@ -119,38 +130,94 @@ fun GroupEditor(group: GroupInfo, onDismiss: () -> Unit, onMessage: (String) -> 
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun GroupDeletion(group: GroupInfo, onDone: () -> Unit, onMessage: (String) -> Unit) {
+fun GroupDeletion(group: GroupInfo, onDone: () -> Unit, onMessage: (String) -> Unit, onUndoable: (String, suspend () -> Unit) -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val vault = TesseraApplication.of(context).vault
+    val groups by vault.groups.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val count = group.count.toInt()
     var busy by remember { mutableStateOf(false) }
-    suspend fun delete() {
+    var toTrash by remember(group.id) { mutableStateOf(false) }
+    var destination by remember(group.id) { mutableStateOf<String?>(null) }
+    val others = groups.filter { it.id != group.id }
+    fun delete() {
+        if (busy) return
         busy = true
-        runCatching { vault.deleteGroup(group.id) }
-            .onSuccess { onMessage(resources.getString(if (count == 0) R.string.settings_group_removed else R.string.settings_group_deleted, group.name)) }
-            .onFailure { onMessage(describe(context, it)) }
-        onDone()
-    }
-    if (count == 0) {
-        LaunchedEffect(group.id) { delete() }
-        return
+        val ids = vault.entries.value.filter { it.groupId == group.id }.map { it.id }
+        val target = if (toTrash) DeletionTarget.Trash else DeletionTarget.Move(destination)
+        scope.launch(Dispatchers.Main.immediate) {
+            runCatching { vault.deleteGroup(group.id, target) }
+                .onSuccess { moved ->
+                    val text = when {
+                        moved == 0 -> resources.getString(R.string.settings_group_deleted_alone, group.name)
+                        toTrash -> resources.getQuantityString(R.plurals.settings_group_deleted_trashed, moved, group.name, moved)
+                        destination == null -> resources.getQuantityString(R.plurals.settings_group_deleted_moved, moved, group.name, moved, resources.getString(R.string.entry_general))
+                        else -> resources.getQuantityString(R.plurals.settings_group_deleted_moved, moved, group.name, moved, others.firstOrNull { it.id == destination }?.name.orEmpty())
+                    }
+                    onDone()
+                    onUndoable(text) { vault.restoreGroup(group.name, ids) }
+                }
+                .onFailure { onMessage(describe(context, it)) }
+            busy = false
+        }
     }
     Ungated {
         AlertDialog(
-            onDismissRequest = onDone,
+            onDismissRequest = { if (!busy) onDone() },
             modifier = Modifier.veiled(),
             containerColor = Palette.surface,
-            title = { Text(stringResource(R.string.settings_delete_group, group.name)) },
-            text = { Text(pluralStringResource(R.plurals.settings_delete_group_moves, count, count)) },
-            confirmButton = {
-                TextButton(enabled = !busy, onClick = { scope.launch(Dispatchers.Main.immediate) { delete() } }, modifier = Modifier.testTag("confirmDeleteGroup")) {
-                    Text(stringResource(R.string.settings_delete), color = Palette.danger)
+            title = { Text(stringResource(R.string.settings_delete_group_title, group.name), color = Palette.text) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (count > 0) {
+                        Text(pluralStringResource(R.plurals.settings_delete_group_count, count, count), color = Palette.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("deleteGroupCount"))
+                    }
+                    if (count > 0) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth().selectable(selected = !toTrash, role = Role.RadioButton, onClick = { toTrash = false }).testTag("deleteMoveTo"),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = !toTrash, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = Palette.accent))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.settings_delete_move_to), style = MaterialTheme.typography.bodyLarge, color = Palette.text)
+                            }
+                            if (!toTrash) {
+                                FlowRow(
+                                    Modifier.fillMaxWidth().padding(start = 36.dp).testTag("deleteTargets"),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Pill(stringResource(R.string.entry_general), destination == null, { destination = null }, tag = "deleteTarget:none")
+                                    others.forEach { option ->
+                                        Pill(option.name, destination == option.id, { destination = option.id }, tag = "deleteTarget:${option.name}")
+                                    }
+                                }
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().selectable(selected = toTrash, role = Role.RadioButton, onClick = { toTrash = true }).testTag("deleteToTrash"),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = toTrash, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = Palette.accent))
+                                Spacer(Modifier.width(8.dp))
+                                Column {
+                                    Text(stringResource(R.string.settings_delete_move_to_trash), style = MaterialTheme.typography.bodyLarge, color = Palette.text)
+                                    Text(stringResource(R.string.settings_delete_restorable), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                                }
+                            }
+                        }
+                    }
                 }
             },
-            dismissButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.settings_cancel)) } },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = { delete() }, modifier = Modifier.testTag("confirmDeleteGroup")) {
+                    Text(stringResource(R.string.settings_delete_group_button), color = Palette.danger)
+                }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = onDone, modifier = Modifier.testTag("cancelDeleteGroup")) { Text(stringResource(R.string.settings_cancel)) } },
         )
     }
 }

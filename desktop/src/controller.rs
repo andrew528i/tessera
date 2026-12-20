@@ -61,7 +61,9 @@ pub enum Update {
     StatusError(bool),
     UnlockVisible(bool),
     ImportPreview(ImportPreviewView),
+    ImportRow(String),
     ImportDone(FileImportReport),
+    PasswordChecked { ok: bool, message: String },
     ImportFailed { message: String, kind: String },
     ImportOnboarding,
     Activity(Vec<ActivityView>),
@@ -116,6 +118,7 @@ pub struct Main {
 enum Undo {
     Restore(Vec<String>),
     Move(Vec<(String, Option<String>)>),
+    Group { name: String, paths: Vec<String> },
 }
 
 struct PendingCapture {
@@ -832,6 +835,56 @@ impl Controller {
         );
     }
 
+    pub fn preview_import_row(&mut self, path: String, password: Zeroizing<String>, key_file: String, key: String) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        let client = self.client.clone();
+        self.work(
+            move || client.preview_import_row(&path, &password, &key_file, &key),
+            move |controller, details| {
+                if token != controller.session_generation {
+                    return;
+                }
+                controller.reading_value = false;
+                match details {
+                    Ok(details) => {
+                        let json = serde_json::to_string(&details).unwrap_or_else(|_| "{}".to_owned());
+                        controller.ui(Update::ImportRow(json));
+                    }
+                    Err(failure) => controller.import_failed(failure),
+                }
+            },
+        );
+    }
+
+    pub fn verify_password(&mut self, password: Zeroizing<String>) {
+        if self.locking || self.reading_value || self.loading_entries {
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        let client = self.client.clone();
+        self.work(
+            move || client.verify_password(&password),
+            move |controller, checked| {
+                if token != controller.session_generation {
+                    return;
+                }
+                controller.reading_value = false;
+                match checked {
+                    Ok(()) => controller.ui(Update::PasswordChecked { ok: true, message: String::new() }),
+                    Err(failure) if failure.locked() => {
+                        controller.unlock_required();
+                    }
+                    Err(failure) => controller.ui(Update::PasswordChecked { ok: false, message: failure.message().to_owned() }),
+                }
+            },
+        );
+    }
+
     pub fn import_file(&mut self, path: String, password: Zeroizing<String>, key_file: String, placement: String, group: String) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
             return;
@@ -1030,8 +1083,38 @@ impl Controller {
         self.mutate(move |client| client.rename_group(&old_name, &new_name), "Group renamed");
     }
 
-    pub fn delete_group(&mut self, name: String) {
-        self.mutate(move |client| client.delete_group(&name), "Group deleted");
+    pub fn delete_group(&mut self, name: String, target: Value) {
+        let trash = target.get("kind").and_then(Value::as_str) == Some("trash");
+        let destination = if trash {
+            None
+        } else {
+            target.get("name").and_then(Value::as_str).filter(|name| !name.is_empty()).map(str::to_owned)
+        };
+        let asked = name.clone();
+        self.mutate_outcome(
+            "Deleting the group",
+            move |client| {
+                let (entries, _) = client.entries()?;
+                let paths: Vec<String> = entries
+                    .iter()
+                    .filter(|entry| entry["group"].as_str() == Some(asked.as_str()))
+                    .filter_map(|entry| entry["path"].as_str().map(str::to_owned))
+                    .collect();
+                let moved = client.delete_group(&asked, trash, destination.as_deref())?;
+                let entries = entry_count(moved);
+                let message = if trash {
+                    crate::native::trn("Group “%1” deleted · %2 moved to the trash", &[&asked, &entries])
+                } else {
+                    let label = destination.as_deref().map(crate::native::tr).unwrap_or_else(|| crate::native::tr("General"));
+                    crate::native::trn("Group “%1” deleted · %2 moved to %3", &[&asked, &entries, &label])
+                };
+                Ok((paths, message))
+            },
+            move |controller, paths| {
+                controller.pending_undo = Some(Undo::Group { name, paths });
+                controller.ui(Update::UndoAvailable(true));
+            },
+        );
     }
 
     pub fn save_entry(&mut self, request: Value) {
@@ -1653,18 +1736,13 @@ impl Controller {
     pub fn restore_entries(&mut self, paths: Vec<String>) {
         self.ui(Update::UndoAvailable(false));
         self.pending_undo = None;
-        self.mutate_then(
+        self.mutate_outcome(
+            "Restoring",
             move |client| {
-                for path in &paths {
-                    client.restore_entry(path)?;
-                }
-                Ok(())
+                let restored = client.restore_entries(&paths)?;
+                Ok(((), crate::native::trn("%1 restored from the trash", &[&entry_count(restored)])))
             },
-            "Restored",
-            |controller| {
-                controller.ui(Update::Status("Restored".into()));
-                controller.load_trash();
-            },
+            |controller, ()| controller.load_trash(),
         );
     }
 
@@ -1690,33 +1768,43 @@ impl Controller {
             return;
         }
         let restorable = paths.clone();
-        self.mutate_then(
+        self.mutate_outcome(
+            "Moving to the trash",
             move |client| {
-                for path in &paths {
-                    client.delete_entry(path)?;
-                }
-                Ok(())
+                let moved = client.trash_entries(&paths)?;
+                Ok(((), crate::native::trn("%1 moved to the trash", &[&entry_count(moved)])))
             },
-            "Move to Trash",
-            move |controller| {
+            move |controller, ()| {
                 controller.pending_undo = Some(Undo::Restore(restorable.clone()));
-                controller.ui(Update::Status("Moved to Trash".into()));
                 controller.ui(Update::UndoAvailable(true));
-                },
+            },
         );
     }
 
-    pub fn move_entries(&mut self, moves: Value, previous: Value) {
+    pub fn move_entries(&mut self, moves: Value, previous: Value, label: String) {
         let undo: Vec<(String, Option<String>)> = serde_json::from_value(previous).unwrap_or_default();
-        self.mutate_then(
-            move |client| client.move_entries(&moves).map(drop),
-            "Moved",
-            move |controller| {
+        let general = moves
+            .as_array()
+            .is_some_and(|items| !items.is_empty() && items.iter().all(|item| item.get("group").and_then(Value::as_str).is_none()));
+        self.mutate_outcome(
+            "Moving",
+            move |client| {
+                let moved = client.move_entries(&moves)?;
+                let entries = entry_count(moved);
+                let message = if !label.is_empty() {
+                    crate::native::trn("%1 moved to %2", &[&entries, &crate::native::tr(&label)])
+                } else if general {
+                    crate::native::trn("%1 moved to General", &[&entries])
+                } else {
+                    crate::native::tr("Moved").to_owned()
+                };
+                Ok(((), message))
+            },
+            move |controller, ()| {
                 if !undo.is_empty() {
                     controller.pending_undo = Some(Undo::Move(undo.clone()));
                     controller.ui(Update::UndoAvailable(true));
                 }
-                controller.ui(Update::Status("Moved".into()));
             },
         );
     }
@@ -1727,23 +1815,36 @@ impl Controller {
         };
         self.ui(Update::UndoAvailable(false));
         match undo {
-            Undo::Restore(paths) => self.mutate_then(
+            Undo::Restore(paths) => self.mutate_outcome(
+                "Restoring from the trash",
                 move |client| {
-                    for path in &paths {
-                        client.restore_entry(path)?;
-                    }
-                    Ok(())
+                    let restored = client.restore_entries(&paths)?;
+                    Ok(((), crate::native::trn("%1 restored from the trash", &[&entry_count(restored)])))
                 },
-                "Restored from Trash",
-                |controller| controller.ui(Update::Status("Restored from Trash".into())),
+                |_, ()| {},
             ),
             Undo::Move(previous) => {
                 let moves: Vec<Value> = previous
                     .iter()
                     .map(|(id, group)| serde_json::json!({ "id": id, "group": group }))
                     .collect();
-                self.mutate(move |client| client.move_entries(&Value::Array(moves)).map(drop), "Moved back");
+                self.mutate_outcome(
+                    "Moving back",
+                    move |client| {
+                        let moved = client.move_entries(&Value::Array(moves))?;
+                        Ok(((), crate::native::trn("%1 moved back", &[&entry_count(moved)])))
+                    },
+                    |_, ()| {},
+                );
             }
+            Undo::Group { name, paths } => self.mutate_outcome(
+                "Restoring the group",
+                move |client| {
+                    client.restore_group(&name, &paths)?;
+                    Ok(((), crate::native::trn("Group “%1” restored", &[&name])))
+                },
+                |_, ()| {},
+            ),
         }
     }
 
@@ -2261,6 +2362,42 @@ impl Controller {
         );
     }
 
+    fn mutate_outcome<T: Send + 'static>(
+        &mut self,
+        progress: &'static str,
+        operation: impl FnOnce(&Client) -> Outcome<(T, String)> + Send + 'static,
+        after: impl FnOnce(&mut Controller, T) + Send + 'static,
+    ) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        self.ui(Update::Loading(true));
+        self.ui(Update::StatusError(false));
+        self.ui(Update::StatusText(crate::native::trn("%1…", &[progress])));
+        let client = self.client.clone();
+        self.work(
+            move || operation(&client),
+            move |controller, done| {
+                if token != controller.session_generation {
+                    return;
+                }
+                match done {
+                    Ok((value, message)) => {
+                        controller.mutation_finished(token, &message);
+                        after(controller, value);
+                    }
+                    Err(failure) if failure.locked() => {
+                        controller.reading_value = false;
+                        controller.unlock_required();
+                    }
+                    Err(failure) => controller.mutation_failed(token, failure.message()),
+                }
+            },
+        );
+    }
+
     fn mutation_finished(&mut self, token: u64, message: &str) {
         if token != self.session_generation || !self.client.unlocked() {
             return;
@@ -2388,6 +2525,14 @@ fn next_period(started: f64, period: f64) -> f64 {
     ((started / period).floor() + 1.0) * period
 }
 
+fn entry_count(count: usize) -> String {
+    if count == 1 {
+        crate::native::tr("1 entry")
+    } else {
+        crate::native::trn("%1 entries", &[&count.to_string()])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
@@ -2494,6 +2639,8 @@ mod tests {
                     Update::SettingsChanged => "settings".to_owned(),
                     Update::StatusChanged => "status changed".to_owned(),
                     Update::Screen { screen, .. } => format!("screen {screen}"),
+                    Update::ImportRow(details) => format!("import row {details}"),
+                    Update::PasswordChecked { ok, message } => format!("password {ok} {message}"),
                     Update::UndoAvailable(available) => format!("undo {available}"),
                 }),
                 _ => None,
@@ -3135,7 +3282,7 @@ mod tests {
     #[test]
     fn a_failed_change_reloads_the_entries_and_keeps_its_error() {
         let mut fixture = Fixture::unlocked();
-        fixture.controller.delete_group("Missing".into());
+        fixture.controller.delete_group("Missing".into(), serde_json::json!({}));
         let effects = fixture.settle();
         let shown = updates(&effects);
         assert!(shown.contains(&"error The group no longer exists".to_owned()));

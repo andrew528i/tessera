@@ -128,6 +128,12 @@ pub mod qobject {
         #[cxx_name = "importPreviewReady"]
         fn import_preview_ready(self: Pin<&mut Backend>, preview: QString);
         #[qsignal]
+        #[cxx_name = "importRowReady"]
+        fn import_row_ready(self: Pin<&mut Backend>, details: QString);
+        #[qsignal]
+        #[cxx_name = "passwordChecked"]
+        fn password_checked(self: Pin<&mut Backend>, ok: bool, message: QString);
+        #[qsignal]
         #[cxx_name = "importFinished"]
         fn import_finished(self: Pin<&mut Backend>, report: QString);
         #[qsignal]
@@ -234,6 +240,12 @@ pub mod qobject {
         #[cxx_name = "previewImport"]
         fn preview_import(self: Pin<&mut Backend>, path: &QString, password: &QString, key_file: &QString);
         #[qinvokable]
+        #[cxx_name = "previewImportRow"]
+        fn preview_import_row(self: Pin<&mut Backend>, path: &QString, password: &QString, key_file: &QString, key: &QString);
+        #[qinvokable]
+        #[cxx_name = "verifyPassword"]
+        fn verify_password(self: Pin<&mut Backend>, password: &QString);
+        #[qinvokable]
         #[cxx_name = "importFile"]
         fn import_file(self: Pin<&mut Backend>, path: &QString, password: &QString, key_file: &QString, placement: &QString, group: &QString);
         #[qinvokable]
@@ -256,7 +268,7 @@ pub mod qobject {
         fn rename_group(self: Pin<&mut Backend>, old_name: &QString, new_name: &QString);
         #[qinvokable]
         #[cxx_name = "deleteGroup"]
-        fn delete_group(self: Pin<&mut Backend>, name: &QString);
+        fn delete_group(self: Pin<&mut Backend>, name: &QString, target: &QString);
         #[qinvokable]
         #[cxx_name = "saveEntry"]
         fn save_entry(self: Pin<&mut Backend>, request: &QString);
@@ -427,7 +439,7 @@ pub mod qobject {
         fn empty_trash(self: Pin<&mut Backend>, paths: &QString);
         #[qinvokable]
         #[cxx_name = "moveEntries"]
-        fn move_entries(self: Pin<&mut Backend>, moves: &QString, previous: &QString);
+        fn move_entries(self: Pin<&mut Backend>, moves: &QString, previous: &QString, label: &QString);
         #[qinvokable]
         #[cxx_name = "undo"]
         fn undo(self: Pin<&mut Backend>);
@@ -712,6 +724,8 @@ impl Backend {
                 let value = serde_json::to_value(preview).unwrap_or_default();
                 self.import_preview_ready(json(&value));
             }
+            Update::ImportRow(details) => self.import_row_ready(text(&details)),
+            Update::PasswordChecked { ok, message } => self.password_checked(ok, text(&message)),
             Update::ImportDone(report) => {
                 let value = serde_json::to_value(&report).unwrap_or_default();
                 self.import_finished(json(&value));
@@ -901,6 +915,16 @@ impl qobject::Backend {
         self.drive(move |controller| controller.preview_import(path, password, key_file));
     }
 
+    pub fn preview_import_row(self: Pin<&mut Self>, path: &QString, password: &QString, key_file: &QString, key: &QString) {
+        let (path, password, key_file, key) = (path.to_string(), Zeroizing::new(password.to_string()), key_file.to_string(), key.to_string());
+        self.drive(move |controller| controller.preview_import_row(path, password, key_file, key));
+    }
+
+    pub fn verify_password(self: Pin<&mut Self>, password: &QString) {
+        let password = Zeroizing::new(password.to_string());
+        self.drive(move |controller| controller.verify_password(password));
+    }
+
     pub fn import_file(self: Pin<&mut Self>, path: &QString, password: &QString, key_file: &QString, placement: &QString, group: &QString) {
         let (path, password, key_file, placement, group) = (
             path.to_string(),
@@ -946,9 +970,10 @@ impl qobject::Backend {
         self.drive(move |controller| controller.rename_group(old_name, new_name));
     }
 
-    pub fn delete_group(self: Pin<&mut Self>, name: &QString) {
+    pub fn delete_group(self: Pin<&mut Self>, name: &QString, target: &QString) {
         let name = name.to_string();
-        self.drive(move |controller| controller.delete_group(name));
+        let target: Value = serde_json::from_str(&target.to_string()).unwrap_or_default();
+        self.drive(move |controller| controller.delete_group(name, target));
     }
 
     pub fn save_entry(self: Pin<&mut Self>, request: &QString) {
@@ -1284,9 +1309,13 @@ impl qobject::Backend {
         self.drive(move |controller| controller.empty_trash(paths));
     }
 
-    pub fn move_entries(self: Pin<&mut Self>, moves: &QString, previous: &QString) {
-        let (moves, previous) = (serde_json::from_str(&moves.to_string()).unwrap_or(Value::Array(Vec::new())), serde_json::from_str(&previous.to_string()).unwrap_or(Value::Array(Vec::new())));
-        self.drive(move |controller| controller.move_entries(moves, previous));
+    pub fn move_entries(self: Pin<&mut Self>, moves: &QString, previous: &QString, label: &QString) {
+        let (moves, previous, label) = (
+            serde_json::from_str(&moves.to_string()).unwrap_or(Value::Array(Vec::new())),
+            serde_json::from_str(&previous.to_string()).unwrap_or(Value::Array(Vec::new())),
+            label.to_string(),
+        );
+        self.drive(move |controller| controller.move_entries(moves, previous, label));
     }
 
     pub fn undo(self: Pin<&mut Self>) {

@@ -187,7 +187,7 @@ Item {
         onPasskeyExportRequested: (path, password, file) => backend.exportPasskey(path, password, file)
         onGroupCreateRequested: path => backend.createGroup(path)
         onGroupRenameRequested: (oldPath, newPath) => backend.renameGroup(oldPath, newPath)
-        onGroupDeleteRequested: path => backend.deleteGroup(path)
+        onGroupDeleteRequested: (path, target) => backend.deleteGroup(path, target)
         onSaveEntryRequested: request => backend.saveEntryFrom("quick", JSON.stringify(request))
         onSmsCodeSelected: (code, action) => backend.selectSms(code, action)
         onGeneratedRequested: backend.loadGenerated()
@@ -195,6 +195,8 @@ Item {
         onGeneratedUseRequested: (id, password, place, action) => backend.useGenerated(id, password, place, action)
         onGeneratedForgetRequested: id => backend.forgetGenerated(id)
         onImportPreviewRequested: (path, password, keyFile) => backend.previewImport(path, password, keyFile)
+        onImportRowRequested: (path, password, keyFile, key) => backend.previewImportRow(path, password, keyFile, key)
+        onVerifyRequested: password => backend.verifyPassword(password)
         onImportRequested: (path, password, keyFile, placement, group) => backend.importFile(path, password, keyFile, placement, group)
         onActivityRequested: backend.loadActivity()
         onUndoPreviewRequested: id => backend.undoPreview(id)
@@ -263,6 +265,19 @@ Item {
         onStatusErrorAssigned: error => overlay.statusError = error
         onUnlockVisibleAssigned: visible => overlay.unlockVisible = visible
         onOpenGenerated: overlay.showGenerated()
+        onImportRowReady: details => {
+            try {
+                const parsed = JSON.parse(details)
+                overlay.setImportRowDetails(parsed)
+                mainWindow.setImportRowDetails(parsed)
+            } catch (error) {
+                console.warn(error)
+            }
+        }
+        onPasswordChecked: (ok, message) => {
+            overlay.setPasswordChecked(ok, message)
+            mainWindow.setPasswordChecked(ok, message)
+        }
         onImportPreviewReady: preview => {
             const parsed = JSON.parse(preview)
             overlay.setImportPreview(parsed)

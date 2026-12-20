@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_delete_group_title">Eliminare il gruppo «%1$s»?</string>
+    <string name="settings_delete_move_to">Spostale in</string>
+    <string name="settings_delete_move_to_trash">Spostale nel cestino</string>
+    <string name="settings_delete_restorable">Recuperabili per 30 giorni</string>
+    <string name="settings_group_deleted_alone">Gruppo «%1$s» eliminato</string>
+    <string name="vault_select">Seleziona</string>
+    <string name="vault_selected_count">%1$d selezionate</string>
+    <string name="vault_selected_close">Esci dalla selezione</string>
+    <string name="vault_move_to_group">Sposta nel gruppo</string>
+    <string name="import_preview_in_tessera">In Tessera</string>
+    <string name="import_preview_in_file">Nel file</string>
+    <string name="import_preview_quick_text">Inserisci la password master per mostrare i campi nascosti.</string>
+    <string name="import_preview_checking">Verifica…</string>
+    <string name="import_preview_new">Nuova voce</string>
+    <string name="import_preview_copy">Già in Tessera</string>
+    <string name="import_preview_conflict">In conflitto con «%1$s»</string>
+    <string name="import_preview_update">Aggiorna «%1$s»</string>
+    <string name="import_preview_open">Anteprima di %1$s</string>
+    <plurals name="settings_delete_group_count">
+        <item quantity="one">Contiene %1$d voce.</item>
+        <item quantity="other">Contiene %1$d voci.</item>
+    </plurals>
+    <plurals name="settings_group_deleted_moved">
+        <item quantity="one">Gruppo «%1$s» eliminato · %2$d voce spostata in %3$s</item>
+        <item quantity="other">Gruppo «%1$s» eliminato · %2$d voci spostate in %3$s</item>
+    </plurals>
+    <plurals name="settings_group_deleted_trashed">
+        <item quantity="one">Gruppo «%1$s» eliminato · %2$d voce spostata nel cestino</item>
+        <item quantity="other">Gruppo «%1$s» eliminato · %2$d voci spostate nel cestino</item>
+    </plurals>
+    <plurals name="vault_moved_to_group">
+        <item quantity="one">%1$d voce spostata in %2$s</item>
+        <item quantity="other">%1$d voci spostate in %2$s</item>
+    </plurals>
+    <plurals name="vault_moved_to_general">
+        <item quantity="one">%1$d voce spostata in Generale</item>
+        <item quantity="other">%1$d voci spostate in Generale</item>
+    </plurals>
+    <plurals name="vault_moved_to_trash">
+        <item quantity="one">%1$d voce spostata nel cestino</item>
+        <item quantity="other">%1$d voci spostate nel cestino</item>
+    </plurals>
+    <string name="import_preview_check_title">Mostra i campi nascosti</string>
+</resources>

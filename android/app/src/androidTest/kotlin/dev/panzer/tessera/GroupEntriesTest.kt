@@ -380,8 +380,10 @@ class GroupEntriesTest {
             hold("group:Full group")
             compose.onNodeWithTag("groupMenu:delete").performClick()
             waitFor("confirmDeleteGroup")
-            waitForText("Its 2 items move to General.")
+            waitForText("Delete the group “Full group”?")
+            waitForText("It has 2 entries.")
             compose.onNodeWithTag("confirmDeleteGroup").performClick()
+            waitForText("2 entries moved to General")
             waitGone("group:Full group")
             compose.waitUntil(5_000) {
                 app.vault.entries.value.any { it.title == "Left behind one" && it.groupId == null } &&
@@ -391,8 +393,10 @@ class GroupEntriesTest {
             waitFor("group:Empty group")
             hold("group:Empty group")
             compose.onNodeWithTag("groupMenu:delete").performClick()
+            waitFor("confirmDeleteGroup")
+            assertTrue("an empty group has no count or choices", !compose.exists("deleteGroupCount") && !compose.exists("deleteMoveTo") && !compose.exists("deleteToTrash"))
+            compose.onNodeWithTag("confirmDeleteGroup").performClick()
             waitGone("group:Empty group")
-            assertTrue("an empty group goes without asking", !compose.exists("confirmDeleteGroup"))
         } finally {
             deleted(withEntries, empty)
         }
@@ -447,8 +451,9 @@ class GroupEntriesTest {
             compose.onNodeWithTag("saveGroup").performClick()
             waitFor("groupRow:In settings two")
             compose.onNodeWithTag("deleteGroup:In settings two").performClick()
+            waitFor("confirmDeleteGroup")
+            compose.onNodeWithTag("confirmDeleteGroup").performClick()
             waitGone("groupRow:In settings two")
-            assertTrue("an empty group goes without asking", !compose.exists("confirmDeleteGroup"))
         } finally {
             deleted(group)
         }

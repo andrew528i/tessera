@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_delete_group_title">Удалить группу «%1$s»?</string>
+    <string name="settings_delete_move_to">Переместить их в</string>
+    <string name="settings_delete_move_to_trash">Переместить их в корзину</string>
+    <string name="settings_delete_restorable">Хранятся в корзине 30 дней</string>
+    <string name="settings_group_deleted_alone">Группа «%1$s» удалена</string>
+    <string name="vault_select">Выбрать</string>
+    <string name="vault_selected_count">Выбрано: %1$d</string>
+    <string name="vault_selected_close">Выйти из выбора</string>
+    <string name="vault_move_to_group">Переместить в группу</string>
+    <string name="import_preview_in_tessera">В Tessera</string>
+    <string name="import_preview_in_file">В файле</string>
+    <string name="import_preview_quick_text">Введите мастер-пароль, чтобы показать скрытые поля.</string>
+    <string name="import_preview_checking">Проверка…</string>
+    <string name="import_preview_new">Новая запись</string>
+    <string name="import_preview_copy">Уже есть в Tessera</string>
+    <string name="import_preview_conflict">Конфликтует с «%1$s»</string>
+    <string name="import_preview_update">Обновляет «%1$s»</string>
+    <string name="import_preview_open">Просмотр %1$s</string>
+    <plurals name="settings_delete_group_count">
+        <item quantity="one">В ней %1$d запись.</item>
+        <item quantity="few">В ней %1$d записи.</item>
+        <item quantity="many">В ней %1$d записей.</item>
+        <item quantity="other">В ней %1$d записи.</item>
+    </plurals>
+    <plurals name="settings_group_deleted_moved">
+        <item quantity="one">Группа «%1$s» удалена · %2$d запись перемещена в «%3$s»</item>
+        <item quantity="few">Группа «%1$s» удалена · %2$d записи перемещены в «%3$s»</item>
+        <item quantity="many">Группа «%1$s» удалена · %2$d записей перемещено в «%3$s»</item>
+        <item quantity="other">Группа «%1$s» удалена · %2$d записей перемещено в «%3$s»</item>
+    </plurals>
+    <plurals name="settings_group_deleted_trashed">
+        <item quantity="one">Группа «%1$s» удалена · %2$d запись перемещена в корзину</item>
+        <item quantity="few">Группа «%1$s» удалена · %2$d записи перемещены в корзину</item>
+        <item quantity="many">Группа «%1$s» удалена · %2$d записей перемещено в корзину</item>
+        <item quantity="other">Группа «%1$s» удалена · %2$d записей перемещено в корзину</item>
+    </plurals>
+    <plurals name="vault_moved_to_group">
+        <item quantity="one">%1$d запись перемещена в «%2$s»</item>
+        <item quantity="few">%1$d записи перемещены в «%2$s»</item>
+        <item quantity="many">%1$d записей перемещено в «%2$s»</item>
+        <item quantity="other">%1$d записей перемещено в «%2$s»</item>
+    </plurals>
+    <plurals name="vault_moved_to_general">
+        <item quantity="one">%1$d запись перемещена в «Общие»</item>
+        <item quantity="few">%1$d записи перемещены в «Общие»</item>
+        <item quantity="many">%1$d записей перемещено в «Общие»</item>
+        <item quantity="other">%1$d записей перемещено в «Общие»</item>
+    </plurals>
+    <plurals name="vault_moved_to_trash">
+        <item quantity="one">%1$d запись перемещена в корзину</item>
+        <item quantity="few">%1$d записи перемещены в корзину</item>
+        <item quantity="many">%1$d записей перемещено в корзину</item>
+        <item quantity="other">%1$d записей перемещено в корзину</item>
+    </plurals>
+    <string name="import_preview_check_title">Показать скрытые поля</string>
+</resources>

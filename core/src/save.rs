@@ -552,7 +552,7 @@ mod tests {
         let atlas = login(1, "Atlassian", Some("me@example.com"), &["https://id.atlassian.com"], "old");
         let second = login(2, "Atlassian work", Some("work@example.com"), &["https://id.atlassian.com"], "other");
         let reset = request(target(Some("id.atlassian.com"), None), "Atlassian", None, "new");
-        let found = match_save(&[atlas.clone()], &reset);
+        let found = match_save(std::slice::from_ref(&atlas), &reset);
         assert_eq!(found.entry, Some(Id([1; 16])));
         assert_eq!(found.reason, "it is the only login of this target");
         assert!(!found.choice);
@@ -567,7 +567,7 @@ mod tests {
         assert_eq!(found.reason, "a new login needs a username");
         let mut signup = reset.clone();
         signup.signup = true;
-        let found = match_save(&[atlas.clone()], &signup);
+        let found = match_save(std::slice::from_ref(&atlas), &signup);
         assert_eq!(found.entry, Some(Id([1; 16])), "a password-only reset is never a new account");
         assert!(match_save(&[atlas, second], &signup).choice);
     }

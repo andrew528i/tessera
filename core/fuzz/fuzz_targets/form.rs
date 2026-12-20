@@ -331,7 +331,15 @@ fn check_verdict(input: &Input, verdict: &Verdict) {
     assert!(verdict.steps as usize <= input.previous.len());
     for (index, field) in input.fields.iter().enumerate() {
         if field.kind == FieldKind::Phone
-            && !mentions(field, &["user", "login", "email", "почт", "account", "identifier", "ник", "username", "e-mail"])
+            && !mentions(
+                field,
+                &[
+                    "user", "login", "email", "почт", "account", "identifier", "ник", "username", "e-mail", "логин",
+                    "имя пользователя", "аккаунт", "идентификатор", "счет", "счёт", "benutzer", "konto", "usuario", "cuenta",
+                    "correo", "utilisateur", "compte", "courriel", "utente", "posta elettronica", "użytkownik", "uzytkownik",
+                    "poczta", "usuário", "conta", "correio", "ユーザー", "アカウント", "メール",
+                ],
+            )
         {
             assert!(!verdict.usernames.contains(&index), "a phone field without a login word became a username");
         }

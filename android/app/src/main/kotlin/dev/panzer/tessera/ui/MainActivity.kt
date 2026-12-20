@@ -129,7 +129,7 @@ class MainActivity : FragmentActivity() {
             }
             LaunchedEffect(veil) { veil.follow(lifecycle) }
             CompositionLocalProvider(LocalVeil provides veil) {
-                TesseraTheme {
+                TesseraTheme(settings.theme) {
                     Box(Modifier.fillMaxSize().background(Palette.background).veiled().keepsAwake(app)) {
                         Root(this@MainActivity, pairingLink, opening) { opening = null }
                     }

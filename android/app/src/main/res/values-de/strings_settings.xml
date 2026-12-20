@@ -65,6 +65,10 @@
     <string name="settings_lock_now">Jetzt sperren</string>
 
     <string name="settings_appearance_section">Darstellung</string>
+    <string name="settings_theme">Design</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
     <string name="settings_website_icons">Website-Symbole</string>
     <string name="settings_website_icons_subtitle">Direkt von den Websites geladen</string>
 

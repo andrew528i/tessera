@@ -112,7 +112,7 @@ abstract class SheetActivity : FragmentActivity() {
             }
             LaunchedEffect(Unit) { start() }
             BackHandler { finish() }
-            TesseraTheme {
+            TesseraTheme(settings.theme) {
                 Box(
                     Modifier
                         .fillMaxSize()

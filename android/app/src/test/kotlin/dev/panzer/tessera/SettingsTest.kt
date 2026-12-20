@@ -1,5 +1,7 @@
 package dev.panzer.tessera
 
+import dev.panzer.tessera.data.themeOf
+import dev.panzer.tessera.ui.theme.ThemeMode
 import dev.panzer.tessera.data.LOCK_CHOICES
 import dev.panzer.tessera.data.key
 import uniffi.tessera.LockAfter
@@ -8,6 +10,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SettingsTest {
+    @Test
+    fun theThemeDefaultsToSystemAndUnknownValuesFallBack() {
+        assertEquals(ThemeMode.SYSTEM, themeOf(null))
+        assertEquals(ThemeMode.SYSTEM, themeOf("neon"))
+        assertEquals(ThemeMode.LIGHT, themeOf("light"))
+        assertEquals(ThemeMode.DARK, themeOf("dark"))
+        assertEquals(listOf("system", "light", "dark"), ThemeMode.CHOICES.map { it.key })
+    }
+
     @Test
     fun theLockChoicesAreInTheOrderTheUserSeesThem() {
         assertEquals(

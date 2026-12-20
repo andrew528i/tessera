@@ -1,5 +1,6 @@
 package dev.panzer.tessera.data
 
+import android.app.UiModeManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import androidx.datastore.preferences.core.Preferences
@@ -9,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import dev.panzer.tessera.ui.theme.ThemeMode
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -42,6 +44,7 @@ data class AppSettings(
     val declined: Set<String> = emptySet(),
     val saveGroup: String = "",
     val browserHintDismissed: Boolean = false,
+    val theme: ThemeMode = ThemeMode.SYSTEM,
 )
 
 val LockAfter.key: String get() = lockAfterKey(this)
@@ -49,6 +52,19 @@ val LockAfter.minutes: Int? get() = lockAfterMinutes(this)?.toInt()
 
 val LOCK_CHOICES = lockChoices()
 val DEFAULT_LOCK_AFTER = lockAfterDefault()
+
+fun themeOf(stored: String?): ThemeMode = ThemeMode.of(stored)
+
+fun applyNightMode(context: Context, mode: ThemeMode) {
+    val manager = context.getSystemService(UiModeManager::class.java) ?: return
+    manager.setApplicationNightMode(
+        when (mode) {
+            ThemeMode.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+            ThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
+            ThemeMode.DARK -> UiModeManager.MODE_NIGHT_YES
+        },
+    )
+}
 
 internal fun lockAfterOf(stored: String?, legacyMinutes: Int?): LockAfter =
     lockAfterChoose(stored, legacyMinutes?.toUInt())
@@ -93,6 +109,7 @@ class Settings(private val context: Context) {
         val declined = stringSetPreferencesKey("declined_prompts")
         val saveGroup = stringPreferencesKey("save_group")
         val browserHintDismissed = booleanPreferencesKey("browser_hint_dismissed")
+        val theme = stringPreferencesKey("theme")
     }
 
     private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -117,6 +134,7 @@ class Settings(private val context: Context) {
         declined = stored[Keys.declined].orEmpty(),
         saveGroup = stored[Keys.saveGroup].orEmpty(),
         browserHintDismissed = stored[Keys.browserHintDismissed] ?: false,
+        theme = themeOf(stored[Keys.theme]),
     )
 
     suspend fun setBiometric(value: Boolean) = context.store.edit { it[Keys.biometric] = value }
@@ -154,6 +172,11 @@ class Settings(private val context: Context) {
     suspend fun setSaveGroup(value: String?) = context.store.edit { if (value.isNullOrEmpty()) it.remove(Keys.saveGroup) else it[Keys.saveGroup] = value }
 
     suspend fun setBrowserHintDismissed(value: Boolean) = context.store.edit { it[Keys.browserHintDismissed] = value }
+
+    suspend fun setTheme(value: ThemeMode) {
+        context.store.edit { it[Keys.theme] = value.key }
+        applyNightMode(context, value)
+    }
 
     suspend fun decline(prompts: Collection<String>) = context.store.edit { it[Keys.declined] = it[Keys.declined].orEmpty() + prompts }
 

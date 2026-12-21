@@ -42,7 +42,8 @@ class Background(
 ) {
     private val running = Mutex()
     private val work get() = WorkManager.getInstance(context)
-    private val home = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+    private val home = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
+    internal var catchUpOnOpen: Boolean = !tested
     private lateinit var scope: CoroutineScope
 
     fun start(scope: CoroutineScope) {
@@ -95,7 +96,7 @@ class Background(
     }
 
     fun foreground() {
-        if (!::scope.isInitialized) return
+        if (!catchUpOnOpen || !::scope.isInitialized) return
         scope.launch {
             runCatching { run(foreground = true) }
                 .onFailure { Diagnostics.log("background", "foreground fetch failed", it) }
@@ -111,12 +112,12 @@ class Background(
         }
         if (foreground && System.currentTimeMillis() - current.lastFetch < CATCH_UP_MILLIS) return 0
         val state = link()
-        if (state == Link.Offline || state == Link.Roaming) {
-            Diagnostics.log("background", "fetch skipped: ${if (state == Link.Roaming) "roaming" else "offline"}")
+        if (state != Link.Unmetered) {
+            if (!foreground) Diagnostics.log("background", "fetch skipped: ${state.name.lowercase()}")
             return 0
         }
         pushToken()?.let { vault.registerPush(it) }
-        val changes = vault.fetch(files = state == Link.Unmetered)
+        val changes = vault.fetch(files = true)
         Diagnostics.log("background", "fetched $changes changes")
         changes
     }
@@ -145,18 +146,24 @@ class Background(
 
 private const val CATCH_UP_MILLIS = 3 * 60_000L
 
+private val tested = runCatching { Class.forName("androidx.test.platform.app.InstrumentationRegistry") }.isSuccess
+
 enum class Link { Offline, Roaming, Metered, Unmetered }
 
 internal fun linkOf(context: Context): Link {
     val manager = context.getSystemService(ConnectivityManager::class.java) ?: return Link.Offline
     val network = manager.activeNetwork ?: return Link.Offline
     val capabilities = manager.getNetworkCapabilities(network) ?: return Link.Offline
-    return when {
-        !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> Link.Offline
-        !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING) -> Link.Roaming
-        !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) -> Link.Metered
-        else -> Link.Unmetered
-    }
+    return linkOf(
+        roaming = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING),
+        metered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+    )
+}
+
+internal fun linkOf(roaming: Boolean, metered: Boolean): Link = when {
+    roaming -> Link.Roaming
+    metered -> Link.Metered
+    else -> Link.Unmetered
 }
 
 internal fun pushConfigured(context: Context): Boolean =
@@ -168,7 +175,7 @@ internal fun pushConfigured(context: Context): Boolean =
 class FetchWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         runCatching { TesseraApplication.of(applicationContext).background.run() }
-            .onFailure { Diagnostics.log("background", "fetch skipped: ${it.message ?: it.javaClass.simpleName}") }
+            .onFailure { Diagnostics.log("background", "fetch failed: ${it.message ?: it.javaClass.simpleName}") }
         return Result.success()
     }
 }

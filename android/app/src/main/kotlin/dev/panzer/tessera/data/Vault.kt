@@ -131,6 +131,7 @@ class Vault(
     private val serving = Mutex()
     private val syncing = Mutex()
     @Volatile internal var beforeSync: (suspend () -> Unit)? = null
+    internal var link: () -> Link = { linkOf(context) }
     @Volatile private var hiddenOpen = false
     @Volatile private var lastSpaceHidden = false
 
@@ -756,7 +757,13 @@ class Vault(
         if (error !is TesseraException.Invalid || error.detail != FILE_NOT_DOWNLOADED) return first.getOrThrow()
         syncing.withLock {
             beforeSync?.invoke()
-            exchange(files = true)
+            val result = exchange(only = attachment.id)
+            handleInbox(result.inbox, notify = false)
+            val now = System.currentTimeMillis()
+            settings.setLastSync(now)
+            settings.setLastFetch(now)
+            _sync.update { if (it.running) it else it.copy(last = now, error = null) }
+            if (result.received > 0u && core.isUnlocked()) reload()
         }
         return call { it.attachment(id, attachment.id) }
     }
@@ -831,7 +838,7 @@ class Vault(
         if (manual) _sync.update { it.copy(running = true) }
         try {
             beforeSync?.invoke()
-            val result = exchange()
+            val result = exchange(files = manual || link() == Link.Unmetered)
             handleInbox(result.inbox, notify = false)
             Diagnostics.log("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
             val now = System.currentTimeMillis()
@@ -862,11 +869,11 @@ class Vault(
         result.received.toInt()
     }
 
-    private suspend fun exchange(background: Boolean = false, files: Boolean = true): SyncResult {
+    private suspend fun exchange(background: Boolean = false, files: Boolean = true, only: String? = null): SyncResult {
         val others = call { it.peers() }.filter { !it.`this` }
-        val first = reach(others.filter { it.desktop }, files)
+        val first = reach(others.filter { it.desktop }, files, only = only)
         val result = if (first != null && first.peers > 0u) first else {
-            val second = reach(others.filter { !it.desktop }, listed = !background, files = files)
+            val second = reach(others.filter { !it.desktop }, files = files, listed = !background, only = only)
             second?.copy(failures = first?.failures.orEmpty() + second.failures) ?: first ?: throw NoPeers()
         }
         if (result.peers == 0u) {
@@ -876,16 +883,16 @@ class Vault(
         return result
     }
 
-    internal suspend fun reach(peers: List<PeerInfo>, files: Boolean = true, listed: Boolean = true): SyncResult? {
+    internal suspend fun reach(peers: List<PeerInfo>, files: Boolean = true, listed: Boolean = true, only: String? = null): SyncResult? {
         val known = if (listed) resolve(peers) else emptyList()
-        val first = if (known.isEmpty()) null else network { it.syncWithFiles(known, files) }
+        val first = if (known.isEmpty()) null else network { if (only != null) it.syncFile(known, only) else it.syncWithFiles(known, files) }
         val missing = peers.filter { peer -> peer.fingerprint !in first?.reached.orEmpty() }
         if (missing.isEmpty() || Addresses.wifi(context) == null) return first
         val found = nearby.find(missing.map { it.fingerprint }.toSet())
         val targets = missing.mapNotNull { peer -> found[peer.fingerprint]?.let { Target(peer.fingerprint, peer.name, it) } }
         if (targets.isEmpty()) return first
         Diagnostics.log("sync", "found ${targets.size} devices nearby at new addresses")
-        val second = network { it.syncWithFiles(targets, files) }
+        val second = network { if (only != null) it.syncFile(targets, only) else it.syncWithFiles(targets, files) }
         return first?.let { it + second } ?: second
     }
 

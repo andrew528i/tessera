@@ -13,6 +13,7 @@ import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.FetchWorker
 import dev.panzer.tessera.data.Link
 import dev.panzer.tessera.data.Stage
+import dev.panzer.tessera.data.linkOf
 import dev.panzer.tessera.ui.MainActivity
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
@@ -24,11 +25,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import uniffi.tessera.FieldValue
@@ -42,6 +45,17 @@ class BackgroundFetchTest {
     private val arguments = InstrumentationRegistry.getArguments()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val app = context.applicationContext as TesseraApplication
+
+    @Before
+    fun enableCatchUp() {
+        app.background.catchUpOnOpen = true
+    }
+
+    @After
+    fun disableCatchUp() {
+        app.background.catchUpOnOpen = false
+        app.vault.link = { linkOf(context) }
+    }
 
     private suspend fun paired(password: String, link: String) {
         if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link, "Emulator")
@@ -69,6 +83,7 @@ class BackgroundFetchTest {
     }
 
     private suspend fun forget(laptop: Tessera, target: Target, password: String, ids: List<String>) {
+        val fingerprint = runCatching { laptop.fingerprint() }.getOrNull()
         runCatching { laptop.lock() }
         runCatching {
             laptop.unlock(password)
@@ -86,6 +101,10 @@ class BackgroundFetchTest {
             }
             for (id in ids) runCatching { app.vault.purge(id) }
             runCatching { app.vault.syncNow() }
+            if (!fingerprint.isNullOrEmpty()) {
+                runCatching { app.vault.removeDevice(fingerprint) }
+                runCatching { app.vault.syncNow() }
+            }
         }
         app.vault.lock()
     }
@@ -232,7 +251,7 @@ class BackgroundFetchTest {
     }
 
     @Test
-    fun thePeriodicFetchRunsOnAnyNetwork() = runBlocking {
+    fun thePeriodicFetchWaitsForAnUnmeteredNetwork() = runBlocking {
         assumeTrue("needs a test hub, run make check", arguments.getString("link") != null && arguments.getString("password") != null)
         val previous = app.settings.values.first().backgroundSync
         app.settings.setBackgroundSync(true)
@@ -246,10 +265,43 @@ class BackgroundFetchTest {
                     if (found == null) delay(100)
                 }
             }
-            assertEquals("the periodic fetch is not limited to unmetered networks", NetworkType.CONNECTED, found!!.constraints.requiredNetworkType)
+            assertEquals("the periodic fetch only runs on an unmetered network", NetworkType.UNMETERED, found!!.constraints.requiredNetworkType)
         } finally {
             app.settings.setBackgroundSync(previous)
         }
+    }
+
+    @Test
+    fun theTestHelperRemovesTheDeviceItPaired() = runBlocking {
+        val link = arguments.getString("link")
+        val password = arguments.getString("password")
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
+        paired(password!!, link!!)
+        val invite = app.vault.invite(Addresses.wifi(context) ?: "127.0.0.1", "Other device")
+        val directory = File(context.cacheDir, "other-device").apply { deleteRecursively() }
+        val laptop = Tessera(directory.path)
+        try {
+            val phone = laptop.inviteHost(invite.link)
+            laptop.pair(invite.link, "Other device", Addresses.resolve(phone.address)!!)
+            app.vault.syncNow()
+            val hub = laptop.peers().single { it.desktop }
+            val target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
+            val fingerprint = laptop.fingerprint()
+            forget(laptop, target, password, emptyList())
+            app.vault.unlock(password)
+            app.vault.enter()
+            assertFalse("the paired device is gone after the helper cleans up", app.vault.devices().any { it.fingerprint == fingerprint })
+            app.vault.lock()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun foregroundCatchUpIsOffInTestsUnlessEnabled() {
+        val fresh = Background(context, app.settings, app.vault, pushAvailable = false)
+        assertFalse("tests do not catch up on opening the app by accident", fresh.catchUpOnOpen)
+        assertTrue("the tests that cover it turn it on", app.background.catchUpOnOpen)
     }
 
     @Test
@@ -403,7 +455,7 @@ class BackgroundFetchTest {
     }
 
     @Test
-    fun meteredFetchBringsChangesButLeavesFilesForWifiOrOpening() = runBlocking {
+    fun aMeteredNetworkSkipsTheBackgroundFetch() = runBlocking {
         val link = arguments.getString("link")
         val password = arguments.getString("password")
         assumeTrue("needs a test hub, run make check", link != null && password != null)
@@ -422,29 +474,72 @@ class BackgroundFetchTest {
             val hub = laptop.peers().single { it.desktop }
             target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
             val title = "Metered ${System.nanoTime()}"
-            val id = laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false)), null)
-            ids += id
-            val file = laptop.attach(id, "codes.txt", "4f2a-91bc".toByteArray())
+            ids += laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false)), null)
             assertTrue(laptop.sync(listOf(target)).sent >= 1u)
             laptop.lock()
 
-            var calls = 0
+            app.settings.setLastFetch(0)
             val metered = Background(context, app.settings, app.vault, pushAvailable = false, link = { Link.Metered })
-            app.vault.beforeSync = { calls++ }
+            assertEquals(0, metered.run())
+            assertEquals("a skipped fetch is not counted as a fetch", 0L, app.settings.values.first().lastFetch)
+            withTimeout(5_000) { while (Diagnostics.records().none { it.message.contains("fetch skipped: metered") }) delay(100) }
+        } finally {
+            target?.let { forget(laptop, it, password, ids) }
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun unlockingOnMobileDataBringsChangesButNoFilesAndOpeningOneBringsOnlyThatOne() = runBlocking {
+        val link = arguments.getString("link")
+        val password = arguments.getString("password")
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
+        paired(password!!, link!!)
+        val invite = app.vault.invite(Addresses.wifi(context) ?: "127.0.0.1", "Other device")
+        val directory = File(context.cacheDir, "other-device").apply { deleteRecursively() }
+        val laptop = Tessera(directory.path)
+        var target: Target? = null
+        val ids = mutableListOf<String>()
+        try {
+            val phone = laptop.inviteHost(invite.link)
+            laptop.pair(invite.link, "Other device", Addresses.resolve(phone.address)!!)
+            app.vault.syncNow()
+            app.vault.lock()
+            laptop.unlock(password)
+            val hub = laptop.peers().single { it.desktop }
+            target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
+            val title = "Metered unlock ${System.nanoTime()}"
+            val id = laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false)), null)
+            ids += id
+            val first = laptop.attach(id, "first.txt", "4f2a-91bc".toByteArray())
+            val second = laptop.attach(id, "second.txt", "5e3b-a2cd".toByteArray())
+            assertTrue(laptop.sync(listOf(target)).sent >= 1u)
+            laptop.lock()
+
+            app.vault.link = { Link.Metered }
+            app.vault.unlock(password)
+            app.vault.enter()
+            withTimeout(30_000) { while (app.vault.entries.value.none { it.title == title }) delay(100) }
+            quiet()
+            val loaded = app.vault.item(id)
+            assertEquals(title, loaded.entry.title)
+            val firstFile = loaded.attachments.single { it.id == first }
+            assertTrue(loaded.attachments.any { it.id == second })
+            assertEquals("opening the file brings it", "4f2a-91bc", String(app.vault.attachment(id, firstFile)))
+            app.vault.lock()
+
+            val check = Tessera(File(context.filesDir, "vault").path)
             try {
-                assertTrue(metered.run() >= 1)
-                assertEquals("one sync for the background fetch", 1, calls)
-                app.vault.unlock(password)
-                val loaded = app.vault.item(id)
-                assertEquals(title, loaded.entry.title)
-                val attachment = loaded.attachments.single { it.id == file }
-                assertEquals("opening the file brings it", "4f2a-91bc", String(app.vault.attachment(id, attachment)))
-                assertEquals("the file did not come with the metered fetch, opening it synced once more", 2, calls)
-                app.vault.lock()
+                check.unlock(password)
+                assertEquals("the opened file is on the phone", "4f2a-91bc", String(check.attachment(id, first)))
+                val error = runCatching { check.attachment(id, second) }.exceptionOrNull()
+                assertTrue("the other file did not come with the metered unlock or the opened one", error is TesseraException.Invalid)
+                check.lock()
             } finally {
-                app.vault.beforeSync = null
+                runCatching { check.lock() }
             }
         } finally {
+            app.vault.link = { linkOf(context) }
             target?.let { forget(laptop, it, password, ids) }
             directory.deleteRecursively()
         }

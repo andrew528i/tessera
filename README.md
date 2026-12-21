@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero.png" width="100%" alt="Tessera: the vault, a live 2FA code, autofill in Chrome, a strong password for a new account and the devices list">
+  <img src="docs/images/hero.png" width="100%" alt="Tessera: saving a login, autofill in Chrome, a live 2FA code, the vault, a bank card, a strong password for a new account and the devices list">
 </p>
 
 <p align="center">

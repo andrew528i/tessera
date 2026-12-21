@@ -85,6 +85,7 @@ import dev.panzer.tessera.data.AppIcons
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Avatar
 import dev.panzer.tessera.ui.components.Divider
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.EntryLines
 import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.Pill
@@ -1136,6 +1137,7 @@ private fun ReviewList(
             }
         }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            if (importable == 0) DisabledReason(stringResource(R.string.reason_import_select), modifier = Modifier.padding(bottom = 8.dp), tag = "importReason")
             PrimaryButton(
                 text = pluralStringResource(R.plurals.import_button, importable, importable),
                 onClick = onNext,
@@ -1540,6 +1542,7 @@ fun ExportDialog(
                     Text(stringResource(R.string.backup_export_text), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
                     TesseraTextField(password, { password = it }, stringResource(R.string.backup_master_password), secret = true, tag = "exportPassword")
                     error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("exportError")) }
+                    if (password.isEmpty()) DisabledReason(stringResource(R.string.reason_master_password), tag = "exportReason")
                 }
             },
             confirmButton = {

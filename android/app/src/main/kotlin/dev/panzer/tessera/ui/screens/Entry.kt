@@ -59,6 +59,7 @@ import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Biometric
 import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
@@ -168,6 +169,15 @@ private fun CreateScreen(activity: FragmentActivity, onCreated: () -> Unit) {
             if (hidden.isNotEmpty() && !hiddenDifferent) Text(stringResource(R.string.hidden_different), color = Palette.danger, style = MaterialTheme.typography.bodyMedium)
         }
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("createError")) }
+        val reason = when {
+            password.length < MIN_PASSWORD -> stringResource(R.string.reason_at_least_8)
+            repeat.isEmpty() -> stringResource(R.string.reason_repeat_password)
+            repeat != password -> null
+            hiddenOpen && hidden.length < MIN_PASSWORD -> stringResource(R.string.reason_at_least_8)
+            hiddenOpen && hiddenRepeat.isEmpty() -> stringResource(R.string.reason_repeat_password)
+            else -> null
+        }
+        reason?.let { DisabledReason(it, tag = "createReason") }
         PrimaryButton(text = stringResource(R.string.create_button), onClick = { create() }, enabled = long && same && hiddenOk, busy = busy, tag = "create")
     }
 }
@@ -249,6 +259,7 @@ fun PairScreen(initialLink: String?) {
         TesseraTextField(value = link, onValueChange = { link = it }, label = stringResource(R.string.pair_link), monospace = true, tag = "link")
         TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { pair() }, tag = "deviceName")
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("pairError")) }
+        if (link.isBlank()) DisabledReason(stringResource(R.string.reason_pair_link), tag = "pairReason")
         PrimaryButton(text = stringResource(R.string.pair_button), onClick = { pair() }, enabled = link.isNotBlank(), busy = busy, tag = "pair")
     }
 }
@@ -355,6 +366,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
             focusRequester = passwordFocus,
         )
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unlockError")) }
+        if (password.isEmpty()) DisabledReason(stringResource(R.string.reason_master_password), tag = "unlockReason")
         PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { withPassword() }, enabled = password.isNotEmpty(), busy = busy, tag = "unlock")
         if (canUseBiometric) {
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

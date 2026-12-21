@@ -37,6 +37,7 @@ import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.TesseraFile
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.data.resetAuth
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.QuietButton
@@ -164,6 +165,7 @@ internal fun <T> PasswordDialog(
                     Text(text, color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
                     TesseraTextField(password, { password = it }, label, secret = true, imeAction = ImeAction.Done, onDone = { confirm() }, tag = "${tag}Password")
                     error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("${tag}Error")) }
+                    if (password.isEmpty()) DisabledReason(stringResource(R.string.reason_master_password), tag = "${tag}Reason")
                 }
             },
             confirmButton = {
@@ -262,6 +264,7 @@ internal fun ResetDialog(activity: FragmentActivity, onExport: () -> Unit, onDon
                     }
                     if (needsPassword) {
                         TesseraTextField(password, { password = it }, stringResource(R.string.backup_master_password), secret = true, imeAction = ImeAction.Done, onDone = { confirm() }, tag = "resetPassword")
+                        if (password.isEmpty()) DisabledReason(stringResource(R.string.reason_master_password), tag = "resetReason")
                     }
                     error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("resetError")) }
                 }

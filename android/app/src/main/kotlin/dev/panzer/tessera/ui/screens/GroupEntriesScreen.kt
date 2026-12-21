@@ -33,6 +33,7 @@ import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.GroupSelection
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.SearchField
 import dev.panzer.tessera.ui.components.SectionLabel
@@ -115,6 +116,7 @@ fun GroupEntriesScreen(group: String, onBack: () -> Unit, onMessage: (String) ->
                 }
             }
         }
+        if (moves.isEmpty() && !busy) DisabledReason(stringResource(R.string.reason_choose_entries), modifier = Modifier.padding(horizontal = 20.dp), tag = "chooseReason")
         PrimaryButton(
             text = saveText,
             onClick = { save() },

@@ -39,6 +39,7 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.DeletionTarget
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.Pill
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.TesseraTextField
@@ -77,7 +78,12 @@ fun NewGroupDialog(onDismiss: () -> Unit, onMessage: (String) -> Unit, onCreated
             modifier = Modifier.veiled(),
             containerColor = Palette.surface,
             title = { Text(stringResource(R.string.settings_new_group)) },
-            text = { TesseraTextField(name, { name = it }, stringResource(R.string.settings_group_name), capitalize = true, imeAction = ImeAction.Done, onDone = { if (name.isNotBlank() && !busy) save() }, tag = "groupName") },
+            text = {
+                Column {
+                    TesseraTextField(name, { name = it }, stringResource(R.string.settings_group_name), capitalize = true, imeAction = ImeAction.Done, onDone = { if (name.isNotBlank() && !busy) save() }, tag = "groupName")
+                    if (name.isBlank()) DisabledReason(stringResource(R.string.reason_group_name), modifier = Modifier.padding(top = 8.dp), tag = "groupNameReason")
+                }
+            },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank() && !busy, onClick = { save() }, modifier = Modifier.testTag("saveGroup")) { Text(stringResource(R.string.settings_save)) }
             },
@@ -121,6 +127,10 @@ fun GroupEditor(group: GroupInfo, onDismiss: () -> Unit, onMessage: (String) -> 
                     imeAction = ImeAction.Done,
                     onDone = { if (changed && !busy) save() },
                     tag = "groupName",
+                )
+                if (!changed) DisabledReason(
+                    stringResource(if (name.isBlank()) R.string.reason_group_name else R.string.reason_group_unchanged),
+                    tag = "groupNameReason",
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     PrimaryButton(text = stringResource(R.string.settings_save), onClick = { save() }, enabled = changed && !busy, tag = "saveGroup")

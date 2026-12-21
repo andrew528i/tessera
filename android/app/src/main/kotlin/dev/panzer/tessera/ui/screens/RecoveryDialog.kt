@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.veiled
@@ -50,6 +51,7 @@ fun RecoveryDialog(onDone: () -> Unit, onMessage: (String) -> Unit) {
                     )
                     TesseraTextField(password, { password = it }, stringResource(R.string.recovery_password), secret = true, tag = "recoveryPassword")
                     error?.let { Text(it, color = Palette.danger) }
+                    if (password.isEmpty()) DisabledReason(stringResource(R.string.reason_master_password), tag = "recoverReason")
                 }
             },
             confirmButton = {

@@ -281,6 +281,11 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
+fun DisabledReason(text: String, modifier: Modifier = Modifier, tag: String = "") {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = Palette.muted, modifier = modifier.testTag(tag))
+}
+
+@Composable
 fun TesseraTextField(
     value: String,
     onValueChange: (String) -> Unit,

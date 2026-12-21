@@ -61,6 +61,7 @@ import dev.panzer.tessera.data.FingerprintsChanged
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Mark
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
@@ -265,6 +266,7 @@ abstract class SheetActivity : FragmentActivity() {
                 focusRequester = focus,
             )
             error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
+            if (password.isEmpty()) DisabledReason(stringResource(R.string.reason_master_password), tag = "sheetUnlockReason")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 if (canUseFingerprint) {
                     Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Palette.accent)

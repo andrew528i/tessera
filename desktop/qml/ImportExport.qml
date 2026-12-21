@@ -877,9 +877,8 @@ ColumnLayout {
     }
 
     function prepareExportDialog() {
-        const suggested = exportSaveDialog.currentFolder + "/" + exportDefaultName()
-        exportSaveDialog.currentFile = suggested
-        exportSaveDialog.selectedFile = suggested
+        const folder = String(exportSaveDialog.currentFolder).replace(/\/+$/, "")
+        exportSaveDialog.selectedFile = folder + "/" + exportDefaultName()
     }
 
     function openExportDialog() {

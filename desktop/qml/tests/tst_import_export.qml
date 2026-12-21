@@ -308,14 +308,13 @@ OverlayTestCase {
         view.startExport()
         const dialog = child("exportSaveDialog")
         dialog.currentFolder = "file:///tmp"
-        dialog.selectedFile = "file:///tmp/my-backup.tessera"
-        compare(dialog.selectedFile.toString(), "file:///tmp/my-backup.tessera")
         view.password = "master"
         view.prepareExportDialog()
-        const suggested = "file:///tmp/tessera-" + new Date().getFullYear() + "-" + String(new Date().getMonth() + 1).padStart(2, "0") + "-" + String(new Date().getDate()).padStart(2, "0") + ".tessera"
-        compare(dialog.selectedFile.toString(), suggested)
-        compare(dialog.currentFile.toString(), suggested)
+        compare(dialog.selectedFile.toString(), "file:///tmp/" + view.exportDefaultName())
         compare(view.exportPath, "")
+        dialog.selectedFile = "file:///tmp/my-backup.tessera"
+        view.chooseExportFile(view.localPath(dialog.selectedFile))
+        compare(exportRequests, [["master", "/tmp/my-backup.tessera"]], "the name the user chose is exported")
     }
 
     function test_opening_a_tessera_file_goes_to_its_password_step() {

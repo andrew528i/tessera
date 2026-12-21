@@ -54,6 +54,7 @@ fun GroupEntriesScreen(group: String, onBack: () -> Unit, onMessage: (String) ->
     val scope = rememberCoroutineScope()
     val selection = remember(group) { GroupSelection(group) }
     var query by remember { mutableStateOf("") }
+    var touched by remember(group) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val name = groups.firstOrNull { it.id == group }?.name.orEmpty()
     val (inside, outside) = remember(entries, query, group) {
@@ -100,14 +101,14 @@ fun GroupEntriesScreen(group: String, onBack: () -> Unit, onMessage: (String) ->
             if (inside.isNotEmpty()) {
                 item(key = "inside") { SectionLabel(stringResource(R.string.vault_in_group, name), Modifier.padding(horizontal = 20.dp)) }
                 items(inside, key = { it.id }) { entry ->
-                    ChooseRow(entry, selection.checked(entry), showGroup = false) { selection.toggle(entry) }
+                    ChooseRow(entry, selection.checked(entry), showGroup = false) { selection.toggle(entry); touched = true }
                 }
             }
             if (outside.isNotEmpty()) {
                 if (inside.isNotEmpty()) item(key = "gap") { Spacer(Modifier.height(12.dp)) }
                 item(key = "outside") { SectionLabel(stringResource(R.string.vault_other_entries), Modifier.padding(horizontal = 20.dp)) }
                 items(outside, key = { it.id }) { entry ->
-                    ChooseRow(entry, selection.checked(entry), showGroup = true) { selection.toggle(entry) }
+                    ChooseRow(entry, selection.checked(entry), showGroup = true) { selection.toggle(entry); touched = true }
                 }
             }
             if (inside.isEmpty() && outside.isEmpty()) {
@@ -116,7 +117,7 @@ fun GroupEntriesScreen(group: String, onBack: () -> Unit, onMessage: (String) ->
                 }
             }
         }
-        if (moves.isEmpty() && !busy) DisabledReason(stringResource(R.string.reason_choose_entries), modifier = Modifier.padding(horizontal = 20.dp), tag = "chooseReason")
+        DisabledReason(stringResource(R.string.reason_choose_entries), modifier = Modifier.padding(horizontal = 20.dp), tag = "chooseReason", show = moves.isEmpty() && !busy && touched)
         PrimaryButton(
             text = saveText,
             onClick = { save() },

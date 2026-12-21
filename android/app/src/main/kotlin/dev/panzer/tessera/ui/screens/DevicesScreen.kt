@@ -5,6 +5,7 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -141,6 +142,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
 
     chosen?.let { device ->
         var name by remember(device.fingerprint) { mutableStateOf(device.name) }
+        var renameTouched by remember(device.fingerprint) { mutableStateOf(false) }
         var removing by remember(device.fingerprint) { mutableStateOf(false) }
         fun confirm() {
             scope.launch(Dispatchers.Main.immediate) {
@@ -164,8 +166,8 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                         Text(stringResource(R.string.devices_remove_text), color = Palette.muted)
                     } else {
                         Column {
-                            TesseraTextField(name, { name = it }, stringResource(R.string.devices_name), imeAction = ImeAction.Done, onDone = { if (name.isNotBlank()) confirm() }, tag = "deviceRename")
-                            if (name.isBlank()) DisabledReason(stringResource(R.string.reason_device_name), modifier = Modifier.padding(top = 8.dp), tag = "deviceNameReason")
+                            TesseraTextField(name, { name = it; renameTouched = true }, stringResource(R.string.devices_name), imeAction = ImeAction.Done, onDone = { if (name.isNotBlank()) confirm() }, tag = "deviceRename")
+                            DisabledReason(stringResource(R.string.reason_device_name), modifier = Modifier.padding(top = 8.dp), tag = "deviceNameReason", show = name.isBlank() && renameTouched)
                         }
                     }
                 },
@@ -308,7 +310,10 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 if (current != null) Text(stringResource(R.string.devices_invite_expired), color = Palette.warning, style = MaterialTheme.typography.bodyMedium)
                 PrimaryButton(text = if (current == null) stringResource(R.string.devices_show_code) else stringResource(R.string.devices_show_new_code), onClick = { create() }, busy = busy, tag = "showInvite")
             } else {
-                QrCode(current.link, stringResource(R.string.devices_pairing_code), modifier = Modifier.padding(vertical = 8.dp).size(300.dp).align(Alignment.CenterHorizontally), tag = "inviteCode")
+                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val side = minOf(maxWidth, 300.dp)
+                    QrCode(current.link, stringResource(R.string.devices_pairing_code), modifier = Modifier.padding(vertical = 8.dp).size(side), tag = "inviteCode")
+                }
                 Text(
                     stringResource(R.string.devices_invite_scan),
                     style = MaterialTheme.typography.bodyMedium,

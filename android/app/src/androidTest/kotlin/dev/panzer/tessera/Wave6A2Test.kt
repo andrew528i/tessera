@@ -60,6 +60,7 @@ class Wave6A2Test {
             runBlocking {
                 app.vault.entries.value.filter { it.title.startsWith("A2 ") }.forEach { runCatching { app.vault.purge(it.id) } }
                 app.vault.groups.value.filter { it.name.startsWith("A2 ") }.forEach { runCatching { app.vault.deleteGroup(it.id) } }
+                app.generated.load().forEach { runCatching { app.vault.forgetGenerated(it.id) } }
             }
             instrumentation.runOnMainSync {
                 app.filters.query.value = ""
@@ -73,6 +74,7 @@ class Wave6A2Test {
                 app.settings.setSetupSeen(setupSeen)
                 app.vault.entries.value.filter { it.title.startsWith("A2 ") }.forEach { runCatching { app.vault.purge(it.id) } }
                 app.vault.groups.value.filter { it.name.startsWith("A2 ") }.forEach { runCatching { app.vault.deleteGroup(it.id) } }
+                app.generated.load().forEach { runCatching { app.vault.forgetGenerated(it.id) } }
             }
         }
     }
@@ -121,6 +123,43 @@ class Wave6A2Test {
     }
 
     @Test
+    fun theGeneratorSheetScrollsToAThirdRecentPasswordAndUsesIt() {
+        val ids = mutableListOf<String>()
+        runBlocking {
+            for ((domain, pass) in listOf("github.com" to "Sheet-Pass-1", "gitlab.com" to "Sheet-Pass-2", "example.org" to "Sheet-Pass-3", "example.net" to "Sheet-Pass-4")) {
+                ids += app.vault.keepGenerated(pass, domain, null, "alex.morgan")
+            }
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "A2 Sheet Scroll", false),
+                    FieldValue("username", "alex.morgan", false),
+                    FieldValue("password", "old-pass-0", true),
+                ),
+                null,
+            )
+        }
+        waitFor("entry:A2 Sheet Scroll")
+        compose.onNodeWithTag("entry:A2 Sheet Scroll").performClick()
+        waitFor("edit")
+        compose.onNodeWithTag("edit").performClick()
+        waitFor("edit:title")
+        compose.onNodeWithTag("generate").performClick()
+        waitFor("generated")
+        val third = ids[1]
+        compose.onNodeWithTag("recent:$third").performScrollTo()
+        compose.onNodeWithTag("recentUse:$third").performScrollTo().performClick()
+        waitGone("generated")
+        compose.onNodeWithTag("save").performClick()
+        waitFor("title")
+        compose.waitForIdle()
+        Thread.sleep(800)
+        val saved = app.vault.entries.value.first { it.title == "A2 Sheet Scroll" }
+        val savedPassword = runBlocking { app.vault.item(saved.id) }.fields.first { it.name == "password" }.value
+        assertEquals("the third recent password filled the field", "Sheet-Pass-2", savedPassword)
+    }
+
+    @Test
     fun theWifiShareSheetCentresALargeCodeAndClosesWithABackButton() {
         runBlocking {
             app.vault.create(
@@ -152,8 +191,8 @@ class Wave6A2Test {
 
     @Test
     fun recentGeneratedPasswordsAreOneStepFromTheEditorAndTheGenerator() {
-        runBlocking {
-            app.vault.keepGenerated("Recent-Pass-1", "github.com", null, "alex.morgan")
+        val first = runBlocking {
+            val id = app.vault.keepGenerated("Recent-Pass-1", "github.com", null, "alex.morgan")
             app.vault.create(
                 Kind.LOGIN,
                 listOf(
@@ -164,6 +203,7 @@ class Wave6A2Test {
                 ),
                 null,
             )
+            id
         }
         waitFor("entry:A2 GitHub")
         compose.onNodeWithTag("entry:A2 GitHub").performClick()
@@ -172,8 +212,8 @@ class Wave6A2Test {
         waitFor("edit:title")
         compose.onNodeWithTag("generate").performClick()
         waitFor("generated")
-        waitFor("recent:Github")
-        compose.onNodeWithTag("recentUse:Github").performClick()
+        waitFor("recent:$first")
+        compose.onNodeWithTag("recentUse:$first").performClick()
         waitGone("generated")
         compose.onNodeWithTag("save").performClick()
         waitFor("title")
@@ -181,17 +221,27 @@ class Wave6A2Test {
         val savedPassword = runBlocking { app.vault.item(saved.id) }.fields.first { it.name == "password" }.value
         assertEquals("the recent password filled the field", "Recent-Pass-1", savedPassword)
 
-        runBlocking { app.vault.keepGenerated("Recent-Pass-2", "github.com", null, "alex.morgan") }
+        val second = runBlocking { app.vault.keepGenerated("Recent-Pass-2", "github.com", null, "alex.morgan") }
         compose.onNodeWithTag("back").performClick()
         waitFor("entries")
         compose.onNodeWithTag("settings").performClick()
         waitFor("syncNow")
         scrollClick("generator")
         waitFor("generatorSample")
-        compose.onNodeWithTag("recent:Github").performScrollTo()
-        waitFor("recent:Github")
-        compose.onNodeWithTag("recentCopy:Github").performClick()
+        compose.onNodeWithTag("recent:$second").performScrollTo()
+        waitFor("recent:$second")
+        compose.onNodeWithTag("recentCopy:$second").performClick()
         compose.waitUntil(5_000) { copied() == "Recent-Pass-2" }
+        runBlocking {
+            listOf("gitlab.com", "example.org", "example.net", "example.com", "example.io").forEachIndexed { index, domain ->
+                app.vault.keepGenerated("Recent-Pass-${index + 3}", domain, null, "alex.morgan")
+            }
+        }
+        compose.waitUntil(10_000) { compose.exists("recentAll") }
+        compose.onNodeWithTag("recentAll").performScrollTo().performClick()
+        waitFor("generated:Gitlab")
+        compose.onNodeWithTag("back").performClick()
+        waitFor("generatorSample")
         compose.onNodeWithTag("back").performClick()
     }
 
@@ -216,6 +266,10 @@ class Wave6A2Test {
         waitFor("edit:title")
         scrollClick("addField")
         waitFor("fieldName")
+        assertTrue("an untouched dialog shows no reason", !compose.exists("fieldNameReason"))
+        compose.onNodeWithTag("fieldName").performTextInput("x")
+        compose.onNodeWithTag("fieldName").performTextClearance()
+        waitFor("fieldNameReason")
         assertEquals("the new field dialog says what is missing", app.getString(R.string.reason_field_name), text("fieldNameReason"))
         compose.onNodeWithTag("fieldName").performTextInput("Card PIN")
         waitGone("fieldNameReason")
@@ -229,16 +283,23 @@ class Wave6A2Test {
         waitFor("groupRow:A2 Work")
         compose.onNodeWithTag("newGroup").performClick()
         waitFor("groupName")
+        assertTrue("an untouched new group dialog shows no reason", !compose.exists("groupNameReason"))
+        compose.onNodeWithTag("groupName").performTextInput("x")
+        compose.onNodeWithTag("groupName").performTextClearance()
+        waitFor("groupNameReason")
         assertEquals("the new group dialog says what is missing", app.getString(R.string.reason_group_name), text("groupNameReason"))
         compose.onNodeWithTag("groupName").performTextInput("Family")
         waitGone("groupNameReason")
         backUntilGone("groupName")
         compose.onNodeWithTag("renameGroup:A2 Work").performClick()
         waitFor("groupName")
-        assertEquals("the rename sheet says the name did not change", app.getString(R.string.reason_group_unchanged), text("groupNameReason"))
+        assertTrue("an untouched rename sheet shows no reason", !compose.exists("groupNameReason"))
         compose.onNodeWithTag("groupName").performTextClearance()
         waitFor("groupNameReason")
         assertEquals("the rename sheet says a name is needed", app.getString(R.string.reason_group_name), text("groupNameReason"))
+        compose.onNodeWithTag("groupName").performTextInput("A2 Work")
+        waitFor("groupNameReason")
+        assertEquals("the rename sheet says the name did not change", app.getString(R.string.reason_group_unchanged), text("groupNameReason"))
         backUntilGone("groupName")
         device.pressBack()
         waitFor("syncNow")
@@ -247,6 +308,10 @@ class Wave6A2Test {
 
         compose.onNodeWithTag("lock").performClick()
         waitFor("password")
+        assertTrue("an untouched unlock screen shows no reason", !compose.exists("unlockReason"))
+        compose.onNodeWithTag("password").performTextInput("x")
+        compose.onNodeWithTag("password").performTextClearance()
+        waitFor("unlockReason")
         assertEquals("the unlock button says what is missing", app.getString(R.string.reason_master_password), text("unlockReason"))
         compose.onNodeWithTag("password").performTextInput(password!!)
         waitGone("unlockReason")
@@ -265,6 +330,11 @@ class Wave6A2Test {
         waitFor("groupMenu:choose")
         compose.onNodeWithTag("groupMenu:choose").performClick()
         waitFor("chooseEntries")
+        assertTrue("an untouched list shows no reason", !compose.exists("chooseReason"))
+        compose.onNodeWithTag("chooseEntry:A2 GitHub").performClick()
+        assertTrue("a choice unlocks the button without a reason", !compose.exists("chooseReason"))
+        compose.onNodeWithTag("chooseEntry:A2 GitHub").performClick()
+        waitFor("chooseReason")
         assertEquals("choosing entries says what is missing", app.getString(R.string.reason_choose_entries), text("chooseReason"))
         compose.onNodeWithTag("chooseEntry:A2 GitHub").performClick()
         waitGone("chooseReason")
@@ -275,6 +345,10 @@ class Wave6A2Test {
         waitFor("syncNow")
         scrollClick("exportBackup")
         waitFor("exportPassword")
+        assertTrue("an untouched export dialog shows no reason", !compose.exists("exportReason"))
+        compose.onNodeWithTag("exportPassword").performTextInput("x")
+        compose.onNodeWithTag("exportPassword").performTextClearance()
+        waitFor("exportReason")
         assertEquals("the export dialog says what is missing", app.getString(R.string.reason_master_password), text("exportReason"))
         compose.onNodeWithTag("exportPassword").performTextInput(password!!)
         waitGone("exportReason")

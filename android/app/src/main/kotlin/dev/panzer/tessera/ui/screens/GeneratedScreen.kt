@@ -61,7 +61,7 @@ fun GeneratedScreen(onBack: () -> Unit, onSave: (GeneratedPassword) -> Unit, onM
     val app = TesseraApplication.of(context)
     val items by app.generated.items.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { runCatching { app.vault.reload() }.onFailure { onMessage(describe(context, it)) } }
+    LaunchedEffect(Unit) { app.vault.refreshGeneratedList() }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {

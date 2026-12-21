@@ -861,7 +861,7 @@ private fun generatorSummary(style: Style, length: Int): String {
 }
 
 @Composable
-fun GeneratorScreen(onBack: () -> Unit) {
+fun GeneratorScreen(onBack: () -> Unit, onGenerated: () -> Unit = {}) {
     val context = LocalContext.current
     val app = TesseraApplication.of(context)
     val settings by app.settings.values.collectAsStateWithLifecycle(null)
@@ -873,7 +873,7 @@ fun GeneratorScreen(onBack: () -> Unit) {
         val generated = runCatching { app.vault.generate(style, length) }.getOrDefault("")
         withContext(Dispatchers.Main.immediate) { sample = generated }
     }
-    LaunchedEffect(Unit) { runCatching { app.vault.reload() } }
+    LaunchedEffect(Unit) { app.vault.refreshGeneratedList() }
     fun choose(option: Style, size: Int) {
         scope.launch(Dispatchers.Main.immediate) { app.settings.setGenerator(option, size) }
     }
@@ -935,9 +935,11 @@ fun GeneratorScreen(onBack: () -> Unit) {
             }
             if (recent.isNotEmpty()) {
                 RecentPasswordsSection(
-                    items = recent.take(5),
+                    items = recent,
                     onUse = null,
                     onCopy = { item -> Clipboard.copy(context, item.password, sensitive = true) },
+                    limit = 5,
+                    onAll = onGenerated,
                 )
             }
         }

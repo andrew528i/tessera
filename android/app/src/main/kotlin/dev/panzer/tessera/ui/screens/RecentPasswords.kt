@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.panzer.tessera.R
@@ -49,13 +51,19 @@ internal fun RecentPasswordsSection(
     onUse: ((GeneratedPassword) -> Unit)?,
     onCopy: (GeneratedPassword) -> Unit,
     modifier: Modifier = Modifier,
+    limit: Int = 0,
+    onAll: (() -> Unit)? = null,
 ) {
+    val shown = if (limit > 0) items.take(limit) else items
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionLabel(stringResource(R.string.recent_passwords_title))
-        items.forEach { item ->
-            Panel(Modifier.testTag("recent:${recentTitle(item)}")) {
+        SectionLabel(stringResource(R.string.generated_title))
+        shown.forEach { item ->
+            Panel(Modifier.testTag("recent:${item.id}")) {
                 RecentPasswordBody(item, onUse, onCopy)
             }
+        }
+        if (onAll != null && items.size > shown.size) {
+            QuietButton(stringResource(R.string.recent_passwords_all), onClick = onAll, tag = "recentAll", flush = true)
         }
     }
 }
@@ -77,6 +85,7 @@ internal fun RecentPasswordBody(
         }
     }
     val title = recentTitle(item)
+    val useLabel = stringResource(R.string.recent_passwords_use_named, title)
     val place = item.domain ?: item.packageName ?: stringResource(R.string.generated_made_on_computer).takeIf { item.place != null } ?: stringResource(R.string.generated_unknown_app)
     Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -103,19 +112,30 @@ internal fun RecentPasswordBody(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            IconAction(if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (shown) stringResource(R.string.generated_hide) else stringResource(R.string.generated_show), { shown = !shown }, tint = Palette.muted)
+            IconAction(
+                if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                stringResource(if (shown) R.string.recent_passwords_hide_named else R.string.recent_passwords_show_named, title),
+                { shown = !shown },
+                tint = Palette.muted,
+                tag = "recentShow:${item.id}",
+            )
             IconAction(
                 if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                stringResource(if (copied) R.string.generator_copied else R.string.generated_copy),
+                if (copied) stringResource(R.string.generated_copied) else stringResource(R.string.recent_passwords_copy_named, title),
                 {
                     copied = true
                     onCopy(item)
                 },
                 tint = if (copied) Palette.accent else Palette.muted,
-                tag = "recentCopy:${title}",
+                tag = "recentCopy:${item.id}",
             )
             if (onUse != null) {
-                QuietButton(stringResource(R.string.recent_passwords_use), onClick = { onUse(item) }, tag = "recentUse:${title}")
+                QuietButton(
+                    stringResource(R.string.recent_passwords_use),
+                    onClick = { onUse(item) },
+                    tag = "recentUse:${item.id}",
+                    modifier = Modifier.semantics { contentDescription = useLabel },
+                )
             }
         }
     }
@@ -126,22 +146,14 @@ internal fun RecentPasswordsList(
     items: List<GeneratedPassword>,
     onUse: ((GeneratedPassword) -> Unit)?,
     onCopy: (GeneratedPassword) -> Unit,
-    limit: Int = 0,
 ) {
-    if (items.isEmpty()) {
-        Text(
-            stringResource(R.string.recent_passwords_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Palette.muted,
-            modifier = Modifier.padding(vertical = 8.dp).testTag("recentEmpty"),
-        )
-        return
-    }
-    val shown = if (limit > 0) items.take(limit) else items
-    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(shown, key = { it.id }) { item ->
-            Panel(Modifier.testTag("recent:${recentTitle(item)}")) {
-                RecentPasswordBody(item, onUse, onCopy)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel(stringResource(R.string.generated_title), Modifier.testTag("recentHeading"))
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(items, key = { it.id }) { item ->
+                Panel(Modifier.testTag("recent:${item.id}")) {
+                    RecentPasswordBody(item, onUse, onCopy)
+                }
             }
         }
     }

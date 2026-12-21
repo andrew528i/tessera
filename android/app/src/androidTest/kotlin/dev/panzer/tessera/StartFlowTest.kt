@@ -61,6 +61,10 @@ class StartFlowTest {
         waitFor("createVault")
         compose.onNodeWithTag("joinVault").performClick()
         waitFor("link")
+        assertTrue("an untouched pair screen shows no reason", !compose.exists("pairReason"))
+        compose.onNodeWithTag("link").performTextInput("x")
+        compose.onNodeWithTag("link").performTextClearance()
+        waitFor("pairReason")
         assertEquals("the pair button says what is missing", app.getString(R.string.reason_pair_link), compose.onNodeWithTag("pairReason", useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") { it.text })
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         waitFor("createVault")

@@ -281,8 +281,10 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
-fun DisabledReason(text: String, modifier: Modifier = Modifier, tag: String = "") {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = Palette.muted, modifier = modifier.testTag(tag))
+fun DisabledReason(text: String, modifier: Modifier = Modifier, tag: String = "", show: Boolean = true) {
+    Box(modifier.heightIn(min = 20.dp)) {
+        if (show) Text(text, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag(tag))
+    }
 }
 
 @Composable

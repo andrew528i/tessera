@@ -8,6 +8,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
@@ -41,6 +43,7 @@ class Wave6A2ShotsTest {
     private val prompts = setOf(Prompts.SERVICE, Prompts.NETWORK, Prompts.SMS, Prompts.NOTIFICATIONS)
     private val language = app.resources.configuration.locales[0].language
     private val root = "/sdcard/Download/wave-6-a2-shots/$language"
+    private var generatedId = ""
 
     private val unlocked = object : ExternalResource() {
         override fun before() {
@@ -57,7 +60,7 @@ class Wave6A2ShotsTest {
                 app.vault.groups.value.filter { it.name.startsWith("A2 ") || it.name == "Family" }.forEach { runCatching { app.vault.deleteGroup(it.id) } }
                 app.generated.load().forEach { runCatching { app.vault.forgetGenerated(it.id) } }
                 app.vault.createGroup("Family")
-                app.vault.keepGenerated("qesZi4-vywjeq-gedgex", "github.com", null, "alex.morgan")
+                generatedId = app.vault.keepGenerated("qesZi4-vywjeq-gedgex", "github.com", null, "alex.morgan")
                 app.vault.create(
                     Kind.LOGIN,
                     listOf(
@@ -136,19 +139,10 @@ class Wave6A2ShotsTest {
             capture(folder, "01-editor-password")
             compose.onNodeWithTag("generate").performClick()
             waitFor("generated")
-            waitFor("recent:Github")
+            waitFor("recent:$generatedId")
             capture(folder, "02-generator-recent")
-            if (compose.exists("usePassword")) {
-                device.pressBack()
-                waitGone("generated")
-            }
-            if (compose.exists("recentPasswords")) {
-                compose.onNodeWithTag("recentPasswords").performClick()
-                waitFor("closeRecent")
-                capture(folder, "03-recent-sheet")
-                compose.onNodeWithTag("closeRecent").performClick()
-                waitGone("closeRecent")
-            }
+            device.pressBack()
+            waitGone("generated")
             compose.onNodeWithTag("cancel").performClick()
             waitFor("title")
             compose.onNodeWithTag("back").performClick()
@@ -158,6 +152,9 @@ class Wave6A2ShotsTest {
             clickScrolled("groups")
             waitFor("groupRow:Family")
             compose.onNodeWithTag("newGroup").performClick()
+            waitFor("groupName")
+            compose.onNodeWithTag("groupName").performTextInput("x")
+            compose.onNodeWithTag("groupName").performTextClearance()
             waitFor("groupNameReason")
             capture(folder, "04-new-group-reason")
             device.pressBack()

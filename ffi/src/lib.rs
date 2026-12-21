@@ -361,12 +361,20 @@ pub struct AttachmentInfo {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct OptionValue {
+    pub name: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct ItemDetails {
     pub entry: Entry,
     pub fields: Vec<Field>,
     pub attachments: Vec<AttachmentInfo>,
     pub history: u32,
     pub revision: String,
+    #[uniffi(default)]
+    pub options: Vec<OptionValue>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -1707,6 +1715,7 @@ impl Tessera {
                     .collect(),
                 history: item.history.len() as u32,
                 revision: tessera_core::item::revision(item),
+                options: item.options().into_iter().map(|(name, value)| OptionValue { name, value }).collect(),
             })
         })
     }
@@ -3172,6 +3181,34 @@ mod tests {
         assert!(results[0].applied);
         assert_eq!(results[0].record, ordinary_record);
         assert!(tessera.entries().unwrap().iter().any(|entry| entry.title == "Ordinary locked"));
+    }
+
+    #[test]
+    fn entry_options_go_through_the_ffi_and_markdown_is_detected() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera.create_vault("correct horse battery".into(), "Pixel".into()).unwrap();
+        let note = tessera
+            .create(
+                Kind::Note,
+                vec![
+                    FieldValue { name: "title".into(), value: Some("Plan".into()), protected: false },
+                    FieldValue { name: "notes".into(), value: Some("# Trip\n- tickets".into()), protected: false },
+                ],
+                None,
+            )
+            .unwrap();
+        let details = tessera.item(note.clone()).unwrap();
+        assert!(details.options.iter().any(|option| option.name == "option.markdown" && option.value == "on"));
+        tessera.update(note.clone(), vec![FieldValue { name: "option.markdown".into(), value: Some("off".into()), protected: false }]).unwrap();
+        let details = tessera.item(note.clone()).unwrap();
+        assert!(details.options.iter().any(|option| option.name == "option.markdown" && option.value == "off"));
+        tessera.update(note.clone(), vec![FieldValue { name: "notes".into(), value: Some("# Trip\n**soon**".into()), protected: false }]).unwrap();
+        let details = tessera.item(note).unwrap();
+        assert_eq!(details.options.len(), 1, "an option is not listed as an entry field");
+        assert_eq!(details.options[0].name, "option.markdown");
+        assert_eq!(details.options[0].value, "off");
+        assert!(details.fields.iter().all(|field| field.name != "option.markdown"));
     }
 
     #[test]

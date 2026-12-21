@@ -133,15 +133,12 @@
     <string name="hidden_password">Hidden password, at least 8 characters</string>
     <string name="hidden_repeat">Repeat the hidden password</string>
     <string name="hidden_different">The hidden password must be different from the master password</string>
-    <string name="hidden_create_option">Create a hidden space</string>
-    <string name="hidden_keep_password">Leave the new password empty to keep the current one.</string>
     <string name="hidden_created">Hidden space created. Unlock with the hidden password to open it.</string>
     <string name="hidden_creating">Creating…</string>
-    <string name="hidden_warning_waiting">Deniability is weaker: not every device understands the hidden space yet</string>
-    <string name="hidden_warning_size">Deniability is weaker: the hidden space is larger than its target</string>
+    <string name="hidden_warning_waiting">Update your other devices to change or delete this hidden space.</string>
+    <string name="hidden_warning_size">This hidden space is getting large. Someone who studies your vault could suspect it is there.</string>
     <string name="hidden_spaces_title">Hidden spaces</string>
-    <string name="hidden_spaces_link">Hidden spaces</string>
-    <string name="hidden_spaces_intro">A hidden space is a separate set of entries with its own password. Nothing in the ordinary vault shows that it exists.</string>
+    <string name="hidden_spaces_intro">A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault shows that they exist.</string>
     <string name="hidden_create_section">Create a hidden space</string>
     <string name="hidden_delete_section">Delete a hidden space</string>
     <string name="hidden_delete_hint">Enter the password of the hidden space you want to delete.</string>
@@ -150,7 +147,14 @@
     <string name="hidden_reason_empty">Enter the hidden password</string>
     <string name="hidden_reason_repeat">Repeat the hidden password</string>
     <string name="hidden_delete_confirm_title">Delete this hidden space?</string>
-    <string name="hidden_delete_confirm_text">Its entries will be wiped permanently, and its rows become random data like the rest. Nothing will show that it existed.</string>
+    <string name="hidden_delete_confirm_text">This deletes the hidden space and its entries on this phone. Other devices delete it when they next sync. Copies made earlier, such as backups or devices that have not synced yet, can still open it with its password.</string>
     <string name="hidden_deleted">Hidden space deleted</string>
     <string name="hidden_biometric_title">Confirm it is you</string>
+    <string name="hidden_deleting">Deleting…</string>
+    <string name="hidden_reason_delete_empty">Enter the hidden space password</string>
+    <string name="hidden_delete_this_section">Delete this hidden space</string>
+    <string name="hidden_delete_this_action">Delete this hidden space</string>
+    <string name="hidden_deleted_unlock">Hidden space deleted. Unlock with your master password.</string>
+    <string name="hidden_cancelled">Cancelled. Nothing was changed.</string>
+    <string name="hidden_spaces_inside_intro">You are in this hidden space. Enter its password to delete it. To create another hidden space, unlock the ordinary vault with your master password.</string>
 </resources>

@@ -152,13 +152,14 @@ class Biometric(private val context: Context) {
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        Diagnostics.log("vault", "confirmation prompt closed with error $errorCode")
                         if (continuation.isActive) continuation.resume(false)
                     }
                 },
             )
             val info = BiometricPrompt.PromptInfo.Builder()
                 .setTitle(title)
-                .setNegativeButtonText(context.getString(R.string.biometric_use_password))
+                .setNegativeButtonText(context.getString(R.string.settings_cancel))
                 .setAllowedAuthenticators(BIOMETRIC_STRONG)
                 .build()
             prompt.authenticate(info)

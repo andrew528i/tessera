@@ -134,15 +134,12 @@
     <string name="hidden_password">Password nascosta, almeno 8 caratteri</string>
     <string name="hidden_repeat">Ripeti la password nascosta</string>
     <string name="hidden_different">La password nascosta deve essere diversa dalla password principale</string>
-    <string name="hidden_create_option">Crea uno spazio nascosto</string>
-    <string name="hidden_keep_password">Lascia vuota la nuova password per mantenere quella attuale.</string>
     <string name="hidden_created">Spazio nascosto creato. Sblocca con la password nascosta per aprirlo.</string>
     <string name="hidden_creating">Creazione…</string>
-    <string name="hidden_warning_waiting">La negazione è più debole: non tutti i dispositivi comprendono ancora lo spazio nascosto</string>
-    <string name="hidden_warning_size">La negazione è più debole: lo spazio nascosto è più grande del suo obiettivo</string>
+    <string name="hidden_warning_waiting">Aggiorna gli altri dispositivi per modificare o eliminare questo spazio nascosto.</string>
+    <string name="hidden_warning_size">Questo spazio nascosto sta diventando grande. Chi studia la tua cassaforte potrebbe sospettarne l\'esistenza.</string>
     <string name="hidden_spaces_title">Spazi nascosti</string>
-    <string name="hidden_spaces_link">Spazi nascosti</string>
-    <string name="hidden_spaces_intro">Uno spazio nascosto è un insieme separato di voci con la propria password. Nulla nella cassaforte normale indica che esiste.</string>
+    <string name="hidden_spaces_intro">Uno spazio nascosto è un insieme separato di voci con la propria password. Puoi crearne più di uno. Nulla nella cassaforte normale indica che esistono.</string>
     <string name="hidden_create_section">Crea uno spazio nascosto</string>
     <string name="hidden_delete_section">Elimina uno spazio nascosto</string>
     <string name="hidden_delete_hint">Inserisci la password dello spazio nascosto che vuoi eliminare.</string>
@@ -151,7 +148,14 @@
     <string name="hidden_reason_empty">Inserisci la password nascosta</string>
     <string name="hidden_reason_repeat">Ripeti la password nascosta</string>
     <string name="hidden_delete_confirm_title">Eliminare questo spazio nascosto?</string>
-    <string name="hidden_delete_confirm_text">Le sue voci saranno cancellate per sempre e le sue righe diventeranno dati casuali come il resto. Nulla mostrerà che è esistito.</string>
+    <string name="hidden_delete_confirm_text">Questo elimina lo spazio nascosto e le sue voci su questo telefono. Gli altri dispositivi lo elimineranno alla prossima sincronizzazione. Le copie precedenti, come i backup o i dispositivi non ancora sincronizzati, possono ancora aprirlo con la sua password.</string>
     <string name="hidden_deleted">Spazio nascosto eliminato</string>
     <string name="hidden_biometric_title">Conferma che sei tu</string>
+    <string name="hidden_deleting">Eliminazione…</string>
+    <string name="hidden_reason_delete_empty">Inserisci la password dello spazio nascosto</string>
+    <string name="hidden_delete_this_section">Elimina questo spazio nascosto</string>
+    <string name="hidden_delete_this_action">Elimina questo spazio nascosto</string>
+    <string name="hidden_deleted_unlock">Spazio nascosto eliminato. Sblocca con la password principale.</string>
+    <string name="hidden_cancelled">Annullato. Nulla è stato cambiato.</string>
+    <string name="hidden_spaces_inside_intro">Sei in questo spazio nascosto. Inserisci la sua password per eliminarlo. Per crearne un altro, sblocca la cassaforte normale con la password principale.</string>
 </resources>

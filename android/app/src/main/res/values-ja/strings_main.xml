@@ -130,15 +130,12 @@
     <string name="hidden_password">隠しパスワード（8文字以上）</string>
     <string name="hidden_repeat">隠しパスワードを再入力</string>
     <string name="hidden_different">隠しパスワードはマスターパスワードと異なる必要があります</string>
-    <string name="hidden_create_option">隠しスペースを作成</string>
-    <string name="hidden_keep_password">現在のパスワードを使い続ける場合は、新しいパスワードを空のままにしてください。</string>
     <string name="hidden_created">隠しスペースを作成しました。開くには隠しパスワードでロックを解除してください。</string>
     <string name="hidden_creating">作成中…</string>
-    <string name="hidden_warning_waiting">否認可能性が弱まります：まだすべての端末が隠しスペースに対応していません</string>
-    <string name="hidden_warning_size">否認可能性が弱まります：隠しスペースが目標サイズを超えています</string>
+    <string name="hidden_warning_waiting">この隠しスペースを変更または削除するには、他の端末を更新してください。</string>
+    <string name="hidden_warning_size">この隠しスペースは大きくなっています。保管庫を詳しく調べる人は存在を疑うかもしれません。</string>
     <string name="hidden_spaces_title">隠しスペース</string>
-    <string name="hidden_spaces_link">隠しスペース</string>
-    <string name="hidden_spaces_intro">隠しスペースは独自のパスワードを持つ別のエントリーの集まりです。通常の保管庫には存在の痕跡が何も残りません。</string>
+    <string name="hidden_spaces_intro">隠しスペースは独自のパスワードを持つ別のエントリーの集まりです。複数作成できます。通常の保管庫には存在の痕跡が何も残りません。</string>
     <string name="hidden_create_section">隠しスペースを作成</string>
     <string name="hidden_delete_section">隠しスペースを削除</string>
     <string name="hidden_delete_hint">削除する隠しスペースのパスワードを入力してください。</string>
@@ -147,7 +144,14 @@
     <string name="hidden_reason_empty">隠しパスワードを入力してください</string>
     <string name="hidden_reason_repeat">隠しパスワードをもう一度入力してください</string>
     <string name="hidden_delete_confirm_title">この隠しスペースを削除しますか？</string>
-    <string name="hidden_delete_confirm_text">エントリーは完全に消去され、行は他のものと同じランダムなデータになります。存在していたことは何も示されません。</string>
+    <string name="hidden_delete_confirm_text">この操作でこの端末から隠しスペースとそのエントリーを削除します。他の端末は次に同期するときに削除します。以前に作られたコピー（バックアップやまだ同期していない端末）は、そのパスワードで開くことができます。</string>
     <string name="hidden_deleted">隠しスペースを削除しました</string>
     <string name="hidden_biometric_title">本人確認</string>
+    <string name="hidden_deleting">削除中…</string>
+    <string name="hidden_reason_delete_empty">隠しスペースのパスワードを入力してください</string>
+    <string name="hidden_delete_this_section">この隠しスペースを削除</string>
+    <string name="hidden_delete_this_action">この隠しスペースを削除</string>
+    <string name="hidden_deleted_unlock">隠しスペースを削除しました。マスターパスワードでロックを解除してください。</string>
+    <string name="hidden_cancelled">キャンセルしました。何も変更されていません。</string>
+    <string name="hidden_spaces_inside_intro">この隠しスペースを開いています。削除するにはパスワードを入力してください。別の隠しスペースを作るには、マスターパスワードで通常の保管庫のロックを解除してください。</string>
 </resources>

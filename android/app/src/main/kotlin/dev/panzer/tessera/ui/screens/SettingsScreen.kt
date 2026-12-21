@@ -5,7 +5,9 @@ import android.content.Intent
 import android.text.format.DateUtils
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -113,10 +115,10 @@ import uniffi.tessera.Style
 import uniffi.tessera.generatorLengths
 
 @Composable
-internal fun Header(title: String, onBack: () -> Unit, action: @Composable () -> Unit = {}) {
+internal fun Header(title: String, onBack: () -> Unit, titleModifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back), onBack, tag = "back")
-        Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.weight(1f).then(titleModifier))
         action()
     }
 }
@@ -173,7 +175,11 @@ fun SettingsScreen(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 32.dp),
     ) {
-        Header(stringResource(R.string.settings_title), onBack)
+        Header(
+            stringResource(R.string.settings_title),
+            onBack,
+            titleModifier = Modifier.combinedClickable(onClick = {}, onLongClick = onHiddenSpaces).testTag("settingsTitle"),
+        )
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Column {
                 SectionLabel(stringResource(R.string.settings_sync_section))
@@ -507,15 +513,11 @@ fun SettingsScreen(
             changing = false
             if (message != null) onMessage(message)
         },
-        onHiddenSpaces = {
-            changing = false
-            onHiddenSpaces()
-        },
     )
 }
 
 @Composable
-private fun ChangePassword(onDone: (String?) -> Unit, onHiddenSpaces: () -> Unit) {
+private fun ChangePassword(onDone: (String?) -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val app = TesseraApplication.of(context)
@@ -556,7 +558,6 @@ private fun ChangePassword(onDone: (String?) -> Unit, onHiddenSpaces: () -> Unit
                     TesseraTextField(repeat, { repeat = it }, stringResource(R.string.settings_repeat_password), secret = true, imeAction = ImeAction.Done, onDone = { if (ready) change() }, tag = "repeatPassword")
                     if (repeat.isNotEmpty() && repeat != new) Text(stringResource(R.string.settings_passwords_differ), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(R.string.settings_password_spreads), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
-                    QuietButton(stringResource(R.string.hidden_spaces_link), onClick = { if (!busy) onHiddenSpaces() }, flush = true, tag = "hiddenSpacesLink")
                     error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
                 }
             },
@@ -574,6 +575,7 @@ private fun ChangePassword(onDone: (String?) -> Unit, onHiddenSpaces: () -> Unit
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HiddenSpacesScreen(activity: FragmentActivity, onBack: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
@@ -583,39 +585,55 @@ fun HiddenSpacesScreen(activity: FragmentActivity, onBack: () -> Unit, onMessage
     val scope = rememberCoroutineScope()
     val hiddenInfo by vault.hiddenInfo.collectAsStateWithLifecycle()
     val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
+    val inside = vault.isHidden()
     var newPassword by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
     var deletePassword by remember { mutableStateOf("") }
+    var newTouched by remember { mutableStateOf(false) }
+    var repeatTouched by remember { mutableStateOf(false) }
+    var deleteTouched by remember { mutableStateOf(false) }
     var busyCreate by remember { mutableStateOf(false) }
     var busyDelete by remember { mutableStateOf(false) }
     var createError by remember { mutableStateOf<String?>(null) }
     var deleteError by remember { mutableStateOf<String?>(null) }
+    var createNote by remember { mutableStateOf<String?>(null) }
+    var deleteNote by remember { mutableStateOf<String?>(null) }
     var confirming by remember { mutableStateOf(false) }
-    val createReason = when {
+    val createReady = newPassword.length >= 8 && repeat == newPassword
+    val newReason = if (newTouched) when {
         newPassword.isEmpty() -> stringResource(R.string.hidden_reason_empty)
         newPassword.length < 8 -> stringResource(R.string.settings_password_short)
+        else -> null
+    } else null
+    val repeatReason = if (repeatTouched) when {
         repeat.isEmpty() -> stringResource(R.string.hidden_reason_repeat)
         repeat != newPassword -> stringResource(R.string.settings_passwords_differ)
         else -> null
-    }
-    val deleteReason = if (deletePassword.isEmpty()) stringResource(R.string.hidden_reason_empty) else null
+    } else null
+    val deleteReason = if (deleteTouched && deletePassword.isEmpty()) stringResource(R.string.hidden_reason_delete_empty) else null
+    val deleteReady = deletePassword.isNotEmpty() && !busyCreate && !busyDelete
 
     suspend fun confirmed(): Boolean =
         if (!app.biometric.available || !app.biometric.enrolled || !settings.biometric) true else app.biometric.confirm(activity, resources.getString(R.string.hidden_biometric_title))
 
     fun create() {
-        if (createReason != null || busyCreate || busyDelete) return
+        if (!createReady || busyCreate || busyDelete) return
         busyCreate = true
         createError = null
+        createNote = null
         scope.launch(Dispatchers.Main.immediate) {
             if (confirmed()) {
                 runCatching { app.vault.createHiddenSpaceOpen(newPassword) }
                     .onSuccess {
                         newPassword = ""
                         repeat = ""
+                        newTouched = false
+                        repeatTouched = false
                         onMessage(resources.getString(R.string.hidden_created))
                     }
                     .onFailure { createError = describe(context, it) }
+            } else {
+                createNote = resources.getString(R.string.hidden_cancelled)
             }
             busyCreate = false
         }
@@ -625,14 +643,18 @@ fun HiddenSpacesScreen(activity: FragmentActivity, onBack: () -> Unit, onMessage
         if (deletePassword.isEmpty() || busyCreate || busyDelete) return
         busyDelete = true
         deleteError = null
+        deleteNote = null
         scope.launch(Dispatchers.Main.immediate) {
             if (confirmed()) {
                 runCatching { app.vault.deleteHiddenSpace(deletePassword) }
-                    .onSuccess {
+                    .onSuccess { closed ->
                         deletePassword = ""
-                        onMessage(resources.getString(R.string.hidden_deleted))
+                        deleteTouched = false
+                        if (!closed) onMessage(resources.getString(R.string.hidden_deleted))
                     }
                     .onFailure { deleteError = describe(context, it) }
+            } else {
+                deleteNote = resources.getString(R.string.hidden_cancelled)
             }
             confirming = false
             busyDelete = false
@@ -643,7 +665,7 @@ fun HiddenSpacesScreen(activity: FragmentActivity, onBack: () -> Unit, onMessage
         Header(stringResource(R.string.hidden_spaces_title), onBack)
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text(
-                stringResource(R.string.hidden_spaces_intro),
+                stringResource(if (inside) R.string.hidden_spaces_inside_intro else R.string.hidden_spaces_intro),
                 color = Palette.muted,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag("hiddenIntro"),
@@ -654,54 +676,64 @@ fun HiddenSpacesScreen(activity: FragmentActivity, onBack: () -> Unit, onMessage
                     if (info.weakerDeniability) Text(stringResource(R.string.hidden_warning_size), color = Palette.warning, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            Column {
-                SectionLabel(stringResource(R.string.hidden_create_section))
-                Panel {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TesseraTextField(
-                            newPassword,
-                            { newPassword = it; createError = null },
-                            stringResource(R.string.hidden_password),
-                            secret = true,
-                            tag = "hiddenNewPassword",
-                        )
-                        TesseraTextField(
-                            repeat,
-                            { repeat = it; createError = null },
-                            stringResource(R.string.hidden_repeat),
-                            secret = true,
-                            imeAction = ImeAction.Done,
-                            onDone = { create() },
-                            tag = "hiddenRepeat",
-                        )
-                        createReason?.let {
-                            Text(it, color = Palette.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("hiddenCreateReason"))
+            if (!inside) {
+                Column {
+                    SectionLabel(stringResource(R.string.hidden_create_section))
+                    Panel {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            TesseraTextField(
+                                newPassword,
+                                { newPassword = it; newTouched = true; createError = null; createNote = null },
+                                stringResource(R.string.hidden_password),
+                                secret = true,
+                                tag = "hiddenNewPassword",
+                            )
+                            newReason?.let {
+                                Text(it, color = Palette.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("hiddenCreateReason"))
+                            }
+                            TesseraTextField(
+                                repeat,
+                                { repeat = it; repeatTouched = true; createError = null; createNote = null },
+                                stringResource(R.string.hidden_repeat),
+                                secret = true,
+                                imeAction = ImeAction.Done,
+                                onDone = { create() },
+                                tag = "hiddenRepeat",
+                            )
+                            repeatReason?.let {
+                                Text(it, color = Palette.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("hiddenRepeatReason"))
+                            }
+                            createError?.let {
+                                Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("hiddenCreateError"))
+                            }
+                            createNote?.let {
+                                Text(it, color = Palette.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("hiddenCreateCancelled"))
+                            }
+                            PrimaryButton(
+                                text = if (busyCreate) stringResource(R.string.hidden_creating) else stringResource(R.string.edit_create),
+                                onClick = { create() },
+                                enabled = createReady && !busyDelete,
+                                busy = busyCreate,
+                                tag = "hiddenCreate",
+                            )
                         }
-                        createError?.let {
-                            Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("hiddenCreateError"))
-                        }
-                        PrimaryButton(
-                            text = if (busyCreate) stringResource(R.string.hidden_creating) else stringResource(R.string.edit_create),
-                            onClick = { create() },
-                            enabled = createReason == null,
-                            busy = busyCreate,
-                            tag = "hiddenCreate",
-                        )
                     }
                 }
             }
             Column {
-                SectionLabel(stringResource(R.string.hidden_delete_section))
+                SectionLabel(stringResource(if (inside) R.string.hidden_delete_this_section else R.string.hidden_delete_section))
                 Panel {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(stringResource(R.string.hidden_delete_hint), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
+                        if (!inside) {
+                            Text(stringResource(R.string.hidden_delete_hint), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
+                        }
                         TesseraTextField(
                             deletePassword,
-                            { deletePassword = it; deleteError = null },
+                            { deletePassword = it; deleteTouched = true; deleteError = null; deleteNote = null },
                             stringResource(R.string.hidden_delete_field),
                             secret = true,
                             imeAction = ImeAction.Done,
-                            onDone = { if (deletePassword.isNotEmpty() && !busyDelete) confirming = true },
+                            onDone = { if (deleteReady) confirming = true },
                             tag = "hiddenDeletePassword",
                         )
                         deleteReason?.let {
@@ -710,10 +742,15 @@ fun HiddenSpacesScreen(activity: FragmentActivity, onBack: () -> Unit, onMessage
                         deleteError?.let {
                             Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("hiddenDeleteError"))
                         }
+                        deleteNote?.let {
+                            Text(it, color = Palette.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("hiddenDeleteCancelled"))
+                        }
                         OutlinedButton(
-                            text = stringResource(R.string.hidden_delete_action),
-                            onClick = { if (deletePassword.isNotEmpty() && !busyDelete) confirming = true },
-                            color = if (deletePassword.isNotEmpty() && !busyDelete) Palette.danger else Palette.faint,
+                            text = stringResource(if (inside) R.string.hidden_delete_this_action else R.string.hidden_delete_action),
+                            onClick = { if (deleteReady) confirming = true },
+                            color = if (deleteReady) Palette.danger else Palette.faint,
+                            enabled = deleteReady,
+                            busy = busyDelete,
                             tag = "hiddenDelete",
                         )
                     }
@@ -729,10 +766,10 @@ fun HiddenSpacesScreen(activity: FragmentActivity, onBack: () -> Unit, onMessage
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
                 title = { Text(stringResource(R.string.hidden_delete_confirm_title)) },
-                text = { Text(stringResource(R.string.hidden_delete_confirm_text), color = Palette.muted) },
+                text = { Text(stringResource(R.string.hidden_delete_confirm_text), color = Palette.muted, modifier = Modifier.verticalScroll(rememberScrollState())) },
                 confirmButton = {
                     TextButton(onClick = { remove() }, enabled = !busyDelete, modifier = Modifier.testTag("hiddenDeleteConfirm")) {
-                        Text(if (busyDelete) stringResource(R.string.hidden_creating) else stringResource(R.string.settings_delete_forever), color = Palette.danger)
+                        Text(if (busyDelete) stringResource(R.string.hidden_deleting) else stringResource(R.string.settings_delete_forever), color = Palette.danger)
                     }
                 },
                 dismissButton = { TextButton(onClick = { confirming = false }, enabled = !busyDelete) { Text(stringResource(R.string.settings_cancel)) } },

@@ -4,7 +4,10 @@ import android.content.Context
 import dev.panzer.tessera.R
 import uniffi.tessera.TesseraException
 
+class SessionClosed : Exception()
+
 fun describe(context: Context, error: Throwable): String = when (error) {
+    is SessionClosed -> context.getString(R.string.error_locked)
     is TesseraException.WrongPassword -> context.getString(R.string.error_wrong_password)
     is TesseraException.Locked -> context.getString(R.string.error_locked)
     is TesseraException.Rekeyed -> context.getString(R.string.error_rekeyed)
@@ -90,6 +93,7 @@ object CoreMessages {
         "the hidden password must be different from the ordinary one" to R.string.core_hidden_password_same,
         "this vault already has a hidden space with that password" to R.string.core_hidden_already_exists,
         "every device needs to update before the hidden space can change" to R.string.core_hidden_waiting_for_change,
+        "a hidden space is deleted from the hidden space itself" to R.string.core_hidden_delete_inside,
         "every device must be updated before this save can be kept" to R.string.core_hidden_waiting_for_save,
         "Biometrics open only the ordinary space" to R.string.core_biometrics_ordinary_only,
     )

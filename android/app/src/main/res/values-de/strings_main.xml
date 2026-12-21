@@ -133,15 +133,12 @@
     <string name="hidden_password">Verstecktes Passwort, mindestens 8 Zeichen</string>
     <string name="hidden_repeat">Verstecktes Passwort wiederholen</string>
     <string name="hidden_different">Das versteckte Passwort muss sich vom Master-Passwort unterscheiden</string>
-    <string name="hidden_create_option">Versteckten Bereich erstellen</string>
-    <string name="hidden_keep_password">Lass das neue Passwort leer, um das aktuelle zu behalten.</string>
     <string name="hidden_created">Versteckter Bereich erstellt. Entsperre mit dem versteckten Passwort, um ihn zu öffnen.</string>
     <string name="hidden_creating">Wird erstellt…</string>
-    <string name="hidden_warning_waiting">Die Abstreitbarkeit ist schwächer: Noch versteht nicht jedes Gerät den versteckten Bereich</string>
-    <string name="hidden_warning_size">Die Abstreitbarkeit ist schwächer: Der versteckte Bereich ist größer als sein Ziel</string>
+    <string name="hidden_warning_waiting">Aktualisiere deine anderen Geräte, um diesen versteckten Bereich zu ändern oder zu löschen.</string>
+    <string name="hidden_warning_size">Dieser versteckte Bereich wird groß. Wer deinen Tresor genau prüft, könnte ihn vermuten.</string>
     <string name="hidden_spaces_title">Versteckte Bereiche</string>
-    <string name="hidden_spaces_link">Versteckte Bereiche</string>
-    <string name="hidden_spaces_intro">Ein versteckter Bereich ist ein eigener Satz Einträge mit eigenem Passwort. Im normalen Tresor deutet nichts darauf hin, dass er existiert.</string>
+    <string name="hidden_spaces_intro">Ein versteckter Bereich ist ein eigener Satz Einträge mit eigenem Passwort. Du kannst mehrere anlegen. Im normalen Tresor deutet nichts darauf hin, dass sie existieren.</string>
     <string name="hidden_create_section">Versteckten Bereich erstellen</string>
     <string name="hidden_delete_section">Versteckten Bereich löschen</string>
     <string name="hidden_delete_hint">Gib das Passwort des versteckten Bereichs ein, den du löschen möchtest.</string>
@@ -150,7 +147,14 @@
     <string name="hidden_reason_empty">Gib das versteckte Passwort ein</string>
     <string name="hidden_reason_repeat">Wiederhole das versteckte Passwort</string>
     <string name="hidden_delete_confirm_title">Diesen versteckten Bereich löschen?</string>
-    <string name="hidden_delete_confirm_text">Seine Einträge werden endgültig gelöscht und seine Zeilen werden zu Zufallsdaten wie der Rest. Nichts wird zeigen, dass er existiert hat.</string>
+    <string name="hidden_delete_confirm_text">Damit werden der versteckte Bereich und seine Einträge auf diesem Telefon gelöscht. Andere Geräte löschen ihn beim nächsten Abgleich. Frühere Kopien wie Backups oder noch nicht abgeglichene Geräte lassen sich weiterhin mit seinem Passwort öffnen.</string>
     <string name="hidden_deleted">Versteckter Bereich gelöscht</string>
     <string name="hidden_biometric_title">Bestätige, dass du es bist</string>
+    <string name="hidden_deleting">Wird gelöscht…</string>
+    <string name="hidden_reason_delete_empty">Gib das Passwort des versteckten Bereichs ein</string>
+    <string name="hidden_delete_this_section">Diesen versteckten Bereich löschen</string>
+    <string name="hidden_delete_this_action">Diesen versteckten Bereich löschen</string>
+    <string name="hidden_deleted_unlock">Versteckter Bereich gelöscht. Entsperre mit deinem Master-Passwort.</string>
+    <string name="hidden_cancelled">Abgebrochen. Nichts wurde geändert.</string>
+    <string name="hidden_spaces_inside_intro">Du bist in diesem versteckten Bereich. Gib sein Passwort ein, um ihn zu löschen. Um einen weiteren anzulegen, entsperre den normalen Tresor mit deinem Master-Passwort.</string>
 </resources>

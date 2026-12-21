@@ -96,9 +96,10 @@
     <string name="core_field_limit">Los campos pueden ocupar como máximo 64 KB</string>
     <string name="core_import_firefox_primary_password">Este perfil de Firefox tiene una contraseña principal. Exporta los inicios de sesión de Firefox a un archivo</string>
     <string name="core_hidden_password_short">La contraseña oculta debe tener al menos 8 caracteres</string>
-    <string name="core_hidden_password_same">La contraseña oculta debe ser diferente de la normal</string>
-    <string name="core_hidden_already_exists">Esta bóveda ya tiene un espacio oculto con esa contraseña</string>
-    <string name="core_hidden_waiting_for_change">Todos los dispositivos deben actualizarse antes de cambiar el espacio oculto</string>
+    <string name="core_hidden_password_same">La contraseña oculta debe ser diferente de la contraseña maestra</string>
+    <string name="core_hidden_already_exists">Otro espacio oculto ya usa esa contraseña</string>
+    <string name="core_hidden_waiting_for_change">Actualiza los demás dispositivos antes de cambiar o eliminar un espacio oculto</string>
     <string name="core_hidden_waiting_for_save">Todos los dispositivos deben actualizarse para poder guardar este inicio de sesión</string>
     <string name="core_biometrics_ordinary_only">La biometría solo abre el espacio normal</string>
+    <string name="core_hidden_delete_inside">Abre el espacio oculto para eliminarlo</string>
 </resources>

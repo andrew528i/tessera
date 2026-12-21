@@ -96,9 +96,10 @@
     <string name="core_field_limit">Поля могут быть не больше 64 KB</string>
     <string name="core_import_firefox_primary_password">В этом профиле Firefox задан основной пароль. Экспортируйте логины из Firefox в файл</string>
     <string name="core_hidden_password_short">Скрытый пароль должен содержать не менее 8 символов</string>
-    <string name="core_hidden_password_same">Скрытый пароль должен отличаться от обычного</string>
-    <string name="core_hidden_already_exists">В этом хранилище уже есть скрытое пространство с таким паролем</string>
-    <string name="core_hidden_waiting_for_change">Чтобы изменить скрытое пространство, сначала обновите все устройства</string>
+    <string name="core_hidden_password_same">Скрытый пароль должен отличаться от мастер-пароля</string>
+    <string name="core_hidden_already_exists">Этот пароль уже используется другим скрытым пространством</string>
+    <string name="core_hidden_waiting_for_change">Обновите все остальные устройства, прежде чем менять или удалять скрытое пространство</string>
     <string name="core_hidden_waiting_for_save">Чтобы сохранить этот логин, сначала обновите все устройства</string>
     <string name="core_biometrics_ordinary_only">Биометрия открывает только обычное пространство</string>
+    <string name="core_hidden_delete_inside">Откройте скрытое пространство, чтобы удалить его</string>
 </resources>

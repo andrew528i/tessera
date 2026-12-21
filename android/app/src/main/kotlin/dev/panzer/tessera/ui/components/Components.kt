@@ -249,15 +249,15 @@ fun PrimaryButton(
 }
 
 @Composable
-fun OutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "", fill: Boolean = true) {
+fun OutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "", fill: Boolean = true, enabled: Boolean = true, busy: Boolean = false) {
     val shape = MaterialTheme.shapes.small
     Box(
         modifier = modifier
             .widthIn(min = 96.dp)
             .heightIn(min = 44.dp)
             .clip(shape)
-            .border(1.dp, color, shape)
-            .clickable(onClick = onClick)
+            .border(1.dp, if (enabled) color else Palette.faint, shape)
+            .clickable(enabled = enabled && !busy, onClick = onClick)
             .padding(horizontal = 20.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center,

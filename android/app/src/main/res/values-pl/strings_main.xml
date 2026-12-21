@@ -139,15 +139,12 @@
     <string name="hidden_password">Ukryte hasło, co najmniej 8 znaków</string>
     <string name="hidden_repeat">Powtórz ukryte hasło</string>
     <string name="hidden_different">Ukryte hasło musi różnić się od hasła głównego</string>
-    <string name="hidden_create_option">Utwórz ukrytą przestrzeń</string>
-    <string name="hidden_keep_password">Zostaw nowe hasło puste, aby zachować obecne.</string>
     <string name="hidden_created">Utworzono ukrytą przestrzeń. Odblokuj ukrytym hasłem, aby ją otworzyć.</string>
     <string name="hidden_creating">Tworzenie…</string>
-    <string name="hidden_warning_waiting">Zaprzeczalność jest słabsza: nie wszystkie urządzenia rozumieją jeszcze ukrytą przestrzeń</string>
-    <string name="hidden_warning_size">Zaprzeczalność jest słabsza: ukryta przestrzeń jest większa niż jej cel</string>
+    <string name="hidden_warning_waiting">Zaktualizuj inne urządzenia, aby zmienić lub usunąć tę ukrytą przestrzeń.</string>
+    <string name="hidden_warning_size">Ta ukryta przestrzeń się rozrasta. Ktoś, kto dokładnie zbada twój sejf, może ją podejrzewać.</string>
     <string name="hidden_spaces_title">Ukryte przestrzenie</string>
-    <string name="hidden_spaces_link">Ukryte przestrzenie</string>
-    <string name="hidden_spaces_intro">Ukryta przestrzeń to osobny zestaw wpisów z własnym hasłem. Nic w zwykłym sejfie nie zdradza, że istnieje.</string>
+    <string name="hidden_spaces_intro">Ukryta przestrzeń to osobny zestaw wpisów z własnym hasłem. Możesz mieć ich więcej niż jedną. Nic w zwykłym sejfie nie zdradza, że istnieją.</string>
     <string name="hidden_create_section">Utwórz ukrytą przestrzeń</string>
     <string name="hidden_delete_section">Usuń ukrytą przestrzeń</string>
     <string name="hidden_delete_hint">Wpisz hasło ukrytej przestrzeni, którą chcesz usunąć.</string>
@@ -156,7 +153,14 @@
     <string name="hidden_reason_empty">Wpisz ukryte hasło</string>
     <string name="hidden_reason_repeat">Powtórz ukryte hasło</string>
     <string name="hidden_delete_confirm_title">Usunąć tę ukrytą przestrzeń?</string>
-    <string name="hidden_delete_confirm_text">Jej wpisy zostaną trwale wymazane, a jej wiersze staną się losowymi danymi jak pozostałe. Nic nie pokaże, że istniała.</string>
+    <string name="hidden_delete_confirm_text">To usuwa ukrytą przestrzeń i jej wpisy z tego telefonu. Inne urządzenia usuną ją przy następnej synchronizacji. Wcześniejsze kopie, na przykład kopie zapasowe lub urządzenia, które jeszcze się nie zsynchronizowały, nadal otworzą ją z hasłem.</string>
     <string name="hidden_deleted">Ukryta przestrzeń usunięta</string>
     <string name="hidden_biometric_title">Potwierdź, że to ty</string>
+    <string name="hidden_deleting">Usuwanie…</string>
+    <string name="hidden_reason_delete_empty">Wpisz hasło ukrytej przestrzeni</string>
+    <string name="hidden_delete_this_section">Usuń tę ukrytą przestrzeń</string>
+    <string name="hidden_delete_this_action">Usuń tę ukrytą przestrzeń</string>
+    <string name="hidden_deleted_unlock">Ukryta przestrzeń usunięta. Odblokuj hasłem głównym.</string>
+    <string name="hidden_cancelled">Anulowano. Nic nie zostało zmienione.</string>
+    <string name="hidden_spaces_inside_intro">Jesteś w tej ukrytej przestrzeni. Wpisz jej hasło, aby ją usunąć. Aby utworzyć kolejną, odblokuj zwykły sejf hasłem głównym.</string>
 </resources>

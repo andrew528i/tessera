@@ -134,15 +134,12 @@
     <string name="hidden_password">Mot de passe caché, au moins 8 caractères</string>
     <string name="hidden_repeat">Répétez le mot de passe caché</string>
     <string name="hidden_different">Le mot de passe caché doit différer du mot de passe principal</string>
-    <string name="hidden_create_option">Créer un espace caché</string>
-    <string name="hidden_keep_password">Laissez le nouveau mot de passe vide pour garder l\'actuel.</string>
     <string name="hidden_created">Espace caché créé. Déverrouillez avec le mot de passe caché pour l\'ouvrir.</string>
     <string name="hidden_creating">Création…</string>
-    <string name="hidden_warning_waiting">Le déni est plus faible : tous les appareils ne comprennent pas encore l’espace caché</string>
-    <string name="hidden_warning_size">Le déni est plus faible : l’espace caché dépasse sa cible</string>
+    <string name="hidden_warning_waiting">Mettez à jour vos autres appareils pour modifier ou supprimer cet espace caché.</string>
+    <string name="hidden_warning_size">Cet espace caché devient grand. Quelqu\'un qui examine votre coffre pourrait soupçonner sa présence.</string>
     <string name="hidden_spaces_title">Espaces cachés</string>
-    <string name="hidden_spaces_link">Espaces cachés</string>
-    <string name="hidden_spaces_intro">Un espace caché est un ensemble distinct d\'entrées avec son propre mot de passe. Rien dans le coffre ordinaire n\'indique qu\'il existe.</string>
+    <string name="hidden_spaces_intro">Un espace caché est un ensemble distinct d\'entrées avec son propre mot de passe. Vous pouvez en créer plusieurs. Rien dans le coffre ordinaire n\'indique qu\'ils existent.</string>
     <string name="hidden_create_section">Créer un espace caché</string>
     <string name="hidden_delete_section">Supprimer un espace caché</string>
     <string name="hidden_delete_hint">Saisissez le mot de passe de l\'espace caché à supprimer.</string>
@@ -151,7 +148,14 @@
     <string name="hidden_reason_empty">Saisissez le mot de passe caché</string>
     <string name="hidden_reason_repeat">Répétez le mot de passe caché</string>
     <string name="hidden_delete_confirm_title">Supprimer cet espace caché ?</string>
-    <string name="hidden_delete_confirm_text">Ses entrées seront effacées définitivement et ses lignes deviendront des données aléatoires comme le reste. Rien n\'indiquera qu\'il a existé.</string>
+    <string name="hidden_delete_confirm_text">Cela supprime l\'espace caché et ses entrées sur ce téléphone. Les autres appareils le supprimeront lors de leur prochaine synchronisation. Les copies antérieures, comme les sauvegardes ou les appareils pas encore synchronisés, peuvent encore l\'ouvrir avec son mot de passe.</string>
     <string name="hidden_deleted">Espace caché supprimé</string>
     <string name="hidden_biometric_title">Confirmez que c\'est vous</string>
+    <string name="hidden_deleting">Suppression…</string>
+    <string name="hidden_reason_delete_empty">Saisissez le mot de passe de l\'espace caché</string>
+    <string name="hidden_delete_this_section">Supprimer cet espace caché</string>
+    <string name="hidden_delete_this_action">Supprimer cet espace caché</string>
+    <string name="hidden_deleted_unlock">Espace caché supprimé. Déverrouillez avec votre mot de passe principal.</string>
+    <string name="hidden_cancelled">Annulé. Rien n\'a été modifié.</string>
+    <string name="hidden_spaces_inside_intro">Vous êtes dans cet espace caché. Saisissez son mot de passe pour le supprimer. Pour en créer un autre, déverrouillez le coffre ordinaire avec votre mot de passe principal.</string>
 </resources>

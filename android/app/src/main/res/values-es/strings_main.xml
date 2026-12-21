@@ -134,15 +134,12 @@
     <string name="hidden_password">Contraseña oculta, mínimo 8 caracteres</string>
     <string name="hidden_repeat">Repite la contraseña oculta</string>
     <string name="hidden_different">La contraseña oculta debe ser diferente de la contraseña maestra</string>
-    <string name="hidden_create_option">Crear un espacio oculto</string>
-    <string name="hidden_keep_password">Deja vacía la nueva contraseña para conservar la actual.</string>
     <string name="hidden_created">Espacio oculto creado. Desbloquea con la contraseña oculta para abrirlo.</string>
     <string name="hidden_creating">Creando…</string>
-    <string name="hidden_warning_waiting">La negación es más débil: aún no todos los dispositivos entienden el espacio oculto</string>
-    <string name="hidden_warning_size">La negación es más débil: el espacio oculto es más grande que su objetivo</string>
+    <string name="hidden_warning_waiting">Actualiza tus otros dispositivos para cambiar o eliminar este espacio oculto.</string>
+    <string name="hidden_warning_size">Este espacio oculto está creciendo. Alguien que estudie tu caja fuerte podría sospechar que existe.</string>
     <string name="hidden_spaces_title">Espacios ocultos</string>
-    <string name="hidden_spaces_link">Espacios ocultos</string>
-    <string name="hidden_spaces_intro">Un espacio oculto es un conjunto aparte de entradas con su propia contraseña. Nada en la caja fuerte normal indica que existe.</string>
+    <string name="hidden_spaces_intro">Un espacio oculto es un conjunto aparte de entradas con su propia contraseña. Puedes crear más de uno. Nada en la caja fuerte normal indica que existen.</string>
     <string name="hidden_create_section">Crear un espacio oculto</string>
     <string name="hidden_delete_section">Eliminar un espacio oculto</string>
     <string name="hidden_delete_hint">Escribe la contraseña del espacio oculto que quieres eliminar.</string>
@@ -151,7 +148,14 @@
     <string name="hidden_reason_empty">Escribe la contraseña oculta</string>
     <string name="hidden_reason_repeat">Repite la contraseña oculta</string>
     <string name="hidden_delete_confirm_title">¿Eliminar este espacio oculto?</string>
-    <string name="hidden_delete_confirm_text">Sus entradas se borrarán para siempre y sus filas se convertirán en datos aleatorios como el resto. Nada mostrará que existió.</string>
+    <string name="hidden_delete_confirm_text">Esto elimina el espacio oculto y sus entradas en este teléfono. Otros dispositivos lo eliminarán la próxima vez que se sincronicen. Las copias anteriores, como las copias de seguridad o los dispositivos que aún no se han sincronizado, todavía pueden abrirlo con su contraseña.</string>
     <string name="hidden_deleted">Espacio oculto eliminado</string>
     <string name="hidden_biometric_title">Confirma que eres tú</string>
+    <string name="hidden_deleting">Eliminando…</string>
+    <string name="hidden_reason_delete_empty">Escribe la contraseña del espacio oculto</string>
+    <string name="hidden_delete_this_section">Eliminar este espacio oculto</string>
+    <string name="hidden_delete_this_action">Eliminar este espacio oculto</string>
+    <string name="hidden_deleted_unlock">Espacio oculto eliminado. Desbloquea con tu contraseña maestra.</string>
+    <string name="hidden_cancelled">Cancelado. No se cambió nada.</string>
+    <string name="hidden_spaces_inside_intro">Estás en este espacio oculto. Escribe su contraseña para eliminarlo. Para crear otro espacio oculto, desbloquea la caja fuerte normal con tu contraseña maestra.</string>
 </resources>

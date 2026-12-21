@@ -265,6 +265,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
     val vault = app.vault
     val biometric = app.biometric
     val scope = rememberCoroutineScope()
+    val notice by vault.notice.collectAsStateWithLifecycle()
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -343,6 +344,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
         verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
     ) {
         Brand(subtitle)
+        notice?.let { Text(it, color = Palette.accent, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unlockNotice")) }
         Spacer(Modifier.height(8.dp))
         TesseraTextField(
             value = password,

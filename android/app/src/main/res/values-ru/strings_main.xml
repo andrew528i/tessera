@@ -139,15 +139,12 @@
     <string name="hidden_password">Скрытый пароль, не менее 8 символов</string>
     <string name="hidden_repeat">Повторите скрытый пароль</string>
     <string name="hidden_different">Скрытый пароль должен отличаться от мастер-пароля</string>
-    <string name="hidden_create_option">Создать скрытое пространство</string>
-    <string name="hidden_keep_password">Оставьте новый пароль пустым, чтобы сохранить текущий.</string>
     <string name="hidden_created">Скрытое пространство создано. Чтобы открыть его, разблокируйте Tessera скрытым паролем.</string>
     <string name="hidden_creating">Создание…</string>
-    <string name="hidden_warning_waiting">Правдоподобное отрицание слабее: пока не все устройства понимают скрытое пространство</string>
-    <string name="hidden_warning_size">Правдоподобное отрицание слабее: скрытое пространство больше целевого размера</string>
+    <string name="hidden_warning_waiting">Обновите остальные устройства, чтобы изменить или удалить это скрытое пространство.</string>
+    <string name="hidden_warning_size">Скрытое пространство растёт. Тот, кто внимательно изучит хранилище, может заподозрить его существование.</string>
     <string name="hidden_spaces_title">Скрытые пространства</string>
-    <string name="hidden_spaces_link">Скрытые пространства</string>
-    <string name="hidden_spaces_intro">Скрытое пространство — отдельный набор записей со своим паролем. В обычном хранилище нет ни следа того, что оно существует.</string>
+    <string name="hidden_spaces_intro">Скрытое пространство — отдельный набор записей со своим паролем. Их может быть несколько. В обычном хранилище нет ни следа того, что они существуют.</string>
     <string name="hidden_create_section">Создать скрытое пространство</string>
     <string name="hidden_delete_section">Удалить скрытое пространство</string>
     <string name="hidden_delete_hint">Введите пароль скрытого пространства, которое хотите удалить.</string>
@@ -156,7 +153,14 @@
     <string name="hidden_reason_empty">Введите скрытый пароль</string>
     <string name="hidden_reason_repeat">Повторите скрытый пароль</string>
     <string name="hidden_delete_confirm_title">Удалить это скрытое пространство?</string>
-    <string name="hidden_delete_confirm_text">Его записи будут стёрты навсегда, а строки станут случайными данными, как и остальные. Ничто не покажет, что оно существовало.</string>
+    <string name="hidden_delete_confirm_text">Скрытое пространство и его записи удаляются с этого телефона. Остальные устройства удалят его при следующей синхронизации. В более ранних копиях — резервных копиях или на устройствах, которые ещё не синхронизировались, — его всё ещё можно открыть по паролю.</string>
     <string name="hidden_deleted">Скрытое пространство удалено</string>
     <string name="hidden_biometric_title">Подтвердите, что это вы</string>
+    <string name="hidden_deleting">Удаление…</string>
+    <string name="hidden_reason_delete_empty">Введите пароль скрытого пространства</string>
+    <string name="hidden_delete_this_section">Удалить это скрытое пространство</string>
+    <string name="hidden_delete_this_action">Удалить это скрытое пространство</string>
+    <string name="hidden_deleted_unlock">Скрытое пространство удалено. Разблокируйте мастер-паролем.</string>
+    <string name="hidden_cancelled">Отменено. Ничего не изменилось.</string>
+    <string name="hidden_spaces_inside_intro">Вы находитесь в этом скрытом пространстве. Введите его пароль, чтобы удалить. Чтобы создать ещё одно, разблокируйте обычное хранилище мастер-паролем.</string>
 </resources>

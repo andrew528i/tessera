@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import dev.panzer.tessera.Features
+import dev.panzer.tessera.R
 import dev.panzer.tessera.autofill.BrowserDomains
 import dev.panzer.tessera.autofill.ConfirmedSaves
 import dev.panzer.tessera.autofill.PendingGenerated
@@ -168,6 +169,13 @@ class Vault(
     private val _hiddenInfo = MutableStateFlow<HiddenInfo?>(null)
     val hiddenInfo: StateFlow<HiddenInfo?> = _hiddenInfo.asStateFlow()
 
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
+    fun clearNotice() {
+        _notice.value = null
+    }
+
     init {
         scope.launch { _sync.value = _sync.value.copy(last = settings.values.first().lastSync) }
     }
@@ -185,7 +193,9 @@ class Vault(
             forget()
             throw error
         } catch (error: TesseraException.Rekeyed) {
+            val hidden = hiddenOpen || lastSpaceHidden
             forget()
+            if (hidden) throw SessionClosed()
             throw error
         }
     }
@@ -197,6 +207,7 @@ class Vault(
         _newerFormat.value = false
         _hiddenInfo.value = null
         hiddenOpen = false
+        lastSpaceHidden = false
         handler.removeCallbacks(lockTimer)
         _session.value = null
         sessionLock.forget()
@@ -331,6 +342,7 @@ class Vault(
         val hiddenBefore = hiddenOpen || lastSpaceHidden
         hiddenOpen = runCatching { call { it.isHidden() } }.getOrDefault(false)
         lastSpaceHidden = hiddenOpen
+        _notice.value = null
         if (!hiddenOpen && hiddenBefore) {
             RecentLogins.clear()
             ConfirmedSaves.clear()
@@ -819,12 +831,14 @@ class Vault(
         if (manual) _sync.value = _sync.value.copy(running = true)
         return try {
             val result = exchange()
-            handleInbox(result.inbox, notify = false)
-            Diagnostics.log("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
+            if (core.isUnlocked()) {
+                handleInbox(result.inbox, notify = false)
+                Diagnostics.log("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
+            }
             val now = System.currentTimeMillis()
             settings.setLastSync(now)
             _sync.value = SyncState(running = false, last = now, error = null)
-            reload()
+            if (core.isUnlocked()) reload()
             result
         } catch (cancelled: CancellationException) {
             _sync.value = _sync.value.copy(running = false)
@@ -906,9 +920,18 @@ class Vault(
         syncSoon(0)
     }
 
-    suspend fun deleteHiddenSpace(password: String) {
-        network { it.deleteHiddenSpace(password) }
-        reload()
+    suspend fun deleteHiddenSpace(password: String): Boolean {
+        val closed = network { it.deleteHiddenSpace(password) }
+        if (closed) {
+            forget()
+            _stage.value = Stage.Locked
+            _notice.value = context.getString(R.string.hidden_deleted_unlock)
+        } else {
+            reload()
+            _hiddenInfo.value = runCatching { call { it.hiddenStatus() } }.getOrNull()
+        }
+        scope.launch { runCatching { syncNow() } }
+        return closed
     }
 
     suspend fun hiddenStatus(): HiddenInfo? = call { it.hiddenStatus() }

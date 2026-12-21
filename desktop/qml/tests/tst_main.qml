@@ -94,6 +94,125 @@ TestCase {
         wait(0)
     }
 
+    function typeText(text) {
+        for (const character of text) {
+            keyClick(character)
+        }
+    }
+
+    function test_dialogs_focus_the_first_field_submit_on_enter_and_explain_a_disabled_action() {
+        main.selectSection("devices")
+        settle()
+        main.handleScreen("devices", [{ "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": 2000000000000, "addresses": [] }])
+        settle()
+        press("renameDevice:Desk")
+        const dialog = findChild(main, "renameDeviceDialog")
+        tryVerify(() => dialog.opened, 3000, "the rename dialog opens")
+        verify(dialog.modal, "the dialog blocks the page behind it")
+        const field = named("renameDeviceName").field
+        tryVerify(() => field.activeFocus, 3000, "the first field has the focus")
+        field.selectAll()
+        keyClick(Qt.Key_Backspace)
+        compare(main.dialogName, "")
+        verify(!named("renameDeviceAccept").enabled)
+        verify(item("Enter a name for the device.") !== null, "the disabled action says why")
+        keyClick(Qt.Key_Return)
+        verify(dialog.opened, "Enter does nothing while the name is empty")
+        compare(fake.last("renameDevice"), null)
+        typeText("laptop")
+        verify(named("renameDeviceAccept").enabled)
+        verify(item("Enter a name for the device.") === null)
+        keyClick(Qt.Key_Return)
+        compare(fake.last("renameDevice"), ["renameDevice", "self", "laptop"])
+        tryVerify(() => !dialog.opened, 3000, "Enter accepts and closes")
+        verify(!main.renameDeviceOpen)
+        press("renameDevice:Desk")
+        tryVerify(() => dialog.opened, 3000, "the dialog opens again")
+        keyClick(Qt.Key_Escape)
+        tryVerify(() => !dialog.opened, 3000, "Escape closes")
+        verify(!main.renameDeviceOpen)
+    }
+
+    function test_group_name_dialog_opens_again_after_cancel_escape_and_create() {
+        const dialog = findChild(main, "groupNameDialog")
+        main.createGroupFromMenu()
+        tryVerify(() => dialog.opened, 3000, "the dialog opens")
+        press("groupDialogCancel")
+        tryVerify(() => !dialog.opened, 3000, "Cancel closes")
+        verify(!main.groupDialogOpen)
+        main.createGroupFromMenu()
+        tryVerify(() => dialog.opened, 3000, "the dialog opens after Cancel")
+        keyClick(Qt.Key_Escape)
+        tryVerify(() => !dialog.opened, 3000, "Escape closes")
+        verify(!main.groupDialogOpen)
+        main.createGroupFromMenu()
+        tryVerify(() => dialog.opened, 3000, "the dialog opens after Escape")
+        tryVerify(() => named("groupDialogField").field.activeFocus, 3000, "the name field has the focus")
+        verify(!named("groupDialogAccept").enabled, "an empty name cannot be created")
+        typeText("Travel")
+        keyClick(Qt.Key_Return)
+        compare(fake.last("createGroup"), ["createGroup", "Travel"])
+        tryVerify(() => !dialog.opened, 3000, "Enter creates and closes")
+        verify(!main.groupDialogOpen)
+        main.createGroupFromMenu()
+        tryVerify(() => dialog.opened, 3000, "the dialog opens after a create")
+        compare(named("groupDialogField").text, "", "a new group starts with an empty name")
+        keyClick(Qt.Key_Escape)
+    }
+
+    function test_group_chips_show_their_whole_label() {
+        for (const width of [980, 800]) {
+            main.width = width
+            settle()
+            for (const name of ["maingroup:", "maingroup:Work", "maingroup:Personal"]) {
+                const chip = named(name)
+                verify(chip !== null, "no chip " + name)
+                const labels = descendants(chip).filter(child => child.truncated !== undefined && child.text === chip.label)
+                compare(labels.length, 1, name)
+                verify(!labels[0].truncated, name + " is not cut at width " + width)
+            }
+        }
+    }
+
+    function test_button_menus_open_under_their_button() {
+        main.selectSection("settings")
+        settle()
+        const picker = named("languagePicker")
+        picker.clicked()
+        const menu = findChild(main, "languageMenu")
+        tryVerify(() => menu.opened, 3000, "the language menu opens")
+        const pickerEnd = picker.mapToItem(main.contentItem, picker.width, picker.height)
+        const menuEnd = menu.background.mapToItem(main.contentItem, menu.background.width, 0)
+        verify(Math.abs(menuEnd.x - pickerEnd.x) <= 1, "the menu ends at the end of its row: " + menuEnd.x + " " + pickerEnd.x)
+        verify(Math.abs(menuEnd.y - pickerEnd.y) <= 1, "the menu opens under its row: " + menuEnd.y + " " + pickerEnd.y)
+        menu.close()
+        main.selectSection("passwords")
+        settle()
+        const more = named("groupMenuButton")
+        more.clicked()
+        const groupMenu = findChild(main, "groupMenu")
+        tryVerify(() => groupMenu.opened, 3000, "the group menu opens")
+        const moreStart = more.mapToItem(main.contentItem, 0, more.height)
+        const groupStart = groupMenu.background.mapToItem(main.contentItem, 0, 0)
+        verify(Math.abs(groupStart.x - moreStart.x) <= 1 && Math.abs(groupStart.y - moreStart.y) <= 1, "the group menu opens under its button")
+        groupMenu.close()
+    }
+
+    function test_icon_buttons_and_fields_have_accessible_names() {
+        for (const name of ["sidebarLockButton", "sidebarSyncButton", "mainNewEntryButton", "groupMenuButton"]) {
+            verify(named(name).Accessible.name.length > 0, name)
+        }
+        main.selectSection("settings")
+        settle()
+        for (const name of ["autostartToggle", "trayIconToggle", "lockOnScreenLockToggle", "websiteIconsToggle"]) {
+            const toggle = named(name)
+            if (toggle && toggle.visible) {
+                verify(toggle.Accessible.name.length > 0 && toggle.Accessible.name !== "On or off", name + ": " + toggle.Accessible.name)
+            }
+        }
+        compare(named("autostartToggle").Accessible.name, named("autostartToggle").parent.label)
+    }
+
     function test_welcome_offers_create_import_and_join() {
         fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
         main.reloadStatus()

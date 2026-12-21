@@ -128,11 +128,11 @@ class Wave6H4ShotsTest {
             capture(folder, "item-markdown")
             compose.onNodeWithTag("mdCopyRaw").performScrollTo()
             capture(folder, "item-markdown-bottom")
-            compose.onNodeWithTag("back").performClick()
+            device.pressBack()
             open("Shopping list")
             waitFor("field:notes")
             capture(folder, "item-plain")
-            compose.onNodeWithTag("back").performClick()
+            device.pressBack()
             open("Trip to Rome")
             compose.onNodeWithTag("edit").performClick()
             waitFor("edit:notes")
@@ -144,7 +144,7 @@ class Wave6H4ShotsTest {
             capture(folder, "editor-preview")
             compose.onNodeWithTag("cancel").performScrollTo().performClick()
             waitFor("title")
-            compose.onNodeWithTag("back").performClick()
+            device.pressBack()
         }
     }
 }

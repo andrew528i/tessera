@@ -5,7 +5,27 @@ import QtQuick.Layouts
 Rectangle {
     id: pane
     required property var main
+    readonly property var history: main.historyVersions && main.historyVersions.path === main.selectedPath ? main.historyVersions.versions : null
+    readonly property var dateLocale: Qt.locale(main.settings.language && main.settings.language !== "system" ? main.settings.language : Qt.locale().name)
+    property string openVersion: ""
+    property bool slowDetails: false
     function resetEditor() { editorForm.reset() }
+    function versionKey(version) { return JSON.stringify(version) }
+    function versionDate(at) { return new Date(at).toLocaleString(dateLocale, Locale.ShortFormat) }
+    function requestCloseEditor() {
+        if (editorForm.changed()) {
+            discardDialog.open()
+        } else {
+            main.cancelEditor()
+        }
+    }
+    function trashEditedEntry() {
+        const path = editorForm.originalPath
+        main.cancelEditor()
+        if (path.length > 0) {
+            main.applyDelete([path])
+        }
+    }
     clip: true
     radius: theme.radiusM
     color: theme.base
@@ -16,6 +36,14 @@ Rectangle {
 
     Connections {
         target: pane.main
+        function onSelectedPathChanged() {
+            pane.openVersion = ""
+            pane.slowDetails = false
+            slowTimer.restart()
+        }
+        function onDetailsTabChanged() {
+            pane.openVersion = ""
+        }
         function onEditorResetRequested() { editorForm.reset() }
         function onUnlockedNow() {
             if (editorForm.originalPath.length > 0 && !editorForm.creating && main.status.unlocked) {
@@ -44,32 +72,34 @@ Rectangle {
         }
     }
 
+    Timer {
+        id: slowTimer
+        interval: 300
+        onTriggered: pane.slowDetails = true
+    }
+
+    EmptyState {
+        objectName: "detailsEmpty"
+        visible: !main.editing && !main.creatingEntry && main.selectedPath.length === 0
+        anchors.fill: parent
+        text: qsTr("Select an entry to see its details")
+    }
+
     ColumnLayout {
         id: detailsColumn
         objectName: "detailsColumn"
         anchors.fill: parent
-        anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXl
+        anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXxl
         spacing: theme.spaceM
-        visible: !main.editing && !main.creatingEntry
-
-        RowLayout {
-            objectName: "detailsTabs"
-            Layout.fillWidth: true
-            spacing: theme.spaceS
-            visible: main.selectedPath.length > 0
-            OverlayButton { objectName: "detailsTab"; variant: main.detailsTab === "details" ? "primary" : "quiet"; fontSize: theme.fontSmall; text: qsTr("Details"); enabled: main.selectedPath.length > 0; onClicked: main.detailsTab = "details" }
-            OverlayButton { objectName: "historyTab"; variant: main.detailsTab === "history" ? "primary" : "quiet"; fontSize: theme.fontSmall; text: qsTr("History"); enabled: main.selectedPath.length > 0; onClicked: main.openHistory() }
-            Item { Layout.fillWidth: true }
-        }
+        visible: !main.editing && !main.creatingEntry && main.selectedPath.length > 0 && main.detailsTab === "details"
 
         EntryDetails {
             id: detailsPanel
             objectName: "mainDetails"
-            visible: main.detailsTab === "details" && main.selectedPath.length > 0
+            visible: main.detailsLoaded
             Layout.fillWidth: true
-            Layout.fillHeight: false
+            Layout.fillHeight: true
             embedded: true
-            maxFieldsHeight: 460
             entry: main.detailsEntry
             icon: main.detailsEntry.icon || ""
             fields: main.detailsFields
@@ -80,84 +110,291 @@ Rectangle {
             fieldsLoaded: main.detailsLoaded
             loading: main.detailsLoading
             totpPeriod: main.detailsEntry.totpPeriod || 30
-            cardFace: main.api.cardFace
+            editedText: main.detailsEntry.modified ? qsTr("Edited %1").arg(main.timeAgo(main.detailsEntry.modified)) : ""
+            cardFace: (number, url, tile) => JSON.parse(main.api.cardFace(number, url, tile))
             onCopyRequested: function(value, message, validUntil, sensitive) { main.api.copyValue(value, message, validUntil, sensitive) }
             onWebsiteOpenRequested: url => main.api.openUrl(url)
             onOpenRequested: main.api.openUrl(main.detailsEntry.url || "")
             onEditRequested: main.startEdit()
             onDeleteRequested: function(path) { main.deleteSelected() }
             onRefreshRequested: main.api.loadDetails(main.selectedPath, !!main.detailsEntry.hasTotp, true, main.detailsEntry.totpPeriod || 30)
+            onHistoryRequested: main.openHistory()
             onPasskeyExportRequested: (path, password, file) => main.api.exportPasskey(path, password, file)
             onCloseRequested: main.selectedPath = ""
         }
 
         Item {
+            visible: !main.detailsLoaded
             Layout.fillWidth: true
             Layout.fillHeight: true
-            visible: main.detailsTab === "details" && main.selectedPath.length > 0
+
+            Label {
+                objectName: "detailsLoading"
+                visible: pane.slowDetails
+                anchors.centerIn: parent
+                text: qsTr("Loading…")
+                color: theme.placeholderText
+                font.pixelSize: theme.fontBody
+            }
+        }
+    }
+
+    ColumnLayout {
+        id: historyColumn
+        objectName: "historyView"
+        anchors.fill: parent
+        anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXxl
+        spacing: theme.spaceM
+        visible: !main.editing && !main.creatingEntry && main.selectedPath.length > 0 && main.detailsTab === "history"
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: theme.spaceS
+
+            OverlayButton {
+                objectName: "detailsTab"
+                variant: "quiet"
+                iconName: "back"
+                Layout.preferredWidth: theme.controlHeight
+                onClicked: main.detailsTab = "details"
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Back")
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Earlier versions")
+                    elide: Text.ElideRight
+                    color: theme.windowText
+                    font.pixelSize: theme.fontTitle
+                    font.weight: Font.DemiBold
+                }
+                Label {
+                    objectName: "historyEntryTitle"
+                    Layout.fillWidth: true
+                    text: main.detailsEntry.title || ""
+                    elide: Text.ElideRight
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontSmall
+                }
+            }
+        }
+
+        Label {
+            visible: pane.history === null || pane.history.length > 0
+            Layout.fillWidth: true
+            Layout.leftMargin: theme.spaceXs
+            text: pane.history === null ? qsTr("Loading history…") : qsTr("Click a version to see what it held.")
+            wrapMode: Text.WordWrap
+            color: theme.placeholderText
+            font.pixelSize: theme.fontSmall
         }
 
         ListView {
             id: historyList
             objectName: "historyList"
-            visible: main.detailsTab === "history" && main.selectedPath.length > 0 && main.historyVersions.length > 0
+            visible: pane.history !== null && pane.history.length > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            spacing: theme.spaceM
+            boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: TesseraScrollBar {}
-            spacing: theme.spaceXs
-            model: main.historyVersions
+            model: pane.history || []
             delegate: Rectangle {
+                id: versionCard
                 required property var modelData
-                width: historyList.width - 8
-                height: 58
-                radius: theme.radiusS
-                color: theme.window
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: theme.spaceL
-                    anchors.rightMargin: theme.spaceM
-                    spacing: theme.spaceM
-                    ColumnLayout {
+                required property int index
+                readonly property string key: pane.versionKey(modelData.version)
+                readonly property bool open: pane.openVersion === key
+                readonly property bool changed: modelData.differs.length > 0
+                width: historyList.width - theme.spaceXl
+                height: versionColumn.implicitHeight
+                radius: theme.radiusL
+                color: theme.base
+                border.width: 1
+                border.color: theme.mid
+
+                ColumnLayout {
+                    id: versionColumn
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    spacing: 0
+
+                    AbstractButton {
+                        id: versionHeader
+                        objectName: "version:" + versionCard.index
                         Layout.fillWidth: true
-                        spacing: theme.spaceXxs
-                        Label {
-                            Layout.fillWidth: true
-                            text: main.timeAgo(modelData.at)
-                            color: theme.windowText
-                            font.pixelSize: theme.fontSmall
-                            elide: Text.ElideRight
+                        implicitHeight: headerRow.implicitHeight + 2 * theme.spaceXl
+                        hoverEnabled: true
+                        focusPolicy: Qt.StrongFocus
+                        Accessible.role: Accessible.Button
+                        Accessible.name: pane.versionDate(versionCard.modelData.at)
+                        Accessible.description: versionSummary.text
+                        onClicked: pane.openVersion = versionCard.open ? "" : versionCard.key
+
+                        background: Rectangle {
+                            radius: theme.radiusL
+                            color: versionHeader.hovered ? theme.midlight : "transparent"
+                            border.width: versionHeader.activeFocus ? 1 : 0
+                            border.color: theme.highlight
                         }
-                        Label {
-                            Layout.fillWidth: true
-                            text: modelData.fields.map(field => field.name).join(", ")
-                            color: theme.placeholderText
-                            font.pixelSize: theme.fontCaption
-                            elide: Text.ElideRight
+                        contentItem: Item {
+                            implicitHeight: headerRow.implicitHeight
+
+                            RowLayout {
+                                id: headerRow
+                                anchors.left: parent.left
+                                anchors.leftMargin: theme.spaceXl
+                                anchors.right: parent.right
+                                anchors.rightMargin: theme.spaceXl
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: theme.spaceM
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: theme.spaceXxs
+
+                                    Label {
+                                        objectName: "versionDate:" + versionCard.index
+                                        Layout.fillWidth: true
+                                        text: pane.versionDate(versionCard.modelData.at)
+                                        elide: Text.ElideRight
+                                        color: theme.windowText
+                                        font.pixelSize: theme.fontBody
+                                        font.weight: Font.DemiBold
+                                    }
+                                    Label {
+                                        id: versionSummary
+                                        objectName: "versionSummary:" + versionCard.index
+                                        Layout.fillWidth: true
+                                        text: versionCard.changed ? qsTr("Different from now: %1").arg(versionCard.modelData.differs.join(", ")) : qsTr("Same as now")
+                                        wrapMode: Text.WordWrap
+                                        color: versionCard.changed ? theme.warning : theme.faint
+                                        font.pixelSize: theme.fontSmall
+                                    }
+                                }
+                                Icon {
+                                    name: versionCard.open ? "chevronDown" : "chevronRight"
+                                    color: theme.placeholderText
+                                }
+                            }
                         }
                     }
+
+                    Repeater {
+                        model: versionCard.open ? versionCard.modelData.fields : []
+
+                        Item {
+                            id: versionField
+                            required property var modelData
+                            property bool shown: false
+                            readonly property string label: modelData.differs ? qsTr("%1 · was this").arg(modelData.label) : modelData.label
+                            objectName: "versionField:" + modelData.name
+                            Layout.fillWidth: true
+                            implicitHeight: versionLine.implicitHeight + 2 * theme.spaceL
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.leftMargin: theme.spaceXl
+                                anchors.right: parent.right
+                                height: 1
+                                color: theme.mid
+                            }
+
+                            RowLayout {
+                                id: versionLine
+                                anchors.left: parent.left
+                                anchors.leftMargin: theme.spaceXl
+                                anchors.right: parent.right
+                                anchors.rightMargin: theme.spaceS
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: theme.spaceXs
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: theme.spaceXxs
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: versionField.label
+                                        elide: Text.ElideRight
+                                        color: versionField.modelData.differs ? theme.warning : theme.placeholderText
+                                        font.pixelSize: theme.fontCaption
+                                    }
+                                    Label {
+                                        objectName: "versionValue:" + versionField.modelData.name
+                                        Layout.fillWidth: true
+                                        text: versionField.modelData.secret && !versionField.shown ? versionField.modelData.masked : versionField.modelData.shown
+                                        textFormat: Text.PlainText
+                                        wrapMode: versionField.modelData.multiline ? Text.WrapAtWordBoundaryOrAnywhere : Text.NoWrap
+                                        elide: versionField.modelData.multiline ? Text.ElideNone : Text.ElideRight
+                                        color: theme.windowText
+                                        font.family: versionField.modelData.secret ? "monospace" : Qt.application.font.family
+                                        font.pixelSize: theme.fontBody
+                                    }
+                                }
+                                OverlayButton {
+                                    objectName: "versionShow:" + versionField.modelData.name
+                                    visible: versionField.modelData.secret
+                                    variant: "quiet"
+                                    Layout.preferredWidth: theme.controlHeight
+                                    iconName: versionField.shown ? "eyeOff" : "eye"
+                                    onClicked: versionField.shown = !versionField.shown
+                                    ToolTip.visible: hovered
+                                    ToolTip.text: versionField.shown ? qsTr("Hide %1").arg(versionField.modelData.label) : qsTr("Show %1").arg(versionField.modelData.label)
+                                }
+                                OverlayButton {
+                                    objectName: "versionCopy:" + versionField.modelData.name
+                                    variant: "quiet"
+                                    Layout.preferredWidth: theme.controlHeight
+                                    iconName: "copy"
+                                    onClicked: main.api.copyValue(versionField.modelData.value, qsTr("%1 copied for 15 seconds.").arg(versionField.modelData.label), 0, versionField.modelData.secret)
+                                    ToolTip.visible: hovered
+                                    ToolTip.text: qsTr("Copy %1").arg(versionField.modelData.label)
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        visible: versionCard.open && versionCard.changed
+                        Layout.fillWidth: true
+                        Layout.leftMargin: theme.spaceXl
+                        Layout.preferredHeight: 1
+                        color: theme.mid
+                    }
                     OverlayButton {
-                        objectName: "restoreVersion:" + modelData.version.m
-                        Layout.preferredHeight: 28
-                        compact: true
-                        text: qsTr("Restore")
-                        onClicked: { restoreVersionConfirm.version = modelData.version; restoreVersionConfirm.open() }
+                        objectName: "restoreVersion:" + versionCard.modelData.version.m
+                        visible: versionCard.open && versionCard.changed
+                        Layout.margins: theme.spaceM
+                        variant: "quiet"
+                        iconName: "history"
+                        text: qsTr("Restore this version")
+                        onClicked: {
+                            restoreVersionConfirm.version = versionCard.modelData.version
+                            restoreVersionConfirm.when = pane.versionDate(versionCard.modelData.at)
+                            restoreVersionConfirm.open()
+                        }
                     }
                 }
             }
         }
+
         EmptyState {
-            visible: main.detailsTab === "history" && main.selectedPath.length > 0 && main.historyVersions.length === 0
+            objectName: "historyEmpty"
+            visible: pane.history !== null && pane.history.length === 0
             Layout.fillWidth: true
             Layout.fillHeight: true
-            text: qsTr("No older versions yet")
+            title: qsTr("No earlier versions yet")
+            text: qsTr("When you change this entry, the values it had before are kept here.")
         }
-        EmptyState {
-            objectName: "detailsEmpty"
-            visible: main.selectedPath.length === 0
-            Layout.fillWidth: true
+        Item {
+            visible: pane.history === null
             Layout.fillHeight: true
-            text: qsTr("Select an entry to see its details")
         }
     }
 
@@ -165,16 +402,21 @@ Rectangle {
         id: editorForm
         objectName: "mainEditor"
         visible: main.editing || main.creatingEntry
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 24, 560)
-        height: parent.height - 24
-        iconSource: main.detailsEntry.icon || ""
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.topMargin: theme.spaceXl
+        anchors.bottomMargin: theme.spaceXl
+        width: Math.min(parent.width - 2 * theme.spaceXl, 560)
+        iconSource: main.creatingEntry ? "" : main.detailsEntry.icon || ""
         typedValue: (name, text) => main.api.typedValue(name, text)
         typedShown: (name, value) => main.api.typedShown(name, value)
         totpReplacement: (oldValue, newValue, site) => main.api ? main.api.totpReplacement(oldValue, newValue, site) : ""
+        fieldProblem: (name, value) => main.api ? main.api.fieldProblem(name, value) : ""
+        canTrash: true
         sshKeys: main.api.sshKeys
         groups: main.groupPaths.map(path => path.split("/").join(" / "))
-        maxCardsHeight: 500
+        maxCardsHeight: height
         onEdited: {}
         onSaveRequested: function(request) { main.api.saveEntryFrom("main", JSON.stringify(request)) }
         onGenerateRequested: {}
@@ -183,8 +425,23 @@ Rectangle {
             main.api.discardEditorTotp("main", editorForm.originalPath)
             main.showMessage(qsTr("The scanned code was not saved."), false)
         }
-        onCancelRequested: main.cancelEditor()
-        onCloseRequested: main.cancelEditor()
+        onCancelRequested: pane.requestCloseEditor()
+        onCloseRequested: pane.requestCloseEditor()
+        onTrashRequested: pane.trashEditedEntry()
+    }
+
+    AppDialog {
+        id: discardDialog
+        objectName: "discardDialog"
+        title: qsTr("Discard changes?")
+        message: editorForm.creating ? qsTr("This entry has not been saved yet.") : qsTr("Your edits to this entry have not been saved.")
+        acceptText: qsTr("Discard")
+        acceptVariant: "danger"
+        rejectText: qsTr("Keep editing")
+        acceptObjectName: "discardAccept"
+        rejectObjectName: "discardKeepEditing"
+        onAccepted: main.cancelEditor()
+        onRejected: Qt.callLater(editorForm.focusTitle)
     }
 
     RestoreVersionDialog {

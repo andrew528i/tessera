@@ -245,7 +245,7 @@ Item {
         }
         onDetailsTotpReady: (path, totp, validUntil) => {
             overlay.setDetailsTotp(path, totp, validUntil)
-            mainWindow.setDetails(path, mainWindow.detailsFields, [], totp, validUntil)
+            mainWindow.setDetails(path, mainWindow.detailsFields, mainWindow.detailsAttachments, totp, validUntil)
         }
         onEditorValuesReady: (path, values, protectedList, snapshot) => {
             const parsed = JSON.parse(values)

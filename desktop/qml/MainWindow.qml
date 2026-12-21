@@ -447,6 +447,10 @@ Window {
         detailsEntry = entries.find(entry => entry.path === path) || ({})
         detailsTab = "details"
         detailsFields = []
+        detailsAttachments = []
+        detailsTotp = ""
+        detailsExpires = 0
+        historyVersions = []
         detailsLoading = true
         detailsLoaded = false
         lastError = ""
@@ -993,12 +997,13 @@ Window {
     }
 
     function openHistory() {
+        historyVersions = []
         detailsTab = "history"
         api.loadHistory(selectedPath)
     }
 
-    function restoreVersion(version) {
-        api.revertVersion(selectedPath, JSON.stringify(version))
+    function restoreVersion(version, message) {
+        api.revertVersion(selectedPath, JSON.stringify(version), message || "")
         detailsTab = "details"
     }
 

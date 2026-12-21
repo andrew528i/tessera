@@ -60,68 +60,11 @@ Item {
         width: Math.min(parent.width, 1080)
         spacing: theme.spaceS
 
-        RowLayout {
-            objectName: "selectionBar"
-            Layout.fillWidth: true
-            Layout.preferredHeight: visible ? implicitHeight : 0
-            visible: main.selectedPaths.length > 0
-            spacing: theme.spaceS
-            Label {
-                objectName: "selectionCount"
-                text: qsTr("%1 selected").arg(main.selectedPaths.length)
-                color: theme.windowText
-                font.pixelSize: theme.fontSmall
-            }
-            OverlayButton {
-                objectName: "selectionSelectAll"
-                variant: "quiet"
-                text: qsTr("Select all")
-                compact: true
-                onClicked: main.selectAllVisible()
-            }
-            OverlayButton {
-                id: selectionMoveButton
-                objectName: "selectionMove"
-                variant: "quiet"
-                text: qsTr("Move to group")
-                compact: true
-                onClicked: selectionMoveMenu.popup(selectionMoveButton, 0, selectionMoveButton.height)
-            }
-            OverlayButton {
-                objectName: "selectionTrash"
-                variant: "danger"
-                text: qsTr("Move to trash")
-                compact: true
-                onClicked: { main.deleteSelected(); entryList.forceActiveFocus() }
-            }
-            Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
-            OverlayButton {
-                objectName: "selectionClear"
-                variant: "quiet"
-                text: qsTr("Cancel")
-                compact: true
-                onClicked: { main.clearSelection(); entryList.forceActiveFocus() }
-            }
-        }
-
-        RowLayout {
-            id: split
-            visible: main.filtered().length > 0 || main.editing || main.creatingEntry
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: main.width < 980 ? theme.spaceS : theme.spaceXl
-
-        ColumnLayout {
-            Layout.minimumWidth: main.width < 980 ? 220 : 280
-            Layout.preferredWidth: main.width < 980 ? Math.max(220, Math.min(300, Math.round(split.width * 0.45))) : 320
-            Layout.maximumWidth: main.width < 980 ? 300 : 360
-            Layout.fillHeight: true
-            spacing: theme.spaceM
-
             Rectangle {
                 id: setupCard
                 visible: !main.settings.setupDone && main.status.recovery !== true
                 Layout.fillWidth: true
+                Layout.maximumWidth: 420
                 Layout.preferredHeight: visible ? setupColumn.implicitHeight + 20 : 0
                 radius: theme.radiusM
                 color: theme.base
@@ -151,6 +94,7 @@ Item {
                 objectName: "recoveryBanner"
                 visible: main.status.recovery === true
                 Layout.fillWidth: true
+                Layout.maximumWidth: 420
                 Layout.preferredHeight: visible ? recoveryColumn.implicitHeight + 20 : 0
                 radius: theme.radiusM
                 color: theme.base
@@ -179,6 +123,7 @@ Item {
                 id: searchField
                 objectName: "mainSearch"
                 Layout.fillWidth: true
+                Layout.maximumWidth: 420
                 placeholder: qsTr("Search")
                 onPreviousRequested: function() { main.moveSelection(-1, false) }
                 onEdited: function(text) { main.searchText = text }
@@ -188,6 +133,7 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
+                Layout.maximumWidth: 420
                 visible: main.selectedPaths.length === 0
                 spacing: main.width < 980 ? theme.spaceXs : theme.spaceS
                 ChipStrip {
@@ -262,6 +208,65 @@ Item {
                 TesseraMenuSeparator { visible: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.groupList().indexOf(main.currentGroup) >= 0 }
                 TesseraMenuItem { objectName: "groupDelete"; danger: true; visible: main.currentGroup.length > 0 && main.groupList().indexOf(main.currentGroup) >= 0; text: qsTr("Delete group"); onTriggered: main.deleteGroupFromMenu(main.currentGroup) }
             }
+
+
+        RowLayout {
+            objectName: "selectionBar"
+            Layout.fillWidth: true
+            Layout.preferredHeight: visible ? implicitHeight : 0
+            visible: main.selectedPaths.length > 0
+            spacing: theme.spaceS
+            Label {
+                objectName: "selectionCount"
+                text: qsTr("%1 selected").arg(main.selectedPaths.length)
+                color: theme.windowText
+                font.pixelSize: theme.fontSmall
+            }
+            OverlayButton {
+                objectName: "selectionSelectAll"
+                variant: "quiet"
+                text: qsTr("Select all")
+                compact: true
+                onClicked: main.selectAllVisible()
+            }
+            OverlayButton {
+                id: selectionMoveButton
+                objectName: "selectionMove"
+                variant: "quiet"
+                text: qsTr("Move to group")
+                compact: true
+                onClicked: selectionMoveMenu.popup(selectionMoveButton, 0, selectionMoveButton.height)
+            }
+            OverlayButton {
+                objectName: "selectionTrash"
+                variant: "danger"
+                text: qsTr("Move to trash")
+                compact: true
+                onClicked: { main.deleteSelected(); entryList.forceActiveFocus() }
+            }
+            Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
+            OverlayButton {
+                objectName: "selectionClear"
+                variant: "quiet"
+                text: qsTr("Cancel")
+                compact: true
+                onClicked: { main.clearSelection(); entryList.forceActiveFocus() }
+            }
+        }
+
+        RowLayout {
+            id: split
+            visible: main.filtered().length > 0 || main.editing || main.creatingEntry
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: main.width < 980 ? theme.spaceS : theme.spaceXl
+
+        ColumnLayout {
+            Layout.minimumWidth: main.width < 980 ? 220 : 280
+            Layout.preferredWidth: main.width < 980 ? Math.max(220, Math.min(300, Math.round(split.width * 0.45))) : 320
+            Layout.maximumWidth: main.width < 980 ? 300 : 360
+            Layout.fillHeight: true
+            spacing: theme.spaceM
 
             Item {
                 id: listBox

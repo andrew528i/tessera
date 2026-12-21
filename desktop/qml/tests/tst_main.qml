@@ -189,7 +189,7 @@ TestCase {
             return start >= -1 && start + chip.width <= list.width + 1
         }, 3000, "the selected long chip is scrolled into the strip")
         verify(list.contentWidth > list.width, "more chips scroll instead of hiding under the buttons")
-        verify(named("maingroupFadeStart").visible || named("maingroupFadeEnd").visible, "a fade shows there are more chips")
+        tryVerify(() => named("maingroupFadeStart").visible || named("maingroupFadeEnd").visible, 3000, "a fade shows there are more chips")
         mouseClick(chip, 12, 12)
         settle()
         compare(main.currentGroup, longName)

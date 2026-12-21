@@ -60,11 +60,11 @@ pub enum Update {
     StatusText(String),
     StatusError(bool),
     UnlockVisible(bool),
-    ImportPreview(ImportPreviewView),
+    ImportPreview(ImportPreviewView, i32),
     ImportRow(String),
     ImportDone(FileImportReport),
     PasswordChecked { ok: bool, message: String },
-    ImportFailed { message: String, kind: String },
+    ImportFailed { message: String, kind: String, request: i32 },
     ExportFailed { message: String, kind: String },
     ImportOnboarding,
     Activity(Vec<ActivityView>),
@@ -226,6 +226,9 @@ pub struct Controller {
     status_generation: u64,
     throttle_until: Option<Duration>,
     throttle_generation: u64,
+    preview_generation: u64,
+    preview_token: i32,
+    preview_running: bool,
 }
 
 impl Controller {
@@ -294,6 +297,9 @@ impl Controller {
             clipboard_generation: 0,
             throttle_until: None,
             throttle_generation: 0,
+            preview_generation: 0,
+            preview_token: -1,
+            preview_running: false,
         }
     }
 
@@ -890,19 +896,26 @@ impl Controller {
         self.mutate(move |client| client.import_totp(&path, &uri).map(drop), "TOTP imported from QR");
     }
 
-    fn import_failed(&mut self, failure: crate::client::Failure) {
+    fn import_failed(&mut self, failure: crate::client::Failure, request: i32) {
         if failure.locked() {
             self.unlock_required();
         } else {
-            self.ui(Update::ImportFailed { message: failure.message().to_owned(), kind: failure.import_kind().to_owned() });
+            if let Failure::Throttled { seconds, .. } = &failure {
+                self.throttle(*seconds);
+            }
+            self.ui(Update::ImportFailed { message: failure.message().to_owned(), kind: failure.import_kind().to_owned(), request });
         }
     }
 
-    pub fn preview_import(&mut self, path: String, password: Zeroizing<String>, key_file: String) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+    pub fn preview_import(&mut self, path: String, password: Zeroizing<String>, key_file: String, request: i32) {
+        if self.locking || self.loading_entries || self.typing_active || (self.reading_value && !self.preview_running) {
             return;
         }
         let token = self.session_generation;
+        self.preview_generation += 1;
+        let generation = self.preview_generation;
+        self.preview_token = request;
+        self.preview_running = true;
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
@@ -911,17 +924,18 @@ impl Controller {
         self.work(
             move || client.preview_import(&path, &password, &key_file),
             move |controller, preview| {
-                if token != controller.session_generation {
+                if token != controller.session_generation || generation != controller.preview_generation {
                     return;
                 }
+                controller.preview_running = false;
                 controller.reading_value = false;
                 controller.ui(Update::Loading(false));
                 match preview {
                     Ok(preview) => {
                         controller.ui(Update::StatusText(String::new()));
-                        controller.ui(Update::ImportPreview(preview));
+                        controller.ui(Update::ImportPreview(preview, request));
                     }
-                    Err(failure) => controller.import_failed(failure),
+                    Err(failure) => controller.import_failed(failure, request),
                 }
             },
         );
@@ -946,7 +960,7 @@ impl Controller {
                         let json = serde_json::to_string(&details).unwrap_or_else(|_| "{}".to_owned());
                         controller.ui(Update::ImportRow(json));
                     }
-                    Err(failure) => controller.import_failed(failure),
+                    Err(failure) => controller.import_failed(failure, -1),
                 }
             },
         );
@@ -971,7 +985,12 @@ impl Controller {
                     Err(failure) if failure.locked() => {
                         controller.unlock_required();
                     }
-                    Err(failure) => controller.ui(Update::PasswordChecked { ok: false, message: failure.message().to_owned() }),
+                    Err(failure) => {
+                        if let Failure::Throttled { seconds, .. } = &failure {
+                            controller.throttle(*seconds);
+                        }
+                        controller.ui(Update::PasswordChecked { ok: false, message: failure.message().to_owned() });
+                    }
                 }
             },
         );
@@ -1006,7 +1025,7 @@ impl Controller {
                         controller.ui(Update::ImportDone(report));
                         controller.load_entries(true);
                     }
-                    Err(failure) => controller.import_failed(failure),
+                    Err(failure) => controller.import_failed(failure, -1),
                 }
             },
         );
@@ -1035,7 +1054,7 @@ impl Controller {
                         controller.ui(Update::StatusText(String::new()));
                         controller.ui(Update::Activity(items));
                     }
-                    Err(failure) => controller.import_failed(failure),
+                    Err(failure) => controller.import_failed(failure, -1),
                 }
             },
         );
@@ -1064,7 +1083,7 @@ impl Controller {
                         controller.ui(Update::StatusText(String::new()));
                         controller.ui(Update::UndoPreview(preview));
                     }
-                    Err(failure) => controller.import_failed(failure),
+                    Err(failure) => controller.import_failed(failure, -1),
                 }
             },
         );
@@ -1099,7 +1118,7 @@ impl Controller {
                         controller.ui(Update::Status(crate::native::trn("Moved %1 to the trash; they can be restored for 30 days", &[&moved])));
                         controller.load_entries(true);
                     }
-                    Err(failure) => controller.import_failed(failure),
+                    Err(failure) => controller.import_failed(failure, -1),
                 }
             },
         );
@@ -1131,10 +1150,20 @@ impl Controller {
                         controller.ui(Update::StatusText(String::new()));
                         controller.ui(Update::ExportDone(crate::native::trn("Exported to %1", &[&target])));
                     }
-                    Err(failure) => controller.ui(Update::ExportFailed {
-                        message: failure.message().to_owned(),
-                        kind: failure.import_kind().to_owned(),
-                    }),
+                    Err(failure) if failure.locked() => {
+                        controller.reading_value = false;
+                        controller.ui(Update::Loading(false));
+                        controller.unlock_required();
+                    }
+                    Err(failure) => {
+                        if let Failure::Throttled { seconds, .. } = &failure {
+                            controller.throttle(*seconds);
+                        }
+                        controller.ui(Update::ExportFailed {
+                            message: failure.message().to_owned(),
+                            kind: failure.import_kind().to_owned(),
+                        });
+                    }
                 }
             },
         );
@@ -1160,7 +1189,12 @@ impl Controller {
                 controller.ui(Update::Loading(false));
                 match done {
                     Ok(()) => controller.ui(Update::StatusText("Passkey saved to the file".into())),
-                    Err(failure) => controller.ui(Update::Error(failure.message().to_owned())),
+                    Err(failure) => {
+                        if let Failure::Throttled { seconds, .. } = &failure {
+                            controller.throttle(*seconds);
+                        }
+                        controller.ui(Update::Error(failure.message().to_owned()));
+                    }
                 }
             },
         );
@@ -2065,6 +2099,13 @@ impl Controller {
                         controller.reading_value = false;
                         controller.unlock_required();
                     }
+                    Err(failure) if matches!(failure, Failure::Throttled { .. }) => {
+                        if let Failure::Throttled { seconds, message } = failure {
+                            controller.reading_value = false;
+                            controller.throttle(seconds);
+                            controller.mutation_failed(token, &message);
+                        }
+                    }
                     Err(failure) => controller.mutation_failed(token, failure.message()),
                 }
             },
@@ -2140,6 +2181,8 @@ impl Controller {
         self.entries_shown = false;
         self.reading_value = false;
         self.locking = true;
+        self.preview_generation += 1;
+        self.preview_running = false;
         self.reload_error.clear();
         self.client.cancel();
         self.clear_clipboard();
@@ -2583,6 +2626,13 @@ impl Controller {
                         controller.reading_value = false;
                         controller.unlock_required();
                     }
+                    Err(failure) if matches!(failure, Failure::Throttled { .. }) => {
+                        if let Failure::Throttled { seconds, message } = failure {
+                            controller.reading_value = false;
+                            controller.throttle(seconds);
+                            controller.mutation_failed(token, &message);
+                        }
+                    }
                     Err(failure) => controller.mutation_failed(token, failure.message()),
                 }
             },
@@ -2618,6 +2668,13 @@ impl Controller {
                     Err(failure) if failure.locked() => {
                         controller.reading_value = false;
                         controller.unlock_required();
+                    }
+                    Err(failure) if matches!(failure, Failure::Throttled { .. }) => {
+                        if let Failure::Throttled { seconds, message } = failure {
+                            controller.reading_value = false;
+                            controller.throttle(seconds);
+                            controller.mutation_failed(token, &message);
+                        }
                     }
                     Err(failure) => controller.mutation_failed(token, failure.message()),
                 }
@@ -2888,9 +2945,9 @@ mod tests {
                     Update::StatusText(status) => format!("text {status}"),
                     Update::StatusError(error) => format!("status error {error}"),
                     Update::UnlockVisible(visible) => format!("unlock visible {visible}"),
-                    Update::ImportPreview(preview) => format!("import preview {}", preview.total),
+                    Update::ImportPreview(preview, request) => format!("import preview {} {request}", preview.total),
                     Update::ImportDone(report) => format!("import done {}", report.added),
-                    Update::ImportFailed { message, kind } => format!("import failed {kind} {message}"),
+                    Update::ImportFailed { message, kind, request } => format!("import failed {kind} {message} {request}"),
                     Update::ExportFailed { message, kind } => format!("export failed {kind} {message}"),
                     Update::ImportOnboarding => "import onboarding".to_owned(),
                     Update::Activity(items) => format!("activity {}", items.len()),
@@ -3322,6 +3379,51 @@ mod tests {
         }
         assert_eq!(seen, [5, 4, 3, 2, 1, 0]);
         assert!(fixture.controller.throttle_until.is_none());
+    }
+
+    #[test]
+    fn a_late_preview_answer_for_an_earlier_request_is_dropped() {
+        let mut fixture = Fixture::unlocked();
+        let controller = &mut fixture.controller;
+        controller.take_effects();
+        let xml = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc.xml");
+        controller.preview_import("/nonexistent/first.kdbx".into(), secret(""), "".into(), 1);
+        controller.preview_import(xml.to_str().unwrap().into(), secret(""), "".into(), 2);
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        let previews: Vec<&String> = shown.iter().filter(|line| line.starts_with("import preview")).collect();
+        assert_eq!(previews.len(), 1, "{shown:?}");
+        assert!(previews[0].ends_with(" 2"), "{previews:?}");
+        assert!(!shown.iter().any(|line| line.starts_with("import failed")), "{shown:?}");
+    }
+
+    #[test]
+    fn an_export_that_hits_a_locked_vault_asks_to_unlock() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.take_effects();
+        fixture.controller.client.lock_session();
+        fixture.controller.export_file(secret(crate::testing::MASTER), "/tmp/out.tessera".into());
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.contains(&"unlock".to_owned()), "{shown:?}");
+        assert!(!shown.iter().any(|line| line.starts_with("export failed")), "{shown:?}");
+    }
+
+    #[test]
+    fn a_wrong_export_password_starts_the_shared_throttle() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.take_effects();
+        for _ in 0..2 {
+            fixture.controller.export_file(secret("wrong password"), "/tmp/out.tessera".into());
+            fixture.settle();
+            fixture.controller.take_effects();
+        }
+        fixture.controller.export_file(secret("wrong password"), "/tmp/out.tessera".into());
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.contains(&"throttled 5".to_owned()), "{shown:?}");
+        assert!(shown.iter().any(|line| line.starts_with("export failed throttled")), "{shown:?}");
+        assert!(fixture.controller.throttle_until.is_some());
     }
 
     #[test]

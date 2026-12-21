@@ -143,6 +143,16 @@ impl fmt::Display for Failure {
 
 pub type Outcome<T> = Result<T, Failure>;
 
+fn cannot_write(error: &std::io::Error) -> Failure {
+    let message = match error.kind() {
+        std::io::ErrorKind::PermissionDenied => "The folder is read-only or you cannot write to it",
+        std::io::ErrorKind::NotFound => "The folder does not exist",
+        std::io::ErrorKind::AlreadyExists => "A file with that name already exists",
+        _ => "The file could not be written; check the folder and the free space",
+    };
+    Failure::from(message)
+}
+
 #[derive(Default)]
 pub struct Editable {
     pub values: BTreeMap<String, String>,
@@ -402,8 +412,8 @@ impl Client {
             .truncate(true)
             .mode(0o600)
             .open(file)
-            .map_err(|error| Failure::from(crate::native::trn("Cannot write %1: %2", &[file, &error.to_string()])))?;
-        output.write_all(exported.file.as_bytes()).map_err(|error| Failure::from(crate::native::trn("Cannot write %1: %2", &[file, &error.to_string()])))
+            .map_err(|error| cannot_write(&error))?;
+        output.write_all(exported.file.as_bytes()).map_err(|error| cannot_write(&error))
     }
 
     fn optional_password(password: &str) -> Option<Zeroizing<String>> {
@@ -505,7 +515,6 @@ impl Client {
         };
         let bytes = STANDARD.decode(exported.data.as_bytes()).map_err(|_| Failure::from("the backup is not base64"))?;
         let target = std::path::Path::new(path);
-        let failed = |error: std::io::Error| Failure::from(crate::native::trn("Cannot write %1: %2", &[path, &error.to_string()]));
         if target.is_dir() {
             return Err(Failure::from("the export path is a directory"));
         }
@@ -514,7 +523,7 @@ impl Client {
         }
         let parent = target.parent().filter(|parent| parent.is_dir()).ok_or_else(|| Failure::from("the export folder does not exist"))?;
         let name = target.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "export".into());
-        let temporary = parent.join(format!(".{name}.{}.tmp", Id::random().map_err(|error| failed(std::io::Error::other(error.to_string())))?));
+        let temporary = parent.join(format!(".{name}.{}.tmp", Id::random().map_err(|error| Failure::from(error.to_string().as_str()))?));
         let written = (|| -> std::io::Result<()> {
             let mut file = fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary)?;
             file.write_all(&bytes)?;
@@ -523,7 +532,7 @@ impl Client {
         })();
         if let Err(error) = written {
             let _ = fs::remove_file(&temporary);
-            return Err(failed(error));
+            return Err(cannot_write(&error));
         }
         Ok(ExportedFile { activity: exported.activity })
     }

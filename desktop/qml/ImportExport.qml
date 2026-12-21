@@ -904,6 +904,18 @@ ColumnLayout {
         }
     }
 
+    function exportFailed(message, kind) {
+        exportPath = ""
+        if (kind === "wrong-password") {
+            showIssue(qsTr("Wrong password"), qsTr("Enter your master password and try again."), [])
+        } else if (kind === "throttled") {
+            showIssue("", message, [])
+        } else {
+            showIssue(qsTr("Could not export the file"), message || qsTr("Check that you can write to the folder and that it has free space."), [])
+        }
+        stage = "exportCredentials"
+    }
+
     focus: true
 
     RowLayout {
@@ -1596,6 +1608,15 @@ ColumnLayout {
             text: importExport.password
             onTextChanged: importExport.password = text
             onAccepted: importExport.openExportDialog()
+        }
+        IssueBlock {
+            prefix: "export"
+            visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
+            titleText: importExport.issueTitle
+            lineText: importExport.issueLine
+            steps: importExport.issueSteps
+            expanded: importExport.issueHow
+            onToggled: importExport.issueHow = !importExport.issueHow
         }
         OverlayButton {
             objectName: "exportChooseButton"

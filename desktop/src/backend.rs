@@ -143,6 +143,9 @@ pub mod qobject {
         #[cxx_name = "importFailed"]
         fn import_failed(self: Pin<&mut Backend>, message: QString, kind: QString);
         #[qsignal]
+        #[cxx_name = "exportFailed"]
+        fn export_failed(self: Pin<&mut Backend>, message: QString, kind: QString);
+        #[qsignal]
         #[cxx_name = "importOnboarding"]
         fn import_onboarding(self: Pin<&mut Backend>);
         #[qsignal]
@@ -753,6 +756,7 @@ impl Backend {
                 self.import_finished(json(&value));
             }
             Update::ImportFailed { message, kind } => self.import_failed(text(&message), text(&kind)),
+            Update::ExportFailed { message, kind } => self.export_failed(text(&message), text(&kind)),
             Update::ImportOnboarding => self.as_mut().import_onboarding(),
             Update::Activity(items) => {
                 let value = serde_json::to_value(&items).unwrap_or_default();

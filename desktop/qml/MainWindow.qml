@@ -313,6 +313,12 @@ Window {
         importExportView.finishExport(message)
     }
 
+    function exportFailed(message, kind) {
+        wizardBusy = false
+        lastError = ""
+        importExportView.exportFailed(message, kind)
+    }
+
     function showMessage(text, error) {
         messageText = text || ""
         messageError = !!error

@@ -987,6 +987,14 @@ ApplicationWindow {
         importExportView.finishExport(message)
     }
 
+    function importFailed(message, kind) {
+        importExportView.openFailed(message, kind)
+    }
+
+    function exportFailed(message, kind) {
+        importExportView.exportFailed(message, kind)
+    }
+
     function mutationFinished(message) {
         hideHelp()
         if (view !== "groups") {

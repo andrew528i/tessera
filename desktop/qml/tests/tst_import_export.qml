@@ -226,6 +226,81 @@ OverlayTestCase {
         compare(exportRequests, [["master", "/tmp/backup.bin.tessera"]])
     }
 
+    function test_a_failed_export_stays_in_the_export_flow_and_can_be_retried() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        click(child("exportTesseraButton"))
+        view.password = "master"
+        view.chooseExportFile("/tmp/locked/backup.tessera")
+        view.exportFailed("The folder is read-only or you cannot write to it", "generic")
+        compare(view.stage, "exportCredentials")
+        compare(child("importExportTitle").text, "Export")
+        compare(child("exportIssueTitle").text, "Could not export the file")
+        compare(child("exportError").text, "The folder is read-only or you cannot write to it")
+        compare(view.password, "master")
+        compare(view.exportPath, "")
+        view.chooseExportFile("/tmp/good.tessera")
+        compare(exportRequests[1], ["master", "/tmp/good.tessera"])
+        view.exportFailed("wrong password", "wrong-password")
+        compare(view.stage, "exportCredentials")
+        compare(child("exportIssueTitle").text, "Wrong password")
+        compare(child("exportError").text, "Enter your master password and try again.")
+    }
+
+    function test_a_preview_response_after_back_does_not_pull_the_user_back() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        click(child("importButton"))
+        click(child("importSourceKeepass"))
+        view.pickFile("/tmp/slow.kdbx")
+        compare(view.stage, "pick")
+        click(child("importExportBack"))
+        compare(view.stage, "source")
+        root.setImportPreview({ "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] })
+        settle()
+        compare(view.stage, "source", "an answer to the abandoned preview is ignored")
+        view.pickFile("/tmp/slow.kdbx")
+        click(child("importExportBack"))
+        view.openFailed("Wrong password", "wrong-password")
+        settle()
+        compare(view.stage, "source", "an error for the abandoned preview is ignored")
+        view.pickFile("/tmp/next.xml")
+        root.setImportPreview({ "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] })
+        settle()
+        compare(view.stage, "preview", "a fresh preview still opens")
+    }
+
+    function test_a_preview_with_only_skipped_items_disables_continue() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        view.setPreview({
+            "format": "bitwarden-json", "source": "bitwarden", "needsPassword": false,
+            "logins": 0, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 0,
+            "skipped": [{ "title": "My ssh key", "reason": "ssh" }], "warnings": [], "rows": []
+        })
+        settle()
+        compare(view.stage, "preview")
+        compare(child("importPreviewCounts").text, "Nothing here can be imported")
+        compare(child("importPreviewNotice").text, "“My ssh key”: SSH keys are not supported in this version")
+        verify(!child("importNextButton").enabled, "Continue is disabled when nothing can be imported")
+    }
+
+    function test_a_too_large_file_is_named_before_anything_is_read() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        click(child("importButton"))
+        click(child("importSourceKeepass"))
+        view.pickFile("/tmp/huge.kdbx")
+        view.openFailed("This file is too large", "too-large")
+        compare(view.stage, "pick")
+        compare(child("importPickIssueTitle").text, "This file is too large")
+        compare(child("importPickError").text, "Files can be up to 24 MB.")
+    }
+
     function test_export_dialog_keeps_the_file_name_the_user_typed() {
         root.showImportExport()
         settle()

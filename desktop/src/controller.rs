@@ -65,6 +65,7 @@ pub enum Update {
     ImportDone(FileImportReport),
     PasswordChecked { ok: bool, message: String },
     ImportFailed { message: String, kind: String },
+    ExportFailed { message: String, kind: String },
     ImportOnboarding,
     Activity(Vec<ActivityView>),
     UndoPreview(UndoPreviewView),
@@ -1130,7 +1131,10 @@ impl Controller {
                         controller.ui(Update::StatusText(String::new()));
                         controller.ui(Update::ExportDone(crate::native::trn("Exported to %1", &[&target])));
                     }
-                    Err(failure) => controller.import_failed(failure),
+                    Err(failure) => controller.ui(Update::ExportFailed {
+                        message: failure.message().to_owned(),
+                        kind: failure.import_kind().to_owned(),
+                    }),
                 }
             },
         );
@@ -2887,6 +2891,7 @@ mod tests {
                     Update::ImportPreview(preview) => format!("import preview {}", preview.total),
                     Update::ImportDone(report) => format!("import done {}", report.added),
                     Update::ImportFailed { message, kind } => format!("import failed {kind} {message}"),
+                    Update::ExportFailed { message, kind } => format!("export failed {kind} {message}"),
                     Update::ImportOnboarding => "import onboarding".to_owned(),
                     Update::Activity(items) => format!("activity {}", items.len()),
                     Update::UndoPreview(preview) => format!("undo preview {}", preview.entries),

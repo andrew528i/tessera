@@ -108,6 +108,7 @@ pub struct Shared {
     pub me: String,
     name: Mutex<String>,
     listen: Mutex<ListenState>,
+    listen_change: Mutex<()>,
     pub next_session: std::sync::atomic::AtomicU64,
     pub changes: broadcast::Sender<Event>,
     pub nearby: Option<Nearby>,
@@ -152,6 +153,7 @@ impl Shared {
             identity: Arc::new(identity),
             name: Mutex::new(name),
             next_session: std::sync::atomic::AtomicU64::new(0),
+            listen_change: Mutex::new(()),
             listen: Mutex::new(ListenState {
                 configured: listen,
                 enabled: stored.enabled,
@@ -243,22 +245,21 @@ impl Shared {
     }
 
     fn apply_listen(self: &Arc<Self>, enabled: bool, port: Option<u16>, temporary: bool, session: Option<u64>) -> std::result::Result<(), ApiError> {
+        let _change = lock(&self.listen_change);
         if let Some(port) = port && port != 0 {
             lock(&self.listen).port = port;
         }
-        let current = lock(&self.listen).enabled;
+        let (current, owner) = {
+            let listen = lock(&self.listen);
+            (listen.enabled, listen.temporary)
+        };
+        if temporary && !enabled && owner.is_none_or(|owner| session.is_some_and(|session| session != owner)) {
+            return Ok(());
+        }
         if enabled == current {
-            if temporary && !enabled {
-                let mut listen = lock(&self.listen);
-                if listen.temporary.is_some_and(|owner| Some(owner) == session || session.is_none()) {
-                    listen.temporary = None;
-                }
-            } else if !temporary && enabled {
-                let took = lock(&self.listen).temporary.take().is_some();
-                if took {
-                    let state = self.replica.parent().map(Path::to_path_buf).unwrap_or_default();
-                    store_listen(&state, true, self.listen_port());
-                }
+            if !temporary && enabled && lock(&self.listen).temporary.take().is_some() {
+                let state = self.replica.parent().map(Path::to_path_buf).unwrap_or_default();
+                store_listen(&state, true, self.listen_port());
             }
             return Ok(());
         }
@@ -298,11 +299,7 @@ impl Shared {
     }
 
     pub fn release_temporary(self: &Arc<Self>, session: u64) {
-        if lock(&self.listen).temporary != Some(session) {
-            return;
-        }
-        lock(&self.listen).temporary = None;
-        let _ = self.apply_listen(false, None, true, None);
+        let _ = self.apply_listen(false, None, true, Some(session));
     }
 
     pub fn start_configured_listen(self: &Arc<Self>) -> std::result::Result<(), ApiError> {

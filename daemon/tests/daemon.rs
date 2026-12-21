@@ -876,6 +876,30 @@ fn a_temporary_request_cannot_take_over_a_permanent_listener() {
 }
 
 #[test]
+fn a_temporary_listener_adopted_as_permanent_outlives_its_release() {
+    let mut daemon = Daemon::start(None);
+    let mut owner = daemon.client();
+    owner.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    let port = free_port();
+    let view: ListenView = owner.call(&Request::SetListen { enabled: true, port: Some(port), temporary: true }).unwrap();
+    assert!(view.enabled);
+    let mut settings = daemon.client();
+    let view: ListenView = settings.call(&Request::SetListen { enabled: true, port: Some(port), temporary: false }).unwrap();
+    assert!(view.enabled);
+    let view: ListenView = owner.call(&Request::SetListen { enabled: false, port: None, temporary: true }).unwrap();
+    assert!(view.enabled, "releasing the dialog's listener leaves the one the user turned on");
+    drop(owner);
+    std::thread::sleep(Duration::from_millis(200));
+    let view: ListenView = settings.call(&Request::Listen).unwrap();
+    assert!(view.enabled, "the end of the dialog's session leaves it too");
+    drop(settings);
+    daemon.restart();
+    let mut client = daemon.client();
+    let view: ListenView = client.call(&Request::Listen).unwrap();
+    assert!(view.enabled, "the user's choice is stored");
+}
+
+#[test]
 fn a_temporary_listener_is_not_stored_and_ends_with_the_session() {
     let mut daemon = Daemon::start(None);
     let mut client = daemon.client();

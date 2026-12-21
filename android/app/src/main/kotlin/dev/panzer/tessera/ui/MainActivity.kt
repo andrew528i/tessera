@@ -23,6 +23,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -89,6 +90,7 @@ import dev.panzer.tessera.ui.screens.UnlockScreen
 import dev.panzer.tessera.ui.screens.VaultScreen
 import dev.panzer.tessera.ui.theme.Palette
 import dev.panzer.tessera.ui.theme.TesseraTheme
+import dev.panzer.tessera.ui.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
@@ -124,6 +126,17 @@ class MainActivity : FragmentActivity() {
         setContent {
             val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
             val hiddenInfo by app.vault.hiddenInfo.collectAsStateWithLifecycle()
+            val dark = when (settings.theme) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            LaunchedEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+                    navigationBarStyle = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+                )
+            }
             LaunchedEffect(settings.secureScreen, hiddenInfo != null, hiddenInfo?.waitingForDevices, hiddenInfo?.weakerDeniability) {
                 if (settings.secureScreen || hiddenInfo != null) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)

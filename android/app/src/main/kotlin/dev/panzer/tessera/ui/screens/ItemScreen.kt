@@ -124,6 +124,7 @@ import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import uniffi.tessera.AttachmentInfo
 import uniffi.tessera.Code
@@ -145,9 +146,18 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     val vault = TesseraApplication.of(context).vault
     val entries by vault.entries.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var item by remember { mutableStateOf<ItemDetails?>(null) }
-    var code by remember { mutableStateOf<Code?>(null) }
-    var totpBroken by remember { mutableStateOf(false) }
+    val opening = remember(id) {
+        runCatching {
+            runBlocking {
+                val loaded = vault.item(id)
+                val fresh = if (loaded.entry.hasTotp) runCatching { vault.totp(id) } else null
+                loaded to fresh
+            }
+        }.getOrNull()
+    }
+    var item by remember { mutableStateOf(opening?.first) }
+    var code by remember { mutableStateOf(opening?.second?.getOrNull()) }
+    var totpBroken by remember { mutableStateOf(opening?.second?.exceptionOrNull() is TesseraException.Invalid) }
     var saving by remember { mutableStateOf<AttachmentInfo?>(null) }
     var attaching by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<AttachmentInfo?>(null) }
@@ -668,7 +678,7 @@ private fun TotpRow(code: Code, onCopy: () -> Unit) {
                 modifier = Modifier.testTag("totpCode"),
             )
         }
-        Countdown(code.remaining.toLong(), code.period.toLong(), size = 34.dp)
+        Countdown(code.remaining.toLong(), code.period.toLong(), size = 34.dp, modifier = Modifier.testTag("totpCountdown"))
         IconButton(onClick = onCopy) {
             Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.field_copy_named, stringResource(R.string.item_one_time_code)), tint = Palette.accent)
         }

@@ -900,6 +900,17 @@ class Vault(
         syncSoon(0)
     }
 
+    suspend fun createHiddenSpaceOpen(hidden: String) {
+        network { it.createHiddenSpaceOpen(hidden) }
+        reload()
+        syncSoon(0)
+    }
+
+    suspend fun deleteHiddenSpace(password: String) {
+        network { it.deleteHiddenSpace(password) }
+        reload()
+    }
+
     suspend fun hiddenStatus(): HiddenInfo? = call { it.hiddenStatus() }
 
     suspend fun registerPush(token: String) {

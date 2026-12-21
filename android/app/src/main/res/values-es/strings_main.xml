@@ -140,4 +140,18 @@
     <string name="hidden_creating">Creando…</string>
     <string name="hidden_warning_waiting">La negación es más débil: aún no todos los dispositivos entienden el espacio oculto</string>
     <string name="hidden_warning_size">La negación es más débil: el espacio oculto es más grande que su objetivo</string>
+    <string name="hidden_spaces_title">Espacios ocultos</string>
+    <string name="hidden_spaces_link">Espacios ocultos</string>
+    <string name="hidden_spaces_intro">Un espacio oculto es un conjunto aparte de entradas con su propia contraseña. Nada en la caja fuerte normal indica que existe.</string>
+    <string name="hidden_create_section">Crear un espacio oculto</string>
+    <string name="hidden_delete_section">Eliminar un espacio oculto</string>
+    <string name="hidden_delete_hint">Escribe la contraseña del espacio oculto que quieres eliminar.</string>
+    <string name="hidden_delete_field">Contraseña del espacio oculto</string>
+    <string name="hidden_delete_action">Eliminar espacio oculto</string>
+    <string name="hidden_reason_empty">Escribe la contraseña oculta</string>
+    <string name="hidden_reason_repeat">Repite la contraseña oculta</string>
+    <string name="hidden_delete_confirm_title">¿Eliminar este espacio oculto?</string>
+    <string name="hidden_delete_confirm_text">Sus entradas se borrarán para siempre y sus filas se convertirán en datos aleatorios como el resto. Nada mostrará que existió.</string>
+    <string name="hidden_deleted">Espacio oculto eliminado</string>
+    <string name="hidden_biometric_title">Confirma que eres tú</string>
 </resources>

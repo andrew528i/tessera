@@ -75,6 +75,7 @@ import dev.panzer.tessera.ui.screens.GeneratedScreen
 import dev.panzer.tessera.ui.screens.GeneratorScreen
 import dev.panzer.tessera.ui.screens.GroupEntriesScreen
 import dev.panzer.tessera.ui.screens.GroupsScreen
+import dev.panzer.tessera.ui.screens.HiddenSpacesScreen
 import dev.panzer.tessera.ui.screens.HealthScreen
 import dev.panzer.tessera.ui.screens.ImportFlowScreen
 import dev.panzer.tessera.ui.screens.HistoryScreen
@@ -357,12 +358,14 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onPermissions = { navigation.navigate("permissions") },
                         onJournal = { navigation.navigate("journal") },
                         onImport = { navigation.navigate("import") },
+                        onHiddenSpaces = { navigation.navigate("hiddenSpaces") },
                         onMessage = message,
                     )
                 }
             }
             composable("setup") { Screen { SetupScreen(activity, onDone = { navigation.popBackStack() }) } }
             composable("groups") { Screen { GroupsScreen(onBack = { navigation.popBackStack() }, onMessage = message, onUndoable = undoable) } }
+            composable("hiddenSpaces") { Screen { HiddenSpacesScreen(activity, onBack = { navigation.popBackStack() }, onMessage = message) } }
             composable("devices") {
                 Screen { DevicesScreen(onBack = { navigation.popBackStack() }, onAdd = { navigation.navigate("addDevice") }, onMessage = message) }
             }

@@ -145,4 +145,18 @@
     <string name="hidden_creating">Tworzenie…</string>
     <string name="hidden_warning_waiting">Zaprzeczalność jest słabsza: nie wszystkie urządzenia rozumieją jeszcze ukrytą przestrzeń</string>
     <string name="hidden_warning_size">Zaprzeczalność jest słabsza: ukryta przestrzeń jest większa niż jej cel</string>
+    <string name="hidden_spaces_title">Ukryte przestrzenie</string>
+    <string name="hidden_spaces_link">Ukryte przestrzenie</string>
+    <string name="hidden_spaces_intro">Ukryta przestrzeń to osobny zestaw wpisów z własnym hasłem. Nic w zwykłym sejfie nie zdradza, że istnieje.</string>
+    <string name="hidden_create_section">Utwórz ukrytą przestrzeń</string>
+    <string name="hidden_delete_section">Usuń ukrytą przestrzeń</string>
+    <string name="hidden_delete_hint">Wpisz hasło ukrytej przestrzeni, którą chcesz usunąć.</string>
+    <string name="hidden_delete_field">Hasło ukrytej przestrzeni</string>
+    <string name="hidden_delete_action">Usuń ukrytą przestrzeń</string>
+    <string name="hidden_reason_empty">Wpisz ukryte hasło</string>
+    <string name="hidden_reason_repeat">Powtórz ukryte hasło</string>
+    <string name="hidden_delete_confirm_title">Usunąć tę ukrytą przestrzeń?</string>
+    <string name="hidden_delete_confirm_text">Jej wpisy zostaną trwale wymazane, a jej wiersze staną się losowymi danymi jak pozostałe. Nic nie pokaże, że istniała.</string>
+    <string name="hidden_deleted">Ukryta przestrzeń usunięta</string>
+    <string name="hidden_biometric_title">Potwierdź, że to ty</string>
 </resources>

@@ -139,4 +139,18 @@
     <string name="hidden_creating">Creating…</string>
     <string name="hidden_warning_waiting">Deniability is weaker: not every device understands the hidden space yet</string>
     <string name="hidden_warning_size">Deniability is weaker: the hidden space is larger than its target</string>
+    <string name="hidden_spaces_title">Hidden spaces</string>
+    <string name="hidden_spaces_link">Hidden spaces</string>
+    <string name="hidden_spaces_intro">A hidden space is a separate set of entries with its own password. Nothing in the ordinary vault shows that it exists.</string>
+    <string name="hidden_create_section">Create a hidden space</string>
+    <string name="hidden_delete_section">Delete a hidden space</string>
+    <string name="hidden_delete_hint">Enter the password of the hidden space you want to delete.</string>
+    <string name="hidden_delete_field">Hidden space password</string>
+    <string name="hidden_delete_action">Delete hidden space</string>
+    <string name="hidden_reason_empty">Enter the hidden password</string>
+    <string name="hidden_reason_repeat">Repeat the hidden password</string>
+    <string name="hidden_delete_confirm_title">Delete this hidden space?</string>
+    <string name="hidden_delete_confirm_text">Its entries will be wiped permanently, and its rows become random data like the rest. Nothing will show that it existed.</string>
+    <string name="hidden_deleted">Hidden space deleted</string>
+    <string name="hidden_biometric_title">Confirm it is you</string>
 </resources>

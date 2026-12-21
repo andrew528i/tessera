@@ -140,4 +140,18 @@
     <string name="hidden_creating">Criando…</string>
     <string name="hidden_warning_waiting">A negação é mais fraca: nem todos os dispositivos entendem o espaço oculto ainda</string>
     <string name="hidden_warning_size">A negação é mais fraca: o espaço oculto é maior que o alvo</string>
+    <string name="hidden_spaces_title">Espaços ocultos</string>
+    <string name="hidden_spaces_link">Espaços ocultos</string>
+    <string name="hidden_spaces_intro">Um espaço oculto é um conjunto separado de entradas com sua própria senha. Nada no cofre comum indica que ele existe.</string>
+    <string name="hidden_create_section">Criar um espaço oculto</string>
+    <string name="hidden_delete_section">Excluir um espaço oculto</string>
+    <string name="hidden_delete_hint">Digite a senha do espaço oculto que deseja excluir.</string>
+    <string name="hidden_delete_field">Senha do espaço oculto</string>
+    <string name="hidden_delete_action">Excluir espaço oculto</string>
+    <string name="hidden_reason_empty">Digite a senha oculta</string>
+    <string name="hidden_reason_repeat">Repita a senha oculta</string>
+    <string name="hidden_delete_confirm_title">Excluir este espaço oculto?</string>
+    <string name="hidden_delete_confirm_text">As entradas dele serão apagadas para sempre e as linhas dele viram dados aleatórios como o resto. Nada vai mostrar que ele existiu.</string>
+    <string name="hidden_deleted">Espaço oculto excluído</string>
+    <string name="hidden_biometric_title">Confirme que é você</string>
 </resources>

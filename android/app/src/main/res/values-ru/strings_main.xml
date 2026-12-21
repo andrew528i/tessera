@@ -145,4 +145,18 @@
     <string name="hidden_creating">Создание…</string>
     <string name="hidden_warning_waiting">Правдоподобное отрицание слабее: пока не все устройства понимают скрытое пространство</string>
     <string name="hidden_warning_size">Правдоподобное отрицание слабее: скрытое пространство больше целевого размера</string>
+    <string name="hidden_spaces_title">Скрытые пространства</string>
+    <string name="hidden_spaces_link">Скрытые пространства</string>
+    <string name="hidden_spaces_intro">Скрытое пространство — отдельный набор записей со своим паролем. В обычном хранилище нет ни следа того, что оно существует.</string>
+    <string name="hidden_create_section">Создать скрытое пространство</string>
+    <string name="hidden_delete_section">Удалить скрытое пространство</string>
+    <string name="hidden_delete_hint">Введите пароль скрытого пространства, которое хотите удалить.</string>
+    <string name="hidden_delete_field">Пароль скрытого пространства</string>
+    <string name="hidden_delete_action">Удалить скрытое пространство</string>
+    <string name="hidden_reason_empty">Введите скрытый пароль</string>
+    <string name="hidden_reason_repeat">Повторите скрытый пароль</string>
+    <string name="hidden_delete_confirm_title">Удалить это скрытое пространство?</string>
+    <string name="hidden_delete_confirm_text">Его записи будут стёрты навсегда, а строки станут случайными данными, как и остальные. Ничто не покажет, что оно существовало.</string>
+    <string name="hidden_deleted">Скрытое пространство удалено</string>
+    <string name="hidden_biometric_title">Подтвердите, что это вы</string>
 </resources>

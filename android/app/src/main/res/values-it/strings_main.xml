@@ -140,4 +140,18 @@
     <string name="hidden_creating">Creazione…</string>
     <string name="hidden_warning_waiting">La negazione è più debole: non tutti i dispositivi comprendono ancora lo spazio nascosto</string>
     <string name="hidden_warning_size">La negazione è più debole: lo spazio nascosto è più grande del suo obiettivo</string>
+    <string name="hidden_spaces_title">Spazi nascosti</string>
+    <string name="hidden_spaces_link">Spazi nascosti</string>
+    <string name="hidden_spaces_intro">Uno spazio nascosto è un insieme separato di voci con la propria password. Nulla nella cassaforte normale indica che esiste.</string>
+    <string name="hidden_create_section">Crea uno spazio nascosto</string>
+    <string name="hidden_delete_section">Elimina uno spazio nascosto</string>
+    <string name="hidden_delete_hint">Inserisci la password dello spazio nascosto che vuoi eliminare.</string>
+    <string name="hidden_delete_field">Password dello spazio nascosto</string>
+    <string name="hidden_delete_action">Elimina spazio nascosto</string>
+    <string name="hidden_reason_empty">Inserisci la password nascosta</string>
+    <string name="hidden_reason_repeat">Ripeti la password nascosta</string>
+    <string name="hidden_delete_confirm_title">Eliminare questo spazio nascosto?</string>
+    <string name="hidden_delete_confirm_text">Le sue voci saranno cancellate per sempre e le sue righe diventeranno dati casuali come il resto. Nulla mostrerà che è esistito.</string>
+    <string name="hidden_deleted">Spazio nascosto eliminato</string>
+    <string name="hidden_biometric_title">Conferma che sei tu</string>
 </resources>

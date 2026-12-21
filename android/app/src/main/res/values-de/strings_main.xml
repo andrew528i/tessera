@@ -139,4 +139,18 @@
     <string name="hidden_creating">Wird erstellt…</string>
     <string name="hidden_warning_waiting">Die Abstreitbarkeit ist schwächer: Noch versteht nicht jedes Gerät den versteckten Bereich</string>
     <string name="hidden_warning_size">Die Abstreitbarkeit ist schwächer: Der versteckte Bereich ist größer als sein Ziel</string>
+    <string name="hidden_spaces_title">Versteckte Bereiche</string>
+    <string name="hidden_spaces_link">Versteckte Bereiche</string>
+    <string name="hidden_spaces_intro">Ein versteckter Bereich ist ein eigener Satz Einträge mit eigenem Passwort. Im normalen Tresor deutet nichts darauf hin, dass er existiert.</string>
+    <string name="hidden_create_section">Versteckten Bereich erstellen</string>
+    <string name="hidden_delete_section">Versteckten Bereich löschen</string>
+    <string name="hidden_delete_hint">Gib das Passwort des versteckten Bereichs ein, den du löschen möchtest.</string>
+    <string name="hidden_delete_field">Passwort des versteckten Bereichs</string>
+    <string name="hidden_delete_action">Versteckten Bereich löschen</string>
+    <string name="hidden_reason_empty">Gib das versteckte Passwort ein</string>
+    <string name="hidden_reason_repeat">Wiederhole das versteckte Passwort</string>
+    <string name="hidden_delete_confirm_title">Diesen versteckten Bereich löschen?</string>
+    <string name="hidden_delete_confirm_text">Seine Einträge werden endgültig gelöscht und seine Zeilen werden zu Zufallsdaten wie der Rest. Nichts wird zeigen, dass er existiert hat.</string>
+    <string name="hidden_deleted">Versteckter Bereich gelöscht</string>
+    <string name="hidden_biometric_title">Bestätige, dass du es bist</string>
 </resources>

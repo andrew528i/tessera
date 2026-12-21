@@ -87,7 +87,9 @@ import dev.panzer.tessera.ui.components.Avatar
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.EntryChoice
 import dev.panzer.tessera.ui.components.IconAction
+import dev.panzer.tessera.ui.components.OutlinedButton
 import dev.panzer.tessera.ui.components.Panel
+import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.SettingRow
@@ -142,6 +144,7 @@ fun SettingsScreen(
     onPermissions: () -> Unit,
     onJournal: () -> Unit,
     onImport: () -> Unit,
+    onHiddenSpaces: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val app = TesseraApplication.of(activity)
@@ -499,14 +502,20 @@ fun SettingsScreen(
         }
     }
 
-    if (changing) ChangePassword(onDone = { message ->
-        changing = false
-        if (message != null) onMessage(message)
-    })
+    if (changing) ChangePassword(
+        onDone = { message ->
+            changing = false
+            if (message != null) onMessage(message)
+        },
+        onHiddenSpaces = {
+            changing = false
+            onHiddenSpaces()
+        },
+    )
 }
 
 @Composable
-private fun ChangePassword(onDone: (String?) -> Unit) {
+private fun ChangePassword(onDone: (String?) -> Unit, onHiddenSpaces: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val app = TesseraApplication.of(context)
@@ -514,33 +523,21 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
     var current by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
-    var hiddenOpen by remember { mutableStateOf(false) }
-    var hidden by remember { mutableStateOf("") }
-    var hiddenRepeat by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val hiddenOk = !hiddenOpen || (hidden.length >= 8 && hidden == hiddenRepeat && hidden != current && hidden != new)
-    val keepPassword = hiddenOpen && new.isEmpty() && repeat.isEmpty()
-
-    fun ready() = !busy && current.isNotEmpty() && (keepPassword || new.length >= 8 && new == repeat) && hiddenOk
+    val ready = !busy && current.isNotEmpty() && new.length >= 8 && new == repeat
 
     fun change() {
-        if (!ready()) return
+        if (!ready) return
         busy = true
         scope.launch(Dispatchers.Main.immediate) {
-            if (keepPassword) {
-                runCatching { app.vault.createHiddenSpace(current, hidden) }
-                    .onSuccess { onDone(resources.getString(R.string.hidden_created)) }
-                    .onFailure { error = describe(context, it) }
-            } else {
-                runCatching { app.vault.changePassword(current, new, if (hiddenOpen) hidden else null) }
-                    .onSuccess {
-                        app.biometric.disable()
-                        app.settings.setBiometric(false)
-                        onDone(resources.getString(R.string.settings_password_changed))
-                    }
-                    .onFailure { error = describe(context, it) }
-            }
+            runCatching { app.vault.changePassword(current, new) }
+                .onSuccess {
+                    app.biometric.disable()
+                    app.settings.setBiometric(false)
+                    onDone(resources.getString(R.string.settings_password_changed))
+                }
+                .onFailure { error = describe(context, it) }
             busy = false
         }
     }
@@ -556,38 +553,191 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
                     TesseraTextField(current, { current = it }, stringResource(R.string.settings_current_password), secret = true, tag = "currentPassword")
                     TesseraTextField(new, { new = it }, stringResource(R.string.settings_new_password), secret = true, tag = "newPassword")
                     if (new.isNotEmpty() && new.length < 8) Text(stringResource(R.string.settings_password_short), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
-                    TesseraTextField(repeat, { repeat = it }, stringResource(R.string.settings_repeat_password), secret = true, imeAction = ImeAction.Done, onDone = { if (ready()) change() }, tag = "repeatPassword")
+                    TesseraTextField(repeat, { repeat = it }, stringResource(R.string.settings_repeat_password), secret = true, imeAction = ImeAction.Done, onDone = { if (ready) change() }, tag = "repeatPassword")
                     if (repeat.isNotEmpty() && repeat != new) Text(stringResource(R.string.settings_passwords_differ), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
-                    QuietButton(stringResource(R.string.hidden_create_option), onClick = { hiddenOpen = !hiddenOpen }, flush = true, tag = "hiddenCreateToggle")
-                    if (hiddenOpen) {
-                        if (keepPassword) Text(stringResource(R.string.hidden_keep_password), color = Palette.muted, style = MaterialTheme.typography.bodySmall)
-                        TesseraTextField(hidden, { hidden = it }, stringResource(R.string.hidden_password), secret = true, tag = "hiddenPassword")
-                        TesseraTextField(hiddenRepeat, { hiddenRepeat = it }, stringResource(R.string.hidden_repeat), secret = true, tag = "hiddenRepeat")
-                        if (hidden.isNotEmpty() && (hidden == current || hidden == new)) Text(stringResource(R.string.hidden_different), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
-                        if (hiddenRepeat.isNotEmpty() && hiddenRepeat != hidden) Text(stringResource(R.string.settings_passwords_differ), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (!keepPassword) Text(stringResource(R.string.settings_password_spreads), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
+                    QuietButton(stringResource(R.string.hidden_spaces_link), onClick = { if (!busy) onHiddenSpaces() }, flush = true, tag = "hiddenSpacesLink")
+                    Text(stringResource(R.string.settings_password_spreads), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
                     error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
                 }
             },
             confirmButton = {
                 TextButton(
-                    enabled = ready(),
+                    enabled = ready,
                     onClick = { change() },
                     modifier = Modifier.testTag("confirmChange"),
                 ) {
-                    Text(
-                        when {
-                            busy && keepPassword -> stringResource(R.string.hidden_creating)
-                            busy -> stringResource(R.string.settings_changing)
-                            keepPassword -> stringResource(R.string.edit_create)
-                            else -> stringResource(R.string.settings_change)
-                        },
-                    )
+                    Text(if (busy) stringResource(R.string.settings_changing) else stringResource(R.string.settings_change))
                 }
             },
             dismissButton = { TextButton(onClick = { onDone(null) }, enabled = !busy) { Text(stringResource(R.string.settings_cancel)) } },
         )
+    }
+}
+
+@Composable
+fun HiddenSpacesScreen(activity: FragmentActivity, onBack: () -> Unit, onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val app = TesseraApplication.of(context)
+    val vault = app.vault
+    val scope = rememberCoroutineScope()
+    val hiddenInfo by vault.hiddenInfo.collectAsStateWithLifecycle()
+    val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
+    var newPassword by remember { mutableStateOf("") }
+    var repeat by remember { mutableStateOf("") }
+    var deletePassword by remember { mutableStateOf("") }
+    var busyCreate by remember { mutableStateOf(false) }
+    var busyDelete by remember { mutableStateOf(false) }
+    var createError by remember { mutableStateOf<String?>(null) }
+    var deleteError by remember { mutableStateOf<String?>(null) }
+    var confirming by remember { mutableStateOf(false) }
+    val createReason = when {
+        newPassword.isEmpty() -> stringResource(R.string.hidden_reason_empty)
+        newPassword.length < 8 -> stringResource(R.string.settings_password_short)
+        repeat.isEmpty() -> stringResource(R.string.hidden_reason_repeat)
+        repeat != newPassword -> stringResource(R.string.settings_passwords_differ)
+        else -> null
+    }
+    val deleteReason = if (deletePassword.isEmpty()) stringResource(R.string.hidden_reason_empty) else null
+
+    suspend fun confirmed(): Boolean =
+        if (!app.biometric.available || !app.biometric.enrolled || !settings.biometric) true else app.biometric.confirm(activity, resources.getString(R.string.hidden_biometric_title))
+
+    fun create() {
+        if (createReason != null || busyCreate || busyDelete) return
+        busyCreate = true
+        createError = null
+        scope.launch(Dispatchers.Main.immediate) {
+            if (confirmed()) {
+                runCatching { app.vault.createHiddenSpaceOpen(newPassword) }
+                    .onSuccess {
+                        newPassword = ""
+                        repeat = ""
+                        onMessage(resources.getString(R.string.hidden_created))
+                    }
+                    .onFailure { createError = describe(context, it) }
+            }
+            busyCreate = false
+        }
+    }
+
+    fun remove() {
+        if (deletePassword.isEmpty() || busyCreate || busyDelete) return
+        busyDelete = true
+        deleteError = null
+        scope.launch(Dispatchers.Main.immediate) {
+            if (confirmed()) {
+                runCatching { app.vault.deleteHiddenSpace(deletePassword) }
+                    .onSuccess {
+                        deletePassword = ""
+                        onMessage(resources.getString(R.string.hidden_deleted))
+                    }
+                    .onFailure { deleteError = describe(context, it) }
+            }
+            confirming = false
+            busyDelete = false
+        }
+    }
+
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+        Header(stringResource(R.string.hidden_spaces_title), onBack)
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Text(
+                stringResource(R.string.hidden_spaces_intro),
+                color = Palette.muted,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("hiddenIntro"),
+            )
+            hiddenInfo?.let { info ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (info.waitingForDevices) Text(stringResource(R.string.hidden_warning_waiting), color = Palette.warning, style = MaterialTheme.typography.bodyMedium)
+                    if (info.weakerDeniability) Text(stringResource(R.string.hidden_warning_size), color = Palette.warning, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Column {
+                SectionLabel(stringResource(R.string.hidden_create_section))
+                Panel {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TesseraTextField(
+                            newPassword,
+                            { newPassword = it; createError = null },
+                            stringResource(R.string.hidden_password),
+                            secret = true,
+                            tag = "hiddenNewPassword",
+                        )
+                        TesseraTextField(
+                            repeat,
+                            { repeat = it; createError = null },
+                            stringResource(R.string.hidden_repeat),
+                            secret = true,
+                            imeAction = ImeAction.Done,
+                            onDone = { create() },
+                            tag = "hiddenRepeat",
+                        )
+                        createReason?.let {
+                            Text(it, color = Palette.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("hiddenCreateReason"))
+                        }
+                        createError?.let {
+                            Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("hiddenCreateError"))
+                        }
+                        PrimaryButton(
+                            text = if (busyCreate) stringResource(R.string.hidden_creating) else stringResource(R.string.edit_create),
+                            onClick = { create() },
+                            enabled = createReason == null,
+                            busy = busyCreate,
+                            tag = "hiddenCreate",
+                        )
+                    }
+                }
+            }
+            Column {
+                SectionLabel(stringResource(R.string.hidden_delete_section))
+                Panel {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(stringResource(R.string.hidden_delete_hint), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
+                        TesseraTextField(
+                            deletePassword,
+                            { deletePassword = it; deleteError = null },
+                            stringResource(R.string.hidden_delete_field),
+                            secret = true,
+                            imeAction = ImeAction.Done,
+                            onDone = { if (deletePassword.isNotEmpty() && !busyDelete) confirming = true },
+                            tag = "hiddenDeletePassword",
+                        )
+                        deleteReason?.let {
+                            Text(it, color = Palette.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("hiddenDeleteReason"))
+                        }
+                        deleteError?.let {
+                            Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("hiddenDeleteError"))
+                        }
+                        OutlinedButton(
+                            text = stringResource(R.string.hidden_delete_action),
+                            onClick = { if (deletePassword.isNotEmpty() && !busyDelete) confirming = true },
+                            color = if (deletePassword.isNotEmpty() && !busyDelete) Palette.danger else Palette.faint,
+                            tag = "hiddenDelete",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (confirming) {
+        Ungated {
+            AlertDialog(
+                onDismissRequest = { if (!busyDelete) confirming = false },
+                modifier = Modifier.veiled(),
+                containerColor = Palette.surface,
+                title = { Text(stringResource(R.string.hidden_delete_confirm_title)) },
+                text = { Text(stringResource(R.string.hidden_delete_confirm_text), color = Palette.muted) },
+                confirmButton = {
+                    TextButton(onClick = { remove() }, enabled = !busyDelete, modifier = Modifier.testTag("hiddenDeleteConfirm")) {
+                        Text(if (busyDelete) stringResource(R.string.hidden_creating) else stringResource(R.string.settings_delete_forever), color = Palette.danger)
+                    }
+                },
+                dismissButton = { TextButton(onClick = { confirming = false }, enabled = !busyDelete) { Text(stringResource(R.string.settings_cancel)) } },
+            )
+        }
     }
 }
 

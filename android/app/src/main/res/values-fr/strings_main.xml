@@ -140,4 +140,18 @@
     <string name="hidden_creating">Création…</string>
     <string name="hidden_warning_waiting">Le déni est plus faible : tous les appareils ne comprennent pas encore l’espace caché</string>
     <string name="hidden_warning_size">Le déni est plus faible : l’espace caché dépasse sa cible</string>
+    <string name="hidden_spaces_title">Espaces cachés</string>
+    <string name="hidden_spaces_link">Espaces cachés</string>
+    <string name="hidden_spaces_intro">Un espace caché est un ensemble distinct d\'entrées avec son propre mot de passe. Rien dans le coffre ordinaire n\'indique qu\'il existe.</string>
+    <string name="hidden_create_section">Créer un espace caché</string>
+    <string name="hidden_delete_section">Supprimer un espace caché</string>
+    <string name="hidden_delete_hint">Saisissez le mot de passe de l\'espace caché à supprimer.</string>
+    <string name="hidden_delete_field">Mot de passe de l\'espace caché</string>
+    <string name="hidden_delete_action">Supprimer l\'espace caché</string>
+    <string name="hidden_reason_empty">Saisissez le mot de passe caché</string>
+    <string name="hidden_reason_repeat">Répétez le mot de passe caché</string>
+    <string name="hidden_delete_confirm_title">Supprimer cet espace caché ?</string>
+    <string name="hidden_delete_confirm_text">Ses entrées seront effacées définitivement et ses lignes deviendront des données aléatoires comme le reste. Rien n\'indiquera qu\'il a existé.</string>
+    <string name="hidden_deleted">Espace caché supprimé</string>
+    <string name="hidden_biometric_title">Confirmez que c\'est vous</string>
 </resources>

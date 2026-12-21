@@ -223,6 +223,7 @@ struct Merged {
     opaque: Vec<Row>,
     chaff: Vec<Row>,
     deleted: Option<bool>,
+    target: Option<Stamp>,
     displaced: Vec<(Item, Vec<Row>)>,
 }
 
@@ -238,8 +239,9 @@ fn merge_rows_plain(keys: &Keys, rows: Vec<Row>) -> Merged {
 
 fn merge_rows_with(keys: &Keys, space: Space, hidden: Option<&HiddenKeys>, outer: Option<&Key>, rows: Vec<Row>) -> Merged {
     let mut merged =
-        Merged { item: None, readable: Vec::new(), unreadable: Vec::new(), newer: Vec::new(), opaque: Vec::new(), chaff: Vec::new(), deleted: None, displaced: Vec::new() };
+        Merged { item: None, readable: Vec::new(), unreadable: Vec::new(), newer: Vec::new(), opaque: Vec::new(), chaff: Vec::new(), deleted: None, target: None, displaced: Vec::new() };
     let mut items = Vec::new();
+    let mut tombstones: Vec<(Option<Stamp>, bool, Row)> = Vec::new();
     for row in rows {
         let opened = match space {
             Space::Ordinary => match keys.open_item(row.id, row.epoch, &row.blob) {
@@ -280,8 +282,7 @@ fn merge_rows_with(keys: &Keys, space: Space, hidden: Option<&HiddenKeys>, outer
             }
         };
         if space == Space::Hidden && hidden::is_tombstone(&opened) {
-            merged.deleted = Some(merged.deleted.unwrap_or(false) || hidden::is_root(&opened));
-            merged.readable.push(row);
+            tombstones.push((hidden::tombstone_target(&opened), hidden::is_root(&opened), row));
             continue;
         }
         if items.first().is_some_and(|first: &Item| first.id != opened.id || (space == Space::Ordinary && first.kind != opened.kind)) {
@@ -291,20 +292,25 @@ fn merge_rows_with(keys: &Keys, space: Space, hidden: Option<&HiddenKeys>, outer
         items.push(opened);
         merged.readable.push(row);
     }
-    if merged.deleted.is_some() {
-        let others = std::mem::take(&mut merged.unreadable);
-        merged.readable.extend(others);
-        return merged;
-    }
     if space == Space::Hidden {
+        let wiped = tombstones.iter().any(|(target, _, _)| target.is_none());
+        let targets: BTreeSet<Stamp> = tombstones.iter().filter_map(|(target, _, _)| *target).collect();
+        let mut gone = Vec::new();
         let mut incarnations: BTreeMap<Stamp, (Vec<Item>, Vec<Row>)> = BTreeMap::new();
         for (item, row) in items.into_iter().zip(std::mem::take(&mut merged.readable)) {
+            if wiped || targets.contains(&item.created) {
+                gone.push(row);
+                continue;
+            }
             let incarnation = incarnations.entry(item.created).or_default();
             incarnation.0.push(item);
             incarnation.1.push(row);
         }
+        let first_live = incarnations.keys().next().copied();
+        let first_gone = targets.first().copied();
+        let winner_gone = wiped || first_gone.is_some_and(|gone| first_live.is_none_or(|live| gone < live));
         let mut incarnations = incarnations.into_values();
-        if let Some((winner, rows)) = incarnations.next() {
+        if !winner_gone && let Some((winner, rows)) = incarnations.next() {
             merged.item = Item::merge_many(winner).ok();
             merged.readable = rows;
         }
@@ -312,6 +318,16 @@ fn merge_rows_with(keys: &Keys, space: Space, hidden: Option<&HiddenKeys>, outer
             if let Ok(item) = Item::merge_many(items) {
                 merged.displaced.push((item, rows));
             }
+        }
+        if winner_gone {
+            merged.deleted = Some(tombstones.iter().any(|(_, root, _)| *root));
+            merged.target = if wiped { None } else { first_gone };
+        }
+        merged.readable.extend(gone);
+        merged.readable.extend(tombstones.into_iter().map(|(_, _, row)| row));
+        if merged.deleted.is_some() {
+            let others = std::mem::take(&mut merged.unreadable);
+            merged.readable.extend(others);
         }
         return merged;
     }
@@ -1137,10 +1153,11 @@ impl Vault {
             let single = self.space == Space::Hidden && rows.len() == 1 && outer.as_ref().is_some_and(|outer| is_free_row(outer, &rows[0]));
             let merged = merge_rows_with(&self.keys, self.space, hidden.as_ref(), outer.as_ref(), rows);
             if let Some(was_root) = merged.deleted {
-                freed.insert(id);
                 root_deleted |= was_root;
-                if merged.readable.len() > 1 {
+                if merged.readable.len() > 1 || !merged.displaced.is_empty() {
                     split.insert(id);
+                } else {
+                    freed.insert(id);
                 }
                 continue;
             }
@@ -1855,7 +1872,7 @@ impl Vault {
                 }
             }
             if live {
-                let blob = hidden.seal_tombstone(&outer, epoch, id, plain_len, root, stamp)?;
+                let blob = hidden.seal_tombstone(&outer, epoch, id, plain_len, root, None, stamp)?;
                 let vector = hidden::derive(own.iter().map(|row| &row.vector), device)?;
                 replica::store_version(&tx, &Version { id, vector, epoch, blob }, None)?;
             }
@@ -2406,7 +2423,7 @@ impl Vault {
         let outer = self.outer.clone();
         for id in split {
             let merged = merge_rows_with(&keys, self.space, hidden.as_ref(), outer.as_ref(), replica::siblings(&tx, id)?);
-            if let (Some(winner), Some(hidden), Some(outer)) = (merged.item.as_ref(), hidden.as_ref(), outer.as_ref())
+            if let (Some(hidden), Some(outer)) = (hidden.as_ref(), outer.as_ref())
                 && !merged.displaced.is_empty()
             {
                 for (item, _) in &merged.displaced {
@@ -2417,9 +2434,15 @@ impl Vault {
                     let blob = hidden::seal_hidden(outer, hidden, keys.epoch(), &moved)?;
                     replica::store_version(&tx, &Version { id: moved.id, vector, epoch: keys.epoch(), blob }, None)?;
                 }
-                let replaced = merged.readable.iter().chain(merged.displaced.iter().flat_map(|(_, rows)| rows.iter()));
-                let vector = hidden::derive(replaced.map(|row| &row.vector), device)?;
-                let blob = hidden::seal_hidden(outer, hidden, keys.epoch(), winner)?;
+                let replaced: Vec<&Row> = merged.readable.iter().chain(merged.displaced.iter().flat_map(|(_, rows)| rows.iter())).collect();
+                let vector = hidden::derive(replaced.iter().map(|row| &row.vector), device)?;
+                let blob = match merged.item.as_ref() {
+                    Some(winner) => hidden::seal_hidden(outer, hidden, keys.epoch(), winner)?,
+                    None => {
+                        let stamp = Stamp { millis: now_millis().max(1), counter: 0, device };
+                        hidden.seal_tombstone(outer, keys.epoch(), id, plain_len_of(outer, replaced.iter().copied()), merged.deleted.unwrap_or(false), merged.target, stamp)?
+                    }
+                };
                 if replica::store_version(&tx, &Version { id, vector, epoch: keys.epoch(), blob }, None)? {
                     settled += 1;
                 }
@@ -2429,7 +2452,8 @@ impl Vault {
             if let (Some(root), Some(hidden), Some(outer)) = (merged.deleted.or(stale.then_some(false)), hidden.as_ref(), outer.as_ref())
                 && (stale || merged.readable.len() > 1)
             {
-                let blob = hidden.seal_tombstone(outer, keys.epoch(), id, plain_len_of(outer, &merged.readable), root, Stamp { millis: now_millis().max(1), counter: 0, device })?;
+                let target = if stale { merged.item.as_ref().map(|item| item.created) } else { merged.target };
+                let blob = hidden.seal_tombstone(outer, keys.epoch(), id, plain_len_of(outer, &merged.readable), root, target, Stamp { millis: now_millis().max(1), counter: 0, device })?;
                 let vector = hidden::derive(merged.readable.iter().map(|row| &row.vector), device)?;
                 if replica::store_version(&tx, &Version { id, vector, epoch: keys.epoch(), blob }, None)? {
                     settled += 1;
@@ -3452,7 +3476,7 @@ impl Batch<'_> {
             let hidden = self.hidden.as_ref().ok_or(Error::Corrupt)?.clone();
             let merged = self.merged(replica::siblings(&self.tx, item.id)?);
             let plain_len = plain_len_of(&outer, &merged.readable);
-            let blob = hidden.seal_tombstone(&outer, self.keys.epoch(), item.id, plain_len, hidden::is_root(&item), self.stamp)?;
+            let blob = hidden.seal_tombstone(&outer, self.keys.epoch(), item.id, plain_len, hidden::is_root(&item), Some(item.created), self.stamp)?;
             let vector = if merged.readable.is_empty() { hidden::fresh(self.device)? } else { hidden::derive(merged.readable.iter().map(|row| &row.vector), self.device)? };
             replica::store_version(&self.tx, &Version { id: item.id, vector, epoch: self.keys.epoch(), blob }, None)?;
             self.saved.remove(&item.id);

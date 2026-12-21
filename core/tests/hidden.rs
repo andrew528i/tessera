@@ -2034,3 +2034,40 @@ fn three_devices_writing_on_the_same_free_row_converge() {
     }
     assert!(seen.windows(2).all(|pair| pair[0] == pair[1]), "the moved entries have the same ids everywhere");
 }
+
+#[test]
+fn deleting_the_kept_entry_before_a_collision_is_resolved_keeps_the_other_entry() {
+    for push_first in [true, false] {
+        let (fixture, vault) = fixture(Some(HIDDEN));
+        drop(vault);
+        let (_dir, other) = second_device(&fixture.path);
+        sync_pair(&other, "other", &fixture.path, "first");
+        let shared = leave_one_free_single(&[&fixture.path, &other]);
+        Vault::unlock(&fixture.path, HIDDEN).unwrap().create_item(Kind::Login, &[Change::set(field::TITLE, "Here")]).unwrap();
+        Vault::unlock(&other, HIDDEN).unwrap().create_item(Kind::Login, &[Change::set(field::TITLE, "There")]).unwrap();
+        sync_pair(&fixture.path, "first", &other, "other");
+        let mut unsettled = Vault::open_hidden(&fixture.path, HIDDEN).unwrap();
+        let kept = unsettled.item(shared).unwrap().value(field::TITLE).unwrap_or_default().to_owned();
+        unsettled.purge_item(shared).unwrap();
+        drop(unsettled);
+        let survivor = if kept == "Here" { "There" } else { "Here" };
+        if push_first {
+            sync_pair(&fixture.path, "first", &other, "other");
+            sync_pair(&other, "other", &fixture.path, "first");
+        } else {
+            sync_pair(&other, "other", &fixture.path, "first");
+            sync_pair(&fixture.path, "first", &other, "other");
+        }
+        for path in [&fixture.path, &other] {
+            drop(Vault::unlock(path, HIDDEN).unwrap());
+        }
+        sync_pair(&other, "other", &fixture.path, "first");
+        let mut seen = Vec::new();
+        for path in [&fixture.path, &other] {
+            assert_eq!(hidden_titles(path, HIDDEN), [survivor], "deleting {kept} never takes {survivor} with it");
+            seen.push(Vault::unlock(path, HIDDEN).unwrap().entries().unwrap().into_iter().map(|item| item.id).collect::<BTreeSet<_>>());
+            assert!(shape(path, 0).widest <= 2);
+        }
+        assert_eq!(seen[0], seen[1]);
+    }
+}

@@ -12,11 +12,11 @@ Rectangle {
     height: size
     radius: Math.round(size * 0.28)
     clip: true
-    color: hasImage ? palette.logoTile : palette.tile(title)
+    color: hasImage ? theme.logoTile : theme.tile(title)
     border.width: hasImage && !logo ? 1 : 0
-    border.color: palette.logoBorder
+    border.color: theme.logoBorder
 
-    TesseraPalette { id: palette }
+    TesseraPalette { id: theme }
 
     Image {
         id: image
@@ -39,7 +39,7 @@ Rectangle {
         anchors.centerIn: parent
         visible: !icon.hasImage
         text: (icon.title.trim().charAt(0) || "?").toUpperCase()
-        color: "#edeff2"
+        color: theme.letter
         font.pixelSize: Math.round(icon.size * 0.42)
         font.weight: Font.DemiBold
     }

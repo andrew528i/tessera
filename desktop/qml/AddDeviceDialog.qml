@@ -1,0 +1,168 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+AppDialog {
+    id: dialog
+    required property var main
+    objectName: "addDeviceDialog"
+    visible: main.addDeviceOpen
+    preferredWidth: 520
+    onClosed: {
+        if (main.addDeviceOpen) {
+            main.closeAddDevice()
+        }
+    }
+
+    TesseraPalette { id: theme }
+
+    Flickable {
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(addColumn.implicitHeight, (dialog.parent ? dialog.parent.height : 600) - 2 * theme.spaceHuge - 2 * theme.dialogPadding)
+        contentWidth: width
+        contentHeight: addColumn.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: TesseraScrollBar {}
+
+        ColumnLayout {
+            id: addColumn
+            width: parent.width
+            spacing: theme.spaceL
+            Label { text: main.joiningResult.length > 0 ? main.joiningResult : qsTr("Add a device"); color: main.joiningResult.length > 0 ? theme.synced : theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
+            RowLayout {
+                visible: main.invite === null && !main.listen.enabled
+                Layout.fillWidth: true
+                spacing: theme.spaceM
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Other devices can reach this computer only while it accepts connections.")
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontSmall
+                }
+                OverlayButton {
+                    objectName: "addDeviceListenToggle"
+                    enabled: !main.listen.managed
+                    text: main.listen.managed ? qsTr("Set by your system configuration") : qsTr("Let other devices connect")
+                    onClicked: main.api.setListen(true)
+                }
+            }
+            Label {
+                visible: main.invite === null && main.listen.managed && !main.listen.enabled
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Set by your system configuration")
+                color: theme.placeholderText
+                font.pixelSize: theme.fontCaption
+            }
+            LabeledField { id: addName; objectName: "addDeviceName"; label: qsTr("Device name (optional)"); visible: main.invite === null; Layout.fillWidth: true }
+            OverlayButton {
+                objectName: "showCodeButton"
+                visible: main.invite === null && main.listen.enabled
+                variant: "primary"
+                Layout.alignment: Qt.AlignLeft
+                text: qsTr("Show code")
+                onClicked: main.api.addDevice(addName.text.trim())
+            }
+            Rectangle {
+                visible: main.invite !== null
+                Layout.alignment: Qt.AlignHCenter
+                width: qrCanvas.width + 24
+                height: qrCanvas.height + 24
+                radius: theme.radiusL
+                color: "#ffffff"
+                Item {
+                    id: qrCanvas
+                    objectName: "addDeviceQr"
+                    anchors.centerIn: parent
+                    property string rows: main.invite !== null && main.api ? main.api.qrMatrix(main.invite.link) : ""
+                    property int side: rows.length > 0 ? rows.split("\n").length : 0
+                    property int limit: Math.min(280, Math.max(180, main.height - 300))
+                    property int cell: side > 0 ? Math.max(1, Math.floor(limit / side)) : 1
+                    property var cells: {
+                        const out = []
+                        const lines = rows.length > 0 ? rows.split("\n") : []
+                        for (let y = 0; y < lines.length; ++y) {
+                            for (let x = 0; x < lines[y].length; ++x) {
+                                if (lines[y][x] === "1") {
+                                    out.push({ "x": x, "y": y })
+                                }
+                            }
+                        }
+                        return out
+                    }
+                    width: side * cell
+                    height: side * cell
+                    Repeater {
+                        model: qrCanvas.cells
+                        Rectangle {
+                            required property var modelData
+                            x: modelData.x * qrCanvas.cell
+                            y: modelData.y * qrCanvas.cell
+                            width: qrCanvas.cell
+                            height: qrCanvas.cell
+                            color: "#141619"
+                        }
+                    }
+                }
+            }
+            Label {
+                visible: main.invite !== null
+                Layout.fillWidth: true
+                text: qsTr("Scan it in Tessera on the other phone. On a computer run this while Tessera stays open here:")
+                color: theme.placeholderText
+                font.pixelSize: theme.fontSmall
+                wrapMode: Text.WordWrap
+            }
+            Rectangle {
+                visible: main.invite !== null
+                Layout.fillWidth: true
+                Layout.preferredHeight: commandLabel.implicitHeight + 20
+                radius: theme.radiusM
+                color: theme.base
+                border.width: 1
+                border.color: theme.mid
+                Label {
+                    id: commandLabel
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.leftMargin: theme.spaceL
+                    anchors.rightMargin: theme.spaceL
+                    text: main.invite !== null ? "tessera pair '" + main.invite.link + "'" : ""
+                    color: theme.windowText
+                    font.pixelSize: theme.fontCaption
+                    font.family: "monospace"
+                    wrapMode: Text.WrapAnywhere
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
+                }
+            }
+            RowLayout {
+                visible: main.invite !== null
+                Layout.fillWidth: true
+                spacing: theme.spaceM
+                Label {
+                    objectName: "inviteCountdown"
+                    Layout.fillWidth: true
+                    text: qsTr("Works once, %1:%2 left").arg(Math.floor(main.countdownSeconds / 60)).arg((main.countdownSeconds % 60 < 10 ? "0" : "") + (main.countdownSeconds % 60))
+                    color: main.countdownSeconds <= 0 ? theme.warning : theme.placeholderText
+                    font.pixelSize: theme.fontSmall
+                }
+                OverlayButton {
+                    objectName: "copyPairingCommand"
+                    compact: true
+                    text: qsTr("Copy command")
+                    onClicked: main.api.copyValue("tessera pair '" + main.invite.link + "'", qsTr("Copied"), Date.now() / 1000 + 15, true)
+                }
+                OverlayButton { objectName: "cancelAddDevice"; text: qsTr("Cancel"); onClicked: main.closeAddDevice() }
+            }
+            RowLayout {
+                visible: main.invite === null
+                spacing: theme.spaceM
+                OverlayButton { objectName: "cancelAddDeviceIdle"; text: qsTr("Cancel"); onClicked: main.closeAddDevice() }
+            }
+        }
+    }
+}

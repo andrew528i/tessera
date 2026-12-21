@@ -56,7 +56,7 @@ ColumnLayout {
     property bool keyHint: false
     property var preview: ({})
     property var report: ({})
-    spacing: 8
+    spacing: theme.spaceM
 
     signal closeRequested()
     signal previewRequested(string path, string password, string keyFile)
@@ -67,7 +67,7 @@ ColumnLayout {
     signal healthRequested()
     signal notify(string message)
 
-    TesseraPalette { id: palette }
+    TesseraPalette { id: theme }
 
     component IssueBlock: ColumnLayout {
         id: issueRoot
@@ -78,15 +78,15 @@ ColumnLayout {
         property bool expanded: false
         signal toggled()
         Layout.fillWidth: true
-        spacing: 6
+        spacing: theme.spaceS
         Label {
             objectName: issueRoot.prefix + "IssueTitle"
             visible: text.length > 0
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: issueRoot.titleText
-            color: palette.windowText
-            font.pixelSize: 14
+            color: theme.windowText
+            font.pixelSize: theme.fontBody
             font.weight: Font.DemiBold
         }
         Label {
@@ -95,15 +95,15 @@ ColumnLayout {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: issueRoot.lineText
-            color: palette.placeholderText
-            font.pixelSize: 12
+            color: theme.placeholderText
+            font.pixelSize: theme.fontSmall
         }
         OverlayButton {
             objectName: issueRoot.prefix + "How"
             visible: (issueRoot.steps || []).length > 0
             variant: "quiet"
             flush: true
-            fontSize: 12
+            fontSize: theme.fontSmall
             Layout.alignment: Qt.AlignLeft
             text: qsTr("How?")
             onClicked: issueRoot.toggled()
@@ -117,8 +117,8 @@ ColumnLayout {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: (index + 1) + ". " + modelData
-                color: palette.placeholderText
-                font.pixelSize: 12
+                color: theme.placeholderText
+                font.pixelSize: theme.fontSmall
             }
         }
     }
@@ -131,7 +131,7 @@ ColumnLayout {
         property bool open: false
         signal toggled()
         Layout.fillWidth: true
-        spacing: 2
+        spacing: theme.spaceXxs
         Item {
             Layout.fillWidth: true
             implicitHeight: differenceLabel.implicitHeight
@@ -139,8 +139,8 @@ ColumnLayout {
                 id: differenceLabel
                 objectName: differenceRoot.prefix
                 text: (differenceRoot.open ? "▾ " : "▸ ") + differenceRoot.caption + " · " + differenceRoot.rows.length
-                color: palette.placeholderText
-                font.pixelSize: 12
+                color: theme.placeholderText
+                font.pixelSize: theme.fontSmall
             }
             MouseArea {
                 anchors.fill: parent
@@ -155,9 +155,9 @@ ColumnLayout {
                 variant: "quiet"
                 flush: true
                 alignLeft: true
-                fontSize: 11
+                compact: true
                 Layout.fillWidth: true
-                Layout.leftMargin: 14
+                Layout.leftMargin: theme.spaceXl
                 Layout.alignment: Qt.AlignLeft
                 text: modelData.title
                 onClicked: importExport.openRow(modelData)
@@ -180,15 +180,15 @@ ColumnLayout {
         Accessible.role: Accessible.Button
         Accessible.name: text
         background: Rectangle {
-            color: sourceRow.activeFocus ? palette.selection : sourceRow.hovered ? palette.midlight : "transparent"
+            color: sourceRow.activeFocus ? theme.selection : sourceRow.hovered ? theme.midlight : "transparent"
         }
         contentItem: Item {
             implicitHeight: 44
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 12
-                spacing: 10
+                anchors.leftMargin: theme.spaceXl
+                anchors.rightMargin: theme.spaceXl
+                spacing: theme.spaceL
                 EntryIcon {
                     Layout.alignment: Qt.AlignVCenter
                     logo: true
@@ -200,8 +200,8 @@ ColumnLayout {
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignVCenter
                     text: sourceRow.text
-                    color: palette.windowText
-                    font.pixelSize: 13
+                    color: theme.windowText
+                    font.pixelSize: theme.fontBody
                     elide: Text.ElideRight
                 }
             }
@@ -887,11 +887,11 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: theme.spaceM
         OverlayButton {
             objectName: "importExportBack"
             visible: !importExport.embedded || importExport.onboarding
-            text: "←"
+            iconName: "back"
             Layout.preferredWidth: 40
             enabled: !importExport.busy
             onClicked: importExport.back()
@@ -906,8 +906,8 @@ ColumnLayout {
                 : importExport.stage === "exportCredentials"
                     ? qsTranslate("ImportTitle", "Export")
                     : qsTranslate("ImportTitle", "Import")
-            color: palette.windowText
-            font.pixelSize: 15
+            color: theme.windowText
+            font.pixelSize: theme.fontLarge
             font.weight: Font.DemiBold
         }
         Item { Layout.fillWidth: true }
@@ -916,7 +916,7 @@ ColumnLayout {
     ColumnLayout {
         visible: importExport.stage === "home"
         Layout.fillWidth: true
-        spacing: 8
+        spacing: theme.spaceM
         OverlayButton {
             objectName: "importButton"
             Layout.alignment: Qt.AlignLeft
@@ -935,19 +935,19 @@ ColumnLayout {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: qsTr("Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.")
-            color: palette.placeholderText
-            font.pixelSize: 11
+            color: theme.placeholderText
+            font.pixelSize: theme.fontCaption
         }
     }
 
     ColumnLayout {
         visible: importExport.stage === "source"
         Layout.fillWidth: true
-        spacing: 8
+        spacing: theme.spaceM
         Label {
             text: qsTr("Where do your passwords come from?")
-            color: palette.windowText
-            font.pixelSize: 13
+            color: theme.windowText
+            font.pixelSize: theme.fontBody
         }
         ScrollView {
             id: sourceScroll
@@ -956,7 +956,12 @@ ColumnLayout {
             clip: true
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.vertical: TesseraScrollBar {
+                parent: sourceScroll
+                x: sourceScroll.mirrored ? 0 : sourceScroll.width - width
+                y: sourceScroll.topPadding
+                height: sourceScroll.availableHeight
+            }
             ColumnLayout {
                 width: sourceScroll.availableWidth
                 spacing: 0
@@ -966,10 +971,10 @@ ColumnLayout {
                     Layout.maximumWidth: 600
                     Layout.alignment: Qt.AlignLeft
                     implicitHeight: panelColumn.implicitHeight
-                    radius: 8
-                    color: palette.base
+                    radius: theme.radiusM
+                    color: theme.base
                     border.width: 1
-                    border.color: palette.mid
+                    border.color: theme.mid
                     clip: true
                     ColumnLayout {
                         id: panelColumn
@@ -979,12 +984,12 @@ ColumnLayout {
                         spacing: 0
                         Label {
                             visible: importExport.installedSources.length > 0
-                            Layout.leftMargin: 12
-                            Layout.topMargin: 8
-                            Layout.bottomMargin: 4
+                            Layout.leftMargin: theme.spaceXl
+                            Layout.topMargin: theme.spaceM
+                            Layout.bottomMargin: theme.spaceXs
                             text: qsTr("Installed on this computer")
-                            color: palette.placeholderText
-                            font.pixelSize: 11
+                            color: theme.placeholderText
+                            font.pixelSize: theme.fontCaption
                         }
                         Repeater {
                             model: importExport.installedSources
@@ -994,10 +999,10 @@ ColumnLayout {
                                 Rectangle {
                                     visible: index > 0
                                     Layout.fillWidth: true
-                                    Layout.leftMargin: 12
-                                    Layout.rightMargin: 12
+                                    Layout.leftMargin: theme.spaceXl
+                                    Layout.rightMargin: theme.spaceXl
                                     height: 1
-                                    color: palette.mid
+                                    color: theme.mid
                                 }
                                 SourceRow {
                                     source: modelData
@@ -1009,12 +1014,12 @@ ColumnLayout {
                         }
                         Label {
                             visible: importExport.installedSources.length > 0
-                            Layout.leftMargin: 12
-                            Layout.topMargin: 8
-                            Layout.bottomMargin: 4
+                            Layout.leftMargin: theme.spaceXl
+                            Layout.topMargin: theme.spaceM
+                            Layout.bottomMargin: theme.spaceXs
                             text: qsTr("Other")
-                            color: palette.placeholderText
-                            font.pixelSize: 11
+                            color: theme.placeholderText
+                            font.pixelSize: theme.fontCaption
                         }
                         Repeater {
                             model: importExport.toolSources
@@ -1024,10 +1029,10 @@ ColumnLayout {
                                 Rectangle {
                                     visible: index > 0
                                     Layout.fillWidth: true
-                                    Layout.leftMargin: 12
-                                    Layout.rightMargin: 12
+                                    Layout.leftMargin: theme.spaceXl
+                                    Layout.rightMargin: theme.spaceXl
                                     height: 1
-                                    color: palette.mid
+                                    color: theme.mid
                                 }
                                 SourceRow {
                                     source: modelData
@@ -1044,10 +1049,10 @@ ColumnLayout {
                             Rectangle {
                                 visible: importExport.toolSources.length > 0
                                 Layout.fillWidth: true
-                                Layout.leftMargin: 12
-                                Layout.rightMargin: 12
+                                Layout.leftMargin: theme.spaceXl
+                                Layout.rightMargin: theme.spaceXl
                                 height: 1
-                                color: palette.mid
+                                color: theme.mid
                             }
                             Button {
                                 id: otherBrowsersButton
@@ -1061,15 +1066,15 @@ ColumnLayout {
                                 Accessible.name: qsTr("Other browsers")
                                 text: qsTr("Other browsers")
                                 background: Rectangle {
-                                    color: otherBrowsersButton.activeFocus ? palette.selection : otherBrowsersButton.hovered ? palette.midlight : "transparent"
+                                    color: otherBrowsersButton.activeFocus ? theme.selection : otherBrowsersButton.hovered ? theme.midlight : "transparent"
                                 }
                                 contentItem: Item {
                                     implicitHeight: 44
                                     RowLayout {
                                         anchors.fill: parent
-                                        anchors.leftMargin: 12
-                                        anchors.rightMargin: 12
-                                        spacing: 10
+                                        anchors.leftMargin: theme.spaceXl
+                                        anchors.rightMargin: theme.spaceXl
+                                        spacing: theme.spaceL
                                         EntryIcon {
                                             Layout.alignment: Qt.AlignVCenter
                                             logo: true
@@ -1081,14 +1086,14 @@ ColumnLayout {
                                             Layout.fillWidth: true
                                             Layout.alignment: Qt.AlignVCenter
                                             text: otherBrowsersButton.text
-                                            color: palette.windowText
-                                            font.pixelSize: 13
+                                            color: theme.windowText
+                                            font.pixelSize: theme.fontBody
                                         }
                                         Label {
                                             Layout.alignment: Qt.AlignVCenter
                                             text: "›"
-                                            color: palette.placeholderText
-                                            font.pixelSize: 17
+                                            color: theme.placeholderText
+                                            font.pixelSize: theme.fontTitle
                                             rotation: importExport.browsersExpanded ? 90 : 0
                                         }
                                     }
@@ -1106,10 +1111,10 @@ ColumnLayout {
                                 spacing: 0
                                 Rectangle {
                                     Layout.fillWidth: true
-                                    Layout.leftMargin: 12
-                                    Layout.rightMargin: 12
+                                    Layout.leftMargin: theme.spaceXl
+                                    Layout.rightMargin: theme.spaceXl
                                     height: 1
-                                    color: palette.mid
+                                    color: theme.mid
                                 }
                                 SourceRow {
                                     source: modelData
@@ -1128,31 +1133,37 @@ ColumnLayout {
     ColumnLayout {
         visible: importExport.stage === "profile"
         Layout.fillWidth: true
-        spacing: 8
+        spacing: theme.spaceM
         Label {
             text: importExport.sourceTitle(importExport.source)
-            color: palette.windowText
-            font.pixelSize: 13
+            color: theme.windowText
+            font.pixelSize: theme.fontBody
             font.weight: Font.DemiBold
         }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: qsTr("Choose a profile")
-            color: palette.placeholderText
-            font.pixelSize: 11
+            color: theme.placeholderText
+            font.pixelSize: theme.fontCaption
         }
         ScrollView {
+            id: profileScroll
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(profileButtons.implicitHeight, Math.max(64, importExport.maxHeight - 168))
             clip: true
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.vertical: TesseraScrollBar {
+                parent: profileScroll
+                x: profileScroll.mirrored ? 0 : profileScroll.width - width
+                y: profileScroll.topPadding
+                height: profileScroll.availableHeight
+            }
             ColumnLayout {
                 id: profileButtons
                 width: parent.width
-                spacing: 8
+                spacing: theme.spaceM
                 Repeater {
                     model: importExport.profiles
                     OverlayButton {
@@ -1170,7 +1181,7 @@ ColumnLayout {
     ColumnLayout {
         visible: importExport.stage === "pick"
         Layout.fillWidth: true
-        spacing: 8
+        spacing: theme.spaceM
         IssueBlock {
             prefix: "importPick"
             visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
@@ -1196,8 +1207,8 @@ ColumnLayout {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: importExport.pickLabel(importExport.source)
-            color: palette.windowText
-            font.pixelSize: 13
+            color: theme.windowText
+            font.pixelSize: theme.fontBody
         }
         Label {
             objectName: "importSourceHint"
@@ -1205,8 +1216,8 @@ ColumnLayout {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: importExport.sourceHelpText(importExport.sourceHelpKey)
-            color: palette.placeholderText
-            font.pixelSize: 11
+            color: theme.placeholderText
+            font.pixelSize: theme.fontCaption
         }
         Label {
             objectName: "importDeviceHint"
@@ -1214,12 +1225,12 @@ ColumnLayout {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: qsTr("%1 keeps your passwords locked on this computer. Export them to a file in %1, then choose it here.").arg(importExport.sourceTitle(importExport.source))
-            color: palette.placeholderText
-            font.pixelSize: 11
+            color: theme.placeholderText
+            font.pixelSize: theme.fontCaption
         }
         RowLayout {
             visible: importExport.fileName !== "" && importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
-            spacing: 10
+            spacing: theme.spaceL
             Image {
                 source: importExport.fileIcon(importExport.source)
                 sourceSize.width: 26
@@ -1234,8 +1245,8 @@ ColumnLayout {
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
                 text: importExport.fileName
-                color: palette.windowText
-                font.pixelSize: 13
+                color: theme.windowText
+                font.pixelSize: theme.fontBody
                 font.weight: Font.DemiBold
             }
         }
@@ -1254,10 +1265,10 @@ ColumnLayout {
     ColumnLayout {
         visible: importExport.stage === "credentials"
         Layout.fillWidth: true
-        spacing: 8
+        spacing: theme.spaceM
         RowLayout {
             Layout.fillWidth: true
-            spacing: 10
+            spacing: theme.spaceL
             Image {
                 objectName: "importFileNameIcon"
                 source: importExport.fileIcon(importExport.source)
@@ -1273,36 +1284,36 @@ ColumnLayout {
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
                 text: importExport.fileName
-                color: palette.windowText
-                font.pixelSize: 13
+                color: theme.windowText
+                font.pixelSize: theme.fontBody
                 font.weight: Font.DemiBold
             }
         }
         Label {
             objectName: "importPasswordLabel"
             text: qsTr("Password for the file")
-            color: palette.placeholderText
-            font.pixelSize: 11
+            color: theme.placeholderText
+            font.pixelSize: theme.fontCaption
         }
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 34
-            radius: 7
-            color: palette.base
+            radius: theme.radiusM
+            color: theme.base
             border.width: 1
-            border.color: importPassword.activeFocus ? palette.highlight : palette.mid
+            border.color: importPassword.activeFocus ? theme.highlight : theme.mid
             TextInput {
                 id: importPassword
                 objectName: "importPassword"
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
+                anchors.leftMargin: theme.spaceL
+                anchors.rightMargin: theme.spaceL
                 anchors.verticalCenter: parent.verticalCenter
-                color: palette.windowText
-                selectionColor: palette.highlight
-                selectedTextColor: palette.highlightedText
-                font.pixelSize: 13
+                color: theme.windowText
+                selectionColor: theme.highlight
+                selectedTextColor: theme.highlightedText
+                font.pixelSize: theme.fontBody
                 echoMode: TextInput.Password
                 text: importExport.password
                 onTextChanged: importExport.password = text
@@ -1320,20 +1331,20 @@ ColumnLayout {
         RowLayout {
             visible: importExport.source === "keepass" && importExport.keyFilePath !== ""
             Layout.fillWidth: true
-            spacing: 10
+            spacing: theme.spaceL
             Label {
                 objectName: "importKeyFileName"
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
                 text: qsTr("Key file: %1").arg(importExport.baseName(importExport.keyFilePath))
-                color: palette.placeholderText
-                font.pixelSize: 11
+                color: theme.placeholderText
+                font.pixelSize: theme.fontCaption
             }
             OverlayButton {
                 objectName: "removeImportKeyFile"
                 variant: "quiet"
                 flush: true
-                fontSize: 12
+                fontSize: theme.fontSmall
                 text: qsTr("Remove")
                 enabled: !importExport.busy
                 onClicked: importExport.removeKeyFile()
@@ -1344,7 +1355,7 @@ ColumnLayout {
             objectName: "chooseImportKeyFile"
             variant: "quiet"
             flush: true
-            fontSize: 12
+            fontSize: theme.fontSmall
             Layout.alignment: Qt.AlignLeft
             text: qsTr("Choose key file")
             enabled: !importExport.busy
@@ -1364,19 +1375,19 @@ ColumnLayout {
     ColumnLayout {
         visible: importExport.stage === "preview" && !importExport.busy
         Layout.fillWidth: true
-        spacing: 6
+        spacing: theme.spaceS
         Label {
             text: qsTr("Check what will be imported")
-            color: palette.windowText
-            font.pixelSize: 13
+            color: theme.windowText
+            font.pixelSize: theme.fontBody
             font.weight: Font.DemiBold
         }
         Label {
             objectName: "importPreviewCounts"
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            color: palette.windowText
-            font.pixelSize: 12
+            color: theme.windowText
+            font.pixelSize: theme.fontSmall
             text: importExport.previewCountsText.length > 0 ? importExport.previewCountsText : qsTr("The file holds nothing to import")
         }
         PreviewDifference {
@@ -1425,8 +1436,8 @@ ColumnLayout {
                 objectName: "importPreviewNotice"
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                color: palette.placeholderText
-                font.pixelSize: 11
+                color: theme.placeholderText
+                font.pixelSize: theme.fontCaption
                 text: qsTr("“%1”: %2").arg(modelData.title).arg(modelData.reason)
             }
         }
@@ -1444,11 +1455,11 @@ ColumnLayout {
     ColumnLayout {
         visible: importExport.stage === "placement"
         Layout.fillWidth: true
-        spacing: 6
+        spacing: theme.spaceS
         Label {
             text: qsTr("Where should the entries go?")
-            color: palette.windowText
-            font.pixelSize: 13
+            color: theme.windowText
+            font.pixelSize: theme.fontBody
             font.weight: Font.DemiBold
         }
         TesseraRadio {
@@ -1465,8 +1476,9 @@ ColumnLayout {
             enabled: !importExport.busy
             onClicked: importExport.placement = "group"
         }
-        TextField {
+        TesseraTextField {
             objectName: "importGroupName"
+            label: qsTr("Group name")
             Layout.fillWidth: true
             visible: importExport.placement === "group"
             text: importExport.groupName
@@ -1492,13 +1504,13 @@ ColumnLayout {
     ColumnLayout {
         visible: importExport.stage === "summary"
         Layout.fillWidth: true
-        spacing: 6
+        spacing: theme.spaceS
         Label {
             objectName: "importSummaryText"
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            color: palette.windowText
-            font.pixelSize: 14
+            color: theme.windowText
+            font.pixelSize: theme.fontBody
             font.weight: Font.DemiBold
             text: importExport.summaryText
         }
@@ -1507,26 +1519,26 @@ ColumnLayout {
             visible: importExport.groupsText.length > 0
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            color: palette.placeholderText
-            font.pixelSize: 12
+            color: theme.placeholderText
+            font.pixelSize: theme.fontSmall
             text: importExport.groupsText
         }
         RowLayout {
             visible: importExport.healthCounts.length > 0
             Layout.fillWidth: true
-            spacing: 8
+            spacing: theme.spaceM
             Label {
                 objectName: "importHealthCounts"
                 Layout.alignment: Qt.AlignVCenter
-                color: palette.placeholderText
-                font.pixelSize: 12
+                color: theme.placeholderText
+                font.pixelSize: theme.fontSmall
                 text: importExport.healthCounts
             }
             OverlayButton {
                 objectName: "openHealth"
                 variant: "quiet"
                 flush: true
-                fontSize: 12
+                fontSize: theme.fontSmall
                 Layout.alignment: Qt.AlignVCenter
                 text: qsTr("Review")
                 onClicked: importExport.healthRequested()
@@ -1545,20 +1557,21 @@ ColumnLayout {
     ColumnLayout {
         visible: importExport.stage === "exportCredentials"
         Layout.fillWidth: true
-        spacing: 6
+        spacing: theme.spaceS
         Label {
             text: qsTr("Export")
-            color: palette.windowText
-            font.pixelSize: 13
+            color: theme.windowText
+            font.pixelSize: theme.fontBody
             font.weight: Font.DemiBold
         }
         Label {
             text: qsTr("Master password")
-            color: palette.placeholderText
-            font.pixelSize: 11
+            color: theme.placeholderText
+            font.pixelSize: theme.fontCaption
         }
-        TextField {
+        TesseraTextField {
             objectName: "exportPassword"
+            label: qsTr("Master password")
             Layout.fillWidth: true
             echoMode: TextInput.Password
             text: importExport.password
@@ -1605,7 +1618,7 @@ ColumnLayout {
         visible: importExport.rowOpen
         parent: Overlay.overlay
         modal: true
-        padding: 18
+        padding: theme.dialogPadding
         width: Math.min(560, parent ? parent.width - 48 : 560)
         x: parent ? Math.round((parent.width - width) / 2) : 0
         y: parent ? Math.round((parent.height - height) / 2) : 0
@@ -1614,31 +1627,31 @@ ColumnLayout {
         closePolicy: Popup.CloseOnEscape
         onClosed: importExport.closeRow()
 
-        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
+        Overlay.modal: Rectangle { color: theme.scrim }
 
         background: Rectangle {
-            radius: 12
-            color: palette.window
+            radius: theme.radiusL
+            color: theme.window
             border.width: 1
-            border.color: palette.mid
+            border.color: theme.mid
         }
 
         contentItem: ColumnLayout {
             objectName: "importPreviewSheet"
-            spacing: 10
+            spacing: theme.spaceL
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: theme.spaceM
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 2
+                    spacing: theme.spaceXxs
                     Label {
                         objectName: "importPreviewTitle"
                         Layout.fillWidth: true
                         text: importExport.rowTitle
-                        color: palette.windowText
-                        font.pixelSize: 17
+                        color: theme.windowText
+                        font.pixelSize: theme.fontTitle
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
@@ -1647,8 +1660,8 @@ ColumnLayout {
                         Layout.fillWidth: true
                         visible: text.length > 0
                         text: importExport.rowOpen ? importExport.statusText(importExport.rowDetails) : ""
-                        color: palette.placeholderText
-                        font.pixelSize: 12
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontSmall
                     }
                 }
                 OverlayButton {
@@ -1663,20 +1676,21 @@ ColumnLayout {
             ColumnLayout {
                 visible: importExport.rowAsking
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: theme.spaceS
                 Label {
                     objectName: "importPreviewQuickText"
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: qsTr("Enter the master password to show hidden fields")
-                    color: palette.placeholderText
-                    font.pixelSize: 11
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontCaption
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
-                    TextField {
+                    spacing: theme.spaceS
+                    TesseraTextField {
                         objectName: "importPreviewCheckPassword"
+                        label: qsTr("Master password")
                         Layout.fillWidth: true
                         echoMode: TextInput.Password
                         text: importExport.rowPassword
@@ -1697,8 +1711,8 @@ ColumnLayout {
                     Layout.fillWidth: true
                     visible: text.length > 0
                     text: importExport.rowCheckError
-                    color: palette.danger
-                    font.pixelSize: 11
+                    color: theme.danger
+                    font.pixelSize: theme.fontCaption
                     wrapMode: Text.WordWrap
                 }
             }
@@ -1713,35 +1727,35 @@ ColumnLayout {
                 ColumnLayout {
                     id: body
                     width: parent ? parent.width : 500
-                    spacing: 8
+                    spacing: theme.spaceM
 
                     Label {
                         objectName: "importPreviewLoading"
                         visible: importExport.rowDetails.key === undefined
                         text: qsTr("Loading…")
-                        color: palette.placeholderText
-                        font.pixelSize: 12
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontSmall
                     }
 
                     ColumnLayout {
                         visible: importExport.rowDetails.existing !== undefined
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: theme.spaceS
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: 8
+                            spacing: theme.spaceM
                             Item { Layout.preferredWidth: 110 }
                             Label {
                                 Layout.fillWidth: true
                                 text: qsTr("In Tessera")
-                                color: palette.placeholderText
-                                font.pixelSize: 10
+                                color: theme.placeholderText
+                                font.pixelSize: theme.fontTiny
                             }
                             Label {
                                 Layout.fillWidth: true
                                 text: qsTr("In the file")
-                                color: palette.placeholderText
-                                font.pixelSize: 10
+                                color: theme.placeholderText
+                                font.pixelSize: theme.fontTiny
                             }
                         }
                         Repeater {
@@ -1749,31 +1763,31 @@ ColumnLayout {
                             ColumnLayout {
                                 required property string modelData
                                 Layout.fillWidth: true
-                                spacing: 6
+                                spacing: theme.spaceS
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 8
+                                    spacing: theme.spaceM
                                     Label {
                                         Layout.preferredWidth: 110
                                         text: importExport.fieldLabel(modelData)
-                                        color: palette.placeholderText
-                                        font.pixelSize: 11
+                                        color: theme.placeholderText
+                                        font.pixelSize: theme.fontCaption
                                     }
                                     Label {
                                         objectName: "importPreviewExisting:" + modelData
                                         Layout.fillWidth: true
                                         wrapMode: Text.WrapAnywhere
                                         text: importExport.fieldText(importExport.findField(importExport.rowDetails.existing ? importExport.rowDetails.existing.fields : [], modelData))
-                                        color: palette.windowText
-                                        font.pixelSize: 12
+                                        color: theme.windowText
+                                        font.pixelSize: theme.fontSmall
                                     }
                                     Label {
                                         objectName: "importPreviewFile:" + modelData
                                         Layout.fillWidth: true
                                         wrapMode: Text.WrapAnywhere
                                         text: importExport.fieldText(importExport.findField(importExport.rowDetails.fields, modelData))
-                                        color: palette.windowText
-                                        font.pixelSize: 12
+                                        color: theme.windowText
+                                        font.pixelSize: theme.fontSmall
                                     }
                                 }
                             }
@@ -1785,19 +1799,19 @@ ColumnLayout {
                         ColumnLayout {
                             required property var modelData
                             Layout.fillWidth: true
-                            spacing: 1
+                            spacing: theme.spaceXxs
                             Label {
                                 text: importExport.fieldLabel(modelData.name)
-                                color: palette.placeholderText
-                                font.pixelSize: 11
+                                color: theme.placeholderText
+                                font.pixelSize: theme.fontCaption
                             }
                             Label {
                                 objectName: "importPreviewField:" + modelData.name
                                 Layout.fillWidth: true
                                 wrapMode: Text.WrapAnywhere
                                 text: importExport.fieldText(modelData)
-                                color: palette.windowText
-                                font.pixelSize: 12
+                                color: theme.windowText
+                                font.pixelSize: theme.fontSmall
                             }
                         }
                     }
@@ -1805,12 +1819,12 @@ ColumnLayout {
                     ColumnLayout {
                         visible: (importExport.rowDetails.history || []).length > 0
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: theme.spaceS
                         Label {
                             objectName: "importPreviewHistory"
                             text: qsTr("History") + " · " + ((importExport.rowDetails.history || []).length)
-                            color: palette.windowText
-                            font.pixelSize: 13
+                            color: theme.windowText
+                            font.pixelSize: theme.fontBody
                             font.weight: Font.DemiBold
                         }
                         Repeater {
@@ -1820,31 +1834,31 @@ ColumnLayout {
                                 required property int index
                                 objectName: "importPreviewVersion:" + index
                                 Layout.fillWidth: true
-                                spacing: 3
+                                spacing: theme.spaceXxs
                                 Label {
                                     text: importExport.versionTime(modelData.at)
-                                    color: palette.placeholderText
-                                    font.pixelSize: 11
+                                    color: theme.placeholderText
+                                    font.pixelSize: theme.fontCaption
                                 }
                                 Repeater {
                                     model: modelData.fields || []
                                     RowLayout {
                                         required property var modelData
                                         Layout.fillWidth: true
-                                        spacing: 8
+                                        spacing: theme.spaceM
                                         Label {
                                             Layout.preferredWidth: 110
                                             text: importExport.fieldLabel(modelData.name)
-                                            color: palette.placeholderText
-                                            font.pixelSize: 11
+                                            color: theme.placeholderText
+                                            font.pixelSize: theme.fontCaption
                                         }
                                         Label {
                                             objectName: "importPreviewVersionField:" + modelData.name
                                             Layout.fillWidth: true
                                             wrapMode: Text.WrapAnywhere
                                             text: importExport.fieldText(modelData)
-                                            color: palette.windowText
-                                            font.pixelSize: 12
+                                            color: theme.windowText
+                                            font.pixelSize: theme.fontSmall
                                         }
                                     }
                                 }
@@ -1856,7 +1870,7 @@ ColumnLayout {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: theme.spaceM
                 Item { Layout.fillWidth: true }
                 OverlayButton {
                     objectName: "importPreviewClose"

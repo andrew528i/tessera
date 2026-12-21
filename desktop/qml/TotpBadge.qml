@@ -7,8 +7,8 @@ Rectangle {
     property int period: 30
     property int remaining: period
     property bool selected: false
-    readonly property color fullColor: "#72a77e"
-    readonly property color expiringColor: "#d18b4e"
+    readonly property color fullColor: theme.synced
+    readonly property color expiringColor: theme.warning
     readonly property color foreground: {
         const ratio = remaining / period
         return Qt.rgba(
@@ -21,7 +21,7 @@ Rectangle {
 
     width: 32
     height: 6
-    radius: 3
+    radius: theme.radiusXs
     color: Qt.rgba(foreground.r, foreground.g, foreground.b, 0.22)
 
     function updateRemaining() {
@@ -31,14 +31,14 @@ Rectangle {
     onPeriodChanged: updateRemaining()
     Component.onCompleted: updateRemaining()
 
-    TesseraPalette { id: palette }
+    TesseraPalette { id: theme }
 
     Rectangle {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: parent.width * badge.remaining / badge.period
-        radius: 3
+        radius: theme.radiusXs
         color: badge.foreground
 
         Behavior on color {

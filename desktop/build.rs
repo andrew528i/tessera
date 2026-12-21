@@ -3,7 +3,7 @@ use std::path::Path;
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 use qt_build_utils::{QResource, QResourceFile, QResources};
 
-const QML: [&str; 22] = [
+const QML: [&str; 54] = [
     "qml/AppDialog.qml",
     "qml/Main.qml",
     "qml/Overlay.qml",
@@ -26,6 +26,38 @@ const QML: [&str; 22] = [
     "qml/Activity.qml",
     "qml/MainWindow.qml",
     "qml/SearchBox.qml",
+    "qml/AddDeviceDialog.qml",
+    "qml/ChangePasswordDialog.qml",
+    "qml/ChooseEntriesDialog.qml",
+    "qml/DeleteConfirmDialog.qml",
+    "qml/DevicesPage.qml",
+    "qml/DuplicateDialog.qml",
+    "qml/EmptyTrashDialog.qml",
+    "qml/EntryPane.qml",
+    "qml/GroupNameDialog.qml",
+    "qml/HealthPage.qml",
+    "qml/ImportExportPage.qml",
+    "qml/JournalPage.qml",
+    "qml/LabeledField.qml",
+    "qml/NewerFormatDialog.qml",
+    "qml/PasswordsPage.qml",
+    "qml/PurgeDialog.qml",
+    "qml/RecoverDialog.qml",
+    "qml/RemoveDeviceDialog.qml",
+    "qml/RenameDeviceDialog.qml",
+    "qml/RestoreVersionDialog.qml",
+    "qml/SettingsActionRow.qml",
+    "qml/SettingsCard.qml",
+    "qml/SettingsChoiceRow.qml",
+    "qml/SettingsDivider.qml",
+    "qml/SettingsPage.qml",
+    "qml/SettingsRow.qml",
+    "qml/Sidebar.qml",
+    "qml/ToggleSwitch.qml",
+    "qml/TotpOfferDialog.qml",
+    "qml/TrashPage.qml",
+    "qml/UnlockPage.qml",
+    "qml/WelcomePage.qml",
 ];
 
 fn main() {

@@ -41,11 +41,9 @@ type Reply = Result<Value, ApiError>;
 
 pub fn listen(shared: Arc<Shared>, path: &Path, owner: u32) -> std::io::Result<()> {
     accept(path, owner, "session", move |stream| {
-        shared.sessions.fetch_add(1, Ordering::SeqCst);
-        serve(shared.clone(), stream);
-        if shared.sessions.fetch_sub(1, Ordering::SeqCst) == 1 {
-            shared.release_temporary();
-        }
+        let session = shared.next_session.fetch_add(1, Ordering::SeqCst) + 1;
+        serve(shared.clone(), stream, session);
+        shared.release_temporary(session);
     })
 }
 
@@ -88,11 +86,11 @@ fn peer_uid(stream: &UnixStream) -> Option<u32> {
     (result == 0 && length as usize == std::mem::size_of::<libc::ucred>()).then_some(credentials.uid)
 }
 
-fn serve(shared: Arc<Shared>, stream: UnixStream) {
+fn serve(shared: Arc<Shared>, stream: UnixStream, session_id: u64) {
     let _ = stream.set_read_timeout(Some(IDLE));
     let Ok(mut writer) = stream.try_clone() else { return };
     let mut reader = BufReader::new(stream);
-    let mut session = Session { shared, vault: None, ring: None, dirty: false };
+    let mut session = Session { shared, id: session_id, vault: None, ring: None, dirty: false };
     loop {
         let Ok(line) = read_line(&mut reader) else { break };
         if line.is_empty() {
@@ -116,6 +114,7 @@ fn serve(shared: Arc<Shared>, stream: UnixStream) {
 
 struct Session {
     shared: Arc<Shared>,
+    id: u64,
     vault: Option<Vault>,
     ring: Option<u64>,
     dirty: bool,
@@ -149,7 +148,7 @@ impl Session {
             Request::Pair { link, name } => self.pair(&link, &name),
             Request::RestoreBackup { data, password, name } => self.restore(&data, &password, &name),
             Request::Listen => ok(self.shared.listen_view()),
-            Request::SetListen { enabled, port, temporary } => self.shared.set_listen(enabled, port, temporary).and_then(ok),
+            Request::SetListen { enabled, port, temporary } => self.shared.set_listen(enabled, port, temporary, Some(self.id)).and_then(ok),
             Request::Generate { style } => ok(Generated { password: generate(style)? }),
             request => self.unlocked(request),
         }
@@ -617,7 +616,6 @@ impl Session {
         let mut vault = Vault::create(&self.shared.replica, password.as_bytes(), KdfParams::recommended()?)?;
         let name = if name.trim().is_empty() { self.shared.name() } else { tessera_core::members::device_name(name)? };
         let statement = vault.sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name: name.clone(), kind: DeviceKind::Desktop })?;
-        self.shared.set_name(name);
         vault.add_statements(&[statement])?;
         let imported = match vault.import(&opened) {
             Ok(imported) => imported,
@@ -632,6 +630,7 @@ impl Session {
                 return Err(error.into());
             }
         };
+        self.shared.set_name(name);
         self.opened(vault);
         self.dirty = true;
         self.shared.publish_profile()?;

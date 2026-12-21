@@ -53,6 +53,7 @@ struct ListenState {
     enabled: bool,
     port: u16,
     stop: Option<tokio::sync::oneshot::Sender<()>>,
+    temporary: Option<u64>,
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
@@ -107,8 +108,7 @@ pub struct Shared {
     pub me: String,
     name: Mutex<String>,
     listen: Mutex<ListenState>,
-    temporary: std::sync::atomic::AtomicBool,
-    pub sessions: std::sync::atomic::AtomicUsize,
+    pub next_session: std::sync::atomic::AtomicU64,
     pub changes: broadcast::Sender<Event>,
     pub nearby: Option<Nearby>,
     pub server: Arc<Mutex<Replica>>,
@@ -151,13 +151,13 @@ impl Shared {
             replica,
             identity: Arc::new(identity),
             name: Mutex::new(name),
-            temporary: std::sync::atomic::AtomicBool::new(false),
-            sessions: std::sync::atomic::AtomicUsize::new(0),
+            next_session: std::sync::atomic::AtomicU64::new(0),
             listen: Mutex::new(ListenState {
                 configured: listen,
                 enabled: stored.enabled,
                 port: stored.port,
                 stop: None,
+                temporary: None,
             }),
             changes,
             nearby: None,
@@ -234,56 +234,75 @@ impl Shared {
         ListenView { enabled: self.active_listen().is_some(), managed, address: self.listening(), port: self.listen_port() }
     }
 
-    pub fn set_listen(self: &Arc<Self>, enabled: bool, port: Option<u16>, temporary: bool) -> std::result::Result<ListenView, ApiError> {
+    pub fn set_listen(self: &Arc<Self>, enabled: bool, port: Option<u16>, temporary: bool, session: Option<u64>) -> std::result::Result<ListenView, ApiError> {
         if lock(&self.listen).configured.is_some() {
             return Err(ApiError::new(ErrorCode::Invalid, "listening for other devices is set by the system configuration"));
         }
-        if temporary && enabled {
-            self.temporary.store(true, std::sync::atomic::Ordering::SeqCst);
-        } else if !temporary {
-            self.temporary.store(false, std::sync::atomic::Ordering::SeqCst);
-        }
+        self.apply_listen(enabled, port, temporary, session)?;
+        Ok(self.listen_view())
+    }
+
+    fn apply_listen(self: &Arc<Self>, enabled: bool, port: Option<u16>, temporary: bool, session: Option<u64>) -> std::result::Result<(), ApiError> {
         if let Some(port) = port && port != 0 {
             lock(&self.listen).port = port;
         }
         let current = lock(&self.listen).enabled;
-        if enabled != current {
-            if enabled {
-                let port = lock(&self.listen).port;
-                let bound = self.spawn_listen(Listen { host: None, bind: None, port })?;
-                lock(&self.listen).stop = Some(bound);
-                if let Some(nearby) = &self.nearby {
-                    let _ = nearby.advertise(&self.me, port);
+        if enabled == current {
+            if temporary && !enabled {
+                let mut listen = lock(&self.listen);
+                if listen.temporary.is_some_and(|owner| Some(owner) == session || session.is_none()) {
+                    listen.temporary = None;
                 }
-            } else {
-                if let Some(stop) = lock(&self.listen).stop.take() {
-                    let _ = stop.send(());
-                }
-                if let Some(nearby) = &self.nearby {
-                    nearby.unadvertise();
+            } else if !temporary && enabled {
+                let took = lock(&self.listen).temporary.take().is_some();
+                if took {
+                    let state = self.replica.parent().map(Path::to_path_buf).unwrap_or_default();
+                    store_listen(&state, true, self.listen_port());
                 }
             }
-            lock(&self.listen).enabled = enabled;
-            if !temporary {
-                let state = self.replica.parent().map(Path::to_path_buf).unwrap_or_default();
-                store_listen(&state, enabled, self.listen_port());
-            }
-            if let Err(error) = self.publish_profile() {
-                eprintln!("tesserad: cannot publish this device's address: {error}");
-            }
-            let shared = self.clone();
-            self.handle.spawn(async move {
-                let _ = shared.sync_all().await;
-            });
+            return Ok(());
         }
-        Ok(self.listen_view())
+        if enabled {
+            let port = lock(&self.listen).port;
+            let bound = self.spawn_listen(Listen { host: None, bind: None, port })?;
+            let mut listen = lock(&self.listen);
+            listen.stop = Some(bound);
+            listen.enabled = true;
+            listen.temporary = if temporary { session } else { None };
+            if let Some(nearby) = &self.nearby {
+                let _ = nearby.advertise(&self.me, port);
+            }
+        } else {
+            let mut listen = lock(&self.listen);
+            if let Some(stop) = listen.stop.take() {
+                let _ = stop.send(());
+            }
+            if let Some(nearby) = &self.nearby {
+                nearby.unadvertise();
+            }
+            listen.enabled = false;
+            listen.temporary = None;
+        }
+        if !temporary {
+            let state = self.replica.parent().map(Path::to_path_buf).unwrap_or_default();
+            store_listen(&state, enabled, self.listen_port());
+        }
+        if let Err(error) = self.publish_profile() {
+            eprintln!("tesserad: cannot publish this device's address: {error}");
+        }
+        let shared = self.clone();
+        self.handle.spawn(async move {
+            let _ = shared.sync_all().await;
+        });
+        Ok(())
     }
 
-    pub fn release_temporary(self: &Arc<Self>) {
-        if !self.temporary.swap(false, std::sync::atomic::Ordering::SeqCst) {
+    pub fn release_temporary(self: &Arc<Self>, session: u64) {
+        if lock(&self.listen).temporary != Some(session) {
             return;
         }
-        let _ = self.set_listen(false, None, true);
+        lock(&self.listen).temporary = None;
+        let _ = self.apply_listen(false, None, true, None);
     }
 
     pub fn start_configured_listen(self: &Arc<Self>) -> std::result::Result<(), ApiError> {

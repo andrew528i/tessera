@@ -838,6 +838,44 @@ fn the_device_name_typed_when_creating_a_vault_is_kept() {
 }
 
 #[test]
+fn a_temporary_listener_belongs_to_the_session_that_started_it() {
+    let daemon = Daemon::start(None);
+    let mut owner = daemon.client();
+    owner.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    let mut other = daemon.client();
+    let port = free_port();
+    let view: ListenView = owner.call(&Request::SetListen { enabled: true, port: Some(port), temporary: true }).unwrap();
+    assert!(view.enabled);
+    drop(owner);
+    let started = Instant::now();
+    loop {
+        let view: ListenView = other.call(&Request::Listen).unwrap();
+        if !view.enabled {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(10), "the temporary listener ends with the dialog's session, not the last one");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn a_temporary_request_cannot_take_over_a_permanent_listener() {
+    let daemon = Daemon::start(None);
+    let mut client = daemon.client();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    let port = free_port();
+    let view: ListenView = client.call(&Request::SetListen { enabled: true, port: Some(port), temporary: false }).unwrap();
+    assert!(view.enabled);
+    let mut guest = daemon.client();
+    let view: ListenView = guest.call(&Request::SetListen { enabled: true, port: Some(port), temporary: true }).unwrap();
+    assert!(view.enabled);
+    drop(guest);
+    std::thread::sleep(Duration::from_millis(200));
+    let view: ListenView = client.call(&Request::Listen).unwrap();
+    assert!(view.enabled, "the user's permanent listener stays on");
+}
+
+#[test]
 fn a_temporary_listener_is_not_stored_and_ends_with_the_session() {
     let mut daemon = Daemon::start(None);
     let mut client = daemon.client();

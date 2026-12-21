@@ -1,0 +1,2 @@
+Neu in 1.2.1:
+- Ein versteckter Bereich lässt sich jetzt später hinzufügen, ohne das Master-Passwort zu ändern: Einstellungen → Master-Passwort ändern → Versteckten Bereich erstellen, das neue Passwort leer lassen

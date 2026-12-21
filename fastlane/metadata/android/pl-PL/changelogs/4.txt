@@ -1,0 +1,2 @@
+Nowości w 1.2.1:
+- Ukrytą przestrzeń można teraz dodać później bez zmiany hasła głównego: Ustawienia → Zmień hasło główne → Utwórz ukrytą przestrzeń, zostawiając nowe hasło puste

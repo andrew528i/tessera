@@ -1,0 +1,2 @@
+Novedades de 1.2.1:
+- Ahora puedes agregar un espacio oculto más tarde sin cambiar la contraseña maestra: Ajustes → Cambiar la contraseña maestra → Crear un espacio oculto, dejando vacía la nueva contraseña

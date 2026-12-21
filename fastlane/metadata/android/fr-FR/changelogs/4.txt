@@ -1,0 +1,2 @@
+Nouveautés 1.2.1 :
+- Un espace caché peut maintenant être ajouté plus tard sans changer le mot de passe principal : Paramètres → Modifier le mot de passe principal → Créer un espace caché, en laissant le nouveau mot de passe vide

@@ -1,0 +1,2 @@
+Novidades da 1.2.1:
+- Agora dá para adicionar um espaço oculto depois, sem mudar a senha mestra: Configurações → Alterar senha mestra → Criar um espaço oculto, deixando a nova senha vazia

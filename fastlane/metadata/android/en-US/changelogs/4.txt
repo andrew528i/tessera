@@ -1,0 +1,2 @@
+New in 1.2.1:
+- A hidden space can now be added later without changing the master password: Settings → Change master password → Create a hidden space, leaving the new password empty

@@ -1,0 +1,2 @@
+Novità della 1.2.1:
+- Ora puoi aggiungere uno spazio nascosto in seguito senza cambiare la password principale: Impostazioni → Cambia password principale → Crea uno spazio nascosto, lasciando vuota la nuova password

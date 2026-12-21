@@ -51,7 +51,7 @@ OverlayTestCase {
         const menu = findChild(root, "quickMoreMenu")
         tryVerify(() => menu.opened, 2000, "the menu opens")
         menu.close()
-        tryVerify(() => child("overlaySearch").active, 2000, "typing goes to the search again")
+        tryVerify(() => child("searchInput").focus && !child("moreButton").focus, 2000, "typing goes to the search again, not to the menu button")
     }
 
     function test_groups_stay_in_vault_order() {

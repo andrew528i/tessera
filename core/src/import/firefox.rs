@@ -96,10 +96,14 @@ pub(super) fn profile(directory: &Path, password: Option<&[u8]>) -> Result<Parse
 }
 
 pub fn profile_bytes(logins_bytes: &[u8], database_bytes: &[u8], password: Option<&[u8]>) -> Result<Parsed> {
+    profile_bytes_in(&std::env::temp_dir(), logins_bytes, database_bytes, password)
+}
+
+fn profile_bytes_in(base: &Path, logins_bytes: &[u8], database_bytes: &[u8], password: Option<&[u8]>) -> Result<Parsed> {
     if logins_bytes.len() > MAX_FILE || database_bytes.len() > MAX_FILE {
         return Err(invalid(format!("the file is larger than {MAX_FILE} bytes")));
     }
-    let directory = std::env::temp_dir().join(format!("tessera-firefox-{}", crate::Id::random()?));
+    let directory = base.join(format!("tessera-firefox-{}", crate::Id::random()?));
     std::fs::DirBuilder::new().mode(0o700).create(&directory).map_err(|_| Error::Crypto)?;
     let guard = TempDirectory(directory);
     let database = guard.path().join("key4.db");
@@ -397,26 +401,16 @@ fn der_integer(value: &[u8]) -> Option<usize> {
 mod tests {
     use super::*;
 
-    fn leftovers() -> Vec<PathBuf> {
-        let mut names: Vec<PathBuf> = std::fs::read_dir(std::env::temp_dir())
-            .unwrap()
-            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-            .filter(|path| path.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.starts_with("tessera-firefox-")))
-            .collect();
-        names.sort();
-        names
-    }
-
     #[test]
     fn the_key_database_lives_in_a_private_temp_folder_that_is_always_removed() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/firefox-profile");
         let logins = std::fs::read(root.join("logins.json")).unwrap();
         let database = std::fs::read(root.join("key4.db")).unwrap();
-        let before = leftovers();
-        let parsed = profile_bytes(&logins, &database, None).unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let parsed = profile_bytes_in(temp.path(), &logins, &database, None).unwrap();
         assert!(!parsed.drafts.is_empty());
-        assert_eq!(leftovers(), before, "the private folder is removed after a good read");
-        assert!(profile_bytes(&logins, &database, Some(b"wrong password")).is_err());
-        assert_eq!(leftovers(), before, "the private folder is removed after a failed read");
+        assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 0, "the private folder is removed after a good read");
+        assert!(profile_bytes_in(temp.path(), &logins, &database, Some(b"wrong password")).is_err());
+        assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 0, "the private folder is removed after a failed read");
     }
 }

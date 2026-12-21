@@ -1,6 +1,7 @@
 package dev.panzer.tessera.data
 
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -30,11 +31,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-class Background(private val context: Context, private val settings: Settings, private val vault: Vault) {
+class Background(
+    private val context: Context,
+    private val settings: Settings,
+    private val vault: Vault,
+    private val pushAvailable: Boolean = pushConfigured(context),
+) {
     private val running = Mutex()
     private val work get() = WorkManager.getInstance(context)
-    private val pushAvailable = BuildConfig.FIREBASE_APP.isNotEmpty()
-    private val home = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
+    private val home = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
     private lateinit var scope: CoroutineScope
 
     fun start(scope: CoroutineScope) {
@@ -86,6 +91,16 @@ class Background(private val context: Context, private val settings: Settings, p
         )
     }
 
+    fun foreground() {
+        if (!::scope.isInitialized) return
+        scope.launch {
+            val current = settings.values.first()
+            if (!current.backgroundSync || !vault.isPaired()) return@launch
+            if (System.currentTimeMillis() - current.lastFetch < CATCH_UP_MILLIS) return@launch
+            runCatching { run() }
+        }
+    }
+
     suspend fun run(): Int = running.withLock {
         if (!vault.isPaired()) return 0
         val enabled = settings.values.first().backgroundSync
@@ -93,8 +108,14 @@ class Background(private val context: Context, private val settings: Settings, p
             vault.registerPush("")
             return 0
         }
-        pushToken()?.let { vault.registerPush(it) }
-        vault.fetch()
+        try {
+            pushToken()?.let { vault.registerPush(it) }
+            val changes = vault.fetch()
+            Diagnostics.log("background", "fetched $changes changes")
+            changes
+        } finally {
+            settings.setLastFetch(System.currentTimeMillis())
+        }
     }
 
     private suspend fun pushToken(): String? {
@@ -110,19 +131,26 @@ class Background(private val context: Context, private val settings: Settings, p
         return settings.values.first().pushToken.ifEmpty { null }
     }
 
-    private companion object {
-        const val PERIODIC = "fetch-periodic"
-        const val SOON = "fetch-soon"
-        const val PERIOD_HOURS = 3L
-        const val PUSH_RETRY_MILLIS = 24 * 60 * 60_000L
-        const val PUSH_WAIT_MILLIS = 10_000L
+    companion object {
+        internal const val PERIODIC = "fetch-periodic"
+        internal const val SOON = "fetch-soon"
+        private const val PERIOD_HOURS = 3L
+        private const val PUSH_RETRY_MILLIS = 24 * 60 * 60_000L
+        private const val PUSH_WAIT_MILLIS = 10_000L
     }
 }
+
+private const val CATCH_UP_MILLIS = 3 * 60_000L
+
+private fun pushConfigured(context: Context): Boolean =
+    BuildConfig.FIREBASE_APP.isNotEmpty() && runCatching {
+        val info = context.packageManager.getPackageInfo("com.google.android.gms", PackageManager.PackageInfoFlags.of(0))
+        info.applicationInfo?.enabled == true
+    }.getOrDefault(false)
 
 class FetchWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         runCatching { TesseraApplication.of(applicationContext).background.run() }
-            .onSuccess { Diagnostics.log("background", "fetched $it changes") }
             .onFailure { Diagnostics.log("background", "fetch skipped: ${it.message ?: it.javaClass.simpleName}") }
         return Result.success()
     }

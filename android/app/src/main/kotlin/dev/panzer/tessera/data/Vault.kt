@@ -823,6 +823,7 @@ class Vault(
             Diagnostics.log("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
             val now = System.currentTimeMillis()
             settings.setLastSync(now)
+            settings.setLastFetch(now)
             _sync.value = SyncState(running = false, last = now, error = null)
             reload()
             result
@@ -839,6 +840,9 @@ class Vault(
 
     suspend fun fetch(): Int {
         val result = exchange(background = true)
+        val now = System.currentTimeMillis()
+        settings.setLastSync(now)
+        _sync.value = _sync.value.copy(last = now, error = null)
         if (result.received > 0u && core.isUnlocked()) reload()
         return result.received.toInt()
     }

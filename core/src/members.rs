@@ -320,6 +320,10 @@ impl Members {
         self.devices.contains_key(fingerprint)
     }
 
+    pub fn admits(&self, version: u32) -> bool {
+        version >= APP_VERSION || self.devices.values().any(|member| member.version < APP_VERSION)
+    }
+
     pub fn get(&self, fingerprint: &str) -> Option<&Member> {
         self.devices.get(fingerprint)
     }
@@ -473,8 +477,12 @@ mod tests {
         let version = |statements: &[Vec<u8>]| Members::compute(Some(&header), statements).get(&phone.fingerprint()).unwrap().version;
         assert_eq!(version(&statements), 2);
         assert!(version(&statements) < APP_VERSION, "1.2 does not understand paired rows, tombstones or several spaces");
+        assert!(Members::compute(Some(&header), &statements).admits(2), "a vault that still has a 1.2 device takes another one");
         statements.push(phone.profile(40, &[], None));
         assert_eq!(version(&statements), APP_VERSION);
+        let members = Members::compute(Some(&header), &statements);
+        assert!(!members.admits(2) && !members.admits(0), "once every device runs version {APP_VERSION}, a 1.2 device is not added");
+        assert!(members.admits(APP_VERSION));
     }
 
     #[test]

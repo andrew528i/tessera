@@ -17,21 +17,20 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero.png" width="100%" alt="Tessera on a phone: the vault with a live 2FA code and autofill in Chrome">
+  <img src="docs/images/hero.png" width="100%" alt="Tessera: the vault, a live 2FA code, autofill in Chrome, a strong password for a new account and the devices list">
 </p>
 
 <p align="center">
-  <img src="docs/images/every-day.png" width="24%" alt="The vault with a field menu, an entry with a live code, the generator and a saved Wi-Fi network">
-  <img src="docs/images/autofill.png" width="24%" alt="Logins offered in Chrome, a strong password on a sign-up form and a Wi-Fi password saved">
-  <img src="docs/images/save.png" width="24%" alt="Tessera's save sheet offering to save a login">
+  <img src="docs/images/every-day.png" width="24%" alt="The vault list with real website icons and groups">
+  <img src="docs/images/autofill.png" width="24%" alt="Logins offered under the username field in Chrome">
+  <img src="docs/images/save.png" width="24%" alt="Tessera's save sheet offering to update a saved login with a new password">
   <img src="docs/images/select.png" width="24%" alt="Several entries selected with actions to move them to a group or the trash">
 </p>
 
 <p align="center">
-  <img src="docs/images/import.png" width="24%" alt="Import review with a preview of an entry and its earlier versions">
-  <img src="docs/images/light.png" width="24%" alt="Tessera in the light theme">
-  <img src="docs/images/settings.png" width="24%" alt="Settings with the lock, appearance and backup rows">
-  <img src="docs/images/desktop.png" width="24%" alt="Tessera Desktop: entries with icons and a card with its last four digits">
+  <img src="docs/images/import.png" width="24%" alt="Import preview comparing an entry in Tessera and in the file, with its earlier versions">
+  <img src="docs/images/light.png" width="24%" alt="The vault in the light theme">
+  <img src="docs/images/settings.png" width="24%" alt="Settings with the lock, appearance and import and export rows">
 </p>
 
 ## Install

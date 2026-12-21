@@ -110,8 +110,15 @@ Item {
             if (mainWindow.recoverOpen) {
                 mainWindow.recoverError = message
             }
-            if (overlay.visible || !mainWindow.visible) {
+            if (message.length > 0 && (overlay.visible || !mainWindow.visible)) {
                 overlay.showError(message)
+            }
+        }
+        function onThrottledAssigned(seconds) {
+            mainWindow.throttled = seconds > 0
+            overlay.setThrottled(seconds > 0)
+            if (seconds === 0) {
+                mainWindow.lastError = ""
             }
         }
         function onStatusShown(message) {

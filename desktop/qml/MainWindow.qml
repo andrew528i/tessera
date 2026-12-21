@@ -86,6 +86,7 @@ Window {
     property bool recordingShortcut: false
     property string recordedShortcut: ""
     property string lastError: ""
+    property bool throttled: false
     property bool recoverOpen: false
     property string recoverError: ""
     property bool newerFormatOpen: false
@@ -1589,14 +1590,14 @@ Window {
             width: Math.min(360, parent.width)
             spacing: 10
             Label { text: qsTr("Unlock Tessera"); color: theme.windowText; font.pixelSize: 18; font.weight: Font.DemiBold }
-            LabeledField { id: mainUnlockPassword; objectName: "mainUnlockPassword"; label: qsTr("Master password"); secret: true; function submit() { main.api.unlock(mainUnlockPassword.text) } }
+            LabeledField { id: mainUnlockPassword; objectName: "mainUnlockPassword"; label: qsTr("Master password"); secret: true; function submit() { if (!main.throttled) main.api.unlock(mainUnlockPassword.text) } }
             OverlayButton {
                 objectName: "mainUnlockButton"
                 variant: "primary"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 36
                 text: qsTr("Unlock")
-                enabled: mainUnlockPassword.text.length > 0
+                enabled: mainUnlockPassword.text.length > 0 && !main.throttled
                 onClicked: main.api.unlock(mainUnlockPassword.text)
             }
         }

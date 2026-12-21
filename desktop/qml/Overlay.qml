@@ -25,6 +25,15 @@ ApplicationWindow {
 
     property string status: ""
     property bool statusError: false
+    property bool throttled: false
+
+    function setThrottled(active) {
+        throttled = active
+        if (!active && statusError) {
+            status = ""
+            statusError = false
+        }
+    }
     property bool vaultExists: true
     property bool undoAvailable: false
     property bool holdFocus: false
@@ -1280,7 +1289,7 @@ ApplicationWindow {
     }
 
     function requestUnlock() {
-        if (loading || masterPassword.text.length === 0) {
+        if (loading || masterPassword.text.length === 0 || throttled) {
             return
         }
         const password = masterPassword.text
@@ -2123,7 +2132,7 @@ ApplicationWindow {
                 visible: window.unlockVisible && window.vaultExists
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
-                enabled: masterPassword.text.length > 0 && !window.loading
+                enabled: masterPassword.text.length > 0 && !window.loading && !window.throttled
                 onClicked: window.requestUnlock()
 
                 contentItem: Item {

@@ -78,6 +78,7 @@ pub enum Update {
     StatusChanged,
     Screen { screen: &'static str, data: String },
     UndoAvailable(bool),
+    Throttled(u32),
 }
 
 pub enum Effect {
@@ -222,6 +223,8 @@ pub struct Controller {
     settings_dir: PathBuf,
     pending_undo: Option<Undo>,
     status_generation: u64,
+    throttle_until: Option<Duration>,
+    throttle_generation: u64,
 }
 
 impl Controller {
@@ -288,6 +291,8 @@ impl Controller {
             reload_error: String::new(),
             clipboard_value: None,
             clipboard_generation: 0,
+            throttle_until: None,
+            throttle_generation: 0,
         }
     }
 
@@ -396,11 +401,17 @@ impl Controller {
                 }
                 match unlocked {
                     Ok(()) => {
+                        controller.clear_throttle();
                         controller.last_activity = controller.clock.uptime();
                         eprintln!("Vault unlocked. Loading entries…");
                         controller.ui(Update::StatusText("Vault unlocked. Loading entries…".into()));
                         controller.refresh_status();
                         controller.request_entries(token);
+                    }
+                    Err(Failure::Throttled { seconds, .. }) => {
+                        controller.client.lock_session();
+                        controller.fail_reset();
+                        controller.throttle(seconds);
                     }
                     Err(failure) => {
                         controller.client.lock_session();
@@ -2634,6 +2645,13 @@ impl Controller {
     }
 
     fn failed(&mut self, message: &str) {
+        self.fail_reset();
+        let message = if message.is_empty() { "Tessera request failed" } else { message };
+        eprintln!("Desktop error: {message}");
+        self.ui(Update::Error(message.to_owned()));
+    }
+
+    fn fail_reset(&mut self) {
         self.value_generation += 1;
         self.reload_error.clear();
         self.pending_value = false;
@@ -2643,9 +2661,39 @@ impl Controller {
         if !self.client.unlocked() {
             self.unlock_required();
         }
-        let message = if message.is_empty() { "Tessera request failed" } else { message };
-        eprintln!("Desktop error: {message}");
-        self.ui(Update::Error(message.to_owned()));
+    }
+
+    fn throttle(&mut self, seconds: u32) {
+        self.throttle_generation += 1;
+        let generation = self.throttle_generation;
+        self.throttle_until = Some(self.clock.uptime() + Duration::from_secs(u64::from(seconds)));
+        self.ui(Update::Throttled(seconds));
+        self.later(Duration::from_secs(1), move |controller| controller.throttle_tick(generation));
+    }
+
+    fn throttle_tick(&mut self, generation: u64) {
+        if generation != self.throttle_generation {
+            return;
+        }
+        let Some(until) = self.throttle_until else {
+            return;
+        };
+        let now = self.clock.uptime();
+        if now >= until {
+            self.throttle_until = None;
+            self.ui(Update::Throttled(0));
+            return;
+        }
+        let remaining = u32::try_from((until - now).as_millis().div_ceil(1000)).unwrap_or(1).max(1);
+        self.ui(Update::Throttled(remaining));
+        self.later(Duration::from_secs(1), move |controller| controller.throttle_tick(generation));
+    }
+
+    fn clear_throttle(&mut self) {
+        if self.throttle_until.take().is_some() {
+            self.throttle_generation += 1;
+            self.ui(Update::Throttled(0));
+        }
     }
 }
 
@@ -2854,6 +2902,7 @@ mod tests {
                     Update::ImportRow(details) => format!("import row {details}"),
                     Update::PasswordChecked { ok, message } => format!("password {ok} {message}"),
                     Update::UndoAvailable(available) => format!("undo {available}"),
+                    Update::Throttled(seconds) => format!("throttled {seconds}"),
                 }),
                 _ => None,
             })
@@ -3226,6 +3275,48 @@ mod tests {
         fixture.controller.check_inactivity();
         assert!(fixture.controller.locking);
         assert_eq!(updates(&fixture.controller.take_effects()), ["clear secrets", "hide", "status changed"]);
+    }
+
+    #[test]
+    fn a_wrong_password_shows_a_ticking_wait_and_clears_it_when_the_wait_ends() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.take_effects();
+        fixture.controller.lock();
+        fixture.settle();
+        fixture.controller.take_effects();
+        for _ in 0..2 {
+            fixture.controller.unlock(secret("wrong password"));
+            fixture.settle();
+            fixture.controller.take_effects();
+        }
+        fixture.controller.unlock(secret("wrong password"));
+        let mut effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.contains(&"throttled 5".to_owned()), "{shown:?}");
+        assert!(fixture.controller.throttle_until.is_some());
+        let mut seen = vec![5u32];
+        loop {
+            let replies: Vec<_> = effects.iter().filter_map(|effect| if let Effect::Later(delay, _) = effect { Some(*delay) } else { None }).collect();
+            if replies.is_empty() {
+                break;
+            }
+            assert_eq!(replies, [Duration::from_secs(1)]);
+            fixture.clock.pass(Duration::from_secs(1));
+            for reply in later(std::mem::take(&mut effects)) {
+                reply(&mut fixture.controller);
+            }
+            effects = fixture.controller.take_effects();
+            let values: Vec<u32> = effects
+                .iter()
+                .filter_map(|effect| if let Effect::Ui(Update::Throttled(seconds)) = effect { Some(*seconds) } else { None })
+                .collect();
+            for value in values {
+                assert!(value < *seen.last().unwrap(), "the countdown ticks down: {:?}", seen);
+                seen.push(value);
+            }
+        }
+        assert_eq!(seen, [5, 4, 3, 2, 1, 0]);
+        assert!(fixture.controller.throttle_until.is_none());
     }
 
     #[test]

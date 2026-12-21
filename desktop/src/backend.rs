@@ -125,6 +125,9 @@ pub mod qobject {
         #[cxx_name = "unlockVisibleAssigned"]
         fn unlock_visible_assigned(self: Pin<&mut Backend>, visible: bool);
         #[qsignal]
+        #[cxx_name = "throttledAssigned"]
+        fn throttled_assigned(self: Pin<&mut Backend>, seconds: i32);
+        #[qsignal]
         #[cxx_name = "importPreviewReady"]
         fn import_preview_ready(self: Pin<&mut Backend>, preview: QString);
         #[qsignal]
@@ -777,6 +780,13 @@ impl Backend {
             Update::StatusChanged => self.as_mut().status_changed(),
             Update::Screen { screen, data } => self.screen_ready(text(screen), text(&data)),
             Update::UndoAvailable(available) => self.as_mut().set_undo_available(available),
+            Update::Throttled(seconds) => {
+                if seconds > 0 {
+                    let message = crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]);
+                    self.as_mut().error_shown(text(&message));
+                }
+                self.as_mut().throttled_assigned(seconds.try_into().unwrap_or(i32::MAX));
+            }
         }
     }
 

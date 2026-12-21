@@ -1946,3 +1946,91 @@ fn a_space_created_by_release_1_2_survives_locked_saves_landing_on_its_rows() {
     assert_eq!(titles(&mut hidden), ["Fresh one", "Fresh two"]);
 }
 
+fn leave_one_free_single(paths: &[&PathBuf]) -> tessera_core::Id {
+    let singles: Vec<tessera_core::Id> = opaque_buckets(paths[0]).into_iter().filter(|(_, sizes)| sizes.len() == 1).map(|(id, _)| id).collect();
+    for path in paths {
+        let db = rusqlite::Connection::open(path).unwrap();
+        for id in &singles[1..] {
+            db.execute("DELETE FROM versions WHERE id = ?1", [id]).unwrap();
+        }
+    }
+    singles[0]
+}
+
+#[test]
+fn two_devices_writing_on_the_same_free_row_keep_both_entries_in_any_sync_order() {
+    for first_syncs_first in [true, false] {
+        let (fixture, vault) = fixture(Some(HIDDEN));
+        drop(vault);
+        let (_dir, other) = second_device(&fixture.path);
+        sync_pair(&other, "other", &fixture.path, "first");
+        let shared = leave_one_free_single(&[&fixture.path, &other]);
+        let mut here = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+        let mut there = Vault::unlock(&other, HIDDEN).unwrap();
+        let a = here.create_item(Kind::Login, &[Change::set(field::TITLE, "Written here"), Change::set(field::USERNAME, "here@example.com")]).unwrap();
+        let b = there.create_item(Kind::Note, &[Change::set(field::TITLE, "Written there"), Change::set(field::NOTES, "there")]).unwrap();
+        assert_eq!((a, b), (shared, shared), "both devices took the only free row");
+        drop(here);
+        drop(there);
+        if first_syncs_first {
+            sync_pair(&fixture.path, "first", &other, "other");
+        } else {
+            sync_pair(&other, "other", &fixture.path, "first");
+        }
+        for path in [&fixture.path, &other] {
+            drop(Vault::unlock(path, HIDDEN).unwrap());
+        }
+        sync_pair(&other, "other", &fixture.path, "first");
+        sync_pair(&fixture.path, "first", &other, "other");
+        let mut seen = Vec::new();
+        for path in [&fixture.path, &other] {
+            let mut hidden = Vault::unlock(path, HIDDEN).unwrap();
+            let mut entries: Vec<(String, Option<String>, Option<String>)> = hidden
+                .entries()
+                .unwrap()
+                .into_iter()
+                .map(|item| (item.value(field::TITLE).unwrap_or_default().to_owned(), item.value(field::USERNAME).map(str::to_owned), item.value(field::NOTES).map(str::to_owned)))
+                .collect();
+            entries.sort();
+            assert_eq!(
+                entries,
+                [("Written here".to_owned(), Some("here@example.com".to_owned()), None), ("Written there".to_owned(), None, Some("there".to_owned()))],
+                "both entries survive intact"
+            );
+            let ids: BTreeSet<tessera_core::Id> = hidden.entries().unwrap().into_iter().map(|item| item.id).collect();
+            seen.push(ids);
+            assert!(shape(path, 0).widest <= 2, "the collision leaves no id with three rows");
+        }
+        assert_eq!(seen[0], seen[1], "every device resolves the collision the same way");
+    }
+}
+
+#[test]
+fn three_devices_writing_on_the_same_free_row_converge() {
+    let (fixture, vault) = fixture(Some(HIDDEN));
+    drop(vault);
+    let (_two_dir, two) = second_device(&fixture.path);
+    let (_three_dir, three) = second_device(&fixture.path);
+    sync_pair(&two, "two", &fixture.path, "one");
+    sync_pair(&three, "three", &fixture.path, "one");
+    leave_one_free_single(&[&fixture.path, &two, &three]);
+    for (path, title) in [(&fixture.path, "One"), (&two, "Two"), (&three, "Three")] {
+        Vault::unlock(path, HIDDEN).unwrap().create_item(Kind::Login, &[Change::set(field::TITLE, title)]).unwrap();
+    }
+    sync_pair(&three, "three", &two, "two");
+    drop(Vault::unlock(&two, HIDDEN).unwrap());
+    sync_pair(&two, "two", &fixture.path, "one");
+    drop(Vault::unlock(&fixture.path, HIDDEN).unwrap());
+    for _ in 0..2 {
+        sync_pair(&three, "three", &fixture.path, "one");
+        sync_pair(&two, "two", &fixture.path, "one");
+        sync_pair(&three, "three", &two, "two");
+    }
+    let mut seen = Vec::new();
+    for path in [&fixture.path, &two, &three] {
+        assert_eq!(hidden_titles(path, HIDDEN), ["One", "Three", "Two"], "every entry survives on every device");
+        let ids: BTreeSet<tessera_core::Id> = Vault::unlock(path, HIDDEN).unwrap().entries().unwrap().into_iter().map(|item| item.id).collect();
+        seen.push(ids);
+    }
+    assert!(seen.windows(2).all(|pair| pair[0] == pair[1]), "the moved entries have the same ids everywhere");
+}

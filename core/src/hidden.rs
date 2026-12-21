@@ -97,6 +97,16 @@ impl HiddenKeys {
         Ok(Self { master, item, attachment, root })
     }
 
+    pub fn moved_id(&self, from: Id, created: crate::clock::Stamp) -> Result<Id> {
+        let mut purpose = b"tessera/hidden/moved/v1".to_vec();
+        purpose.extend_from_slice(from.as_bytes());
+        purpose.extend_from_slice(&created.millis.to_be_bytes());
+        purpose.extend_from_slice(&created.counter.to_be_bytes());
+        purpose.extend_from_slice(created.device.as_bytes());
+        let key = self.master.derive(&purpose)?;
+        Id::from_slice(&key.as_bytes()[..ID_LEN])
+    }
+
     pub fn seal_item(&self, epoch: u32, item: &Item) -> Result<Vec<u8>> {
         crate::format::check_item(item)?;
         let plain = Zeroizing::new(pad(serde_json::to_vec(item).map_err(|_| Error::Corrupt)?));

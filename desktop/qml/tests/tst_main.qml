@@ -742,7 +742,7 @@ TestCase {
         main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
         settle()
         press("addDeviceListenToggle")
-        compare(fake.last("setListen"), ["setListen", true])
+        compare(fake.last("setListen"), ["setListen", true, true])
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         settle()
         named("addDeviceName").field.text = "New phone"
@@ -765,7 +765,7 @@ TestCase {
         compare(main.joiningResult, "Pixel 9 joined the vault and is syncing now.")
         press("cancelAddDevice")
         verify(!named("addDeviceDialog").visible)
-        compare(fake.last("setListen"), ["setListen", false], "cancelling stops the listener it turned on")
+        compare(fake.last("setListen"), ["setListen", false, false], "cancelling stops the listener it turned on")
     }
 
     function test_trash_restores_and_deletes_forever_with_confirmation() {

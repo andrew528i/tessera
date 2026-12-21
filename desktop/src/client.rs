@@ -898,8 +898,8 @@ impl Client {
         self.alone(&Request::Listen, UNLOCK_TIMEOUT)
     }
 
-    pub fn set_listen(&self, enabled: bool, port: Option<u16>) -> Outcome<ListenView> {
-        self.alone(&Request::SetListen { enabled, port }, REQUEST_TIMEOUT)
+    pub fn set_listen(&self, enabled: bool, port: Option<u16>, temporary: bool) -> Outcome<ListenView> {
+        self.alone(&Request::SetListen { enabled, port, temporary }, REQUEST_TIMEOUT)
     }
 
     pub fn init(&self, password: &str, name: &str) -> Outcome<()> {

@@ -191,6 +191,7 @@ Window {
 
     onClosing: function(close) {
         close.accepted = false
+        if (main.addDeviceOpen) main.closeAddDevice()
         geometry.setValue("x", main.x)
         geometry.setValue("y", main.y)
         geometry.setValue("width", main.width)
@@ -972,7 +973,7 @@ Window {
         countdownTimer.stop()
         if (temporaryListen) {
             temporaryListen = false
-            api.setListen(false)
+            api.setListen(false, false)
         }
         api.loadDevices()
     }
@@ -2474,6 +2475,7 @@ Window {
 
     component AddDeviceDialog: Rectangle {
         color: Qt.rgba(0, 0, 0, 0.55)
+        Shortcut { sequence: "Esc"; enabled: main.addDeviceOpen; onActivated: main.closeAddDevice() }
         Rectangle {
             anchors.centerIn: parent
             width: Math.min(520, parent.width - 40)
@@ -2510,7 +2512,7 @@ Window {
                         objectName: "addDeviceListenToggle"
                         enabled: !main.listen.managed
                         text: main.listen.managed ? qsTr("Set by your system configuration") : qsTr("Let other devices connect")
-                        onClicked: { if (!main.listen.enabled) main.temporaryListen = true; main.api.setListen(true) }
+                        onClicked: { if (!main.listen.enabled) main.temporaryListen = true; main.api.setListen(true, main.temporaryListen) }
                     }
                 }
                 Label {
@@ -3248,7 +3250,7 @@ Window {
                             Layout.alignment: Qt.AlignVCenter
                             enabled: !main.listen.managed
                             checked: main.listen.enabled
-                            onToggled: main.api.setListen(!main.listen.enabled)
+                            onToggled: main.api.setListen(!main.listen.enabled, false)
                         }
                     }
                 }

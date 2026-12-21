@@ -25,7 +25,7 @@ pub enum Request {
     Pair { link: Secret, name: String },
     RestoreBackup { data: Secret, password: Secret, name: String },
     Listen,
-    SetListen { enabled: bool, #[serde(default)] port: Option<u16> },
+    SetListen { enabled: bool, #[serde(default)] port: Option<u16>, #[serde(default)] temporary: bool },
     List,
     Trashed,
     Item { id: Id },

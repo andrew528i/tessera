@@ -430,7 +430,7 @@ pub mod qobject {
         fn load_listen(self: Pin<&mut Backend>);
         #[qinvokable]
         #[cxx_name = "setListen"]
-        fn set_listen(self: Pin<&mut Backend>, enabled: bool);
+        fn set_listen(self: Pin<&mut Backend>, enabled: bool, temporary: bool);
         #[qinvokable]
         #[cxx_name = "loadTrash"]
         fn load_trash(self: Pin<&mut Backend>);
@@ -1327,8 +1327,8 @@ impl qobject::Backend {
         self.drive(Controller::load_listen);
     }
 
-    pub fn set_listen(self: Pin<&mut Self>, enabled: bool) {
-        self.drive(move |controller| controller.set_listen(enabled));
+    pub fn set_listen(self: Pin<&mut Self>, enabled: bool, temporary: bool) {
+        self.drive(move |controller| controller.set_listen(enabled, temporary));
     }
 
     pub fn load_trash(self: Pin<&mut Self>) {

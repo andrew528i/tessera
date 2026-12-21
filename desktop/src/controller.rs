@@ -1833,7 +1833,7 @@ impl Controller {
         self.screen("listen", |client| client.listen());
     }
 
-    pub fn set_listen(&mut self, enabled: bool) {
+    pub fn set_listen(&mut self, enabled: bool, temporary: bool) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
             return;
         }
@@ -1843,7 +1843,7 @@ impl Controller {
         self.ui(Update::StatusError(false));
         let client = self.client.clone();
         self.work(
-            move || client.set_listen(enabled, None),
+            move || client.set_listen(enabled, None, temporary),
             move |controller, updated| {
                 if token != controller.session_generation {
                     return;

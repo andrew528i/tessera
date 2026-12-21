@@ -5,6 +5,7 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use base64::Engine;
@@ -39,7 +40,13 @@ const UNLOCK_SYNC: Duration = Duration::from_millis(1500);
 type Reply = Result<Value, ApiError>;
 
 pub fn listen(shared: Arc<Shared>, path: &Path, owner: u32) -> std::io::Result<()> {
-    accept(path, owner, "session", move |stream| serve(shared.clone(), stream))
+    accept(path, owner, "session", move |stream| {
+        shared.sessions.fetch_add(1, Ordering::SeqCst);
+        serve(shared.clone(), stream);
+        if shared.sessions.fetch_sub(1, Ordering::SeqCst) == 1 {
+            shared.release_temporary();
+        }
+    })
 }
 
 pub fn accept<F>(path: &Path, owner: u32, name: &'static str, handler: F) -> std::io::Result<()>
@@ -142,7 +149,7 @@ impl Session {
             Request::Pair { link, name } => self.pair(&link, &name),
             Request::RestoreBackup { data, password, name } => self.restore(&data, &password, &name),
             Request::Listen => ok(self.shared.listen_view()),
-            Request::SetListen { enabled, port } => self.shared.set_listen(enabled, port).and_then(ok),
+            Request::SetListen { enabled, port, temporary } => self.shared.set_listen(enabled, port, temporary).and_then(ok),
             Request::Generate { style } => ok(Generated { password: generate(style)? }),
             request => self.unlocked(request),
         }
@@ -375,8 +382,13 @@ impl Session {
                 if taken {
                     return Err(ApiError::new(ErrorCode::Invalid, format!("another device is already called {}", name.trim())));
                 }
+                let mine = fingerprint == self.shared.me;
+                let renamed = name.trim().to_owned();
                 let statement = vault.sign_claim(Claim::Rename { fingerprint, name })?;
                 vault.add_statements(&[statement])?;
+                if mine {
+                    self.shared.set_name(renamed);
+                }
                 self.shared.wake.notify_one();
                 done()
             }

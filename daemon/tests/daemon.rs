@@ -61,6 +61,29 @@ impl Daemon {
     fn client(&self) -> Client {
         Client::connect(&self.socket).unwrap()
     }
+
+    fn restart(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = std::fs::remove_file(&self.socket);
+        let _ = std::fs::remove_file(&self.agent);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_tesserad"));
+        command
+            .arg("--state")
+            .arg(self.dir.path().join("state"))
+            .arg("--socket")
+            .arg(&self.socket)
+            .arg("--owner")
+            .arg(unsafe { libc::getuid() }.to_string())
+            .stdout(Stdio::null())
+            .stderr(Stdio::inherit());
+        self.child = command.spawn().unwrap();
+        let started = Instant::now();
+        while Client::connect(&self.socket).is_err() {
+            assert!(started.elapsed() < Duration::from_secs(20), "the daemon did not restart");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
 }
 
 impl Drop for Daemon {
@@ -721,7 +744,7 @@ fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
     assert_eq!(refused.code, ErrorCode::Invalid, "the daemon does not listen yet");
 
     let port = free_port();
-    let view: ListenView = client.call(&Request::SetListen { enabled: true, port: Some(port) }).unwrap();
+    let view: ListenView = client.call(&Request::SetListen { enabled: true, port: Some(port), temporary: false }).unwrap();
     assert!(view.enabled && !view.managed);
     if let Some(address) = &view.address {
         assert!(address.ends_with(&format!(":{port}")));
@@ -734,7 +757,7 @@ fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
     let status: Status = client.call(&Request::Status).unwrap();
     assert_eq!(status.listening, view.address);
 
-    let view: ListenView = client.call(&Request::SetListen { enabled: false, port: None }).unwrap();
+    let view: ListenView = client.call(&Request::SetListen { enabled: false, port: None, temporary: false }).unwrap();
     assert!(!view.enabled && view.address.is_none());
     let status: Status = client.call(&Request::Status).unwrap();
     assert!(status.listening.is_none());
@@ -742,7 +765,7 @@ fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
 
     let started = Instant::now();
     let view: ListenView = loop {
-        match client.call::<ListenView>(&Request::SetListen { enabled: true, port: Some(port) }) {
+        match client.call::<ListenView>(&Request::SetListen { enabled: true, port: Some(port), temporary: false }) {
             Ok(view) => break view,
             Err(error) if started.elapsed() < Duration::from_secs(10) => {
                 assert_eq!(error.code, ErrorCode::Network, "{}", error.message);
@@ -757,7 +780,7 @@ fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
     let mut client = managed.client();
     let view: ListenView = client.call(&Request::Listen).unwrap();
     assert!(view.enabled && view.managed && view.address.is_some());
-    let refused = client.call::<ListenView>(&Request::SetListen { enabled: false, port: None }).unwrap_err();
+    let refused = client.call::<ListenView>(&Request::SetListen { enabled: false, port: None, temporary: false }).unwrap_err();
     assert_eq!(refused.code, ErrorCode::Invalid);
     let status: Status = client.call(&Request::Status).unwrap();
     assert!(status.listening.is_some());
@@ -794,10 +817,55 @@ fn many_entries_move_in_one_request() {
 
 #[test]
 fn the_device_name_typed_when_creating_a_vault_is_kept() {
-    let daemon = Daemon::start(None);
+    let mut daemon = Daemon::start(None);
     let mut client = daemon.client();
     client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: Some("Desk by the window".into()) }).unwrap();
     let devices: Vec<DeviceView> = client.call(&Request::Devices).unwrap();
     let me = devices.iter().find(|device| device.this).unwrap();
     assert_eq!(me.name, "Desk by the window");
+    drop(client);
+
+    daemon.restart();
+    let mut client = daemon.client();
+    client.call::<()>(&Request::Unlock { password: secret("correct horse battery") }).unwrap();
+    let devices: Vec<DeviceView> = client.call(&Request::Devices).unwrap();
+    let me = devices.iter().find(|device| device.this).unwrap();
+    assert_eq!(me.name, "Desk by the window", "the chosen device name survives a daemon restart");
+    let exported: Exported = client.call(&Request::Export { password: secret("correct horse battery") }).unwrap();
+    assert!(!exported.data.is_empty());
+    let activity: Vec<tessera_api::ActivityView> = client.call(&Request::Activity).unwrap();
+    assert_eq!(activity[0].device, "Desk by the window", "the journal keeps the chosen name");
+}
+
+#[test]
+fn a_temporary_listener_is_not_stored_and_ends_with_the_session() {
+    let mut daemon = Daemon::start(None);
+    let mut client = daemon.client();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    let port = free_port();
+    let view: ListenView = client.call(&Request::SetListen { enabled: true, port: Some(port), temporary: true }).unwrap();
+    assert!(view.enabled);
+    drop(client);
+    let started = Instant::now();
+    loop {
+        let mut probe = daemon.client();
+        let view: ListenView = probe.call(&Request::Listen).unwrap();
+        if !view.enabled {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(10), "the temporary listener ends when the session closes");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    daemon.restart();
+    let mut client = daemon.client();
+    let view: ListenView = client.call(&Request::Listen).unwrap();
+    assert!(!view.enabled, "a temporary listener is not stored as the user's setting");
+    let view: ListenView = client.call(&Request::SetListen { enabled: true, port: Some(port), temporary: true }).unwrap();
+    assert!(view.enabled);
+    drop(client);
+    std::thread::sleep(Duration::from_millis(200));
+    daemon.restart();
+    let mut client = daemon.client();
+    let view: ListenView = client.call(&Request::Listen).unwrap();
+    assert!(!view.enabled, "a temporary listener is not left listening after a restart");
 }

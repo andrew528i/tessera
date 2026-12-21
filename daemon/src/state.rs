@@ -21,6 +21,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
 const CODES_TIMEOUT: Duration = Duration::from_secs(4);
 pub const DEFAULT_LISTEN_PORT: u16 = 7700;
 const LISTEN_FILE: &str = "listen.json";
+const NAME_FILE: &str = "name";
 
 #[derive(Clone, Debug, Default)]
 pub struct SyncStatus {
@@ -88,12 +89,26 @@ fn store_listen(state: &Path, enabled: bool, port: u16) {
     }
 }
 
+fn stored_name(state: &Path) -> Option<String> {
+    let name = std::fs::read_to_string(state.join(NAME_FILE)).ok()?;
+    let name = name.trim();
+    tessera_core::members::device_name(name).ok()
+}
+
+fn store_name(state: &Path, name: &str) {
+    if let Err(error) = std::fs::write(state.join(NAME_FILE), name) {
+        eprintln!("tesserad: cannot store the device name: {error}");
+    }
+}
+
 pub struct Shared {
     pub replica: PathBuf,
     pub identity: Arc<Identity>,
     pub me: String,
     name: Mutex<String>,
     listen: Mutex<ListenState>,
+    temporary: std::sync::atomic::AtomicBool,
+    pub sessions: std::sync::atomic::AtomicUsize,
     pub changes: broadcast::Sender<Event>,
     pub nearby: Option<Nearby>,
     pub server: Arc<Mutex<Replica>>,
@@ -126,6 +141,7 @@ impl Shared {
         handle: Handle,
     ) -> Result<Self> {
         let replica = state.join("replica.db");
+        let name = stored_name(&state).unwrap_or(name);
         let server = Arc::new(Mutex::new(Replica::open(&replica)?));
         let trust = Arc::new(Trust::new(tessera_net::legacy_fingerprints(&legacy)));
         let stored = stored_listen(&state);
@@ -135,6 +151,8 @@ impl Shared {
             replica,
             identity: Arc::new(identity),
             name: Mutex::new(name),
+            temporary: std::sync::atomic::AtomicBool::new(false),
+            sessions: std::sync::atomic::AtomicUsize::new(0),
             listen: Mutex::new(ListenState {
                 configured: listen,
                 enabled: stored.enabled,
@@ -216,9 +234,14 @@ impl Shared {
         ListenView { enabled: self.active_listen().is_some(), managed, address: self.listening(), port: self.listen_port() }
     }
 
-    pub fn set_listen(self: &Arc<Self>, enabled: bool, port: Option<u16>) -> std::result::Result<ListenView, ApiError> {
+    pub fn set_listen(self: &Arc<Self>, enabled: bool, port: Option<u16>, temporary: bool) -> std::result::Result<ListenView, ApiError> {
         if lock(&self.listen).configured.is_some() {
             return Err(ApiError::new(ErrorCode::Invalid, "listening for other devices is set by the system configuration"));
+        }
+        if temporary && enabled {
+            self.temporary.store(true, std::sync::atomic::Ordering::SeqCst);
+        } else if !temporary {
+            self.temporary.store(false, std::sync::atomic::Ordering::SeqCst);
         }
         if let Some(port) = port && port != 0 {
             lock(&self.listen).port = port;
@@ -241,8 +264,10 @@ impl Shared {
                 }
             }
             lock(&self.listen).enabled = enabled;
-            let state = self.replica.parent().map(Path::to_path_buf).unwrap_or_default();
-            store_listen(&state, enabled, self.listen_port());
+            if !temporary {
+                let state = self.replica.parent().map(Path::to_path_buf).unwrap_or_default();
+                store_listen(&state, enabled, self.listen_port());
+            }
             if let Err(error) = self.publish_profile() {
                 eprintln!("tesserad: cannot publish this device's address: {error}");
             }
@@ -252,6 +277,13 @@ impl Shared {
             });
         }
         Ok(self.listen_view())
+    }
+
+    pub fn release_temporary(self: &Arc<Self>) {
+        if !self.temporary.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        let _ = self.set_listen(false, None, true);
     }
 
     pub fn start_configured_listen(self: &Arc<Self>) -> std::result::Result<(), ApiError> {
@@ -447,7 +479,10 @@ impl Shared {
     }
 
     pub fn set_name(&self, name: String) {
-        *lock(&self.name) = name;
+        *lock(&self.name) = name.clone();
+        if let Some(state) = self.replica.parent() {
+            store_name(state, &name);
+        }
     }
 
     pub fn self_claim(&self) -> Claim {

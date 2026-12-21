@@ -70,7 +70,7 @@ impl Backup {
 
 pub fn seal(backup: &Backup, password: &[u8], kdf: KdfParams, created: u64) -> Result<Vec<u8>> {
     let key = kdf.stretch(password)?.derive(PURPOSE)?;
-    let check = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &key_check(&key)?);
+    let check = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, key_check(&key)?);
     let header = serde_json::to_vec(&Info { created, kdf, check: Some(check) }).map_err(|_| Error::Corrupt)?;
     let mut out = Vec::with_capacity(header.len() + 64);
     out.extend_from_slice(MAGIC);

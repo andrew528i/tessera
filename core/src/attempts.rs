@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -20,17 +19,31 @@ struct State {
     until: Option<u64>,
     #[serde(default)]
     seconds: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    boot: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    boot_until: Option<u64>,
 }
 
-#[derive(Clone, Default)]
-struct Memory {
-    state: State,
-    deadline: Option<Instant>,
+struct Boot {
+    id: String,
+    millis: u64,
 }
 
-fn attempts() -> MutexGuard<'static, HashMap<PathBuf, Memory>> {
-    static ATTEMPTS: OnceLock<Mutex<HashMap<PathBuf, Memory>>> = OnceLock::new();
-    ATTEMPTS.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap_or_else(PoisonError::into_inner)
+fn boot() -> Option<Boot> {
+    let id = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").ok()?.trim().to_owned();
+    let uptime = std::fs::read_to_string("/proc/uptime").ok()?;
+    let (seconds, hundredths) = uptime.split_whitespace().next()?.split_once('.')?;
+    let millis = seconds.parse::<u64>().ok()?.checked_mul(1000)?.checked_add(hundredths.parse::<u64>().ok()? * 10)?;
+    if id.is_empty() || hundredths.len() != 2 {
+        return None;
+    }
+    Some(Boot { id, millis })
+}
+
+fn unstored() -> MutexGuard<'static, HashMap<PathBuf, State>> {
+    static UNSTORED: OnceLock<Mutex<HashMap<PathBuf, State>>> = OnceLock::new();
+    UNSTORED.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn state_file(path: &Path) -> PathBuf {
@@ -46,11 +59,11 @@ fn load(path: &Path) -> State {
         .unwrap_or_default()
 }
 
-fn store(path: &Path, state: &State) {
+fn store(path: &Path, state: &State) -> bool {
     use std::io::Write;
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let Ok(bytes) = serde_json::to_vec(state) else {
-        return;
+        return false;
     };
     let target = state_file(path);
     let result = (|| -> std::io::Result<()> {
@@ -59,74 +72,70 @@ fn store(path: &Path, state: &State) {
         file.write_all(&bytes)?;
         file.sync_all()
     })();
-    if let Err(error) = result {
+    if let Err(error) = &result {
         eprintln!("tessera: cannot store the password attempts: {error}");
     }
+    result.is_ok()
 }
 
-fn from_disk(path: &Path) -> Memory {
-    let state = load(path);
-    let deadline = state.until.and_then(|until| {
-        let now = now_millis();
-        if until <= now {
-            return None;
-        }
-        let wait = state.seconds.unwrap_or(MAX_SECONDS).clamp(1, MAX_SECONDS);
-        let remaining = (until - now).min(wait.saturating_mul(1000));
-        Some(Instant::now() + Duration::from_millis(remaining))
-    });
-    Memory { state, deadline }
+fn current(path: &Path) -> State {
+    unstored().get(path).cloned().unwrap_or_else(|| load(path))
 }
 
-fn current(attempts: &mut HashMap<PathBuf, Memory>, path: &Path) -> Memory {
-    attempts.entry(path.to_path_buf()).or_insert_with(|| from_disk(path)).clone()
+fn save(path: &Path, state: &State) {
+    let mut unstored = unstored();
+    if store(path, state) {
+        unstored.remove(path);
+    } else {
+        unstored.insert(path.to_path_buf(), state.clone());
+    }
 }
 
-fn remaining(mem: &Memory) -> Option<u32> {
-    let deadline = mem.deadline?;
-    let now = Instant::now();
-    if deadline <= now {
+fn remaining(state: &State) -> Option<u32> {
+    let until = state.until?;
+    let wait = state.seconds.unwrap_or(MAX_SECONDS).clamp(1, MAX_SECONDS) * 1000;
+    let left = match (boot(), &state.boot, state.boot_until) {
+        (Some(now), Some(id), Some(boot_until)) if *id == now.id => boot_until.saturating_sub(now.millis),
+        _ => until.saturating_sub(now_millis()),
+    };
+    if left == 0 {
         return None;
     }
-    let millis = deadline.duration_since(now).as_millis();
-    let seconds = u64::try_from(millis.div_ceil(1000)).unwrap_or(u64::from(u32::MAX)).max(1);
-    let cap = mem.state.seconds.unwrap_or(MAX_SECONDS).clamp(1, MAX_SECONDS);
-    Some(u32::try_from(seconds.min(cap)).unwrap_or(u32::MAX))
+    Some(u32::try_from(left.min(wait).div_ceil(1000)).unwrap_or(u32::MAX))
 }
 
 pub fn check(path: &Path) -> Result<()> {
-    let mut attempts = attempts();
-    let mem = current(&mut attempts, path);
-    match remaining(&mem) {
+    match remaining(&current(path)) {
         Some(seconds) => Err(Error::Throttled { seconds }),
         None => Ok(()),
     }
 }
 
+pub fn seconds_left(path: &Path) -> u32 {
+    remaining(&current(path)).unwrap_or(0)
+}
+
 pub fn failed(path: &Path) -> Result<()> {
-    let mut attempts = attempts();
-    let mut mem = current(&mut attempts, path);
-    mem.state.failures = mem.state.failures.saturating_add(1);
-    if mem.state.failures <= FREE {
-        mem.state.until = None;
-        mem.state.seconds = None;
-        mem.deadline = None;
-        store(path, &mem.state);
-        attempts.insert(path.to_path_buf(), mem);
+    let mut state = current(path);
+    state.failures = state.failures.saturating_add(1);
+    if state.failures <= FREE {
+        state = State { failures: state.failures, ..State::default() };
+        save(path, &state);
         return Ok(());
     }
-    let step = mem.state.failures - FREE - 1;
+    let step = state.failures - FREE - 1;
     let seconds = FIRST_SECONDS.saturating_mul(1u64 << step.min(6)).min(MAX_SECONDS);
-    mem.state.until = Some(now_millis() + seconds * 1000);
-    mem.state.seconds = Some(seconds);
-    mem.deadline = Some(Instant::now() + Duration::from_secs(seconds));
-    store(path, &mem.state);
-    attempts.insert(path.to_path_buf(), mem);
+    let boot = boot();
+    state.until = Some(now_millis() + seconds * 1000);
+    state.seconds = Some(seconds);
+    state.boot_until = boot.as_ref().map(|boot| boot.millis + seconds * 1000);
+    state.boot = boot.map(|boot| boot.id);
+    save(path, &state);
     Err(Error::Throttled { seconds: u32::try_from(seconds).unwrap_or(u32::MAX) })
 }
 
 pub fn succeed(path: &Path) {
-    attempts().remove(path);
+    unstored().remove(path);
     let _ = std::fs::remove_file(state_file(path));
 }
 
@@ -169,14 +178,14 @@ mod tests {
     fn a_clock_that_moves_back_never_stretches_the_wait() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("replica.db");
-        let state = State { failures: 3, until: Some(now_millis() + 60 * 60 * 1000), seconds: Some(5) };
+        let state = State { failures: 3, until: Some(now_millis() + 60 * 60 * 1000), seconds: Some(5), ..State::default() };
         store(&path, &state);
         assert!(matches!(check(&path), Err(Error::Throttled { seconds }) if seconds <= 5));
         succeed(&path);
     }
 
     #[test]
-    fn the_wait_does_not_grow_when_the_clock_moves_forward() {
+    fn a_clock_moved_forward_does_not_end_the_wait_even_after_a_restart() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("replica.db");
         assert!(failed(&path).is_ok());
@@ -185,8 +194,37 @@ mod tests {
         let mut moved = load(&path);
         moved.until = Some(0);
         store(&path, &moved);
-        assert!(matches!(check(&path), Err(Error::Throttled { seconds }) if seconds <= 5), "the monotonic deadline still holds");
+        assert!(matches!(check(&path), Err(Error::Throttled { seconds }) if seconds <= 5), "the time since boot still holds");
         succeed(&path);
+    }
+
+    #[test]
+    fn after_a_reboot_the_wall_clock_decides_and_never_stretches_the_wait() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let earlier = State { failures: 3, until: Some(now_millis() + 3000), seconds: Some(5), boot: Some("an earlier boot".into()), boot_until: Some(u64::MAX) };
+        store(&path, &earlier);
+        assert!(matches!(check(&path), Err(Error::Throttled { seconds }) if seconds <= 3));
+        let over = State { until: Some(now_millis() - 1), ..earlier };
+        store(&path, &over);
+        assert!(check(&path).is_ok());
+        succeed(&path);
+    }
+
+    #[test]
+    fn a_wait_and_failures_written_by_another_process_are_seen() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        assert!(check(&path).is_ok());
+        store(&path, &State { failures: 2, ..State::default() });
+        assert!(matches!(failed(&path), Err(Error::Throttled { seconds: 5 })), "the other process's failures count");
+        assert_eq!(seconds_left(&path), 5);
+        let boot = boot().unwrap();
+        store(&path, &State { failures: 4, until: Some(now_millis() + 10_000), seconds: Some(10), boot: Some(boot.id), boot_until: Some(boot.millis + 10_000) });
+        assert!(matches!(check(&path), Err(Error::Throttled { seconds }) if seconds > 5));
+        std::fs::remove_file(state_file(&path)).unwrap();
+        assert!(check(&path).is_ok(), "a good password in another process ends the wait here too");
+        assert_eq!(seconds_left(&path), 0);
     }
 
     #[test]

@@ -404,6 +404,9 @@ pub mod qobject {
         #[cxx_name = "joinVault"]
         fn join_vault(self: Pin<&mut Backend>, link: &QString, password: &QString, name: &QString);
         #[qinvokable]
+        #[cxx_name = "restoreBackup"]
+        fn restore_backup(self: Pin<&mut Backend>, path: &QString, password: &QString, name: &QString);
+        #[qinvokable]
         #[cxx_name = "loadDevices"]
         fn load_devices(self: Pin<&mut Backend>);
         #[qinvokable]
@@ -767,6 +770,7 @@ impl Backend {
             Update::MainHide => self.as_mut().set_main_visible(false),
             Update::SettingsChanged => {
                 crate::native::apply_language(&self.rust().controller.settings.language);
+                crate::native::retranslate();
                 self.as_mut().settings_changed();
                 self.as_mut().refresh_tray();
             }
@@ -1280,6 +1284,11 @@ impl qobject::Backend {
     pub fn join_vault(self: Pin<&mut Self>, link: &QString, password: &QString, name: &QString) {
         let (link, password, name) = (Zeroizing::new(link.to_string()), Zeroizing::new(password.to_string()), name.to_string());
         self.drive(move |controller| controller.join_vault(link, password, name));
+    }
+
+    pub fn restore_backup(self: Pin<&mut Self>, path: &QString, password: &QString, name: &QString) {
+        let (path, password, name) = (path.to_string(), Zeroizing::new(password.to_string()), name.to_string());
+        self.drive(move |controller| controller.restore_backup(path, password, name));
     }
 
     pub fn load_devices(self: Pin<&mut Self>) {

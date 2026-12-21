@@ -189,54 +189,72 @@
         <translation>Добавить устройство</translation>
     </message>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="40"/>
-        <source>Other devices can reach this computer only while it accepts connections.</source>
-        <translation>Другие устройства могут подключиться к этому компьютеру только в том случае, если он принимает соединения.</translation>
+        <location filename="../qml/AddDeviceDialog.qml" line="37"/>
+        <source>The new device has to be on the same network as this computer. It gets everything from here, even if your other devices are off.</source>
+        <translation>Новое устройство должно быть в той же сети, что и этот компьютер. Оно получит всё отсюда, даже если другие ваши устройства выключены.</translation>
     </message>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="47"/>
-        <location filename="../qml/AddDeviceDialog.qml" line="55"/>
-        <source>Set by your system configuration</source>
-        <translation>Устанавливается конфигурацией вашей системы</translation>
+        <location filename="../qml/AddDeviceDialog.qml" line="48"/>
+        <source>Other devices cannot add themselves until this computer accepts connections.</source>
+        <translation>Другие устройства не могут добавиться, пока этот компьютер не принимает подключения.</translation>
     </message>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="47"/>
+        <location filename="../qml/AddDeviceDialog.qml" line="54"/>
         <source>Let other devices connect</source>
         <translation>Разрешить другим устройствам подключаться</translation>
     </message>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="59"/>
+        <location filename="../qml/AddDeviceDialog.qml" line="62"/>
+        <source>Other devices cannot add themselves: set by your system configuration</source>
+        <translation>Другие устройства не могут добавиться: так задано в конфигурации системы</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddDeviceDialog.qml" line="69"/>
         <source>Device name (optional)</source>
         <translation>Название нового устройства (необязательно)</translation>
     </message>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="65"/>
+        <location filename="../qml/AddDeviceDialog.qml" line="79"/>
+        <source>Let other devices connect first</source>
+        <translation>Сначала разрешите подключение других устройств</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddDeviceDialog.qml" line="90"/>
         <source>Show code</source>
         <translation>Показать код</translation>
     </message>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="113"/>
-        <source>Scan it in Tessera on the other phone. On a computer run this while Tessera stays open here:</source>
-        <translation>Отсканируйте его в Tessera на другом телефоне. На компьютере выполните эту команду, не закрывая Tessera здесь:</translation>
+        <location filename="../qml/AddDeviceDialog.qml" line="125"/>
+        <source>Pairing code</source>
+        <translation>Код подключения</translation>
     </message>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="149"/>
+        <location filename="../qml/AddDeviceDialog.qml" line="142"/>
+        <source>Scan it in Tessera on another device. On another computer run this while Tessera stays open here:</source>
+        <translation>Отсканируйте его в Tessera на другом устройстве. На другом компьютере выполните это, пока Tessera здесь открыта:</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddDeviceDialog.qml" line="189"/>
+        <source>Done</source>
+        <translation>Готово</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddDeviceDialog.qml" line="179"/>
         <source>Works once, %1:%2 left</source>
         <translation>Одноразовый, осталось %1:%2</translation>
     </message>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="156"/>
+        <location filename="../qml/AddDeviceDialog.qml" line="186"/>
         <source>Copy command</source>
         <translation>Копировать команду</translation>
     </message>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="157"/>
+        <location filename="../qml/AddDeviceDialog.qml" line="187"/>
         <source>Copied</source>
         <translation>Скопировано</translation>
     </message>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="159"/>
-        <location filename="../qml/AddDeviceDialog.qml" line="164"/>
+        <location filename="../qml/AddDeviceDialog.qml" line="93"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
@@ -285,54 +303,115 @@
 <context>
     <name>ChangePasswordDialog</name>
     <message>
+        <location filename="../qml/ChangePasswordDialog.qml" line="10"/>
+        <source>Enter your current master password</source>
+        <translation>Введите текущий мастер-пароль</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChangePasswordDialog.qml" line="11"/>
+        <source>Enter a new master password</source>
+        <translation>Введите новый мастер-пароль</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChangePasswordDialog.qml" line="12"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="61"/>
+        <source>The master password needs at least 8 characters</source>
+        <translation>Мастер-пароль должен содержать не менее 8 символов</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChangePasswordDialog.qml" line="13"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="16"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="62"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="66"/>
+        <source>The passwords do not match</source>
+        <translation>Пароли не совпадают</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChangePasswordDialog.qml" line="14"/>
+        <source>Enter a hidden password</source>
+        <translation>Введите скрытый пароль</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChangePasswordDialog.qml" line="15"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="65"/>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>Скрытый пароль должен содержать не менее 8 символов</translation>
+    </message>
+    <message>
         <location filename="../qml/ChangePasswordDialog.qml" line="17"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="65"/>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>Скрытый пароль должен отличаться от обычного</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChangePasswordDialog.qml" line="28"/>
         <source>Change master password</source>
         <translation>Изменить мастер-пароль</translation>
     </message>
     <message>
-        <location filename="../qml/ChangePasswordDialog.qml" line="18"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="29"/>
         <source>Change password</source>
         <translation>Изменить пароль</translation>
     </message>
     <message>
-        <location filename="../qml/ChangePasswordDialog.qml" line="19"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="29"/>
+        <source>Creating…</source>
+        <translation>Создание…</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChangePasswordDialog.qml" line="29"/>
+        <source>Changing…</source>
+        <translation>Изменение…</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChangePasswordDialog.qml" line="29"/>
+        <source>Create</source>
+        <translation>Создать</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChangePasswordDialog.qml" line="30"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="../qml/ChangePasswordDialog.qml" line="27"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="60"/>
         <source>Current password</source>
         <translation>Текущий пароль</translation>
     </message>
     <message>
-        <location filename="../qml/ChangePasswordDialog.qml" line="28"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="61"/>
         <source>New password (at least 8 characters)</source>
         <translation>Новый пароль (минимум 8 символов)</translation>
     </message>
     <message>
-        <location filename="../qml/ChangePasswordDialog.qml" line="29"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="62"/>
         <source>Repeat the new password</source>
         <translation>Повторите новый пароль</translation>
     </message>
     <message>
-        <location filename="../qml/ChangePasswordDialog.qml" line="30"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="63"/>
         <source>Create a hidden space</source>
         <translation>Создать скрытое пространство</translation>
     </message>
     <message>
-        <location filename="../qml/ChangePasswordDialog.qml" line="31"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="64"/>
         <source>Leave the new password empty to keep the current one.</source>
         <translation>Оставьте новый пароль пустым, чтобы сохранить текущий.</translation>
     </message>
     <message>
-        <location filename="../qml/ChangePasswordDialog.qml" line="32"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="65"/>
         <source>Hidden password (at least 8 characters)</source>
         <translation>Скрытый пароль (не менее 8 символов)</translation>
     </message>
     <message>
-        <location filename="../qml/ChangePasswordDialog.qml" line="33"/>
+        <location filename="../qml/ChangePasswordDialog.qml" line="66"/>
         <source>Repeat the hidden password</source>
         <translation>Повторите скрытый пароль</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChangePasswordDialog.qml" line="67"/>
+        <source>Every device needs the new password before it can open the vault again.</source>
+        <translation>Каждому устройству понадобится новый пароль, прежде чем оно снова откроет хранилище.</translation>
     </message>
 </context>
 <context>
@@ -397,52 +476,62 @@
 <context>
     <name>DevicesPage</name>
     <message>
-        <location filename="../qml/DevicesPage.qml" line="19"/>
+        <location filename="../qml/DevicesPage.qml" line="32"/>
         <source>Devices</source>
         <translation>Устройства</translation>
     </message>
     <message>
-        <location filename="../qml/DevicesPage.qml" line="20"/>
+        <location filename="../qml/DevicesPage.qml" line="33"/>
         <source>Add a device</source>
         <translation>Добавить устройство</translation>
     </message>
     <message>
-        <location filename="../qml/DevicesPage.qml" line="89"/>
+        <location filename="../qml/DevicesPage.qml" line="12"/>
         <source>This computer</source>
         <translation>Этот компьютер</translation>
     </message>
     <message>
-        <location filename="../qml/DevicesPage.qml" line="101"/>
-        <source>Phone</source>
-        <translation>Телефон</translation>
-    </message>
-    <message>
-        <location filename="../qml/DevicesPage.qml" line="101"/>
-        <source>Computer</source>
-        <translation>Компьютер</translation>
-    </message>
-    <message>
-        <location filename="../qml/DevicesPage.qml" line="103"/>
-        <source>online now</source>
+        <location filename="../qml/DevicesPage.qml" line="15"/>
+        <source>Online now</source>
         <translation>Сейчас в сети</translation>
     </message>
     <message>
-        <location filename="../qml/DevicesPage.qml" line="104"/>
-        <source>last seen %1</source>
-        <translation>Последняя синхронизация: %1</translation>
+        <location filename="../qml/DevicesPage.qml" line="18"/>
+        <source>Synced %1</source>
+        <translation>Синхронизировано %1</translation>
     </message>
     <message>
-        <location filename="../qml/DevicesPage.qml" line="109"/>
+        <location filename="../qml/DevicesPage.qml" line="20"/>
+        <source>Not synced with this computer yet</source>
+        <translation>Ещё не синхронизировано с этим компьютером</translation>
+    </message>
+    <message>
+        <location filename="../qml/DevicesPage.qml" line="38"/>
+        <source>Every device keeps a full encrypted copy and syncs with the others. Any of them can add a new device, even if all the rest are gone.</source>
+        <translation>Каждое устройство хранит полную зашифрованную копию и синхронизируется с остальными. Любое из них может добавить новое устройство, даже если всех остальных уже нет.</translation>
+    </message>
+    <message>
+        <location filename="../qml/DevicesPage.qml" line="53"/>
+        <source>In this vault · %1</source>
+        <translation>В этом хранилище · %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/DevicesPage.qml" line="53"/>
+        <source>In this vault</source>
+        <translation>В этом хранилище</translation>
+    </message>
+    <message>
+        <location filename="../qml/DevicesPage.qml" line="116"/>
         <source>Rename</source>
         <translation>Переименовать</translation>
     </message>
     <message>
-        <location filename="../qml/DevicesPage.qml" line="110"/>
+        <location filename="../qml/DevicesPage.qml" line="117"/>
         <source>Remove</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../qml/DevicesPage.qml" line="130"/>
+        <location filename="../qml/DevicesPage.qml" line="146"/>
         <source>No devices yet</source>
         <translation>Устройств пока нет</translation>
     </message>
@@ -2197,6 +2286,21 @@
     </message>
 </context>
 <context>
+    <name>LabeledField</name>
+    <message>
+        <location filename="../qml/LabeledField.qml" line="69"/>
+        <location filename="../qml/LabeledField.qml" line="71"/>
+        <source>Hide password</source>
+        <translation>Скрыть пароль</translation>
+    </message>
+    <message>
+        <location filename="../qml/LabeledField.qml" line="69"/>
+        <location filename="../qml/LabeledField.qml" line="71"/>
+        <source>Show password</source>
+        <translation>Показать пароль</translation>
+    </message>
+</context>
+<context>
     <name>Main</name>
     <message>
         <location filename="../qml/Main.qml" line="11"/>
@@ -2322,240 +2426,240 @@
         <translation>Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="107"/>
-        <location filename="../qml/MainWindow.qml" line="992"/>
+        <location filename="../qml/MainWindow.qml" line="109"/>
+        <location filename="../qml/MainWindow.qml" line="1006"/>
         <source>System default</source>
         <translation>Система по умолчанию</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="108"/>
+        <location filename="../qml/MainWindow.qml" line="110"/>
         <source>15 minutes</source>
         <translation>15 минут</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="108"/>
+        <location filename="../qml/MainWindow.qml" line="110"/>
         <source>1 hour</source>
         <translation>1 час</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="108"/>
+        <location filename="../qml/MainWindow.qml" line="110"/>
         <source>4 hours</source>
         <translation>4 часа</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="108"/>
+        <location filename="../qml/MainWindow.qml" line="110"/>
         <source>24 hours</source>
         <translation>24 часа</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="108"/>
+        <location filename="../qml/MainWindow.qml" line="110"/>
         <source>Never</source>
         <translation>Никогда</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="109"/>
+        <location filename="../qml/MainWindow.qml" line="111"/>
         <source>15 seconds</source>
         <translation>15 секунд</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="109"/>
+        <location filename="../qml/MainWindow.qml" line="111"/>
         <source>30 seconds</source>
         <translation>30 секунд</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="109"/>
+        <location filename="../qml/MainWindow.qml" line="111"/>
         <source>1 minute</source>
         <translation>1 минуту</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="109"/>
+        <location filename="../qml/MainWindow.qml" line="111"/>
         <source>2 minutes</source>
         <translation>2 минуты</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="110"/>
+        <location filename="../qml/MainWindow.qml" line="112"/>
         <source>Strong</source>
         <translation>Надёжный</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="110"/>
+        <location filename="../qml/MainWindow.qml" line="112"/>
         <source>Words</source>
         <translation>Слова</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="110"/>
+        <location filename="../qml/MainWindow.qml" line="112"/>
         <source>PIN</source>
         <translation>PIN-код</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="110"/>
+        <location filename="../qml/MainWindow.qml" line="112"/>
         <source>Letters</source>
         <translation>Буквы</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="110"/>
+        <location filename="../qml/MainWindow.qml" line="112"/>
         <source>Symbols</source>
         <translation>Символы</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="113"/>
+        <location filename="../qml/MainWindow.qml" line="115"/>
         <source>Passwords</source>
         <translation>Пароли</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="113"/>
+        <location filename="../qml/MainWindow.qml" line="115"/>
         <source>Devices</source>
         <translation>Устройства</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="113"/>
+        <location filename="../qml/MainWindow.qml" line="115"/>
         <source>Trash</source>
         <translation>Корзина</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="113"/>
+        <location filename="../qml/MainWindow.qml" line="115"/>
         <source>Settings</source>
         <translation>Настройки</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="113"/>
+        <location filename="../qml/MainWindow.qml" line="115"/>
         <source>Password check</source>
         <translation>Проверка паролей</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="113"/>
+        <location filename="../qml/MainWindow.qml" line="115"/>
         <source>Journal</source>
         <translation>Журнал</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="113"/>
+        <location filename="../qml/MainWindow.qml" line="115"/>
         <source>Import and export</source>
         <translation>Импорт и экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="196"/>
+        <location filename="../qml/MainWindow.qml" line="198"/>
         <source>Tessera keeps running in the background. Open it with the shortcut or from the application menu.</source>
         <translation>Tessera продолжает работать в фоновом режиме. Откройте его с помощью ярлыка или из меню приложения.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="794"/>
+        <location filename="../qml/MainWindow.qml" line="806"/>
         <source>New group</source>
         <translation>Новая группа</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="805"/>
+        <location filename="../qml/MainWindow.qml" line="817"/>
         <source>Rename group</source>
         <translation>Переименовать группу</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="931"/>
+        <location filename="../qml/MainWindow.qml" line="944"/>
         <source>%1 joined the vault and is syncing now.</source>
         <translation>Устройство %1 подключено к хранилищу и синхронизируется.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1016"/>
-        <location filename="../qml/MainWindow.qml" line="1017"/>
+        <location filename="../qml/MainWindow.qml" line="1030"/>
+        <location filename="../qml/MainWindow.qml" line="1031"/>
         <source>Copied</source>
         <translation>Скопировано</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1302"/>
+        <location filename="../qml/MainWindow.qml" line="1323"/>
         <source>Syncing…</source>
         <translation>Синхронизация…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1140"/>
+        <location filename="../qml/MainWindow.qml" line="1161"/>
         <source>Undo</source>
         <translation>Отменить</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1272"/>
+        <location filename="../qml/MainWindow.qml" line="1293"/>
         <source>No vault on this computer</source>
         <translation>На этом устройстве ещё нет хранилища</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1275"/>
+        <location filename="../qml/MainWindow.qml" line="1296"/>
         <source>Locked</source>
         <translation>Заблокировано</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1278"/>
+        <location filename="../qml/MainWindow.qml" line="1299"/>
         <source>Sync failed - %1</source>
         <translation>Не удалось синхронизировать — %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1289"/>
+        <location filename="../qml/MainWindow.qml" line="1310"/>
         <source>Recovery needed</source>
         <translation>Требуется восстановление</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1305"/>
+        <location filename="../qml/MainWindow.qml" line="1326"/>
         <source>Last sync failed - %1</source>
         <translation>Последняя синхронизация не удалась — %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1308"/>
+        <location filename="../qml/MainWindow.qml" line="1329"/>
         <source>Last synced %1</source>
         <translation>Последняя синхронизация: %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1297"/>
-        <location filename="../qml/MainWindow.qml" line="1310"/>
+        <location filename="../qml/MainWindow.qml" line="1318"/>
+        <location filename="../qml/MainWindow.qml" line="1331"/>
         <source>Not synced yet</source>
         <translation>Ещё не синхронизировано</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1324"/>
+        <location filename="../qml/MainWindow.qml" line="1345"/>
         <source>In this group</source>
         <translation>В этой группе</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1326"/>
+        <location filename="../qml/MainWindow.qml" line="1347"/>
         <source>No entries in this group yet</source>
         <translation>Здесь пока пусто</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1331"/>
+        <location filename="../qml/MainWindow.qml" line="1352"/>
         <source>Other entries</source>
         <translation>Остальные записи</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1345"/>
+        <location filename="../qml/MainWindow.qml" line="1366"/>
         <source>Save · +%1 −%2</source>
         <translation>Сохранить · +%1 −%2</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1292"/>
+        <location filename="../qml/MainWindow.qml" line="1313"/>
         <source>Synced · Update ›</source>
         <translation>Синхронизировано · Обновить ›</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1295"/>
+        <location filename="../qml/MainWindow.qml" line="1316"/>
         <source>Synced · %1</source>
         <translation>Синхронизировано · %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="111"/>
+        <location filename="../qml/MainWindow.qml" line="113"/>
         <source>System</source>
         <translation>Системная</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="111"/>
+        <location filename="../qml/MainWindow.qml" line="113"/>
         <source>Light</source>
         <translation>Светлая</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="111"/>
+        <location filename="../qml/MainWindow.qml" line="113"/>
         <source>Dark</source>
         <translation>Тёмная</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1282"/>
+        <location filename="../qml/MainWindow.qml" line="1303"/>
         <source>Deniability is weaker: not every device understands the hidden space yet</source>
         <translation>Правдоподобное отрицание слабее: пока не все устройства понимают скрытое пространство</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1285"/>
+        <location filename="../qml/MainWindow.qml" line="1306"/>
         <source>Deniability is weaker: the hidden space is larger than its target</source>
         <translation>Правдоподобное отрицание слабее: скрытое пространство больше целевого размера</translation>
     </message>
@@ -3119,52 +3223,62 @@
 <context>
     <name>OverlayButton</name>
     <message>
-        <location filename="../qml/OverlayButton.qml" line="38"/>
+        <location filename="../qml/OverlayButton.qml" line="42"/>
         <source>Back</source>
         <translation>Назад</translation>
     </message>
     <message>
-        <location filename="../qml/OverlayButton.qml" line="39"/>
+        <location filename="../qml/OverlayButton.qml" line="43"/>
         <source>Close</source>
         <translation>Закрыть</translation>
     </message>
     <message>
-        <location filename="../qml/OverlayButton.qml" line="40"/>
+        <location filename="../qml/OverlayButton.qml" line="44"/>
         <source>Copy</source>
         <translation>Копировать</translation>
     </message>
     <message>
-        <location filename="../qml/OverlayButton.qml" line="41"/>
+        <location filename="../qml/OverlayButton.qml" line="45"/>
+        <source>Show password</source>
+        <translation>Показать пароль</translation>
+    </message>
+    <message>
+        <location filename="../qml/OverlayButton.qml" line="46"/>
+        <source>Hide password</source>
+        <translation>Скрыть пароль</translation>
+    </message>
+    <message>
+        <location filename="../qml/OverlayButton.qml" line="47"/>
         <source>Lock</source>
         <translation>Заблокировать</translation>
     </message>
     <message>
-        <location filename="../qml/OverlayButton.qml" line="42"/>
+        <location filename="../qml/OverlayButton.qml" line="48"/>
         <source>Unlock</source>
         <translation>Разблокировать</translation>
     </message>
     <message>
-        <location filename="../qml/OverlayButton.qml" line="43"/>
+        <location filename="../qml/OverlayButton.qml" line="49"/>
         <source>More actions</source>
         <translation>Другие действия</translation>
     </message>
     <message>
-        <location filename="../qml/OverlayButton.qml" line="44"/>
+        <location filename="../qml/OverlayButton.qml" line="50"/>
         <source>Open</source>
         <translation>Открыть</translation>
     </message>
     <message>
-        <location filename="../qml/OverlayButton.qml" line="45"/>
+        <location filename="../qml/OverlayButton.qml" line="51"/>
         <source>New entry</source>
         <translation>Новая запись</translation>
     </message>
     <message>
-        <location filename="../qml/OverlayButton.qml" line="46"/>
+        <location filename="../qml/OverlayButton.qml" line="52"/>
         <source>Settings</source>
         <translation>Настройки</translation>
     </message>
     <message>
-        <location filename="../qml/OverlayButton.qml" line="47"/>
+        <location filename="../qml/OverlayButton.qml" line="53"/>
         <source>Sync now</source>
         <translation>Синхронизировать</translation>
     </message>
@@ -3172,153 +3286,153 @@
 <context>
     <name>PasswordsPage</name>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="73"/>
+        <location filename="../qml/PasswordsPage.qml" line="76"/>
         <source>Finish setting up</source>
         <translation>Завершить настройку</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="74"/>
+        <location filename="../qml/PasswordsPage.qml" line="79"/>
         <source>Open Tessera with %1 from anywhere.</source>
         <translation>Открывать Tessera сочетанием %1 из любого места.</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="79"/>
+        <location filename="../qml/PasswordsPage.qml" line="84"/>
         <source>Use %1</source>
         <translation>Использовать %1</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="80"/>
+        <location filename="../qml/PasswordsPage.qml" line="85"/>
         <source>Start at login</source>
         <translation>Запускать при входе</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="81"/>
+        <location filename="../qml/PasswordsPage.qml" line="77"/>
         <source>Dismiss</source>
         <translation>Скрыть</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="102"/>
+        <location filename="../qml/PasswordsPage.qml" line="106"/>
         <source>Recover changes</source>
         <translation>Восстановление изменений</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="106"/>
+        <location filename="../qml/PasswordsPage.qml" line="110"/>
         <source>The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password.</source>
         <translation>Мастер-пароль был изменен на двух устройствах одновременно. Некоторые изменения на этом компьютере были сохранены под другим паролем.</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="110"/>
+        <location filename="../qml/PasswordsPage.qml" line="114"/>
         <source>Recover changes…</source>
         <translation>Восстановить…</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="118"/>
+        <location filename="../qml/PasswordsPage.qml" line="122"/>
         <source>Search</source>
         <translation>Поиск</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="151"/>
+        <location filename="../qml/PasswordsPage.qml" line="155"/>
         <source>New entry (Ctrl+N)</source>
         <translation>Новая запись (Ctrl+N)</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="162"/>
+        <location filename="../qml/PasswordsPage.qml" line="166"/>
         <source>Group menu</source>
         <translation>Групповое меню</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="174"/>
+        <location filename="../qml/PasswordsPage.qml" line="178"/>
         <source>%1 selected</source>
         <translation>Выбрано: %1</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="181"/>
+        <location filename="../qml/PasswordsPage.qml" line="185"/>
         <source>Select all</source>
         <translation>Выбрать все</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="189"/>
-        <location filename="../qml/PasswordsPage.qml" line="393"/>
+        <location filename="../qml/PasswordsPage.qml" line="193"/>
+        <location filename="../qml/PasswordsPage.qml" line="397"/>
         <source>Move to group</source>
         <translation>Перейти в группу</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="196"/>
-        <location filename="../qml/PasswordsPage.qml" line="402"/>
+        <location filename="../qml/PasswordsPage.qml" line="200"/>
+        <location filename="../qml/PasswordsPage.qml" line="406"/>
         <source>Move to trash</source>
         <translation>Переместить в корзину</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="203"/>
+        <location filename="../qml/PasswordsPage.qml" line="207"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="215"/>
-        <location filename="../qml/PasswordsPage.qml" line="400"/>
+        <location filename="../qml/PasswordsPage.qml" line="219"/>
+        <location filename="../qml/PasswordsPage.qml" line="404"/>
         <source>General</source>
         <translation>Общие</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="234"/>
-        <location filename="../qml/PasswordsPage.qml" line="416"/>
+        <location filename="../qml/PasswordsPage.qml" line="238"/>
+        <location filename="../qml/PasswordsPage.qml" line="420"/>
         <source>New entry here</source>
         <translation>Новая запись здесь</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="235"/>
-        <location filename="../qml/PasswordsPage.qml" line="414"/>
+        <location filename="../qml/PasswordsPage.qml" line="239"/>
+        <location filename="../qml/PasswordsPage.qml" line="418"/>
         <source>Choose entries…</source>
         <translation>Выбрать записи…</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="236"/>
+        <location filename="../qml/PasswordsPage.qml" line="240"/>
         <source>Rename</source>
         <translation>Переименовать</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="237"/>
-        <location filename="../qml/PasswordsPage.qml" line="399"/>
+        <location filename="../qml/PasswordsPage.qml" line="241"/>
+        <location filename="../qml/PasswordsPage.qml" line="403"/>
         <source>New group…</source>
         <translation>Новая группа…</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="239"/>
+        <location filename="../qml/PasswordsPage.qml" line="243"/>
         <source>Move up</source>
         <translation>Вверх</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="240"/>
+        <location filename="../qml/PasswordsPage.qml" line="244"/>
         <source>Move down</source>
         <translation>Двигаться вниз</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="242"/>
+        <location filename="../qml/PasswordsPage.qml" line="246"/>
         <source>Delete group</source>
         <translation>Удалить группу</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="257"/>
+        <location filename="../qml/PasswordsPage.qml" line="261"/>
         <source>Passwords</source>
         <translation>Пароли</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="392"/>
+        <location filename="../qml/PasswordsPage.qml" line="396"/>
         <source>Edit</source>
         <translation>Изменить</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="413"/>
+        <location filename="../qml/PasswordsPage.qml" line="417"/>
         <source>No entries yet</source>
         <translation>Паролей пока нет</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="413"/>
+        <location filename="../qml/PasswordsPage.qml" line="417"/>
         <source>Nothing here yet</source>
         <translation>Здесь пока пусто</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="413"/>
+        <location filename="../qml/PasswordsPage.qml" line="417"/>
         <source>No matches</source>
         <translation>Ничего не найдено</translation>
     </message>
@@ -3382,32 +3496,37 @@
 <context>
     <name>RemoveDeviceDialog</name>
     <message>
-        <location filename="../qml/RemoveDeviceDialog.qml" line="9"/>
+        <location filename="../qml/RemoveDeviceDialog.qml" line="10"/>
         <source>Remove this device?</source>
         <translation>Удалить это устройство?</translation>
     </message>
     <message>
         <location filename="../qml/RemoveDeviceDialog.qml" line="10"/>
-        <source>The device loses access to the vault and will not receive new changes.</source>
-        <translation>Устройство потеряет доступ к хранилищу и не получит новых изменений.</translation>
+        <source>Remove %1?</source>
+        <translation>Удалить %1?</translation>
     </message>
     <message>
         <location filename="../qml/RemoveDeviceDialog.qml" line="11"/>
+        <source>It stops syncing for good. To use it again, reset Tessera on it and add it as a new device.</source>
+        <translation>Устройство перестанет синхронизироваться навсегда. Чтобы снова использовать его, сбросьте на нём Tessera и добавьте как новое устройство.</translation>
+    </message>
+    <message>
+        <location filename="../qml/RemoveDeviceDialog.qml" line="12"/>
         <source>Remove device</source>
         <translation>Удалить устройство</translation>
     </message>
     <message>
-        <location filename="../qml/RemoveDeviceDialog.qml" line="13"/>
+        <location filename="../qml/RemoveDeviceDialog.qml" line="14"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="../qml/RemoveDeviceDialog.qml" line="24"/>
+        <location filename="../qml/RemoveDeviceDialog.qml" line="25"/>
         <source>If the device was lost or stolen, change the master password afterwards.</source>
         <translation>Если устройство было потеряно или украдено, впоследствии измените мастер-пароль.</translation>
     </message>
     <message>
-        <location filename="../qml/RemoveDeviceDialog.qml" line="28"/>
+        <location filename="../qml/RemoveDeviceDialog.qml" line="29"/>
         <source>Change master password</source>
         <translation>Изменить мастер-пароль</translation>
     </message>
@@ -3474,167 +3593,209 @@
 <context>
     <name>SettingsPage</name>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="33"/>
+        <location filename="../qml/SettingsPage.qml" line="82"/>
         <source>General</source>
         <translation>Общие</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="36"/>
-        <source>Open Tessera with</source>
-        <translation>Сочетание клавиш для Tessera</translation>
-    </message>
-    <message>
-        <location filename="../qml/SettingsPage.qml" line="41"/>
+        <location filename="../qml/SettingsPage.qml" line="94"/>
         <source>Press the keys, Enter to keep, Esc to cancel</source>
         <translation>Нажмите клавиши, Enter для сохранения, Esc для отмены.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="41"/>
+        <location filename="../qml/SettingsPage.qml" line="88"/>
+        <location filename="../qml/SettingsPage.qml" line="184"/>
+        <location filename="../qml/SettingsPage.qml" line="283"/>
         <source>Set by your system configuration</source>
         <translation>Устанавливается конфигурацией вашей системы</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="41"/>
+        <location filename="../qml/SettingsPage.qml" line="80"/>
+        <source>Settings</source>
+        <translation>Настройки</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="87"/>
+        <source>Shortcut</source>
+        <translation>Сочетание клавиш</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="88"/>
+        <source>Open Tessera from anywhere with this shortcut</source>
+        <translation>Открывает Tessera из любого места по этому сочетанию клавиш</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="94"/>
         <source>No shortcut</source>
         <translation>Нет ярлыка</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="53"/>
+        <location filename="../qml/SettingsPage.qml" line="106"/>
         <source>Change</source>
         <translation>Изменить</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="77"/>
+        <location filename="../qml/SettingsPage.qml" line="130"/>
         <source>Remove</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="84"/>
+        <location filename="../qml/SettingsPage.qml" line="137"/>
         <source>Desktop shortcut settings</source>
         <translation>Настройки ярлыка на рабочем столе</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="91"/>
+        <location filename="../qml/SettingsPage.qml" line="144"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="107"/>
+        <location filename="../qml/SettingsPage.qml" line="161"/>
         <source>No global shortcut service here. Bind a key to this command in your desktop settings:</source>
         <translation>Здесь нет глобальной службы ярлыков. Привяжите клавишу к этой команде в настройках рабочего стола:</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="122"/>
+        <location filename="../qml/SettingsPage.qml" line="176"/>
         <source>Copy</source>
         <translation>Копировать</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="123"/>
+        <location filename="../qml/SettingsPage.qml" line="177"/>
         <source>Command copied</source>
         <translation>Команда скопирована</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="128"/>
-        <source>Start at login: set by your system configuration</source>
-        <translation>Запуск при входе: задаётся системной конфигурацией</translation>
+        <location filename="../qml/SettingsPage.qml" line="274"/>
+        <source>Sync now</source>
+        <translation>Синхронизировать</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="128"/>
+        <location filename="../qml/SettingsPage.qml" line="351"/>
+        <source>Bring passwords from another manager or save a backup</source>
+        <translation>Перенести пароли из другого менеджера или сохранить резервную копию</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="183"/>
+        <location filename="../qml/SettingsPage.qml" line="189"/>
         <source>Start at login</source>
         <translation>Запускать при входе</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="140"/>
+        <location filename="../qml/SettingsPage.qml" line="184"/>
+        <source>Open Tessera when you log in</source>
+        <translation>Открывать Tessera при входе в систему</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="198"/>
+        <location filename="../qml/SettingsPage.qml" line="202"/>
         <source>Show icon in the tray</source>
         <translation>Показывать иконку в трее</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="152"/>
+        <location filename="../qml/SettingsPage.qml" line="212"/>
         <source>Language</source>
         <translation>Язык</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="160"/>
+        <location filename="../qml/SettingsPage.qml" line="221"/>
         <source>Quit Tessera</source>
         <translation>Выйти из Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="166"/>
+        <location filename="../qml/SettingsPage.qml" line="226"/>
         <source>Security</source>
         <translation>Безопасность</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="170"/>
+        <location filename="../qml/SettingsPage.qml" line="231"/>
         <source>Lock after</source>
         <translation>Блокировать через</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="178"/>
+        <location filename="../qml/SettingsPage.qml" line="240"/>
+        <location filename="../qml/SettingsPage.qml" line="244"/>
         <source>Lock when the screen locks or the computer sleeps</source>
         <translation>Блокировать при&#xa0;блокировке экрана или спящем&#xa0;режиме</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="189"/>
+        <location filename="../qml/SettingsPage.qml" line="253"/>
         <source>Clear copied passwords after</source>
         <translation>Очистка буфера обмена</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="198"/>
+        <location filename="../qml/SettingsPage.qml" line="263"/>
         <source>Change master password</source>
         <translation>Изменить мастер-пароль</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="203"/>
+        <location filename="../qml/SettingsPage.qml" line="264"/>
+        <source>Changes the password everything is locked with</source>
+        <translation>Меняет пароль, которым всё заблокировано</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="269"/>
         <source>Sync and devices</source>
         <translation>Синхронизация и устройства</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="211"/>
-        <source>Let other devices connect to this computer: set by your system configuration</source>
-        <translation>Разрешить другим устройствам подключаться к этому компьютеру: устанавливается в конфигурации вашей системы.</translation>
-    </message>
-    <message>
-        <location filename="../qml/SettingsPage.qml" line="211"/>
+        <location filename="../qml/SettingsPage.qml" line="282"/>
+        <location filename="../qml/SettingsPage.qml" line="288"/>
         <source>Let other devices connect to this computer</source>
         <translation>Разрешить другим устройствам подключаться к этому компьютеру</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="222"/>
+        <location filename="../qml/SettingsPage.qml" line="283"/>
+        <source>Other devices can add themselves from Devices → Add a device</source>
+        <translation>Другие устройства могут добавиться через «Устройства → Добавить устройство»</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="283"/>
+        <source>Other devices cannot add themselves right now</source>
+        <translation>Сейчас другие устройства не могут добавиться</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="295"/>
         <source>Appearance</source>
         <translation>Внешний вид</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="226"/>
+        <location filename="../qml/SettingsPage.qml" line="300"/>
         <source>Theme</source>
         <translation>Тема</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="234"/>
+        <location filename="../qml/SettingsPage.qml" line="309"/>
+        <location filename="../qml/SettingsPage.qml" line="314"/>
         <source>Website icons</source>
         <translation>Значки сайтов</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="244"/>
+        <location filename="../qml/SettingsPage.qml" line="310"/>
+        <source>Shows the icon of the website in the list and the details</source>
+        <translation>Показывает значок сайта в списке и в подробностях</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="321"/>
         <source>Passwords</source>
         <translation>Пароли</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="248"/>
+        <location filename="../qml/SettingsPage.qml" line="326"/>
         <source>Generator style</source>
         <translation>Стиль генератора</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="257"/>
+        <location filename="../qml/SettingsPage.qml" line="336"/>
         <source>Length</source>
         <translation>Длина</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="266"/>
+        <location filename="../qml/SettingsPage.qml" line="345"/>
         <source>Backup</source>
         <translation>Резервная копия</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="270"/>
+        <location filename="../qml/SettingsPage.qml" line="350"/>
         <source>Import and export</source>
         <translation>Импорт и экспорт</translation>
     </message>
@@ -3642,31 +3803,25 @@
 <context>
     <name>Sidebar</name>
     <message>
-        <location filename="../qml/Sidebar.qml" line="29"/>
+        <location filename="../qml/Sidebar.qml" line="42"/>
         <source>Tessera</source>
         <translation>Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/Sidebar.qml" line="108"/>
-        <location filename="../qml/Sidebar.qml" line="110"/>
+        <location filename="../qml/Sidebar.qml" line="147"/>
+        <location filename="../qml/Sidebar.qml" line="149"/>
         <source>Lock</source>
         <translation>Заблокировать</translation>
     </message>
     <message>
-        <location filename="../qml/Sidebar.qml" line="108"/>
-        <location filename="../qml/Sidebar.qml" line="110"/>
-        <source>Unlock…</source>
-        <translation>Разблокировать…</translation>
-    </message>
-    <message>
-        <location filename="../qml/Sidebar.qml" line="121"/>
-        <location filename="../qml/Sidebar.qml" line="123"/>
+        <location filename="../qml/Sidebar.qml" line="160"/>
+        <location filename="../qml/Sidebar.qml" line="162"/>
         <source>Syncing…</source>
         <translation>Синхронизация…</translation>
     </message>
     <message>
-        <location filename="../qml/Sidebar.qml" line="121"/>
-        <location filename="../qml/Sidebar.qml" line="123"/>
+        <location filename="../qml/Sidebar.qml" line="160"/>
+        <location filename="../qml/Sidebar.qml" line="162"/>
         <source>Sync now</source>
         <translation>Синхронизировать</translation>
     </message>
@@ -3750,17 +3905,22 @@
 <context>
     <name>UnlockPage</name>
     <message>
-        <location filename="../qml/UnlockPage.qml" line="18"/>
+        <location filename="../qml/UnlockPage.qml" line="38"/>
         <source>Unlock Tessera</source>
         <translation>Разблокировать Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/UnlockPage.qml" line="19"/>
+        <location filename="../qml/UnlockPage.qml" line="58"/>
+        <source>Enter your master password</source>
+        <translation>Введите мастер-пароль</translation>
+    </message>
+    <message>
+        <location filename="../qml/UnlockPage.qml" line="48"/>
         <source>Master password</source>
         <translation>Мастер-пароль</translation>
     </message>
     <message>
-        <location filename="../qml/UnlockPage.qml" line="25"/>
+        <location filename="../qml/UnlockPage.qml" line="66"/>
         <source>Unlock</source>
         <translation>Разблокировать</translation>
     </message>
@@ -3768,105 +3928,219 @@
 <context>
     <name>WelcomePage</name>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="37"/>
+        <location filename="../qml/WelcomePage.qml" line="90"/>
         <source>Tessera</source>
         <translation>Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="47"/>
+        <location filename="../qml/WelcomePage.qml" line="100"/>
         <source>Your passwords live encrypted on your own devices and sync between them directly</source>
         <translation>Ваши пароли хранятся в&#xa0;зашифрованном виде на&#xa0;ваших устройствах и&#xa0;синхронизируются между ними напрямую</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="58"/>
-        <location filename="../qml/WelcomePage.qml" line="82"/>
+        <location filename="../qml/WelcomePage.qml" line="111"/>
+        <location filename="../qml/WelcomePage.qml" line="142"/>
         <source>Create a new vault</source>
         <translation>Создать хранилище</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="65"/>
+        <location filename="../qml/WelcomePage.qml" line="132"/>
         <source>Moving from another password manager?</source>
         <translation>Перейти из&#xa0;другого менеджера паролей?</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="72"/>
+        <location filename="../qml/WelcomePage.qml" line="118"/>
         <source>I already use Tessera on another device</source>
         <translation>Я уже пользуюсь Tessera на&#xa0;другом устройстве</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="83"/>
+        <location filename="../qml/WelcomePage.qml" line="55"/>
+        <source>Enter a master password</source>
+        <translation>Введите мастер-пароль</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="56"/>
+        <location filename="../qml/WelcomePage.qml" line="66"/>
+        <source>The master password needs at least 8 characters</source>
+        <translation>Мастер-пароль должен содержать не менее 8 символов</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="57"/>
+        <location filename="../qml/WelcomePage.qml" line="60"/>
+        <location filename="../qml/WelcomePage.qml" line="151"/>
+        <location filename="../qml/WelcomePage.qml" line="155"/>
+        <source>The passwords do not match</source>
+        <translation>Пароли не совпадают</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="58"/>
+        <source>Enter a hidden password</source>
+        <translation>Введите скрытый пароль</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="59"/>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>Скрытый пароль должен содержать не менее 8 символов</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="61"/>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>Скрытый пароль должен отличаться от обычного</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="64"/>
+        <source>Paste the pairing link from the other device</source>
+        <translation>Вставьте ссылку на сопряжение с другого устройства.</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="65"/>
+        <source>Enter the master password</source>
+        <translation>Введите мастер-пароль</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="69"/>
+        <location filename="../qml/WelcomePage.qml" line="209"/>
+        <source>Choose the backup file</source>
+        <translation>Выбрать файл резервной копии</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="70"/>
+        <source>Enter the master password of the backup</source>
+        <translation>Введите мастер-пароль резервной копии</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="125"/>
+        <location filename="../qml/WelcomePage.qml" line="195"/>
+        <location filename="../qml/WelcomePage.qml" line="271"/>
+        <source>Restore from a backup</source>
+        <translation>Восстановить из резервной копии</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="146"/>
+        <source>After creating the vault you choose what to import from your other password manager.</source>
+        <translation>После создания хранилища вы выберете, что импортировать из другого менеджера паролей.</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="146"/>
+        <source>Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</source>
+        <translation>Придумайте мастер-пароль. Он открывает хранилище на&#xa0;всех устройствах, и&#xa0;восстановить его в&#xa0;случае потери никто не&#xa0;сможет, поэтому храните его в&#xa0;надёжном месте</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="150"/>
         <source>Master password (at least 8 characters)</source>
         <translation>Мастер-пароль (минимум 8 символов)</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="84"/>
+        <location filename="../qml/WelcomePage.qml" line="151"/>
         <source>Repeat the password</source>
         <translation>Повторите пароль</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="85"/>
-        <location filename="../qml/WelcomePage.qml" line="112"/>
+        <location filename="../qml/WelcomePage.qml" line="152"/>
+        <location filename="../qml/WelcomePage.qml" line="180"/>
+        <location filename="../qml/WelcomePage.qml" line="223"/>
         <source>Device name</source>
         <translation>Название</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="86"/>
+        <location filename="../qml/WelcomePage.qml" line="153"/>
         <source>Add a hidden space (optional)</source>
         <translation>Добавить скрытое пространство (необязательно)</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="87"/>
+        <location filename="../qml/WelcomePage.qml" line="154"/>
         <source>Hidden password (at least 8 characters)</source>
         <translation>Скрытый пароль (не менее 8 символов)</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="88"/>
+        <location filename="../qml/WelcomePage.qml" line="155"/>
         <source>Repeat the hidden password</source>
         <translation>Повторите скрытый пароль</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="92"/>
+        <location filename="../qml/WelcomePage.qml" line="160"/>
         <source>Creating…</source>
         <translation>Создание…</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="92"/>
+        <location filename="../qml/WelcomePage.qml" line="160"/>
         <source>Create vault</source>
         <translation>Создать хранилище</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="93"/>
-        <location filename="../qml/WelcomePage.qml" line="117"/>
+        <location filename="../qml/WelcomePage.qml" line="161"/>
+        <location filename="../qml/WelcomePage.qml" line="186"/>
+        <location filename="../qml/WelcomePage.qml" line="229"/>
         <source>Back</source>
         <translation>Назад</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="102"/>
+        <location filename="../qml/WelcomePage.qml" line="170"/>
         <source>Join your vault from another device</source>
         <translation>Я уже пользуюсь Tessera на другом устройстве</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="108"/>
-        <source>On your phone open Settings → Devices → Add device. On another computer open Devices → Add device. Copy the pairing link and paste it here.</source>
-        <translation>На телефоне откройте «Настройки» → «Устройства» → «Добавить устройство». На другом компьютере откройте «Устройства» → «Добавить устройство». Скопируйте ссылку на сопряжение и вставьте ее сюда.</translation>
+        <location filename="../qml/WelcomePage.qml" line="176"/>
+        <source>On the other device open Devices → Add a device and copy the pairing link here.</source>
+        <translation>На другом устройстве откройте «Устройства → Добавить устройство» и скопируйте ссылку для подключения сюда.</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="110"/>
+        <location filename="../qml/WelcomePage.qml" line="201"/>
+        <source>Bring back a vault from a backup file. It starts here as a new vault, and you can add your other devices to it afterwards</source>
+        <translation>Верните хранилище из файла резервной копии. Здесь оно появится как новое, а другие устройства можно будет добавить к нему позже</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="209"/>
+        <source>Choose another file</source>
+        <translation>Выбрать другой файл</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="222"/>
+        <source>Master password of the backup</source>
+        <translation>Мастер-пароль резервной копии</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="228"/>
+        <source>Restoring…</source>
+        <translation>Восстановление…</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="228"/>
+        <source>Restore the vault</source>
+        <translation>Восстановить хранилище</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="246"/>
+        <source>Language</source>
+        <translation>Язык</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="273"/>
+        <source>Tessera backup</source>
+        <translation>Резервная копия Tessera</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="273"/>
+        <source>All files</source>
+        <translation>Все файлы</translation>
+    </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="178"/>
         <source>Pairing link</source>
         <translation>Ссылка для подключения</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="111"/>
+        <location filename="../qml/WelcomePage.qml" line="179"/>
         <source>Master password</source>
         <translation>Мастер-пароль</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="116"/>
+        <location filename="../qml/WelcomePage.qml" line="185"/>
         <source>Joining…</source>
         <translation>Присоединяюсь…</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="116"/>
+        <location filename="../qml/WelcomePage.qml" line="185"/>
         <source>Join the vault</source>
         <translation>Присоединиться к хранилищу</translation>
     </message>
@@ -3949,12 +4223,12 @@
         <translation>Название группы не может содержать /</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="24"/>
+        <location filename="rust.cpp" line="25"/>
         <source>Could not capture the QR code.</source>
         <translation>Не удалось захватить QR-код.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="25"/>
+        <location filename="rust.cpp" line="26"/>
         <source>Deleted forever</source>
         <translation>Удален навсегда</translation>
     </message>
@@ -3964,609 +4238,644 @@
         <translation>Устройство</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="27"/>
+        <location filename="rust.cpp" line="28"/>
         <source>Device removed</source>
         <translation>Устройство удалено</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="28"/>
+        <location filename="rust.cpp" line="29"/>
         <source>Device renamed</source>
         <translation>Устройство переименовано</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="29"/>
+        <location filename="rust.cpp" line="30"/>
         <source>Devices…</source>
         <translation>Устройства…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="30"/>
+        <location filename="rust.cpp" line="33"/>
         <source>Enter the other master password</source>
         <translation>Другой мастер-пароль</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="31"/>
+        <location filename="rust.cpp" line="34"/>
         <source>Entry changed while it was being edited. Reload it and try again.</source>
         <translation>Запись изменена во время редактирования. Перезагрузите его и попробуйте еще раз.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="33"/>
+        <location filename="rust.cpp" line="36"/>
         <source>Expiry</source>
         <translation>Срок действия</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="34"/>
+        <location filename="rust.cpp" line="37"/>
         <source>Exported to %1</source>
         <translation>Экспортировано в %1.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="35"/>
+        <location filename="rust.cpp" line="38"/>
         <source>Exporting the passkey…</source>
         <translation>Экспорт ключа доступа…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="36"/>
+        <location filename="rust.cpp" line="39"/>
         <source>Exporting…</source>
         <translation>Экспорт…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="38"/>
+        <location filename="rust.cpp" line="41"/>
         <source>Generate password</source>
         <translation>Создать пароль</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="39"/>
+        <location filename="rust.cpp" line="42"/>
         <source>Group created</source>
         <translation>Группа создана</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="40"/>
+        <location filename="rust.cpp" line="43"/>
         <source>Group moved</source>
         <translation>Группа переехала</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="41"/>
+        <location filename="rust.cpp" line="44"/>
         <source>Group names cannot contain /</source>
         <translation>Название группы не может содержать /</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="42"/>
+        <location filename="rust.cpp" line="45"/>
         <source>Group renamed</source>
         <translation>Группа переименована</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="47"/>
+        <location filename="rust.cpp" line="50"/>
         <source>Imported TOTP</source>
         <translation>Импортированный TOTP</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="48"/>
+        <location filename="rust.cpp" line="51"/>
         <source>Importing the entries…</source>
         <translation>Импорт…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="49"/>
+        <location filename="rust.cpp" line="52"/>
         <source>Key ID</source>
         <translation>ID ключа</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="50"/>
+        <location filename="rust.cpp" line="53"/>
         <source>Loading entries…</source>
         <translation>Загрузка записей…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="51"/>
+        <location filename="rust.cpp" line="54"/>
         <source>Loading the journal…</source>
         <translation>Загрузка журнала…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="52"/>
+        <location filename="rust.cpp" line="55"/>
         <source>Lock</source>
         <translation>Заблокировать</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="46"/>
+        <location filename="rust.cpp" line="49"/>
         <source>Hidden space created</source>
         <translation>Скрытое пространство создано</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="54"/>
+        <location filename="rust.cpp" line="23"/>
+        <source>Choose the backup file</source>
+        <translation>Выбрать файл резервной копии</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="31"/>
+        <source>Enter the master password</source>
+        <translation>Введите мастер-пароль</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="32"/>
+        <source>Enter the master password of the backup</source>
+        <translation>Введите мастер-пароль резервной копии</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="57"/>
         <source>Master password changed</source>
         <translation>Мастер-пароль изменен</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="55"/>
+        <location filename="rust.cpp" line="58"/>
         <source>Moved</source>
         <translation>Перемещено</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="56"/>
+        <location filename="rust.cpp" line="59"/>
         <source>Moved %1 to the trash; they can be restored for 30 days</source>
         <translation>Перемещен %1 в корзину; их можно восстановить за 30 дней</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="60"/>
+        <location filename="rust.cpp" line="63"/>
         <source>Network</source>
         <translation>Сеть</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="61"/>
+        <location filename="rust.cpp" line="64"/>
         <source>No QR code was found %1.</source>
         <translation>QR-код не найден %1.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="62"/>
+        <location filename="rust.cpp" line="65"/>
         <source>Notes</source>
         <translation>Заметки</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="63"/>
+        <location filename="rust.cpp" line="66"/>
         <source>Only notes and keys can span several lines</source>
         <translation>Только ноты и клавиши могут занимать несколько строк.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="64"/>
+        <location filename="rust.cpp" line="67"/>
         <source>Open Tessera</source>
         <translation>Открыть в Tessera</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="65"/>
+        <location filename="rust.cpp" line="68"/>
         <source>PIN</source>
         <translation>PIN-код</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="66"/>
+        <location filename="rust.cpp" line="69"/>
         <source>Passkey</source>
         <translation>Ключ доступа</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="67"/>
+        <location filename="rust.cpp" line="70"/>
         <source>Passkey saved to the file</source>
         <translation>Ключ доступа сохранён в файл</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="68"/>
+        <location filename="rust.cpp" line="71"/>
         <source>Passphrase</source>
         <translation>Кодовая фраза</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="69"/>
+        <location filename="rust.cpp" line="72"/>
         <source>Password</source>
         <translation>Пароль</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="70"/>
+        <location filename="rust.cpp" line="73"/>
         <source>Password copied</source>
         <translation>Пароль скопирован</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="72"/>
+        <location filename="rust.cpp" line="75"/>
         <source>Paste the pairing link from the other device</source>
         <translation>Вставьте ссылку на сопряжение с другого устройства.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="73"/>
+        <location filename="rust.cpp" line="76"/>
         <source>Private key</source>
         <translation>Закрытый ключ</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="74"/>
+        <location filename="rust.cpp" line="77"/>
         <source>Public key</source>
         <translation>Открытый ключ</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="75"/>
+        <location filename="rust.cpp" line="78"/>
         <source>Quit Tessera</source>
         <translation>Выйти из Tessera</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="76"/>
+        <location filename="rust.cpp" line="79"/>
         <source>Reading the file…</source>
         <translation>Чтение файла…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="77"/>
+        <location filename="rust.cpp" line="80"/>
         <source>Reading the selected value…</source>
         <translation>Чтение выбранного значения…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="78"/>
+        <location filename="rust.cpp" line="81"/>
         <source>Recovered %1 entries</source>
         <translation>Восстановленные записи %1</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="79"/>
+        <location filename="rust.cpp" line="82"/>
         <source>Recovered %1 entry</source>
         <translation>Восстановлена запись %1.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="80"/>
+        <location filename="rust.cpp" line="83"/>
         <source>Recovering the changes…</source>
         <translation>Восстановление изменений…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="81"/>
+        <location filename="rust.cpp" line="84"/>
         <source>Remote input request timed out</source>
         <translation>Тайм-аут запроса удаленного ввода истек</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="82"/>
+        <location filename="rust.cpp" line="85"/>
         <source>Remote input was not allowed</source>
         <translation>Удаленный ввод не был разрешен</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="86"/>
+        <location filename="rust.cpp" line="89"/>
         <source>SMS codes are not available: {failure}</source>
         <translation>СМС-коды недоступны: {failure}.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="89"/>
+        <location filename="rust.cpp" line="92"/>
         <source>Saving the entry…</source>
         <translation>Сохранение записи…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="90"/>
+        <location filename="rust.cpp" line="93"/>
         <source>Setting up the vault…</source>
         <translation>Настройка хранилища…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="91"/>
+        <location filename="rust.cpp" line="94"/>
         <source>Settings…</source>
         <translation>Настройки…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="92"/>
+        <location filename="rust.cpp" line="95"/>
         <source>Super+P</source>
         <translation>Супер+П</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="93"/>
+        <location filename="rust.cpp" line="96"/>
         <source>Sync failed - {reason}</source>
         <translation>Не удалось синхронизировать — {reason}</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="94"/>
+        <location filename="rust.cpp" line="97"/>
         <source>Sync now</source>
         <translation>Синхронизировать</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="95"/>
+        <location filename="rust.cpp" line="98"/>
         <source>Synced: %1 received, %2 sent</source>
         <translation>Синхронизировано: %1 получен, %2 отправлен.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="96"/>
+        <location filename="rust.cpp" line="99"/>
         <source>TOTP algorithm must be SHA1, SHA256 or SHA512</source>
         <translation>Алгоритм TOTP должен быть SHA1, SHA256 или SHA512.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="97"/>
+        <location filename="rust.cpp" line="100"/>
         <source>TOTP digits must be 6, 7 or 8</source>
         <translation>Коды 2FA содержат от 6 до 8 цифр</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="98"/>
+        <location filename="rust.cpp" line="101"/>
         <source>TOTP imported from QR</source>
         <translation>TOTP импортирован из QR</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="99"/>
+        <location filename="rust.cpp" line="102"/>
         <source>TOTP imported from the screen. Review and save the entry.</source>
         <translation>TOTP импортирован с экрана. Просмотрите и сохраните запись.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="100"/>
+        <location filename="rust.cpp" line="103"/>
         <source>TOTP period and digits must be numbers</source>
         <translation>Период TOTP и цифры должны быть числами.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="101"/>
+        <location filename="rust.cpp" line="104"/>
         <source>TOTP period must be between 1 and 300 seconds</source>
         <translation>Период 2FA должен быть от 1 до 300 секунд</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="102"/>
+        <location filename="rust.cpp" line="105"/>
         <source>Target window is unknown.</source>
         <translation>Целевое окно неизвестно.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="103"/>
+        <location filename="rust.cpp" line="106"/>
         <source>Target window is unknown. Auto-Type stopped; nothing was copied.</source>
         <translation>Целевое окно неизвестно. Автоматический ввод остановлен; ничего не копировалось.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="104"/>
+        <location filename="rust.cpp" line="107"/>
         <source>Tessera - locked</source>
         <translation>Tessera - заблокирована</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="105"/>
+        <location filename="rust.cpp" line="108"/>
         <source>Tessera - recovery needed</source>
         <translation>Tessera - необходимо восстановление</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="106"/>
+        <location filename="rust.cpp" line="109"/>
         <source>Tessera - sync failed: {reason}</source>
         <translation>Tessera — синхронизация не удалась: {reason}</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="107"/>
+        <location filename="rust.cpp" line="110"/>
         <source>Tessera - unlocked</source>
         <translation>Tessera - разблокирована</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="108"/>
+        <location filename="rust.cpp" line="111"/>
         <source>Tessera - unlocked · synced {ago}</source>
         <translation>Tessera - разблокирована · синхронизирована {ago}</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="109"/>
+        <location filename="rust.cpp" line="112"/>
         <source>Tessera is locked</source>
         <translation>Tessera заблокирована</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="110"/>
+        <location filename="rust.cpp" line="113"/>
         <source>Tessera request failed</source>
         <translation>Запрос Tessera не выполнен</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="111"/>
+        <location filename="rust.cpp" line="114"/>
         <source>That version is no longer there</source>
         <translation>Этого уже нет</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="112"/>
+        <location filename="rust.cpp" line="115"/>
         <source>The QR code does not contain a TOTP configuration.</source>
         <translation>QR-код не содержит конфигурации TOTP.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="113"/>
+        <location filename="rust.cpp" line="116"/>
         <source>The TOTP expired before it could be used. Request a new code.</source>
         <translation>Срок действия TOTP истек до того, как его можно было использовать. Запросите новый код.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="114"/>
+        <location filename="rust.cpp" line="117"/>
         <source>The TOTP expired. Auto-Type stopped; nothing was copied.</source>
         <translation>Срок действия TOTP истек. Автоматический ввод остановлен; ничего не копировалось.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="115"/>
+        <location filename="rust.cpp" line="118"/>
         <source>The TOTP expired. Request a new code; nothing was copied.</source>
         <translation>Срок действия TOTP истек. Запросить новый код; ничего не копировалось.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="116"/>
+        <location filename="rust.cpp" line="119"/>
         <source>The TOTP secret is required</source>
         <translation>У кода 2FA нет секрета</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="117"/>
+        <location filename="rust.cpp" line="120"/>
         <source>The TOTP secret must be valid Base32</source>
         <translation>Секрет TOTP должен быть действительным Base32.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="118"/>
+        <location filename="rust.cpp" line="121"/>
         <source>The Tessera daemon closed the session; unlock again</source>
         <translation>Демон Tessera закрыл сеанс; разблокировать снова</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="119"/>
+        <location filename="rust.cpp" line="122"/>
         <source>The Tessera daemon did not answer</source>
         <translation>Демон Tessera не ответил.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="120"/>
+        <location filename="rust.cpp" line="123"/>
         <source>The Tessera daemon is not running</source>
         <translation>Демон Tessera не запущен</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="121"/>
+        <location filename="rust.cpp" line="124"/>
         <source>The Tessera daemon sent an unreadable reply</source>
         <translation>Демон Tessera отправил нечитаемый ответ.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="122"/>
+        <location filename="rust.cpp" line="125"/>
         <source>The chosen key is not on the keyboard</source>
         <translation>Выбранной клавиши нет на клавиатуре</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="123"/>
+        <location filename="rust.cpp" line="126"/>
         <source>The entry has no %1</source>
         <translation>В записи нет %1.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="124"/>
+        <location filename="rust.cpp" line="127"/>
         <source>The entry no longer exists</source>
         <translation>Этого уже нет</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="125"/>
+        <location filename="rust.cpp" line="128"/>
         <source>The entry type cannot change</source>
         <translation>Тип записи не может измениться</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="126"/>
+        <location filename="rust.cpp" line="129"/>
         <source>The entry was not loaded completely. Reload it and try again.</source>
         <translation>Запись не была загружена полностью. Перезагрузите его и попробуйте еще раз.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="127"/>
+        <location filename="rust.cpp" line="130"/>
         <source>The global shortcut is not bound: {error}</source>
         <translation>Глобальный ярлык не привязан: {error}.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="128"/>
+        <location filename="rust.cpp" line="131"/>
         <source>The group no longer exists</source>
         <translation>Этого уже нет</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="131"/>
+        <location filename="rust.cpp" line="134"/>
         <source>The import is no longer there</source>
         <translation>Этого уже нет</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="132"/>
+        <location filename="rust.cpp" line="135"/>
         <source>The master password needs at least 8 characters</source>
         <translation>Мастер-пароль должен содержать не менее 8 символов</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="134"/>
+        <location filename="rust.cpp" line="137"/>
+        <source>The other device is not reachable. Check that both devices are on the same network and that Tessera is open on the other one.</source>
+        <translation>Другое устройство недоступно. Проверьте, что оба устройства в одной сети и Tessera открыта на другом.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="138"/>
         <source>The otpauth URI must contain exactly one secret</source>
         <translation>URI otpauth должен содержать ровно один секретный ключ.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="135"/>
+        <location filename="rust.cpp" line="139"/>
         <source>The passwords do not match</source>
         <translation>Пароли не совпадают</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="136"/>
+        <location filename="rust.cpp" line="140"/>
         <source>The running Tessera did not accept the file ({error}); showing its window</source>
         <translation>Запущенная Tessera не приняла файл ({error}); показываю её окно</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="138"/>
+        <location filename="rust.cpp" line="142"/>
         <source>The screen capture is empty.</source>
         <translation>Снимок экрана пуст.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="139"/>
+        <location filename="rust.cpp" line="143"/>
         <source>The selected value is empty</source>
         <translation>Выбранное значение пусто</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="140"/>
+        <location filename="rust.cpp" line="144"/>
         <source>The shortcut needs Ctrl, Alt or Meta and a key</source>
         <translation>Для ярлыка требуется Ctrl, Alt или Meta и клавиша</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="141"/>
+        <location filename="rust.cpp" line="145"/>
         <source>The vault is not open yet</source>
         <translation>Хранилище еще не открыто</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="142"/>
+        <location filename="rust.cpp" line="146"/>
         <source>There is no value to copy.</source>
         <translation>Нет никакой ценности для копирования.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="143"/>
+        <location filename="rust.cpp" line="147"/>
         <source>This desktop has no global shortcut service</source>
         <translation>На этом рабочем столе нет глобальной службы ярлыков.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="144"/>
+        <location filename="rust.cpp" line="148"/>
         <source>This entry already exists. Open it from the list to change it.</source>
         <translation>Эта запись уже существует. Откройте его из списка, чтобы изменить.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="145"/>
+        <location filename="rust.cpp" line="149"/>
         <source>This entry cannot be edited here</source>
         <translation>Эту запись нельзя редактировать здесь</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="146"/>
+        <location filename="rust.cpp" line="150"/>
+        <source>This file cannot be read</source>
+        <translation>Не удалось прочитать этот файл</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="151"/>
         <source>This group already exists</source>
         <translation>Эта группа уже существует</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="147"/>
+        <location filename="rust.cpp" line="152"/>
+        <source>This is not a Tessera pairing link</source>
+        <translation>Это не ссылка для подключения к Tessera</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="153"/>
         <source>Title is required</source>
         <translation>Требуется название</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="148"/>
+        <location filename="rust.cpp" line="154"/>
         <source>Trash emptied</source>
         <translation>Корзина очищена</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="149"/>
+        <location filename="rust.cpp" line="155"/>
         <source>Typing in progress…</source>
         <translation>Выполняется ввод текста…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="150"/>
+        <location filename="rust.cpp" line="156"/>
         <source>Undoing the import…</source>
         <translation>Отмена импорта…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="151"/>
+        <location filename="rust.cpp" line="157"/>
         <source>Unknown entry</source>
         <translation>Неизвестная запись</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="152"/>
+        <location filename="rust.cpp" line="158"/>
         <source>Unknown entry type</source>
         <translation>Неизвестный тип записи</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="153"/>
+        <location filename="rust.cpp" line="159"/>
         <source>Unlock the vault</source>
         <translation>Разблокировать хранилище</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="154"/>
+        <location filename="rust.cpp" line="160"/>
         <source>Unlocked</source>
         <translation>Разблокировано</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="155"/>
+        <location filename="rust.cpp" line="161"/>
         <source>Unlocked · not synced yet</source>
         <translation>Разблокировано · еще не синхронизировано</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="156"/>
+        <location filename="rust.cpp" line="162"/>
         <source>Unlocked · synced {ago}</source>
         <translation>Разблокировано · синхронизировано {ago}</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="157"/>
+        <location filename="rust.cpp" line="163"/>
         <source>Unlocking the vault…</source>
         <translation>Открытие хранилища…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="158"/>
+        <location filename="rust.cpp" line="164"/>
         <source>Unlock…</source>
         <translation>Разблокировать…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="159"/>
+        <location filename="rust.cpp" line="165"/>
         <source>Unsupported entry field</source>
         <translation>Неподдерживаемое поле ввода</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="160"/>
+        <location filename="rust.cpp" line="166"/>
         <source>Username</source>
         <translation>Имя пользователя</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="161"/>
+        <location filename="rust.cpp" line="167"/>
         <source>Vault unlocked. Loading entries…</source>
         <translation>Хранилище разблокировано. Загрузка записей…</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="162"/>
+        <location filename="rust.cpp" line="168"/>
         <source>Version restored</source>
         <translation>Восстановлено</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="163"/>
+        <location filename="rust.cpp" line="169"/>
         <source>Website</source>
         <translation>Сайт</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="164"/>
+        <location filename="rust.cpp" line="170"/>
         <source>Window changed during Auto-Type. Typing stopped.</source>
         <translation>Окно изменилось во время автоматического ввода. Печатание прекратилось.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="165"/>
+        <location filename="rust.cpp" line="171"/>
         <source>Window changed.</source>
         <translation>Окно изменено.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="166"/>
+        <location filename="rust.cpp" line="172"/>
         <source>Window changed. Auto-Type stopped; nothing was copied.</source>
         <translation>Окно изменено. Автоматический ввод остановлен; ничего не копировалось.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="173"/>
+        <source>Wrong password</source>
+        <translation>Неверный пароль</translation>
     </message>
     <message>
         <location filename="daemon.cpp" line="5"/>
@@ -4599,12 +4908,12 @@
         <translation>обрабатывается перед разблокировкой</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="167"/>
+        <location filename="rust.cpp" line="174"/>
         <source>in the selected area</source>
         <translation>в выбранном районе</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="168"/>
+        <location filename="rust.cpp" line="175"/>
         <source>just now</source>
         <translation>только что</translation>
     </message>
@@ -4614,7 +4923,7 @@
         <translation>прослушивание других устройств задается конфигурацией системы</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="169"/>
+        <location filename="rust.cpp" line="176"/>
         <source>on the screen</source>
         <translation>на экране</translation>
     </message>
@@ -4799,7 +5108,7 @@
         <translation>В этом профиле Firefox задан основной пароль. Экспортируйте логины из&#xa0;Firefox в&#xa0;файл</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="170"/>
+        <location filename="rust.cpp" line="177"/>
         <location filename="daemon.cpp" line="47"/>
         <source>wrong password</source>
         <translation>Неверный пароль</translation>
@@ -4830,12 +5139,12 @@
         <translation>Записи ограничены 1 MiB</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="23"/>
+        <location filename="rust.cpp" line="24"/>
         <source>Code saved to %1</source>
         <translation>Код сохранён в %1</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="88"/>
+        <location filename="rust.cpp" line="91"/>
         <source>Saving the code…</source>
         <translation>Сохранение кода…</translation>
     </message>
@@ -4870,97 +5179,97 @@
         <translation>%1 восстановлено из корзины</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="26"/>
+        <location filename="rust.cpp" line="27"/>
         <source>Deleting the group</source>
         <translation>Удаление группы</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="43"/>
+        <location filename="rust.cpp" line="46"/>
         <source>Group “%1” deleted · %2 moved to %3</source>
         <translation>Группа «%1» удалена · %2 перемещено в %3</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="44"/>
+        <location filename="rust.cpp" line="47"/>
         <source>Group “%1” deleted · %2 moved to the trash</source>
         <translation>Группа «%1» удалена · %2 перемещено в корзину</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="45"/>
+        <location filename="rust.cpp" line="48"/>
         <source>Group “%1” restored</source>
         <translation>Группа «%1» восстановлена</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="57"/>
+        <location filename="rust.cpp" line="60"/>
         <source>Moving</source>
         <translation>Перемещение</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="58"/>
+        <location filename="rust.cpp" line="61"/>
         <source>Moving back</source>
         <translation>Возврат</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="59"/>
+        <location filename="rust.cpp" line="62"/>
         <source>Moving to the trash</source>
         <translation>Перемещение в корзину</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="83"/>
+        <location filename="rust.cpp" line="86"/>
         <source>Restoring</source>
         <translation>Восстановление</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="84"/>
+        <location filename="rust.cpp" line="87"/>
         <source>Restoring from the trash</source>
         <translation>Восстановление из корзины</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="85"/>
+        <location filename="rust.cpp" line="88"/>
         <source>Restoring the group</source>
         <translation>Восстановление группы</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="87"/>
+        <location filename="rust.cpp" line="90"/>
         <source>Saved to Tessera</source>
         <translation>Сохранено в Tessera</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="71"/>
+        <location filename="rust.cpp" line="74"/>
         <source>Password updated in Tessera</source>
         <translation>Пароль обновлён в Tessera</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="53"/>
+        <location filename="rust.cpp" line="56"/>
         <source>Login updated in Tessera</source>
         <translation>Логин обновлён в Tessera</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="32"/>
+        <location filename="rust.cpp" line="35"/>
         <source>Entry updated in Tessera</source>
         <translation>Запись обновлена в Tessera</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="133"/>
+        <location filename="rust.cpp" line="136"/>
         <source>The old password is in History</source>
         <translation>Старый пароль — в «Истории»</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="37"/>
+        <location filename="rust.cpp" line="40"/>
         <source>General</source>
         <translation>Общие</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="137"/>
+        <location filename="rust.cpp" line="141"/>
         <source>The scanned code was not saved.</source>
         <translation>Отсканированный код не сохранён.</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="130"/>
+        <location filename="rust.cpp" line="133"/>
         <source>The hidden password needs at least 8 characters</source>
         <translation>Скрытому паролю нужно не менее 8 символов</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="129"/>
+        <location filename="rust.cpp" line="132"/>
         <source>The hidden password must be different from the ordinary one</source>
         <translation>Скрытый пароль должен отличаться от обычного пароля</translation>
     </message>

@@ -84,6 +84,7 @@ fn run(open: bool, file: Option<String>) -> ExitCode {
     native::ffi::prepare_application();
     native::apply_language(&crate::settings::load(&crate::settings::config_dir()).language);
     let mut engine = QQmlApplicationEngine::new();
+    native::remember_engine(engine.as_mut_ptr() as *mut std::ffi::c_void);
     if let Some(mut engine) = engine.as_mut() {
         engine
             .as_mut()
@@ -96,6 +97,7 @@ fn run(open: bool, file: Option<String>) -> ExitCode {
         engine.load(&QUrl::from(MAIN));
     }
     let code = native::ffi::exec_application();
+    native::remember_engine(std::ptr::null_mut());
     drop(engine);
     if BROKEN.load(Ordering::SeqCst) || code != 0 { ExitCode::FAILURE } else { ExitCode::SUCCESS }
 }

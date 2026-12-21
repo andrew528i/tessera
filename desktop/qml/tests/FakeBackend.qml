@@ -141,6 +141,7 @@ QtObject {
     function recover(password) { record("recover", [password]) }
     function initVault(password, confirm, name, importAfter, hidden, hiddenConfirm) { record("initVault", [password, confirm, name, importAfter, hidden, hiddenConfirm]) }
     function joinVault(link, password, name) { record("joinVault", [link, password, name]) }
+    function restoreBackup(path, password, name) { record("restoreBackup", [path, password, name]) }
     function finishOnboarding() {
         info = Object.assign({}, info, { "vault": true, "unlocked": true })
         mainSection = "importExport"

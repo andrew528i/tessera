@@ -25,13 +25,17 @@ pub struct Daemon {
 
 impl Daemon {
     pub fn start() -> Self {
+        let daemon = Self::empty();
+        assert!(daemon.request(&[json!({ "op": "init", "password": MASTER })]).get("ok").is_some());
+        daemon
+    }
+
+    pub fn empty() -> Self {
         let directory = tempfile::tempdir().unwrap();
         let socket = directory.path().join("tessera.sock");
         let process =
             (0..ATTEMPTS).find_map(|_| Self::launch(&directory, &socket)).unwrap_or_else(|| panic!("tesserad did not start in {ATTEMPTS} attempts"));
-        let daemon = Self { socket, process, _directory: directory };
-        assert!(daemon.request(&[json!({ "op": "init", "password": MASTER })]).get("ok").is_some());
-        daemon
+        Self { socket, process, _directory: directory }
     }
 
     fn launch(directory: &TempDir, socket: &Path) -> Option<Child> {

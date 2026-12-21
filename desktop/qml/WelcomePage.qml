@@ -242,6 +242,8 @@ Item {
             compact: true
             iconName: "globe"
             text: main.currentLanguageLabel()
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Language")
             onClicked: welcomeLanguageMenu.popup(welcomeLanguage, welcomeLanguage.width - welcomeLanguageMenu.width, welcomeLanguage.height)
         }
     }
@@ -257,7 +259,7 @@ Item {
                 text: modelData[1]
                 checkable: true
                 checked: (main.settings.language || "system") === modelData[0]
-                onTriggered: main.api.setLanguage(modelData[0])
+                onTriggered: { welcomeLanguageMenu.close(); main.api.setLanguage(modelData[0]) }
             }
             onObjectAdded: (index, object) => welcomeLanguageMenu.insertItem(index, object)
             onObjectRemoved: (index, object) => welcomeLanguageMenu.removeItem(object)

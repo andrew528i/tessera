@@ -142,6 +142,7 @@ Item {
         function onMutationDone(message) {
             mainWindow.mutationFinished(message)
             mainWindow.wizardBusy = false
+            mainWindow.changePasswordFinished()
             if (mainWindow.recoverOpen) {
                 mainWindow.recoverOpen = false
                 mainWindow.recoverError = ""

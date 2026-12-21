@@ -29,22 +29,29 @@ AppDialog {
             id: addColumn
             width: parent.width
             spacing: theme.spaceL
-            Label { text: main.joiningResult.length > 0 ? main.joiningResult : qsTr("Add a device"); color: main.joiningResult.length > 0 ? theme.synced : theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
+            Label { text: main.joiningResult.length > 0 ? main.joiningResult : qsTr("Add a device"); color: main.joiningResult.length > 0 ? theme.synced : theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            Label {
+                visible: main.invite === null
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("The new device has to be on the same network as this computer. It gets everything from here, even if your other devices are off.")
+                color: theme.placeholderText
+                font.pixelSize: theme.fontSmall
+            }
             RowLayout {
-                visible: main.invite === null && !main.listen.enabled
+                visible: main.invite === null && !main.listen.enabled && !main.listen.managed
                 Layout.fillWidth: true
                 spacing: theme.spaceM
                 Label {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: qsTr("Other devices can reach this computer only while it accepts connections.")
+                    text: qsTr("Other devices cannot add themselves until this computer accepts connections.")
                     color: theme.placeholderText
                     font.pixelSize: theme.fontSmall
                 }
                 OverlayButton {
                     objectName: "addDeviceListenToggle"
-                    enabled: !main.listen.managed
-                    text: main.listen.managed ? qsTr("Set by your system configuration") : qsTr("Let other devices connect")
+                    text: qsTr("Let other devices connect")
                     onClicked: main.api.setListen(true)
                 }
             }
@@ -52,18 +59,38 @@ AppDialog {
                 visible: main.invite === null && main.listen.managed && !main.listen.enabled
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("Set by your system configuration")
+                text: qsTr("Other devices cannot add themselves: set by your system configuration")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontCaption
             }
-            LabeledField { id: addName; objectName: "addDeviceName"; label: qsTr("Device name (optional)"); visible: main.invite === null; Layout.fillWidth: true }
-            OverlayButton {
-                objectName: "showCodeButton"
-                visible: main.invite === null && main.listen.enabled
-                variant: "primary"
-                Layout.alignment: Qt.AlignLeft
-                text: qsTr("Show code")
-                onClicked: main.api.addDevice(addName.text.trim())
+            LabeledField {
+                id: addName
+                objectName: "addDeviceName"
+                label: qsTr("Device name (optional)")
+                visible: main.invite === null
+                Layout.fillWidth: true
+                onAccepted: if (main.listen.enabled) main.api.addDevice(addName.text.trim())
+            }
+            Label {
+                objectName: "showCodeHint"
+                visible: main.invite === null && !main.listen.enabled && !main.listen.managed && !main.wizardBusy
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Let other devices connect first")
+                color: theme.placeholderText
+                font.pixelSize: theme.fontSmall
+            }
+            RowLayout {
+                visible: main.invite === null
+                spacing: theme.spaceM
+                OverlayButton {
+                    objectName: "showCodeButton"
+                    variant: "primary"
+                    enabled: main.listen.enabled
+                    text: qsTr("Show code")
+                    onClicked: main.api.addDevice(addName.text.trim())
+                }
+                OverlayButton { objectName: "cancelAddDeviceIdle"; variant: "quiet"; text: qsTr("Cancel"); onClicked: main.closeAddDevice() }
             }
             Rectangle {
                 visible: main.invite !== null
@@ -94,6 +121,8 @@ AppDialog {
                     }
                     width: side * cell
                     height: side * cell
+                    Accessible.role: Accessible.Graphic
+                    Accessible.name: qsTr("Pairing code")
                     Repeater {
                         model: qrCanvas.cells
                         Rectangle {
@@ -110,7 +139,7 @@ AppDialog {
             Label {
                 visible: main.invite !== null
                 Layout.fillWidth: true
-                text: qsTr("Scan it in Tessera on the other phone. On a computer run this while Tessera stays open here:")
+                text: qsTr("Scan it in Tessera on another device. On another computer run this while Tessera stays open here:")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontSmall
                 wrapMode: Text.WordWrap
@@ -146,6 +175,7 @@ AppDialog {
                 Label {
                     objectName: "inviteCountdown"
                     Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
                     text: qsTr("Works once, %1:%2 left").arg(Math.floor(main.countdownSeconds / 60)).arg((main.countdownSeconds % 60 < 10 ? "0" : "") + (main.countdownSeconds % 60))
                     color: main.countdownSeconds <= 0 ? theme.warning : theme.placeholderText
                     font.pixelSize: theme.fontSmall
@@ -156,12 +186,7 @@ AppDialog {
                     text: qsTr("Copy command")
                     onClicked: main.api.copyValue("tessera pair '" + main.invite.link + "'", qsTr("Copied"), Date.now() / 1000 + 15, true)
                 }
-                OverlayButton { objectName: "cancelAddDevice"; text: qsTr("Cancel"); onClicked: main.closeAddDevice() }
-            }
-            RowLayout {
-                visible: main.invite === null
-                spacing: theme.spaceM
-                OverlayButton { objectName: "cancelAddDeviceIdle"; text: qsTr("Cancel"); onClicked: main.closeAddDevice() }
+                OverlayButton { objectName: "cancelAddDevice"; variant: "primary"; text: qsTr("Done"); onClicked: main.closeAddDevice() }
             }
         }
     }

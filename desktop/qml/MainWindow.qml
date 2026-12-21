@@ -37,6 +37,7 @@ Window {
     property string detailsTab: "details"
     property var historyVersions: []
     property var devices: []
+    property bool devicesLoaded: false
     property var trash: []
     property var health: ({ "reused": [], "weak": [] })
     property var listen: ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
@@ -75,6 +76,7 @@ Window {
     property string renameDeviceFingerprint: ""
     property bool renameDeviceOpen: false
     property string removeDeviceFingerprint: ""
+    property string removeDeviceName: ""
     property bool removeDeviceOpen: false
     property bool emptyTrashOpen: false
     property string purgePath: ""
@@ -346,6 +348,7 @@ Window {
         groupPaths = []
         historyVersions = []
         devices = []
+        devicesLoaded = false
         trash = []
         health = ({ "reused": [], "weak": [] })
         listen = ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
@@ -626,11 +629,20 @@ Window {
     }
 
     function openChangePassword() {
+        lastError = ""
         changePasswordOpen = true
         changePasswordDialog.open()
     }
 
+    function changePasswordFinished() {
+        if (changePasswordDialog.opened) {
+            changePasswordDialog.busy = false
+            changePasswordDialog.accept()
+        }
+    }
+
     function openRecovery() {
+        lastError = ""
         recoverError = ""
         recoverOpen = true
     }
@@ -924,6 +936,7 @@ Window {
 
     function setDevices(list) {
         devices = list || []
+        devicesLoaded = true
         if (invite !== null && baselineDevices.length >= 0) {
             const known = baselineDevices.map(device => device.fingerprint)
             const joined = devices.find(device => !device.this && known.indexOf(device.fingerprint) < 0)
@@ -971,6 +984,7 @@ Window {
 
     function startRemoveDevice(device) {
         removeDeviceFingerprint = device.fingerprint
+        removeDeviceName = device.name
         removeDeviceOpen = true
     }
 
@@ -1100,6 +1114,13 @@ Window {
     Shortcut { sequence: "F5"; enabled: main.visible; onActivated: main.api.syncNow() }
     Shortcut { sequence: "Ctrl+L"; enabled: main.visible; onActivated: main.api.lock() }
     Shortcut { sequence: "Ctrl+W"; enabled: main.visible; onActivated: main.close() }
+    Shortcut { sequence: "Ctrl+1"; enabled: main.visible && main.sectionNames.length > 0; onActivated: main.selectSection(main.sectionNames[0][0]) }
+    Shortcut { sequence: "Ctrl+2"; enabled: main.visible && main.sectionNames.length > 1; onActivated: main.selectSection(main.sectionNames[1][0]) }
+    Shortcut { sequence: "Ctrl+3"; enabled: main.visible && main.sectionNames.length > 2; onActivated: main.selectSection(main.sectionNames[2][0]) }
+    Shortcut { sequence: "Ctrl+4"; enabled: main.visible && main.sectionNames.length > 3; onActivated: main.selectSection(main.sectionNames[3][0]) }
+    Shortcut { sequence: "Ctrl+5"; enabled: main.visible && main.sectionNames.length > 4; onActivated: main.selectSection(main.sectionNames[4][0]) }
+    Shortcut { sequence: "Ctrl+6"; enabled: main.visible && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
+    Shortcut { sequence: "Ctrl+7"; enabled: main.visible && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
 
     Rectangle {
         anchors.fill: parent
@@ -1115,7 +1136,7 @@ Window {
             id: sidebar
             objectName: "sidebar"
             main: main
-            visible: main.status.known && !!main.status.vault && !(main.section === "importExport" && importExportPage.view.onboarding)
+            visible: main.status.known && !!main.status.vault && main.status.unlocked === true && !(main.section === "importExport" && importExportPage.view.onboarding)
             Layout.preferredWidth: main.width < 980 ? 144 : 228
             Layout.minimumWidth: main.width < 980 ? 144 : 228
             Layout.maximumWidth: 228
@@ -1145,7 +1166,7 @@ Window {
 
                 Banner {
                     Layout.fillWidth: true
-                    text: main.lastError
+                    text: main.status.known && main.status.vault && main.status.unlocked && !main.changePasswordOpen ? main.lastError : ""
                     error: true
                     textObjectName: "errorText"
                     onCloseRequested: main.lastError = ""

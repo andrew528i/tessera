@@ -8,6 +8,19 @@ Rectangle {
     color: theme.base
     border.width: 0
 
+    function sectionIcon(name) {
+        const icons = {
+            "passwords": "key",
+            "devices": "devices",
+            "health": "shield",
+            "activity": "clock",
+            "importExport": "transfer",
+            "trash": "trash",
+            "settings": "settings"
+        }
+        return icons[name] || ""
+    }
+
     TesseraPalette { id: theme }
 
     ColumnLayout {
@@ -37,29 +50,54 @@ Rectangle {
         Repeater {
             model: main.sectionNames
             delegate: Rectangle {
+                id: sectionRow
                 required property var modelData
                 required property int index
+                readonly property bool current: main.section === modelData[0]
                 objectName: "section:" + modelData[0]
                 Layout.fillWidth: true
                 Layout.preferredHeight: main.height < 560 ? 28 : 34
                 radius: theme.radiusM
-                color: main.section === modelData[0] ? theme.selection : (sectionMouse.containsMouse ? theme.midlight : "transparent")
-                Label {
-                    anchors.left: parent.left
-                    anchors.leftMargin: theme.spaceL
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: modelData[1]
-                    color: main.section === modelData[0] ? theme.windowText : theme.placeholderText
-                    font.pixelSize: theme.fontBody
-                    font.weight: main.section === modelData[0] ? Font.DemiBold : Font.Normal
-                }
+                color: current ? theme.selection : (sectionMouse.containsMouse ? theme.midlight : "transparent")
+                border.width: activeFocus ? 2 : 0
+                border.color: theme.highlight
+                activeFocusOnTab: true
                 Accessible.role: Accessible.PageTab
                 Accessible.name: modelData[1]
+                Accessible.checkable: true
+                Accessible.checked: current
+                Accessible.selected: current
+                Accessible.onPressAction: main.selectSection(modelData[0])
+                Keys.onReturnPressed: main.selectSection(modelData[0])
+                Keys.onEnterPressed: main.selectSection(modelData[0])
+                Keys.onSpacePressed: main.selectSection(modelData[0])
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: theme.spaceL
+                    anchors.rightMargin: theme.spaceL
+                    spacing: theme.spaceL
+                    Icon {
+                        name: sidebar.sectionIcon(sectionRow.modelData[0])
+                        color: sectionRow.current ? theme.windowText : theme.placeholderText
+                        size: 16
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        text: sectionRow.modelData[1]
+                        color: sectionRow.current ? theme.windowText : theme.placeholderText
+                        font.pixelSize: theme.fontBody
+                        font.weight: sectionRow.current ? Font.DemiBold : Font.Normal
+                        elide: Text.ElideRight
+                    }
+                }
                 MouseArea {
                     id: sectionMouse
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: main.selectSection(modelData[0])
+                    onClicked: main.selectSection(sectionRow.modelData[0])
                 }
             }
         }
@@ -88,6 +126,7 @@ Rectangle {
                 anchors.fill: parent
                 enabled: main.status.newerFormat === true && main.status.unlocked === true
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                Accessible.ignored: !enabled
                 Accessible.role: Accessible.Link
                 Accessible.name: statusLabel.text
                 onClicked: main.newerFormatOpen = true
@@ -100,14 +139,14 @@ Rectangle {
             OverlayButton {
                 objectName: "sidebarLockButton"
                 variant: "quiet"
-                iconName: main.status.unlocked ? "lock" : "unlock"
+                iconName: "lock"
                 Layout.preferredWidth: 32
                 Layout.preferredHeight: 28
-                onClicked: main.status.unlocked ? main.api.lock() : main.showUnlockPanel()
+                onClicked: main.api.lock()
                 Accessible.role: Accessible.Button
-                Accessible.name: main.status.unlocked ? qsTr("Lock") : qsTr("Unlock…")
+                Accessible.name: qsTr("Lock")
                 ToolTip.visible: hovered
-                ToolTip.text: main.status.unlocked ? qsTr("Lock") + " (Ctrl+L)" : qsTr("Unlock…")
+                ToolTip.text: qsTr("Lock") + " (Ctrl+L)"
             }
             OverlayButton {
                 objectName: "sidebarSyncButton"

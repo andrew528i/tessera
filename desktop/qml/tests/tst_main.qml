@@ -278,7 +278,7 @@ TestCase {
         verify(named("changeHidden").visible)
         named("changeHidden").field.text = "quiet hidden"
         named("changeHiddenRepeat").field.text = "quiet hidden"
-        dialog.accept()
+        press("changePasswordAccept")
         settle()
         compare(fake.last("changePassword"), ["changePassword", "correct horse", "second ordinary", "second ordinary", "quiet hidden", "quiet hidden"])
         dialog.close()
@@ -300,7 +300,7 @@ TestCase {
         verify(named("changeKeepHint").visible)
         named("changeHidden").field.text = "quiet hidden"
         named("changeHiddenRepeat").field.text = "quiet hidden"
-        dialog.accept()
+        press("changePasswordAccept")
         settle()
         compare(fake.last("changePassword"), ["changePassword", "correct horse", "", "", "quiet hidden", "quiet hidden"])
         dialog.close()
@@ -833,7 +833,8 @@ TestCase {
         fake.commit()
         main.selectSection("settings")
         settle()
-        compare(named("shortcutValue").text, "Set by your system configuration")
+        verify(!named("shortcutValue").visible, "a managed shortcut has no value control")
+        verify(item(qsTranslate("MainWindow", "Set by your system configuration")) !== null, "the managed shortcut is a plain line")
         verify(!named("shortcutChange").visible)
         verify(!named("shortcutRemove").visible)
     }
@@ -848,8 +849,8 @@ TestCase {
             { "fingerprint": "phone1", "name": "Pixel 9", "kind": "mobile", "this": false, "added": 1, "seen": 1999990000000, "addresses": [] }
         ])
         settle()
-        verify(named("deviceRow:Desk") !== null)
-        verify(named("deviceRow:Pixel 9") !== null)
+        tryVerify(() => named("deviceRow:Desk") !== null, 3000, "the list shows this computer")
+        tryVerify(() => named("deviceRow:Pixel 9") !== null, 3000, "the list shows the other device")
         press("addDeviceButton")
         verify(findChild(main, "addDeviceDialog").visible)
         verify(fake.last("loadListen") !== null)
@@ -1300,7 +1301,7 @@ TestCase {
     function test_every_settings_label_starts_on_the_same_x() {
         main.selectSection("settings")
         settle()
-        const labels = ["Open Tessera with", "Start at login", "Show icon in the tray", "Language", "Quit Tessera", "Lock after", "Lock when the screen locks or the computer sleeps", "Clear copied passwords after", "Change master password"]
+        const labels = ["Shortcut", "Start at login", "Show icon in the tray", "Language", "Quit Tessera", "Lock after", "Lock when the screen locks or the computer sleeps", "Clear copied passwords after", "Change master password"]
         let expected = -1
         for (const text of labels) {
             let found = null
@@ -1336,7 +1337,7 @@ TestCase {
         const labelPos = label.mapToItem(main.contentItem, 0, 0)
         const valuePos = value.mapToItem(main.contentItem, 0, 0)
         const chevronPos = chevron.mapToItem(main.contentItem, 0, 0)
-        verify(labelPos.x <= row.x + 20, "the language label starts at the row's left edge")
+        verify(labelPos.x <= row.x + 48, "the language label starts at the row's content edge")
         verify(valuePos.x > row.x + picker.width / 2, "the current language sits on the right")
         verify(chevronPos.x >= valuePos.x + value.width - 0.5, "the chevron follows the value")
         verify(chevronPos.x + chevron.width <= row.x + picker.width - 10, "the selector shares the right edge with other controls")
@@ -1576,5 +1577,142 @@ TestCase {
         }
         settle()
         compare(main.selectedPath, "/Personal/Mail")
+    }
+
+    function test_locked_screen_is_a_calm_centred_unlock_with_enter_and_a_show_toggle() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
+        main.reloadStatus()
+        settle()
+        verify(!named("sidebar").visible, "the sidebar stays hidden while locked")
+        verify(named("mainUnlock").visible)
+        verify(named("unlockMark").visible, "the Tessera mark is shown")
+        const field = named("mainUnlockPassword").field
+        tryVerify(() => field.activeFocus, 3000, "the password field has the focus")
+        const unlock = named("mainUnlockButton")
+        verify(!unlock.enabled, "Unlock is disabled without a password")
+        verify(item(qsTranslate("MainWindow", "Enter your master password")) !== null, "the disabled Unlock says why")
+        field.text = "correct horse"
+        settle()
+        verify(unlock.enabled)
+        compare(field.echoMode, TextInput.Password)
+        press("mainUnlockPasswordReveal")
+        settle()
+        compare(field.echoMode, TextInput.Normal, "the reveal toggle shows the password")
+        keyClick(Qt.Key_Return)
+        settle()
+        compare(fake.last("unlock"), ["unlock", "correct horse"], "Enter in the field unlocks")
+        main.lastError = "wrong password"
+        settle()
+        verify(item("wrong password") !== null, "a wrong password is shown next to the field")
+    }
+
+    function test_welcome_forms_explain_a_disabled_action_and_restore_a_backup() {
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        main.welcomeMode = "choices"
+        settle()
+        verify(named("welcomeRestoreButton").visible, "the welcome screen offers to restore a backup")
+        verify(named("welcomeLanguage") !== null, "a language choice exists before a vault does")
+        press("welcomeCreateButton")
+        settle()
+        const create = named("createSubmit")
+        verify(!create.enabled, "Create vault is disabled while empty")
+        verify(named("createHint").visible && named("createHint").text.length > 0, "the disabled Create vault says why")
+        named("createPassword").field.text = "correct horse"
+        named("createRepeat").field.text = "correct horse"
+        named("createName").field.text = "Desk"
+        settle()
+        verify(create.enabled)
+        named("createPassword").field.forceActiveFocus()
+        settle()
+        keyClick(Qt.Key_Return)
+        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", false, "", ""], "Enter creates the vault")
+        main.welcomeMode = "choices"
+        press("welcomeRestoreButton")
+        settle()
+        verify(!named("restoreSubmit").enabled)
+        verify(named("restoreHint").visible, "the disabled Restore says why")
+        named("restorePassword").field.text = "correct horse"
+        main.welcomeMode = "restore"
+        const welcome = named("welcome")
+        welcome.restorePath = "/tmp/backup.tessera"
+        settle()
+        verify(named("restoreSubmit").enabled)
+        press("restoreSubmit")
+        compare(fake.last("restoreBackup"), ["restoreBackup", "/tmp/backup.tessera", "correct horse", ""])
+    }
+
+    function test_change_master_password_keeps_the_input_and_shows_the_error() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("settings")
+        settle()
+        press("changePasswordButton")
+        settle()
+        const dialog = findChild(main, "changePasswordDialog")
+        tryVerify(() => dialog.opened, 3000, "the dialog opens")
+        const accept = named("changePasswordAccept")
+        verify(!accept.enabled, "Change password is disabled while empty")
+        verify(dialog.acceptHint.length > 0, "the disabled action says why")
+        named("changeCurrent").field.text = "correct horse"
+        named("changeNew").field.text = "second ordinary"
+        named("changeRepeat").field.text = "second ordinary"
+        settle()
+        verify(accept.enabled)
+        press("changePasswordAccept")
+        settle()
+        compare(fake.last("changePassword"), ["changePassword", "correct horse", "second ordinary", "second ordinary", "", ""])
+        main.lastError = "The current password is wrong"
+        settle()
+        verify(dialog.opened, "an error keeps the dialog open")
+        compare(named("changeCurrent").field.text, "correct horse", "the input is kept")
+        verify(dialog.error, "the error is shown inside the dialog")
+        main.changePasswordOpen = false
+        dialog.close()
+        settle()
+    }
+
+    function test_devices_wait_for_the_list_before_saying_empty() {
+        main.selectSection("devices")
+        settle()
+        main.clearSecrets()
+        settle()
+        verify(!main.devicesLoaded)
+        verify(!named("devicesCount").visible, "no count while loading")
+        verify(named("devicesLoading").visible, "a loading state is shown")
+        main.handleScreen("devices", [{ "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": 2000000000000, "addresses": [] }])
+        settle()
+        verify(main.devicesLoaded)
+        verify(!named("devicesLoading").visible)
+        compare(named("devicesCount").text, "In this vault · 1")
+        compare(named("deviceStatus:Desk").text, "This computer", "this computer has a subtitle")
+        verify(named("renameDevice:Desk") !== null)
+    }
+
+    function test_system_managed_settings_are_plain_lines_not_controls() {
+        fake.prefs = Object.assign({}, fake.prefs, { "autostartManaged": true, "shortcutManaged": true })
+        fake.commit()
+        main.handleScreen("listen", { "enabled": true, "managed": true, "address": "", "port": 7700 })
+        main.selectSection("settings")
+        settle()
+        verify(!named("autostartToggle").visible, "a managed start at login has no switch")
+        verify(!named("listenToggle").visible, "a managed listen has no switch")
+        verify(item(qsTranslate("MainWindow", "Set by your system configuration")) !== null, "the managed state is a plain line")
+        const option = named("lockAfter:1440")
+        verify(option.Accessible.checked, "the chosen option exposes its state")
+        verify(named("lockAfter:240").Accessible.checked === false)
+    }
+
+    function test_sidebar_sections_are_focusable_and_expose_their_state() {
+        main.selectSection("devices")
+        settle()
+        const section = named("section:devices")
+        verify(section !== null)
+        verify(section.activeFocusOnTab, "sidebar sections take part in Tab")
+        verify(section.Accessible.checked, "the current section reports it is selected")
+        verify(!named("section:settings").Accessible.checked)
+        const status = named("statusLine")
+        const link = descendants(named("sidebar")).find(current => current.Accessible && current.Accessible.role === Accessible.Link && current.Accessible.name === status.text)
+        verify(link === undefined || link.Accessible.ignored, "the status is not exposed twice")
     }
 }

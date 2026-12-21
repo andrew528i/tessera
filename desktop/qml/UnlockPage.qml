@@ -40,14 +40,6 @@ Item {
             font.pixelSize: theme.fontTitle
             font.weight: Font.DemiBold
         }
-        Label {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            text: qsTr("Unlock with your master password")
-            color: theme.placeholderText
-            font.pixelSize: theme.fontBody
-        }
         Item { Layout.preferredHeight: theme.spaceXs }
         LabeledField {
             id: mainUnlockPassword
@@ -63,7 +55,7 @@ Item {
             objectName: "unlockHint"
             Layout.fillWidth: true
             visible: mainUnlockPassword.text.length === 0
-            text: qsTr("Enter your master password to unlock")
+            text: qsTr("Enter your master password")
             color: theme.placeholderText
             font.pixelSize: theme.fontSmall
         }

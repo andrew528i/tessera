@@ -1697,8 +1697,17 @@ impl Controller {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
             return;
         }
-        if link.trim().is_empty() {
+        let link = link.trim().to_owned();
+        if link.is_empty() {
             self.failed("Paste the pairing link from the other device");
+            return;
+        }
+        if !link.starts_with("tessera://pair?") {
+            self.failed("This is not a Tessera pairing link");
+            return;
+        }
+        if password.is_empty() {
+            self.failed("Enter the master password");
             return;
         }
         if password.chars().count() < 8 {
@@ -1707,7 +1716,28 @@ impl Controller {
         }
         self.onboarding(
             move |client| {
-                client.pair(link.trim(), &name)?;
+                client.pair(&link, &name)?;
+                client.unlock(&password)
+            },
+            false,
+        );
+    }
+
+    pub fn restore_backup(&mut self, path: String, password: Zeroizing<String>, name: String) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        if path.trim().is_empty() {
+            self.failed("Choose the backup file");
+            return;
+        }
+        if password.is_empty() {
+            self.failed("Enter the master password of the backup");
+            return;
+        }
+        self.onboarding(
+            move |client| {
+                client.restore_backup(&path, &password, &name)?;
                 client.unlock(&password)
             },
             false,
@@ -1797,11 +1827,11 @@ impl Controller {
     }
 
     pub fn rename_device(&mut self, fingerprint: String, name: String) {
-        self.mutate(move |client| client.rename_device(&fingerprint, &name), "Device renamed");
+        self.mutate_then(move |client| client.rename_device(&fingerprint, &name), "Device renamed", |controller| controller.load_devices());
     }
 
     pub fn remove_device(&mut self, fingerprint: String) {
-        self.mutate(move |client| client.remove_device(&fingerprint), "Device removed");
+        self.mutate_then(move |client| client.remove_device(&fingerprint), "Device removed", |controller| controller.load_devices());
     }
 
     pub fn invite(&mut self, name: String) {
@@ -3943,6 +3973,29 @@ mod tests {
         client.lock_session();
         assert!(client.unlock(crate::testing::MASTER).is_ok(), "the master password still opens the ordinary vault");
         assert!(!client.status().unwrap().hidden);
+    }
+
+    #[test]
+    fn joining_checks_the_link_before_the_master_password() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.join_vault(Zeroizing::new("not a link".into()), Zeroizing::new(String::new()), "Desk".into());
+        let events = updates(&fixture.controller.take_effects());
+        assert!(events.iter().any(|update| update == "error This is not a Tessera pairing link"), "{events:?}");
+    }
+
+    #[test]
+    fn restoring_a_backup_creates_a_vault_with_the_backup_password() {
+        let mut fixture = Fixture::new(Some(Daemon::empty()));
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/fixtures/backup.tessera");
+        fixture.controller.restore_backup(path.to_owned(), Zeroizing::new("correct horse".into()), "Desk".into());
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("entries 1")), "{events:?}");
+        let status = fixture.controller.client.status().unwrap();
+        assert!(status.unlocked);
+        assert!(status.vault);
+        let (entries, _) = fixture.controller.client.entries().unwrap();
+        assert_eq!(entries.len(), 1);
+        assert!(!entries[0]["title"].as_str().unwrap_or_default().is_empty());
     }
 
     #[test]

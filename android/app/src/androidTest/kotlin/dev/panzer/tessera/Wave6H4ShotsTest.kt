@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
@@ -106,6 +107,8 @@ class Wave6H4ShotsTest {
     }
 
     private fun open(title: String) {
+        waitFor("entries")
+        compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("entry:$title"))
         waitFor("entry:$title")
         compose.onNodeWithTag("entry:$title").performClick()
         waitFor("title")

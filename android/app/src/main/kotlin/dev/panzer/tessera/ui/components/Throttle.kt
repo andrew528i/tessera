@@ -1,42 +1,61 @@
 package dev.panzer.tessera.ui.components
 
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import dev.panzer.tessera.TesseraApplication
 import kotlinx.coroutines.delay
 import uniffi.tessera.TesseraException
 
-class Throttle(initial: Int = 0) {
-    var seconds by mutableStateOf(initial)
+class Throttle(private val now: () -> Long) {
+    private var until = 0L
+
+    var seconds by mutableIntStateOf(0)
         private set
 
     val active: Boolean get() = seconds > 0
 
     fun adopt(failure: Throwable): Boolean {
-        if (failure is TesseraException.Throttled) {
-            seconds = failure.seconds.toInt()
-            return true
-        }
-        return false
+        if (failure !is TesseraException.Throttled) return false
+        start(failure.seconds.toInt())
+        return true
     }
 
-    fun tick() {
-        if (seconds > 0) seconds -= 1
+    fun start(wait: Int) {
+        until = if (wait > 0) now() + wait * 1000L else 0L
+        refresh()
+    }
+
+    fun refresh() {
+        val left = until - now()
+        seconds = if (left > 0) ((left + 999) / 1000).toInt() else 0
+    }
+
+    fun untilNextSecond(): Long {
+        val left = until - now()
+        return if (left > 0) (left - 1) % 1000 + 1 else 0
+    }
+
+    companion object {
+        val shared = Throttle { SystemClock.elapsedRealtime() }
     }
 }
 
 @Composable
 fun rememberThrottle(): Throttle {
-    val saver = Saver<Throttle, Int>(save = { it.seconds }, restore = { Throttle(it) })
-    val throttle = rememberSaveable(saver = saver) { Throttle() }
+    val app = TesseraApplication.of(LocalContext.current)
+    val throttle = Throttle.shared
+    LaunchedEffect(Unit) {
+        runCatching { app.vault.throttleSeconds() }.onSuccess { throttle.start(it) }
+    }
     LaunchedEffect(throttle.seconds) {
-        if (throttle.seconds > 0) {
-            delay(1000)
-            throttle.tick()
+        if (throttle.active) {
+            delay(throttle.untilNextSecond())
+            throttle.refresh()
         }
     }
     return throttle

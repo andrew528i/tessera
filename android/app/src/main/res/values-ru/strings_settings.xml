@@ -402,6 +402,8 @@
     <string name="import_skipped_user">%1$d пропущено вами</string>
     <string name="import_recycle_left">%1$d оставлено в корзине</string>
     <string name="activity_undo_restored">%1$d заменённых записей вернутся к предыдущей версии</string>
+    <string name="activity_undo_group">Группа %1$s, созданная импортом, будет удалена, восстановление её записей вернёт её</string>
+    <string name="activity_undo_groups">Группы %1$s, созданные импортом, будут удалены, восстановление их записей вернёт их</string>
     <string name="log_share">Поделиться журналом</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Выберите экспорт Bitwarden</string>

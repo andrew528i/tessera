@@ -378,6 +378,8 @@
     <string name="import_skipped_user">%1$d omitidas por ti</string>
     <string name="import_recycle_left">%1$d quedan en la papelera</string>
     <string name="activity_undo_restored">%1$d entradas reemplazadas volverán a su versión anterior</string>
+    <string name="activity_undo_group">Se eliminará el grupo %1$s que creó la importación; al restaurar sus entradas vuelve</string>
+    <string name="activity_undo_groups">Se eliminarán los grupos %1$s que creó la importación; al restaurar sus entradas vuelven</string>
     <string name="log_share">Compartir diario</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Elige una exportación de Bitwarden</string>

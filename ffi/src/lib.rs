@@ -1831,6 +1831,10 @@ impl Tessera {
         self.with(|vault| Ok(vault.verify_password(password.as_bytes())?))
     }
 
+    pub fn throttle_seconds(&self) -> u32 {
+        tessera_core::attempts::seconds_left(&self.replica)
+    }
+
     pub fn check_totp(&self, text: String) -> Outcome<()> {
         Totp::parse(text.trim())?;
         Ok(())

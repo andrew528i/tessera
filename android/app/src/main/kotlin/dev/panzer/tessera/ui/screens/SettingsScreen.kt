@@ -570,7 +570,7 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
                     }
                     if (!keepPassword) Text(stringResource(R.string.settings_password_spreads), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
                     val shown = if (throttle.active) context.getString(R.string.error_throttled, throttle.seconds) else error
-                    shown?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
+                    shown?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("changeError")) }
                 }
             },
             confirmButton = {

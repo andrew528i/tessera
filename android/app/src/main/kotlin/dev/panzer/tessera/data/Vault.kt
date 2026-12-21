@@ -795,6 +795,8 @@ class Vault(
 
     suspend fun checkPassword(password: String) = call { it.checkPassword(password) }
 
+    suspend fun throttleSeconds(): Int = call { it.throttleSeconds().toInt() }
+
     suspend fun attach(id: String, name: String, data: ByteArray): String = changed { it.attach(id, name, data) }
 
     suspend fun detach(id: String, attachment: String) = changed { it.detach(id, attachment) }

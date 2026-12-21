@@ -154,7 +154,6 @@
     <string name="hidden_reason_delete_empty">Enter the hidden space password</string>
     <string name="hidden_delete_this_section">Delete this hidden space</string>
     <string name="hidden_delete_this_action">Delete this hidden space</string>
-    <string name="hidden_deleted_unlock">Hidden space deleted. Unlock with your master password.</string>
     <string name="hidden_cancelled">Cancelled. Nothing was changed.</string>
     <string name="hidden_spaces_inside_intro">You are in this hidden space. Enter its password to delete it. To create another hidden space, unlock the ordinary vault with your master password.</string>
 </resources>

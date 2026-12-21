@@ -155,7 +155,6 @@
     <string name="hidden_reason_delete_empty">Saisissez le mot de passe de l\'espace caché</string>
     <string name="hidden_delete_this_section">Supprimer cet espace caché</string>
     <string name="hidden_delete_this_action">Supprimer cet espace caché</string>
-    <string name="hidden_deleted_unlock">Espace caché supprimé. Déverrouillez avec votre mot de passe principal.</string>
     <string name="hidden_cancelled">Annulé. Rien n\'a été modifié.</string>
     <string name="hidden_spaces_inside_intro">Vous êtes dans cet espace caché. Saisissez son mot de passe pour le supprimer. Pour en créer un autre, déverrouillez le coffre ordinaire avec votre mot de passe principal.</string>
 </resources>

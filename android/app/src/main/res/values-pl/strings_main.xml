@@ -160,7 +160,6 @@
     <string name="hidden_reason_delete_empty">Wpisz hasło ukrytej przestrzeni</string>
     <string name="hidden_delete_this_section">Usuń tę ukrytą przestrzeń</string>
     <string name="hidden_delete_this_action">Usuń tę ukrytą przestrzeń</string>
-    <string name="hidden_deleted_unlock">Ukryta przestrzeń usunięta. Odblokuj hasłem głównym.</string>
     <string name="hidden_cancelled">Anulowano. Nic nie zostało zmienione.</string>
     <string name="hidden_spaces_inside_intro">Jesteś w tej ukrytej przestrzeni. Wpisz jej hasło, aby ją usunąć. Aby utworzyć kolejną, odblokuj zwykły sejf hasłem głównym.</string>
 </resources>

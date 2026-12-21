@@ -155,7 +155,6 @@
     <string name="hidden_reason_delete_empty">Inserisci la password dello spazio nascosto</string>
     <string name="hidden_delete_this_section">Elimina questo spazio nascosto</string>
     <string name="hidden_delete_this_action">Elimina questo spazio nascosto</string>
-    <string name="hidden_deleted_unlock">Spazio nascosto eliminato. Sblocca con la password principale.</string>
     <string name="hidden_cancelled">Annullato. Nulla è stato cambiato.</string>
     <string name="hidden_spaces_inside_intro">Sei in questo spazio nascosto. Inserisci la sua password per eliminarlo. Per crearne un altro, sblocca la cassaforte normale con la password principale.</string>
 </resources>

@@ -160,7 +160,6 @@
     <string name="hidden_reason_delete_empty">Введите пароль скрытого пространства</string>
     <string name="hidden_delete_this_section">Удалить это скрытое пространство</string>
     <string name="hidden_delete_this_action">Удалить это скрытое пространство</string>
-    <string name="hidden_deleted_unlock">Скрытое пространство удалено. Разблокируйте мастер-паролем.</string>
     <string name="hidden_cancelled">Отменено. Ничего не изменилось.</string>
     <string name="hidden_spaces_inside_intro">Вы находитесь в этом скрытом пространстве. Введите его пароль, чтобы удалить. Чтобы создать ещё одно, разблокируйте обычное хранилище мастер-паролем.</string>
 </resources>

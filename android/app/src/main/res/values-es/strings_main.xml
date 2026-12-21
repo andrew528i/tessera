@@ -155,7 +155,6 @@
     <string name="hidden_reason_delete_empty">Escribe la contraseña del espacio oculto</string>
     <string name="hidden_delete_this_section">Eliminar este espacio oculto</string>
     <string name="hidden_delete_this_action">Eliminar este espacio oculto</string>
-    <string name="hidden_deleted_unlock">Espacio oculto eliminado. Desbloquea con tu contraseña maestra.</string>
     <string name="hidden_cancelled">Cancelado. No se cambió nada.</string>
     <string name="hidden_spaces_inside_intro">Estás en este espacio oculto. Escribe su contraseña para eliminarlo. Para crear otro espacio oculto, desbloquea la caja fuerte normal con tu contraseña maestra.</string>
 </resources>

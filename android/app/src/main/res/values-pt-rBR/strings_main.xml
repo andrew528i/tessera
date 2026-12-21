@@ -155,7 +155,6 @@
     <string name="hidden_reason_delete_empty">Digite a senha do espaço oculto</string>
     <string name="hidden_delete_this_section">Excluir este espaço oculto</string>
     <string name="hidden_delete_this_action">Excluir este espaço oculto</string>
-    <string name="hidden_deleted_unlock">Espaço oculto excluído. Desbloqueie com a senha mestra.</string>
     <string name="hidden_cancelled">Cancelado. Nada foi alterado.</string>
     <string name="hidden_spaces_inside_intro">Você está neste espaço oculto. Digite a senha dele para excluí-lo. Para criar outro espaço oculto, desbloqueie o cofre comum com a senha mestra.</string>
 </resources>

@@ -201,6 +201,13 @@ class Vault(
     }
 
     private fun forget() {
+        if (hiddenOpen) {
+            history.forgetMemory()
+            RecentLogins.clear()
+            ConfirmedSaves.clear()
+            PendingGenerated.clearAll()
+            BrowserDomains.clear()
+        }
         _entries.value = emptyList()
         _groups.value = emptyList()
         _loaded.value = false
@@ -637,12 +644,6 @@ class Vault(
         sessionLock.lock()
         core.lock()
         history.forgetMemory()
-        if (hiddenOpen) {
-            RecentLogins.clear()
-            ConfirmedSaves.clear()
-            PendingGenerated.clearAll()
-            BrowserDomains.clear()
-        }
         forget()
     }
 
@@ -925,7 +926,6 @@ class Vault(
         if (closed) {
             forget()
             _stage.value = Stage.Locked
-            _notice.value = context.getString(R.string.hidden_deleted_unlock)
         } else {
             reload()
             _hiddenInfo.value = runCatching { call { it.hiddenStatus() } }.getOrNull()

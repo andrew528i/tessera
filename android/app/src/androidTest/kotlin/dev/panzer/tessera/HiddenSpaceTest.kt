@@ -447,8 +447,7 @@ class HiddenSpaceTest {
         val beforeDelete = System.currentTimeMillis() - 1
         compose.onNodeWithTag("hiddenDeleteConfirm").performClick()
         waitFor("password")
-        waitFor("unlockNotice")
-        compose.onNodeWithTag("unlockNotice").assertTextEquals("Hidden space deleted. Unlock with your master password.")
+        compose.onNodeWithTag("unlockNotice").assertDoesNotExist()
         assertEquals(Stage.Locked, app.vault.stage.value)
         assertFalse("the deleted space is not remembered as hidden", app.vault.isHiddenLastSpace())
         syncLoggedAfter(beforeDelete)

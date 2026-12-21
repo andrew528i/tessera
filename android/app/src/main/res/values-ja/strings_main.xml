@@ -151,7 +151,6 @@
     <string name="hidden_reason_delete_empty">隠しスペースのパスワードを入力してください</string>
     <string name="hidden_delete_this_section">この隠しスペースを削除</string>
     <string name="hidden_delete_this_action">この隠しスペースを削除</string>
-    <string name="hidden_deleted_unlock">隠しスペースを削除しました。マスターパスワードでロックを解除してください。</string>
     <string name="hidden_cancelled">キャンセルしました。何も変更されていません。</string>
     <string name="hidden_spaces_inside_intro">この隠しスペースを開いています。削除するにはパスワードを入力してください。別の隠しスペースを作るには、マスターパスワードで通常の保管庫のロックを解除してください。</string>
 </resources>

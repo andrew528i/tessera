@@ -152,7 +152,6 @@ class Biometric(private val context: Context) {
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                        Diagnostics.log("vault", "confirmation prompt closed with error $errorCode")
                         if (continuation.isActive) continuation.resume(false)
                     }
                 },

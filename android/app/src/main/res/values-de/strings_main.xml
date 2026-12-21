@@ -154,7 +154,6 @@
     <string name="hidden_reason_delete_empty">Gib das Passwort des versteckten Bereichs ein</string>
     <string name="hidden_delete_this_section">Diesen versteckten Bereich löschen</string>
     <string name="hidden_delete_this_action">Diesen versteckten Bereich löschen</string>
-    <string name="hidden_deleted_unlock">Versteckter Bereich gelöscht. Entsperre mit deinem Master-Passwort.</string>
     <string name="hidden_cancelled">Abgebrochen. Nichts wurde geändert.</string>
     <string name="hidden_spaces_inside_intro">Du bist in diesem versteckten Bereich. Gib sein Passwort ein, um ihn zu löschen. Um einen weiteren anzulegen, entsperre den normalen Tresor mit deinem Master-Passwort.</string>
 </resources>

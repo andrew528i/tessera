@@ -47,6 +47,7 @@ class Integration5rHiddenShotsTest {
 
     @After
     fun leaveClean() {
+        if (arguments.getString("fresh") == null) return
         runBlocking {
             runCatching { app.settings.setTheme(ThemeMode.SYSTEM) }
             runCatching { app.vault.unlock(password) }

@@ -1827,10 +1827,7 @@ impl Tessera {
     }
 
     pub fn check_password(&self, password: String) -> Outcome<()> {
-        self.with(|vault| {
-            vault.header()?.unlock(password.as_bytes())?;
-            Ok(())
-        })
+        self.with(|vault| Ok(vault.verify_password(password.as_bytes())?))
     }
 
     pub fn check_totp(&self, text: String) -> Outcome<()> {
@@ -2657,7 +2654,7 @@ pub fn wifi_qr_payload(ssid: String, password: String) -> String {
 
 const REPLICA_FILE: &str = "replica.db";
 const LEGACY_FILE: &str = "peer.json";
-const VAULT_FILES: &[&str] = &[REPLICA_FILE, "replica.db-wal", "replica.db-shm", "replica.db-journal", LEGACY_FILE];
+const VAULT_FILES: &[&str] = &[REPLICA_FILE, "replica.db-wal", "replica.db-shm", "replica.db-journal", "replica.db.attempts", LEGACY_FILE];
 const IDENTITY_FILE: &str = "identity.pk8";
 
 fn check_password(password: &str) -> Outcome<()> {
@@ -2740,6 +2737,22 @@ mod tests {
         assert!(
             matches!(tessera.unlock("correct horse battery".into()), Err(TesseraError::Throttled { seconds }) if seconds == 5),
             "the correct password during the wait is throttled, not called wrong"
+        );
+    }
+
+    #[test]
+    fn checking_the_master_password_to_reveal_a_field_is_throttled_too() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        drop(Vault::create(&tessera.replica, b"correct horse battery", kdf).unwrap());
+        tessera.unlock("correct horse battery".into()).unwrap();
+        assert!(matches!(tessera.check_password("wrong".into()), Err(TesseraError::WrongPassword)));
+        assert!(matches!(tessera.check_password("wrong".into()), Err(TesseraError::WrongPassword)));
+        assert!(matches!(tessera.check_password("wrong".into()), Err(TesseraError::Throttled { seconds: 5 })));
+        assert!(
+            matches!(tessera.check_password("correct horse battery".into()), Err(TesseraError::Throttled { seconds }) if seconds == 5),
+            "the quick check shares the throttle with unlock"
         );
     }
 

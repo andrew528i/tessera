@@ -2308,7 +2308,17 @@ fn the_throttle_is_kept_next_to_the_vault_and_covers_every_password_check() {
     assert!(matches!(fresh.backup(VAULT_WORD, kdf(), NOW), Err(Error::Throttled { .. })), "making a backup waits too");
     assert!(matches!(fresh.verify_password(b"wrong"), Err(Error::Throttled { .. })), "the password check waits too");
     assert!(matches!(fresh.create_hidden_space(VAULT_WORD, b"hidden password"), Err(Error::Throttled { .. })), "the hidden space waits too");
-    std::fs::remove_file(state).unwrap();
+    tessera_core::attempts::succeed(&path);
     assert!(fresh.verify_password(VAULT_WORD).is_ok());
     assert!(fresh.backup(VAULT_WORD, kdf(), NOW).is_ok());
+}
+
+#[test]
+fn a_new_vault_does_not_inherit_the_old_attempt_state() {
+    let directory = TempDir::new().unwrap();
+    let path = directory.path().join("replica.db");
+    std::fs::write(directory.path().join("replica.db.attempts"), r#"{"failures":9,"until":9999999999999,"seconds":5}"#).unwrap();
+    let vault = Vault::create(&path, VAULT_WORD, kdf()).unwrap();
+    assert!(!directory.path().join("replica.db.attempts").exists(), "the stale attempt state goes with the old vault");
+    assert!(vault.verify_password(VAULT_WORD).is_ok());
 }

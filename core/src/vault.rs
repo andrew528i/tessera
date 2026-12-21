@@ -337,6 +337,7 @@ impl Vault {
         if replica::header(&db)?.is_some() {
             return Err(invalid("this device already holds a vault"));
         }
+        crate::attempts::succeed(path);
         if let Some(hidden_password) = hidden_password
             && hidden_password == password
         {
@@ -2129,11 +2130,8 @@ impl Vault {
             .iter()
             .copied()
             .filter(|group| {
-                let Some(item) = self.cache.get(group).filter(|item| item.kind == Kind::Group && !item.is_purged()) else {
-                    return false;
-                };
-                let _ = item;
-                self.cache.values().filter(|entry| is_entry(entry) && entry.group() == Some(*group)).all(|entry| to_trash.contains(&entry.id))
+                self.cache.get(group).is_some_and(|item| item.kind == Kind::Group && !item.is_purged())
+                    && self.cache.values().filter(|entry| is_entry(entry) && entry.group() == Some(*group)).all(|entry| to_trash.contains(&entry.id))
             })
             .collect();
         let removed_groups: Vec<(Id, String)> = empty_groups

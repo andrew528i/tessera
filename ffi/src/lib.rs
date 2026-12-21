@@ -330,6 +330,8 @@ pub struct Entry {
     pub tags: Vec<Tag>,
     #[uniffi(default)]
     pub passkey: Option<EntryPasskey>,
+    #[uniffi(default)]
+    pub notes: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -2567,6 +2569,7 @@ pub fn search_entries(entries: Vec<Entry>, query: String, labels: Vec<TagLabel>,
             username: entry.username.as_deref().unwrap_or_default(),
             urls: &entry.urls,
             group: entry.group_name.as_deref().unwrap_or_default(),
+            notes: entry.notes.as_deref().unwrap_or_default(),
             tags,
             touched: entry.used.unwrap_or_default().max(entry.modified),
             boost: 0,
@@ -2715,6 +2718,7 @@ fn entry(item: &Item, groups: &[tessera_core::Group], used: &std::collections::B
         used: used.get(&item.id).copied(),
         tags: item.tags().into_iter().map(Tag::from).collect(),
         passkey: passkey(item),
+        notes: (kind == Kind::Note).then(|| item.value(field::NOTES).unwrap_or_default().to_owned()),
     })
 }
 
@@ -2909,6 +2913,7 @@ mod tests {
             used,
             tags,
             passkey: None,
+            notes: None,
         };
         let entries = vec![
             entry("Gmail", Some("xoreodor@gmail.com"), None, vec![], None),
@@ -2918,6 +2923,9 @@ mod tests {
         let titles = |query: &str, labels: Vec<TagLabel>| -> Vec<String> {
             search_entries(entries.clone(), query.into(), labels, 10_000).into_iter().map(|entry| entry.title).collect()
         };
+        let note = Entry { kind: Kind::Note, notes: Some("# Trip\nBook the Colosseum tour".into()), ..entry("Trip", None, None, vec![], None) };
+        let found = search_entries(vec![note.clone(), entry("Gmail", None, None, vec![], None)], "colosseum".into(), vec![], 10_000);
+        assert_eq!(found.iter().map(|entry| entry.title.as_str()).collect::<Vec<_>>(), ["Trip"], "a word in the note body finds the note");
         assert_eq!(titles("gm xore", vec![]), ["Gmail"]);
         assert_eq!(titles("money", vec![]), ["Visa"]);
         assert_eq!(titles("карта", vec![TagLabel { tag: Tag::Card, label: "Карта".into() }]), ["Visa"]);
@@ -3199,7 +3207,7 @@ mod tests {
             )
             .unwrap();
         let details = tessera.item(note.clone()).unwrap();
-        assert!(details.options.iter().any(|option| option.name == "option.markdown" && option.value == "on"));
+        assert!(details.options.iter().any(|option| option.name == "option.markdown" && option.value == "auto"));
         tessera.update(note.clone(), vec![FieldValue { name: "option.markdown".into(), value: Some("off".into()), protected: false }]).unwrap();
         let details = tessera.item(note.clone()).unwrap();
         assert!(details.options.iter().any(|option| option.name == "option.markdown" && option.value == "off"));

@@ -1585,7 +1585,7 @@ ApplicationWindow {
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 28
                         enabled: !window.loading
-                        onClicked: moreMenu.popup(moreButton, 0, moreButton.height)
+                        onClicked: moreMenu.popup(moreButton, moreButton.width - moreMenu.width, moreButton.height)
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTr("More actions")
                         ToolTip.visible: hovered

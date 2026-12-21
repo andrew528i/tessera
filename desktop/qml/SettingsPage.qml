@@ -147,7 +147,7 @@ Item {
                     text: qsTr("Language")
                     value: main.currentLanguageLabel()
                     trailing: "▾"
-                    onClicked: languageMenu.popup(languagePicker, 0, languagePicker.height)
+                    onClicked: languageMenu.popup(languagePicker, languagePicker.width - languageMenu.width, languagePicker.height)
                 }
                 SettingsDivider {}
                 SettingsActionRow {

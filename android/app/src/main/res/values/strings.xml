@@ -7,6 +7,7 @@
     <string name="widget_search_hint">Search passwords</string>
 
     <string name="error_wrong_password">Wrong password</string>
+    <string name="error_throttled">Too many wrong passwords. Try again in %1$d s</string>
     <string name="error_locked">The vault is locked</string>
     <string name="error_rekeyed">The master password was changed on another device. Unlock with the new one.</string>
     <string name="error_not_found">It is no longer there</string>

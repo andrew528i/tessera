@@ -6,6 +6,7 @@
     <string name="widget_search_hint">Pesquisar senhas</string>
 
     <string name="error_wrong_password">Senha incorreta</string>
+    <string name="error_throttled">Muitas senhas incorretas. Tente novamente em %1$d s</string>
     <string name="error_locked">O cofre está bloqueado</string>
     <string name="error_rekeyed">A senha mestra foi alterada em outro dispositivo. Desbloqueie com a nova.</string>
     <string name="error_not_found">Isso não existe mais</string>

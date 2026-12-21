@@ -2729,6 +2729,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_throttled_unlock_keeps_its_wait_and_does_not_call_the_right_password_wrong() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        drop(Vault::create(&tessera.replica, b"correct horse battery", kdf).unwrap());
+        assert!(matches!(tessera.unlock("wrong".into()), Err(TesseraError::WrongPassword)));
+        assert!(matches!(tessera.unlock("wrong".into()), Err(TesseraError::WrongPassword)));
+        assert!(matches!(tessera.unlock("wrong".into()), Err(TesseraError::Throttled { seconds: 5 })));
+        assert!(
+            matches!(tessera.unlock("correct horse battery".into()), Err(TesseraError::Throttled { seconds }) if seconds == 5),
+            "the correct password during the wait is throttled, not called wrong"
+        );
+    }
+
+    #[test]
     fn serving_starts_and_stops_without_churning_the_profile() {
         let directory = tempfile::TempDir::new().unwrap();
         let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();

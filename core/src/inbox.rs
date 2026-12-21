@@ -267,15 +267,15 @@ pub fn discard_locked(path: &Path, record: Id) -> Result<()> {
     let rows = replica::siblings(&tx, record)?;
     if let Some(header) = replica::header(&tx)? {
         let outer = hidden::outer_key_for(&header)?;
-        let opaque = rows.iter().any(|row| hidden::outer_open(&outer, row.epoch, row.id, &row.blob).is_ok());
-        if opaque && !rows.is_empty() {
-            let last = rows.last().expect("checked above");
-            let inner_len = last.blob.len().checked_sub(SEAL_OVERHEAD).ok_or(Error::Corrupt)?;
-            let mut inner = Zeroizing::new(vec![0u8; inner_len]);
-            crate::crypto::fill_random(&mut inner)?;
-            let blob = hidden::outer_seal(&outer, last.epoch, record, &inner)?;
-            let vector = replica::stamp_vector(&tx, Vector::joined(rows.iter().map(|row| &row.vector)), &rows)?;
-            replica::store_version(&tx, &Version { id: record, vector, epoch: last.epoch, blob }, None)?;
+        let newest = replica::newest_hash(&tx, record)?;
+        if let Some(row) = rows.iter().find(|row| Some(&row.hash) == newest.as_ref())
+            && let Ok(inner) = hidden::outer_open(&outer, row.epoch, record, &row.blob)
+        {
+            let mut noise = Zeroizing::new(vec![0u8; inner.len()]);
+            crate::crypto::fill_random(&mut noise)?;
+            let blob = hidden::outer_seal(&outer, row.epoch, record, &noise)?;
+            let vector = hidden::derive([&row.vector], replica::device(&tx)?)?;
+            replica::store_version(&tx, &Version { id: record, vector, epoch: row.epoch, blob }, None)?;
             tx.commit()?;
             return Ok(());
         }
@@ -343,28 +343,15 @@ fn hidden_aad(format: u32, vault: Id, id: &Id) -> Vec<u8> {
     aad
 }
 
-fn ordinary_envelope_len(payload_json: &[u8], signer_len: usize, signature_len: usize) -> Result<usize> {
-    let sealed_len = payload_json.len() + SEAL_OVERHEAD;
-    let probe = Envelope {
-        body: Unsigned {
-            magic: MAGIC.to_owned(),
-            format: FORMAT,
-            id: Id::default(),
-            vault: Id::default(),
-            signer: vec![0; signer_len],
-            kem: vec![0; CIPHERTEXT_LEN],
-            sealed: vec![0; sealed_len],
-        },
-        signature: vec![0; signature_len],
-    };
-    Ok(serde_json::to_vec(&probe).map_err(|_| Error::Corrupt)?.len())
+fn hidden_bucket(payload_len: usize, signer_len: usize, signature_len: usize) -> usize {
+    hidden::bucket_len(CIPHERTEXT_LEN + 12 + signer_len + payload_len + signature_len)
 }
 
-pub fn hidden_envelope_len(payload: &LockedLogin, signer_len: usize, signature_len: usize) -> Result<usize> {
+pub fn hidden_record_len(payload: &LockedLogin, signer_len: usize, signature_len: usize) -> Result<usize> {
     let payload = payload.clone().normalize();
     payload.check()?;
     let payload_json = serde_json::to_vec(&payload).map_err(|_| Error::Corrupt)?;
-    ordinary_envelope_len(&payload_json, signer_len, signature_len)
+    Ok(hidden_bucket(payload_json.len(), signer_len, signature_len) + 2 * SEAL_OVERHEAD)
 }
 
 pub fn save_locked_hidden(
@@ -384,7 +371,8 @@ pub fn save_locked_hidden(
     if hidden_public.len() != PUBLIC_KEY_LEN {
         return Err(invalid("the hidden inbox key is malformed"));
     }
-    let record = Id::random()?;
+    let outer = hidden::outer_key_for(&header)?;
+    let record = free_single(&tx, &outer)?;
     let payload = LockedLogin { device: replica::device(&tx)?, ..payload.clone() }.normalize();
     payload.check()?;
     let payload_json = serde_json::to_vec(&payload).map_err(|_| Error::Corrupt)?;
@@ -393,13 +381,9 @@ pub fn save_locked_hidden(
     message.extend_from_slice(record.as_bytes());
     message.extend_from_slice(&payload_json);
     let signature = sign(&message)?;
-    let envelope_len = ordinary_envelope_len(&payload_json, signer.len(), signature.len())?;
-    let inner_len = envelope_len.checked_sub(SEAL_OVERHEAD).ok_or(Error::Corrupt)?;
-    let plain_len = inner_len.checked_sub(CIPHERTEXT_LEN + SEAL_OVERHEAD).ok_or(Error::Corrupt)?;
-    let base = 4 + signer.len() + 4 + payload_json.len() + 4 + signature.len();
-    if plain_len < base {
-        return Err(Error::Corrupt);
-    }
+    let bucket = hidden_bucket(payload_json.len(), signer.len(), signature.len());
+    let inner_len = bucket + SEAL_OVERHEAD;
+    let plain_len = bucket - CIPHERTEXT_LEN;
     let mut plain = Vec::with_capacity(plain_len);
     plain.extend_from_slice(&(signer.len() as u32).to_be_bytes());
     plain.extend_from_slice(&signer);
@@ -421,15 +405,25 @@ pub fn save_locked_hidden(
     if inner.len() != inner_len {
         return Err(Error::Corrupt);
     }
-    let outer = hidden::outer_key_for(&header)?;
     let blob = hidden::outer_seal(&outer, header.epoch, record, &inner)?;
-    if blob.len() != envelope_len {
-        return Err(Error::Corrupt);
-    }
-    let vector = replica::stamp_vector(&tx, Vector::default(), &[])?;
-    replica::store_version(&tx, &Version { id: record, vector, epoch: header.epoch, blob }, None)?;
+    replica::store_version(&tx, &Version { id: record, vector: hidden::lineage()?, epoch: header.epoch, blob }, None)?;
     tx.commit()?;
     Ok(record)
+}
+
+fn free_single(db: &rusqlite::Connection, outer: &Key) -> Result<Id> {
+    let mut counts: std::collections::BTreeMap<Id, (usize, bool)> = std::collections::BTreeMap::new();
+    for row in replica::all_rows(db)? {
+        let free = hidden::bucket_of_blob(row.blob.len()).is_some() && hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok();
+        let entry = counts.entry(row.id).or_insert((0, true));
+        entry.0 += 1;
+        entry.1 &= free;
+    }
+    let singles: Vec<Id> = counts.into_iter().filter(|(_, (rows, free))| *rows == 1 && *free).map(|(id, _)| id).collect();
+    if singles.is_empty() {
+        return Id::random();
+    }
+    Ok(singles[hidden::random_below(singles.len())?])
 }
 
 pub fn open_hidden_record(secret: &[u8], vault: Id, record: Id, inner: &[u8]) -> Result<HiddenRecord> {

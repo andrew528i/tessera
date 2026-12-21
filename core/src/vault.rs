@@ -343,6 +343,40 @@ impl SpaceRows {
     }
 }
 
+fn cover(db: &Connection, outer: &Key, since: u64, device: Id) -> Result<()> {
+    let mut groups: BTreeMap<Id, Vec<Row>> = BTreeMap::new();
+    for row in replica::all_rows(db)? {
+        groups.entry(row.id).or_default().push(row);
+    }
+    let written: BTreeSet<Id> = replica::ids_since(db, since)?;
+    let opaque: Vec<(&Id, &Vec<Row>)> =
+        groups.iter().filter(|(_, rows)| rows.iter().all(|row| hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok())).collect();
+    let pairs = opaque.iter().filter(|(_, rows)| rows.len() > 1).count();
+    let block = replica::count_since(db, since)?;
+    let paired = written.iter().filter(|id| groups.get(id).is_some_and(|rows| rows.len() > 1)).count();
+    if pairs > 0 && paired > 0 {
+        let wanted = (paired * opaque.len()).div_ceil(pairs).saturating_sub(block);
+        let mut singles: Vec<&Id> = opaque.iter().filter(|(id, rows)| rows.len() == 1 && !written.contains(id)).map(|(id, _)| *id).collect();
+        for _ in 0..wanted.min(singles.len()) {
+            let id = *singles.swap_remove(hidden::random_below(singles.len())?);
+            let row = &groups[&id][0];
+            let inner = hidden::outer_open(outer, row.epoch, id, &row.blob)?;
+            let blob = hidden::copy_chaff(outer, row.epoch, id, &inner)?;
+            let vector = hidden::derive([&row.vector], device)?;
+            replica::store_version(db, &Version { id, vector, epoch: row.epoch, blob }, None)?;
+        }
+    }
+    replica::shuffle_since(db, since)
+}
+
+fn plain_len_of<'a>(outer: &Key, rows: impl IntoIterator<Item = &'a Row>) -> usize {
+    rows.into_iter()
+        .filter_map(|row| hidden::outer_open(outer, row.epoch, row.id, &row.blob).ok())
+        .map(|inner| inner.len().saturating_sub(crate::crypto::SEAL_OVERHEAD))
+        .max()
+        .unwrap_or(0)
+}
+
 fn is_free_row(outer: &Key, row: &Row) -> bool {
     hidden::bucket_of_blob(row.blob.len()).is_some() && hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok()
 }
@@ -666,6 +700,7 @@ impl Vault {
         let outer = hidden::outer_key_for(&header)?;
         let epoch = header.epoch;
         let device = replica::device(&tx)?;
+        let since = replica::seq(&tx)?;
         let stamp = Stamp { millis: now_millis().max(1), counter: 0, device };
         for part in parts {
             let id = rows.take()?.ok_or(Error::Corrupt)?;
@@ -674,6 +709,9 @@ impl Vault {
             let blob = hidden::seal_hidden(&outer, hidden, epoch, &item)?;
             let vector = own_vector(&self.keys, hidden, &outer, replica::siblings(&tx, id)?, device, burst)?;
             replica::store_version(&tx, &Version { id, vector, epoch, blob }, None)?;
+        }
+        if !burst {
+            cover(&tx, &outer, since, device)?;
         }
         tx.commit()?;
         self.invalidate();
@@ -768,8 +806,17 @@ impl Vault {
     }
 
     fn write_opaque_blob(&mut self, id: Id, epoch: u32, blob: Vec<u8>, vector: Vector) -> Result<()> {
+        self.write_opaque(id, epoch, blob, vector, false)
+    }
+
+    fn write_opaque(&mut self, id: Id, epoch: u32, blob: Vec<u8>, vector: Vector, covered: bool) -> Result<()> {
+        let outer = self.outer.clone().ok_or(Error::Corrupt)?;
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let since = replica::seq(&tx)?;
         replica::store_version(&tx, &Version { id, vector, epoch, blob }, None)?;
+        if covered {
+            cover(&tx, &outer, since, replica::device(&tx)?)?;
+        }
         tx.commit()?;
         self.invalidate();
         Ok(())
@@ -805,7 +852,7 @@ impl Vault {
         item.set("custom.over", Some("0".into()), false, stamp);
         let blob = hidden::seal_hidden(&outer, hidden, epoch, &item)?;
         let vector = own_vector(&self.keys, hidden, &outer, replica::siblings(&self.db, id)?, device, burst)?;
-        self.write_opaque_blob(id, epoch, blob, vector)?;
+        self.write_opaque(id, epoch, blob, vector, !burst)?;
         self.invalidate();
         Ok(())
     }
@@ -829,6 +876,10 @@ impl Vault {
     }
 
     fn maintain_with(&mut self, now: u64, new_entries: usize, reserve: usize) -> Result<()> {
+        if self.space == Space::Hidden && !self.suppress && self.opaque_allowed()? {
+            self.settle()?;
+            return Ok(());
+        }
         if self.suppress || self.space == Space::Hidden {
             return Ok(());
         }
@@ -878,7 +929,13 @@ impl Vault {
         let plan = hidden::plan(&state, &size, allowed, now, new_entries);
         let byte_ceiling = size.ordinary_bytes.saturating_mul(2).saturating_add(4 * 1024 * 1024);
         let pick_len = |buckets: &[usize]| -> Result<usize> {
-            if buckets.is_empty() { Ok(1024) } else { Ok(buckets[hidden::random_below(buckets.len())?]) }
+            if hidden::random_unit()? < hidden::RECORD_CHANCE {
+                Ok(hidden::RECORD_BUCKET)
+            } else if buckets.is_empty() {
+                Ok(1024)
+            } else {
+                Ok(buckets[hidden::random_below(buckets.len())?])
+            }
         };
         let epoch = self.epoch_of()?;
         if plan.add > 0 {
@@ -896,12 +953,13 @@ impl Vault {
                 opaque_bytes += blob.len();
                 self.write_opaque_blob(id, epoch, blob, hidden::lineage()?)?;
                 opaque_rows += 1;
-                if state.paired != 0 && hidden::random_unit()? < (hidden::PAIR_MIN + hidden::PAIR_SHARE) / 2.0 {
-                    let blob = hidden::seal_chaff(&outer, epoch, id, pick_len(&buckets)?)?;
+                singles.push(id);
+                if state.paired != 0 && hidden::random_unit()? < hidden::LATE_PAIRS {
+                    let partner = if hidden::random_unit()? < 0.5 { singles.len() - 1 } else { hidden::random_below(singles.len())? };
+                    let partner = singles.swap_remove(partner);
+                    let blob = hidden::seal_chaff(&outer, epoch, partner, pick_len(&buckets)?)?;
                     opaque_bytes += blob.len();
-                    self.write_opaque_blob(id, epoch, blob, hidden::lineage()?)?;
-                } else {
-                    singles.push(id);
+                    self.write_opaque_blob(partner, epoch, blob, hidden::lineage()?)?;
                 }
             }
         }
@@ -1062,6 +1120,9 @@ impl Vault {
             if let Some(was_root) = merged.deleted {
                 freed.insert(id);
                 root_deleted |= was_root;
+                if merged.readable.len() > 1 {
+                    split.insert(id);
+                }
                 continue;
             }
             if merged.readable.len() > 1 {
@@ -1707,6 +1768,9 @@ impl Vault {
         if Self::open_hidden_space(&self.db, &hidden, &outer).is_ok() {
             return Err(invalid("this vault already has a hidden space with that password"));
         }
+        if !self.opaque_allowed()? {
+            return Err(invalid("every device needs to update before the hidden space can change"));
+        }
         let now = now_millis();
         self.write_hidden_root(&hidden, now, false)?;
         self.refresh()?;
@@ -1748,6 +1812,7 @@ impl Vault {
         }
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let device = replica::device(&tx)?;
+        let since = replica::seq(&tx)?;
         let stamp = Stamp { millis: now_millis().max(1), counter: 0, device };
         let mut attachments = BTreeSet::new();
         for (id, rows) in groups {
@@ -1792,6 +1857,7 @@ impl Vault {
             let blob_epoch = replica::load_blob(&tx, *attachment)?.map_or(epoch, |row| row.epoch);
             replica::drop_blob(&tx, *attachment, blob_epoch)?;
         }
+        cover(&tx, &outer, since, device)?;
         tx.commit()?;
         self.invalidate();
         Ok(())
@@ -2069,7 +2135,7 @@ impl Vault {
                             imported_entries.insert(id);
                         } else {
                             let changes = normalize(&draft.changes)?;
-                            let mut item = Item::new(Id::random()?, draft.kind, batch.stamp);
+                            let mut item = Item::new(batch.new_id()?, draft.kind, batch.stamp);
                             apply(&mut item, &changes, batch.stamp);
                             if taken.iter().any(|(known, _)| *known == identity(&item)) {
                                 rename_entry(&mut item, &taken, source, batch.stamp)?;
@@ -2090,7 +2156,7 @@ impl Vault {
                     }
                     RowStatus::Copy => {
                         let changes = normalize(&draft.changes)?;
-                        let mut item = Item::new(Id::random()?, draft.kind, batch.stamp);
+                        let mut item = Item::new(batch.new_id()?, draft.kind, batch.stamp);
                         apply(&mut item, &changes, batch.stamp);
                         rename_entry(&mut item, &taken, source, batch.stamp)?;
                         let group = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)?;
@@ -2118,7 +2184,7 @@ impl Vault {
                             }
                             ConflictChoice::KeepBoth => {
                                 let changes = normalize(&draft.changes)?;
-                                let mut item = Item::new(Id::random()?, draft.kind, batch.stamp);
+                                let mut item = Item::new(batch.new_id()?, draft.kind, batch.stamp);
                                 apply(&mut item, &changes, batch.stamp);
                                 rename_entry(&mut item, &taken, source, batch.stamp)?;
                                 let group = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)?;
@@ -2317,12 +2383,24 @@ impl Vault {
             return Ok(0);
         }
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let since = replica::seq(&tx)?;
+        let device = replica::device(&tx)?;
         let mut settled = 0;
         let keys = self.keys.clone();
         let hidden = self.hidden.clone();
         let outer = self.outer.clone();
         for id in split {
             let merged = merge_rows_with(&keys, self.space, hidden.as_ref(), outer.as_ref(), replica::siblings(&tx, id)?);
+            if let (Some(root), Some(hidden), Some(outer)) = (merged.deleted, hidden.as_ref(), outer.as_ref())
+                && merged.readable.len() > 1
+            {
+                let blob = hidden.seal_tombstone(outer, keys.epoch(), id, plain_len_of(outer, &merged.readable), root, Stamp { millis: now_millis().max(1), counter: 0, device })?;
+                let vector = hidden::derive(merged.readable.iter().map(|row| &row.vector), device)?;
+                if replica::store_version(&tx, &Version { id, vector, epoch: keys.epoch(), blob }, None)? {
+                    settled += 1;
+                }
+                continue;
+            }
             if merged.item.is_none() || merged.readable.len() <= 1 {
                 continue;
             }
@@ -2339,6 +2417,11 @@ impl Vault {
             if replica::store_version(&tx, &Version { id, vector, epoch: keys.epoch(), blob }, None)? {
                 settled += 1;
             }
+        }
+        if self.space == Space::Hidden
+            && let Some(outer) = outer.as_ref()
+        {
+            cover(&tx, outer, since, device)?;
         }
         tx.commit()?;
         self.invalidate();
@@ -2852,14 +2935,13 @@ impl Vault {
             as_new: payload.as_new,
             group: payload.group,
             update: payload.update,
-            id: Some(inbox::item_id(record)?),
+            id: Some(if self.space == Space::Hidden { record } else { inbox::item_id(record)? }),
         };
         let matched = crate::save::match_save(&candidates, &request);
         let mut taken: Vec<(Identity, Id)> = self.cache.values().filter(|item| is_entry(item)).map(|item| (identity(item), item.id)).collect();
         let generated = self.generated_matching(&payload.password)?;
         let old = activity::old_activities(self)?;
-        let fresh_rows = self.space == Space::Hidden;
-        let outcome = self.write_mode(fresh_rows, |batch| {
+        let outcome = self.write(|batch| {
             let saved = save_in_batch(batch, &request, matched.entry, &mut taken, &candidates)?;
             if matches!(saved.outcome, SaveOutcome::Created { .. } | SaveOutcome::UpdatedPassword { .. }) {
                 for id in &generated {
@@ -2885,7 +2967,9 @@ impl Vault {
                 }
             }
             activity::save(batch, action, &old)?;
-            batch.tombstone_inbox(record)?;
+            if !matches!(saved.outcome, SaveOutcome::Created { id, .. } if id == record) {
+                batch.tombstone_inbox(record)?;
+            }
             Ok(saved.outcome)
         })?;
         let id = outcome.id();
@@ -2929,16 +3013,12 @@ impl Vault {
         let epoch = self.epoch_of()?;
         let blob = hidden::seal_hidden(&outer, &hidden, epoch, &item)?;
         let vector = own_vector(&self.keys, &hidden, &outer, replica::siblings(&self.db, item.id)?, device, false)?;
-        self.write_opaque_blob(item.id, epoch, blob, vector)?;
+        self.write_opaque(item.id, epoch, blob, vector, true)?;
         self.invalidate();
         Ok(())
     }
 
     pub(crate) fn write<T>(&mut self, work: impl FnOnce(&mut Batch<'_>) -> Result<T>) -> Result<T> {
-        self.write_mode(false, work)
-    }
-
-    fn write_mode<T>(&mut self, fresh_rows: bool, work: impl FnOnce(&mut Batch<'_>) -> Result<T>) -> Result<T> {
         self.refresh()?;
         if self.space == Space::Hidden && !self.opaque_allowed()? {
             return Err(invalid("every device needs to update before the hidden space can change"));
@@ -2954,6 +3034,7 @@ impl Vault {
         let stamp = replica::tick(&tx, now_millis())?;
         let before_entries = self.cache.values().filter(|item| is_entry(item)).count();
         let device = replica::device(&tx)?;
+        let since = replica::seq(&tx)?;
         let (result, saved, grew) = {
             let mut batch = Batch {
                 tx,
@@ -2965,12 +3046,17 @@ impl Vault {
                 outer: self.outer.clone(),
                 rows: SpaceRows { freed: self.freed.iter().copied().collect(), free: self.chaff.iter().copied().collect() },
                 device,
+                records: self.hidden_inbox.clone().map(|pair| (pair, header.vault)),
                 grew_opaque: false,
-                fresh_rows,
             };
             let result = work(&mut batch)?;
             let grew = batch.grew_opaque;
-            let Batch { tx, saved, .. } = batch;
+            let Batch { tx, saved, space, outer, .. } = batch;
+            if space == Space::Hidden
+                && let Some(outer) = outer.as_ref()
+            {
+                cover(&tx, outer, since, device)?;
+            }
             tx.commit()?;
             (result, saved, grew)
         };
@@ -2995,6 +3081,7 @@ impl Vault {
                     self.mark_hidden_over(now)?;
                 }
                 self.rewrap_with(hidden::REWRAP_PER_WRITE - 1)?;
+                self.maintain(now, 0)?;
             }
         }
         Ok(result)
@@ -3030,9 +3117,9 @@ fn candidate_of(item: &Item) -> Candidate {
     }
 }
 
-fn next_item_id(request: &SaveRequest, attempt: usize, title: &str) -> Result<Id> {
-    if attempt == 1 {
-        return request.id.map_or_else(Id::random, Ok);
+fn next_item_id(batch: &mut Batch<'_>, request: &SaveRequest, attempt: usize, title: &str) -> Result<Id> {
+    if attempt == 1 && let Some(id) = request.id {
+        return Ok(id);
     }
     match request.id {
         Some(base) => {
@@ -3042,7 +3129,7 @@ fn next_item_id(request: &SaveRequest, attempt: usize, title: &str) -> Result<Id
             let digest = digest::digest(&digest::SHA256, &input);
             Id::from_slice(&digest.as_ref()[..ID_LEN])
         }
-        None => Id::random(),
+        None => batch.new_id(),
     }
 }
 
@@ -3090,7 +3177,7 @@ fn save_in_batch(
     let mut distinct = request.as_new;
     let url = request.target.url();
     for attempt in 1..=1000usize {
-        let item_id = next_item_id(request, attempt, &title)?;
+        let item_id = next_item_id(batch, request, attempt, &title)?;
         let mut item = Item::new(item_id, Kind::Login, batch.stamp);
         let mut changes = Vec::new();
         changes.push(Change::set(field::TITLE, title.as_str()));
@@ -3199,13 +3286,18 @@ pub(crate) struct Batch<'a> {
     outer: Option<Key>,
     rows: SpaceRows,
     device: Id,
+    records: Option<(inbox::KeyPair, Id)>,
     grew_opaque: bool,
-    fresh_rows: bool,
 }
 
 impl Batch<'_> {
     fn merged(&self, rows: Vec<Row>) -> Merged {
         merge_rows_with(self.keys, self.space, self.hidden.as_ref(), self.outer.as_ref(), rows)
+    }
+
+    fn is_record(&self, row: &Row) -> bool {
+        let (Some((pair, vault)), Some(outer)) = (self.records.as_ref(), self.outer.as_ref()) else { return false };
+        hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok_and(|inner| inbox::open_hidden_record(&pair.secret, *vault, row.id, &inner).is_ok())
     }
 
     pub fn load(&self, id: Id) -> Result<Item> {
@@ -3236,17 +3328,18 @@ impl Batch<'_> {
     }
 
     fn insert(&mut self, kind: Kind) -> Result<Item> {
-        let id = match self.space {
-            Space::Hidden if !self.fresh_rows => match self.rows.take()? {
-                Some(id) => id,
-                None => {
-                    self.grew_opaque = true;
-                    Id::random()?
-                }
-            },
-            Space::Ordinary | Space::Hidden => Id::random()?,
-        };
+        let id = self.new_id()?;
         Ok(Item::new(id, kind, self.stamp))
+    }
+
+    pub(crate) fn new_id(&mut self) -> Result<Id> {
+        if self.space == Space::Hidden {
+            if let Some(id) = self.rows.take()? {
+                return Ok(id);
+            }
+            self.grew_opaque = true;
+        }
+        Id::random()
     }
 
     fn seal(&self, item: &Item) -> Result<Vec<u8>> {
@@ -3263,10 +3356,11 @@ impl Batch<'_> {
     pub fn save(&mut self, item: Item) -> Result<()> {
         let rows = replica::siblings(&self.tx, item.id)?;
         let merged = self.merged(rows.clone());
+        let replaced: Vec<&Row> = merged.readable.iter().chain(rows.iter().filter(|row| self.space == Space::Hidden && self.is_record(row))).collect();
         let vector = match self.space {
             Space::Ordinary => replica::stamp_vector(&self.tx, Vector::joined(merged.readable.iter().map(|row| &row.vector)), &rows)?,
-            Space::Hidden if merged.readable.is_empty() => hidden::fresh(self.device)?,
-            Space::Hidden => hidden::derive(merged.readable.iter().map(|row| &row.vector), self.device)?,
+            Space::Hidden if replaced.is_empty() => hidden::fresh(self.device)?,
+            Space::Hidden => hidden::derive(replaced.iter().map(|row| &row.vector), self.device)?,
         };
         if merged.blocks(&vector) {
             return Err(invalid(LOCKED_ENTRY));
@@ -3278,14 +3372,21 @@ impl Batch<'_> {
     }
 
     fn tombstone_inbox(&mut self, record: Id) -> Result<()> {
-        let rows = replica::siblings(&self.tx, record)?;
+        let mut rows = replica::siblings(&self.tx, record)?;
+        if self.space == Space::Hidden {
+            let merged = self.merged(rows.clone());
+            rows.retain(|row| merged.readable.contains(row) || self.is_record(row));
+        }
         let vector = match self.space {
             Space::Ordinary => replica::stamp_vector(&self.tx, Vector::joined(rows.iter().map(|row| &row.vector)), &rows)?,
             Space::Hidden => hidden::derive(rows.iter().map(|row| &row.vector), self.device)?,
         };
         let mut item = Item::new(record, Kind::Inbox, self.stamp);
         item.purge(self.stamp);
-        let blob = self.seal(&item)?;
+        let blob = match (self.space, self.hidden.as_ref(), self.outer.as_ref()) {
+            (Space::Hidden, Some(hidden), Some(outer)) => hidden.seal_sized(outer, self.keys.epoch(), &item, plain_len_of(outer, &rows))?,
+            _ => self.seal(&item)?,
+        };
         replica::store_version(&self.tx, &Version { id: record, vector, epoch: self.keys.epoch(), blob }, None)?;
         self.saved.insert(record, item);
         Ok(())
@@ -3300,13 +3401,7 @@ impl Batch<'_> {
             let outer = self.outer.as_ref().ok_or(Error::Corrupt)?.clone();
             let hidden = self.hidden.as_ref().ok_or(Error::Corrupt)?.clone();
             let merged = self.merged(replica::siblings(&self.tx, item.id)?);
-            let plain_len = merged
-                .readable
-                .iter()
-                .filter_map(|row| hidden::outer_open(&outer, row.epoch, row.id, &row.blob).ok())
-                .map(|inner| inner.len().saturating_sub(crate::crypto::SEAL_OVERHEAD))
-                .max()
-                .unwrap_or(0);
+            let plain_len = plain_len_of(&outer, &merged.readable);
             let blob = hidden.seal_tombstone(&outer, self.keys.epoch(), item.id, plain_len, hidden::is_root(&item), self.stamp)?;
             let vector = if merged.readable.is_empty() { hidden::fresh(self.device)? } else { hidden::derive(merged.readable.iter().map(|row| &row.vector), self.device)? };
             replica::store_version(&self.tx, &Version { id: item.id, vector, epoch: self.keys.epoch(), blob }, None)?;

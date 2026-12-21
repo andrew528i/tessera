@@ -289,6 +289,40 @@ fn delete_version(db: &Connection, id: Id, hash: &[u8]) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn newest_hash(db: &Connection, id: Id) -> Result<Option<Vec<u8>>> {
+    Ok(db.query_row("SELECT hash FROM versions WHERE id = ?1 ORDER BY seq DESC LIMIT 1", [id], |row| row.get(0)).optional()?)
+}
+
+pub(crate) fn ids_since(db: &Connection, since: u64) -> Result<BTreeSet<Id>> {
+    let mut statement = db.prepare("SELECT DISTINCT id FROM versions WHERE seq > ?1")?;
+    let rows = statement.query_map([since as i64], |row| row.get(0))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn count_since(db: &Connection, since: u64) -> Result<usize> {
+    let count: i64 = db.query_row("SELECT COUNT(*) FROM versions WHERE seq > ?1", [since as i64], |row| row.get(0))?;
+    Ok(count as usize)
+}
+
+pub(crate) fn shuffle_since(db: &Connection, since: u64) -> Result<()> {
+    let rows: Vec<(Id, Vec<u8>, i64)> = {
+        let mut statement = db.prepare("SELECT id, hash, seq FROM versions WHERE seq > ?1")?;
+        let rows = statement.query_map([since as i64], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        rows.collect::<rusqlite::Result<_>>()?
+    };
+    let mut seqs: Vec<i64> = rows.iter().map(|(_, _, seq)| *seq).collect();
+    for index in (1..seqs.len()).rev() {
+        seqs.swap(index, crate::hidden::random_below(index + 1)?);
+    }
+    for (id, hash, seq) in &rows {
+        db.execute("UPDATE versions SET seq = ?3 WHERE id = ?1 AND hash = ?2", params![id, hash, -seq])?;
+    }
+    for ((id, hash, _), seq) in rows.iter().zip(seqs) {
+        db.execute("UPDATE versions SET seq = ?3 WHERE id = ?1 AND hash = ?2", params![id, hash, seq])?;
+    }
+    Ok(())
+}
+
 pub(crate) fn collapse_copies(db: &Connection, outer: &crate::crypto::Key, id: Id) -> Result<()> {
     let rows = siblings(db, id)?;
     if rows.len() < 2 {

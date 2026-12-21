@@ -16,9 +16,12 @@ pub const DAILY_CAP: usize = 5;
 pub const REWRAP_PER_WRITE: usize = 3;
 pub const PAIR_MIN: f64 = 0.2;
 pub const PAIR_SHARE: f64 = 0.6;
+pub const LATE_PAIRS: f64 = 0.4;
 pub const SWEEP_CHANCE: f64 = 1.0 / 32.0;
 pub const SWEEP_MIN: usize = 4;
-pub const SWEEP_MAX: usize = 48;
+pub const SWEEP_MAX: usize = 96;
+pub const RECORD_BUCKET: usize = 12288;
+pub const RECORD_CHANCE: f64 = 1.0 / 16.0;
 
 const BUCKETS: [usize; 24] = [
     1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, 24576, 32768, 49152, 65536, 98304, 131072, 196608, 262144, 393216,
@@ -444,11 +447,15 @@ impl HiddenKeys {
         if root {
             item.set(ROOT, Some("1".into()), false, stamp);
         }
-        let mut plain = Zeroizing::new(serde_json::to_vec(&item).map_err(|_| Error::Corrupt)?);
+        self.seal_sized(outer, epoch, &item, plain_len)
+    }
+
+    pub fn seal_sized(&self, outer: &Key, epoch: u32, item: &Item, plain_len: usize) -> Result<Vec<u8>> {
+        let mut plain = Zeroizing::new(serde_json::to_vec(item).map_err(|_| Error::Corrupt)?);
         let target = bucket_len(plain_len.max(plain.len()));
         plain.resize(target, b' ');
-        let inner = Zeroizing::new(self.item.seal(&aad(HIDDEN_ITEM_PURPOSE, epoch, &id), &plain)?);
-        outer_seal(outer, epoch, id, &inner)
+        let inner = Zeroizing::new(self.item.seal(&aad(HIDDEN_ITEM_PURPOSE, epoch, &item.id), &plain)?);
+        outer_seal(outer, epoch, item.id, &inner)
     }
 }
 
@@ -491,7 +498,10 @@ pub fn random_unit() -> Result<f64> {
 }
 
 pub fn pair_cap(opaque_ids: usize) -> usize {
-    (PAIR_SHARE * opaque_ids as f64).floor() as usize
+    let seeded = opaque_ids.min(FLOOR) as f64;
+    let later = opaque_ids.saturating_sub(FLOOR) as f64;
+    let spread = 2.0 * (LATE_PAIRS * (1.0 - LATE_PAIRS) * later).sqrt();
+    (PAIR_SHARE * seeded + LATE_PAIRS * later + spread).floor() as usize
 }
 
 #[cfg(test)]

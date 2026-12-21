@@ -154,7 +154,7 @@ pub(crate) fn old_activities(vault: &mut Vault) -> Result<Vec<(Stamp, Id)>> {
 }
 
 pub(crate) fn save(batch: &mut Batch<'_>, mut activity: Activity, old: &[(Stamp, Id)]) -> Result<Id> {
-    let id = Id::random()?;
+    let id = batch.new_id()?;
     let mut item = Item::new(id, Kind::Activity, batch.stamp);
     item.set(ACTION, Some(activity.action.name().to_owned()), false, batch.stamp);
     activity.id = id;

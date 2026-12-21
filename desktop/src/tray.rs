@@ -196,16 +196,6 @@ impl TrayModel {
         self.synced_ago().map_or_else(|| TrayText::plain("tray.tooltip-unlocked"), |age| TrayText::with_age("tray.tooltip-synced", age))
     }
 
-    fn lock_label(&self) -> &'static str {
-        if !self.vault {
-            "tray.setup"
-        } else if self.unlocked {
-            "tray.lock"
-        } else {
-            "tray.unlock"
-        }
-    }
-
     pub fn state(&self) -> TrayState {
         let entry = |id, label, enabled| TrayEntry { id, label, enabled };
         TrayState {
@@ -213,10 +203,10 @@ impl TrayModel {
             tooltip: self.tooltip(),
             entries: vec![
                 entry("status", self.status(), false),
-                entry("open", TrayText::plain("tray.open"), true),
+                entry("open", TrayText::plain(if self.vault { "tray.open" } else { "tray.setup" }), true),
                 entry("generate", TrayText::plain("tray.generate"), self.unlocked),
                 entry("sync", TrayText::plain("tray.sync"), self.unlocked && !self.syncing),
-                entry("lock", TrayText::plain(self.lock_label()), true),
+                entry("lock", TrayText::plain(if self.unlocked { "tray.lock" } else { "tray.unlock" }), self.vault),
                 entry("devices", TrayText::plain("tray.devices"), self.vault),
                 entry("settings", TrayText::plain("tray.settings"), self.vault),
                 entry("quit", TrayText::plain("tray.quit"), true),
@@ -267,10 +257,10 @@ mod tests {
             labels(&state),
             [
                 ("status", "This computer has no vault yet".to_owned(), false),
-                ("open", "Open Tessera".to_owned(), true),
+                ("open", "Set up Tessera…".to_owned(), true),
                 ("generate", "Generate password".to_owned(), false),
                 ("sync", "Sync now".to_owned(), false),
-                ("lock", "Set up Tessera…".to_owned(), true),
+                ("lock", "Unlock…".to_owned(), false),
                 ("devices", "Devices…".to_owned(), false),
                 ("settings", "Settings…".to_owned(), false),
                 ("quit", "Quit Tessera".to_owned(), true),

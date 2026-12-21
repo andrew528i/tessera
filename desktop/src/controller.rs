@@ -1386,12 +1386,11 @@ impl Controller {
     }
 
     pub fn tray_action(&mut self, id: &str) {
-        let vault = self.status.as_ref().is_none_or(|status| status.vault);
         match id {
-            "toggle" | "open" => self.open_main(String::new()),
+            "toggle" => self.show(),
+            "open" => self.open_main(String::new()),
             "generate" => self.open_generated(),
             "sync" => self.sync_now(),
-            "lock" if !vault => self.open_main("welcome".into()),
             "lock" if self.client.unlocked() => self.lock(),
             "lock" => self.show_unlock(),
             "devices" => self.open_main("devices".into()),
@@ -3093,8 +3092,10 @@ mod tests {
     fn the_tray_opens_the_main_window_and_offers_set_up_without_a_vault() {
         let mut fixture = Fixture::offline();
         let controller = &mut fixture.controller;
-        controller.window.visible = true;
         controller.tray_action("toggle");
+        assert!(controller.window.visible, "a left click opens the quick overlay");
+        controller.take_effects();
+        controller.tray_action("open");
         let events = updates(&controller.take_effects());
         assert_eq!(events[..2], ["hide".to_owned(), "main passwords".to_owned()], "{events:?}");
         assert!(!controller.window.visible && controller.main.visible);
@@ -3110,10 +3111,12 @@ mod tests {
             hidden: false,
             hidden_status: None,
         });
-        controller.tray_action("lock");
+        controller.tray_action("open");
         let events = updates(&controller.take_effects());
-        assert_eq!(events[0], "main welcome", "{events:?}");
+        assert_eq!(events[0], "main passwords", "{events:?}");
         assert!(!events.iter().any(|event| event == "unlock" || event == "open "), "{events:?}");
+        let entries = controller.tray_state(1_000).entries;
+        assert!(!entries.iter().find(|entry| entry.id == "lock").unwrap().enabled, "no second way to the same place");
         assert_eq!(controller.tray_model(1_000).status().code, "tray.no-vault");
     }
 

@@ -6,6 +6,7 @@ mod resolve;
 mod tui;
 
 use std::io::{IsTerminal, Write};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -386,6 +387,22 @@ fn unlocked(socket: &Path, command: &Command) -> Result<Client, String> {
     Ok(client)
 }
 
+fn write_backup(target: &Path, bytes: &[u8]) -> Outcome {
+    let parent = target.parent().filter(|parent| parent.is_dir()).ok_or("the export folder does not exist")?;
+    let name = target.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "export".into());
+    let temporary = parent.join(format!(".{name}.{}.tmp", Id::random().map_err(|error| error.to_string())?));
+    let written = (|| -> std::io::Result<()> {
+        let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        std::fs::rename(&temporary, target)
+    })();
+    written.map_err(|error| {
+        let _ = std::fs::remove_file(&temporary);
+        format!("cannot write {}: {error}", target.display())
+    })
+}
+
 fn export_extension_warning(file: &std::path::Path) -> Option<String> {
     let tessera = file.extension().and_then(|extension| extension.to_str()).is_some_and(|extension| extension.eq_ignore_ascii_case("tessera"));
     (!tessera).then(|| format!("Warning: {} does not end in .tessera; saving it as you named it", file.display()))
@@ -419,10 +436,9 @@ fn run(cli: Cli) -> Outcome {
             let mut client = ready(socket, &Command::Export { file: file.clone() })?;
             let password = prompt("Master password: ")?;
             call::<()>(&mut client, &Request::Unlock { password: password.clone() })?;
-            let _exported: tessera_api::ExportedFile = call(
-                &mut client,
-                &Request::ExportFile { password, path: target.to_string_lossy().into_owned(), overwrite: false },
-            )?;
+            let exported: tessera_api::Exported = call(&mut client, &Request::Export { password })?;
+            let bytes = STANDARD.decode(exported.data.as_bytes()).map_err(|_| "the backup is not base64".to_owned())?;
+            write_backup(&target, &bytes)?;
             println!("Saved an encrypted file to {}; it opens with the current master password", file.display());
             Ok(())
         }
@@ -545,7 +561,23 @@ fn unlocked_command(client: &mut Client, command: Command) -> Outcome {
             Ok(())
         }
         Command::UndoImport { id } => {
-            let activity: Id = id.parse().map_err(|_| format!("not an activity id: {id}"))?;
+            let activity: Id = match id.parse() {
+                Ok(activity) => activity,
+                Err(_) => {
+                    let activity: Vec<ActivityView> = call(client, &Request::Activity)?;
+                    let lowered = id.to_lowercase();
+                    let found: Vec<Id> = activity
+                        .iter()
+                        .map(|entry| entry.id)
+                        .filter(|candidate| candidate.to_string().starts_with(&lowered))
+                        .collect();
+                    match found.as_slice() {
+                        [single] => *single,
+                        [] => return Err(format!("not an activity id: {id}")),
+                        _ => return Err(format!("more than one activity starts with {id}; use a longer id")),
+                    }
+                }
+            };
             let preview: tessera_api::UndoPreviewView = call(client, &Request::UndoPreview { activity })?;
             if preview.undone {
                 println!("This import is already undone");
@@ -752,18 +784,23 @@ fn import(client: &mut Client, args: &ImportArgs) -> Outcome {
         _ => None,
     };
     let key = match &args.key_file {
-        Some(path) => Some(
-            std::fs::canonicalize(path)
-                .map_err(|error| format!("cannot read {}: {error}", path.display()))?
-                .to_string_lossy()
-                .into_owned(),
-        ),
+        Some(path) => {
+            let bytes = std::fs::read(path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+            Some(Zeroizing::new(STANDARD.encode(&bytes)))
+        }
         None => None,
     };
-    let path = absolute.to_string_lossy().into_owned();
+    let data = Zeroizing::new(STANDARD.encode(&bytes));
+    let name = file_name.clone();
     let preview: ImportPreviewView = call(
         client,
-        &Request::ImportPreview { path: path.clone(), password: password.clone(), key_file: key.clone() },
+        &Request::ImportPreviewData {
+            name: name.clone(),
+            data: Zeroizing::new(data.as_str().to_owned()),
+            database: None,
+            password: password.clone(),
+            key_file: key.clone(),
+        },
     )?;
     println!(
         "Found {}: {} logins, {} notes, {} cards, {} SSH keys, {} passkeys",
@@ -778,6 +815,7 @@ fn import(client: &mut Client, args: &ImportArgs) -> Outcome {
         let reason = match skipped.reason.as_str() {
             "recycle-bin" => "in the KeePassXC recycle bin",
             "passkey" => "the passkey key could not be converted",
+            "ssh" => "SSH keys are not supported in this version",
             other => other,
         };
         println!("  Skipped \"{}\": {reason}", skipped.title);
@@ -810,7 +848,18 @@ fn import(client: &mut Client, args: &ImportArgs) -> Outcome {
         Placement::KeepFolders
     };
     let choices = ImportChoices { keys: Some(picked.selected.clone()), conflicts: picked.conflicts.clone(), default_conflict: picked.default_conflict };
-    let report: FileImportReport = call(client, &Request::ImportFile { path, password, key_file: key, placement, choices })?;
+    let report: FileImportReport = call(
+        client,
+        &Request::ImportFileData {
+            name,
+            data: Zeroizing::new(data.as_str().to_owned()),
+            database: None,
+            password,
+            key_file: key,
+            placement,
+            choices,
+        },
+    )?;
     let mut parts = vec![format!("added {}", plural(report.added, "entry", "entries"))];
     if report.replaced > 0 {
         parts.push(format!("replaced {}", report.replaced));
@@ -866,7 +915,7 @@ fn init(socket: &Path) -> Outcome {
     let mut client = connect(socket)?;
     eprintln!("The master password protects everything. There is no way to recover it.");
     let password = prompt_twice("New master password: ")?;
-    call::<()>(&mut client, &Request::Init { password })?;
+    call::<()>(&mut client, &Request::Init { password, name: None })?;
     println!("The vault is ready. Pair other devices with `tessera device add`.");
     Ok(())
 }

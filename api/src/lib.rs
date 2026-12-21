@@ -10,7 +10,7 @@ use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
 pub const DEFAULT_SOCKET: &str = "/run/tessera/tessera.sock";
-pub const MAX_LINE: u64 = 32 * 1024 * 1024;
+pub const MAX_LINE: u64 = 64 * 1024 * 1024;
 
 pub type Secret = Zeroizing<String>;
 
@@ -18,8 +18,8 @@ pub type Secret = Zeroizing<String>;
 #[serde(tag = "op", rename_all = "kebab-case")]
 pub enum Request {
     Status,
-    Init { password: Secret },
-    InitWithHidden { password: Secret, hidden: Secret },
+    Init { password: Secret, #[serde(default)] name: Option<String> },
+    InitWithHidden { password: Secret, hidden: Secret, #[serde(default)] name: Option<String> },
     Unlock { password: Secret },
     Lock,
     Pair { link: Secret, name: String },
@@ -76,6 +76,40 @@ pub enum Request {
     ExportPasskey { id: Id, password: Secret },
     Import { data: Secret, password: Secret },
     ImportPreview { path: String, #[serde(default)] password: Option<Secret>, #[serde(default)] key_file: Option<String> },
+    ImportPreviewData {
+        name: String,
+        data: Secret,
+        #[serde(default)]
+        database: Option<Secret>,
+        #[serde(default)]
+        password: Option<Secret>,
+        #[serde(default)]
+        key_file: Option<Secret>,
+    },
+    ImportRowData {
+        name: String,
+        data: Secret,
+        #[serde(default)]
+        database: Option<Secret>,
+        #[serde(default)]
+        password: Option<Secret>,
+        #[serde(default)]
+        key_file: Option<Secret>,
+        key: String,
+    },
+    ImportFileData {
+        name: String,
+        data: Secret,
+        #[serde(default)]
+        database: Option<Secret>,
+        #[serde(default)]
+        password: Option<Secret>,
+        #[serde(default)]
+        key_file: Option<Secret>,
+        placement: Placement,
+        #[serde(default)]
+        choices: ImportChoices,
+    },
     ImportFile {
         path: String,
         #[serde(default)]
@@ -420,6 +454,7 @@ pub fn skipped_reason(reason: tessera_core::import::SkipReason) -> String {
         tessera_core::import::SkipReason::RecycleBin => "recycle-bin".to_owned(),
         tessera_core::import::SkipReason::Passkey => "passkey".to_owned(),
         tessera_core::import::SkipReason::TooLarge => "too-large".to_owned(),
+        tessera_core::import::SkipReason::Ssh => "ssh".to_owned(),
     }
 }
 
@@ -729,6 +764,7 @@ pub struct File {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Exported {
+    pub activity: Id,
     pub data: Secret,
 }
 
@@ -851,6 +887,7 @@ impl From<tessera_core::Error> for ApiError {
             Error::Newer => ErrorCode::Invalid,
             Error::Network(_) => ErrorCode::Network,
             Error::Corrupt => ErrorCode::Corrupt,
+            Error::Throttled { .. } => ErrorCode::WrongPassword,
             Error::Crypto | Error::Storage(_) => ErrorCode::Internal,
         };
         Self::new(code, error.to_string())

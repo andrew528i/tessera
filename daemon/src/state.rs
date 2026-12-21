@@ -92,7 +92,7 @@ pub struct Shared {
     pub replica: PathBuf,
     pub identity: Arc<Identity>,
     pub me: String,
-    pub name: String,
+    name: Mutex<String>,
     listen: Mutex<ListenState>,
     pub changes: broadcast::Sender<Event>,
     pub nearby: Option<Nearby>,
@@ -134,7 +134,7 @@ impl Shared {
             me: identity.fingerprint(),
             replica,
             identity: Arc::new(identity),
-            name,
+            name: Mutex::new(name),
             listen: Mutex::new(ListenState {
                 configured: listen,
                 enabled: stored.enabled,
@@ -442,8 +442,16 @@ impl Shared {
         }
     }
 
+    pub fn name(&self) -> String {
+        lock(&self.name).clone()
+    }
+
+    pub fn set_name(&self, name: String) {
+        *lock(&self.name) = name;
+    }
+
     pub fn self_claim(&self) -> Claim {
-        Claim::Add { fingerprint: self.me.clone(), name: self.name.clone(), kind: DeviceKind::Desktop }
+        Claim::Add { fingerprint: self.me.clone(), name: self.name(), kind: DeviceKind::Desktop }
     }
 
     pub fn legacy_claims(&self) -> Vec<Claim> {

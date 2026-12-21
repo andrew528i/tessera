@@ -109,9 +109,9 @@ fn desktops_form_a_mesh_that_survives_the_device_that_started_it() {
     let status: Status = desk.call(&Request::Status).unwrap();
     assert!(!status.vault && !status.unlocked && status.listening.is_some());
     assert_eq!(unlock(&mut desk, "whatever").unwrap_err().code, ErrorCode::NoVault);
-    assert_eq!(desk.call::<()>(&Request::Init { password: secret("short") }).unwrap_err().code, ErrorCode::Invalid);
-    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
-    assert_eq!(desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap_err().code, ErrorCode::Invalid);
+    assert_eq!(desk.call::<()>(&Request::Init { password: secret("short"), name: None }).unwrap_err().code, ErrorCode::Invalid);
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    assert_eq!(desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap_err().code, ErrorCode::Invalid);
 
     let created: Created = desk
         .call(&Request::Create {
@@ -260,7 +260,7 @@ fn desktops_form_a_mesh_that_survives_the_device_that_started_it() {
 fn a_hidden_space_is_created_later_without_changing_the_master_password() {
     let daemon = Daemon::start(Some(free_port()));
     let mut desk = daemon.client();
-    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Mail")], group: None }).unwrap();
     let create = |current: &str, hidden: &str| Request::CreateHiddenSpace { current: secret(current), hidden: secret(hidden) };
 
@@ -288,7 +288,7 @@ fn a_desktop_listens_without_a_host_name_and_offers_only_a_reachable_address() {
     if let Some(listening) = &status.listening {
         assert!(!listening.starts_with("127.") && !listening.starts_with("[::1]"), "{listening} reaches no other device");
     }
-    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     match desk.call::<InviteView>(&Request::Invite { name: None }) {
         Ok(invite) => assert!(status.listening.is_some() && !invite.link.is_empty()),
         Err(error) => assert!(status.listening.is_none() && error.message.contains("no network address"), "{}", error.message),
@@ -334,7 +334,7 @@ fn the_ssh_agent_signs_with_vault_keys_only_while_a_session_is_unlocked() {
     std::fs::write(daemon.dir.path().join("message"), "deploy").unwrap();
 
     let mut desk = daemon.client();
-    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     desk.call::<Created>(&Request::Create {
         kind: Kind::Ssh,
         fields: vec![input(field::TITLE, "Deploy key"), FieldInput {
@@ -374,7 +374,7 @@ fn the_ssh_agent_signs_with_vault_keys_only_while_a_session_is_unlocked() {
 fn generated_passwords_are_kept_until_a_login_takes_them() {
     let daemon = Daemon::start(Some(free_port()));
     let mut desk = daemon.client();
-    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     let shop: Created = desk
         .call(&Request::KeepGenerated { password: secret("shop-secret-1"), place: Some("Firefox — Shop sign up".into()) })
         .unwrap();
@@ -420,7 +420,7 @@ fn generated_passwords_are_kept_until_a_login_takes_them() {
 fn a_backup_from_one_desktop_merges_into_another_once() {
     let first = Daemon::start(None);
     let mut desk = first.client();
-    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     desk.call::<Created>(&Request::Create { kind: Kind::Note, fields: vec![input(field::TITLE, "Recovery codes")], group: None }).unwrap();
     let wrong = desk.call::<Exported>(&Request::Export { password: secret("wrong horse battery") }).unwrap_err();
     assert_eq!(wrong.code, ErrorCode::WrongPassword);
@@ -434,7 +434,7 @@ fn a_backup_from_one_desktop_merges_into_another_once() {
 
     let second = Daemon::start(None);
     let mut laptop = second.client();
-    laptop.call::<()>(&Request::Init { password: secret("another master password") }).unwrap();
+    laptop.call::<()>(&Request::Init { password: secret("another master password"), name: None }).unwrap();
     laptop.call::<Created>(&Request::Create { kind: Kind::Note, fields: vec![input(field::TITLE, "Shopping")], group: None }).unwrap();
     let refused = laptop
         .call::<ImportReport>(&Request::Import { data: exported.data.clone(), password: secret("another master password") })
@@ -457,7 +457,7 @@ fn a_keepass_export_imports_exports_and_undoes_through_the_daemon() {
     use tessera_api::{ActivityView, ExportedFile, FileImportReport, ImportChoices, ImportPreviewView, Placement, UndoPreviewView, Undone};
     let daemon = Daemon::start(None);
     let mut client = daemon.client();
-    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     let xml = fs::canonicalize(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc.xml")).unwrap();
     let xml = xml.to_string_lossy().into_owned();
     let preview: ImportPreviewView = client
@@ -543,7 +543,7 @@ fn a_keepass_export_imports_exports_and_undoes_through_the_daemon() {
 fn import_paths_fail_clearly_for_missing_directories_and_large_files() {
     let daemon = Daemon::start(None);
     let mut client = daemon.client();
-    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     let missing = client
         .call::<tessera_api::ImportPreviewView>(&Request::ImportPreview { path: "/definitely/not/here.xml".into(), password: None, key_file: None })
         .unwrap_err();
@@ -593,7 +593,7 @@ fn import_review_rows_choices_changed_file_and_undo_replace_through_the_daemon()
     };
     let daemon = Daemon::start(None);
     let mut client = daemon.client();
-    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     let mail: Created = client
         .call(&Request::Create {
             kind: Kind::Login,
@@ -680,7 +680,7 @@ fn import_review_rows_choices_changed_file_and_undo_replace_through_the_daemon()
 fn a_laptop_restores_a_backup_as_its_own_vault() {
     let founder = Daemon::start(None);
     let mut desk = founder.client();
-    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Mail"), input(field::PASSWORD, "hunter22")], group: None }).unwrap();
     let exported: Exported = desk.call(&Request::Export { password: secret("correct horse battery") }).unwrap();
 
@@ -716,7 +716,7 @@ fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
     let view: ListenView = client.call(&Request::Listen).unwrap();
     assert!(!view.enabled && !view.managed);
     assert_eq!(client.call::<InviteView>(&Request::Invite { name: None }).unwrap_err().code, ErrorCode::Locked);
-    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     let refused = client.call::<InviteView>(&Request::Invite { name: None }).unwrap_err();
     assert_eq!(refused.code, ErrorCode::Invalid, "the daemon does not listen yet");
 
@@ -767,7 +767,7 @@ fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
 fn many_entries_move_in_one_request() {
     let daemon = Daemon::start(None);
     let mut client = daemon.client();
-    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     let group: Created = client.call(&Request::CreateGroup { name: "Work".into() }).unwrap();
     let first: Created = client.call(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "GitHub")], group: None }).unwrap();
     let second: Created = client.call(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "GitLab")], group: None }).unwrap();
@@ -790,4 +790,14 @@ fn many_entries_move_in_one_request() {
         .call::<Moved>(&Request::MoveMany { moves: vec![MoveRef { id: second.id, group: Some(tessera_core::Id([9; 16])) }] })
         .unwrap_err();
     assert_eq!(missing.code, ErrorCode::NotFound);
+}
+
+#[test]
+fn the_device_name_typed_when_creating_a_vault_is_kept() {
+    let daemon = Daemon::start(None);
+    let mut client = daemon.client();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: Some("Desk by the window".into()) }).unwrap();
+    let devices: Vec<DeviceView> = client.call(&Request::Devices).unwrap();
+    let me = devices.iter().find(|device| device.this).unwrap();
+    assert_eq!(me.name, "Desk by the window");
 }

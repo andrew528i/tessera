@@ -65,6 +65,7 @@ impl From<Error> for TesseraError {
             Error::Newer => Self::Invalid { detail: error.to_string() },
             Error::Network(detail) => Self::Network { detail },
             Error::Corrupt => Self::Corrupt,
+            Error::Throttled { .. } => Self::WrongPassword,
             Error::Crypto | Error::Storage(_) => Self::Internal { detail: error.to_string() },
         }
     }
@@ -833,6 +834,7 @@ fn skipped_info(skipped: &core_import::Skipped) -> SkippedInfo {
         core_import::SkipReason::RecycleBin => "recycle-bin",
         core_import::SkipReason::Passkey => "passkey",
         core_import::SkipReason::TooLarge => "too-large",
+        core_import::SkipReason::Ssh => "ssh",
     };
     SkippedInfo { title: skipped.title.clone(), reason: reason.to_owned() }
 }
@@ -2926,12 +2928,14 @@ mod tests {
         assert_eq!(tessera.import_source(ImportFormat::OnePux), "1password");
         assert!(!tessera.needs_password(ImportFormat::OnePux));
         let preview = tessera.preview_import(ImportFormat::OnePux, pux.to_vec(), None, None).unwrap();
-        assert_eq!((preview.format, preview.source.as_str(), preview.total), (ImportFormat::OnePux, "1password", 28));
+        assert_eq!(preview.total, if tessera_core::SSH_KEYS { 28 } else { 27 });
+        assert_eq!((preview.format, preview.source.as_str()), (ImportFormat::OnePux, "1password"));
         assert!(preview.rows.iter().any(|row| row.title == "Archived login" && row.in_recycle_bin && !row.checked_by_default));
         let imported = tessera
             .import_file(ImportFormat::OnePux, pux.to_vec(), None, None, Placement::Group, Some("1Password".into()), ImportChoices::default())
             .unwrap();
-        assert_eq!((imported.added, imported.skipped_recycle), (26, 2));
+        assert_eq!(imported.added, if tessera_core::SSH_KEYS { 26 } else { 25 });
+        assert_eq!(imported.skipped_recycle, 2);
         assert!(tessera.entries().unwrap().iter().all(|entry| entry.group_name.as_deref() == Some("1Password")));
         assert_eq!(tessera.activity().unwrap()[0].format, "1password 1pux");
     }
@@ -3008,12 +3012,14 @@ mod tests {
         assert!(!tessera.needs_password(ImportFormat::BitwardenJson));
         assert!(tessera.needs_password(ImportFormat::BitwardenEncryptedJson));
         let preview = tessera.preview_import(ImportFormat::BitwardenJson, json.to_vec(), None, None).unwrap();
-        assert_eq!((preview.format, preview.source.as_str(), preview.total), (ImportFormat::BitwardenJson, "bitwarden", 10));
+        assert_eq!(preview.total, if tessera_core::SSH_KEYS { 10 } else { 9 });
+        assert_eq!((preview.format, preview.source.as_str()), (ImportFormat::BitwardenJson, "bitwarden"));
         assert_eq!(preview.passkeys, 2);
         let imported = tessera
             .import_file(ImportFormat::BitwardenJson, json.to_vec(), None, None, Placement::Group, Some("Bitwarden".into()), ImportChoices::default())
             .unwrap();
-        assert_eq!((imported.added, imported.skipped_recycle), (9, 1));
+        assert_eq!(imported.added, if tessera_core::SSH_KEYS { 9 } else { 8 });
+        assert_eq!(imported.skipped_recycle, 1);
         assert!(tessera.entries().unwrap().iter().any(|entry| entry.title == "Mail — Josué 📧" && entry.passkey.is_some()));
 
         let encrypted = include_bytes!("../../core/tests/fixtures/bitwarden-encrypted-pbkdf2.json");

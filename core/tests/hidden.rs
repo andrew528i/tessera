@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
@@ -77,6 +78,83 @@ fn opaque_ids(path: &PathBuf) -> Vec<tessera_core::Id> {
         .filter(|(id, (epoch, blob))| hidden::outer_open(&outer, *epoch, *id, blob).is_ok())
         .map(|(id, _)| id)
         .collect()
+}
+
+struct Shape {
+    ids: usize,
+    opaque_ids: usize,
+    pairs: usize,
+    opaque_rows: usize,
+    widest: usize,
+    on_buckets: bool,
+    longest_run: usize,
+}
+
+fn last_seq(path: &PathBuf) -> i64 {
+    let db = rusqlite::Connection::open(path).unwrap();
+    db.query_row("SELECT COALESCE(MAX(seq), 0) FROM versions", [], |row| row.get(0)).unwrap()
+}
+
+fn shape(path: &PathBuf, after: i64) -> Shape {
+    let vault = tessera_core::sync::Replica::open(path).unwrap().header().unwrap().unwrap().vault;
+    let outer = hidden::outer_key_for_vault(vault).unwrap();
+    let db = rusqlite::Connection::open(path).unwrap();
+    let mut statement = db.prepare("SELECT id, seq, epoch, blob FROM versions ORDER BY seq").unwrap();
+    let rows: Vec<(tessera_core::Id, i64, u32, Vec<u8>)> = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))
+        .unwrap()
+        .map(|row| row.unwrap())
+        .collect();
+    let mut groups: std::collections::BTreeMap<tessera_core::Id, (usize, bool)> = std::collections::BTreeMap::new();
+    let mut on_buckets = true;
+    let mut run = 0usize;
+    let mut longest_run = 0usize;
+    let mut previous = 0i64;
+    for (id, seq, epoch, blob) in &rows {
+        let opaque = hidden::outer_open(&outer, *epoch, *id, blob).is_ok();
+        if opaque && hidden::bucket_of_blob(blob.len()).is_none() {
+            on_buckets = false;
+        }
+        let group = groups.entry(*id).or_insert((0, true));
+        group.0 += 1;
+        group.1 &= opaque;
+        if *seq > after {
+            run = match (opaque, *seq == previous + 1) {
+                (true, true) => run + 1,
+                (true, false) => 1,
+                (false, _) => 0,
+            };
+            longest_run = longest_run.max(run);
+        }
+        previous = *seq;
+    }
+    Shape {
+        ids: groups.len(),
+        opaque_ids: groups.values().filter(|(_, opaque)| *opaque).count(),
+        pairs: groups.values().filter(|(count, opaque)| *opaque && *count == 2).count(),
+        opaque_rows: groups.values().filter(|(_, opaque)| *opaque).map(|(count, _)| *count).sum(),
+        widest: groups.values().filter(|(_, opaque)| *opaque).map(|(count, _)| *count).max().unwrap_or(0),
+        on_buckets,
+        longest_run,
+    }
+}
+
+fn opaque_buckets(path: &PathBuf) -> std::collections::BTreeMap<tessera_core::Id, Vec<usize>> {
+    let vault = tessera_core::sync::Replica::open(path).unwrap().header().unwrap().unwrap().vault;
+    let outer = hidden::outer_key_for_vault(vault).unwrap();
+    let db = rusqlite::Connection::open(path).unwrap();
+    let mut statement = db.prepare("SELECT id, epoch, blob FROM versions ORDER BY id, hash").unwrap();
+    let mut out: std::collections::BTreeMap<tessera_core::Id, Vec<usize>> = std::collections::BTreeMap::new();
+    for row in statement.query_map([], |row| Ok((row.get::<_, tessera_core::Id>(0)?, row.get::<_, u32>(1)?, row.get::<_, Vec<u8>>(2)?))).unwrap() {
+        let (id, epoch, blob) = row.unwrap();
+        if hidden::outer_open(&outer, epoch, id, &blob).is_ok() {
+            out.entry(id).or_default().push(hidden::bucket_of_blob(blob.len()).unwrap_or(blob.len()));
+        }
+    }
+    for sizes in out.values_mut() {
+        sizes.sort();
+    }
+    out
 }
 
 #[test]
@@ -669,22 +747,19 @@ fn with_member(vault: &mut Vault, pair: &aws_lc_rs::signature::PqdsaKeyPair, key
 fn hidden_inbox_key_chunks_keep_the_chaff_shape() {
     let (plain_fixture, _plain) = fixture(None);
     let (hidden_fixture, _hidden) = fixture(Some(HIDDEN));
-    let plain_rows = opaque_ids(&plain_fixture.path);
-    let hidden_rows = opaque_ids(&hidden_fixture.path);
-    assert_eq!(hidden_rows.len(), plain_rows.len(), "hidden inbox key chunks reuse chaff rows");
-    let sizes = |path: &PathBuf| -> Vec<usize> {
-        let db = rusqlite::Connection::open(path).unwrap();
-        let mut statement = db.prepare("SELECT id, blob FROM versions ORDER BY id, seq").unwrap();
-        let mut latest = std::collections::BTreeMap::new();
-        for row in statement.query_map([], |row| Ok((row.get::<_, tessera_core::Id>(0)?, row.get::<_, Vec<u8>>(1)?))).unwrap() {
-            let (id, blob) = row.unwrap();
-            latest.insert(id, blob);
-        }
-        let mut out: Vec<usize> = latest.values().map(|blob| tessera_core::hidden::bucket_of_blob(blob.len()).unwrap_or(0)).collect();
-        out.sort();
-        out
-    };
-    assert_eq!(sizes(&hidden_fixture.path), sizes(&plain_fixture.path), "hidden inbox key chunks keep the size distribution");
+    let plain = shape(&plain_fixture.path, 0);
+    let hidden = shape(&hidden_fixture.path, 0);
+    assert_eq!(hidden.opaque_ids, plain.opaque_ids, "the hidden root and inbox key chunks reuse chaff rows");
+    assert_eq!(hidden.ids, plain.ids, "a vault created with a hidden space holds as many ids as one without");
+    for (name, shape) in [("plain", &plain), ("hidden", &hidden)] {
+        assert!(shape.widest <= 2, "{name}: an id holds {} rows", shape.widest);
+        assert!(shape.on_buckets, "{name}: every opaque row sits on a size bucket");
+        assert!(shape.pairs <= hidden::pair_cap(shape.opaque_ids), "{name}: {} paired ids of {}", shape.pairs, shape.opaque_ids);
+    }
+    for (name, shape) in [("plain", &plain), ("hidden", &hidden)] {
+        let floor = (hidden::PAIR_MIN * shape.opaque_ids as f64).floor() as usize;
+        assert!(shape.pairs >= floor, "{name}: every vault pairs at least {floor} chaff ids, got {}", shape.pairs);
+    }
     let mut hidden = Vault::unlock(&hidden_fixture.path, HIDDEN).unwrap();
     assert!(hidden.hidden_inbox_public().unwrap().is_some(), "the hidden space has its own inbox key");
     assert!(hidden.entries().unwrap().is_empty(), "the key chunks are not hidden entries");
@@ -1121,30 +1196,44 @@ fn deleting_a_hidden_space_wipes_its_entries_and_leaves_chaff() {
     let bank = vault
         .create_item(Kind::Login, &[Change::set(field::TITLE, "Bank"), Change::secret(field::PASSWORD, "ordinary-secret")])
         .unwrap();
+    vault.create_hidden_space_open(HIDDEN_TWO).unwrap();
     drop(vault);
-    let before = opaque_ids(&fixture.path).len();
+    let mut two = Vault::unlock(&fixture.path, HIDDEN_TWO).unwrap();
+    two.create_item(Kind::Login, &[Change::set(field::TITLE, "Kept"), Change::secret(field::PASSWORD, "kept-secret")]).unwrap();
+    drop(two);
 
     let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
     let id = hidden
         .create_item(Kind::Login, &[Change::set(field::TITLE, "Drop box"), Change::secret(field::PASSWORD, "hidden-secret")])
         .unwrap();
+    let note = hidden
+        .create_item(Kind::Note, &[Change::set(field::TITLE, "Long"), Change::set(field::NOTES, "n".repeat(6000))])
+        .unwrap();
     let file = hidden.attach(id, "note.txt", b"hidden attachment body").unwrap();
     let read = hidden.attachment(id, file).unwrap();
     assert_eq!(read.as_slice(), b"hidden attachment body");
+    let before = shape(&fixture.path, 0);
+    let buckets = opaque_buckets(&fixture.path);
+    assert_eq!(buckets[&id].len(), 2, "a hidden entry is a second row next to a chaff row");
     hidden.delete_hidden_space().unwrap();
+    assert!(hidden.entries().unwrap().is_empty(), "the deleted space shows nothing any more");
     drop(hidden);
 
-    assert_eq!(opaque_ids(&fixture.path).len(), before, "every hidden row stays as opaque chaff of the same shape");
+    let after = shape(&fixture.path, 0);
+    assert_eq!((after.ids, after.opaque_ids, after.pairs), (before.ids, before.opaque_ids, before.pairs), "deleting changes no row count");
+    assert!(after.widest <= 2 && after.on_buckets);
+    assert_eq!(opaque_buckets(&fixture.path), buckets, "every row keeps its size bucket after the delete");
     assert!(matches!(Vault::unlock(&fixture.path, HIDDEN), Err(Error::WrongPassword)), "the old hidden password opens nothing");
     let db = rusqlite::Connection::open(&fixture.path).unwrap();
-    let raw: Vec<u8> = db.query_row("SELECT blob FROM versions WHERE id = ?1 ORDER BY seq DESC LIMIT 1", [id], |row| row.get(0)).unwrap();
-    assert!(!raw.windows(9).any(|window| window == b"Drop box\x22"), "the entry text is gone from the row");
     let data: Option<Vec<u8>> = db.query_row("SELECT data FROM blobs WHERE id = ?1", [file], |row| row.get(0)).unwrap();
     assert!(data.is_none(), "the hidden attachment is wiped");
     let deleted: i64 = db.query_row("SELECT deleted FROM blobs WHERE id = ?1", [file], |row| row.get(0)).unwrap();
     assert_eq!(deleted, 1);
     drop(db);
 
+    let mut two = Vault::unlock(&fixture.path, HIDDEN_TWO).unwrap();
+    assert_eq!(titles(&mut two), ["Kept"], "the other hidden space survives the delete");
+    drop(two);
     let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
     assert!(ordinary.item(bank).is_ok());
     assert_eq!(titles(&mut ordinary).len(), 201, "the ordinary space is untouched");
@@ -1154,6 +1243,11 @@ fn deleting_a_hidden_space_wipes_its_entries_and_leaves_chaff() {
     assert_eq!(again.space(), Space::Hidden);
     assert!(again.entries().unwrap().is_empty(), "a space recreated with the same password starts empty");
     assert!(matches!(again.item(id), Err(Error::NotFound)));
+    assert!(matches!(again.item(note), Err(Error::NotFound)));
+    again.create_item(Kind::Login, &[Change::set(field::TITLE, "Fresh")]).unwrap();
+    drop(again);
+    let mut again = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    assert_eq!(titles(&mut again), ["Fresh"], "the recreated space keeps opening");
 }
 
 #[test]
@@ -1248,4 +1342,388 @@ fn several_hidden_spaces_keep_the_chaff_count_and_shapes() {
         }
     }
     assert!(sizes.len() > 1, "hidden notes use bigger buckets like ordinary notes");
+}
+
+fn second_device(from: &Path) -> (TempDir, PathBuf) {
+    let header = tessera_core::sync::Replica::open(from).unwrap().header().unwrap().unwrap();
+    let statements = tessera_core::sync::Replica::open(from).unwrap().statements().unwrap();
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("replica.db");
+    tessera_core::sync::Replica::open(&path).unwrap().join(&header, &statements).unwrap();
+    (dir, path)
+}
+
+fn hidden_titles(path: &Path, password: &[u8]) -> Vec<String> {
+    let mut vault = Vault::unlock(path, password).unwrap();
+    assert_eq!(vault.space(), Space::Hidden);
+    titles(&mut vault)
+}
+
+#[test]
+fn a_reused_row_never_loses_or_merges_entries_on_two_devices() {
+    let (fixture, vault) = roomy_fixture(Some(HIDDEN));
+    drop(vault);
+    let (_dir, other) = second_device(&fixture.path);
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let gone = hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Gone")]).unwrap();
+    hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Stays")]).unwrap();
+    drop(hidden);
+    sync_pair(&other, "other", &fixture.path, "first");
+    assert_eq!(hidden_titles(&other, HIDDEN), ["Gone", "Stays"]);
+
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    hidden.purge_item(gone).unwrap();
+    let reused = hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "New")]).unwrap();
+    assert_eq!(reused, gone, "the freed row is reused first");
+    drop(hidden);
+    sync_pair(&other, "other", &fixture.path, "first");
+    assert_eq!(hidden_titles(&other, HIDDEN), ["New", "Stays"], "the reused row shows the new entry, not the deleted one");
+
+    let mut hidden = Vault::unlock(&other, HIDDEN).unwrap();
+    hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "From other")]).unwrap();
+    hidden.update(reused, &[Change::set(field::USERNAME, "edited@other")]).unwrap();
+    drop(hidden);
+    sync_pair(&other, "other", &fixture.path, "first");
+    for path in [&fixture.path, &other] {
+        assert_eq!(hidden_titles(path, HIDDEN), ["From other", "New", "Stays"]);
+        let mut hidden = Vault::unlock(path, HIDDEN).unwrap();
+        let item = hidden.item(reused).unwrap();
+        assert_eq!(item.value(field::TITLE), Some("New"));
+        assert_eq!(item.value(field::USERNAME), Some("edited@other"), "the edit on the other device lands on the reused row");
+        assert_eq!(shape(path, 0).widest, 2, "no id ever holds more than two rows");
+    }
+}
+
+#[test]
+fn three_devices_in_any_sync_order_keep_reused_rows_apart() {
+    let (fixture, vault) = roomy_fixture(Some(HIDDEN));
+    drop(vault);
+    let (_two_dir, two) = second_device(&fixture.path);
+    let (_three_dir, three) = second_device(&fixture.path);
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let first = hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "First")]).unwrap();
+    let second = hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Second")]).unwrap();
+    drop(hidden);
+    sync_pair(&two, "two", &fixture.path, "one");
+    sync_pair(&three, "three", &fixture.path, "one");
+
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    hidden.purge_item(first).unwrap();
+    hidden.purge_item(second).unwrap();
+    let a = hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Reused A")]).unwrap();
+    let b = hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Reused B")]).unwrap();
+    assert_eq!(BTreeSet::from([a, b]), BTreeSet::from([first, second]), "both freed rows are reused");
+    drop(hidden);
+
+    sync_pair(&three, "three", &fixture.path, "one");
+    sync_pair(&two, "two", &three, "three");
+    assert_eq!(hidden_titles(&two, HIDDEN), ["Reused A", "Reused B"], "a device that learns the change second hand sees only the new entries");
+    let mut hidden = Vault::unlock(&two, HIDDEN).unwrap();
+    hidden.update(a, &[Change::set(field::USERNAME, "two")]).unwrap();
+    hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "On two")]).unwrap();
+    drop(hidden);
+    sync_pair(&two, "two", &fixture.path, "one");
+    sync_pair(&three, "three", &two, "two");
+    sync_pair(&three, "three", &fixture.path, "one");
+    for path in [&fixture.path, &two, &three] {
+        assert_eq!(hidden_titles(path, HIDDEN), ["On two", "Reused A", "Reused B"]);
+        assert_eq!(Vault::unlock(path, HIDDEN).unwrap().item(a).unwrap().value(field::USERNAME), Some("two"));
+        let shape = shape(path, 0);
+        assert!(shape.widest <= 2, "rows per id stay bounded, got {}", shape.widest);
+    }
+}
+
+#[test]
+fn a_deleted_space_closes_on_every_device_and_can_be_created_again() {
+    let (fixture, vault) = roomy_fixture(Some(HIDDEN));
+    drop(vault);
+    let (_dir, other) = second_device(&fixture.path);
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let kept = hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Secret")]).unwrap();
+    drop(hidden);
+    sync_pair(&other, "other", &fixture.path, "first");
+    assert_eq!(hidden_titles(&other, HIDDEN), ["Secret"]);
+    let mut open_elsewhere = Vault::unlock(&other, HIDDEN).unwrap();
+    assert_eq!(titles(&mut open_elsewhere), ["Secret"]);
+    open_elsewhere.update(kept, &[Change::set(field::USERNAME, "offline edit")]).unwrap();
+
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    hidden.delete_hidden_space().unwrap();
+    drop(hidden);
+    sync_pair(&other, "other", &fixture.path, "first");
+    assert!(matches!(open_elsewhere.entries(), Err(Error::Rekeyed)), "a device that still had the space open closes it when the delete arrives");
+    drop(open_elsewhere);
+    sync_pair(&other, "other", &fixture.path, "first");
+    for path in [&fixture.path, &other] {
+        assert!(matches!(Vault::unlock(path, HIDDEN), Err(Error::WrongPassword)), "the deleted password opens nothing after sync");
+        assert!(shape(path, 0).widest <= 2);
+    }
+
+    let mut ordinary = Vault::unlock(&other, ORDINARY).unwrap();
+    ordinary.create_hidden_space_open(HIDDEN).unwrap();
+    drop(ordinary);
+    let mut again = Vault::unlock(&other, HIDDEN).unwrap();
+    assert!(again.entries().unwrap().is_empty(), "neither the old entry nor the offline edit comes back");
+    again.create_item(Kind::Login, &[Change::set(field::TITLE, "Second life")]).unwrap();
+    drop(again);
+    sync_pair(&other, "other", &fixture.path, "first");
+    for path in [&fixture.path, &other] {
+        assert_eq!(hidden_titles(path, HIDDEN), ["Second life"], "the recreated space opens on every device");
+        assert_eq!(hidden_titles(path, HIDDEN), ["Second life"], "and keeps opening");
+    }
+}
+
+#[test]
+fn a_space_deleted_on_a_device_that_never_opened_it_still_leaves() {
+    let (fixture, vault) = roomy_fixture(Some(HIDDEN));
+    drop(vault);
+    let (_dir, other) = second_device(&fixture.path);
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Secret")]).unwrap();
+    drop(hidden);
+    sync_pair(&other, "other", &fixture.path, "first");
+    let mut hidden = Vault::open_hidden(&other, HIDDEN).unwrap();
+    hidden.delete_hidden_space().unwrap();
+    drop(hidden);
+    sync_pair(&other, "other", &fixture.path, "first");
+    assert!(matches!(Vault::unlock(&fixture.path, HIDDEN), Err(Error::WrongPassword)), "the first device drops the space without opening it");
+    assert!(matches!(Vault::open_hidden(&fixture.path, ORDINARY), Err(Error::WrongPassword)), "opening a hidden space never accepts the ordinary password");
+}
+
+#[test]
+fn multi_device_vaults_stay_bounded_after_many_writes() {
+    let (fixture, vault) = fixture(Some(HIDDEN));
+    drop(vault);
+    let (_dir, other) = second_device(&fixture.path);
+    sync_pair(&other, "other", &fixture.path, "first");
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    for index in 0..6 {
+        hidden.create_item(Kind::Login, &[Change::set(field::TITLE, format!("Hidden {index}"))]).unwrap();
+    }
+    drop(hidden);
+    sync_pair(&other, "other", &fixture.path, "first");
+    let start = shape(&fixture.path, 0);
+    let mut first = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    let mut second = Vault::unlock(&other, ORDINARY).unwrap();
+    for round in 0..30 {
+        for index in 0..4 {
+            first.create_item(Kind::Note, &[Change::set(field::TITLE, format!("First {round} {index}"))]).unwrap();
+            second.create_item(Kind::Note, &[Change::set(field::TITLE, format!("Second {round} {index}"))]).unwrap();
+        }
+        sync_pair(&other, "other", &fixture.path, "first");
+    }
+    drop(first);
+    drop(second);
+    sync_pair(&other, "other", &fixture.path, "first");
+    for path in [&fixture.path, &other] {
+        let shape = shape(path, 0);
+        assert!(shape.widest <= 2, "re-wrapped copies never pile up on one id, got {}", shape.widest);
+        assert_eq!(shape.opaque_rows, shape.opaque_ids + shape.pairs, "every opaque row is an id's only row or the second row of a pair");
+        assert!(shape.pairs <= start.pairs + shape.opaque_ids - start.opaque_ids, "pairs only grow with new chaff");
+    }
+    assert_eq!(hidden_titles(&other, HIDDEN).len(), 6, "hidden entries survive every re-wrap on both devices");
+    assert_eq!(hidden_titles(&fixture.path, HIDDEN).len(), 6);
+}
+
+#[test]
+fn large_hidden_entries_can_be_deleted_alone_and_with_their_space() {
+    let (fixture, vault) = roomy_fixture(Some(HIDDEN));
+    drop(vault);
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let big = |title: &str| [Change::set(field::TITLE, title), Change::set("custom.one", "a".repeat(60_000)), Change::set("custom.two", "b".repeat(60_000))];
+    let single = hidden.create_item(Kind::Note, &big("Single")).unwrap();
+    let kept = hidden.create_item(Kind::Note, &big("Kept")).unwrap();
+    let buckets = opaque_buckets(&fixture.path);
+    assert!(buckets[&single].iter().any(|bucket| *bucket > 65536), "the entry is above the 64 KB bucket: {:?}", buckets[&single]);
+    hidden.purge_item(single).unwrap();
+    assert_eq!(titles(&mut hidden), ["Kept"]);
+    assert_eq!(opaque_buckets(&fixture.path)[&single], buckets[&single], "the deleted entry keeps its size bucket");
+    hidden.delete_hidden_space().unwrap();
+    drop(hidden);
+    assert_eq!(opaque_buckets(&fixture.path)[&kept], buckets[&kept], "a large entry deleted with its space keeps its size bucket");
+    assert!(matches!(Vault::unlock(&fixture.path, HIDDEN), Err(Error::WrongPassword)));
+}
+
+#[test]
+fn an_older_device_keeps_pairs_and_hidden_changes_off() {
+    let (fixture, mut vault) = fixture(None);
+    let (pair, key, fingerprint) = new_device();
+    let add = vault.sign_claim(Claim::Add { fingerprint: fingerprint.clone(), name: "Old phone".into(), kind: DeviceKind::Mobile }).unwrap();
+    vault.add_statements(&[add]).unwrap();
+    let ids = opaque_ids(&fixture.path);
+    let db = rusqlite::Connection::open(&fixture.path).unwrap();
+    let vault_id = vault.header().unwrap().vault;
+    for id in &ids {
+        db.execute("DELETE FROM versions WHERE id = ?1", [id]).unwrap();
+    }
+    db.execute("DELETE FROM versions WHERE id = ?1", [hidden::aux_id(vault_id)]).unwrap();
+    drop(db);
+    drop(vault);
+    let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    for index in 0..20 {
+        ordinary.create_item(Kind::Login, &[Change::set(field::TITLE, format!("Site {index}"))]).unwrap();
+    }
+    ordinary.create_hidden_space_open(HIDDEN).unwrap();
+    drop(ordinary);
+    let shape = shape(&fixture.path, 0);
+    assert_eq!(shape.pairs, 0, "nothing is paired while a device that has not reported version {APP_VERSION} is in the vault");
+    assert!(shape.widest <= 1);
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    assert!(hidden.hidden_status().unwrap().unwrap().waiting_for_devices);
+    assert!(hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Secret")]).is_err(), "hidden writes wait for every device");
+    assert!(matches!(hidden.delete_hidden_space(), Err(Error::Invalid(_))), "deleting waits for every device too");
+    drop(hidden);
+    let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    ordinary.add_statements(&[profile_statement(&pair, &key, &fingerprint, APP_VERSION)]).unwrap();
+    ordinary.create_item(Kind::Login, &[Change::set(field::TITLE, "After update")]).unwrap();
+    drop(ordinary);
+    assert!(shape_of(&fixture.path).pairs > 0, "pairs start once the last device reports version {APP_VERSION}");
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Secret")]).unwrap();
+    assert_eq!(titles(&mut hidden), ["Secret"]);
+}
+
+fn shape_of(path: &PathBuf) -> Shape {
+    shape(path, 0)
+}
+
+fn insert_raw(path: &Path, id: tessera_core::Id, vector: &tessera_core::vector::Vector, epoch: u32, blob: &[u8]) {
+    let db = rusqlite::Connection::open(path).unwrap();
+    let seq: i64 = db.query_row("SELECT value FROM meta WHERE key = 'seq'", [], |row| row.get::<_, Vec<u8>>(0)).map(|bytes| i64::from_be_bytes(bytes.try_into().unwrap())).unwrap() + 1;
+    db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('seq', ?1)", [(seq as u64).to_be_bytes().to_vec()]).unwrap();
+    let hash = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, blob).as_ref().to_vec();
+    db.execute(
+        "INSERT INTO versions (id, hash, vector, epoch, blob, seq, source) VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL)",
+        rusqlite::params![id, hash, vector.to_bytes(), epoch, blob, seq],
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_hidden_entry_written_by_the_previous_release_keeps_working() {
+    let (fixture, vault) = fixture(Some(HIDDEN));
+    let header = vault.header().unwrap();
+    let device = vault.device().unwrap();
+    drop(vault);
+    let keys = hidden::HiddenKeys::derive(&header.kdf.stretch(HIDDEN).unwrap()).unwrap();
+    let outer = hidden::outer_key_for(&header).unwrap();
+    let chaff = shape_free_single(&fixture.path);
+    let db = rusqlite::Connection::open(&fixture.path).unwrap();
+    db.execute("DELETE FROM versions WHERE id = ?1", [chaff]).unwrap();
+    drop(db);
+    let stamp = tessera_core::clock::Stamp { millis: 1_700_000_000_000, counter: 0, device };
+    let mut legacy = tessera_core::Item::new(chaff, Kind::Login, stamp);
+    legacy.set(field::TITLE, Some("From 1.2".into()), false, stamp);
+    let blob = hidden::seal_hidden(&outer, &keys, header.epoch, &legacy).unwrap();
+    let vector: tessera_core::vector::Vector = [(device, 9_000)].into_iter().collect();
+    insert_raw(&fixture.path, chaff, &vector, header.epoch, &blob);
+
+    let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    for index in 0..10 {
+        ordinary.create_item(Kind::Login, &[Change::set(field::TITLE, format!("Site {index}"))]).unwrap();
+    }
+    drop(ordinary);
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    assert_eq!(titles(&mut hidden), ["From 1.2"], "a single-row entry with a device vector still opens");
+    hidden.update(chaff, &[Change::set(field::USERNAME, "edited")]).unwrap();
+    assert_eq!(hidden.item(chaff).unwrap().value(field::USERNAME), Some("edited"));
+    hidden.purge_item(chaff).unwrap();
+    assert!(titles(&mut hidden).is_empty());
+    drop(hidden);
+    assert!(shape_of(&fixture.path).widest <= 2);
+}
+
+fn shape_free_single(path: &PathBuf) -> tessera_core::Id {
+    let buckets = opaque_buckets(path);
+    *buckets.iter().find(|(_, sizes)| sizes.len() == 1 && sizes[0] == 1024).map(|(id, _)| id).unwrap()
+}
+
+fn lived_in(hidden_size: usize, delete: bool) -> (Shape, bool) {
+    let (fixture, vault) = fixture(if hidden_size > 0 { Some(HIDDEN) } else { None });
+    drop(vault);
+    let created = last_seq(&fixture.path);
+    let mut live: Vec<tessera_core::Id> = Vec::new();
+    let mut weaker = false;
+    let mut step = 0u64;
+    for round in 0..8 {
+        let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+        for index in 0..4 {
+            ordinary.create_item(Kind::Login, &[Change::set(field::TITLE, format!("Site {round} {index}"))]).unwrap();
+        }
+        drop(ordinary);
+        if hidden_size == 0 {
+            continue;
+        }
+        let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+        for _ in 0..3 {
+            step += 1;
+            if live.len() < hidden_size && step % 3 != 0 {
+                live.push(hidden.create_item(Kind::Login, &[Change::set(field::TITLE, format!("Hidden {step}"))]).unwrap());
+            } else if step % 2 == 0 && !live.is_empty() {
+                hidden.purge_item(live.remove(0)).unwrap();
+            } else if let Some(id) = live.last() {
+                hidden.update(*id, &[Change::set(field::USERNAME, format!("user {step}"))]).unwrap();
+            }
+        }
+        weaker |= hidden.hidden_status().unwrap().unwrap().weaker_deniability;
+    }
+    if delete {
+        let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+        hidden.delete_hidden_space().unwrap();
+    }
+    (shape(&fixture.path, created), weaker)
+}
+
+#[test]
+fn a_single_copy_of_a_vault_with_hidden_spaces_stays_inside_what_plain_vaults_show() {
+    let vaults = 24;
+    let plain: Vec<Shape> = (0..vaults).map(|_| lived_in(0, false).0).collect();
+    let hidden: Vec<(Shape, bool)> = (0..vaults).map(|index| lived_in(6, index % 2 == 0)).collect();
+    let share = |shape: &Shape| shape.pairs as f64 / shape.opaque_ids as f64;
+    let plain_ids: BTreeSet<usize> = plain.iter().map(|shape| shape.ids).collect();
+    let plain_run = plain.iter().map(|shape| shape.longest_run).max().unwrap();
+    let plain_low = plain.iter().map(share).fold(f64::MAX, f64::min);
+    let plain_high = plain.iter().map(share).fold(0.0, f64::max);
+    eprintln!("plain pair share {plain_low:.3}..{plain_high:.3}, longest opaque run {plain_run}, ids {plain_ids:?}");
+    assert!(plain_low < hidden::PAIR_MIN + 0.2 * (hidden::PAIR_SHARE - hidden::PAIR_MIN), "plain vaults pair few rows too");
+    assert!(plain_high > hidden::PAIR_SHARE - 0.2 * (hidden::PAIR_SHARE - hidden::PAIR_MIN), "plain vaults pair many rows too");
+    for shape in &plain {
+        assert!(shape.widest <= 2 && shape.on_buckets);
+        assert!(shape.pairs <= hidden::pair_cap(shape.opaque_ids));
+    }
+    for (index, (shape, weaker)) in hidden.iter().enumerate() {
+        eprintln!("hidden vault {index}: pair share {:.3}, longest opaque run {}, weaker {weaker}", share(shape), shape.longest_run);
+        assert!(shape.widest <= 2, "a hidden entry never adds a third row");
+        assert!(shape.on_buckets, "every hidden row sits on a size bucket");
+        assert!(plain_ids.contains(&shape.ids), "a hidden space adds no id: {} vs {plain_ids:?}", shape.ids);
+        assert!(
+            shape.longest_run <= 2 * hidden::SWEEP_MAX,
+            "a hidden session or delete leaves no opaque block longer than two cover sweeps in a row: {}",
+            shape.longest_run
+        );
+        if !weaker {
+            assert!(shape.pairs <= hidden::pair_cap(shape.opaque_ids), "the paired share stays where plain vaults are");
+        }
+    }
+}
+
+#[test]
+fn plain_vaults_re_wrap_blocks_of_opaque_rows_now_and_then() {
+    let (fixture, vault) = fixture(None);
+    drop(vault);
+    let mut blocks = Vec::new();
+    for _ in 0..400 {
+        let before = last_seq(&fixture.path);
+        drop(Vault::unlock(&fixture.path, ORDINARY).unwrap());
+        let written = last_seq(&fixture.path) - before;
+        if written > 0 {
+            blocks.push(written as usize);
+        }
+    }
+    let longest = blocks.iter().copied().max().unwrap_or(0);
+    eprintln!("blocks written by plain unlocks: {blocks:?}");
+    assert!(longest >= hidden::SWEEP_MIN, "a plain unlock now and then re-wraps a block of opaque rows, the longest was {longest}");
+    assert!(blocks.iter().all(|block| *block <= hidden::SWEEP_MAX + hidden::DAILY_CAP * 2 + 1), "a sweep stays within its bound: {blocks:?}");
+    let shape = shape(&fixture.path, 0);
+    assert!(shape.widest <= 2 && shape.opaque_rows == shape.opaque_ids + shape.pairs, "sweeps only replace rows they copy");
 }

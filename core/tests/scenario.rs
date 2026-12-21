@@ -3250,15 +3250,23 @@ fn ordinary_items_snapshot(vault: &mut Vault) -> BTreeMap<Id, Item> {
     vault.items().unwrap().cloned().map(|item| (item.id, item)).collect()
 }
 
-type ColumnProfile = (usize, Vec<(u32, usize, usize, bool, usize)>);
+struct RawShape {
+    rows: Vec<(u32, usize, usize, bool, usize)>,
+    ids: usize,
+    opaque_ids: usize,
+    pairs: usize,
+    widest: usize,
+}
 
-fn column_profile(path: &PathBuf) -> std::result::Result<ColumnProfile, String> {
+fn column_profile(path: &PathBuf) -> std::result::Result<RawShape, String> {
+    let vault = Replica::open(path).map_err(|error| error.to_string())?.header().map_err(|error| error.to_string())?.ok_or("no header")?.vault;
+    let outer = tessera_core::hidden::outer_key_for_vault(vault).map_err(|error| error.to_string())?;
     let db = rusqlite::Connection::open(path).map_err(|error| error.to_string())?;
     let mut statement = db.prepare("SELECT id, vector, epoch, blob, source FROM versions ORDER BY id, seq").map_err(|error| error.to_string())?;
     let rows = statement
         .query_map([], |row| {
             Ok((
-                row.get::<_, Vec<u8>>(0)?,
+                row.get::<_, Id>(0)?,
                 row.get::<_, Vec<u8>>(1)?,
                 row.get::<_, u32>(2)?,
                 row.get::<_, Vec<u8>>(3)?,
@@ -3268,14 +3276,24 @@ fn column_profile(path: &PathBuf) -> std::result::Result<ColumnProfile, String> 
         .map_err(|error| error.to_string())?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(|error| error.to_string())?;
-    let mut latest: std::collections::BTreeMap<Vec<u8>, (u32, usize, usize, bool, usize)> = std::collections::BTreeMap::new();
+    let mut groups: BTreeMap<Id, (usize, bool)> = BTreeMap::new();
+    let mut profile = Vec::new();
     for (id, vector, epoch, blob, source) in &rows {
         let bucket = tessera_core::hidden::bucket_of_blob(blob.len()).unwrap_or(blob.len());
-        latest.insert(id.clone(), (*epoch, id.len(), vector.len(), source.is_some(), bucket));
+        profile.push((*epoch, id.0.len(), vector.len(), source.is_some(), bucket));
+        let opaque = tessera_core::hidden::outer_open(&outer, *epoch, *id, blob).is_ok();
+        let group = groups.entry(*id).or_insert((0, true));
+        group.0 += 1;
+        group.1 &= opaque;
     }
-    let mut profile: Vec<(u32, usize, usize, bool, usize)> = latest.values().copied().collect();
     profile.sort();
-    Ok((latest.len(), profile))
+    Ok(RawShape {
+        rows: profile,
+        ids: groups.len(),
+        opaque_ids: groups.values().filter(|(_, opaque)| *opaque).count(),
+        pairs: groups.values().filter(|(count, opaque)| *opaque && *count == 2).count(),
+        widest: groups.values().map(|(count, _)| *count).max().unwrap_or(0),
+    })
 }
 
 fn rule9_device() -> (aws_lc_rs::signature::PqdsaKeyPair, Vec<u8>, String) {
@@ -3643,15 +3661,32 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
         left.sort();
         right.sort();
         assert_eq!(left, right, "rule 9: hidden model differs at step {step}: {}", describe_hidden(&state, &actions[..=step]));
-        let (hidden_rows, hidden_profile) = column_profile(&hidden_path)?;
-        let (plain_rows, plain_profile) = column_profile(&plain_path)?;
-        assert_eq!(hidden_rows, plain_rows, "rule 9: row counts differ at step {step}: {hidden_rows} vs {plain_rows}");
-        assert_eq!(hidden_profile.len(), plain_profile.len());
-        assert!(hidden_profile.iter().all(|row| row.0 == 1 && row.1 == 16 && row.2 > 0 && !row.3), "rule 9: plain columns look ordinary: {hidden_profile:?}");
-        assert_eq!(hidden_profile, plain_profile, "rule 9: plain columns differ at step {step}");
-        let hidden_sizes = blob_sizes(&hidden_path)?;
-        let plain_sizes = blob_sizes(&plain_path)?;
-        assert_eq!(hidden_sizes, plain_sizes, "rule 9: size distributions differ at step {step}");
+        let hidden_shape = column_profile(&hidden_path)?;
+        let plain_shape = column_profile(&plain_path)?;
+        let weaker = hidden_view.hidden_status().map_err(|error| error.to_string())?.is_some_and(|status| status.weaker_deniability);
+        for (name, shape) in [("hidden", &hidden_shape), ("plain", &plain_shape)] {
+            assert!(
+                shape.rows.iter().all(|row| row.0 == 1 && row.1 == 16 && row.2 > 0 && row.2 <= 48 && !row.3),
+                "rule 9: plain columns of the {name} vault look ordinary at step {step}: {:?}",
+                shape.rows
+            );
+            assert!(shape.widest <= 2, "rule 9: an id of the {name} vault holds {} rows at step {step}", shape.widest);
+        }
+        let plain_sizes: BTreeSet<usize> = plain_shape.rows.iter().map(|row| row.4).collect();
+        assert!(
+            hidden_shape.rows.iter().all(|row| plain_sizes.contains(&row.4) || tessera_core::hidden::bucket_of_blob(row.4 + 2 * tessera_core::crypto::SEAL_OVERHEAD).is_some()),
+            "rule 9: a row of the hidden vault has a size no plain vault writes at step {step}"
+        );
+        assert!(plain_shape.pairs <= tessera_core::hidden::pair_cap(plain_shape.opaque_ids), "rule 9: a plain vault exceeds its own pair share at step {step}");
+        if !weaker {
+            assert_eq!(hidden_shape.ids, plain_shape.ids, "rule 9: id counts differ at step {step}: {} vs {}", hidden_shape.ids, plain_shape.ids);
+            assert!(
+                hidden_shape.pairs <= tessera_core::hidden::pair_cap(hidden_shape.opaque_ids),
+                "rule 9: the hidden vault shows more paired ids than any plain vault at step {step}: {} of {}",
+                hidden_shape.pairs,
+                hidden_shape.opaque_ids
+            );
+        }
     }
     Ok(actions.len())
 }
@@ -3676,22 +3711,6 @@ fn hidden_id(vault: &mut Vault, state: &HiddenRules, key: u16) -> std::result::R
         .find(|item| item.value(field::TITLE) == Some(title.as_str()))
         .map(|item| item.id)
         .ok_or_else(|| format!("hidden entry {title} is missing"))
-}
-
-fn blob_sizes(path: &PathBuf) -> std::result::Result<Vec<usize>, String> {
-    let db = rusqlite::Connection::open(path).map_err(|error| error.to_string())?;
-    let mut statement = db.prepare("SELECT id, blob FROM versions ORDER BY id, seq").map_err(|error| error.to_string())?;
-    let mut latest: std::collections::BTreeMap<Vec<u8>, Vec<u8>> = std::collections::BTreeMap::new();
-    for row in statement.query_map([], |row| Ok((row.get::<_, Vec<u8>>(0)?, row.get::<_, Vec<u8>>(1)?))).map_err(|error| error.to_string())? {
-        let (id, blob) = row.map_err(|error| error.to_string())?;
-        latest.insert(id, blob);
-    }
-    let mut out: Vec<usize> = latest
-        .values()
-        .map(|blob| tessera_core::hidden::bucket_of_blob(blob.len()).unwrap_or(blob.len()))
-        .collect();
-    out.sort();
-    Ok(out)
 }
 
 #[test]

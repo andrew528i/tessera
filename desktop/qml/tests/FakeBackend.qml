@@ -81,6 +81,16 @@ QtObject {
     }
     function typedValue(name, text) { return text }
     function typedShown(name, value) { return value }
+    function fieldProblem(name, value) {
+        const digits = value.replace(/\D/g, "").length
+        if (name === "card.number" && value.trim() && (digits < 12 || digits > 19)) {
+            return "Card numbers have 12 to 19 digits."
+        }
+        if (name === "card.expiry" && value.trim() && !/^(0[1-9]|1[0-2])\/?\d{2}$/.test(value.trim())) {
+            return "Enter the month and year, for example 08/29."
+        }
+        return ""
+    }
     function totpReplacement(oldValue, newValue, site) { fake.record("totpReplacement", [oldValue, newValue, site]); return fake.nextTotpReplacement }
     function cardFace(number, url, tile) { return "{\"label\":\"VISA\",\"start\":\"#1a2a6c\",\"end\":\"#2f55c4\"}" }
     function qrMatrix(text) {
@@ -136,7 +146,7 @@ QtObject {
     function editEntry(path) { record("editEntry", [path]) }
     function saveEntry(request) { record("saveEntry", [request]) }
     function saveEntryFrom(editor, request) { record("saveEntryFrom", [editor, request]); fake.saveEntry(request) }
-    function revertVersion(path, version) { record("revertVersion", [path, version]) }
+    function revertVersion(path, version, message) { record("revertVersion", [path, version, message]) }
     function changePassword(current, fresh, confirm, hidden, hiddenConfirm) { record("changePassword", [current, fresh, confirm, hidden, hiddenConfirm]) }
     function recover(password) { record("recover", [password]) }
     function initVault(password, confirm, name, importAfter, hidden, hiddenConfirm) { record("initVault", [password, confirm, name, importAfter, hidden, hiddenConfirm]) }

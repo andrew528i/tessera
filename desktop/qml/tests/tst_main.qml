@@ -359,6 +359,97 @@ TestCase {
         main.cancelEditor()
     }
 
+    function test_escape_in_the_editor_asks_before_throwing_edits_away() {
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        main.startEdit()
+        main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "secret", "urls": "", "notes": "", "totp": "" }, "snap", [])
+        settle()
+        const username = named("entryUsernameField")
+        username.forceActiveFocus()
+        keyClick(Qt.Key_Escape)
+        settle()
+        verify(!main.editing, "an untouched editor closes at once")
+        main.startEdit()
+        main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "secret", "urls": "", "notes": "", "totp": "" }, "snap", [])
+        settle()
+        named("entryUsernameField").text = "changed"
+        named("entryUsernameField").forceActiveFocus()
+        keyClick(Qt.Key_Escape)
+        settle()
+        verify(main.editing, "Escape alone never drops an edit")
+        tryVerify(() => effectivelyVisible(named("discardKeepEditing")), 3000)
+        press("discardKeepEditing")
+        settle()
+        verify(main.editing)
+        compare(named("entryUsernameField").text, "changed", "keep editing keeps what was typed")
+        press("laterButton")
+        settle()
+        press("discardAccept")
+        settle()
+        verify(!main.editing)
+    }
+
+    function test_a_new_entry_starts_without_the_last_entrys_icon() {
+        main.setWebsiteIcon("github.com", "data:image/png;base64,AAAA", 3)
+        main.entries = main.entries.map(entry => entry.path === "/Work/GitHub" ? Object.assign({}, entry, { "icon": "data:image/png;base64,AAAA" }) : entry)
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.startNew("")
+        main.setEditorValues("", { "username": "", "password": "", "urls": "", "notes": "", "totp": "" }, "", [])
+        settle()
+        compare(named("mainEditor").iconSource, "")
+        main.cancelEditor()
+    }
+
+    function test_invalid_card_values_block_saving_and_say_why() {
+        main.startNew("")
+        main.setEditorValues("", {}, "", [])
+        settle()
+        named("mainEditor").chooseKind("card")
+        named("entryTitleField").text = "Visa"
+        settle()
+        const save = named("saveEntryButton")
+        verify(save.enabled)
+        named("entryCardNumberField").text = "12ab34"
+        settle()
+        verify(!save.enabled, "a four digit card number cannot be saved")
+        compare(named("entrySaveHint").text, "Card numbers have 12 to 19 digits.")
+        named("entryCardNumberField").text = "4111 1111 1111 1111"
+        named("entryCardExpiryField").text = "13/99"
+        settle()
+        verify(!save.enabled)
+        compare(named("entrySaveHint").text, "Enter the month and year, for example 08/29.")
+        named("entryCardExpiryField").text = "08/29"
+        settle()
+        verify(save.enabled)
+        compare(named("entrySaveHint").text, "")
+        main.cancelEditor()
+    }
+
+    function test_the_one_time_code_counts_down_and_refreshes_itself() {
+        const now = Date.now() / 1000
+        main.selectEntry("/Work/GitHub")
+        main.detailsEntry = Object.assign({}, main.detailsEntry, { "hasTotp": true, "totpPeriod": 30 })
+        verify(!effectivelyVisible(named("mainDetails")), "nothing of the entry is drawn before its values arrive")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", now + 3)
+        settle()
+        verify(effectivelyVisible(named("mainDetails")))
+        compare(named("detailsTotpCode").text, "482 913", "the code is there in the first frame")
+        const seconds = named("totpSeconds")
+        const first = Number(seconds.text)
+        verify(first >= 2 && first <= 3, "seconds: " + seconds.text)
+        tryVerify(() => Number(seconds.text) < first, 2500, "the countdown ticks")
+        fake.calls = []
+        tryVerify(() => fake.last("loadDetails") !== null, 4000, "an expired code asks for the next one")
+        compare(named("detailsTotpCode").text, "··· ···")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "551204", Date.now() / 1000 + 30)
+        settle()
+        compare(named("detailsTotpCode").text, "551 204")
+        verify(Number(named("totpSeconds").text) > 25)
+    }
+
     function test_a_mutation_refreshes_the_open_entry_details() {
         main.selectEntry("/Work/GitHub")
         settle()
@@ -904,21 +995,65 @@ TestCase {
         compare(main.trash.length, 0)
     }
 
-    function test_history_lists_versions_and_restores_a_confirmed_one() {
+    function historyForTest(path) {
+        return { "path": path, "versions": [
+            { "version": { "m": 2000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 600000, "differs": [], "fields": [
+                { "name": "username", "label": "Username", "value": "octocat", "shown": "octocat", "masked": "••••••••••", "secret": false, "multiline": false, "differs": false }
+            ] },
+            { "version": { "m": 1000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 3600000, "differs": ["Username", "Password"], "fields": [
+                { "name": "username", "label": "Username", "value": "old-cat", "shown": "old-cat", "masked": "••••••••••", "secret": false, "multiline": false, "differs": true },
+                { "name": "password", "label": "Password", "value": "hunter2", "shown": "hunter2", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }
+            ] }
+        ] }
+    }
+
+    function test_history_shows_what_changed_and_restores_a_confirmed_version() {
         main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
         settle()
         press("historyTab")
+        compare(main.detailsTab, "history")
         compare(fake.last("loadHistory"), ["loadHistory", "/Work/GitHub"])
-        main.handleScreen("history", [
-            { "version": { "m": 1000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 3600000, "fields": [{ "name": "password", "value": null, "protected": true }] }
-        ])
+        verify(effectivelyVisible(item("Loading history…")), "the list never claims to be empty before it loads")
+        verify(!effectivelyVisible(named("historyEmpty")))
+        main.handleScreen("history", historyForTest("/Work/GitHub"))
         settle()
-        compare(main.historyVersions.length, 1)
-        tryVerify(() => named("restoreVersion:1000") !== null, 3000, "the version is listed")
+        tryVerify(() => named("versionSummary:1") !== null, 3000, "the versions are listed")
+        compare(named("versionSummary:0").text, "Same as now")
+        compare(named("versionSummary:1").text, "Different from now: Username, Password")
+        verify(named("versionDate:1").text.length > 0)
+        verify(named("restoreVersion:1000") === null || !effectivelyVisible(named("restoreVersion:1000")), "a closed version shows no actions")
+        press("version:1")
+        settle()
+        compare(named("versionValue:username").text, "old-cat")
+        compare(named("versionValue:password").text, "••••••••••")
+        press("versionShow:password")
+        compare(named("versionValue:password").text, "hunter2")
+        press("versionCopy:password")
+        compare(fake.last("copyValue").slice(1, 2), ["hunter2"])
         press("restoreVersion:1000")
-        verify(main.visible)
-        main.restoreVersion(main.historyVersions[0].version)
-        compare(fake.last("revertVersion"), ["revertVersion", "/Work/GitHub", JSON.stringify({ "m": 1000, "c": 1, "d": "00000000000000000000000000000000" })])
+        settle()
+        press("restoreVersionAccept")
+        const restored = fake.last("revertVersion")
+        compare(restored.slice(0, 2), ["revertVersion", "/Work/GitHub"])
+        compare(JSON.parse(restored[2]), { "m": 1000, "c": 1, "d": "00000000000000000000000000000000" })
+        verify(restored[3].indexOf("GitHub") >= 0, "the message names the restored entry: " + restored[3])
+        compare(main.detailsTab, "details")
+    }
+
+    function test_history_never_shows_another_entrys_versions() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.openHistory()
+        main.selectEntry("/Work/GitLab")
+        main.openHistory()
+        main.handleScreen("history", historyForTest("/Work/GitHub"))
+        settle()
+        verify(!effectivelyVisible(named("historyList")), "a late reply for GitHub is not shown under GitLab")
+        verify(named("restoreVersion:1000") === null || !effectivelyVisible(named("restoreVersion:1000")))
+        main.handleScreen("history", { "path": "/Work/GitLab", "versions": [] })
+        settle()
+        verify(effectivelyVisible(named("historyEmpty")))
     }
 
     function test_password_health_groups_and_opens_entries() {
@@ -1213,7 +1348,6 @@ TestCase {
         compare(main.selectedPath, "")
         compare(main.detailsLoading, false)
         verify(effectivelyVisible(named("detailsEmpty")))
-        verify(!effectivelyVisible(named("detailsTabs")))
         verify(!effectivelyVisible(named("detailsTab")))
         verify(!effectivelyVisible(named("historyTab")))
         verify(!effectivelyVisible(named("mainDetails")))
@@ -1228,37 +1362,43 @@ TestCase {
         main.selectedPath = ""
         settle()
         verify(effectivelyVisible(named("detailsEmpty")))
-        verify(!effectivelyVisible(named("detailsTabs")))
         verify(!effectivelyVisible(named("mainDetails")))
         compare(main.detailsLoading, false)
         compare(main.detailsLoaded, false)
         compare(Object.keys(main.detailsEntry).length, 0)
     }
 
-    function test_details_actions_stay_on_one_row_at_the_minimum_window_width() {
+    function test_edit_is_a_header_action_and_move_to_trash_lives_in_the_editor() {
         main.width = 720
         main.height = 480
         settle()
         main.selectEntry("/Work/GitHub")
         main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", 2000000030)
         settle()
-        verify(named("detailsOpenButton") === null)
         const edit = named("detailsEditButton")
-        const trash = named("detailsDeleteButton")
-        const pane = named("detailsPane")
-        verify(edit && trash && pane)
-        verify(edit.visible && trash.visible)
-        verify(named("detailsActionSeparator") === null, "the action row has no separator")
-        const editY = edit.mapToItem(main.contentItem, 0, 0).y
-        compare(trash.mapToItem(main.contentItem, 0, 0).y, editY)
-        const left = pane.mapToItem(main.contentItem, 0, 0).x
-        const right = left + pane.width
-        verify(edit.mapToItem(main.contentItem, 0, 0).x >= left)
-        verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= right + 0.5)
+        const title = named("detailsTitle")
         const column = named("detailsColumn")
-        verify(column !== null)
-        const contentRight = column.mapToItem(main.contentItem, column.width, 0).x
-        verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= contentRight + 0.5, "the actions stay inside the padded details content")
+        verify(effectivelyVisible(edit))
+        verify(!effectivelyVisible(named("detailsDeleteButton")), "the details view has no Move to trash")
+        verify(Math.abs(edit.mapToItem(main.contentItem, 0, 0).y - title.mapToItem(main.contentItem, 0, 0).y) < 4, "Edit sits in the header next to the title")
+        verify(edit.mapToItem(main.contentItem, edit.width, 0).x <= column.mapToItem(main.contentItem, column.width, 0).x + 0.5)
+        click(edit)
+        compare(fake.last("editEntry"), ["editEntry", "/Work/GitHub"])
+        main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "secret", "urls": "https://github.com", "notes": "", "totp": "" }, "1", [])
+        settle()
+        const trash = named("entryTrashButton")
+        const pane = named("detailsPane")
+        verify(effectivelyVisible(trash))
+        const bottom = pane.mapToItem(main.contentItem, 0, pane.height).y
+        const right = pane.mapToItem(main.contentItem, pane.width, 0).x
+        verify(trash.mapToItem(main.contentItem, 0, trash.height).y <= bottom + 0.5, "Move to trash is inside the pane")
+        verify(trash.mapToItem(main.contentItem, 0, trash.height).y >= bottom - 40, "Move to trash sits at the bottom")
+        verify(trash.mapToItem(main.contentItem, trash.width, 0).x >= right - 40, "Move to trash sits at the right")
+        const save = named("saveEntryButton")
+        verify(save.mapToItem(main.contentItem, 0, save.height).y <= pane.mapToItem(main.contentItem, 0, 0).y + 80, "Save is in the editor header")
+        click(trash)
+        compare(fake.last("deleteEntries"), ["deleteEntries", JSON.stringify(["/Work/GitHub"])])
+        verify(!main.editing)
     }
 
     function test_narrow_window_keeps_the_long_label_wrapped_and_actions_fitting() {
@@ -1286,15 +1426,12 @@ TestCase {
         settle()
         verify(named("detailsOpenButton") === null)
         const edit = named("detailsEditButton")
-        const trash = named("detailsDeleteButton")
         const pane = named("detailsPane")
-        verify(edit && trash && pane)
-        verify(edit.visible && trash.visible)
+        verify(edit && pane)
+        verify(effectivelyVisible(edit))
         const left = pane.mapToItem(main.contentItem, 0, 0).x
         verify(edit.mapToItem(main.contentItem, 0, 0).x >= left - 0.5)
-        verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= left + pane.width + 0.5, "both actions fit in the details pane")
-        const editY = edit.mapToItem(main.contentItem, 0, 0).y
-        compare(trash.mapToItem(main.contentItem, 0, 0).y, editY)
+        verify(edit.mapToItem(main.contentItem, edit.width, 0).x <= left + pane.width + 0.5, "Edit fits in the details pane")
     }
 
     function test_every_settings_label_starts_on_the_same_x() {

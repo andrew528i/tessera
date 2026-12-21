@@ -1,0 +1,3 @@
+New:
+- Any number of hidden spaces, each with its own password; long-press the Settings title to create or delete one
+- Deleting a hidden space takes effect on this phone at once and on your other devices when they sync

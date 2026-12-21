@@ -1,0 +1,3 @@
+Nouveau :
+- Autant d’espaces cachés que voulu, chacun avec son propre mot de passe ; appuyez longuement sur le titre Paramètres pour en créer ou supprimer un
+- Supprimer un espace caché prend effet immédiatement sur ce téléphone et sur vos autres appareils à leur prochaine synchronisation

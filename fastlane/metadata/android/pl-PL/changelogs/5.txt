@@ -1,0 +1,3 @@
+Nowości:
+- Dowolna liczba ukrytych przestrzeni, każda z własnym hasłem; przytrzymaj tytuł Ustawień, aby utworzyć lub usunąć przestrzeń
+- Usunięcie ukrytej przestrzeni działa od razu na tym telefonie, a na innych urządzeniach przy następnej synchronizacji

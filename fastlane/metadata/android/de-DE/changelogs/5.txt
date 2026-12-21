@@ -1,0 +1,3 @@
+Neu:
+- Beliebig viele versteckte Bereiche, jeder mit eigenem Passwort; halte den Einstellungstitel gedrückt, um einen zu erstellen oder zu löschen
+- Das Löschen eines versteckten Bereichs wirkt auf diesem Telefon sofort und auf anderen Geräten beim nächsten Abgleich

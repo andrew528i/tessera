@@ -1,0 +1,3 @@
+Novità:
+- Qualsiasi numero di spazi nascosti, ognuno con la propria password; tieni premuto il titolo Impostazioni per crearne o eliminarne uno
+- Eliminare uno spazio nascosto ha effetto subito su questo telefono e sugli altri dispositivi alla prossima sincronizzazione

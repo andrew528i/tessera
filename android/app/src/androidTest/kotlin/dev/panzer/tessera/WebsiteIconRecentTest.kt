@@ -38,7 +38,7 @@ class WebsiteIconRecentTest {
 
     private fun freshVault() {
         runBlocking {
-            if (app.vault.stage.value != Stage.Unpaired) runCatching { app.reset(password) }.onFailure { app.resetUnlocked() }
+            if (app.vault.stage.value != Stage.Unpaired) runCatching { app.reset(password) }
             app.settings.setSetupSeen(SETUP_VERSION)
             app.settings.setWebsiteIcons(true)
             app.vault.createVault(password, "Icon phone")

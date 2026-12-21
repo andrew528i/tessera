@@ -9,7 +9,10 @@ ColumnLayout {
     property alias field: field
     property bool secret: false
     property bool echo: false
+    property string error: ""
+    property string hint: ""
     signal edited(string text)
+    signal accepted()
     Layout.fillWidth: true
     spacing: theme.spaceXs
 
@@ -22,28 +25,67 @@ ColumnLayout {
     }
     Rectangle {
         Layout.fillWidth: true
-        Layout.preferredHeight: 34
+        Layout.preferredHeight: theme.fieldHeight
         radius: theme.radiusM
         color: theme.base
-        border.width: 1
-        border.color: field.activeFocus ? theme.highlight : theme.mid
+        border.width: field.activeFocus ? 2 : 1
+        border.color: field.activeFocus ? theme.highlight : (labeledRoot.error.length > 0 ? theme.danger : theme.mid)
         TextInput {
             id: field
+            objectName: labeledRoot.objectName.length > 0 ? labeledRoot.objectName + "Field" : ""
             anchors.left: parent.left
-            anchors.right: parent.right
+            anchors.right: labeledRoot.secret ? showToggle.left : parent.right
             anchors.verticalCenter: parent.verticalCenter
             anchors.leftMargin: theme.spaceL
-            anchors.rightMargin: theme.spaceL
+            anchors.rightMargin: labeledRoot.secret ? theme.spaceXs : theme.spaceL
             color: theme.windowText
             selectionColor: theme.highlight
             selectedTextColor: theme.highlightedText
             font.pixelSize: theme.fontBody
-            echoMode: parent.parent.secret && !parent.parent.echo ? TextInput.Password : TextInput.Normal
+            echoMode: labeledRoot.secret && !labeledRoot.echo ? TextInput.Password : TextInput.Normal
             clip: true
+            activeFocusOnTab: true
+            selectByMouse: true
             Accessible.role: Accessible.EditableText
             Accessible.name: labeledRoot.label
             Accessible.passwordEdit: labeledRoot.secret
             onTextEdited: labeledRoot.edited(text)
+            Keys.onReturnPressed: function(event) { labeledRoot.accepted(); event.accepted = false }
+            Keys.onEnterPressed: function(event) { labeledRoot.accepted(); event.accepted = false }
         }
+        OverlayButton {
+            id: showToggle
+            visible: labeledRoot.secret
+            objectName: labeledRoot.objectName.length > 0 ? labeledRoot.objectName + "Reveal" : ""
+            variant: "quiet"
+            flush: true
+            iconName: labeledRoot.echo ? "eyeOff" : "eye"
+            iconSize: 16
+            Layout.alignment: Qt.AlignVCenter
+            width: 34
+            height: parent.height - 4
+            x: parent.width - width - 2
+            y: 2
+            Accessible.name: labeledRoot.echo ? qsTr("Hide password") : qsTr("Show password")
+            ToolTip.visible: hovered
+            ToolTip.text: labeledRoot.echo ? qsTr("Hide password") : qsTr("Show password")
+            onClicked: { labeledRoot.echo = !labeledRoot.echo; field.forceActiveFocus() }
+        }
+    }
+    Label {
+        Layout.fillWidth: true
+        visible: labeledRoot.error.length > 0
+        text: labeledRoot.error
+        color: theme.danger
+        font.pixelSize: theme.fontSmall
+        wrapMode: Text.WordWrap
+    }
+    Label {
+        Layout.fillWidth: true
+        visible: labeledRoot.error.length === 0 && labeledRoot.hint.length > 0
+        text: labeledRoot.hint
+        color: theme.placeholderText
+        font.pixelSize: theme.fontSmall
+        wrapMode: Text.WordWrap
     }
 }

@@ -85,42 +85,31 @@ Item {
                 required property int index
                 objectName: "trashRow:" + modelData.title
                 width: trashList.width
-                height: cardColumn.implicitHeight + 2 * theme.spaceXl
+                height: 56
                 radius: theme.radiusM
                 color: theme.base
                 border.width: 1
                 border.color: theme.mid
-                ColumnLayout {
-                    id: cardColumn
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: theme.spaceXl
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: theme.spaceL
+                    anchors.rightMargin: theme.spaceL
                     spacing: theme.spaceM
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: theme.spaceM
-                        EntryIcon {
-                            Layout.preferredWidth: 32
-                            Layout.preferredHeight: 32
-                            title: modelData.title
-                            source: modelData.icon || ""
-                            size: 32
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: theme.spaceXxs
-                            Label { Layout.fillWidth: true; text: modelData.title; color: theme.windowText; font.pixelSize: theme.fontBody; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                            Label { Layout.fillWidth: true; elide: Text.ElideRight; text: qsTr("Deleted %1").arg(main.timeAgo(modelData.trashed)); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
-                        }
+                    EntryIcon {
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 32
+                        title: modelData.title
+                        source: modelData.icon || ""
+                        size: 32
                     }
-                    RowLayout {
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: theme.spaceS
-                        Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
-                        OverlayButton { objectName: "restoreTrash:" + modelData.title; compact: true; variant: "quiet"; text: qsTr("Restore"); onClicked: main.restoreTrash(modelData.path) }
-                        OverlayButton { objectName: "purgeTrash:" + modelData.title; compact: true; variant: "dangerQuiet"; text: qsTr("Delete forever"); onClicked: { main.purgePath = modelData.path; purgeDialog.open() } }
+                        spacing: theme.spaceXxs
+                        Label { Layout.fillWidth: true; text: modelData.title; color: theme.windowText; font.pixelSize: theme.fontBody; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        Label { Layout.fillWidth: true; elide: Text.ElideRight; text: qsTr("Deleted %1").arg(main.timeAgo(modelData.trashed)); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
                     }
+                    OverlayButton { objectName: "restoreTrash:" + modelData.title; compact: true; variant: "quiet"; text: qsTr("Restore"); onClicked: main.restoreTrash(modelData.path) }
+                    OverlayButton { objectName: "purgeTrash:" + modelData.title; compact: true; variant: "dangerQuiet"; text: qsTr("Delete forever"); onClicked: { main.purgePath = modelData.path; purgeDialog.open() } }
                 }
             }
         }

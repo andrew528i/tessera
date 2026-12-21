@@ -5,7 +5,7 @@ pub fn looks(text: &str) -> bool {
         if trimmed.is_empty() {
             continue;
         }
-        if heading(trimmed) || bullet(trimmed) || ordered(trimmed) || quote(trimmed) || fence(trimmed) || table(trimmed) || rule(trimmed) {
+        if heading(trimmed) || bullet(trimmed) || ordered(trimmed) || quote(trimmed) || fence(trimmed) || rule(trimmed) {
             return true;
         }
         if inline(trimmed) {
@@ -49,10 +49,6 @@ fn rule(line: &str) -> bool {
     compact.len() >= 3 && (compact.chars().all(|character| character == '-') || compact.chars().all(|character| character == '*') || compact.chars().all(|character| character == '_'))
 }
 
-fn table(line: &str) -> bool {
-    line.starts_with('|') && line.ends_with('|') && line.len() > 2
-}
-
 fn table_rule(line: &str) -> bool {
     if !line.contains('|') {
         return false;
@@ -85,7 +81,7 @@ fn italic(line: &str, marker: char) -> bool {
     let characters: Vec<char> = line.chars().collect();
     let mut index = 0;
     while index < characters.len() {
-        if characters[index] != marker || (marker == '_' && index > 0 && characters[index - 1].is_alphanumeric()) {
+        if characters[index] != marker || (index > 0 && characters[index - 1].is_alphanumeric()) {
             index += 1;
             continue;
         }
@@ -97,10 +93,7 @@ fn italic(line: &str, marker: char) -> bool {
         while end < characters.len() && characters[end] != marker {
             end += 1;
         }
-        if end < characters.len()
-            && !characters[end - 1].is_whitespace()
-            && (marker != '_' || end + 1 >= characters.len() || !characters[end + 1].is_alphanumeric())
-        {
+        if end < characters.len() && !characters[end - 1].is_whitespace() && (end + 1 >= characters.len() || !characters[end + 1].is_alphanumeric()) {
             return true;
         }
         index += 1;
@@ -157,6 +150,15 @@ mod tests {
             assert!(looks(text), "{text:?}");
         }
         assert!(!looks("Hello, your Wi-Fi password is on the router."), "single sentence with - is not markdown");
+    }
+
+    #[test]
+    fn the_shared_fixture_set_agrees_with_the_android_renderer() {
+        for line in include_str!("../tests/fixtures/markdown_looks.txt").lines() {
+            let Some((expected, text)) = line.split_once('\t') else { continue };
+            let text = text.replace("\\n", "\n");
+            assert_eq!(looks(&text), expected == "1", "{text:?}");
+        }
     }
 
     #[test]

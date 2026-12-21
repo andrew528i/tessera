@@ -63,7 +63,7 @@ AppDialog {
                 variant: "primary"
                 Layout.alignment: Qt.AlignLeft
                 text: qsTr("Show code")
-                onClicked: main.api.addDevice(addName.text)
+                onClicked: main.api.addDevice(addName.text.trim())
             }
             Rectangle {
                 visible: main.invite !== null

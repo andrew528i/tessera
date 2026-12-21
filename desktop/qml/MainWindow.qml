@@ -58,7 +58,6 @@ Window {
     property double messageUntil: 0
     property string welcomeMode: "choices"
     property bool welcomeImport: false
-    property var welcomeError: ""
     onSelectedPathChanged: {
         if (selectedPath.length === 0) {
             detailsEntry = ({})
@@ -794,6 +793,7 @@ Window {
     function createGroupFromMenu() {
         groupDialogTitle = qsTr("New group")
         groupDialogEdit = false
+        groupDialogName = ""
         groupDialogOpen = true
     }
     property string groupDialogTitle: "New group"
@@ -1231,9 +1231,7 @@ Window {
 
     function showUnlockPanel() {
         section = section
-        sideUnlockPanel = true
     }
-    property bool sideUnlockPanel: false
 
     function generatorLengthOptions() {
         const info = generatorLengths[settings.generatorStyle] || { "from": 8, "to": 32, "initial": 20 }

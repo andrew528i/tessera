@@ -21,10 +21,35 @@ Dialog {
     signal acceptRequested()
 
     function returnPressed(item) {
-        if (item && item.clicked !== undefined && item.checkable !== undefined) {
+        if (item instanceof AbstractButton) {
             item.clicked()
         } else {
             submit()
+        }
+    }
+
+    function firstInput(item) {
+        if (!item || !item.visible || !item.enabled) {
+            return null
+        }
+        if (item instanceof TextInput || item instanceof TextField) {
+            return item
+        }
+        for (let index = 0; index < item.children.length; ++index) {
+            const found = firstInput(item.children[index])
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
+    function focusFirstInput() {
+        const input = firstInput(body)
+        if (input) {
+            input.forceActiveFocus()
+        } else {
+            contentItem.forceActiveFocus()
         }
     }
 
@@ -48,6 +73,7 @@ Dialog {
     header: null
     footer: null
     closePolicy: Popup.CloseOnEscape
+    onOpened: focusFirstInput()
 
     TesseraPalette { id: theme }
 

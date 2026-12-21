@@ -174,6 +174,27 @@ TestCase {
         }
     }
 
+    function test_long_group_strips_reveal_the_selected_chip_and_offer_scrolling() {
+        main.width = 800
+        const groups = ["One", "Two", "Three", "Four", "Five", "Six", "A very long group name here"]
+        main.setEntries(entries(), groups)
+        const longName = groups[groups.length - 1]
+        main.currentGroup = longName
+        settle()
+        const list = named("maingroupList")
+        tryVerify(() => named("maingroup:" + longName) !== null, 3000, "the long chip is shown")
+        const chip = named("maingroup:" + longName)
+        tryVerify(() => {
+            const start = chip.mapToItem(list, 0, 0).x
+            return start >= -1 && start + chip.width <= list.width + 1
+        }, 3000, "the selected long chip is scrolled into the strip")
+        verify(list.contentWidth > list.width, "more chips scroll instead of hiding under the buttons")
+        verify(named("maingroupFadeStart").visible || named("maingroupFadeEnd").visible, "a fade shows there are more chips")
+        mouseClick(chip, 12, 12)
+        settle()
+        compare(main.currentGroup, longName)
+    }
+
     function test_button_menus_open_under_their_button() {
         main.selectSection("settings")
         settle()
@@ -603,7 +624,10 @@ TestCase {
         wait(0)
         const moved = fake.last("moveEntries")
         compare(moved[3], "Personal")
-        compare(JSON.parse(moved[1]).length, 2)
+        const selectionMoves = JSON.parse(moved[1])
+        compare(selectionMoves.length, 2)
+        verify(selectionMoves.every(move => move.group === "Personal"), JSON.stringify(selectionMoves))
+        compare(JSON.parse(moved[2]).length, 2)
         compare(main.selectedPaths.length, 0)
     }
 
@@ -734,7 +758,8 @@ TestCase {
         const previous = JSON.parse(moved[2])
         compare(moves.length, 2)
         compare(previous.length, 2)
-        compare(moves.find(move => move.id === "/Personal/Mail").group, null)
+        compare(moves.find(move => move.id === "/Work/GitHub").group, null, "an unticked entry goes back to General")
+        compare(moves.find(move => move.id === "/Personal/Mail").group, "Work", "a ticked entry moves to the chosen group")
         verify(!dialog.visible)
     }
 
@@ -1576,5 +1601,199 @@ TestCase {
         }
         settle()
         compare(main.selectedPath, "/Personal/Mail")
+    }
+
+    function test_group_rename_and_create_validate_and_select_the_group() {
+        main.currentGroup = "Work"
+        settle()
+        main.renameGroupFromMenu("Work")
+        const dialog = findChild(main, "groupNameDialog")
+        tryVerify(() => dialog.opened, 3000, "the rename dialog opens")
+        main.groupDialogName = "Personal"
+        press("groupDialogAccept")
+        verify(dialog.opened, "a duplicate name keeps the dialog open")
+        verify(item("This group already exists") !== null, "the duplicate name explains itself")
+        compare(fake.last("renameGroup"), null)
+        main.groupDialogName = "Job"
+        press("groupDialogAccept")
+        compare(fake.last("renameGroup"), ["renameGroup", "Work", "Job"])
+        tryVerify(() => !dialog.opened, 3000, "a valid rename closes the dialog")
+        const renamed = entries().map(entry => Object.assign({}, entry, { "group": entry.group === "Work" ? "Job" : entry.group, "path": entry.path.replace("/Work/", "/Job/") }))
+        main.setEntries(renamed, ["Job", "Personal"])
+        settle()
+        compare(main.currentGroup, "Job", "the renamed group stays selected")
+
+        main.createGroupFromMenu()
+        tryVerify(() => dialog.opened, 3000, "the create dialog opens")
+        main.groupDialogName = "Archive"
+        press("groupDialogAccept")
+        compare(fake.last("createGroup"), ["createGroup", "Archive"])
+        tryVerify(() => !dialog.opened, 3000, "a valid create closes the dialog")
+        main.setEntries(renamed, ["Personal", "Archive", "Job"])
+        settle()
+        compare(main.currentGroup, "Archive", "a new group is selected and brought into view")
+        verify(main.pendingGroupSelect === "")
+    }
+
+    function test_search_and_group_changes_drop_a_hidden_selection() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.searchText = "Mail"
+        settle()
+        compare(main.selectedPath, "", "an entry hidden by the search is no longer selected")
+        main.searchText = ""
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.currentGroup = "Personal"
+        settle()
+        compare(main.selectedPath, "", "an entry in another group is no longer selected")
+        main.searchText = "GitHub"
+        settle()
+        compare(main.filtered().length, 1, "search inside a group looks through every group")
+        compare(main.filtered()[0].path, "/Work/GitHub")
+        main.searchText = "zzzz"
+        settle()
+        verify(named("mainEmptyState").visible)
+        compare(named("mainEmptyState").title, "Nothing matches “zzzz”")
+        verify(named("mainEmptyState").actionText === "", "a search with no matches offers no group action")
+    }
+
+    function test_enter_shows_the_selected_entry_and_list_focus_is_visible() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        const list = named("mainEntryList")
+        list.forceActiveFocus()
+        settle()
+        verify(named("entryListFocus").visible, "the focused list draws a focus ring")
+        keyClick(Qt.Key_Return)
+        settle()
+        compare(main.editing, false, "Enter opens the entry details, not the editor")
+        compare(fake.last("editEntry"), null)
+        compare(main.selectedPath, "/Work/GitHub")
+    }
+
+    function test_search_can_be_cleared_by_escape_and_its_clear_button_is_focusable() {
+        const input = named("searchInput")
+        verify(input.activeFocusOnTab, "Tab reaches the search field")
+        input.forceActiveFocus()
+        input.text = "git"
+        settle()
+        keyClick(Qt.Key_Escape)
+        compare(input.text, "", "Escape clears the search field")
+        compare(main.searchText, "")
+        input.forceActiveFocus()
+        input.text = "git"
+        settle()
+        keyClick(Qt.Key_Tab)
+        tryVerify(() => named("clearSearchControl").activeFocus, 3000, "Tab reaches the clear button")
+        keyClick(Qt.Key_Space)
+        compare(input.text, "", "the clear button clears the search from the keyboard")
+    }
+
+    function test_clicking_a_group_chip_filters_the_list() {
+        settle()
+        mouseClick(named("maingroup:Work"), 12, 12)
+        settle()
+        compare(main.currentGroup, "Work")
+        compare(main.filtered().length, 2)
+        compare(main.filtered().every(entry => entry.group === "Work"), true)
+        mouseClick(named("maingroup:Personal"), 12, 12)
+        settle()
+        compare(main.currentGroup, "Personal")
+        compare(main.filtered().length, 1)
+    }
+
+    function test_narrow_passwords_keeps_a_usable_list_and_a_single_row_selection_bar() {
+        main.width = 800
+        main.height = 600
+        main.selectedPaths = ["/Work/GitHub", "/Work/GitLab"]
+        settle()
+        verify(named("mainEntryList").width >= 250, "the list stays wide at 800: " + named("mainEntryList").width)
+        verify(named("detailsPane").width >= 240, "the details pane stays usable: " + named("detailsPane").width)
+        const bar = named("selectionBar")
+        verify(bar.height <= 40, "the selection bar fits one row: " + bar.height)
+        for (const controlName of ["selectionCount", "selectionSelectAll", "selectionMove", "selectionTrash", "selectionClear"]) {
+            const control = named(controlName)
+            verify(effectivelyVisible(control), controlName + " is visible")
+            verify(control.mapToItem(bar, control.width, 0).x <= bar.width + 0.5, controlName + " stays inside the bar")
+        }
+    }
+
+    function test_trash_and_health_have_loading_loaded_and_error_states() {
+        main.selectSection("trash")
+        settle()
+        verify(named("trashLoading").visible, "trash shows a loading state before its data arrives")
+        verify(!named("trashEmpty").visible, "trash does not claim to be empty while loading")
+        main.handleScreen("error", { "screen": "trash", "message": "The Tessera daemon is not running" })
+        settle()
+        verify(named("trashError").visible)
+        verify(item("The Tessera daemon is not running") !== null)
+        press("trashRetry")
+        verify(fake.count("loadTrash") >= 2, "Try again reloads the trash")
+        main.handleScreen("loading", { "screen": "trash", "loading": true })
+        main.handleScreen("loading", { "screen": "trash", "loading": false })
+        main.handleScreen("trash", [])
+        settle()
+        verify(named("trashEmpty").visible)
+        verify(!named("trashLoading").visible)
+        verify(!named("trashError").visible)
+
+        main.selectSection("health")
+        settle()
+        verify(named("healthLoading").visible, "password check shows a loading state before its result")
+        verify(!named("healthEmpty").visible, "password check does not say all is good while loading")
+        main.handleScreen("health", { "reused": [], "weak": [] })
+        settle()
+        verify(named("healthEmpty").visible)
+        verify(named("healthEmpty").iconName === "check")
+        verify(!named("healthLoading").visible)
+    }
+
+    function test_entries_show_their_kind_tags_and_keep_accessible_names() {
+        const note = { "title": "Wi-Fi", "url": "", "username": "home", "group": "Personal", "path": "/Personal/Wi-Fi", "kind": "note", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "wifi" }
+        main.setEntries(entries().slice(0, 2).concat([note]), ["Work", "Personal"])
+        settle()
+        verify(named("entryTag:wifi") !== null && named("entryTag:wifi").visible, "the Wi-Fi entry carries its tag")
+        compare(named("entryRow:GitHub").Accessible.name, "GitHub, octocat")
+        compare(named("entryRow:GitHub").Accessible.role, Accessible.Button)
+        main.chooseEntriesFor("Work")
+        settle()
+        compare(named("chooseRow:GitHub").Accessible.role, Accessible.CheckBox)
+        compare(named("chooseRow:GitHub").Accessible.checked, true)
+        main.chooseEntriesOpen = false
+    }
+
+    function test_choose_entries_fits_a_small_window_without_overlapping_the_footer() {
+        main.width = 800
+        main.height = 600
+        main.chooseEntriesFor("Work")
+        settle()
+        const dialog = findChild(main, "chooseEntriesDialog")
+        tryVerify(() => dialog.opened, 3000, "the choose dialog opens")
+        const list = named("chooseList")
+        const save = named("chooseSave")
+        verify(dialog.height <= main.height, "the dialog fits the window: " + dialog.height)
+        const listBottom = list.mapToItem(dialog.contentItem, 0, list.height).y
+        const footerTop = save.mapToItem(dialog.contentItem, 0, 0).y
+        verify(listBottom <= footerTop + 0.5, "the list ends above the buttons: " + listBottom + " vs " + footerTop)
+        const row = named("chooseRow:GitHub")
+        const title = descendants(row).find(child => child.text === "GitHub" && child.font && child.font.pixelSize > 0)
+        const mark = descendants(row).find(child => child.objectName === "" && child.radius === child.width / 2 && child.width === 20)
+        verify(title !== undefined, "the row shows its title")
+        verify(mark !== undefined, "the row draws its selection mark")
+        verify(title.mapToItem(row, 0, 0).x >= mark.mapToItem(row, mark.width, 0).x, "the title starts after the selection mark")
+        verify(row.Accessible.role === Accessible.CheckBox && row.Accessible.name === "GitHub")
+        main.chooseEntriesOpen = false
+    }
+
+    function test_saved_entry_refreshes_the_details_pane_title() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        compare(main.detailsEntry.title, "GitHub")
+        main.editorSaved("/Work/GitHub")
+        const renamed = entries().map(entry => entry.path === "/Work/GitHub" ? Object.assign({}, entry, { "title": "GitHub renamed" }) : entry)
+        main.setEntries(renamed, ["Work", "Personal"])
+        settle()
+        compare(main.detailsEntry.title, "GitHub renamed")
     }
 }

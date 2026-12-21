@@ -253,3 +253,24 @@ fn files_wait_for_a_sync_that_allows_them_while_metadata_comes_through() {
     assert_eq!(report.files, 1);
     assert_eq!(phone.vault().attachment(id, file).unwrap().as_slice(), b"4f2a-91bc");
 }
+
+#[test]
+fn opening_one_file_fetches_only_that_file() {
+    let mut desk = Device::founder("desk");
+    let id = desk.vault().create_item(Kind::Login, &[Change::set(field::TITLE, "Mail")]).unwrap();
+    let first = desk.vault().attach(id, "first.txt", b"4f2a-91bc").unwrap();
+    let second = desk.vault().attach(id, "second.txt", b"5e3b-a2cd").unwrap();
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock();
+
+    let report = sync_files(&mut phone, &mut desk, false);
+    assert_eq!(report.files, 0);
+    assert!(matches!(phone.vault().attachment(id, first), Err(Error::Invalid(message)) if message.contains("not downloaded yet")));
+
+    let mut replica = Replica::open(&phone.path).unwrap();
+    let mut remote = Direct { server: Replica::open(&desk.path).unwrap(), client: phone.name.clone() };
+    let report = block_on(sync::sync_file(&mut replica, &desk.name, &mut remote, first)).unwrap();
+    assert_eq!(report.files, 1);
+    assert_eq!(phone.vault().attachment(id, first).unwrap().as_slice(), b"4f2a-91bc");
+    assert!(matches!(phone.vault().attachment(id, second), Err(Error::Invalid(message)) if message.contains("not downloaded yet")));
+}

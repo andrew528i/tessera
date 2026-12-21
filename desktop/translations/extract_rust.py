@@ -10,7 +10,7 @@ EXCLUDE = {
     'Could not import TOTP: {error}','Desktop error: {message}','Exec','F{number}','KWin does not report the active window, so search ignores it and Auto-Type cannot check it: {error}',
     'NameHasOwner','Notify','PrepareForSleep','ReloadConfig','Screenshot failed: {error}','Screen locks and sleep cannot be watched: {error}',
     'Tessera returned {} entries','no such item','requests always serialize','{:.1} KiB','{:.1} MiB','{message} ({error})','{n} d ago','{n} h ago','{n} min ago','{rp}  ·  {name}','{size} B','{} d ago','{} h ago','{} min ago','{head} · {detail}',
-    'Tessera is closing; a desktop event was dropped','OpenGL is not available, so Tessera draws its windows in software','Another Tessera took the name first, its window is shown instead','Tessera is closing; a background answer was dropped',
+    'Tessera is closing; a desktop event was dropped','OpenGL is not available, so Tessera draws its windows in software','The running Tessera did not open its window: {error}','Another Tessera took the name first, its window is shown instead','Tessera is closing; a background answer was dropped',
     'Rust','RustQt','X-GNOME-Autostart-enabled=true','Cannot bind the global shortcut: {error}','Cannot change autostart: {error}',
     'Cannot keep the icon of {site}: {error}','Cannot open the shortcut settings: {error}','Cannot remember that the entry was used: {failure}',
     'A newer Tessera is installed, handing over to {command}','Cannot ask D-Bus to reload its services: {error}','The desktop portal cannot tell Tessera apart from other apps: {error}','Cannot register the {SERVICE} service: {error}',

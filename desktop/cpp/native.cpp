@@ -311,7 +311,11 @@ bool useSoftwareWithoutOpenGL()
 
 void useActivationToken(const QString& token)
 {
-    qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
+    if (token.isEmpty()) {
+        qunsetenv("XDG_ACTIVATION_TOKEN");
+    } else {
+        qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
+    }
 }
 
 }

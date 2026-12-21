@@ -616,7 +616,8 @@ impl Backend {
             Event::Open(ref token) if !token.is_empty() => native::use_activation_token(&QString::from(token.as_str())),
             _ => {}
         }
-        self.drive(move |controller| match event {
+        let opened = matches!(event, Event::Open(_));
+        self.as_mut().drive(move |controller| match event {
             Event::Show => controller.show(),
             Event::Close => controller.close(),
             Event::Target { window, caption, class, desktop } => controller.target_changed(window, caption, class, desktop),
@@ -627,6 +628,10 @@ impl Backend {
             Event::Open(_) => controller.open_main(String::new()),
             Event::FocusFollowsMouse(_) | Event::QuickDeactivated => {}
         });
+        if opened {
+            native::use_activation_token(&QString::default());
+            platform::raise_on_kwin();
+        }
     }
 
     fn drive(mut self: Pin<&mut Self>, action: impl FnOnce(&mut Controller)) {

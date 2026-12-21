@@ -24,6 +24,8 @@ const PATH: &str = "/Desktop";
 const SERVICE_FILE: &str = "dbus-1/services/dev.panzer.tessera.Desktop.service";
 const KWIN_SCRIPT: &str = include_str!("../../data/kwin-target.js");
 const KWIN_SCRIPT_NAME: &str = "tessera-desktop-target";
+const KWIN_RAISE: &str = include_str!("../../data/kwin-raise.js");
+const KWIN_RAISE_NAME: &str = "tessera-desktop-raise";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 const KEY_PAUSE: Duration = Duration::from_millis(25);
 const SETTLE: Duration = Duration::from_millis(100);
@@ -78,8 +80,8 @@ pub fn raise_running() -> bool {
             return Ok(false);
         }
         let token = std::env::var("XDG_ACTIVATION_TOKEN").unwrap_or_default();
-        if connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "open", &(token,)).await.is_err() {
-            connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "show", &()).await?;
+        if let Err(error) = connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "open", &(token,)).await {
+            eprintln!("The running Tessera did not open its window: {error}");
         }
         zbus::Result::Ok(true)
     })
@@ -319,7 +321,7 @@ fn follow_windows(connection: &Connection) -> bool {
         eprintln!("{error}");
         return false;
     }
-    let script = match write_kwin_script() {
+    let script = match write_kwin_script("kwin-target.js", KWIN_SCRIPT) {
         Ok(script) => script,
         Err(error) => {
             eprintln!("Cannot prepare the KWin script: {error}");
@@ -338,13 +340,29 @@ fn follow_windows(connection: &Connection) -> bool {
     loaded.is_ok()
 }
 
-fn write_kwin_script() -> std::io::Result<PathBuf> {
+pub fn raise_on_kwin() {
+    if super::guard::check("the KWin window script").is_err() {
+        return;
+    }
+    let Ok(script) = write_kwin_script("kwin-raise.js", KWIN_RAISE) else {
+        return;
+    };
+    let _ = future::block_on(async {
+        let connection = Connection::session().await?;
+        let scripting = zbus::Proxy::new(&connection, "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting").await?;
+        scripting.call_method("unloadScript", &(KWIN_RAISE_NAME,)).await?;
+        scripting.call_method("loadScript", &(script.to_string_lossy().as_ref(), KWIN_RAISE_NAME)).await?;
+        scripting.call_method("start", &()).await
+    });
+}
+
+fn write_kwin_script(name: &str, content: &str) -> std::io::Result<PathBuf> {
     let runtime = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
     let directory = runtime.join("tessera-desktop");
     fs::DirBuilder::new().recursive(true).mode(0o700).create(&directory)?;
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o700))?;
-    let script = directory.join("kwin-target.js");
-    fs::write(&script, KWIN_SCRIPT)?;
+    let script = directory.join(name);
+    fs::write(&script, content)?;
     Ok(script)
 }
 

@@ -4,11 +4,11 @@ import QtTest
 TestCase {
     name: "KWinTarget"
 
-    function readScript() {
+    function readScript(name = "kwin-target.js") {
         const request = new XMLHttpRequest()
-        request.open("GET", Qt.resolvedUrl("../../data/kwin-target.js"), false)
+        request.open("GET", Qt.resolvedUrl("../../data/" + name), false)
         request.send()
-        compare(request.status, 200, "kwin-target.js is readable")
+        compare(request.status, 200, name + " is readable")
         return request.responseText
     }
 
@@ -114,6 +114,11 @@ TestCase {
         main.frameGeometryChanged.emit()
         compare([main.frameGeometry.x, main.frameGeometry.y], [0, 0], "the main window maximizes and tiles like any other window")
         compare([main.skipTaskbar, main.skipSwitcher, main.keepAbove], [undefined, undefined, undefined])
+
+        const menu = tesseraWindow("menu", 218, true)
+        menu.normalWindow = false
+        kwin.handlers.added(menu)
+        compare([menu.frameGeometry.x, menu.frameGeometry.y, menu.keepAbove], [100, 100, undefined], "popups such as the overlay's menu are left alone")
     }
 
     function test_with_focus_follows_mouse_the_pointer_cannot_take_focus_from_the_quick_window() {
@@ -152,5 +157,17 @@ TestCase {
         kwin.options.focusPolicy = 0
         kwin.options.configChanged.emit()
         compare(kwin.sent.pop(), ["focusFollowsMouse", false])
+    }
+
+    function test_launching_again_restores_and_raises_the_main_window_but_not_the_overlay() {
+        const main = tesseraWindow("main", 1280, false)
+        main.minimized = true
+        const quick = tesseraWindow("quick", 580, true)
+        const other = kwinWindow("other", "Notes", "org.example.Editor")
+        const workspace = { activeWindow: other, windowList: () => [other, quick, main] }
+        new Function("workspace", readScript("kwin-raise.js"))(workspace)
+        compare(main.minimized, false, "the minimized main window comes back")
+        compare(workspace.activeWindow, main, "and takes the focus")
+        compare(quick.minimized, undefined, "the overlay is left alone")
     }
 }

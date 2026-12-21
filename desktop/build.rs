@@ -111,6 +111,7 @@ fn main() {
     let files = resources_files;
     let resources = QResources::new().resource(QResource::new().files(files));
     println!("cargo::rerun-if-changed=data/kwin-target.js");
+    println!("cargo::rerun-if-changed=data/kwin-raise.js");
     println!("cargo::rustc-link-arg=-Wl,--push-state,--no-as-needed");
     println!("cargo::rustc-link-arg=-lQt6Widgets");
     println!("cargo::rustc-link-arg=-lQt6Quick");

@@ -70,7 +70,7 @@ function activated(window) {
 }
 
 function isQuick(window) {
-    return window.desktopFileName === TESSERA && window.minSize.width === window.maxSize.width
+    return window.normalWindow && window.desktopFileName === TESSERA && window.minSize.width === window.maxSize.width
 }
 
 function anchor(window) {

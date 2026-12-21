@@ -835,9 +835,9 @@ impl Client {
     }
 
     pub fn history_view(&self, path: &str) -> Outcome<Value> {
+        let versions = self.history(path)?;
         let mut session = guard(&self.session);
         let (item, current) = self.values(&mut session, path)?;
-        let versions: Vec<VersionView> = self.call(&mut session, &Request::History { id: id(path)? }, REQUEST_TIMEOUT)?;
         let wifi = item.entry.tags.contains(&Tag::Wifi);
         let mut shown = Vec::new();
         for version in versions {

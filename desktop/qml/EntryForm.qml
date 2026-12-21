@@ -172,12 +172,14 @@ ColumnLayout {
         property alias mask: input.mask
         property bool shown: false
         property string name: ""
+        property string label: ""
         Layout.fillWidth: true
         spacing: theme.spaceXxs
 
         PlainField {
             id: input
             objectName: secret.name
+            Accessible.name: secret.label
             font.family: "monospace"
             echoMode: secret.shown ? TextInput.Normal : TextInput.Password
         }
@@ -1096,7 +1098,7 @@ ColumnLayout {
                 FieldRow {
                     label: qsTr("Number")
                     problem: form.numberProblem.length > 0 && !numberField.input.activeFocus
-                    SecretField { id: numberField; name: "entryCardNumberField"; mask: "card.number" }
+                    SecretField { id: numberField; name: "entryCardNumberField"; mask: "card.number"; label: qsTr("Number") }
                 }
                 FieldRow {
                     label: qsTr("Expiry")
@@ -1105,11 +1107,11 @@ ColumnLayout {
                 }
                 FieldRow {
                     label: qsTr("CVV")
-                    SecretField { id: cvvField; name: "entryCardCvvField"; mask: "card.cvv" }
+                    SecretField { id: cvvField; name: "entryCardCvvField"; mask: "card.cvv"; label: qsTr("CVV") }
                 }
                 FieldRow {
                     label: qsTr("PIN")
-                    SecretField { id: pinField; name: "entryCardPinField"; mask: "card.pin" }
+                    SecretField { id: pinField; name: "entryCardPinField"; mask: "card.pin"; label: qsTr("PIN") }
                 }
             }
 
@@ -1275,7 +1277,7 @@ ColumnLayout {
                 }
                 FieldRow {
                     label: qsTr("Passphrase")
-                    SecretField { id: passphraseField; name: "entrySshPassphraseField" }
+                    SecretField { id: passphraseField; name: "entrySshPassphraseField"; label: qsTr("Passphrase") }
                 }
             }
 

@@ -86,6 +86,7 @@ Rectangle {
     TextInput {
         id: fieldInput
         objectName: "searchInput"
+        activeFocusOnTab: true
         anchors.left: parent.left
         anchors.right: clearSearch.left
         anchors.verticalCenter: parent.verticalCenter
@@ -141,6 +142,7 @@ Rectangle {
 
     Rectangle {
         id: clearSearch
+        objectName: "clearSearchControl"
         anchors.right: parent.right
         anchors.rightMargin: theme.spaceS
         anchors.verticalCenter: parent.verticalCenter
@@ -148,7 +150,28 @@ Rectangle {
         height: 30
         radius: theme.radiusM
         visible: fieldInput.text.length > 0
+        activeFocusOnTab: visible
+        border.width: activeFocus ? 1 : 0
+        border.color: theme.highlight
         color: clearMouse.containsMouse ? Qt.rgba(theme.windowText.r, theme.windowText.g, theme.windowText.b, 0.08) : "transparent"
+
+        function clearAndFocus() {
+            field.clear()
+            field.focusInput()
+        }
+
+        Keys.onReturnPressed: event => {
+            clearSearch.clearAndFocus()
+            event.accepted = true
+        }
+        Keys.onEnterPressed: event => {
+            clearSearch.clearAndFocus()
+            event.accepted = true
+        }
+        Keys.onSpacePressed: event => {
+            clearSearch.clearAndFocus()
+            event.accepted = true
+        }
 
         Icon {
             anchors.centerIn: parent
@@ -158,15 +181,13 @@ Rectangle {
         }
         Accessible.role: Accessible.Button
         Accessible.name: qsTr("Clear search")
+        Accessible.onPressAction: clearSearch.clearAndFocus()
         MouseArea {
             id: clearMouse
             objectName: "clearSearchButton"
             anchors.fill: parent
             hoverEnabled: true
-            onClicked: {
-                field.clear()
-                field.focusInput()
-            }
+            onClicked: clearSearch.clearAndFocus()
         }
     }
 }

@@ -126,6 +126,9 @@ Item {
                     enabled: strip.enabled
                     onClicked: strip.extraPicked()
                 }
+                Accessible.role: Accessible.Button
+                Accessible.name: strip.extra
+                Accessible.onPressAction: strip.extraPicked()
             }
         }
 
@@ -147,6 +150,7 @@ Item {
             opacity: chipMouse.dragging ? 0.5 : 1
             Accessible.role: Accessible.Button
             Accessible.name: chip.label
+            Accessible.onPressAction: strip.picked(chip.name)
             property bool canReorder: strip.reorderable && chip.name !== ""
             Drag.active: chipMouse.dragging
             Drag.dragType: Drag.Automatic

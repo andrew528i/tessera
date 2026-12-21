@@ -1042,6 +1042,10 @@
         <source>Keep the old one</source>
         <translation>Оставить старый</translation>
     </message>
+    <message>
+        <source>General</source>
+        <translation>Общие</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -1405,6 +1409,26 @@
         <location filename="../qml/HealthPage.qml" line="88"/>
         <source>Weak passwords</source>
         <translation>Слабые пароли</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Загрузка…</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Не удалось загрузить</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Попробовать снова</translation>
+    </message>
+    <message>
+        <source>These entries share a password. If one site leaks it, the others are open too. Give each its own.</source>
+        <translation>У этих записей общий пароль. Если он утечёт с одного сайта, под угрозой окажутся и остальные. Задайте каждой свой.</translation>
+    </message>
+    <message>
+        <source>These are easy to guess. Replace them with generated ones.</source>
+        <translation>Их легко подобрать. Замените их сгенерированными.</translation>
     </message>
 </context>
 <context>
@@ -2559,6 +2583,18 @@
         <source>Deniability is weaker: the hidden space is larger than its target</source>
         <translation>Правдоподобное отрицание слабее: скрытое пространство больше целевого размера</translation>
     </message>
+    <message>
+        <source>Enter a name for the group.</source>
+        <translation>Введите название группы.</translation>
+    </message>
+    <message>
+        <source>This group already exists</source>
+        <translation>Эта группа уже существует</translation>
+    </message>
+    <message>
+        <source>Choose a group name without /</source>
+        <translation>Название группы не может содержать /</translation>
+    </message>
 </context>
 <context>
     <name>NewerFormatDialog</name>
@@ -3322,6 +3358,34 @@
         <source>No matches</source>
         <translation>Ничего не найдено</translation>
     </message>
+    <message>
+        <source>No passwords yet</source>
+        <translation>Паролей пока нет</translation>
+    </message>
+    <message>
+        <source>Add your first login, or just sign in somewhere as usual and Tessera will offer to save it.</source>
+        <translation>Добавьте первый логин или просто войдите куда-нибудь как обычно, и Tessera предложит его сохранить.</translation>
+    </message>
+    <message>
+        <source>Add a login</source>
+        <translation>Добавить логин</translation>
+    </message>
+    <message>
+        <source>Move existing entries here or add a new one.</source>
+        <translation>Перенесите сюда существующие записи или добавьте новую.</translation>
+    </message>
+    <message>
+        <source>Choose entries</source>
+        <translation>Выбрать записи</translation>
+    </message>
+    <message>
+        <source>Nothing matches “%1”</source>
+        <translation>По запросу «%1» ничего не найдено</translation>
+    </message>
+    <message>
+        <source>Nothing in General yet</source>
+        <translation>В «Общих» пока пусто</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -3745,6 +3809,18 @@
         <location filename="../qml/TrashPage.qml" line="78"/>
         <source>The trash is empty</source>
         <translation>Корзина пуста</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Загрузка…</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Не удалось загрузить</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Попробовать снова</translation>
     </message>
 </context>
 <context>
@@ -4963,6 +5039,41 @@
         <location filename="rust.cpp" line="129"/>
         <source>The hidden password must be different from the ordinary one</source>
         <translation>Скрытый пароль должен отличаться от обычного пароля</translation>
+    </message>
+</context>
+<context>
+    <name>TesseraPalette</name>
+    <message>
+        <source>Note</source>
+        <translation>Заметка</translation>
+    </message>
+    <message>
+        <source>Card</source>
+        <translation>Карта</translation>
+    </message>
+    <message>
+        <source>SSH key</source>
+        <translation>SSH-ключ</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>App</source>
+        <translation>Приложение</translation>
+    </message>
+    <message>
+        <source>2FA</source>
+        <translation>2FA</translation>
+    </message>
+    <message>
+        <source>Passkey</source>
+        <translation>Ключ доступа</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>Файлы</translation>
     </message>
 </context>
 </TS>

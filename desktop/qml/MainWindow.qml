@@ -39,6 +39,35 @@ Window {
     property var devices: []
     property var trash: []
     property var health: ({ "reused": [], "weak": [] })
+    property var screenLoading: ({})
+    property var screenLoaded: ({})
+    property var screenErrors: ({})
+    readonly property bool trashLoading: screenLoading["trash"] === true
+    readonly property bool healthLoading: screenLoading["health"] === true
+    function setScreenLoading(name, loading) {
+        const next = Object.assign({}, screenLoading)
+        next[name] = loading
+        screenLoading = next
+        if (loading) {
+            const errors = Object.assign({}, screenErrors)
+            delete errors[name]
+            screenErrors = errors
+        }
+    }
+    function setScreenError(name, message) {
+        const errors = Object.assign({}, screenErrors)
+        errors[name] = message
+        screenErrors = errors
+        setScreenLoading(name, false)
+    }
+    function setScreenLoaded(name) {
+        const loaded = Object.assign({}, screenLoaded)
+        loaded[name] = true
+        screenLoaded = loaded
+        const errors = Object.assign({}, screenErrors)
+        delete errors[name]
+        screenErrors = errors
+    }
     property var listen: ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
     property var invite: null
     property var baselineDevices: []
@@ -348,6 +377,11 @@ Window {
         devices = []
         trash = []
         health = ({ "reused": [], "weak": [] })
+        screenLoading = ({})
+        screenLoaded = ({})
+        screenErrors = ({})
+        pendingGroupSelect = ""
+        groupDialogOpen = false
         listen = ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
         invite = null
         pendingImportPath = ""
@@ -401,11 +435,23 @@ Window {
         entries = list.map(entry => Object.assign({ "tags": "", "sites": "", "iconQuality": 0 }, entry))
         groupPaths = groups !== undefined && groups !== null ? groups : []
         const built = Groups.buildGroups(entries, groupPaths, ungrouped)
+        if (pendingGroupSelect.length > 0 && built.groups.indexOf(pendingGroupSelect) >= 0) {
+            currentGroup = pendingGroupSelect
+            pendingGroupSelect = ""
+        }
         if (currentGroup && currentGroup !== ungrouped && built.groups.indexOf(currentGroup) < 0) {
             currentGroup = ""
         }
-        if (detailsEntry.path && !entries.some(entry => entry.path === detailsEntry.path) && !editing) {
-            detailsEntry = ({})
+        if (detailsEntry.path) {
+            const fresh = entries.find(entry => entry.path === detailsEntry.path)
+            if (fresh) {
+                detailsEntry = Object.assign({}, detailsEntry, fresh)
+            } else if (!editing) {
+                detailsEntry = ({})
+            }
+        }
+        if (currentGroup.length > 0 || searchText.trim().length > 0) {
+            pruneSelection()
         }
         if (main.selectedPath.length > 0 && main.detailsLoading && !editing && !creatingEntry) {
             selectEntry(main.selectedPath)
@@ -435,8 +481,28 @@ Window {
     }
 
     function filtered() {
-        return Groups.filterEntries(entries, searchText, (candidates, query) => rankSearch(candidates, query), currentGroup, ungrouped, "")
+        const searching = searchText.trim().length > 0
+        return Groups.filterEntries(entries, searchText, (candidates, query) => rankSearch(candidates, query), searching ? "" : currentGroup, ungrouped, "")
     }
+
+    function pruneSelection() {
+        if (!api) {
+            return
+        }
+        const visible = filtered()
+        if (selectedPath.length > 0 && !visible.some(entry => entry.path === selectedPath)) {
+            selectedPath = ""
+        }
+        if (selectedPaths.length > 0) {
+            const kept = selectedPaths.filter(path => visible.some(entry => entry.path === path))
+            if (kept.length !== selectedPaths.length) {
+                selectedPaths = kept
+            }
+        }
+    }
+
+    onSearchTextChanged: pruneSelection()
+    onCurrentGroupChanged: pruneSelection()
 
     function groupList() {
         return Groups.buildGroups(entries, groupPaths, ungrouped).groups
@@ -665,8 +731,14 @@ Window {
             main.listen = data
         } else if (screen === "trash") {
             main.trash = data
+            main.setScreenLoaded("trash")
         } else if (screen === "health") {
             main.health = data
+            main.setScreenLoaded("health")
+        } else if (screen === "loading") {
+            main.setScreenLoading(data.screen, data.loading)
+        } else if (screen === "error") {
+            main.setScreenError(data.screen, data.message)
         } else if (screen === "history") {
             main.historyVersions = data
         }
@@ -773,52 +845,72 @@ Window {
         const previous = []
         for (const path of paths) {
             const entry = itemById(path)
-            moves.push({ "id": path, "group": groupId(group) })
-            previous.push({ "id": path, "group": groupId(entry.group || "") })
+            moves.push({ "id": path, "group": group ? group : null })
+            previous.push({ "id": path, "group": entry.group ? entry.group : null })
         }
         api.moveEntries(JSON.stringify(moves), JSON.stringify(previous), group || "")
         selectedPaths = []
     }
 
-    function groupId(name) {
-        if (!name) {
-            return null
-        }
-        const path = name.split(" / ").join("/")
-        const found = groupIds[path]
-        return found !== undefined ? found : null
-    }
-    property var groupIds: ({})
-
     function createGroupFromMenu() {
         groupDialogTitle = qsTr("New group")
         groupDialogEdit = false
         groupDialogName = ""
+        groupDialogTarget = ""
+        groupDialogError = ""
         groupDialogOpen = true
     }
     property string groupDialogTitle: "New group"
     property bool groupDialogEdit: false
     property bool groupDialogOpen: false
     property string groupDialogName: ""
+    property string groupDialogTarget: ""
+    property string groupDialogError: ""
+    property string pendingGroupSelect: ""
 
     function renameGroupFromMenu(name) {
         groupDialogTitle = qsTr("Rename group")
         groupDialogEdit = true
         groupDialogName = name
+        groupDialogTarget = name
+        groupDialogError = ""
         groupDialogOpen = true
     }
 
     function submitGroupDialog() {
         const name = groupDialogName.trim()
         if (!name) {
-            return
+            groupDialogError = qsTr("Enter a name for the group.")
+            return false
         }
+        if (name.indexOf("/") >= 0) {
+            groupDialogError = qsTr("Choose a group name without /")
+            return false
+        }
+        const existing = groupList().find(group => group.toLowerCase() === name.toLowerCase())
         if (groupDialogEdit) {
-            api.renameGroup(currentMenuGroup, name)
+            if (name === groupDialogTarget) {
+                groupDialogOpen = false
+                return true
+            }
+            if (existing && existing !== groupDialogTarget) {
+                groupDialogError = qsTr("This group already exists")
+                return false
+            }
+            if (currentGroup === groupDialogTarget) {
+                pendingGroupSelect = name
+            }
+            api.renameGroup(groupDialogTarget, name)
         } else {
+            if (existing) {
+                groupDialogError = qsTr("This group already exists")
+                return false
+            }
+            pendingGroupSelect = name
             api.createGroup(name)
         }
         groupDialogOpen = false
+        return true
     }
 
     function deleteGroupFromMenu(name) {
@@ -902,8 +994,8 @@ Window {
             const was = member(entry)
             const ticked = !!chooseTicked[entry.path]
             if (ticked !== was) {
-                moves.push({ "id": entry.path, "group": ticked ? groupId(chooseGroup) : null })
-                previous.push({ "id": entry.path, "group": groupId(entry.group || "") })
+                moves.push({ "id": entry.path, "group": ticked ? chooseGroup : null })
+                previous.push({ "id": entry.path, "group": entry.group ? entry.group : null })
             }
         }
         if (moves.length > 0) {

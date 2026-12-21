@@ -1766,6 +1766,7 @@ impl Controller {
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
+        self.show_screen_loading(screen, true);
         let client = self.client.clone();
         self.work(
             move || job(&client),
@@ -1775,16 +1776,27 @@ impl Controller {
                 }
                 controller.reading_value = false;
                 controller.ui(Update::Loading(false));
+                controller.show_screen_loading(screen, false);
                 match loaded {
                     Ok(value) => {
                         let data = serde_json::to_string(&value).unwrap_or_default();
                         controller.ui(Update::Screen { screen, data });
                     }
                     Err(failure) if failure.locked() => controller.unlock_required(),
-                    Err(failure) => controller.failed(failure.message()),
+                    Err(failure) => {
+                        let message = failure.message().to_owned();
+                        let data = serde_json::json!({ "screen": screen, "message": message }).to_string();
+                        controller.ui(Update::Screen { screen: "error", data });
+                        controller.failed(&message);
+                    }
                 }
             },
         );
+    }
+
+    fn show_screen_loading(&mut self, screen: &str, loading: bool) {
+        let data = serde_json::json!({ "screen": screen, "loading": loading }).to_string();
+        self.ui(Update::Screen { screen: "loading", data });
     }
 
     fn show_screen<T: serde::Serialize>(&mut self, screen: &'static str, value: &T) {
@@ -1906,7 +1918,17 @@ impl Controller {
     }
 
     pub fn move_entries(&mut self, moves: Value, previous: Value, label: String) {
-        let undo: Vec<(String, Option<String>)> = serde_json::from_value(previous).unwrap_or_default();
+        #[derive(Deserialize)]
+        struct MovedFrom {
+            id: String,
+            #[serde(default)]
+            group: Option<String>,
+        }
+        let undo: Vec<(String, Option<String>)> = serde_json::from_value::<Vec<MovedFrom>>(previous)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|entry| (entry.id, entry.group))
+            .collect();
         let general = moves
             .as_array()
             .is_some_and(|items| !items.is_empty() && items.iter().all(|item| item.get("group").and_then(Value::as_str).is_none()));
@@ -1952,10 +1974,11 @@ impl Controller {
                     .iter()
                     .map(|(id, group)| serde_json::json!({ "id": id, "group": group }))
                     .collect();
+                let moves = Value::Array(moves);
                 self.mutate_outcome(
                     "Moving back",
                     move |client| {
-                        let moved = client.move_entries(&Value::Array(moves))?;
+                        let moved = client.move_entries(&moves)?;
                         Ok(((), crate::native::trn("%1 moved back", &[&entry_count(moved)])))
                     },
                     |_, ()| {},
@@ -3542,6 +3565,47 @@ mod tests {
         fixture.controller.reading_value = false;
         fixture.controller.refresh_queued_details();
         assert!(updates(&fixture.settle())[0].starts_with("details totp"));
+    }
+
+    #[test]
+    fn undoing_a_group_delete_restores_the_group_and_its_entries() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        client.create_group("Work").unwrap();
+        let path = client
+            .save_entry(&json!({ "kind": "login", "title": "Mail", "group": "Work", "values": { "username": "me", "password": "secret" } }))
+            .unwrap();
+        fixture.controller.delete_group("Work".into(), serde_json::json!({ "kind": "group" }));
+        fixture.settle();
+        let (entries, groups) = client.entries().unwrap();
+        assert!(groups.is_empty());
+        assert_eq!((&entries[0]["path"], &entries[0]["group"]), (&json!(path), &json!("")));
+        fixture.controller.undo();
+        fixture.settle();
+        let (entries, groups) = client.entries().unwrap();
+        assert_eq!(groups, ["Work"]);
+        assert_eq!((&entries[0]["path"], &entries[0]["group"]), (&json!(path), &json!("Work")));
+    }
+
+    #[test]
+    fn moving_entries_by_group_name_keeps_them_and_undo_returns_them() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        client.create_group("Personal").unwrap();
+        let path = client
+            .save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "username": "me", "password": "secret" } }))
+            .unwrap();
+        fixture.controller.move_entries(
+            json!([{ "id": path, "group": "Personal" }]),
+            json!([{ "id": path, "group": null }]),
+            "Personal".into(),
+        );
+        let effects = fixture.settle();
+        assert!(updates(&effects).contains(&"done 1 entry moved to Personal".to_owned()), "{:?}", updates(&effects));
+        assert_eq!(client.entries().unwrap().0[0]["group"], "Personal");
+        fixture.controller.undo();
+        fixture.settle();
+        assert_eq!(client.entries().unwrap().0[0]["group"], "");
     }
 
     #[test]

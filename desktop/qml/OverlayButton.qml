@@ -14,13 +14,14 @@ Button {
     readonly property color dangerColor: theme.danger
     readonly property bool primary: variant === "primary"
     readonly property bool danger: variant === "danger"
+    readonly property bool dangerQuiet: variant === "dangerQuiet"
     readonly property bool quiet: variant === "quiet"
     readonly property bool selected: variant === "selected"
     readonly property color foreground: !control.enabled ? theme.placeholderText
         : control.primary ? theme.highlightedText
         : control.selected ? theme.windowText
         : control.quiet ? theme.highlight
-        : control.danger ? control.dangerColor : theme.buttonText
+        : control.danger || control.dangerQuiet ? control.dangerColor : theme.buttonText
 
     implicitWidth: flush ? contentItem.implicitWidth
         : text.length === 0 ? Math.max(implicitHeight, contentItem.implicitWidth + 2 * theme.spaceM)
@@ -103,12 +104,12 @@ Button {
 
     background: Rectangle {
         radius: theme.radiusS
-        border.width: control.activeFocus || control.selected ? 1 : (control.primary || control.quiet ? 0 : 1)
-        border.color: control.activeFocus ? theme.highlight
+        border.width: control.activeFocus ? 2 : control.selected ? 1 : (control.primary || control.quiet || control.dangerQuiet ? 0 : 1)
+        border.color: control.activeFocus ? (control.primary ? theme.windowText : theme.highlight)
             : control.selected ? theme.highlight
             : control.danger ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.42)
             : theme.mid
-        color: control.quiet ? (control.pressed ? theme.mid : control.hovered ? theme.midlight : "transparent")
+        color: control.quiet || control.dangerQuiet ? (control.pressed ? theme.mid : control.hovered ? theme.midlight : "transparent")
             : !control.enabled ? theme.button
             : control.selected && control.pressed ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.32)
             : control.selected && control.hovered ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.28)

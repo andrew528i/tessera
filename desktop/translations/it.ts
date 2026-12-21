@@ -1042,6 +1042,10 @@
         <source>Keep the old one</source>
         <translation>Mantieni quello vecchio</translation>
     </message>
+    <message>
+        <source>General</source>
+        <translation>Generale</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -1405,6 +1409,26 @@
         <location filename="../qml/HealthPage.qml" line="88"/>
         <source>Weak passwords</source>
         <translation>Password deboli</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Caricamento…</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Impossibile caricare</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <source>These entries share a password. If one site leaks it, the others are open too. Give each its own.</source>
+        <translation>Questi elementi condividono una password. Se un sito la diffonde, anche gli altri sono esposti. Dai a ciascuno la sua.</translation>
+    </message>
+    <message>
+        <source>These are easy to guess. Replace them with generated ones.</source>
+        <translation>Sono facili da indovinare. Sostituiscile con password generate.</translation>
     </message>
 </context>
 <context>
@@ -2559,6 +2583,18 @@
         <source>Deniability is weaker: the hidden space is larger than its target</source>
         <translation>La negazione è più debole: lo spazio nascosto è più grande del suo obiettivo</translation>
     </message>
+    <message>
+        <source>Enter a name for the group.</source>
+        <translation>Inserisci un nome per il gruppo.</translation>
+    </message>
+    <message>
+        <source>This group already exists</source>
+        <translation>Questo gruppo esiste già</translation>
+    </message>
+    <message>
+        <source>Choose a group name without /</source>
+        <translation>I nomi dei gruppi non possono contenere /</translation>
+    </message>
 </context>
 <context>
     <name>NewerFormatDialog</name>
@@ -3322,6 +3358,34 @@
         <source>No matches</source>
         <translation>Nessun risultato</translation>
     </message>
+    <message>
+        <source>No passwords yet</source>
+        <translation>Ancora nessuna password</translation>
+    </message>
+    <message>
+        <source>Add your first login, or just sign in somewhere as usual and Tessera will offer to save it.</source>
+        <translation>Aggiungi il tuo primo login, oppure accedi da qualche parte come al solito e Tessera ti proporrà di salvarlo.</translation>
+    </message>
+    <message>
+        <source>Add a login</source>
+        <translation>Aggiungi un login</translation>
+    </message>
+    <message>
+        <source>Move existing entries here or add a new one.</source>
+        <translation>Sposta qui elementi esistenti o aggiungine uno nuovo.</translation>
+    </message>
+    <message>
+        <source>Choose entries</source>
+        <translation>Scegli elementi</translation>
+    </message>
+    <message>
+        <source>Nothing matches “%1”</source>
+        <translation>Nessun risultato per “%1”</translation>
+    </message>
+    <message>
+        <source>Nothing in General yet</source>
+        <translation>Ancora niente in Generale</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -3745,6 +3809,18 @@
         <location filename="../qml/TrashPage.qml" line="78"/>
         <source>The trash is empty</source>
         <translation>Il cestino è vuoto</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Caricamento…</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Impossibile caricare</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
     </message>
 </context>
 <context>
@@ -4963,6 +5039,41 @@
         <location filename="rust.cpp" line="129"/>
         <source>The hidden password must be different from the ordinary one</source>
         <translation>La password nascosta deve essere diversa dalla password abituale</translation>
+    </message>
+</context>
+<context>
+    <name>TesseraPalette</name>
+    <message>
+        <source>Note</source>
+        <translation>Nota</translation>
+    </message>
+    <message>
+        <source>Card</source>
+        <translation>Carta</translation>
+    </message>
+    <message>
+        <source>SSH key</source>
+        <translation>Chiave SSH</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>App</source>
+        <translation>App</translation>
+    </message>
+    <message>
+        <source>2FA</source>
+        <translation>2FA</translation>
+    </message>
+    <message>
+        <source>Passkey</source>
+        <translation>Passkey</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>File</translation>
     </message>
 </context>
 </TS>

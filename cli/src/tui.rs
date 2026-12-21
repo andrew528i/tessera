@@ -705,6 +705,7 @@ mod tests {
             attachments: Vec::new(),
             history: 0,
             revision: String::new(),
+            options: Vec::new(),
         });
         let screen = |view: &View| {
             let mut terminal = Terminal::new(TestBackend::new(100, 20)).expect("a test terminal");

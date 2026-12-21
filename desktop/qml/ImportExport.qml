@@ -57,6 +57,8 @@ ColumnLayout {
     property bool keyHint: false
     property var preview: ({})
     property var report: ({})
+    property bool previewPending: false
+    property bool previewAbandoned: false
     spacing: 8
 
     signal closeRequested()
@@ -228,6 +230,7 @@ ColumnLayout {
     function back() {
         clearIssue()
         keyHint = false
+        abandonPreview()
         if (stage === "home") {
             closeRequested()
         } else if (stage === "source" || stage === "summary" || stage === "exportCredentials") {
@@ -249,7 +252,15 @@ ColumnLayout {
         }
     }
 
+    function abandonPreview() {
+        if (previewPending) {
+            previewPending = false
+            previewAbandoned = true
+        }
+    }
+
     function reset() {
+        abandonPreview()
         stage = "home"
         onboarding = false
         source = ""
@@ -462,6 +473,11 @@ ColumnLayout {
     }
 
     function openFailed(message, kind) {
+        if (previewAbandoned) {
+            previewAbandoned = false
+            return
+        }
+        previewPending = false
         if (kind === "restricted") {
             showIssue(qsTr("This file opens only in Bitwarden"), qsTr("Export again and choose “Password protected” JSON"), restrictedSteps())
             keyHint = false
@@ -526,6 +542,7 @@ ColumnLayout {
     }
 
     function startImport(kind, helpKey) {
+        abandonPreview()
         source = kind === "keepassxc" ? "keepass" : kind === "1password" ? "onepassword" : kind
         filePath = ""
         fileName = ""
@@ -543,6 +560,7 @@ ColumnLayout {
     }
 
     function pickSource(item) {
+        abandonPreview()
         if ((item.id === "firefox-device" || item.id === "librewolf-device") && item.path) {
             source = item.id
             filePath = item.path
@@ -605,6 +623,8 @@ ColumnLayout {
         if (busy || !filePath) return
         clearIssue()
         keyHint = false
+        previewPending = true
+        previewAbandoned = false
         previewRequested(filePath, password, keyFilePath)
     }
 
@@ -621,6 +641,11 @@ ColumnLayout {
     }
 
     function setPreview(value) {
+        if (previewAbandoned) {
+            previewAbandoned = false
+            return
+        }
+        previewPending = false
         if (!value || !(value.total > 0 || (value.skipped || []).length > 0)) {
             showIssue(qsTr("Nothing to import"), qsTr("This file has no entries. Export it again from the app that made it."), [])
             preview = ({})

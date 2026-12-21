@@ -238,6 +238,10 @@ impl Replica {
 }
 
 pub async fn sync<R: Remote>(replica: &mut Replica, peer: &str, remote: &mut R) -> Result<Report> {
+    sync_with(replica, peer, remote, true).await
+}
+
+pub async fn sync_with<R: Remote>(replica: &mut Replica, peer: &str, remote: &mut R, files: bool) -> Result<Report> {
     let mut report = Report::default();
     let hello = replica.hello()?;
     let log = hello.log;
@@ -284,23 +288,25 @@ pub async fn sync<R: Remote>(replica: &mut Replica, peer: &str, remote: &mut R) 
         }
     }
 
-    for id in replica.missing()? {
-        match remote.blob(id).await {
-            Ok(Some(blob)) => match replica.accept_blob(&blob) {
-                Ok(true) => report.files += 1,
-                Ok(false) => {}
+    if files {
+        for id in replica.missing()? {
+            match remote.blob(id).await {
+                Ok(Some(blob)) => match replica.accept_blob(&blob) {
+                    Ok(true) => report.files += 1,
+                    Ok(false) => {}
+                    Err(Error::Invalid(message)) => replica.note("sync", &format!("rejected a file from {peer}: {message}")),
+                    Err(error) => return Err(error),
+                },
+                Ok(None) => {}
                 Err(Error::Invalid(message)) => replica.note("sync", &format!("rejected a file from {peer}: {message}")),
                 Err(error) => return Err(error),
-            },
-            Ok(None) => {}
-            Err(Error::Invalid(message)) => replica.note("sync", &format!("rejected a file from {peer}: {message}")),
-            Err(error) => return Err(error),
+            }
         }
-    }
-    for id in remote.missing().await? {
-        if let Some(blob) = replica.blob(id)? {
-            remote.put_blob(blob).await?;
-            report.files += 1;
+        for id in remote.missing().await? {
+            if let Some(blob) = replica.blob(id)? {
+                remote.put_blob(blob).await?;
+                report.files += 1;
+            }
         }
     }
     Ok(report)

@@ -1398,6 +1398,14 @@ impl Tessera {
     }
 
     pub fn sync(&self, targets: Vec<Target>) -> Outcome<SyncResult> {
+        self.sync_targets(targets, true)
+    }
+
+    pub fn sync_with_files(&self, targets: Vec<Target>, files: bool) -> Outcome<SyncResult> {
+        self.sync_targets(targets, files)
+    }
+
+    fn sync_targets(&self, targets: Vec<Target>, files: bool) -> Outcome<SyncResult> {
         let _guard = lock(&self.syncing);
         self.publish_profile()?;
         let mut result = SyncResult::default();
@@ -1411,7 +1419,7 @@ impl Tessera {
                     .await
                     .map_err(|_| Error::Network(format!("{} did not answer", target.name)))??;
                 let mut replica = self.open_replica()?;
-                sync::sync(&mut replica, &target.fingerprint, &mut client).await
+                sync::sync_with(&mut replica, &target.fingerprint, &mut client, files).await
             });
             match outcome {
                 Ok(report) => {

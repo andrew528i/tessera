@@ -1434,7 +1434,7 @@ ColumnLayout {
             wrapMode: Text.WordWrap
             color: palette.windowText
             font.pixelSize: 12
-            text: importExport.previewCountsText.length > 0 ? importExport.previewCountsText : qsTr("The file holds nothing to import")
+            text: importExport.previewCountsText.length > 0 ? importExport.previewCountsText : (importExport.preview.total > 0 ? qsTr("The file holds nothing to import") : qsTr("Nothing here can be imported"))
         }
         PreviewDifference {
             prefix: "importPreviewConflicts"
@@ -1493,7 +1493,7 @@ ColumnLayout {
             Layout.alignment: Qt.AlignLeft
             Layout.fillWidth: false
             text: qsTr("Continue")
-            enabled: !importExport.busy && (importExport.preview.total > 0 || (importExport.preview.skipped || []).length > 0)
+            enabled: !importExport.busy && importExport.preview.total > 0
             onClicked: importExport.continueToPlacement()
         }
     }

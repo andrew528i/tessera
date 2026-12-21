@@ -3256,6 +3256,7 @@ struct RawShape {
     opaque_ids: usize,
     pairs: usize,
     widest: usize,
+    odd_opaque: usize,
 }
 
 fn column_profile(path: &PathBuf) -> std::result::Result<RawShape, String> {
@@ -3276,12 +3277,17 @@ fn column_profile(path: &PathBuf) -> std::result::Result<RawShape, String> {
         .map_err(|error| error.to_string())?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(|error| error.to_string())?;
+    let device: Vec<u8> = db.query_row("SELECT value FROM meta WHERE key = 'device'", [], |row| row.get(0)).map_err(|error| error.to_string())?;
     let mut groups: BTreeMap<Id, (usize, bool)> = BTreeMap::new();
     let mut profile = Vec::new();
+    let mut odd_opaque = 0;
     for (id, vector, epoch, blob, source) in &rows {
         let bucket = tessera_core::hidden::bucket_of_blob(blob.len()).unwrap_or(blob.len());
         profile.push((*epoch, id.0.len(), vector.len(), source.is_some(), bucket));
         let opaque = tessera_core::hidden::outer_open(&outer, *epoch, *id, blob).is_ok();
+        if opaque && (tessera_core::hidden::bucket_of_blob(blob.len()).is_none() || vector.chunks(24).any(|entry| entry[..16] == device[..])) {
+            odd_opaque += 1;
+        }
         let group = groups.entry(*id).or_insert((0, true));
         group.0 += 1;
         group.1 &= opaque;
@@ -3293,6 +3299,7 @@ fn column_profile(path: &PathBuf) -> std::result::Result<RawShape, String> {
         opaque_ids: groups.values().filter(|(_, opaque)| *opaque).count(),
         pairs: groups.values().filter(|(count, opaque)| *opaque && *count == 2).count(),
         widest: groups.values().map(|(count, _)| *count).max().unwrap_or(0),
+        odd_opaque,
     })
 }
 
@@ -3454,6 +3461,7 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
     let secrets = ["pass-one", "pass-two", "pass-three"];
     let mut ordinary_group: Option<(Id, Id, Vec<u16>)> = None;
     let mut hidden_group: Option<(Id, Vec<u16>)> = None;
+    let mut locked_saves = 0usize;
     for (step, action) in actions.iter().enumerate() {
         let ordinary_before = ordinary_items_snapshot(&mut hidden_vault);
         let hidden_before = hidden_snapshot(&mut hidden_view);
@@ -3612,6 +3620,7 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
                 .map_err(|error| format!("hidden inbox step {step}: {error}\n{}", describe_hidden(&state, &actions[..=step])))?;
                 inbox::save_locked(&plain_path, &payload, rule9_key.clone(), |message| rule9_sign(&rule9_pair, message))
                     .map_err(|error| format!("plain inbox step {step}: {error}\n{}", describe_hidden(&state, &actions[..=step])))?;
+                locked_saves += 1;
                 drop(hidden_view);
                 hidden_view = Vault::unlock(&hidden_path, HIDDEN_PASSWORD).map_err(|error| error.to_string())?;
                 hidden_view.hidden_inbox_public().map_err(|error| error.to_string())?;
@@ -3671,6 +3680,7 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
                 shape.rows
             );
             assert!(shape.widest <= 2, "rule 9: an id of the {name} vault holds {} rows at step {step}", shape.widest);
+            assert_eq!(shape.odd_opaque, 0, "rule 9: an opaque row of the {name} vault is off the buckets or names its device at step {step}");
         }
         let plain_sizes: BTreeSet<usize> = plain_shape.rows.iter().map(|row| row.4).collect();
         assert!(
@@ -3679,7 +3689,12 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
         );
         assert!(plain_shape.pairs <= tessera_core::hidden::pair_cap(plain_shape.opaque_ids), "rule 9: a plain vault exceeds its own pair share at step {step}");
         if !weaker {
-            assert_eq!(hidden_shape.ids, plain_shape.ids, "rule 9: id counts differ at step {step}: {} vs {}", hidden_shape.ids, plain_shape.ids);
+            assert_eq!(hidden_shape.opaque_ids, plain_shape.opaque_ids, "rule 9: opaque id counts differ at step {step}");
+            assert_eq!(
+                hidden_shape.ids + locked_saves,
+                plain_shape.ids,
+                "rule 9: a hidden locked save pairs with chaff while the plain twin's ordinary save adds its record id, step {step}"
+            );
             assert!(
                 hidden_shape.pairs <= tessera_core::hidden::pair_cap(hidden_shape.opaque_ids),
                 "rule 9: the hidden vault shows more paired ids than any plain vault at step {step}: {} of {}",

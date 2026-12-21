@@ -88,6 +88,7 @@ struct Shape {
     widest: usize,
     on_buckets: bool,
     longest_run: usize,
+    blocks: Vec<(usize, usize)>,
 }
 
 fn last_seq(path: &PathBuf) -> i64 {
@@ -106,6 +107,7 @@ fn shape(path: &PathBuf, after: i64) -> Shape {
         .map(|row| row.unwrap())
         .collect();
     let mut groups: std::collections::BTreeMap<tessera_core::Id, (usize, bool)> = std::collections::BTreeMap::new();
+    let mut runs: Vec<Vec<tessera_core::Id>> = Vec::new();
     let mut on_buckets = true;
     let mut run = 0usize;
     let mut longest_run = 0usize;
@@ -124,6 +126,11 @@ fn shape(path: &PathBuf, after: i64) -> Shape {
                 (true, false) => 1,
                 (false, _) => 0,
             };
+            match run {
+                0 => {}
+                1 => runs.push(vec![*id]),
+                _ => runs.last_mut().unwrap().push(*id),
+            }
             longest_run = longest_run.max(run);
         }
         previous = *seq;
@@ -136,6 +143,7 @@ fn shape(path: &PathBuf, after: i64) -> Shape {
         widest: groups.values().filter(|(_, opaque)| *opaque).map(|(count, _)| *count).max().unwrap_or(0),
         on_buckets,
         longest_run,
+        blocks: runs.iter().map(|ids| (ids.len(), ids.iter().filter(|id| groups[*id].0 > 1).count())).collect(),
     }
 }
 
@@ -246,14 +254,16 @@ fn a_hidden_space_waits_for_every_device_before_writing() {
     let (fixture, mut vault) = fixture(None);
     let (pair, key, fingerprint) = new_device();
     let statement = vault.sign_claim(Claim::Add { fingerprint: fingerprint.clone(), name: "Old phone".into(), kind: DeviceKind::Mobile }).unwrap();
-    vault.add_statements(&[statement]).unwrap();
     vault.create_hidden_space(ORDINARY, HIDDEN).unwrap();
+    vault.add_statements(&[statement]).unwrap();
+    assert!(matches!(vault.create_hidden_space_open(HIDDEN_TWO), Err(Error::Invalid(_))), "no new space while a device has not updated");
     let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
     let before = opaque_ids(&fixture.path).len();
     let status = hidden.hidden_status().unwrap().unwrap();
     assert!(status.waiting_for_devices, "the hidden space tells its user it is waiting");
     assert!(hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Secret")]).is_err(), "nothing opaque is written while a device is old");
     assert_eq!(opaque_ids(&fixture.path).len(), before, "a refused hidden write leaves no row behind");
+    assert!(matches!(hidden.delete_hidden_space(), Err(Error::Invalid(_))), "deleting waits for every device too");
     let profile = profile_statement(&pair, &key, &fingerprint, APP_VERSION);
     vault.add_statements(&[profile]).unwrap();
     let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
@@ -768,42 +778,30 @@ fn hidden_inbox_key_chunks_keep_the_chaff_shape() {
 #[test]
 fn hidden_inbox_key_waits_until_every_device_understands_opaque_rows() {
     let (fixture, mut vault) = fixture(None);
-    let vault_id = vault.header().unwrap().vault;
+    vault.create_hidden_space(ORDINARY, HIDDEN).unwrap();
     let (pair, key, fingerprint) = new_device();
     let add = vault
         .sign_claim(Claim::Add { fingerprint: fingerprint.clone(), name: "Old phone".into(), kind: DeviceKind::Mobile })
         .unwrap();
     vault.add_statements(&[add]).unwrap();
-    let opaque = opaque_ids(&fixture.path);
-    let db = rusqlite::Connection::open(&fixture.path).unwrap();
-    for id in &opaque {
-        db.execute("DELETE FROM versions WHERE id = ?1", [id]).unwrap();
-    }
-    db.execute("DELETE FROM versions WHERE id = ?1", [hidden::aux_id(vault_id)]).unwrap();
-    drop(db);
     drop(vault);
-    let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
-    let before = opaque_ids(&fixture.path).len();
-    ordinary.create_hidden_space(ORDINARY, HIDDEN).unwrap();
-    let created = opaque_ids(&fixture.path).len();
-    assert!(created <= before + 1, "hidden creation writes only its root while an old device is listed, got {created} vs {before}");
-    drop(ordinary);
+    let created = shape(&fixture.path, 0);
     let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
     assert!(hidden.hidden_inbox_public().unwrap().is_none(), "no hidden inbox key rows before the last device updates");
-    assert_eq!(opaque_ids(&fixture.path).len(), created, "unlocking the hidden space writes no opaque key rows");
     drop(hidden);
+    let unchanged = shape(&fixture.path, 0);
+    assert_eq!((unchanged.opaque_ids, unchanged.opaque_rows), (created.opaque_ids, created.opaque_rows), "unlocking the hidden space writes no opaque key rows");
     let profile = profile_statement(&pair, &key, &fingerprint, APP_VERSION);
     let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
     ordinary.add_statements(&[profile]).unwrap();
-    ordinary
-        .create_item(Kind::Login, &[Change::set(field::TITLE, "After update")])
-        .unwrap();
     drop(ordinary);
-    let seeded = opaque_ids(&fixture.path).len();
-    assert!(seeded > created, "chaff is seeded once every device understands opaque rows");
+    let before = shape(&fixture.path, 0);
     let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
-    assert!(hidden.hidden_inbox_public().unwrap().is_some(), "the hidden inbox key is installed once chaff exists");
-    assert_eq!(opaque_ids(&fixture.path).len(), seeded, "the key chunks reuse chaff rows instead of adding rows");
+    assert!(hidden.hidden_inbox_public().unwrap().is_some(), "the hidden inbox key is installed once every device updated");
+    drop(hidden);
+    let after = shape(&fixture.path, 0);
+    assert_eq!(after.opaque_ids, before.opaque_ids, "the key chunks pair with chaff instead of adding ids");
+    assert!(after.widest <= 2 && after.on_buckets);
 }
 
 #[test]
@@ -819,7 +817,7 @@ fn hidden_inbox_save_is_opaque_and_only_hidden_unlocks_it() {
     let record = inbox::save_locked_hidden(&fixture.path, &payload, &public, key.clone(), |message| sign_with(&pair, message)).unwrap();
     let blob = {
         let db = rusqlite::Connection::open(&fixture.path).unwrap();
-        db.query_row("SELECT blob FROM versions WHERE id = ?1", [record], |row| row.get::<_, Vec<u8>>(0)).unwrap()
+        db.query_row("SELECT blob FROM versions WHERE id = ?1 ORDER BY seq DESC LIMIT 1", [record], |row| row.get::<_, Vec<u8>>(0)).unwrap()
     };
     assert!(!inbox::looks_like(&blob), "the hidden record is not a plaintext inbox envelope");
     for needle in [b"Hidden Inbox Title".as_slice(), b"hidden-inbox-user", b"hidden-inbox-pass", b"hidden-inbox.example"] {
@@ -834,7 +832,7 @@ fn hidden_inbox_save_is_opaque_and_only_hidden_unlocks_it() {
         let db = rusqlite::Connection::open(&fixture.path).unwrap();
         db.query_row("SELECT COUNT(*) FROM versions WHERE id = ?1", [record], |row| row.get::<_, i64>(0)).unwrap()
     };
-    assert_eq!(still_there, 1i64, "the ordinary space leaves the opaque row alone");
+    assert_eq!(still_there, 2i64, "the record sits next to a chaff row and the ordinary space leaves both alone");
     drop(ordinary);
 
     let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
@@ -850,7 +848,7 @@ fn hidden_inbox_save_is_opaque_and_only_hidden_unlocks_it() {
         let db = rusqlite::Connection::open(&fixture.path).unwrap();
         db.query_row("SELECT COUNT(*) FROM versions WHERE id = ?1", [record], |row| row.get::<_, i64>(0)).unwrap()
     };
-    assert_eq!(still_tombstoned, 1i64, "the opaque row is never deleted, it becomes the hidden tombstone");
+    assert_eq!(still_tombstoned, 2i64, "the opaque rows are never deleted, the record becomes the hidden tombstone next to its chaff row");
     drop(hidden);
 
     let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
@@ -859,28 +857,46 @@ fn hidden_inbox_save_is_opaque_and_only_hidden_unlocks_it() {
 }
 
 #[test]
-fn hidden_inbox_record_has_the_same_size_as_an_ordinary_inbox_record() {
-    let (hidden_fixture, mut hidden_vault) = fixture(Some(HIDDEN));
-    let (plain_fixture, mut plain_vault) = fixture(None);
+fn hidden_inbox_record_looks_like_a_chaff_row_before_and_after_it_is_applied() {
+    let (fixture, mut vault) = fixture(Some(HIDDEN));
     let (pair, key, fingerprint) = new_device();
-    with_member(&mut hidden_vault, &pair, &key, &fingerprint);
-    with_member(&mut plain_vault, &pair, &key, &fingerprint);
-    drop(hidden_vault);
-    drop(plain_vault);
-    let hidden_public = Vault::unlock(&hidden_fixture.path, HIDDEN).unwrap().hidden_inbox_public().unwrap().unwrap();
-    for (index, title) in ["Shop", "Mail with a longer title", "Bank"].into_iter().enumerate() {
+    with_member(&mut vault, &pair, &key, &fingerprint);
+    let device = vault.device().unwrap();
+    drop(vault);
+    let hidden_public = Vault::unlock(&fixture.path, HIDDEN).unwrap().hidden_inbox_public().unwrap().unwrap();
+    let rows_of = |id: tessera_core::Id| -> (usize, Vec<u8>, Vec<u8>) {
+        let db = rusqlite::Connection::open(&fixture.path).unwrap();
+        let count: i64 = db.query_row("SELECT COUNT(*) FROM versions WHERE id = ?1", [id], |row| row.get(0)).unwrap();
+        let (vector, blob) = db.query_row("SELECT vector, blob FROM versions WHERE id = ?1 ORDER BY seq DESC LIMIT 1", [id], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
+        (count as usize, vector, blob)
+    };
+    let before = shape(&fixture.path, 0);
+    let mut records = Vec::new();
+    for title in ["Shop", "Mail with a longer title", "Bank"] {
         let payload = locked_payload(title, "user@example.com", "pass-123", "example.com");
-        let ordinary = inbox::save_locked(&plain_fixture.path, &payload, key.clone(), |message| sign_with(&pair, message)).unwrap();
-        let hidden = inbox::save_locked_hidden(&hidden_fixture.path, &payload, &hidden_public, key.clone(), |message| sign_with(&pair, message)).unwrap();
-        let length = |path: &PathBuf, id: tessera_core::Id| -> usize {
-            let db = rusqlite::Connection::open(path).unwrap();
-            let blob: Vec<u8> = db.query_row("SELECT blob FROM versions WHERE id = ?1", [id], |row| row.get(0)).unwrap();
-            blob.len()
-        };
-        let plain_len = length(&plain_fixture.path, ordinary);
-        let hidden_len = length(&hidden_fixture.path, hidden);
-        assert_eq!(hidden_len, plain_len, "payload {index}: hidden record length equals ordinary record length");
+        let record = inbox::save_locked_hidden(&fixture.path, &payload, &hidden_public, key.clone(), |message| sign_with(&pair, message)).unwrap();
+        let (count, vector, blob) = rows_of(record);
+        assert_eq!(count, 2, "a hidden record is a second row next to a chaff row");
+        assert_eq!(hidden::bucket_of_blob(blob.len()), Some(hidden::RECORD_BUCKET), "a hidden record sits on a bucket plain chaff also uses");
+        assert_eq!(blob.len(), inbox::hidden_record_len(&payload, key.len(), 4627).unwrap());
+        assert_eq!(vector.len(), 24, "a hidden record starts a lineage like a chaff row");
+        assert!(!vector.windows(16).any(|window| window == device.as_bytes()), "no device id names the writer of a hidden record");
+        records.push((record, blob.len()));
     }
+    let after_saves = shape(&fixture.path, 0);
+    assert_eq!(after_saves.opaque_ids, before.opaque_ids, "hidden records add no id");
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    assert_eq!(hidden.apply_inbox(2_000, "Desk").unwrap().iter().filter(|result| result.applied).count(), 3);
+    drop(hidden);
+    for (record, length) in records {
+        let (count, vector, blob) = rows_of(record);
+        assert_eq!(count, 2, "applying replaces the record in place with the new entry and keeps its chaff row");
+        assert!(hidden::bucket_of_blob(blob.len()).is_some() && blob.len() <= length, "the entry that replaces the record sits on a bucket");
+        assert!(!vector.windows(16).any(|window| window == device.as_bytes()));
+    }
+    assert_eq!(shape(&fixture.path, 0).opaque_ids, before.opaque_ids, "applying the records adds no id either");
+    let shape = shape(&fixture.path, 0);
+    assert!(shape.on_buckets && shape.widest <= 2);
 }
 
 #[test]
@@ -920,12 +936,12 @@ fn discarding_a_hidden_inbox_record_keeps_an_opaque_row() {
     let record = inbox::save_locked_hidden(&fixture.path, &payload, &public, key.clone(), |message| sign_with(&pair, message)).unwrap();
     let before = {
         let db = rusqlite::Connection::open(&fixture.path).unwrap();
-        db.query_row("SELECT blob FROM versions WHERE id = ?1", [record], |row| row.get::<_, Vec<u8>>(0)).unwrap()
+        db.query_row("SELECT blob FROM versions WHERE id = ?1 ORDER BY seq DESC LIMIT 1", [record], |row| row.get::<_, Vec<u8>>(0)).unwrap()
     };
     inbox::discard_locked(&fixture.path, record).unwrap();
     let after = {
         let db = rusqlite::Connection::open(&fixture.path).unwrap();
-        db.query_row("SELECT blob FROM versions WHERE id = ?1", [record], |row| row.get::<_, Vec<u8>>(0)).unwrap()
+        db.query_row("SELECT blob FROM versions WHERE id = ?1 ORDER BY seq DESC LIMIT 1", [record], |row| row.get::<_, Vec<u8>>(0)).unwrap()
     };
     assert_eq!(before.len(), after.len(), "the hidden inbox row keeps its shape when discarded");
     assert!(!inbox::looks_like(&after));
@@ -950,7 +966,7 @@ fn simulate_inbox_traffic(seed: u64, years: usize, signer_len: usize) -> (f64, f
             let password = "p".repeat(length(b"inbox-pass", 8, 64));
             let domain = format!("{}.example", "d".repeat(length(b"inbox-domain", 1, 30)));
             let payload = locked_payload(&title, &username, &password, &domain);
-            let size = inbox::hidden_envelope_len(&payload, signer_len, 4627).unwrap();
+            let size = inbox::hidden_record_len(&payload, signer_len, 4627).unwrap();
             count += 1;
             bytes += size;
         }
@@ -1563,19 +1579,16 @@ fn an_older_device_keeps_pairs_and_hidden_changes_off() {
     for index in 0..20 {
         ordinary.create_item(Kind::Login, &[Change::set(field::TITLE, format!("Site {index}"))]).unwrap();
     }
-    ordinary.create_hidden_space_open(HIDDEN).unwrap();
+    assert!(matches!(ordinary.create_hidden_space_open(HIDDEN), Err(Error::Invalid(_))), "no space is created while a device has not updated");
     drop(ordinary);
     let shape = shape(&fixture.path, 0);
     assert_eq!(shape.pairs, 0, "nothing is paired while a device that has not reported version {APP_VERSION} is in the vault");
     assert!(shape.widest <= 1);
-    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
-    assert!(hidden.hidden_status().unwrap().unwrap().waiting_for_devices);
-    assert!(hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Secret")]).is_err(), "hidden writes wait for every device");
-    assert!(matches!(hidden.delete_hidden_space(), Err(Error::Invalid(_))), "deleting waits for every device too");
-    drop(hidden);
+    assert!(matches!(Vault::unlock(&fixture.path, HIDDEN), Err(Error::WrongPassword)), "a refused creation leaves nothing behind");
     let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
     ordinary.add_statements(&[profile_statement(&pair, &key, &fingerprint, APP_VERSION)]).unwrap();
     ordinary.create_item(Kind::Login, &[Change::set(field::TITLE, "After update")]).unwrap();
+    ordinary.create_hidden_space_open(HIDDEN).unwrap();
     drop(ordinary);
     assert!(shape_of(&fixture.path).pairs > 0, "pairs start once the last device reports version {APP_VERSION}");
     let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
@@ -1639,7 +1652,9 @@ fn shape_free_single(path: &PathBuf) -> tessera_core::Id {
 }
 
 fn lived_in(hidden_size: usize, delete: bool) -> (Shape, bool) {
-    let (fixture, vault) = fixture(if hidden_size > 0 { Some(HIDDEN) } else { None });
+    let (fixture, mut vault) = fixture(if hidden_size > 0 { Some(HIDDEN) } else { None });
+    let (pair, key, fingerprint) = new_device();
+    with_member(&mut vault, &pair, &key, &fingerprint);
     drop(vault);
     let created = last_seq(&fixture.path);
     let mut live: Vec<tessera_core::Id> = Vec::new();
@@ -1654,7 +1669,13 @@ fn lived_in(hidden_size: usize, delete: bool) -> (Shape, bool) {
         if hidden_size == 0 {
             continue;
         }
+        if round == 2 {
+            let public = Vault::unlock(&fixture.path, HIDDEN).unwrap().hidden_inbox_public().unwrap().unwrap();
+            let payload = locked_payload("Locked", "locked@example.com", "locked-pass", "locked.example");
+            inbox::save_locked_hidden(&fixture.path, &payload, &public, key.clone(), |message| sign_with(&pair, message)).unwrap();
+        }
         let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+        hidden.apply_inbox(1_000, "Desk").unwrap();
         for _ in 0..3 {
             step += 1;
             if live.len() < hidden_size && step % 3 != 0 {
@@ -1704,6 +1725,17 @@ fn a_single_copy_of_a_vault_with_hidden_spaces_stays_inside_what_plain_vaults_sh
         if !weaker {
             assert!(shape.pairs <= hidden::pair_cap(shape.opaque_ids), "the paired share stays where plain vaults are");
         }
+    }
+    let typical = |shape: &Shape| {
+        let share = shape.pairs as f64 / shape.opaque_ids as f64;
+        shape.blocks.iter().filter(|(length, _)| *length >= 8).all(|(length, paired)| {
+            let length = *length as f64;
+            *paired as f64 / length <= share + 3.0 * (share * (1.0 - share) / length).sqrt() + 2.0 / length
+        })
+    };
+    assert!(plain.iter().all(typical), "the bound itself holds for plain sweeps");
+    for (index, (shape, _)) in hidden.iter().enumerate() {
+        assert!(typical(shape), "hidden vault {index}: a block of opaque rows sits on paired ids more often than plain sweeps do: {:?}, share {:.3}", shape.blocks, share(shape));
     }
 }
 

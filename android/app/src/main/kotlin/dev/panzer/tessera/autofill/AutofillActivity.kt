@@ -767,7 +767,7 @@ class AutofillActivity : SheetActivity() {
         if (picking) BackHandler { if (destination != null) picking = false else finish() }
         val allowNew = login.trim().isNotEmpty()
         val passwordOnly = form.usernames.isEmpty()
-        val enabled = form.password != null && destination != null && (destination !is SaveDestination.New || login.trim().isNotEmpty() || !passwordOnly)
+        val enabled = form.password != null && (form.network != null || destination != null && (destination !is SaveDestination.New || login.trim().isNotEmpty() || !passwordOnly))
         val general = stringResource(R.string.entry_general)
         val groupName: (String?) -> String = { id -> poolGroups.firstOrNull { it.id == id }?.name ?: general }
         val destinationText = when (val current = destination) {

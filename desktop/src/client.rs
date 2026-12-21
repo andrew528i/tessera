@@ -69,6 +69,7 @@ pub enum Failure {
     Conflict(String),
     Duplicate { message: String, path: String },
     Unreadable(String),
+    TooLarge(String),
     Throttled { message: String, seconds: u32 },
     Message { message: String, raw: String },
 }
@@ -80,7 +81,7 @@ impl Failure {
 
     pub fn message(&self) -> &str {
         match self {
-            Failure::Locked(message) | Failure::Conflict(message) | Failure::Unreadable(message) => message,
+            Failure::Locked(message) | Failure::Conflict(message) | Failure::Unreadable(message) | Failure::TooLarge(message) => message,
             Failure::Throttled { message, .. } => message,
             Failure::Message { message, .. } => message,
             Failure::Duplicate { message, .. } => message,
@@ -97,6 +98,9 @@ impl Failure {
     pub fn import_kind(&self) -> &'static str {
         if matches!(self, Failure::Unreadable(_)) {
             return "unreadable";
+        }
+        if matches!(self, Failure::TooLarge(_)) {
+            return "too-large";
         }
         if matches!(self, Failure::Throttled { .. }) {
             return "throttled";
@@ -423,16 +427,34 @@ impl Client {
     fn read_import(path: &str) -> Outcome<(String, Zeroizing<String>, Option<Zeroizing<String>>)> {
         let file = std::path::Path::new(path);
         let unreadable = || Failure::Unreadable(crate::native::tr("This file cannot be read"));
+        let too_large = || Failure::TooLarge(crate::native::tr("This file is too large"));
+        let limit = tessera_core::import::MAX_FILE as u64;
         let metadata = fs::metadata(file).map_err(|_| unreadable())?;
         if metadata.is_dir() {
-            let logins = fs::read(file.join("logins.json")).map_err(|_| unreadable())?;
-            let database = fs::read(file.join("key4.db")).map_err(|_| unreadable())?;
+            let logins_path = file.join("logins.json");
+            let database_path = file.join("key4.db");
+            for source in [&logins_path, &database_path] {
+                if fs::metadata(source).map(|meta| meta.len()).unwrap_or(u64::MAX) > limit {
+                    return Err(too_large());
+                }
+            }
+            let logins = fs::read(&logins_path).map_err(|_| unreadable())?;
+            let database = fs::read(&database_path).map_err(|_| unreadable())?;
+            if logins.len() as u64 > limit || database.len() as u64 > limit {
+                return Err(too_large());
+            }
             return Ok(("profile".to_owned(), Zeroizing::new(STANDARD.encode(&logins)), Some(Zeroizing::new(STANDARD.encode(&database)))));
         }
         if !metadata.is_file() {
             return Err(unreadable());
         }
+        if metadata.len() > limit {
+            return Err(too_large());
+        }
         let bytes = fs::read(file).map_err(|_| unreadable())?;
+        if bytes.len() as u64 > limit {
+            return Err(too_large());
+        }
         let name = file.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
         Ok((name, Zeroizing::new(STANDARD.encode(&bytes)), None))
     }
@@ -441,7 +463,18 @@ impl Client {
         if path.is_empty() {
             return Ok(None);
         }
+        let file = std::path::Path::new(path);
+        let metadata = fs::metadata(file).map_err(|_| Failure::Unreadable(crate::native::tr("This file cannot be read")))?;
+        if !metadata.is_file() {
+            return Err(Failure::Unreadable(crate::native::tr("This file cannot be read")));
+        }
+        if metadata.len() > tessera_core::import::MAX_FILE as u64 {
+            return Err(Failure::TooLarge(crate::native::tr("This file is too large")));
+        }
         let bytes = fs::read(path).map_err(|_| Failure::Unreadable(crate::native::tr("This file cannot be read")))?;
+        if bytes.len() > tessera_core::import::MAX_FILE {
+            return Err(Failure::TooLarge(crate::native::tr("This file is too large")));
+        }
         Ok(Some(Zeroizing::new(STANDARD.encode(&bytes))))
     }
 
@@ -1830,12 +1863,50 @@ mod tests {
 
         let folder = tempfile::tempdir().unwrap();
         let damaged = folder.path().join("damaged.tessera");
-        let backup = fixtures.join("backup.tessera");
-        let bytes = fs::read(&backup).unwrap();
-        fs::write(&damaged, &bytes[..bytes.len() / 2]).unwrap();
+        let kdf = tessera_core::crypto::KdfParams::with_cost(
+            tessera_core::crypto::KdfParams::MIN_MEMORY_KIB,
+            tessera_core::crypto::KdfParams::MIN_ITERATIONS,
+            1,
+        )
+        .unwrap();
+        let sealed = tessera_core::backup::seal(&tessera_core::backup::Backup::default(), b"correct horse", kdf, 42).unwrap();
+        let mut damaged_bytes = sealed.clone();
+        *damaged_bytes.last_mut().unwrap() ^= 1;
+        fs::write(&damaged, &damaged_bytes).unwrap();
         let failure = vault.client.preview_import(damaged.to_str().unwrap(), "correct horse", "").unwrap_err();
         assert_eq!(failure.import_kind(), "damaged", "{failure}");
         assert_eq!(vault.client.preview_import(damaged.to_str().unwrap(), "wrong horse", "").unwrap_err().import_kind(), "wrong-password");
+    }
+
+    #[test]
+    fn an_old_backup_without_the_check_value_reports_damage_as_wrong_password() {
+        let vault = Vault::new();
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures");
+        let folder = tempfile::tempdir().unwrap();
+        let damaged = folder.path().join("damaged.tessera");
+        let bytes = fs::read(fixtures.join("backup.tessera")).unwrap();
+        fs::write(&damaged, &bytes[..bytes.len() / 2]).unwrap();
+        let failure = vault.client.preview_import(damaged.to_str().unwrap(), "correct horse", "").unwrap_err();
+        assert_eq!(failure.import_kind(), "wrong-password", "backups made before the check value keep the old wording");
+    }
+
+    #[test]
+    fn a_file_larger_than_the_limit_is_refused_before_it_is_read() {
+        let vault = Vault::new();
+        let folder = tempfile::tempdir().unwrap();
+        let large = folder.path().join("large.json");
+        let file = fs::File::create(&large).unwrap();
+        file.set_len(tessera_core::import::MAX_FILE as u64 + 1).unwrap();
+        let failure = vault.client.preview_import(large.to_str().unwrap(), "", "").unwrap_err();
+        assert_eq!(failure.import_kind(), "too-large");
+        assert_eq!(failure.message(), "This file is too large");
+        let data = folder.path().join("data.json");
+        fs::write(&data, b"{}").unwrap();
+        let key = folder.path().join("large.key");
+        let key_file = fs::File::create(&key).unwrap();
+        key_file.set_len(tessera_core::import::MAX_FILE as u64 + 1).unwrap();
+        let failure = vault.client.preview_import(data.to_str().unwrap(), "", key.to_str().unwrap()).unwrap_err();
+        assert_eq!(failure.import_kind(), "too-large");
     }
 
     #[test]

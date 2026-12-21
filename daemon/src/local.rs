@@ -826,7 +826,13 @@ fn read_import_data(
         ApiError::new(ErrorCode::Invalid, format!("this file is not a {} export", names.join(", ")))
     })?;
     let key = match key_file {
-        Some(key_file) => Some(Zeroizing::new(decode_import(key_file, "the key file")?)),
+        Some(key_file) => {
+            let key = Zeroizing::new(decode_import(key_file, "the key file")?);
+            if key.len() > import::MAX_FILE {
+                return Err(ApiError::new(ErrorCode::Invalid, format!("the file is larger than {} bytes", import::MAX_FILE)));
+            }
+            Some(key)
+        }
         None => None,
     };
     let unlock = Unlock { password: password.map(str::as_bytes), key_file: key.as_deref().map(Vec::as_slice) };

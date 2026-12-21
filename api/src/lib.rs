@@ -10,7 +10,7 @@ use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
 pub const DEFAULT_SOCKET: &str = "/run/tessera/tessera.sock";
-pub const MAX_LINE: u64 = 64 * 1024 * 1024;
+pub const MAX_LINE: u64 = (tessera_core::import::MAX_FILE as u64) * 4 + 1024 * 1024;
 
 pub type Secret = Zeroizing<String>;
 
@@ -984,5 +984,11 @@ mod tests {
         assert_eq!(read_line(&mut input).unwrap().as_slice(), b"one");
         assert_eq!(read_line(&mut input).unwrap().as_slice(), b"two");
         assert!(read_line(&mut input).unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_line_limit_fits_the_largest_import_request() {
+        let encoded = (tessera_core::import::MAX_FILE as u64).div_ceil(3) * 4;
+        assert!(MAX_LINE >= encoded * 3 + 4096, "the file, the Firefox database and the key file all fit one line");
     }
 }

@@ -525,6 +525,12 @@ ColumnLayout {
             stage = "pick"
             return
         }
+        if (kind === "too-large") {
+            showIssue(qsTr("This file is too large"), qsTr("Files can be up to 24 MB."), [])
+            keyHint = false
+            if (stage !== "credentials") stage = "pick"
+            return
+        }
         if (source === "keepass" && keyFilePath === "") {
             showIssue("", qsTr("Wrong password, or this file also needs a key file"), [])
             keyHint = true

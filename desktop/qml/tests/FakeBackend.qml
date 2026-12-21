@@ -168,6 +168,7 @@ QtObject {
     function exportFile(password, path) {}
     function undoPreview(id) {}
     function undoImport(id) {}
+    function touch() { record("touch") }
 
     signal settingsChanged()
     signal statusChanged()

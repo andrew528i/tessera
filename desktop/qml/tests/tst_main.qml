@@ -1464,4 +1464,9 @@ TestCase {
         settle()
         compare(main.selectedPath, "/Personal/Mail")
     }
+
+    function test_user_activity_reaches_the_backend() {
+        main.userActivity()
+        compare(fake.last("touch") !== null, true, "the main window reports input to the backend")
+    }
 }

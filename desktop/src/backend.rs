@@ -303,6 +303,7 @@ pub mod qobject {
         #[cxx_name = "checkInactivity"]
         fn check_inactivity(self: Pin<&mut Backend>);
 
+        #[qinvokable]
         #[cxx_name = "touch"]
         fn touch(self: Pin<&mut Backend>);
         #[qinvokable]
@@ -1399,5 +1400,14 @@ impl qobject::Backend {
             Zeroizing::new(hidden_confirm.to_string()),
         );
         self.drive(move |controller| controller.change_password(current, fresh, confirm, hidden, hidden_confirm));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn touch_is_invokable_from_qml() {
+        let header = include_str!(concat!(env!("OUT_DIR"), "/cxxqtbuild/include/tessera-desktop/src/backend.cxxqt.h"));
+        assert!(header.contains("Q_INVOKABLE void touch() noexcept;"), "backend.touch() from QML needs Q_INVOKABLE");
     }
 }

@@ -155,5 +155,5 @@ private fun GeneratedRow(item: GeneratedPassword, onCopy: () -> Unit, onSave: ()
     }
 }
 
-private fun placeOf(context: android.content.Context, item: GeneratedPassword): String =
+internal fun placeOf(context: android.content.Context, item: GeneratedPassword): String =
     if (item.domain == null && item.packageName == null && item.place != null) item.place else Matcher.title(context, Target(item.domain, item.packageName))

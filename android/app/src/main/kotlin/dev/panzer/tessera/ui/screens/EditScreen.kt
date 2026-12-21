@@ -108,6 +108,7 @@ import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.TOTP
 import dev.panzer.tessera.ui.URLS
 import dev.panzer.tessera.ui.USERNAME
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.OutlinedButton
 import dev.panzer.tessera.ui.components.Panel
@@ -755,15 +756,18 @@ fun EditScreen(
                 containerColor = Palette.surface,
                 title = { Text(stringResource(R.string.edit_new_group)) },
                 text = {
-                    TesseraTextField(
-                        value = name,
-                        onValueChange = { newGroup = it },
-                        label = stringResource(R.string.edit_name),
-                        capitalize = true,
-                        imeAction = ImeAction.Done,
-                        onDone = { if (name.isNotBlank()) createGroup(name) },
-                        tag = "groupName",
-                    )
+                    Column {
+                        TesseraTextField(
+                            value = name,
+                            onValueChange = { newGroup = it },
+                            label = stringResource(R.string.edit_name),
+                            capitalize = true,
+                            imeAction = ImeAction.Done,
+                            onDone = { if (name.isNotBlank()) createGroup(name) },
+                            tag = "groupName",
+                        )
+                        if (name.isBlank()) DisabledReason(stringResource(R.string.reason_group_name), modifier = Modifier.padding(top = 8.dp), tag = "groupNameReason")
+                    }
                 },
                 confirmButton = {
                     TextButton(onClick = { createGroup(name) }, enabled = name.isNotBlank(), modifier = Modifier.testTag("createGroup")) { Text(stringResource(R.string.edit_create)) }
@@ -800,6 +804,8 @@ fun EditScreen(
                         )
                         if (custom.any { it.name == name.trim() }) {
                             Text(stringResource(R.string.edit_field_exists), color = Palette.danger, style = MaterialTheme.typography.bodySmall)
+                        } else if (name.isBlank()) {
+                            DisabledReason(stringResource(R.string.reason_field_name), modifier = Modifier.padding(top = 6.dp), tag = "fieldNameReason")
                         }
                         Row(
                             Modifier
@@ -829,7 +835,9 @@ fun EditScreen(
 @Composable
 fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val vault = TesseraApplication.of(context).vault
+    val app = TesseraApplication.of(context)
+    val vault = app.vault
+    val recent by app.generated.items.collectAsStateWithLifecycle()
     var password by remember { mutableStateOf("") }
     var nonce by remember { mutableIntStateOf(0) }
     var copied by remember { mutableStateOf(false) }
@@ -839,6 +847,7 @@ fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
         val generated = runCatching { vault.generate() }.getOrDefault("")
         withContext(Dispatchers.Main.immediate) { password = generated }
     }
+    LaunchedEffect(Unit) { runCatching { vault.reload() } }
     Ungated {
         ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.veiled(), containerColor = Palette.surface) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -868,6 +877,14 @@ fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     PrimaryButton(text = stringResource(R.string.generator_use), onClick = { onUse(password) }, enabled = password.isNotEmpty(), tag = "usePassword")
+                }
+                if (recent.isNotEmpty()) {
+                    RecentPasswordsSection(
+                        items = recent.take(3),
+                        onUse = { item -> onUse(item.password) },
+                        onCopy = { item -> Clipboard.copy(context, item.password, sensitive = true) },
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
             }
         }

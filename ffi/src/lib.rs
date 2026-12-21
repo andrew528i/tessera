@@ -1042,6 +1042,7 @@ pub struct Tessera {
     push: Mutex<Option<Option<String>>>,
     journal: Mutex<Option<PathBuf>>,
     hidden_last: Mutex<Option<Vec<u8>>>,
+    hidden_records: Mutex<std::collections::BTreeMap<Id, Vec<u8>>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -1113,6 +1114,7 @@ impl Tessera {
             push: Mutex::new(None),
             journal: Mutex::new(None),
             hidden_last: Mutex::new(None),
+            hidden_records: Mutex::new(std::collections::BTreeMap::new()),
         }))
     }
 
@@ -1158,7 +1160,6 @@ impl Tessera {
 
     pub fn create_hidden_space_open(&self, hidden: String) -> Outcome<()> {
         let hidden = Zeroizing::new(hidden);
-        check_password(&hidden)?;
         self.with(|vault| {
             vault.create_hidden_space_open(hidden.as_bytes())?;
             Ok(())
@@ -1173,12 +1174,14 @@ impl Tessera {
             vault.space() == tessera_core::Space::Hidden
         };
         if inside {
+            let header = self.open_replica()?.header()?.ok_or(TesseraError::Locked)?;
+            let candidate = tessera_core::hidden::HiddenKeys::derive(&header.kdf.stretch(password.as_bytes())?)?;
             let mut guard = lock(&self.vault);
             let vault = guard.as_mut().ok_or(TesseraError::Locked)?;
             if vault.space() != tessera_core::Space::Hidden {
                 return Err(TesseraError::Locked);
             }
-            vault.confirm_hidden_password(password.as_bytes())?;
+            vault.confirm_hidden(&candidate)?;
             vault.delete_hidden_space()?;
             *guard = None;
             *lock(&self.hidden_last) = None;
@@ -1187,10 +1190,10 @@ impl Tessera {
         let mut hidden = Vault::open_hidden(&self.replica, password.as_bytes())?;
         hidden.delete_hidden_space()?;
         drop(hidden);
-        self.with(|vault| {
+        if let Some(vault) = lock(&self.vault).as_mut() {
             vault.refresh()?;
-            Ok(false)
-        })
+        }
+        Ok(false)
     }
 
     pub fn hidden_status(&self) -> Outcome<Option<HiddenInfo>> {
@@ -2034,7 +2037,11 @@ impl Tessera {
             Some(public) if public.is_empty() => {
                 return Err(TesseraError::Invalid { detail: "every device must be updated before this save can be kept".into() });
             }
-            Some(public) => inbox::save_locked_hidden(&self.replica, &payload, &public, self.identity.spki().to_vec(), |message| self.identity.sign(message))?,
+            Some(public) => {
+                let (record, row) = inbox::save_locked_hidden_row(&self.replica, &payload, &public, self.identity.spki().to_vec(), |message| self.identity.sign(message))?;
+                lock(&self.hidden_records).insert(record, row);
+                record
+            }
             None => inbox::save_locked(&self.replica, &payload, self.identity.spki().to_vec(), |message| self.identity.sign(message))?,
         };
         Ok(record.to_string())
@@ -2042,7 +2049,8 @@ impl Tessera {
 
     pub fn discard_locked(&self, record: String) -> Outcome<()> {
         let record = id(&record)?;
-        tessera_core::inbox::discard_locked(&self.replica, record)?;
+        let row = lock(&self.hidden_records).remove(&record);
+        tessera_core::inbox::discard_locked(&self.replica, record, row.as_deref())?;
         Ok(())
     }
 

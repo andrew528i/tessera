@@ -32,7 +32,7 @@ Hidden entries are ordinary rows in `versions`, the same table that holds the or
 
 Every vault, with or without a hidden space, carries opaque rows of the same shape and size. Chaff rows hold random bytes. The ordinary space ignores rows it cannot open, silently: there is no counter, health warning, newer-version notice or log line. Opaque rows are classified as unknown, never as newer, because the format version is inside the sealed blob.
 
-Every plain column of `versions` looks the same for an ordinary row, a hidden row and a chaff row:
+Opaque rows are not hidden from someone with the file: the outer key comes from the public vault id, and the `vector` column of an opaque row holds lineage and ticker ids instead of device ids. What must not differ is a hidden row against a chaff row, and every plain column below treats those two the same:
 
 | Plain column | Ordinary row | Hidden row | Chaff row |
 | --- | --- | --- | --- |
@@ -84,7 +84,7 @@ A new `.tessera` backup carries the opaque rows, so restoring it on a fresh devi
 
 ### Locked saves through the inbox
 
-When the hidden space was the last open space and the vault is locked, a save goes into the inbox as an opaque hidden record. It is sealed with ML-KEM to the hidden space's inbox key and stored like chaff: padded to a size bucket, with a new lineage vector, as the second row of a random single chaff id, so it adds no id. When the hidden space applies, discards or deletes it, the row is overwritten in place at the same size. The hidden space has its own inbox key pair, kept as hidden items in chaff-shaped rows; those rows pair with existing chaff rather than adding ids, and waits until every listed device understands opaque rows like all other opaque data. Until then a locked save is refused rather than stored where the ordinary space could see it.
+When the hidden space was the last open space and the vault is locked, a save goes into the inbox as an opaque hidden record. It is sealed with ML-KEM to the hidden space's inbox key and stored like chaff: padded to a size bucket, with a new lineage vector, as the second row of a random single chaff id, so it adds no id. When the hidden space applies it, a new login takes the record's place on the same id (or, if that id already holds a row of the space, a free row of its own) and an update or a rejected record is overwritten in place with random bytes of the same size; discarding or deleting does the same. Every ordinary locked save also writes one decoy row of the same shape, so such rows appear in every vault. The hidden space has its own inbox key pair, kept as hidden items in chaff-shaped rows; those rows pair with existing chaff rather than adding ids, and waits until every listed device understands opaque rows like all other opaque data. Until then a locked save is refused rather than stored where the ordinary space could see it.
 
 A hidden record is applied only when the hidden space itself is unlocked; the ordinary space never applies or shows it. Discarding a hidden record overwrites it in place with random bytes of the same size. A hidden save leaves no local draft on the device.
 

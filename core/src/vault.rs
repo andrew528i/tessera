@@ -204,13 +204,14 @@ pub struct Vault {
     opaque: BTreeSet<Id>,
     chaff: BTreeSet<Id>,
     freed: BTreeSet<Id>,
+    stale: BTreeSet<Id>,
     root: Option<Id>,
     newer: bool,
     newest: Option<Stamp>,
     seen: Option<i64>,
     suppress: bool,
     awaiting_sync: bool,
-    hidden_inbox: Option<inbox::KeyPair>,
+    hidden_inbox: Vec<inbox::KeyPair>,
     allowed_cache: Option<(Vec<u8>, bool)>,
 }
 
@@ -574,13 +575,14 @@ impl Vault {
             opaque: BTreeSet::new(),
             chaff: BTreeSet::new(),
             freed: BTreeSet::new(),
+            stale: BTreeSet::new(),
             root: None,
             newer: false,
             newest: None,
             seen: None,
             suppress: false,
             awaiting_sync: false,
-            hidden_inbox: None,
+            hidden_inbox: Vec::new(),
             allowed_cache: allowed,
         };
         vault.refresh()?;
@@ -655,10 +657,10 @@ impl Vault {
         Ok(())
     }
 
-    fn load_hidden_inbox(&self) -> Result<Option<inbox::KeyPair>> {
-        let Some(hidden) = self.hidden.as_ref() else { return Ok(None) };
-        let Some(outer) = self.outer.as_ref() else { return Ok(None) };
-        let mut parts = Vec::new();
+    fn load_hidden_inbox(&self) -> Result<Vec<inbox::KeyPair>> {
+        let Some(hidden) = self.hidden.as_ref() else { return Ok(Vec::new()) };
+        let Some(outer) = self.outer.as_ref() else { return Ok(Vec::new()) };
+        let mut sets: BTreeMap<Stamp, Vec<String>> = BTreeMap::new();
         let mut groups: BTreeMap<Id, Vec<Row>> = BTreeMap::new();
         for row in replica::all_rows(&self.db)? {
             groups.entry(row.id).or_default().push(row);
@@ -670,20 +672,14 @@ impl Vault {
                 continue;
             }
             if let Some(part) = item.value(inbox::HIDDEN_FIELD) {
-                parts.push(part.to_owned());
+                sets.entry(item.created).or_default().push(part.to_owned());
             }
         }
-        if parts.is_empty() {
-            return Ok(None);
-        }
-        let encoded = match inbox::join_keypair_parts(&parts) {
-            Ok(encoded) => encoded,
-            Err(_) => return Ok(None),
-        };
-        match inbox::decode_keypair(&encoded) {
-            Ok(pair) => Ok(Some(pair)),
-            Err(_) => Ok(None),
-        }
+        Ok(sets
+            .into_values()
+            .filter_map(|parts| inbox::join_keypair_parts(&parts).ok())
+            .filter_map(|encoded| inbox::decode_keypair(&encoded).ok())
+            .collect())
     }
 
     fn install_hidden_inbox(&mut self, hidden: &HiddenKeys, pair: &inbox::KeyPair, burst: bool) -> Result<bool> {
@@ -738,24 +734,23 @@ impl Vault {
     }
 
     fn hidden_inbox_pair(&mut self) -> Result<Option<inbox::KeyPair>> {
-        if let Some(pair) = &self.hidden_inbox {
+        if let Some(pair) = self.hidden_inbox.first() {
             return Ok(Some(pair.clone()));
         }
         if self.space != Space::Hidden {
             return Ok(None);
         }
-        let pair = match self.load_hidden_inbox()? {
-            Some(pair) => pair,
-            None => {
-                let Some(hidden) = self.hidden.clone() else { return Ok(None) };
-                let pair = inbox::generate()?;
-                if !self.install_hidden_inbox(&hidden, &pair, false)? {
-                    return Ok(None);
-                }
-                pair
+        let mut pairs = self.load_hidden_inbox()?;
+        if pairs.is_empty() {
+            let Some(hidden) = self.hidden.clone() else { return Ok(None) };
+            let pair = inbox::generate()?;
+            if !self.install_hidden_inbox(&hidden, &pair, false)? {
+                return Ok(None);
             }
-        };
-        self.hidden_inbox = Some(pair.clone());
+            pairs.push(pair);
+        }
+        let pair = pairs[0].clone();
+        self.hidden_inbox = pairs;
         self.invalidate();
         self.refresh()?;
         Ok(Some(pair))
@@ -1049,17 +1044,21 @@ impl Vault {
         let allowed = self.opaque_allowed()?;
         let entries = self.cache.values().filter(|item| Some(item.id) != root && is_entry(item)).count();
         let outer = self.outer.as_ref().ok_or(Error::Corrupt)?;
-        let mut groups: BTreeMap<Id, (usize, bool)> = BTreeMap::new();
+        let mut groups: BTreeMap<Id, (usize, bool, bool)> = BTreeMap::new();
         for row in replica::all_rows(&self.db)? {
             let opaque = hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok();
-            let entry = groups.entry(row.id).or_insert((0, true));
+            let entry = groups.entry(row.id).or_insert((0, true, true));
             entry.0 += 1;
             entry.1 &= opaque;
+            entry.2 &= hidden::is_pristine(&row.vector);
         }
-        let opaque_count = groups.values().filter(|(_, opaque)| *opaque).count();
-        let pairs = groups.values().filter(|(rows, opaque)| *opaque && *rows > 1).count();
+        let opaque_count = groups.values().filter(|(_, opaque, _)| *opaque).count();
+        let pairs = groups.values().filter(|(rows, opaque, _)| *opaque && *rows > 1).count();
+        let pristine = groups.values().filter(|(_, opaque, pristine)| *opaque && *pristine).count();
+        let pristine_pairs = groups.values().filter(|(rows, opaque, pristine)| *opaque && *pristine && *rows > 1).count();
         let flagged = root.and_then(|root| self.cache.get(&root)).and_then(|item| item.value("custom.over")).is_some_and(|value| value != "0");
-        let over_target = flagged || pairs > hidden::pair_cap(opaque_count) || entries.saturating_add(1) > opaque_count.max(hidden::FLOOR);
+        let over_target =
+            flagged || pairs > hidden::pair_warning(opaque_count, pristine, pristine_pairs) || entries.saturating_add(1) > opaque_count.max(hidden::FLOOR);
         Ok(Some(HiddenStatus {
             waiting_for_devices: !allowed,
             weaker_deniability: over_target,
@@ -1139,9 +1138,9 @@ impl Vault {
             }
             if single && merged.readable.is_empty() && merged.newer.is_empty() {
                 let record = merged.chaff.first().is_some_and(|row| {
-                    inbox_pair.as_ref().zip(outer.as_ref()).is_some_and(|(pair, outer)| {
+                    outer.as_ref().is_some_and(|outer| {
                         hidden::outer_open(outer, row.epoch, row.id, &row.blob)
-                            .is_ok_and(|inner| inbox::open_hidden_record(&pair.secret, header.vault, row.id, &inner).is_ok())
+                            .is_ok_and(|inner| inbox::open_any_hidden_record(&inbox_pair, header.vault, row.id, &inner).is_ok())
                     })
                 });
                 if !record {
@@ -1160,6 +1159,15 @@ impl Vault {
             self.close_hidden();
             return Err(Error::Rekeyed);
         }
+        let mut stale = BTreeSet::new();
+        if let Some(born) = root.filter(|_| root_deleted).and_then(|root| cache.get(&root)).map(|item: &Item| item.created) {
+            stale = cache.iter().filter(|(_, item)| item.created < born).map(|(id, _)| *id).collect();
+            for id in &stale {
+                cache.remove(id);
+                split.insert(*id);
+            }
+        }
+        self.stale = stale;
         self.newest = cache.values().filter_map(newest).max();
         self.cache = cache;
         self.split = split;
@@ -1746,7 +1754,7 @@ impl Vault {
         if self.space != Space::Ordinary {
             return Err(invalid("a hidden space is created from the ordinary space"));
         }
-        if hidden_password.is_empty() {
+        if String::from_utf8_lossy(hidden_password).chars().count() < 8 {
             return Err(invalid("the hidden password needs at least 8 characters"));
         }
         if current_password.is_some_and(|current| current == hidden_password) {
@@ -1758,11 +1766,8 @@ impl Vault {
         }
         let kek = header.kdf.stretch(hidden_password)?;
         let hidden = HiddenKeys::derive(&kek)?;
-        if let Some(master) = self.master.as_ref() {
-            let own = HiddenKeys::derive(master)?;
-            if aws_lc_rs::constant_time::verify_slices_are_equal(hidden.root.as_bytes(), own.root.as_bytes()).is_ok() {
-                return Err(hidden::invalid_password());
-            }
+        if header.unlock_with(&kek).is_ok() {
+            return Err(hidden::invalid_password());
         }
         let outer = self.outer.as_ref().ok_or(Error::Corrupt)?.clone();
         if Self::open_hidden_space(&self.db, &hidden, &outer).is_ok() {
@@ -1774,10 +1779,8 @@ impl Vault {
         Ok(())
     }
 
-    pub fn confirm_hidden_password(&self, password: &[u8]) -> Result<()> {
+    pub fn confirm_hidden(&self, candidate: &HiddenKeys) -> Result<()> {
         let own = self.hidden.as_ref().ok_or(Error::WrongPassword)?;
-        let header = self.header()?;
-        let candidate = HiddenKeys::derive(&header.kdf.stretch(password)?)?;
         aws_lc_rs::constant_time::verify_slices_are_equal(candidate.master.as_bytes(), own.master.as_bytes()).map_err(|_| Error::WrongPassword)
     }
 
@@ -1796,10 +1799,7 @@ impl Vault {
         let outer = self.outer.as_ref().ok_or(Error::Corrupt)?.clone();
         let header = self.header()?;
         let epoch = self.epoch_of()?;
-        let pair = match self.hidden_inbox.clone() {
-            Some(pair) => Some(pair),
-            None => self.load_hidden_inbox()?,
-        };
+        let pairs = if self.hidden_inbox.is_empty() { self.load_hidden_inbox()? } else { self.hidden_inbox.clone() };
         let mut groups: BTreeMap<Id, Vec<Row>> = BTreeMap::new();
         for row in replica::all_rows(&self.db)? {
             groups.entry(row.id).or_default().push(row);
@@ -1828,7 +1828,7 @@ impl Vault {
                         own.push(row);
                     }
                     Err(_) => {
-                        if pair.as_ref().is_some_and(|pair| inbox::open_hidden_record(&pair.secret, header.vault, id, &inner).is_ok()) {
+                        if inbox::open_any_hidden_record(&pairs, header.vault, id, &inner).is_ok() {
                             records.push((row, inner.len()));
                         }
                     }
@@ -1860,9 +1860,10 @@ impl Vault {
     fn close_hidden(&mut self) {
         self.cache.clear();
         self.hidden = None;
-        self.hidden_inbox = None;
+        self.hidden_inbox.clear();
         self.chaff.clear();
         self.freed.clear();
+        self.stale.clear();
         self.root = None;
         self.foreign.clear();
         self.opaque.clear();
@@ -2385,8 +2386,9 @@ impl Vault {
         let outer = self.outer.clone();
         for id in split {
             let merged = merge_rows_with(&keys, self.space, hidden.as_ref(), outer.as_ref(), replica::siblings(&tx, id)?);
-            if let (Some(root), Some(hidden), Some(outer)) = (merged.deleted, hidden.as_ref(), outer.as_ref())
-                && merged.readable.len() > 1
+            let stale = self.stale.contains(&id) && merged.deleted.is_none() && !merged.readable.is_empty();
+            if let (Some(root), Some(hidden), Some(outer)) = (merged.deleted.or(stale.then_some(false)), hidden.as_ref(), outer.as_ref())
+                && (stale || merged.readable.len() > 1)
             {
                 let blob = hidden.seal_tombstone(outer, keys.epoch(), id, plain_len_of(outer, &merged.readable), root, Stamp { millis: now_millis().max(1), counter: 0, device })?;
                 let vector = hidden::derive(merged.readable.iter().map(|row| &row.vector), device)?;
@@ -2826,9 +2828,10 @@ impl Vault {
 
     fn apply_hidden_inbox(&mut self, now: u64, device_name: &str) -> Result<Vec<inbox::AppliedRecord>> {
         let header = self.header()?;
-        let Some(pair) = self.hidden_inbox_pair()? else {
+        if self.hidden_inbox_pair()?.is_none() {
             return Ok(Vec::new());
-        };
+        }
+        let pairs = self.hidden_inbox.clone();
         let outer = self.outer.clone().ok_or(Error::Corrupt)?;
         let members = Members::compute(Some(&header), &replica::statements(&self.db)?);
         let mut groups: BTreeMap<Id, Vec<Row>> = BTreeMap::new();
@@ -2851,7 +2854,7 @@ impl Vault {
                 if inner.len() < inbox::CIPHERTEXT_LEN + crate::crypto::SEAL_OVERHEAD {
                     continue;
                 }
-                match inbox::open_hidden_record(&pair.secret, header.vault, row.id, &inner) {
+                match inbox::open_any_hidden_record(&pairs, header.vault, row.id, &inner) {
                     Ok(record) => {
                         found = Some(Found::Record(Box::new(record)));
                         break;
@@ -2915,6 +2918,11 @@ impl Vault {
         self.write(|batch| batch.tombstone_inbox(record))
     }
 
+    fn owns_row(&self, id: Id) -> Result<bool> {
+        let merged = merge_rows_with(&self.keys, self.space, self.hidden.as_ref(), self.outer.as_ref(), replica::siblings(&self.db, id)?);
+        Ok(!merged.readable.is_empty() || merged.deleted.is_some())
+    }
+
     fn apply_locked_login(&mut self, record: Id, payload: &inbox::LockedLogin, now: u64, device_name: &str) -> Result<LockedApplied> {
         let candidates = self.candidates()?;
         let request = SaveRequest {
@@ -2929,7 +2937,11 @@ impl Vault {
             as_new: payload.as_new,
             group: payload.group,
             update: payload.update,
-            id: Some(if self.space == Space::Hidden { record } else { inbox::item_id(record)? }),
+            id: match self.space {
+                Space::Hidden if self.owns_row(record)? => None,
+                Space::Hidden => Some(record),
+                Space::Ordinary => Some(inbox::item_id(record)?),
+            },
         };
         let matched = crate::save::match_save(&candidates, &request);
         let mut taken: Vec<(Identity, Id)> = self.cache.values().filter(|item| is_entry(item)).map(|item| (identity(item), item.id)).collect();
@@ -3040,7 +3052,7 @@ impl Vault {
                 outer: self.outer.clone(),
                 rows: SpaceRows { freed: self.freed.iter().copied().collect(), free: self.chaff.iter().copied().collect() },
                 device,
-                records: self.hidden_inbox.clone().map(|pair| (pair, header.vault)),
+                records: (self.hidden_inbox.clone(), header.vault),
                 grew_opaque: false,
             };
             let result = work(&mut batch)?;
@@ -3116,14 +3128,14 @@ fn next_item_id(batch: &mut Batch<'_>, request: &SaveRequest, attempt: usize, ti
         return Ok(id);
     }
     match request.id {
-        Some(base) => {
+        Some(base) if batch.space == Space::Ordinary => {
             let mut input = b"tessera inbox item ".to_vec();
             input.extend_from_slice(base.as_bytes());
             input.extend_from_slice(title.as_bytes());
             let digest = digest::digest(&digest::SHA256, &input);
             Id::from_slice(&digest.as_ref()[..ID_LEN])
         }
-        None => batch.new_id(),
+        _ => batch.new_id(),
     }
 }
 
@@ -3280,7 +3292,7 @@ pub(crate) struct Batch<'a> {
     outer: Option<Key>,
     rows: SpaceRows,
     device: Id,
-    records: Option<(inbox::KeyPair, Id)>,
+    records: (Vec<inbox::KeyPair>, Id),
     grew_opaque: bool,
 }
 
@@ -3290,8 +3302,10 @@ impl Batch<'_> {
     }
 
     fn is_record(&self, row: &Row) -> bool {
-        let (Some((pair, vault)), Some(outer)) = (self.records.as_ref(), self.outer.as_ref()) else { return false };
-        hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok_and(|inner| inbox::open_hidden_record(&pair.secret, *vault, row.id, &inner).is_ok())
+        let (pairs, vault) = &self.records;
+        self.outer.as_ref().is_some_and(|outer| {
+            hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok_and(|inner| inbox::open_any_hidden_record(pairs, *vault, row.id, &inner).is_ok())
+        })
     }
 
     pub fn load(&self, id: Id) -> Result<Item> {
@@ -3350,7 +3364,8 @@ impl Batch<'_> {
     pub fn save(&mut self, item: Item) -> Result<()> {
         let rows = replica::siblings(&self.tx, item.id)?;
         let merged = self.merged(rows.clone());
-        let replaced: Vec<&Row> = merged.readable.iter().chain(rows.iter().filter(|row| self.space == Space::Hidden && self.is_record(row))).collect();
+        let records = self.space == Space::Hidden && merged.readable.is_empty() && merged.deleted.is_none();
+        let replaced: Vec<&Row> = merged.readable.iter().chain(rows.iter().filter(|row| records && self.is_record(row))).collect();
         let vector = match self.space {
             Space::Ordinary => replica::stamp_vector(&self.tx, Vector::joined(merged.readable.iter().map(|row| &row.vector)), &rows)?,
             Space::Hidden if replaced.is_empty() => hidden::fresh(self.device)?,
@@ -3366,21 +3381,23 @@ impl Batch<'_> {
     }
 
     fn tombstone_inbox(&mut self, record: Id) -> Result<()> {
-        let mut rows = replica::siblings(&self.tx, record)?;
+        let rows = replica::siblings(&self.tx, record)?;
         if self.space == Space::Hidden {
-            let merged = self.merged(rows.clone());
-            rows.retain(|row| merged.readable.contains(row) || self.is_record(row));
+            let outer = self.outer.clone().ok_or(Error::Corrupt)?;
+            for row in rows.iter().filter(|row| self.is_record(row)) {
+                let inner = hidden::outer_open(&outer, row.epoch, record, &row.blob)?;
+                let mut noise = Zeroizing::new(vec![0u8; inner.len()]);
+                crate::crypto::fill_random(&mut noise)?;
+                let blob = hidden::outer_seal(&outer, row.epoch, record, &noise)?;
+                let vector = hidden::derive([&row.vector], self.device)?;
+                replica::store_version(&self.tx, &Version { id: record, vector, epoch: row.epoch, blob }, None)?;
+            }
+            return Ok(());
         }
-        let vector = match self.space {
-            Space::Ordinary => replica::stamp_vector(&self.tx, Vector::joined(rows.iter().map(|row| &row.vector)), &rows)?,
-            Space::Hidden => hidden::derive(rows.iter().map(|row| &row.vector), self.device)?,
-        };
+        let vector = replica::stamp_vector(&self.tx, Vector::joined(rows.iter().map(|row| &row.vector)), &rows)?;
         let mut item = Item::new(record, Kind::Inbox, self.stamp);
         item.purge(self.stamp);
-        let blob = match (self.space, self.hidden.as_ref(), self.outer.as_ref()) {
-            (Space::Hidden, Some(hidden), Some(outer)) => hidden.seal_sized(outer, self.keys.epoch(), &item, plain_len_of(outer, &rows))?,
-            _ => self.seal(&item)?,
-        };
+        let blob = self.seal(&item)?;
         replica::store_version(&self.tx, &Version { id: record, vector, epoch: self.keys.epoch(), blob }, None)?;
         self.saved.insert(record, item);
         Ok(())

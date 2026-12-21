@@ -289,10 +289,6 @@ fn delete_version(db: &Connection, id: Id, hash: &[u8]) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn newest_hash(db: &Connection, id: Id) -> Result<Option<Vec<u8>>> {
-    Ok(db.query_row("SELECT hash FROM versions WHERE id = ?1 ORDER BY seq DESC LIMIT 1", [id], |row| row.get(0)).optional()?)
-}
-
 pub(crate) fn ids_since(db: &Connection, since: u64) -> Result<BTreeSet<Id>> {
     let mut statement = db.prepare("SELECT DISTINCT id FROM versions WHERE seq > ?1")?;
     let rows = statement.query_map([since as i64], |row| row.get(0))?;

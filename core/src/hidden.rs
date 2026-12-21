@@ -486,15 +486,38 @@ pub fn random_below(bound: usize) -> Result<usize> {
     if bound == 0 {
         return Ok(0);
     }
-    let mut bytes = [0u8; 8];
-    crate::crypto::fill_random(&mut bytes)?;
-    Ok((u64::from_be_bytes(bytes) % bound as u64) as usize)
+    let bound = bound as u64;
+    let zone = u64::MAX - u64::MAX % bound;
+    loop {
+        let mut bytes = [0u8; 8];
+        crate::crypto::fill_random(&mut bytes)?;
+        let value = u64::from_be_bytes(bytes);
+        if value < zone {
+            return Ok((value % bound) as usize);
+        }
+    }
 }
 
 pub fn random_unit() -> Result<f64> {
     let mut bytes = [0u8; 8];
     crate::crypto::fill_random(&mut bytes)?;
     Ok((u64::from_be_bytes(bytes) >> 11) as f64 / (1u64 << 53) as f64)
+}
+
+pub fn is_pristine(vector: &Vector) -> bool {
+    let bytes = vector.to_bytes();
+    vector.len() == 1 && bytes[ID_LEN..] == 1u64.to_be_bytes()
+}
+
+pub fn pair_warning(opaque_ids: usize, pristine_ids: usize, pristine_pairs: usize) -> usize {
+    let model = pair_cap(opaque_ids);
+    if pristine_ids < FLOOR / 2 {
+        return model;
+    }
+    let share = pristine_pairs as f64 / pristine_ids as f64;
+    let total = opaque_ids as f64;
+    let estimate = (share * total + 2.0 * (share * (1.0 - share) * total).sqrt()).floor() as usize;
+    model.min(estimate)
 }
 
 pub fn pair_cap(opaque_ids: usize) -> usize {

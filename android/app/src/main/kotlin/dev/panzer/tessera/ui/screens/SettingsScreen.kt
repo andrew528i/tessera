@@ -555,8 +555,8 @@ private fun ChangePassword(onDone: (String?) -> Unit, onHiddenSpaces: () -> Unit
                     if (new.isNotEmpty() && new.length < 8) Text(stringResource(R.string.settings_password_short), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
                     TesseraTextField(repeat, { repeat = it }, stringResource(R.string.settings_repeat_password), secret = true, imeAction = ImeAction.Done, onDone = { if (ready) change() }, tag = "repeatPassword")
                     if (repeat.isNotEmpty() && repeat != new) Text(stringResource(R.string.settings_passwords_differ), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
-                    QuietButton(stringResource(R.string.hidden_spaces_link), onClick = { if (!busy) onHiddenSpaces() }, flush = true, tag = "hiddenSpacesLink")
                     Text(stringResource(R.string.settings_password_spreads), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
+                    QuietButton(stringResource(R.string.hidden_spaces_link), onClick = { if (!busy) onHiddenSpaces() }, flush = true, tag = "hiddenSpacesLink")
                     error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
                 }
             },

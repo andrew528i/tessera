@@ -32,7 +32,7 @@ pub enum Claim {
     Inbox { #[serde(with = "crate::encoding::base64")] key: Vec<u8> },
 }
 
-pub const APP_VERSION: u32 = 2;
+pub const APP_VERSION: u32 = 3;
 
 fn legacy_version() -> u32 {
     1
@@ -455,6 +455,26 @@ mod tests {
         assert_eq!(members.get(&desk.fingerprint()).unwrap().addresses, ["panzer.local:7700"]);
         assert!(sign_vault(Claim::Remove { fingerprint: desk.fingerprint() }, 1, &rekeyed, &keys).is_err());
         assert!(Members::compute(None, &renewed).devices.is_empty());
+    }
+
+    #[test]
+    fn a_profile_from_release_1_2_counts_as_not_updated() {
+        let (header, keys) = Header::create(b"pw", test_kdf()).unwrap();
+        let phone = Device::new();
+        let claim = Claim::Profile { fingerprint: phone.fingerprint(), kind: DeviceKind::Mobile, addresses: Vec::new(), push: None, version: 2 };
+        let old = seal(&Body { format: crate::format::CURRENT, claim, at: 30, signer: Signer::Device { key: phone.key.clone() } }, |message| {
+            let mut signature = vec![0; 4627];
+            let length = phone.pair.sign(message, &mut signature).map_err(|_| Error::Crypto)?;
+            signature.truncate(length);
+            Ok(signature)
+        })
+        .unwrap();
+        let mut statements = vec![add(&phone, "Pixel", 20, &header, &keys), old];
+        let version = |statements: &[Vec<u8>]| Members::compute(Some(&header), statements).get(&phone.fingerprint()).unwrap().version;
+        assert_eq!(version(&statements), 2);
+        assert!(version(&statements) < APP_VERSION, "1.2 does not understand paired rows, tombstones or several spaces");
+        statements.push(phone.profile(40, &[], None));
+        assert_eq!(version(&statements), APP_VERSION);
     }
 
     #[test]

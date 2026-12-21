@@ -120,14 +120,8 @@ impl Activity {
                 .unwrap_or_default(),
             removed_groups: item
                 .value(REMOVED_GROUPS)
-                .map(|text| {
-                    text.lines()
-                        .filter_map(|line| {
-                            let (id, name) = line.split_once(' ')?;
-                            Some((id.parse::<Id>().ok()?, name.to_owned()))
-                        })
-                        .collect()
-                })
+                .and_then(|text| serde_json::from_str::<Vec<(String, String)>>(text).ok())
+                .map(|pairs| pairs.into_iter().filter_map(|(id, name)| Some((id.parse::<Id>().ok()?, name))).collect())
                 .unwrap_or_default(),
             edited: item.value(EDITED).and_then(|text| text.parse().ok()),
             undone: item.value(UNDONE).and_then(|text| text.parse().ok()),
@@ -206,7 +200,7 @@ pub(crate) fn mark(batch: &mut Batch<'_>, id: Id, edited: Option<usize>, undone:
         item.set(EDITED, Some(edited.to_string()), false, batch.stamp);
     }
     item.set(UNDONE, Some(undone.to_string()), false, batch.stamp);
-    let removed = removed_groups.iter().map(|(id, name)| format!("{id} {name}")).collect::<Vec<_>>().join("\n");
-    item.set(REMOVED_GROUPS, Some(removed), false, batch.stamp);
+    let removed = removed_groups.iter().map(|(id, name)| (id.to_string(), name.as_str())).collect::<Vec<_>>();
+    item.set(REMOVED_GROUPS, Some(serde_json::to_string(&removed).map_err(|_| Error::Corrupt)?), false, batch.stamp);
     batch.save(item)
 }

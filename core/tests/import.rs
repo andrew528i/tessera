@@ -623,7 +623,7 @@ fn undo_trashes_what_was_imported_removes_empty_groups_and_is_idempotent() {
     vault.update(fresh, &[Change::set(field::TITLE, "Fresh login edited")]).unwrap();
 
     let preview = vault.undo_preview(report.activity).unwrap();
-    assert_eq!(preview, UndoPreview { entries: 3, edited: 1, restored: 0, undone: false });
+    assert_eq!(preview, UndoPreview { entries: 3, edited: 1, restored: 0, groups: vec!["Fresh".to_owned()], undone: false });
 
     assert_eq!(vault.undo_import(report.activity).unwrap(), 3);
     assert!(vault.trashed().unwrap().iter().any(|item| item.id == git));
@@ -2275,6 +2275,31 @@ fn undoing_an_import_hides_the_groups_it_created_and_restoring_brings_them_back(
     assert_eq!(vault.item(mail).unwrap().group(), Some(existing));
     let names: Vec<String> = vault.groups().unwrap().into_iter().map(|group| group.name).collect();
     assert!(names.contains(&"Projects".to_owned()));
+}
+
+#[test]
+fn restored_groups_keep_names_with_line_breaks_and_reuse_a_group_that_differs_only_in_case() {
+    let (_dir, mut vault) = new_vault();
+    let drafts = vec![
+        draft(Kind::Login, Some("Family"), "Router", "admin", "secret-1"),
+        draft(Kind::Login, Some("Projects"), "Git", "me", "secret-2"),
+    ];
+    let report = vault.import_drafts(&parsed(Format::KeePassXml, drafts), &Placement::KeepFolders, "phone", NOW).unwrap();
+    let family = vault.groups().unwrap().into_iter().find(|group| group.name == "Family").unwrap();
+    vault.rename_group(family.id, "Family\nHome").unwrap();
+    let router = vault.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Router")).unwrap().id;
+    let git = vault.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Git")).unwrap().id;
+    let mut named = vault.undo_preview(report.activity).unwrap().groups;
+    named.sort();
+    assert_eq!(named, ["Family\nHome", "Projects"], "the confirmation can name the groups that go");
+
+    assert_eq!(vault.undo_import(report.activity).unwrap(), 2);
+    let own = vault.create_group("projects").unwrap();
+    assert_eq!(vault.restore_many(&[router, git]).unwrap(), 2);
+    assert_eq!(vault.group_of(router).unwrap().unwrap().name, "Family\nHome", "a line break does not cut the journal record");
+    assert_eq!(vault.item(git).unwrap().group(), Some(own), "an existing group is reused whatever its case, like the import does");
+    let names: Vec<String> = vault.groups().unwrap().into_iter().map(|group| group.name).collect();
+    assert_eq!(names.iter().filter(|name| name.eq_ignore_ascii_case("projects")).count(), 1, "{names:?}");
 }
 
 #[test]

@@ -134,11 +134,12 @@ pub struct ImportPreview {
     pub rows: Vec<PreviewRow>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UndoPreview {
     pub entries: usize,
     pub edited: usize,
     pub restored: usize,
+    pub groups: Vec<String>,
     pub undone: bool,
 }
 
@@ -1348,7 +1349,7 @@ impl Vault {
             .cache
             .values()
             .filter(|item| item.kind == Kind::Group && !item.is_purged() && item.trashed_at().is_none())
-            .filter_map(|item| item.value(field::TITLE).map(|name| (name.to_owned(), item.id)))
+            .filter_map(|item| item.value(field::TITLE).map(|name| (name.trim().to_lowercase(), item.id)))
             .collect();
         let mut taken = self.identities()?;
         self.write(|batch| {
@@ -1373,14 +1374,15 @@ impl Vault {
                         Ok(target) if target.kind == Kind::Group => {}
                         _ => {
                             if let Some(name) = removed_groups.get(&group) {
-                                let target = match live_groups.get(name) {
+                                let key = name.trim().to_lowercase();
+                                let target = match live_groups.get(&key) {
                                     Some(existing) => *existing,
                                     None => {
                                         let mut created = batch.insert(Kind::Group)?;
                                         created.set(field::TITLE, Some(name.clone()), false, batch.stamp);
                                         let created_id = created.id;
                                         batch.save(created)?;
-                                        live_groups.insert(name.clone(), created_id);
+                                        live_groups.insert(key, created_id);
                                         created_id
                                     }
                                 };
@@ -2081,18 +2083,15 @@ impl Vault {
             return Err(invalid("only an import can be undone"));
         }
         if action.undone.is_some() {
-            return Ok(UndoPreview { entries: 0, edited: 0, restored: 0, undone: true });
+            return Ok(UndoPreview { entries: 0, edited: 0, restored: 0, groups: Vec::new(), undone: true });
         }
-        let mut entries = 0;
-        let mut edited = 0;
-        for id in &action.entries {
-            if let Some(item) = self.cache.get(id).filter(|item| is_entry(item)) {
-                entries += 1;
-                if newest(item).is_some_and(|stamp| stamp > item.created) {
-                    edited += 1;
-                }
-            }
-        }
+        let to_trash = self.undo_entries(&action);
+        let entries = to_trash.len();
+        let edited = to_trash
+            .iter()
+            .filter(|id| self.cache.get(id).is_some_and(|item| newest(item).is_some_and(|stamp| stamp > item.created)))
+            .count();
+        let groups = self.undo_groups(&action, &to_trash).into_iter().map(|(_, name)| name).collect();
         let restored = action
             .restores
             .iter()
@@ -2103,7 +2102,24 @@ impl Vault {
                     .is_some_and(|item| item.history.iter().any(|version| version.stamp == *stamp))
             })
             .count();
-        Ok(UndoPreview { entries, edited, restored, undone: false })
+        Ok(UndoPreview { entries, edited, restored, groups, undone: false })
+    }
+
+    fn undo_entries(&self, action: &Activity) -> Vec<Id> {
+        action.entries.iter().copied().filter(|id| self.cache.get(id).is_some_and(is_entry)).collect()
+    }
+
+    fn undo_groups(&self, action: &Activity, to_trash: &[Id]) -> Vec<(Id, String)> {
+        action
+            .groups
+            .iter()
+            .copied()
+            .filter_map(|group| {
+                let item = self.cache.get(&group).filter(|item| item.kind == Kind::Group && !item.is_purged())?;
+                let emptied = self.cache.values().filter(|entry| is_entry(entry) && entry.group() == Some(group)).all(|entry| to_trash.contains(&entry.id));
+                emptied.then(|| (group, item.value(field::TITLE).unwrap_or_default().to_owned()))
+            })
+            .collect()
     }
 
     pub fn undo_import(&mut self, activity_id: Id) -> Result<usize> {
@@ -2115,29 +2131,12 @@ impl Vault {
         if action.undone.is_some() {
             return Ok(0);
         }
-        let to_trash: Vec<Id> = action
-            .entries
-            .iter()
-            .copied()
-            .filter(|id| self.cache.get(id).is_some_and(is_entry))
-            .collect();
+        let to_trash = self.undo_entries(&action);
         let edited = to_trash
             .iter()
             .filter(|id| self.cache.get(id).is_some_and(|item| newest(item).is_some_and(|stamp| stamp > item.created)))
             .count();
-        let empty_groups: Vec<Id> = action
-            .groups
-            .iter()
-            .copied()
-            .filter(|group| {
-                self.cache.get(group).is_some_and(|item| item.kind == Kind::Group && !item.is_purged())
-                    && self.cache.values().filter(|entry| is_entry(entry) && entry.group() == Some(*group)).all(|entry| to_trash.contains(&entry.id))
-            })
-            .collect();
-        let removed_groups: Vec<(Id, String)> = empty_groups
-            .iter()
-            .filter_map(|group| self.cache.get(group).map(|item| (*group, item.value(field::TITLE).unwrap_or_default().to_owned())))
-            .collect();
+        let removed_groups = self.undo_groups(&action, &to_trash);
         let restores = action.restores.clone();
         let now = now_millis();
         let trashed = to_trash.len();
@@ -2164,7 +2163,7 @@ impl Vault {
                     batch.save(item)?;
                 }
             }
-            for group in &empty_groups {
+            for (group, _) in &removed_groups {
                 let item = batch.load(*group)?;
                 batch.purge(item)?;
             }

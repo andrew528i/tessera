@@ -801,11 +801,12 @@ pub struct FileImportResult {
     pub skipped: Vec<SkippedInfo>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Record)]
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct UndoPreview {
     pub entries: u32,
     pub edited: u32,
     pub restored: u32,
+    pub groups: Vec<String>,
     pub undone: bool,
 }
 
@@ -1288,7 +1289,7 @@ impl Tessera {
         let activity = id(&activity)?;
         self.with(|vault| {
             let preview = vault.undo_preview(activity)?;
-            Ok(UndoPreview { entries: preview.entries as u32, edited: preview.edited as u32, restored: preview.restored as u32, undone: preview.undone })
+            Ok(UndoPreview { entries: preview.entries as u32, edited: preview.edited as u32, restored: preview.restored as u32, groups: preview.groups, undone: preview.undone })
         })
     }
 

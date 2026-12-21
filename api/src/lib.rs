@@ -531,12 +531,14 @@ impl FileImportReport {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UndoPreviewView {
     pub entries: usize,
     pub edited: usize,
     /// Replaced or updated entries that will be restored to their previous version.
     pub restored: usize,
+    #[serde(default)]
+    pub groups: Vec<String>,
     pub undone: bool,
 }
 

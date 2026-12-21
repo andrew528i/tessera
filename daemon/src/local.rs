@@ -454,7 +454,7 @@ impl Session {
             }
             Request::UndoPreview { activity } => {
                 let preview = vault.undo_preview(activity)?;
-                ok(UndoPreviewView { entries: preview.entries, edited: preview.edited, restored: preview.restored, undone: preview.undone })
+                ok(UndoPreviewView { entries: preview.entries, edited: preview.edited, restored: preview.restored, groups: preview.groups, undone: preview.undone })
             }
             Request::UndoImport { activity } => ok(Undone { trashed: vault.undo_import(activity)? }),
             Request::Activity => ok(vault.activity()?.iter().map(ActivityView::of).collect::<Vec<_>>()),

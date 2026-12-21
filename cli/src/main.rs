@@ -611,7 +611,12 @@ fn unlocked_command(client: &mut Client, command: Command) -> Outcome {
             } else {
                 String::new()
             };
-            let question = format!("{} will move to the trash{edited}{restored}. They can be restored for 30 days. Continue?", plural(preview.entries, "entry", "entries"));
+            let groups = match preview.groups.as_slice() {
+                [] => String::new(),
+                [group] => format!(" The group {group} that the import created will be removed, restoring its entries brings it back."),
+                groups => format!(" The groups {} that the import created will be removed, restoring their entries brings them back.", groups.join(", ")),
+            };
+            let question = format!("{} will move to the trash{edited}{restored}. They can be restored for 30 days.{groups} Continue?", plural(preview.entries, "entry", "entries"));
             if !confirm(&question)? {
                 println!("Cancelled");
                 return Ok(());
@@ -790,7 +795,9 @@ fn read_limited(path: &std::path::Path, shown: &std::path::Path) -> Result<Vec<u
     Ok(bytes)
 }
 
-fn load_import_file(file: &std::path::Path) -> Result<(String, Vec<u8>, Option<Zeroizing<String>>, core_import::Format), String> {
+type ImportFile = (String, Vec<u8>, Option<Zeroizing<String>>, core_import::Format);
+
+fn load_import_file(file: &std::path::Path) -> Result<ImportFile, String> {
     check_import_path(file)?;
     let absolute = std::fs::canonicalize(file).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
     let metadata = std::fs::metadata(&absolute).map_err(|error| format!("cannot read {}: {error}", file.display()))?;

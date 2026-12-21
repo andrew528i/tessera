@@ -16,7 +16,7 @@ ScrollBar {
         implicitWidth: bar.horizontal ? 0 : bar.thickness
         implicitHeight: bar.horizontal ? bar.thickness : 0
         radius: Math.min(width, height) / 2
-        color: bar.pressed ? theme.placeholderText : bar.hovered ? theme.faint : Qt.rgba(theme.faint.r, theme.faint.g, theme.faint.b, 0.7)
+        color: bar.pressed || bar.hovered ? theme.placeholderText : theme.faint
     }
 
     background: Item {}

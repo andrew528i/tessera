@@ -3,6 +3,7 @@ import QtQuick.Controls.Basic
 
 TextField {
     id: field
+    property string label: placeholderText
 
     implicitHeight: theme.fieldHeight
     leftPadding: theme.spaceL
@@ -13,7 +14,8 @@ TextField {
     selectedTextColor: theme.highlightedText
     selectByMouse: true
     font.pixelSize: theme.fontBody
-    Accessible.name: placeholderText
+    Accessible.name: label
+    Accessible.passwordEdit: echoMode === TextInput.Password
 
     TesseraPalette { id: theme }
 

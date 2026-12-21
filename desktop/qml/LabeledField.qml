@@ -40,6 +40,9 @@ ColumnLayout {
             font.pixelSize: theme.fontBody
             echoMode: parent.parent.secret && !parent.parent.echo ? TextInput.Password : TextInput.Normal
             clip: true
+            Accessible.role: Accessible.EditableText
+            Accessible.name: labeledRoot.label
+            Accessible.passwordEdit: labeledRoot.secret
             onTextEdited: labeledRoot.edited(text)
         }
     }

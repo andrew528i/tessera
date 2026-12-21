@@ -259,6 +259,7 @@ ColumnLayout {
                     TesseraTextField {
                         id: renameField
                         objectName: "groupRenameField"
+                        label: qsTr("Group name")
                         property string renameError: manager.pathError(path, text.trim())
                         readonly property string shownError: text.trim() === path ? "" : renameError
                         Layout.fillWidth: true

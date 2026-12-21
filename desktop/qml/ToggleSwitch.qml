@@ -4,6 +4,7 @@ Rectangle {
     id: toggle
     objectName: "toggle"
     property bool checked: false
+    property string label: parent && parent.label !== undefined ? parent.label : ""
     signal toggled()
     function clicked() { toggle.toggled() }
     width: 40
@@ -13,7 +14,7 @@ Rectangle {
     border.width: 1
     border.color: activeFocus ? theme.windowText : (checked ? theme.highlight : theme.faint)
     Accessible.role: Accessible.CheckBox
-    Accessible.name: qsTr("On or off")
+    Accessible.name: label
     Accessible.checkable: true
     Accessible.checked: checked
     activeFocusOnTab: true

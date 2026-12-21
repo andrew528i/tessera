@@ -1478,6 +1478,7 @@ ColumnLayout {
         }
         TesseraTextField {
             objectName: "importGroupName"
+            label: qsTr("Group name")
             Layout.fillWidth: true
             visible: importExport.placement === "group"
             text: importExport.groupName
@@ -1570,6 +1571,7 @@ ColumnLayout {
         }
         TesseraTextField {
             objectName: "exportPassword"
+            label: qsTr("Master password")
             Layout.fillWidth: true
             echoMode: TextInput.Password
             text: importExport.password
@@ -1688,6 +1690,7 @@ ColumnLayout {
                     spacing: theme.spaceS
                     TesseraTextField {
                         objectName: "importPreviewCheckPassword"
+                        label: qsTr("Master password")
                         Layout.fillWidth: true
                         echoMode: TextInput.Password
                         text: importExport.rowPassword

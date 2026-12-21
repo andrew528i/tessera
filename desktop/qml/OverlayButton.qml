@@ -30,8 +30,24 @@ Button {
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
     Accessible.role: Accessible.Button
-    Accessible.name: control.text.length > 0 ? control.text : control.ToolTip.text
+    Accessible.name: control.text.length > 0 ? control.text : control.ToolTip.text.length > 0 ? control.ToolTip.text : control.iconLabel()
     ToolTip.delay: 500
+
+    function iconLabel() {
+        const labels = {
+            "back": qsTr("Back"),
+            "close": qsTr("Close"),
+            "copy": qsTr("Copy"),
+            "lock": qsTr("Lock"),
+            "unlock": qsTr("Unlock"),
+            "more": qsTr("More actions"),
+            "open": qsTr("Open"),
+            "plus": qsTr("New entry"),
+            "settings": qsTr("Settings"),
+            "sync": qsTr("Sync now")
+        }
+        return labels[control.iconName] || ""
+    }
 
     TesseraPalette { id: theme }
 

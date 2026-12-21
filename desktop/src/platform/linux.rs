@@ -68,6 +68,24 @@ pub fn show_running() -> bool {
     .unwrap_or(false)
 }
 
+pub fn raise_running() -> bool {
+    if super::guard::check("the running Desktop service").is_err() {
+        return false;
+    }
+    future::block_on(async {
+        let connection = Connection::session().await?;
+        if !owned(&connection).await? {
+            return Ok(false);
+        }
+        let token = std::env::var("XDG_ACTIVATION_TOKEN").unwrap_or_default();
+        if connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "open", &(token,)).await.is_err() {
+            connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "show", &()).await?;
+        }
+        zbus::Result::Ok(true)
+    })
+    .unwrap_or(false)
+}
+
 pub fn open_running(path: &str) -> bool {
     if super::guard::check("the running Desktop service").is_err() {
         return false;
@@ -236,9 +254,24 @@ impl Service {
         (self.sink)(Event::Close);
     }
 
+    #[zbus(name = "open")]
+    fn open(&self, token: String) {
+        (self.sink)(Event::Open(token));
+    }
+
     #[zbus(name = "targetChanged")]
     fn target_changed(&self, window: String, caption: String, class: String, desktop: String) {
         (self.sink)(Event::Target { window, caption, class, desktop });
+    }
+
+    #[zbus(name = "focusFollowsMouse")]
+    fn focus_follows_mouse(&self, follows: bool) {
+        (self.sink)(Event::FocusFollowsMouse(follows));
+    }
+
+    #[zbus(name = "quickDeactivated")]
+    fn quick_deactivated(&self) {
+        (self.sink)(Event::QuickDeactivated);
     }
 
     #[zbus(name = "importTotp")]

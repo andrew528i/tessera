@@ -606,7 +606,7 @@ private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit) {
             val columns = block.headers.size
             val widths = List(columns) { column ->
                 val content = (listOf(block.headers) + block.rows).maxOfOrNull { row -> displayWidth(plainSpans(row.getOrElse(column) { emptyList() })) } ?: 0
-                (content.coerceIn(6, 32) * 8 + 20).dp
+                (content.coerceIn(6, 32) * 9 + 24).dp
             }
             Box(
                 Modifier

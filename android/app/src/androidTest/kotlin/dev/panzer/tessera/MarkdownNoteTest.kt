@@ -2,6 +2,7 @@ package dev.panzer.tessera
 
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
@@ -10,7 +11,9 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -146,6 +149,9 @@ class MarkdownNoteTest {
         assertTrue(compose.exists("md:list"))
         assertTrue(compose.exists("md:checked"))
         assertTrue(compose.exists("md:unchecked"))
+        compose.onNode(hasTestTag("md:heading") and isHeading(), useUnmergedTree = true).assertExists()
+        val checks = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox), useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue("checklist items give screen readers a checkbox role", checks.isNotEmpty())
         assertTrue(compose.exists("md:table"))
         waitForText("Rome")
         waitForText("first")

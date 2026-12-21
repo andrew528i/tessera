@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="markdown_copy">Копировать текст</string>
-    <string name="markdown_copy_formatted">Копировать без разметки</string>
+    <string name="markdown_copy">Копировать Markdown</string>
+    <string name="markdown_copy_formatted">Копировать текст</string>
+    <string name="markdown_plain_too_large">Слишком длинная заметка, показана без форматирования.</string>
     <string name="markdown_rendered_note">Заметка</string>
     <string name="markdown_link_title">Ссылка</string>
     <string name="markdown_link_open_title">Открыть ссылку?</string>

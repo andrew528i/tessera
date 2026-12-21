@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="markdown_copy">Copiar texto</string>
-    <string name="markdown_copy_formatted">Copiar como texto</string>
+    <string name="markdown_copy">Copiar Markdown</string>
+    <string name="markdown_copy_formatted">Copiar texto</string>
+    <string name="markdown_plain_too_large">Esta nota es demasiado larga para dar formato y se muestra como texto sin formato.</string>
     <string name="markdown_rendered_note">Nota</string>
     <string name="markdown_link_title">Enlace</string>
     <string name="markdown_link_open_title">¿Abrir enlace?</string>

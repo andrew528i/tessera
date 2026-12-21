@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="markdown_copy">テキストをコピー</string>
-    <string name="markdown_copy_formatted">テキストとしてコピー</string>
+    <string name="markdown_copy">Markdownをコピー</string>
+    <string name="markdown_copy_formatted">テキストをコピー</string>
+    <string name="markdown_plain_too_large">このメモは長すぎるため書式なしのテキストで表示しています。</string>
     <string name="markdown_rendered_note">メモ</string>
     <string name="markdown_link_title">リンク</string>
     <string name="markdown_link_open_title">リンクを開きますか？</string>

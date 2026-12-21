@@ -100,11 +100,12 @@ class QuickActivity : SheetActivity() {
 
     @Composable
     private fun Finder() {
-        val entries by TesseraApplication.of(this).vault.entries.collectAsStateWithLifecycle()
+        val vault = TesseraApplication.of(this).vault
+        val entries by vault.entries.collectAsStateWithLifecycle()
         var query by remember { mutableStateOf("") }
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
-        val found = Search.filter(entries.filter { quickFields(it.kind).isNotEmpty() || it.hasTotp }, query, GroupFilter.All, label = { Tags.label(this, it) })
+        val found = Search.filter(vault, entries.filter { quickFields(it.kind).isNotEmpty() || it.hasTotp }, query, GroupFilter.All, label = { Tags.label(this, it) })
         TesseraTextField(
             query,
             { query = it },

@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,6 +98,8 @@ private data class ListMarker(val ordered: Boolean, val content: String, val lev
 private const val MAX_RENDER_CHARS = 80_000
 private const val MAX_INLINE_DEPTH = 8
 private const val MAX_INLINE_STEPS = 20_000
+
+fun markdownTooLarge(source: String): Boolean = source.length > MAX_RENDER_CHARS
 
 private val TASK = Regex("""^\[([ xX])](?:\s+(.*))?$""", RegexOption.DOT_MATCHES_ALL)
 private val WHITESPACE = Regex("\\s+")
@@ -389,7 +393,7 @@ private fun parseInline(text: String, depth: Int, budget: IntArray): List<Markdo
             character == '[' -> {
                 val close = findChar(text, ']', index + 1, budget)
                 val target = close.takeIf { it > 0 }?.let { parseTarget(text, it + 1, budget) }
-                if (close > 0 && target != null && target.first.isNotEmpty()) {
+                if (close > 0 && target != null && target.first.isNotBlank()) {
                     flush()
                     spans += MarkdownSpan.Link(parseInline(text.substring(index + 1, close), depth + 1, budget), target.first)
                     index = target.second
@@ -604,23 +608,26 @@ private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit) {
         }
         is MarkdownBlock.Table -> {
             val columns = block.headers.size
-            val widths = List(columns) { column ->
-                val content = (listOf(block.headers) + block.rows).maxOfOrNull { row -> displayWidth(plainSpans(row.getOrElse(column) { emptyList() })) } ?: 0
-                (content.coerceIn(6, 32) * 9 + 24).dp
+            val content = List(columns) { column ->
+                val width = (listOf(block.headers) + block.rows).maxOfOrNull { row -> displayWidth(plainSpans(row.getOrElse(column) { emptyList() })) } ?: 0
+                (width.coerceIn(6, 32) * 9 + 24).dp
             }
-            Box(
+            BoxWithConstraints(
                 Modifier
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.small)
                     .background(Palette.surface)
-                    .testTag("md:table")
-                    .horizontalScroll(rememberScrollState()),
+                    .testTag("md:table"),
             ) {
-                Column {
-                    TableRow(block.headers, widths, true, onLink)
-                    block.rows.forEach { cells ->
-                        Box(Modifier.width(widths.fold(0.dp) { sum, width -> sum + width }).height(1.dp).background(Palette.faint))
-                        TableRow(cells, widths, false, onLink)
+                val widths = fitTableWidths(content, maxWidth)
+                val total = widths.fold(0.dp) { sum, width -> sum + width }
+                Box(Modifier.horizontalScroll(rememberScrollState())) {
+                    Column(Modifier.width(total)) {
+                        TableRow(block.headers, widths, true, onLink)
+                        block.rows.forEach { cells ->
+                            Box(Modifier.width(total).height(1.dp).background(Palette.faint))
+                            TableRow(cells, widths, false, onLink)
+                        }
                     }
                 }
             }
@@ -629,10 +636,17 @@ private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit) {
     }
 }
 
+fun fitTableWidths(content: List<Dp>, available: Dp): List<Dp> {
+    val total = content.fold(0.dp) { sum, width -> sum + width }
+    if (total >= available || total <= 0.dp) return content
+    val scale = available.value / total.value
+    return content.map { it * scale }
+}
+
 fun linkTarget(raw: String): String? {
     val target = raw.trim()
     if (target.isEmpty()) return null
-    val hasScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:").containsMatchIn(target)
+    val hasScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:(//|[^0-9])").containsMatchIn(target)
     return if (hasScheme) target else "https://$target"
 }
 
@@ -647,8 +661,11 @@ fun boundedLinkTarget(target: String, limit: Int = 160): String {
 
 @Composable
 fun MarkdownLinkDialog(url: String?, onDismiss: () -> Unit, onOpen: (String) -> Unit, onCopy: (String) -> Unit) {
-    val raw = url ?: return
-    val target = linkTarget(raw) ?: return
+    val target = url?.let(::linkTarget)
+    LaunchedEffect(url) {
+        if (url != null && target == null) onDismiss()
+    }
+    if (target == null) return
     val canOpen = canOpenLink(target)
     Ungated {
         AlertDialog(

@@ -5,6 +5,7 @@ import dev.panzer.tessera.ui.MARKDOWN_DETECTED
 import dev.panzer.tessera.ui.MARKDOWN_OFF
 import dev.panzer.tessera.ui.MARKDOWN_ON
 import dev.panzer.tessera.ui.MARKDOWN_OPTION
+import dev.panzer.tessera.ui.NOTES
 import dev.panzer.tessera.ui.PASSKEY
 import dev.panzer.tessera.ui.PASSKEY_NAME
 import dev.panzer.tessera.ui.PASSKEY_RP
@@ -66,6 +67,8 @@ internal object EditRules {
             loaded = true,
             markdown = null,
             originalMarkdown = markdown,
+            markdownResolved = item.markdown && item.entry.kind == Kind.NOTE,
+            notesProtected = item.fields.firstOrNull { it.name == NOTES }?.protected == true,
         )
     }
 
@@ -102,6 +105,21 @@ internal object EditRules {
             markdown = markdown,
         )
     }
+
+    fun markdownBase(original: String?, resolved: Boolean, detected: Boolean, notesChanged: Boolean): Boolean = when (original) {
+        MARKDOWN_ON -> true
+        MARKDOWN_OFF -> false
+        else -> if (notesChanged) detected else resolved
+    }
+
+    fun markdownOn(original: String?, override: String?, resolved: Boolean, detected: Boolean, notesChanged: Boolean): Boolean = when (override) {
+        MARKDOWN_ON -> true
+        MARKDOWN_OFF -> false
+        else -> markdownBase(original, resolved, detected, notesChanged)
+    }
+
+    fun markdownDetected(original: String?, override: String?, resolved: Boolean, detected: Boolean, notesChanged: Boolean): Boolean =
+        override == null && original != MARKDOWN_ON && original != MARKDOWN_OFF && markdownBase(original, resolved, detected, notesChanged)
 
     fun dirty(draft: EditDraft, pendingGroup: Boolean = false): Boolean = draft.title.trim() != draft.baseline[TITLE].orEmpty() ||
         kindFields.getValue(draft.kind).any { draft.values[it.name].orEmpty().trim() != draft.baseline[it.name].orEmpty().trim() } ||

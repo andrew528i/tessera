@@ -3,7 +3,6 @@ package dev.panzer.tessera.data
 import uniffi.tessera.Entry
 import uniffi.tessera.Tag
 import uniffi.tessera.TagLabel
-import uniffi.tessera.searchEntries
 
 sealed interface GroupFilter {
     data object All : GroupFilter
@@ -15,6 +14,7 @@ object Search {
     private const val APP_SCHEME = "androidapp://"
 
     fun filter(
+        vault: Vault,
         entries: List<Entry>,
         query: String,
         group: GroupFilter,
@@ -23,7 +23,7 @@ object Search {
         label: (Tag) -> String? = { null },
     ): List<Entry> {
         val labels = Tag.entries.mapNotNull { known -> label(known)?.let { TagLabel(known, it) } }
-        return searchEntries(narrow(entries, group, tag), query, labels, now.toULong())
+        return vault.search(narrow(entries, group, tag), query, labels, now)
     }
 
     fun narrow(entries: List<Entry>, group: GroupFilter, tag: Tag? = null): List<Entry> = entries.filter {

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="markdown_copy">Kopiuj tekst</string>
-    <string name="markdown_copy_formatted">Kopiuj jako tekst</string>
+    <string name="markdown_copy">Kopiuj Markdown</string>
+    <string name="markdown_copy_formatted">Kopiuj tekst</string>
+    <string name="markdown_plain_too_large">Ta notatka jest zbyt długa do sformatowania i jest wyświetlana jako zwykły tekst.</string>
     <string name="markdown_rendered_note">Notatka</string>
     <string name="markdown_link_title">Link</string>
     <string name="markdown_link_open_title">Otworzyć link?</string>

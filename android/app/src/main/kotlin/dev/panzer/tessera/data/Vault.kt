@@ -62,6 +62,7 @@ import uniffi.tessera.PeerInfo
 import uniffi.tessera.Style
 import uniffi.tessera.SyncResult
 import uniffi.tessera.Tag
+import uniffi.tessera.TagLabel
 import uniffi.tessera.Target
 import uniffi.tessera.Tessera
 import uniffi.tessera.TesseraException
@@ -694,6 +695,9 @@ class Vault(
         val entry = visible(listOf(item.entry)).singleOrNull() ?: throw TesseraException.NotFound()
         return item.copy(entry = entry)
     }
+
+    fun search(entries: List<Entry>, query: String, labels: List<TagLabel>, now: Long): List<Entry> =
+        runCatching { core.searchEntries(entries, query, labels, now.toULong()) }.getOrDefault(emptyList())
 
     suspend fun app(packageName: String): uniffi.tessera.AppInfo? =
         if (!isOpen()) null else runCatching { call { it.app(packageName) } }.getOrNull()

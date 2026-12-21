@@ -56,7 +56,7 @@ fun GroupEntriesScreen(group: String, onBack: () -> Unit, onMessage: (String) ->
     var busy by remember { mutableStateOf(false) }
     val name = groups.firstOrNull { it.id == group }?.name.orEmpty()
     val (inside, outside) = remember(entries, query, group) {
-        splitByGroup(Search.filter(entries, query, GroupFilter.All, label = { Tags.label(context, it) }), group)
+        splitByGroup(Search.filter(vault, entries, query, GroupFilter.All, label = { Tags.label(context, it) }), group)
     }
     val moves = selection.moves(entries)
     val added = moves.values.count { it != null }

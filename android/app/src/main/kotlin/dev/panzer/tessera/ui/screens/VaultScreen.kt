@@ -205,7 +205,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
     val tabs = rememberGroupTabs(groups, filterKey) { if (!selecting && vault.stage.value == Stage.Unlocked) filterKey = it }
     val currentKey = tabs.key(tabs.pager.currentPage)
     val visibleNow = remember(entries, query, narrowed, currentKey, tag) {
-        Search.filter(entries, query, if (narrowed) GroupFilter.All else groupFilter(currentKey), tag, label = { Tags.label(context, it) })
+        Search.filter(vault, entries, query, if (narrowed) GroupFilter.All else groupFilter(currentKey), tag, label = { Tags.label(context, it) })
     }
 
     val add = stringResource(R.string.vault_add)
@@ -324,7 +324,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                 ) { page ->
                     val key = tabs.key(page)
                     val visible = remember(entries, query, narrowed, key, tag) {
-                        Search.filter(entries, query, if (narrowed) GroupFilter.All else groupFilter(key), tag, label = { Tags.label(context, it) })
+                        Search.filter(vault, entries, query, if (narrowed) GroupFilter.All else groupFilter(key), tag, label = { Tags.label(context, it) })
                     }
                     val named = groups.firstOrNull { it.id == key }?.name
                     val rows = if (loaded) visible else emptyList()

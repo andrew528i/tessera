@@ -125,6 +125,7 @@ object CoreMessages {
         "codes have 4 to 10 digits",
         "file chunks are mixed up",
         "groups are created with create_group",
+        "options belong to notes",
         "not an id: {}",
         "passphrases have {} to {} words",
         "passwords have {} to {} characters",

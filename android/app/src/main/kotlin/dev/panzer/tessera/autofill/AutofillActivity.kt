@@ -1312,8 +1312,8 @@ class AutofillActivity : SheetActivity() {
         val matches = remember(logins) { Matcher.hinted(logins, form.target) { pkg -> Matcher.verifiedHosts(this@AutofillActivity, pkg) } }
         val tabs = rememberGroupTabs(groups, group) { group = it }
         fun shown(key: String): List<Entry> {
-            if (query.isNotBlank()) return Search.filter(logins, query, GroupFilter.All, label = { Tags.label(this@AutofillActivity, it) })
-            val inGroup = Search.filter(logins, "", groupFilter(key))
+            if (query.isNotBlank()) return Search.filter(vault, logins, query, GroupFilter.All, label = { Tags.label(this@AutofillActivity, it) })
+            val inGroup = Search.filter(vault, logins, "", groupFilter(key))
             return matches.filter { it in inGroup } + inGroup.filter { it !in matches }
         }
         Column(Modifier.heightIn(max = 560.dp)) {

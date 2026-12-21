@@ -204,6 +204,8 @@ fun EditScreen(
     var tags by remember { mutableStateOf(restored?.tags ?: emptyList<Tag>()) }
     var markdown by remember { mutableStateOf(restored?.markdown) }
     var originalMarkdown by remember { mutableStateOf(restored?.originalMarkdown) }
+    var markdownResolved by remember { mutableStateOf(restored?.markdownResolved ?: false) }
+    var notesProtected by remember { mutableStateOf(restored?.notesProtected ?: false) }
     var preview by rememberSaveable { mutableStateOf(false) }
     var pendingLink by rememberSaveable { mutableStateOf<String?>(null) }
     val titleFocus = remember { FocusRequester() }
@@ -266,6 +268,8 @@ fun EditScreen(
         loaded = loaded,
         markdown = markdown,
         originalMarkdown = originalMarkdown,
+        markdownResolved = markdownResolved,
+        notesProtected = notesProtected,
     )
 
     fun route(): String {
@@ -287,11 +291,10 @@ fun EditScreen(
             }
             if (!finished[0]) {
                 val value = latestDraft.value
-                if (value.loaded && (id == null || value.title.trim() != value.baseline[TITLE].orEmpty().trim() ||
-                        kindFields.getValue(value.kind).any { value.values[it.name].orEmpty().trim() != value.baseline[it.name].orEmpty().trim() } ||
-                        value.custom != value.originalFields || value.group != value.originalGroup || value.dropPasskey || value.markdown != null)) {
-                    EditDrafts.save(draftKey, value)
-                }
+                val changed = value.loaded && (id == null || value.title.trim() != value.baseline[TITLE].orEmpty().trim() ||
+                    kindFields.getValue(value.kind).any { value.values[it.name].orEmpty().trim() != value.baseline[it.name].orEmpty().trim() } ||
+                    value.custom != value.originalFields || value.group != value.originalGroup || value.dropPasskey || value.markdown != null)
+                if (changed) EditDrafts.save(draftKey, value) else EditDrafts.clear(draftKey)
             }
         }
     }
@@ -299,7 +302,11 @@ fun EditScreen(
     LaunchedEffect(stage) {
         if (stage == Stage.Locked && !finished[0] && loaded) {
             app.pendingRoute = route()
-            EditDrafts.save(draftKey, draft())
+            val value = draft()
+            val changed = id == null || value.title.trim() != value.baseline[TITLE].orEmpty().trim() ||
+                kindFields.getValue(value.kind).any { value.values[it.name].orEmpty().trim() != value.baseline[it.name].orEmpty().trim() } ||
+                value.custom != value.originalFields || value.group != value.originalGroup || value.dropPasskey || value.markdown != null
+            if (changed) EditDrafts.save(draftKey, value) else EditDrafts.clear(draftKey)
         }
     }
 
@@ -340,6 +347,8 @@ fun EditScreen(
         loaded = next.loaded
         markdown = next.markdown
         originalMarkdown = next.originalMarkdown
+        markdownResolved = next.markdownResolved
+        notesProtected = next.notesProtected
     }
 
     LaunchedEffect(id) {
@@ -407,20 +416,11 @@ fun EditScreen(
 
     val notes = values[NOTES].orEmpty()
     val detected = kind == Kind.NOTE && looksMarkdown(notes)
-    val storedExplicit = when (originalMarkdown) {
-        MARKDOWN_ON -> true
-        MARKDOWN_OFF -> false
-        else -> null
-    }
-    val override = when (markdown) {
-        MARKDOWN_ON -> true
-        MARKDOWN_OFF -> false
-        else -> null
-    }
-    val markdownOn = override ?: storedExplicit ?: detected
-    val markdownDetected = override == null && storedExplicit == null && detected
+    val notesChanged = id == null || notes.trimEnd() != baseline[NOTES].orEmpty().trimEnd()
+    val markdownOn = EditRules.markdownOn(originalMarkdown, markdown, markdownResolved, detected, notesChanged)
+    val markdownDetected = EditRules.markdownDetected(originalMarkdown, markdown, markdownResolved, detected, notesChanged)
     val toggleMarkdown: (Boolean) -> Unit = { on ->
-        val base = storedExplicit ?: detected
+        val base = EditRules.markdownBase(originalMarkdown, markdownResolved, detected, notesChanged)
         markdown = if (on == base) null else if (on) MARKDOWN_ON else MARKDOWN_OFF
     }
 
@@ -573,14 +573,14 @@ fun EditScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(stringResource(R.string.option_markdown), style = MaterialTheme.typography.bodyLarge, color = Palette.text)
                                 Text(stringResource(R.string.option_markdown_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.padding(top = 2.dp))
-                            }
-                            if (markdownDetected) {
-                                Text(
-                                    stringResource(R.string.option_markdown_detected),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Palette.accent,
-                                    modifier = Modifier.padding(start = 8.dp).testTag("optionMarkdownDetected"),
-                                )
+                                if (markdownDetected) {
+                                    Text(
+                                        stringResource(R.string.option_markdown_detected),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Palette.muted,
+                                        modifier = Modifier.padding(top = 2.dp).testTag("optionMarkdownDetected"),
+                                    )
+                                }
                             }
                         }
                     }
@@ -918,8 +918,8 @@ fun EditScreen(
             if (!openWebLink(context, url)) onMessage(resources.getString(R.string.item_no_app_for_link, url))
         },
         onCopy = { target ->
-            Clipboard.copy(context, target, false)
-            onMessage(Clipboard.copied(context, resources.getString(R.string.markdown_link_title), false))
+            Clipboard.copy(context, target, notesProtected)
+            onMessage(Clipboard.copied(context, resources.getString(R.string.markdown_link_title), notesProtected))
         },
     )
 }

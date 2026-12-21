@@ -1771,6 +1771,30 @@
         <source>“%1” was not imported: %2</source>
         <translation>“%1” não foi importado: %2</translation>
     </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Este arquivo é grande demais</translation>
+    </message>
+    <message>
+        <source>Files can be up to 24 MB.</source>
+        <translation>Os arquivos podem ter até 24 MB.</translation>
+    </message>
+    <message>
+        <source>Nothing here can be imported</source>
+        <translation>Nada aqui pode ser importado</translation>
+    </message>
+    <message>
+        <source>Could not export the file</source>
+        <translation>Não foi possível exportar o arquivo</translation>
+    </message>
+    <message>
+        <source>Enter your master password and try again.</source>
+        <translation>Digite sua senha mestra e tente novamente.</translation>
+    </message>
+    <message>
+        <source>Check that you can write to the folder and that it has free space.</source>
+        <translation>Verifique se você pode gravar na pasta e se há espaço livre.</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -4566,6 +4590,26 @@
     <message>
         <source>Too many wrong passwords. Try again in %1 s</source>
         <translation>Muitas senhas incorretas. Tente novamente em %1 s</translation>
+    </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Este arquivo é grande demais</translation>
+    </message>
+    <message>
+        <source>A file with that name already exists</source>
+        <translation>Já existe um arquivo com esse nome</translation>
+    </message>
+    <message>
+        <source>The file could not be written; check the folder and the free space</source>
+        <translation>Não foi possível gravar o arquivo; verifique a pasta e o espaço livre</translation>
+    </message>
+    <message>
+        <source>The folder does not exist</source>
+        <translation>A pasta não existe</translation>
+    </message>
+    <message>
+        <source>The folder is read-only or you cannot write to it</source>
+        <translation>A pasta é somente leitura ou você não pode gravar nela</translation>
     </message>
 </context>
 <context>

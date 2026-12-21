@@ -1771,6 +1771,30 @@
         <source>“%1” was not imported: %2</source>
         <translation>« %1 » n’a pas été importé : %2</translation>
     </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Ce fichier est trop volumineux</translation>
+    </message>
+    <message>
+        <source>Files can be up to 24 MB.</source>
+        <translation>Les fichiers peuvent faire jusqu’à 24 Mo.</translation>
+    </message>
+    <message>
+        <source>Nothing here can be imported</source>
+        <translation>Rien ici ne peut être importé</translation>
+    </message>
+    <message>
+        <source>Could not export the file</source>
+        <translation>Impossible d’exporter le fichier</translation>
+    </message>
+    <message>
+        <source>Enter your master password and try again.</source>
+        <translation>Saisissez votre mot de passe principal et réessayez.</translation>
+    </message>
+    <message>
+        <source>Check that you can write to the folder and that it has free space.</source>
+        <translation>Vérifiez que vous pouvez écrire dans le dossier et qu’il reste de l’espace libre.</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -4566,6 +4590,26 @@
     <message>
         <source>Too many wrong passwords. Try again in %1 s</source>
         <translation>Trop de mots de passe incorrects. Réessayez dans %1 s</translation>
+    </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Ce fichier est trop volumineux</translation>
+    </message>
+    <message>
+        <source>A file with that name already exists</source>
+        <translation>Un fichier de ce nom existe déjà</translation>
+    </message>
+    <message>
+        <source>The file could not be written; check the folder and the free space</source>
+        <translation>Le fichier n’a pas pu être écrit ; vérifiez le dossier et l’espace libre</translation>
+    </message>
+    <message>
+        <source>The folder does not exist</source>
+        <translation>Le dossier n’existe pas</translation>
+    </message>
+    <message>
+        <source>The folder is read-only or you cannot write to it</source>
+        <translation>Le dossier est en lecture seule ou vous ne pouvez pas y écrire</translation>
     </message>
 </context>
 <context>

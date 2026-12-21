@@ -1771,6 +1771,30 @@
         <source>“%1” was not imported: %2</source>
         <translation>„%1“ wurde nicht importiert: %2</translation>
     </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Diese Datei ist zu groß</translation>
+    </message>
+    <message>
+        <source>Files can be up to 24 MB.</source>
+        <translation>Dateien dürfen bis zu 24 MB groß sein.</translation>
+    </message>
+    <message>
+        <source>Nothing here can be imported</source>
+        <translation>Nichts davon kann importiert werden</translation>
+    </message>
+    <message>
+        <source>Could not export the file</source>
+        <translation>Die Datei konnte nicht exportiert werden</translation>
+    </message>
+    <message>
+        <source>Enter your master password and try again.</source>
+        <translation>Gib dein Master-Passwort ein und versuche es erneut.</translation>
+    </message>
+    <message>
+        <source>Check that you can write to the folder and that it has free space.</source>
+        <translation>Prüfe, ob du in den Ordner schreiben kannst und genug Speicherplatz frei ist.</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -4566,6 +4590,26 @@
     <message>
         <source>Too many wrong passwords. Try again in %1 s</source>
         <translation>Zu viele falsche Passwörter. Versuche es in %1 s erneut</translation>
+    </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Diese Datei ist zu groß</translation>
+    </message>
+    <message>
+        <source>A file with that name already exists</source>
+        <translation>Eine Datei mit diesem Namen gibt es schon</translation>
+    </message>
+    <message>
+        <source>The file could not be written; check the folder and the free space</source>
+        <translation>Die Datei konnte nicht geschrieben werden; prüfe den Ordner und den freien Speicherplatz</translation>
+    </message>
+    <message>
+        <source>The folder does not exist</source>
+        <translation>Der Ordner existiert nicht</translation>
+    </message>
+    <message>
+        <source>The folder is read-only or you cannot write to it</source>
+        <translation>Der Ordner ist schreibgeschützt oder du kannst nicht hineinschreiben</translation>
     </message>
 </context>
 <context>

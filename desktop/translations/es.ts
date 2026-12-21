@@ -1771,6 +1771,30 @@
         <source>“%1” was not imported: %2</source>
         <translation>«%1» no se importó: %2</translation>
     </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Este archivo es demasiado grande</translation>
+    </message>
+    <message>
+        <source>Files can be up to 24 MB.</source>
+        <translation>Los archivos pueden ocupar hasta 24 MB.</translation>
+    </message>
+    <message>
+        <source>Nothing here can be imported</source>
+        <translation>No se puede importar nada de aquí</translation>
+    </message>
+    <message>
+        <source>Could not export the file</source>
+        <translation>No se pudo exportar el archivo</translation>
+    </message>
+    <message>
+        <source>Enter your master password and try again.</source>
+        <translation>Introduce tu contraseña maestra e inténtalo de nuevo.</translation>
+    </message>
+    <message>
+        <source>Check that you can write to the folder and that it has free space.</source>
+        <translation>Comprueba que puedes escribir en la carpeta y que tiene espacio libre.</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -4566,6 +4590,26 @@
     <message>
         <source>Too many wrong passwords. Try again in %1 s</source>
         <translation>Demasiadas contraseñas incorrectas. Inténtalo de nuevo en %1 s</translation>
+    </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Este archivo es demasiado grande</translation>
+    </message>
+    <message>
+        <source>A file with that name already exists</source>
+        <translation>Ya existe un archivo con ese nombre</translation>
+    </message>
+    <message>
+        <source>The file could not be written; check the folder and the free space</source>
+        <translation>No se pudo escribir el archivo; comprueba la carpeta y el espacio libre</translation>
+    </message>
+    <message>
+        <source>The folder does not exist</source>
+        <translation>La carpeta no existe</translation>
+    </message>
+    <message>
+        <source>The folder is read-only or you cannot write to it</source>
+        <translation>La carpeta es de solo lectura o no puedes escribir en ella</translation>
     </message>
 </context>
 <context>

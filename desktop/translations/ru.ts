@@ -1771,6 +1771,30 @@
         <source>“%1” was not imported: %2</source>
         <translation>«%1» не импортировано: %2</translation>
     </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Этот файл слишком большой</translation>
+    </message>
+    <message>
+        <source>Files can be up to 24 MB.</source>
+        <translation>Файлы могут быть до 24 МБ.</translation>
+    </message>
+    <message>
+        <source>Nothing here can be imported</source>
+        <translation>Отсюда нечего импортировать</translation>
+    </message>
+    <message>
+        <source>Could not export the file</source>
+        <translation>Не удалось экспортировать файл</translation>
+    </message>
+    <message>
+        <source>Enter your master password and try again.</source>
+        <translation>Введите мастер-пароль и повторите попытку.</translation>
+    </message>
+    <message>
+        <source>Check that you can write to the folder and that it has free space.</source>
+        <translation>Проверьте, что в папку можно записать и на ней есть свободное место.</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -4566,6 +4590,26 @@
     <message>
         <source>Too many wrong passwords. Try again in %1 s</source>
         <translation>Слишком много неверных паролей. Повторите через %1 с</translation>
+    </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Этот файл слишком большой</translation>
+    </message>
+    <message>
+        <source>A file with that name already exists</source>
+        <translation>Файл с таким именем уже существует</translation>
+    </message>
+    <message>
+        <source>The file could not be written; check the folder and the free space</source>
+        <translation>Не удалось записать файл; проверьте папку и свободное место</translation>
+    </message>
+    <message>
+        <source>The folder does not exist</source>
+        <translation>Папки не существует</translation>
+    </message>
+    <message>
+        <source>The folder is read-only or you cannot write to it</source>
+        <translation>Папка доступна только для чтения или в неё нельзя записать</translation>
     </message>
 </context>
 <context>

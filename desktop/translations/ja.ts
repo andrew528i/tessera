@@ -1771,6 +1771,30 @@
         <source>“%1” was not imported: %2</source>
         <translation>「%1」はインポートされませんでした: %2</translation>
     </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>このファイルは大きすぎます</translation>
+    </message>
+    <message>
+        <source>Files can be up to 24 MB.</source>
+        <translation>ファイルは 24 MB までです。</translation>
+    </message>
+    <message>
+        <source>Nothing here can be imported</source>
+        <translation>インポートできる項目はありません</translation>
+    </message>
+    <message>
+        <source>Could not export the file</source>
+        <translation>ファイルをエクスポートできませんでした</translation>
+    </message>
+    <message>
+        <source>Enter your master password and try again.</source>
+        <translation>マスターパスワードを入力して、もう一度お試しください</translation>
+    </message>
+    <message>
+        <source>Check that you can write to the folder and that it has free space.</source>
+        <translation>フォルダーに書き込めることと、空き容量があることを確認してください</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -4566,6 +4590,26 @@
     <message>
         <source>Too many wrong passwords. Try again in %1 s</source>
         <translation>間違ったパスワードが多すぎます。%1 秒後にもう一度お試しください</translation>
+    </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>このファイルは大きすぎます</translation>
+    </message>
+    <message>
+        <source>A file with that name already exists</source>
+        <translation>その名前のファイルはすでにあります</translation>
+    </message>
+    <message>
+        <source>The file could not be written; check the folder and the free space</source>
+        <translation>ファイルを書き込めませんでした。フォルダーと空き容量を確認してください</translation>
+    </message>
+    <message>
+        <source>The folder does not exist</source>
+        <translation>フォルダーが存在しません</translation>
+    </message>
+    <message>
+        <source>The folder is read-only or you cannot write to it</source>
+        <translation>フォルダーが読み取り専用か、書き込めません</translation>
     </message>
 </context>
 <context>

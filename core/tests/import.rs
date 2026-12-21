@@ -680,6 +680,41 @@ fn a_backup_import_lists_added_ids_and_undoes_only_them() {
 }
 
 #[test]
+fn importing_a_tessera_backup_keeps_note_options() {
+    let (_old, mut source) = new_vault();
+    source.create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "# Trip\n- tickets")]).unwrap();
+    let sealed = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let parsed = import::read(Format::TesseraBackup, &sealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+
+    let (_dir, mut fresh) = new_vault();
+    fresh.import_drafts(&parsed, &Placement::KeepFolders, "phone", NOW).unwrap();
+    let imported = fresh.entries().unwrap()[0].id;
+    assert!(fresh.item(imported).unwrap().markdown(), "a new copy from a backup keeps the option");
+
+    let (_dir2, mut existing) = new_vault();
+    let ours = existing
+        .create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "different words")])
+        .unwrap();
+    assert!(!existing.item(ours).unwrap().has_option("option.markdown"));
+    let preview = existing.import_preview(&parsed).unwrap();
+    let key = preview.rows.iter().find(|row| matches!(row.status, RowStatus::Conflict { .. })).unwrap().key.clone();
+    let choices = ImportChoices { keys: None, conflicts: [(key, ConflictChoice::KeepBoth)].into_iter().collect(), default_conflict: ConflictChoice::KeepBoth };
+    existing.import_choices(&parsed, &Placement::KeepFolders, "phone", NOW, &choices).unwrap();
+    let copied = existing.entries().unwrap().into_iter().find(|item| item.id != ours).unwrap().id;
+    assert!(existing.item(copied).unwrap().markdown(), "a conflict copy keeps the option");
+
+    let (_dir3, mut replaced) = new_vault();
+    let ours = replaced
+        .create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "different words")])
+        .unwrap();
+    let preview = replaced.import_preview(&parsed).unwrap();
+    let key = preview.rows.iter().find(|row| matches!(row.status, RowStatus::Conflict { .. })).unwrap().key.clone();
+    let choices = ImportChoices { keys: None, conflicts: [(key, ConflictChoice::Replace)].into_iter().collect(), default_conflict: ConflictChoice::KeepBoth };
+    replaced.import_choices(&parsed, &Placement::KeepFolders, "phone", NOW, &choices).unwrap();
+    assert!(replaced.item(ours).unwrap().markdown(), "replacing an entry keeps the option from the backup");
+}
+
+#[test]
 fn activity_rotates_and_stays_out_of_entries_and_backups() {
     let (_dir, mut vault) = new_vault();
     for index in 0..(tessera_core::activity::ACTIVITY_LIMIT as u64 + 2) {

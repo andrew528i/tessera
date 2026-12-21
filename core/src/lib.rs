@@ -21,6 +21,7 @@ pub mod item;
 pub mod journal;
 pub mod keys;
 pub mod lock;
+pub mod markdown;
 pub mod members;
 mod order;
 pub mod protocol;

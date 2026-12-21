@@ -70,6 +70,19 @@ fn a_backup_brings_back_entries_groups_files_trash_history_and_generated_passwor
 }
 
 #[test]
+fn a_backup_keeps_an_entry_option() {
+    let (_old, mut source) = vault(PASSWORD);
+    let note = source.create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "# Trip\n- tickets")]).unwrap();
+    assert!(source.item(note).unwrap().markdown());
+    let sealed = source.backup(PASSWORD, kdf(), NOW).unwrap();
+    let (_new, mut restored) = vault(PASSWORD);
+    let (_, opened) = backup::open(&sealed, PASSWORD).unwrap();
+    restored.import(&opened).unwrap();
+    assert!(restored.item(note).unwrap().markdown());
+    assert_eq!(restored.item(note).unwrap().value(field::NOTES), Some("# Trip\n- tickets"));
+}
+
+#[test]
 fn importing_into_a_vault_in_use_joins_groups_skips_copies_and_never_reverts_newer_edits() {
     let (_old, mut source) = vault(PASSWORD);
     let work = source.create_group("Work").unwrap();

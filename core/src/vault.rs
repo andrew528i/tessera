@@ -1151,6 +1151,7 @@ impl Vault {
         let id = self.write(|batch| {
             let mut item = batch.insert(kind)?;
             apply(&mut item, &changes, batch.stamp);
+            item.detect_markdown(batch.stamp);
             check_unique(&taken, &item)?;
             let id = item.id;
             batch.save(item)?;
@@ -1168,6 +1169,7 @@ impl Vault {
             let before = identity(&item);
             item.remember(batch.stamp);
             apply(&mut item, &changes, batch.stamp);
+            item.detect_markdown(batch.stamp);
             if item.trashed_at().is_none() && identity(&item) != before {
                 check_unique(&taken, &item)?;
             }
@@ -1197,6 +1199,7 @@ impl Vault {
             let before = identity(&item);
             item.remember(batch.stamp);
             apply(&mut item, &changes, batch.stamp);
+            item.detect_markdown(batch.stamp);
             if item.trashed_at().is_none() && identity(&item) != before {
                 check_unique(&taken, &item)?;
             }
@@ -1228,6 +1231,7 @@ impl Vault {
                 let value = fields.get(&name);
                 item.set(&name, value.map(|value| value.value.clone()), value.is_some_and(|value| value.protected), batch.stamp);
             }
+            item.detect_markdown(batch.stamp);
             batch.save(item)
         })
     }
@@ -3204,6 +3208,7 @@ fn ordered_fields(fields: BTreeMap<String, (String, bool)>) -> Vec<RowField> {
     });
     names
         .into_iter()
+        .filter(|name| !crate::item::is_option_field(name.as_str()))
         .filter_map(|name| {
             let (value, protected) = fields.get(name)?;
             Some(RowField { name: name.clone(), value: value.clone(), protected: *protected })
@@ -3218,7 +3223,8 @@ fn normalized_fields(changes: &[Change]) -> Result<BTreeMap<String, (String, boo
             continue;
         }
         if let Some(value) = change.value.as_deref().filter(|value| !value.is_empty()) {
-            fields.insert(change.name.clone(), (value.to_owned(), change.protected || is_secret_field(&change.name)));
+            let protected = !crate::item::is_option_field(&change.name) && (change.protected || is_secret_field(&change.name));
+            fields.insert(change.name.clone(), (value.to_owned(), protected));
         }
     }
     Ok(fields)
@@ -3296,6 +3302,7 @@ fn changed_names(imported: &BTreeMap<String, (String, bool)>, existing: &BTreeMa
     let names: BTreeSet<&String> = imported.keys().chain(existing.keys()).collect();
     names
         .into_iter()
+        .filter(|name| !crate::item::is_option_field(name.as_str()))
         .filter(|name| imported.get(*name) != existing.get(*name))
         .cloned()
         .collect()
@@ -3629,7 +3636,7 @@ pub(crate) fn normalize(changes: &[Change]) -> Result<Vec<Change>> {
 
 fn apply(item: &mut Item, changes: &[Change], stamp: Stamp) {
     for change in changes {
-        let protected = change.protected || crate::item::is_secret_field(&change.name);
+        let protected = !crate::item::is_option_field(&change.name) && (change.protected || crate::item::is_secret_field(&change.name));
         item.set(&change.name, change.value.clone(), protected, stamp);
     }
 }
@@ -3732,6 +3739,51 @@ mod tests {
         assert_eq!(vault.item(id).unwrap().value(field::URLS), Some("https://github.com"));
         vault.update(id, &[Change::set(field::URLS, "  \n ")]).unwrap();
         assert_eq!(vault.item(id).unwrap().value(field::URLS), None);
+    }
+
+    #[test]
+    fn notes_detect_markdown_on_save_and_the_users_choice_wins() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let mut vault = Vault::create(&path, b"password", test_kdf()).unwrap();
+        let option = crate::item::option::MARKDOWN;
+        let plain = vault.create_item(Kind::Note, &[Change::set(field::TITLE, "Plain"), Change::set(field::NOTES, "Buy milk")]).unwrap();
+        assert!(!vault.item(plain).unwrap().has_option(option));
+        assert!(!vault.item(plain).unwrap().markdown());
+
+        let note = vault
+            .create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "# Trip\n- tickets\n- [ ] hotel")])
+            .unwrap();
+        assert_eq!(vault.item(note).unwrap().option(option), Some("on"));
+        assert!(vault.item(note).unwrap().markdown());
+
+        let refused = vault
+            .create_item(Kind::Note, &[Change::set(field::TITLE, "Steps"), Change::set(field::NOTES, "1. one\n2. two"), Change::set(option, "off")])
+            .unwrap();
+        assert_eq!(vault.item(refused).unwrap().option(option), Some("off"), "a new note saved with the option off keeps it");
+
+        vault.update(note, &[Change::set(option, "off")]).unwrap();
+        assert!(!vault.item(note).unwrap().markdown());
+        vault.update(note, &[Change::set(field::NOTES, "# Trip\n- tickets\n**soon**")]).unwrap();
+        assert_eq!(vault.item(note).unwrap().option(option), Some("off"), "detection never overrides the user's off");
+        vault.update(note, &[Change::set(option, "on")]).unwrap();
+        vault.update(note, &[Change::set(field::NOTES, "plain words now")]).unwrap();
+        assert!(vault.item(note).unwrap().markdown(), "an explicit on stays on for a note that no longer looks like markdown");
+
+        vault.update(plain, &[Change::set(field::NOTES, "- now a list")]).unwrap();
+        assert!(vault.item(plain).unwrap().markdown(), "editing an old plain note detects Markdown");
+
+        let revision = crate::item::revision(vault.item(plain).unwrap());
+        vault.update_loaded(plain, &revision, &[Change::set(field::NOTES, "plain again"), Change::set(option, "off")]).unwrap();
+        assert_eq!(vault.item(plain).unwrap().option(option), Some("off"));
+
+        let login = vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Shop"), Change::set(field::NOTES, "- not a note")]).unwrap();
+        assert!(!vault.item(login).unwrap().has_option(option), "logins have no note option");
+
+        drop(vault);
+        let mut reopened = Vault::unlock(&path, b"password").unwrap();
+        assert_eq!(reopened.item(note).unwrap().option(option), Some("on"));
+        assert_eq!(reopened.item(plain).unwrap().option(option), Some("off"));
     }
 
     #[test]

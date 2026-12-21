@@ -9,6 +9,13 @@ use crate::id::Id;
 
 pub const MAX_HISTORY: usize = 10;
 pub const CUSTOM_PREFIX: &str = "custom.";
+pub const OPTION_PREFIX: &str = "option.";
+
+pub mod option {
+    pub const MARKDOWN: &str = "option.markdown";
+    pub const ON: &str = "on";
+    pub const OFF: &str = "off";
+}
 
 pub mod field {
     pub const TITLE: &str = "title";
@@ -47,6 +54,14 @@ pub mod field {
 }
 
 const META_FIELDS: [&str; 2] = [field::GROUP, field::TRASHED];
+
+pub fn is_option_field(name: &str) -> bool {
+    name.strip_prefix(OPTION_PREFIX).is_some_and(|option| !option.trim().is_empty())
+}
+
+fn is_meta_field(name: &str) -> bool {
+    META_FIELDS.contains(&name) || is_option_field(name)
+}
 const SECRET_FIELDS: [&str; 9] = [
     field::PASSWORD,
     field::TOTP,
@@ -72,6 +87,7 @@ pub fn is_known_field(name: &str) -> bool {
     ]
     .contains(&name)
         || name.strip_prefix(CUSTOM_PREFIX).is_some_and(|custom| !custom.trim().is_empty())
+        || is_option_field(name)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -194,6 +210,35 @@ impl Item {
         self.value(field::GROUP).and_then(|id| id.parse().ok())
     }
 
+    pub fn option(&self, name: &str) -> Option<&str> {
+        self.value(name)
+    }
+
+    pub fn options(&self) -> BTreeMap<String, String> {
+        self.fields
+            .iter()
+            .filter(|(name, _)| is_option_field(name))
+            .filter_map(|(name, field)| field.value.as_ref().map(|value| (name.clone(), value.clone())))
+            .collect()
+    }
+
+    pub fn has_option(&self, name: &str) -> bool {
+        self.fields.get(name).is_some_and(|field| field.value.is_some())
+    }
+
+    pub fn markdown(&self) -> bool {
+        self.option(option::MARKDOWN) == Some(option::ON)
+    }
+
+    pub fn detect_markdown(&mut self, stamp: Stamp) {
+        if self.kind != Kind::Note || self.has_option(option::MARKDOWN) {
+            return;
+        }
+        if self.value(field::NOTES).is_some_and(crate::markdown::looks) {
+            self.set(option::MARKDOWN, Some(option::ON.to_owned()), false, stamp);
+        }
+    }
+
     pub fn live_attachments(&self) -> impl Iterator<Item = (&Id, &Attachment)> {
         self.attachments.iter().filter(|(_, attachment)| !attachment.removed)
     }
@@ -222,7 +267,7 @@ impl Item {
             return;
         }
         let value = value.filter(|value| !value.is_empty());
-        let protected = protected && value.is_some();
+        let protected = protected && value.is_some() && !is_option_field(name);
         match self.fields.get(name) {
             Some(current) if current.stamp >= stamp => {}
             Some(current) if current.value == value && current.protected == protected => {}
@@ -236,7 +281,7 @@ impl Item {
     pub fn content(&self) -> BTreeMap<String, Value> {
         self.fields
             .iter()
-            .filter(|(name, _)| !META_FIELDS.contains(&name.as_str()))
+            .filter(|(name, _)| !is_meta_field(name))
             .filter_map(|(name, field)| {
                 field.value.as_ref().map(|value| {
                     (name.clone(), Value { value: value.clone(), protected: field.protected })
@@ -311,7 +356,7 @@ impl Item {
             let replaced = self
                 .fields
                 .iter()
-                .filter(|(name, field)| !META_FIELDS.contains(&name.as_str()) && fields.get(*name).map(|side| side.stamp) != Some(field.stamp))
+                .filter(|(name, field)| !is_meta_field(name) && fields.get(*name).map(|side| side.stamp) != Some(field.stamp))
                 .map(|(_, field)| field.stamp)
                 .max();
             if let Some(stamp) = replaced {
@@ -621,5 +666,66 @@ mod tests {
         assert!(is_known_field("custom.Recovery codes"));
         assert!(!is_known_field("custom. "));
         assert!(!is_known_field("color"));
+        assert!(is_known_field(option::MARKDOWN));
+        assert!(is_known_field("option.future"));
+        assert!(!is_known_field("option."));
+        assert!(!is_secret_field(option::MARKDOWN));
+    }
+
+    #[test]
+    fn options_round_trip_stay_out_of_the_fields_and_merge_by_stamp() {
+        let mut note = Item::new(Id([5; 16]), Kind::Note, stamp(1, 1));
+        note.set(field::NOTES, Some("# Plan\n- one".into()), false, stamp(2, 1));
+        note.set(option::MARKDOWN, Some(option::ON.into()), false, stamp(3, 1));
+        let parsed: Item = serde_json::from_str(&serde_json::to_string(&note).unwrap()).unwrap();
+        assert_eq!(parsed, note);
+        assert!(parsed.markdown());
+        assert_eq!(parsed.options().get(option::MARKDOWN).map(String::as_str), Some(option::ON));
+        assert!(parsed.has_option(option::MARKDOWN));
+        assert!(!parsed.content().contains_key(option::MARKDOWN), "an option is not shown as an entry field");
+        let mut remembered = note.clone();
+        remembered.remember(stamp(4, 1));
+        assert!(!remembered.history[0].fields.contains_key(option::MARKDOWN), "an option change is not History");
+
+        let mut old_client = parsed.clone();
+        old_client.set(field::TITLE, Some("Renamed".into()), false, stamp(4, 1));
+        let json = serde_json::to_string(&old_client).unwrap();
+        assert!(json.contains("option.markdown"), "an older client keeps the option it does not know");
+        let reloaded: Item = serde_json::from_str(&json).unwrap();
+        assert!(reloaded.markdown());
+        assert_eq!(reloaded.value(field::TITLE), Some("Renamed"));
+
+        let legacy: Item = serde_json::from_str(
+            r##"{"format":1,"id":"00000000000000000000000000000005","kind":"note","created":{"m":1,"c":0,"d":"11111111111111111111111111111111"},"fields":{"notes":{"v":"# Old","s":{"m":1,"c":0,"d":"11111111111111111111111111111111"}}}}"##,
+        )
+        .unwrap();
+        assert!(!legacy.has_option(option::MARKDOWN), "notes saved before options stay plain");
+        assert!(!legacy.markdown());
+        assert!(legacy.options().is_empty());
+
+        let mut future = parsed.clone();
+        future.set("option.future", Some("value".into()), false, stamp(5, 1));
+        assert_eq!(future.options().len(), 2);
+
+        let mut off = parsed.clone();
+        off.set(option::MARKDOWN, Some(option::OFF.into()), false, stamp(6, 2));
+        let mut left = parsed.clone();
+        left.merge(&off).unwrap();
+        let mut right = off.clone();
+        right.merge(&parsed).unwrap();
+        assert_eq!(left, right, "both devices agree after the sync merge");
+        assert!(!left.markdown());
+        assert_eq!(left.option(option::MARKDOWN), Some(option::OFF));
+        let mut older = left.clone();
+        older.set(option::MARKDOWN, Some(option::ON.into()), false, stamp(4, 1));
+        assert!(!older.markdown(), "an older write never brings the option back");
+
+        let mut peer = parsed.clone();
+        peer.fields.remove(option::MARKDOWN);
+        peer.set(field::NOTES, Some("# Plan\n- more".into()), false, stamp(8, 3));
+        let mut merged = parsed.clone();
+        merged.merge(&peer).unwrap();
+        assert!(merged.markdown(), "a peer that does not know the option keeps it");
+        assert_eq!(merged.value(field::NOTES), Some("# Plan\n- more"));
     }
 }

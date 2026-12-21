@@ -40,7 +40,7 @@ Phones fetch encrypted changes in the background without the master password and
 
 ## Hidden space
 
-A second password, and any number of further ones, can each open a separate set of entries inside the same vault. The protection is that nobody can prove the spaces exist, not that nobody suspects them; it does not protect against malware or a watched screen. The full threat model, storage and limits are in [hidden-space.md](hidden-space.md).
+A second password, and any number of further ones, can each open a separate set of entries inside the same vault. The aim is that one copy of the vault does not prove the spaces exist, not that nobody suspects them. Several copies taken over time (backups, the sync server's copy at two moments) can prove that a hidden space was used, and it does not protect against malware or a watched screen. The full threat model, storage and limits are in [hidden-space.md](hidden-space.md).
 
 ## What Tessera does not do
 

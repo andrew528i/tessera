@@ -674,12 +674,13 @@ fn hidden_inbox_key_chunks_keep_the_chaff_shape() {
     assert_eq!(hidden_rows.len(), plain_rows.len(), "hidden inbox key chunks reuse chaff rows");
     let sizes = |path: &PathBuf| -> Vec<usize> {
         let db = rusqlite::Connection::open(path).unwrap();
-        let mut statement = db.prepare("SELECT blob FROM versions").unwrap();
-        let mut out: Vec<usize> = statement
-            .query_map([], |row| row.get::<_, Vec<u8>>(0))
-            .unwrap()
-            .map(|row| tessera_core::hidden::bucket_of_blob(row.unwrap().len()).unwrap_or(0))
-            .collect();
+        let mut statement = db.prepare("SELECT id, blob FROM versions ORDER BY id, seq").unwrap();
+        let mut latest = std::collections::BTreeMap::new();
+        for row in statement.query_map([], |row| Ok((row.get::<_, tessera_core::Id>(0)?, row.get::<_, Vec<u8>>(1)?))).unwrap() {
+            let (id, blob) = row.unwrap();
+            latest.insert(id, blob);
+        }
+        let mut out: Vec<usize> = latest.values().map(|blob| tessera_core::hidden::bucket_of_blob(blob.len()).unwrap_or(0)).collect();
         out.sort();
         out
     };
@@ -1054,4 +1055,197 @@ fn a_locked_password_only_reset_with_several_logins_never_picks_one() {
     assert_eq!(passwords.len(), 2);
     assert!(passwords.contains(&"first-old".to_owned()) && passwords.contains(&"second-old".to_owned()), "{passwords:?}");
     assert_eq!(titles(&mut hidden), ["Atlassian", "Atlassian work"], "no login is created or removed");
+}
+
+const HIDDEN_TWO: &[u8] = b"second hidden battery";
+
+fn roomy_fixture(hidden_password: Option<&[u8]>) -> (Fixture, Vault) {
+    let (fixture, mut vault) = fixture(hidden_password);
+    for index in 0..200 {
+        vault.create_item(Kind::Login, &[Change::set(field::TITLE, format!("Site {index}"))]).unwrap();
+    }
+    (fixture, vault)
+}
+
+#[test]
+fn several_hidden_spaces_open_only_with_their_own_password() {
+    let (fixture, mut vault) = roomy_fixture(Some(HIDDEN));
+    vault
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Bank"), Change::secret(field::PASSWORD, "ordinary-secret")])
+        .unwrap();
+    vault.create_hidden_space_open(HIDDEN_TWO).unwrap();
+    assert!(matches!(vault.create_hidden_space_open(HIDDEN_TWO), Err(Error::Invalid(_))), "a hidden password cannot be used twice");
+    assert!(matches!(vault.create_hidden_space_open(ORDINARY), Err(Error::Invalid(_))), "a hidden password cannot be the ordinary one");
+    drop(vault);
+
+    let mut one = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    assert_eq!(one.space(), Space::Hidden);
+    assert!(one.entries().unwrap().is_empty(), "the first hidden space starts empty");
+    let one_id = one
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "One"), Change::secret(field::PASSWORD, "one-secret")])
+        .unwrap();
+    drop(one);
+
+    let mut two = Vault::unlock(&fixture.path, HIDDEN_TWO).unwrap();
+    assert_eq!(two.space(), Space::Hidden);
+    assert!(two.entries().unwrap().is_empty(), "the second hidden space starts empty");
+    let two_id = two
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Two"), Change::secret(field::PASSWORD, "two-secret")])
+        .unwrap();
+    drop(two);
+
+    let mut one = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    assert_eq!(titles(&mut one), ["One"]);
+    assert!(one.item(one_id).is_ok());
+    assert!(matches!(one.item(two_id), Err(Error::NotFound)), "one hidden space never sees another");
+    drop(one);
+
+    let mut two = Vault::unlock(&fixture.path, HIDDEN_TWO).unwrap();
+    assert_eq!(titles(&mut two), ["Two"]);
+    assert!(two.item(two_id).is_ok());
+    assert!(matches!(two.item(one_id), Err(Error::NotFound)));
+    drop(two);
+
+    let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    let names = titles(&mut ordinary);
+    assert!(names.contains(&"Bank".to_owned()));
+    assert!(!names.contains(&"One".to_owned()) && !names.contains(&"Two".to_owned()));
+    assert!(matches!(ordinary.item(one_id), Err(Error::NotFound)));
+    assert!(matches!(ordinary.item(two_id), Err(Error::NotFound)));
+    assert!(matches!(Vault::unlock(&fixture.path, b"no such password"), Err(Error::WrongPassword)));
+}
+
+#[test]
+fn deleting_a_hidden_space_wipes_its_entries_and_leaves_chaff() {
+    let (fixture, mut vault) = roomy_fixture(Some(HIDDEN));
+    let bank = vault
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Bank"), Change::secret(field::PASSWORD, "ordinary-secret")])
+        .unwrap();
+    drop(vault);
+    let before = opaque_ids(&fixture.path).len();
+
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let id = hidden
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Drop box"), Change::secret(field::PASSWORD, "hidden-secret")])
+        .unwrap();
+    let file = hidden.attach(id, "note.txt", b"hidden attachment body").unwrap();
+    let read = hidden.attachment(id, file).unwrap();
+    assert_eq!(read.as_slice(), b"hidden attachment body");
+    hidden.delete_hidden_space().unwrap();
+    drop(hidden);
+
+    assert_eq!(opaque_ids(&fixture.path).len(), before, "every hidden row stays as opaque chaff of the same shape");
+    assert!(matches!(Vault::unlock(&fixture.path, HIDDEN), Err(Error::WrongPassword)), "the old hidden password opens nothing");
+    let db = rusqlite::Connection::open(&fixture.path).unwrap();
+    let raw: Vec<u8> = db.query_row("SELECT blob FROM versions WHERE id = ?1 ORDER BY seq DESC LIMIT 1", [id], |row| row.get(0)).unwrap();
+    assert!(!raw.windows(9).any(|window| window == b"Drop box\x22"), "the entry text is gone from the row");
+    let data: Option<Vec<u8>> = db.query_row("SELECT data FROM blobs WHERE id = ?1", [file], |row| row.get(0)).unwrap();
+    assert!(data.is_none(), "the hidden attachment is wiped");
+    let deleted: i64 = db.query_row("SELECT deleted FROM blobs WHERE id = ?1", [file], |row| row.get(0)).unwrap();
+    assert_eq!(deleted, 1);
+    drop(db);
+
+    let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    assert!(ordinary.item(bank).is_ok());
+    assert_eq!(titles(&mut ordinary).len(), 201, "the ordinary space is untouched");
+    ordinary.create_hidden_space_open(HIDDEN).unwrap();
+    drop(ordinary);
+    let mut again = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    assert_eq!(again.space(), Space::Hidden);
+    assert!(again.entries().unwrap().is_empty(), "a space recreated with the same password starts empty");
+    assert!(matches!(again.item(id), Err(Error::NotFound)));
+}
+
+#[test]
+fn several_hidden_spaces_sync_and_survive_a_backup_restore() {
+    let (fixture, mut vault) = roomy_fixture(Some(HIDDEN));
+    vault
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Bank"), Change::secret(field::PASSWORD, "ordinary-secret")])
+        .unwrap();
+    vault.create_hidden_space_open(HIDDEN_TWO).unwrap();
+    let header = vault.header().unwrap();
+    let statements = tessera_core::sync::Replica::open(&fixture.path).unwrap().statements().unwrap();
+    let other_dir = TempDir::new().unwrap();
+    let other_path = other_dir.path().join("other.db");
+    tessera_core::sync::Replica::open(&other_path).unwrap().join(&header, &statements).unwrap();
+    drop(vault);
+
+    let mut one = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    one.create_item(Kind::Login, &[Change::set(field::TITLE, "One"), Change::secret(field::PASSWORD, "one-secret")]).unwrap();
+    drop(one);
+    let mut two = Vault::unlock(&fixture.path, HIDDEN_TWO).unwrap();
+    two.create_item(Kind::Login, &[Change::set(field::TITLE, "Two"), Change::secret(field::PASSWORD, "two-secret")]).unwrap();
+    drop(two);
+
+    sync_pair(&fixture.path, "one", &other_path, "two");
+    let mut one = Vault::unlock(&other_path, HIDDEN).unwrap();
+    assert_eq!(titles(&mut one), ["One"], "the first hidden space arrives on the other device");
+    drop(one);
+    let mut two = Vault::unlock(&other_path, HIDDEN_TWO).unwrap();
+    assert_eq!(titles(&mut two), ["Two"], "the second hidden space arrives on the other device");
+    drop(two);
+
+    let mut vault = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    let backup = vault.backup(ORDINARY, kdf(), 42).unwrap();
+    drop(vault);
+    let restored_dir = TempDir::new().unwrap();
+    let restored_path = restored_dir.path().join("restored.db");
+    let info = tessera_core::backup::info(&backup).unwrap();
+    let (_, opened) = tessera_core::backup::open(&backup, ORDINARY).unwrap();
+    let restore_kdf = opened.header_kdf.clone().unwrap_or(info.kdf);
+    let mut restored = Vault::create_with_hidden(&restored_path, ORDINARY, None, restore_kdf).unwrap();
+    restored.import(&opened).unwrap();
+    restored.restore_opaque(&opened).unwrap();
+    drop(restored);
+    let mut one = Vault::unlock(&restored_path, HIDDEN).unwrap();
+    assert_eq!(titles(&mut one), ["One"]);
+    drop(one);
+    let mut two = Vault::unlock(&restored_path, HIDDEN_TWO).unwrap();
+    assert_eq!(titles(&mut two), ["Two"]);
+    drop(two);
+    let mut ordinary = Vault::unlock(&restored_path, ORDINARY).unwrap();
+    let names = titles(&mut ordinary);
+    assert_eq!(names.len(), 201, "the ordinary entries come back without the hidden ones");
+    assert!(names.contains(&"Bank".to_owned()));
+    assert!(!names.contains(&"One".to_owned()) && !names.contains(&"Two".to_owned()));
+}
+
+#[test]
+fn several_hidden_spaces_keep_the_chaff_count_and_shapes() {
+    let (fixture, mut vault) = roomy_fixture(None);
+    vault
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Bank")])
+        .unwrap();
+    vault.create_hidden_space_open(HIDDEN).unwrap();
+    vault.create_hidden_space_open(HIDDEN_TWO).unwrap();
+    drop(vault);
+    let before = opaque_ids(&fixture.path).len();
+    let mut one = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    for index in 0..5 {
+        one.create_item(Kind::Login, &[Change::set(field::TITLE, format!("One {index}"))]).unwrap();
+    }
+    drop(one);
+    let mut two = Vault::unlock(&fixture.path, HIDDEN_TWO).unwrap();
+    for index in 0..5 {
+        two.create_item(Kind::Note, &[Change::set(field::TITLE, format!("Two {index}")), Change::set(field::NOTES, "x".repeat(4000))]).unwrap();
+    }
+    drop(two);
+    assert_eq!(opaque_ids(&fixture.path).len(), before, "hidden entries reuse chaff rows instead of adding rows");
+    let db = rusqlite::Connection::open(&fixture.path).unwrap();
+    let mut statement = db.prepare("SELECT id, epoch, blob FROM versions ORDER BY id, seq").unwrap();
+    let rows: Vec<(tessera_core::Id, u32, Vec<u8>)> = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .map(|row| row.unwrap())
+        .collect();
+    let vault_id = tessera_core::sync::Replica::open(&fixture.path).unwrap().header().unwrap().unwrap().vault;
+    let outer = hidden::outer_key_for_vault(vault_id).unwrap();
+    let mut sizes = std::collections::BTreeSet::new();
+    for (id, epoch, blob) in &rows {
+        if hidden::outer_open(&outer, *epoch, *id, blob).is_ok() {
+            assert!(hidden::bucket_of_blob(blob.len()).is_some(), "an opaque row stays on a size bucket");
+            sizes.insert(blob.len());
+        }
+    }
+    assert!(sizes.len() > 1, "hidden notes use bigger buckets like ordinary notes");
 }

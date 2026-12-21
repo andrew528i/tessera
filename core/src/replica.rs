@@ -284,6 +284,25 @@ pub(crate) fn check_version(version: &Version) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn store_opaque(db: &Connection, version: &Version, source: Option<&str>) -> Result<bool> {
+    check_version(version)?;
+    let incoming = hash(&version.blob);
+    let siblings = siblings(db, version.id)?;
+    if siblings.iter().any(|sibling| sibling.hash == incoming) {
+        return Ok(false);
+    }
+    if version.vector.len() > MAX_DEVICES {
+        return Err(invalid("an entry was edited on more devices than a vault can hold"));
+    }
+    insert_version(db, version, source)?;
+    Ok(true)
+}
+
+pub(crate) fn delete_version(db: &Connection, id: Id, hash: &[u8]) -> Result<()> {
+    db.execute("DELETE FROM versions WHERE id = ?1 AND hash = ?2", params![id, hash])?;
+    Ok(())
+}
+
 pub(crate) fn store_version(db: &Connection, version: &Version, source: Option<&str>) -> Result<bool> {
     check_version(version)?;
     let incoming = hash(&version.blob);
@@ -452,8 +471,11 @@ pub(crate) fn check_page(page: &Page) -> Result<()> {
 
 pub(crate) fn apply_page(db: &Connection, page: &Page, source: &str) -> Result<Applied> {
     let mut applied = Applied::default();
+    let outer = header(db)?.map(|header| crate::hidden::outer_key_for(&header)).transpose()?;
     for version in &page.versions {
-        match store_version(db, version, Some(source)) {
+        let opaque = outer.as_ref().is_some_and(|outer| crate::hidden::outer_open(outer, version.epoch, version.id, &version.blob).is_ok());
+        let result = if opaque { store_opaque(db, version, Some(source)) } else { store_version(db, version, Some(source)) };
+        match result {
             Ok(true) => applied.versions += 1,
             Ok(false) => {}
             Err(Error::Invalid(message)) => applied.rejected.push(message),

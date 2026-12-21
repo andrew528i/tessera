@@ -418,6 +418,38 @@ pub fn invalid_password() -> Error {
     invalid("the hidden password must be different from the ordinary one")
 }
 
+pub const TOMBSTONE: &str = "custom.deleted";
+
+pub fn is_tombstone(item: &Item) -> bool {
+    item.kind == crate::item::Kind::InboxKey && item.value(TOMBSTONE).is_some()
+}
+
+impl HiddenKeys {
+    pub fn seal_tombstone(&self, outer: &Key, epoch: u32, id: Id, inner_len: usize, stamp: crate::clock::Stamp) -> Result<Vec<u8>> {
+        let mut item = Item::new(id, crate::item::Kind::InboxKey, stamp);
+        item.set(TOMBSTONE, Some("1".into()), false, stamp);
+        let base = serde_json::to_vec(&item).map_err(|_| Error::Corrupt)?.len();
+        let target = inner_len.checked_sub(SEAL_OVERHEAD).unwrap_or(0);
+        let overhead = ",\"custom.pad\":\"\"".len();
+        if target > base + overhead {
+            let pad = " ".repeat(target - base - overhead);
+            item.set("custom.pad", Some(pad), false, stamp);
+        }
+        let inner = Zeroizing::new(self.seal_item(epoch, &item)?);
+        outer_seal(outer, epoch, id, &inner)
+    }
+}
+
+pub fn chaff_rank(master: &Key, id: Id) -> [u8; 8] {
+    let mut input = master.as_bytes().to_vec();
+    input.extend_from_slice(b"tessera/chaff/order/v1");
+    input.extend_from_slice(id.as_bytes());
+    let digest = digest::digest(&digest::SHA256, &input);
+    let mut rank = [0u8; 8];
+    rank.copy_from_slice(&digest.as_ref()[..8]);
+    rank
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

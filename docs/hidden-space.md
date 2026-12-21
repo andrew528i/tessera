@@ -2,7 +2,9 @@
 
 A second password opens a different set of entries that lives inside the same vault. Nobody can prove that the second set exists: not from the vault file, not from sync traffic, and not from the app's screens or logs. A typical use is someone forcing the owner to unlock Tessera: the owner gives the ordinary password or a fingerprint and sees an ordinary, lived-in vault.
 
-The feature is for people who know about it. There is no settings item. There is one quiet line while a vault is created, "Add a hidden space (optional)", and it can also be created later through Settings → Security → Change master password → Create a hidden space; leave the new password empty to keep the current one. A hidden password equal to the ordinary one is refused.
+A vault can hold any number of hidden spaces, each with its own password. Each password runs the same unlock work and opens only its own space; the ordinary space, and every other hidden space, shows no sign of how many spaces exist.
+
+The feature is for people who know about it. There is no settings item. There is one quiet line while a vault is created, "Add a hidden space (optional)". Later, a calm screen under Settings → Security → Change master password → "Hidden spaces" creates and deletes hidden spaces: it needs no master password, because the open vault already proves who the user is, and it asks only for the new hidden password twice. A hidden password equal to the ordinary one, or to a space that already exists, is refused. Deleting a hidden space after entering its password and confirming wipes its entries: every row of the space is overwritten with a sealed tombstone of the same size that no other space can tell from chaff, its files are removed, and nothing shows that it existed; its password then opens nothing.
 
 ## Threat model
 
@@ -46,7 +48,7 @@ Each vault draws its own ratio `r` uniformly from 0.5 to 1.5 from its random see
 - each new ordinary entry adds chaff with probability `r`;
 - a random drip of 0 to 2 rows a week covers vaults that sit unchanged;
 - at most 5 rows a day after the seed, at most `max(64, r × ordinary entries)` rows, and at most twice the ordinary vault plus 4 MB of opaque bytes;
-- opaque rows are never deleted; a deleted hidden entry is overwritten with random bytes and becomes chaff;
+- opaque rows are never deleted; a deleted hidden entry is overwritten with a sealed tombstone that only its own space can tell from chaff;
 - a hidden entry overwrites a chaff row instead of adding a new row while free chaff exists;
 - on every ordinary write, a few random opaque rows get a fresh outer nonce, so opaque rows change in every vault and an edit to a hidden entry looks like an edit to the ordinary space.
 
@@ -54,9 +56,11 @@ If the hidden space ever grows past its target band, it warns its own user insid
 
 ## Keys and unlock
 
-The password field takes any password. Argon2id runs once with the vault's existing salt and parameters; two keys come out through HKDF with different labels: one opens the ordinary vault, the other is the hidden key. The hidden key derives the hidden root id (HKDF, 16 bytes); if a row with that id exists and opens, it is the hidden space's index.
+The password field takes any password. Argon2id runs once with the vault's existing salt and parameters; two keys come out through HKDF with different labels: one opens the ordinary vault, the other is the hidden key of that password. Every hidden space has its own password, so its own hidden key and root id; a password opens a space only when the row with its root id exists and opens with that key.
 
-Every unlock attempt does the same work in the same order: the KDF, an attempt on the ordinary key, a root-id lookup, an attempt to open that row. A wrong password is just "wrong password". Biometrics wrap only the ordinary key. Only one space is open at a time; autofill, Credential Manager, the quick window and the Android interface serve only the open space. Lock always returns to the unlock screen; the next ordinary password opens the ordinary vault again.
+Every unlock attempt does the same work in the same order: the KDF, an attempt on the ordinary key, a root-id lookup, and an attempt to open that row. A wrong password is just "wrong password". Biometrics wrap only the ordinary key. Only one space is open at a time; autofill, Credential Manager, the quick window and the Android interface serve only the open space. Lock always returns to the unlock screen; the next ordinary password opens the ordinary vault again.
+
+With several hidden spaces, each space has its own entries, groups, settings and inbox key; the spaces share the vault's chaff pool and every row keeps the same shape and size as an ordinary or chaff row. Private warnings (waiting for every device, growing past the target band) show only inside the space they concern. Deleting a space overwrites each of its rows with a sealed tombstone of the same size and removes its files; every device drops the old entries when it receives the tombstone; the ordinary space and the other hidden spaces are untouched.
 
 ## Backups, sync and older devices
 

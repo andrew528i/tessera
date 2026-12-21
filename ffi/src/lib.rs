@@ -1156,6 +1156,39 @@ impl Tessera {
         })
     }
 
+    pub fn create_hidden_space_open(&self, hidden: String) -> Outcome<()> {
+        let hidden = Zeroizing::new(hidden);
+        check_password(&hidden)?;
+        self.with(|vault| {
+            vault.create_hidden_space_open(hidden.as_bytes())?;
+            Ok(())
+        })
+    }
+
+    pub fn delete_hidden_space(&self, password: String) -> Outcome<()> {
+        let password = Zeroizing::new(password);
+        let mut guard = lock(&self.vault);
+        if guard.as_ref().is_some_and(|vault| vault.space() == tessera_core::Space::Hidden) {
+            let vault = guard.as_mut().ok_or(TesseraError::Locked)?;
+            vault.confirm_hidden_password(password.as_bytes())?;
+            vault.delete_hidden_space()?;
+            *guard = None;
+            *lock(&self.hidden_last) = None;
+            return Ok(());
+        }
+        if guard.is_none() {
+            return Err(TesseraError::Locked);
+        }
+        let mut hidden = Vault::unlock(&self.replica, password.as_bytes())?;
+        if hidden.space() != tessera_core::Space::Hidden {
+            return Err(TesseraError::WrongPassword);
+        }
+        hidden.delete_hidden_space()?;
+        let current = guard.as_mut().ok_or(TesseraError::Locked)?;
+        current.refresh()?;
+        Ok(())
+    }
+
     pub fn hidden_status(&self) -> Outcome<Option<HiddenInfo>> {
         self.with(|vault| {
             Ok(vault.hidden_status()?.map(|status| HiddenInfo {

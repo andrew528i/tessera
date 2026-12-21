@@ -21,13 +21,8 @@ QtObject {
     readonly property color letter: "#edeff2"
     readonly property color logoTile: "#f2f3f5"
     readonly property color logoBorder: dark ? "#474e59" : "#c5cbd3"
-    readonly property color backdrop: dark ? "#38000000" : "#29000000"
     readonly property color scrim: "#8c000000"
     readonly property var tagOrder: ["note", "card", "ssh", "wifi", "app", "totp", "passkey", "files"]
-    readonly property var tagLabels: ({ "note": "Note", "card": "Card", "ssh": "SSH key", "wifi": "Wi-Fi", "app": "App", "totp": "2FA", "passkey": "Passkey", "files": "Files" })
-    readonly property var tagTints: dark
-        ? ({ "note": "#f5b544", "card": "#f2876b", "ssh": "#9bb0c9", "wifi": "#3d8bfd", "app": "#4fc1c9", "totp": "#6fc28b", "passkey": "#b794f6", "files": "#8c919a" })
-        : ({ "note": "#b0730a", "card": "#cc583a", "ssh": "#4c6b8a", "wifi": "#2f6feb", "app": "#16858d", "totp": "#2a8a52", "passkey": "#7b4fd1", "files": "#626873" })
     readonly property var tiles: ["#4a6178", "#4f6b5c", "#7a5c45", "#746843", "#46696e", "#5f6670", "#6e504a", "#56664a", "#3f5a73", "#6b6250"]
 
     readonly property int fontTiny: 10
@@ -71,5 +66,18 @@ QtObject {
             hash = (Math.imul(31, hash) + text.charCodeAt(index)) | 0
         }
         return tiles[((hash % tiles.length) + tiles.length) % tiles.length]
+    }
+
+    function tagTint(tag) {
+        switch (tag) {
+        case "note": return dark ? "#f5b544" : "#b0730a"
+        case "card": return dark ? "#f2876b" : "#cc583a"
+        case "ssh": return dark ? "#9bb0c9" : "#4c6b8a"
+        case "wifi": return dark ? "#3d8bfd" : "#2f6feb"
+        case "app": return dark ? "#4fc1c9" : "#16858d"
+        case "totp": return dark ? "#6fc28b" : "#2a8a52"
+        case "passkey": return dark ? "#b794f6" : "#7b4fd1"
+        default: return placeholderText
+        }
     }
 }

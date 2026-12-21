@@ -28,78 +28,129 @@ TestCase {
             caption: caption,
             resourceClass: resourceClass,
             desktopFileName: resourceClass,
-            captionChanged: fakeSignal()
+            captionChanged: fakeSignal(),
+            frameGeometryChanged: fakeSignal(),
+            minSize: { width: 0, height: 0 },
+            maxSize: { width: 2147483647, height: 2147483647 }
         }
     }
 
-    function test_kwin_script_follows_the_target_window_and_its_caption() {
-        const sent = []
-        let activationHandler = null
-        let removalHandler = null
-        let additionHandler = null
-        const first = kwinWindow("window-one", "GitHub — Mozilla Firefox", "firefox")
-        const second = kwinWindow("window-two", "GitLab", "org.example.Browser")
-        const overlay = kwinWindow("overlay", "Tessera", "dev.panzer.tessera.Desktop")
-        overlay.desktopFileName = "dev.panzer.tessera.Desktop"
-        const workspace = {
-            activeWindow: first,
-            windowActivated: { connect: handler => activationHandler = handler },
-            windowRemoved: { connect: handler => removalHandler = handler },
-            windowAdded: { connect: handler => additionHandler = handler },
-            windowList: () => [first, second],
+    function tesseraWindow(id, width, fixed) {
+        const window = kwinWindow(id, "Tessera", "dev.panzer.tessera.Desktop")
+        window.frameGeometry = { x: 100, y: 100, width: width, height: 300 }
+        if (fixed) {
+            window.minSize = { width: width, height: 20 }
+            window.maxSize = { width: width, height: 2147483647 }
+        }
+        return window
+    }
+
+    function runScript(windows, focusPolicy) {
+        const kwin = { sent: [], handlers: {}, windows: windows }
+        kwin.workspace = {
+            activeWindow: windows[0],
+            stackingOrder: windows.slice(),
+            cursorPos: { x: 0, y: 0 },
+            windowActivated: { connect: handler => kwin.handlers.activated = handler },
+            windowRemoved: { connect: handler => kwin.handlers.removed = handler },
+            windowAdded: { connect: handler => kwin.handlers.added = handler },
+            windowList: () => kwin.windows,
             clientArea: (area, window) => ({ x: 1920, y: 40, width: 2560, height: 1400 })
         }
+        kwin.options = { focusPolicy: focusPolicy, configChanged: fakeSignal() }
         const KWin = { PlacementArea: 0 }
-        const callDBus = (...values) => sent.push(values.slice(-4))
-        const run = new Function("workspace", "KWin", "callDBus", readScript())
-        run(workspace, KWin, callDBus)
+        const callDBus = (...values) => kwin.sent.push(values.slice(3))
+        const run = new Function("workspace", "options", "KWin", "callDBus", readScript())
+        run(kwin.workspace, kwin.options, KWin, callDBus)
+        return kwin
+    }
 
-        compare(sent, [["window-one", "GitHub — Mozilla Firefox", "firefox", "firefox"]])
+    function test_kwin_script_follows_the_target_window_and_its_caption() {
+        const first = kwinWindow("window-one", "GitHub — Mozilla Firefox", "firefox")
+        const second = kwinWindow("window-two", "GitLab", "org.example.Browser")
+        const kwin = runScript([first, second], 0)
+        const targets = () => kwin.sent.filter(call => call[0] === "targetChanged").map(call => call.slice(1))
+
+        compare(kwin.sent[0], ["focusFollowsMouse", false])
+        compare(targets(), [["window-one", "GitHub — Mozilla Firefox", "firefox", "firefox"]])
         first.caption = "GitLab — Mozilla Firefox"
         first.captionChanged.emit()
-        compare(sent[sent.length - 1], ["window-one", "GitLab — Mozilla Firefox", "firefox", "firefox"])
+        compare(targets().pop(), ["window-one", "GitLab — Mozilla Firefox", "firefox", "firefox"])
 
-        activationHandler(second)
-        compare(sent[sent.length - 1], ["window-two", "GitLab", "org.example.Browser", "org.example.Browser"])
+        kwin.handlers.activated(second)
+        compare(targets().pop(), ["window-two", "GitLab", "org.example.Browser", "org.example.Browser"])
         compare(first.captionChanged.handlers.length, 0)
-        const count = sent.length
+        const count = kwin.sent.length
         first.caption = "Ignored"
         first.captionChanged.emit()
-        compare(sent.length, count)
+        compare(kwin.sent.length, count)
 
-        overlay.frameGeometry = { x: 2700, y: 600, width: 500, height: 120 }
-        overlay.frameGeometryChanged = fakeSignal()
-        additionHandler(overlay)
-        compare([overlay.frameGeometry.x, overlay.frameGeometry.y], [2950, 500])
-        overlay.frameGeometry = { x: 2950, y: 420, width: 500, height: 380 }
-        overlay.frameGeometryChanged.emit()
-        compare([overlay.frameGeometry.y, overlay.frameGeometry.height], [500, 380])
-        overlay.move = true
-        overlay.frameGeometry = { x: 100, y: 100, width: 500, height: 380 }
-        overlay.frameGeometryChanged.emit()
-        compare(overlay.frameGeometry.y, 100)
+        const quick = tesseraWindow("quick", 580, true)
+        kwin.handlers.added(quick)
+        kwin.handlers.activated(quick)
+        compare(targets().pop(), ["window-two", "GitLab", "org.example.Browser", "org.example.Browser"], "Tessera is never the target")
+        kwin.handlers.removed(second)
+        kwin.handlers.activated(null)
+        compare(targets().pop(), ["window-two", "GitLab", "org.example.Browser", "org.example.Browser"])
+    }
 
-        const quick = kwinWindow("quick", "Tessera", "dev.panzer.tessera.Desktop")
-        quick.desktopFileName = "dev.panzer.tessera.Desktop"
-        quick.fullScreen = true
-        quick.fullScreenChanged = fakeSignal()
-        quick.frameGeometry = { x: 0, y: 0, width: 2560, height: 1400 }
-        quick.frameGeometryChanged = fakeSignal()
-        additionHandler(quick)
-        compare([quick.frameGeometry.x, quick.frameGeometry.y], [0, 0])
+    function test_only_the_quick_window_is_anchored_and_kept_out_of_the_taskbar() {
+        const main = tesseraWindow("main", 1280, false)
+        const kwin = runScript([main], 0)
+        const quick = tesseraWindow("quick", 580, true)
+        kwin.handlers.added(quick)
+        compare([quick.frameGeometry.x, quick.frameGeometry.y], [2910, 500])
+        compare([quick.skipTaskbar, quick.skipSwitcher, quick.skipPager, quick.keepAbove], [true, true, true, true])
+        quick.frameGeometry = { x: 2910, y: 500, width: 580, height: 420 }
         quick.frameGeometryChanged.emit()
-        compare([quick.frameGeometry.x, quick.frameGeometry.y], [0, 0])
-        quick.fullScreen = false
-        quick.fullScreenChanged.emit()
-        compare([quick.frameGeometry.x, quick.frameGeometry.y], [1920, 500])
+        compare([quick.frameGeometry.y, quick.frameGeometry.height], [500, 420], "the quick window grows downwards")
+        quick.move = true
+        quick.frameGeometry = { x: 100, y: 100, width: 580, height: 420 }
+        quick.frameGeometryChanged.emit()
+        compare(quick.frameGeometry.y, 100, "a window the user moves stays where it was put")
 
-        additionHandler(first)
-        compare(first.frameGeometry, undefined)
+        compare([main.frameGeometry.x, main.frameGeometry.y], [100, 100])
+        main.frameGeometry = { x: 0, y: 0, width: 2560, height: 1400 }
+        main.frameGeometryChanged.emit()
+        compare([main.frameGeometry.x, main.frameGeometry.y], [0, 0], "the main window maximizes and tiles like any other window")
+        compare([main.skipTaskbar, main.skipSwitcher, main.keepAbove], [undefined, undefined, undefined])
+    }
 
-        activationHandler(overlay)
-        compare(sent[sent.length - 1], ["window-two", "GitLab", "org.example.Browser", "org.example.Browser"])
-        removalHandler(second)
-        activationHandler(null)
-        compare(sent[sent.length - 1], ["window-two", "GitLab", "org.example.Browser", "org.example.Browser"])
+    function test_with_focus_follows_mouse_the_pointer_cannot_take_focus_from_the_quick_window() {
+        const editor = kwinWindow("editor", "Notes", "org.example.Editor")
+        editor.frameGeometry = { x: 0, y: 0, width: 800, height: 600 }
+        const browser = kwinWindow("browser", "GitHub", "firefox")
+        browser.frameGeometry = { x: 900, y: 0, width: 800, height: 600 }
+        const kwin = runScript([editor, browser], 1)
+        compare(kwin.sent[0], ["focusFollowsMouse", true])
+        const quick = tesseraWindow("quick", 580, true)
+        kwin.workspace.stackingOrder.push(quick)
+        kwin.handlers.added(quick)
+        kwin.workspace.activeWindow = quick
+        kwin.handlers.activated(quick)
+        const sent = kwin.sent.length
+
+        kwin.workspace.cursorPos = { x: 100, y: 100 }
+        kwin.handlers.activated(editor)
+        compare(kwin.workspace.activeWindow, quick, "hovering another window gives the focus back")
+        compare(kwin.sent.length, sent, "neither the target nor the quick window change")
+
+        kwin.workspace.cursorPos = { x: 1000, y: 100 }
+        kwin.handlers.activated(editor)
+        compare(kwin.sent.slice(sent).map(call => call[0]), ["quickDeactivated", "targetChanged"], "a window activated by the keyboard closes the quick window")
+        kwin.sent = kwin.sent.slice(0, sent)
+        kwin.workspace.cursorPos = { x: 100, y: 100 }
+
+        kwin.workspace.stackingOrder = [browser, editor, quick]
+        kwin.handlers.activated(editor)
+        compare(kwin.sent.slice(sent), [["quickDeactivated"], ["targetChanged", "editor", "Notes", "org.example.Editor", "org.example.Editor"]], "a click raises the window and closes the quick window")
+
+        kwin.handlers.removed(quick)
+        kwin.workspace.activeWindow = editor
+        kwin.handlers.activated(browser)
+        compare(kwin.workspace.activeWindow, editor, "without the quick window focus is left alone")
+        kwin.options.focusPolicy = 0
+        kwin.options.configChanged.emit()
+        compare(kwin.sent.pop(), ["focusFollowsMouse", false])
     }
 }

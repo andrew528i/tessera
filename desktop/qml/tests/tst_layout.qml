@@ -48,39 +48,37 @@ OverlayTestCase {
         const manyResultsHeight = root.panelHeight
         verify(manyResultsHeight > severalResultsHeight, manyResultsHeight + " > " + severalResultsHeight)
         verify(manyResultsHeight <= root.fixedHeight, manyResultsHeight + " <= " + root.fixedHeight)
-        compare(root.width, root.screenWidth)
-        compare(root.height, root.screenHeight)
     }
 
-    function test_the_fullscreen_backdrop_holds_the_panel_while_it_grows() {
-        const windowWidth = root.width
-        const windowHeight = root.height
+    function test_the_window_is_the_panel_and_grows_downwards_from_a_fixed_top() {
+        const top = root.y
         open("octocat")
-        const small = root.panelHeight
+        const small = root.height
         open("")
-        const large = root.panelHeight
+        const large = root.height
         verify(large > small, large + " > " + small)
-        compare(root.width, windowWidth)
-        compare(root.height, windowHeight)
-        const backdrop = child("backdrop")
-        verify(backdrop !== null)
-        compare(backdrop.width, root.width)
-        compare(backdrop.height, root.height)
-        const panel = child("panel")
-        compare(panel.x + panel.width / 2, root.width / 2)
+        compare(root.width, root.panelWidth)
+        compare(root.y, top)
+        root.showGenerated()
+        click(child("generatorSettingsButton"))
+        settle()
+        compare(root.y, top)
+        compare(root.height, root.panelHeight)
+        verify(root.y + root.height <= Screen.virtualY + root.screenHeight, "the window stays on the screen")
     }
 
-    function test_panel_stays_anchored_during_resize_and_reopen() {
-        const preferredY = root.preferredY
-        compare(child("panel").y, preferredY)
-        root.showGenerated()
-        compare(child("panel").y, preferredY)
-        click(child("generatorSettingsButton"))
-        compare(child("panel").y, preferredY)
+    function test_a_dialog_taller_than_the_panel_grows_the_window_instead_of_being_cut() {
+        root.showUnlock()
         settle()
-        compare(child("panel").y, preferredY)
-        root.openOverlay("")
-        compare(child("panel").y, preferredY)
+        const listHeight = root.height
+        root.showDuplicate("/Work/GitHub", "")
+        tryVerify(() => root.dialogHeight > 0, 2000, "the dialog opens")
+        settle()
+        verify(root.dialogHeight + 2 * 16 > listHeight, root.dialogHeight + " is taller than the unlock panel " + listHeight)
+        compare(root.height, Math.ceil(root.dialogHeight + 2 * 16))
+        root.duplicateOpen = false
+        settle()
+        compare(root.height, listHeight)
     }
 
     function test_rows_keep_equal_side_margins_when_the_list_scrolls() {

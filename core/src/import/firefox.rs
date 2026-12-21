@@ -89,7 +89,23 @@ pub(super) fn profile(directory: &Path, password: Option<&[u8]>) -> Result<Parse
         return Err(invalid(format!("the file is larger than {MAX_FILE} bytes")));
     }
     let logins_bytes = Zeroizing::new(std::fs::read(&logins_file).map_err(|_| corrupt("Firefox profile"))?);
-    let root: Value = serde_json::from_slice(&logins_bytes).map_err(|_| corrupt("Firefox profile"))?;
+    let database_bytes = Zeroizing::new(std::fs::read(&database).map_err(|_| corrupt("Firefox profile"))?);
+    profile_bytes(&logins_bytes, &database_bytes, password)
+}
+
+pub fn profile_bytes(logins_bytes: &[u8], database_bytes: &[u8], password: Option<&[u8]>) -> Result<Parsed> {
+    if logins_bytes.len() > MAX_FILE || database_bytes.len() > MAX_FILE {
+        return Err(invalid(format!("the file is larger than {MAX_FILE} bytes")));
+    }
+    let database = std::env::temp_dir().join(format!("tessera-firefox-{}.db", crate::Id::random()?));
+    std::fs::write(&database, database_bytes).map_err(|_| Error::Crypto)?;
+    let parsed = profile_opened(logins_bytes, &database, password);
+    let _ = std::fs::remove_file(&database);
+    parsed
+}
+
+fn profile_opened(logins_bytes: &[u8], database: &Path, password: Option<&[u8]>) -> Result<Parsed> {
+    let root: Value = serde_json::from_slice(logins_bytes).map_err(|_| corrupt("Firefox profile"))?;
     let logins = root
         .get("logins")
         .and_then(Value::as_array)

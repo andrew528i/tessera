@@ -121,6 +121,7 @@ impl Device {
 
     fn unlock(&mut self) {
         if self.vault.is_none() {
+            tessera_core::attempts::succeed(&self.path);
             self.vault = Some(Vault::unlock(&self.path, PASSWORD).unwrap());
         }
     }

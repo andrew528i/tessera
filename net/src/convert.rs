@@ -151,7 +151,7 @@ pub fn status(error: Error) -> Status {
         Error::Duplicate { .. } => Status::already_exists("the entry already exists"),
         Error::Conflict => Status::failed_precondition("the entry changed while it was being edited"),
         Error::Corrupt => Status::data_loss("the data is damaged"),
-        Error::WrongPassword | Error::Rekeyed | Error::Crypto | Error::Network(_) | Error::Storage(_) => {
+        Error::WrongPassword | Error::Rekeyed | Error::Crypto | Error::Network(_) | Error::Storage(_) | Error::Throttled { .. } => {
             Status::internal("the other device failed")
         }
     }

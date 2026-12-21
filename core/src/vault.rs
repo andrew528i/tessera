@@ -367,6 +367,21 @@ impl Vault {
     }
 
     pub fn unlock(path: &Path, password: &[u8]) -> Result<Self> {
+        crate::attempts::check(path)?;
+        match Self::unlock_checked(path, password) {
+            Ok(vault) => {
+                crate::attempts::succeed(path);
+                Ok(vault)
+            }
+            Err(Error::WrongPassword) => {
+                crate::attempts::failed(path)?;
+                Err(Error::WrongPassword)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    fn unlock_checked(path: &Path, password: &[u8]) -> Result<Self> {
         let db = replica::open(path)?;
         let header = replica::header(&db)?.ok_or_else(|| invalid("this device holds no vault yet"))?;
         let master = header.master(password)?;
@@ -1033,7 +1048,10 @@ impl Vault {
     }
 
     pub fn trashed(&mut self) -> Result<Vec<&Item>> {
-        let mut trashed: Vec<&Item> = self.items()?.filter(|item| item.trashed_at().is_some()).collect();
+        let mut trashed: Vec<&Item> = self
+            .items()?
+            .filter(|item| item.kind != Kind::Group && item.trashed_at().is_some())
+            .collect();
         trashed.sort_by_key(|item| std::cmp::Reverse(item.trashed_at()));
         Ok(trashed)
     }
@@ -1315,6 +1333,14 @@ impl Vault {
                 }
                 check_unique(&taken, &item)?;
                 taken.push((identity(&item), item.id));
+                if let Some(group) = item.group()
+                    && let Ok(mut target) = batch.load(group)
+                    && target.kind == Kind::Group
+                    && target.trashed_at().is_some()
+                {
+                    target.set(field::TRASHED, None, false, batch.stamp);
+                    batch.save(target)?;
+                }
                 item.set(field::TRASHED, None, false, batch.stamp);
                 batch.save(item)?;
                 restored += 1;
@@ -1331,9 +1357,11 @@ impl Vault {
     }
 
     pub fn purge_expired(&mut self, now: u64) -> Result<usize> {
+        self.refresh()?;
         let expired: Vec<Id> = self
-            .trashed()?
-            .into_iter()
+            .cache
+            .values()
+            .filter(|item| !item.is_purged() && !item.kind.is_record())
             .filter(|item| item.trashed_at().is_some_and(|at| now.saturating_sub(at) >= TRASH_MILLIS))
             .map(|item| item.id)
             .collect();
@@ -2088,8 +2116,9 @@ impl Vault {
                 }
             }
             for group in &empty_groups {
-                let item = batch.load(*group)?;
-                batch.purge(item)?;
+                let mut item = batch.load(*group)?;
+                item.set(field::TRASHED, Some(batch.stamp.millis.to_string()), false, batch.stamp);
+                batch.save(item)?;
             }
             activity::mark(batch, activity_id, Some(edited), now)?;
             Ok(())

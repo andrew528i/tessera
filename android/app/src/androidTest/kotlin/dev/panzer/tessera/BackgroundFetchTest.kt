@@ -68,6 +68,28 @@ class BackgroundFetchTest {
         while (app.vault.sync.value.running) delay(50)
     }
 
+    private suspend fun forget(laptop: Tessera, target: Target, password: String, ids: List<String>) {
+        runCatching { laptop.lock() }
+        runCatching {
+            laptop.unlock(password)
+            for (id in ids) {
+                runCatching { laptop.trash(id) }
+                runCatching { laptop.purge(id) }
+            }
+            laptop.sync(listOf(target))
+            laptop.lock()
+        }
+        runCatching {
+            if (app.vault.stage.value != Stage.Unlocked) {
+                app.vault.unlock(password)
+                app.vault.enter()
+            }
+            for (id in ids) runCatching { app.vault.purge(id) }
+            runCatching { app.vault.syncNow() }
+        }
+        app.vault.lock()
+    }
+
     @Test
     fun changesMadeElsewhereArriveWhileLockedAndShowAfterUnlock() = runBlocking {
         val link = arguments.getString("link")
@@ -78,15 +100,17 @@ class BackgroundFetchTest {
         val invite = app.vault.invite(Addresses.wifi(context) ?: "127.0.0.1", "Other device")
         val directory = File(context.cacheDir, "other-device").apply { deleteRecursively() }
         val laptop = Tessera(directory.path)
+        var target: Target? = null
+        val ids = mutableListOf<String>()
         val phone = laptop.inviteHost(invite.link)
         laptop.pair(invite.link, "Other device", Addresses.resolve(phone.address)!!)
         app.vault.syncNow()
         app.vault.lock()
         laptop.unlock(password)
         val hub = laptop.peers().single { it.desktop }
-        val target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
+        target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
         val title = "Made elsewhere ${System.nanoTime()}"
-        laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false), FieldValue("password", "elsewhere", true)), null)
+        ids += laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false), FieldValue("password", "elsewhere", true)), null)
         assertTrue(laptop.sync(listOf(target)).sent >= 1u)
         laptop.lock()
 
@@ -103,7 +127,7 @@ class BackgroundFetchTest {
         try {
             laptop.unlock(password)
             val second = "$title, second"
-            laptop.create(Kind.LOGIN, listOf(FieldValue("title", second, false)), null)
+            ids += laptop.create(Kind.LOGIN, listOf(FieldValue("title", second, false)), null)
             laptop.sync(listOf(target))
             laptop.lock()
             assertEquals(0, app.background.run())
@@ -112,6 +136,7 @@ class BackgroundFetchTest {
             app.vault.lock()
         } finally {
             app.settings.setBackgroundSync(true)
+            forget(laptop, target!!, password, ids)
             directory.deleteRecursively()
         }
     }
@@ -125,6 +150,8 @@ class BackgroundFetchTest {
         val invite = app.vault.invite(Addresses.wifi(context) ?: "127.0.0.1", "Other device")
         val directory = File(context.cacheDir, "other-device").apply { deleteRecursively() }
         val laptop = Tessera(directory.path)
+        var target: Target? = null
+        val ids = mutableListOf<String>()
         try {
             val phone = laptop.inviteHost(invite.link)
             laptop.pair(invite.link, "Other device", Addresses.resolve(phone.address)!!)
@@ -132,9 +159,9 @@ class BackgroundFetchTest {
             app.vault.lock()
             laptop.unlock(password)
             val hub = laptop.peers().single { it.desktop }
-            val target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
+            target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
             val title = "Opened later ${System.nanoTime()}"
-            laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false)), null)
+            ids += laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false)), null)
             assertTrue(laptop.sync(listOf(target)).sent >= 1u)
             laptop.lock()
 
@@ -147,7 +174,7 @@ class BackgroundFetchTest {
 
             laptop.unlock(password)
             val later = "$title, later"
-            laptop.create(Kind.LOGIN, listOf(FieldValue("title", later, false)), null)
+            ids += laptop.create(Kind.LOGIN, listOf(FieldValue("title", later, false)), null)
             laptop.sync(listOf(target))
             laptop.lock()
             val fresh = System.currentTimeMillis()
@@ -159,7 +186,7 @@ class BackgroundFetchTest {
             assertFalse(app.vault.entries.value.any { it.title == later })
             app.vault.lock()
         } finally {
-            runCatching { laptop.lock() }
+            target?.let { forget(laptop, it, password, ids) }
             directory.deleteRecursively()
         }
     }
@@ -173,6 +200,8 @@ class BackgroundFetchTest {
         val invite = app.vault.invite(Addresses.wifi(context) ?: "127.0.0.1", "Other device")
         val directory = File(context.cacheDir, "other-device").apply { deleteRecursively() }
         val laptop = Tessera(directory.path)
+        var target: Target? = null
+        val ids = mutableListOf<String>()
         try {
             val phone = laptop.inviteHost(invite.link)
             laptop.pair(invite.link, "Other device", Addresses.resolve(phone.address)!!)
@@ -180,9 +209,9 @@ class BackgroundFetchTest {
             app.vault.lock()
             laptop.unlock(password)
             val hub = laptop.peers().single { it.desktop }
-            val target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
+            target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
             val title = "No push ${System.nanoTime()}"
-            laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false)), null)
+            ids += laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false)), null)
             assertTrue(laptop.sync(listOf(target)).sent >= 1u)
             laptop.lock()
 
@@ -197,7 +226,7 @@ class BackgroundFetchTest {
             assertTrue(app.vault.entries.value.any { it.title == title })
             app.vault.lock()
         } finally {
-            runCatching { laptop.lock() }
+            target?.let { forget(laptop, it, password, ids) }
             directory.deleteRecursively()
         }
     }
@@ -344,6 +373,8 @@ class BackgroundFetchTest {
         val invite = app.vault.invite(Addresses.wifi(context) ?: "127.0.0.1", "Other device")
         val directory = File(context.cacheDir, "other-device").apply { deleteRecursively() }
         val laptop = Tessera(directory.path)
+        var target: Target? = null
+        val ids = mutableListOf<String>()
         try {
             val phone = laptop.inviteHost(invite.link)
             laptop.pair(invite.link, "Other device", Addresses.resolve(phone.address)!!)
@@ -351,9 +382,9 @@ class BackgroundFetchTest {
             app.vault.lock()
             laptop.unlock(password)
             val hub = laptop.peers().single { it.desktop }
-            val target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
+            target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
             val title = "Roaming ${System.nanoTime()}"
-            laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false)), null)
+            ids += laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false)), null)
             assertTrue(laptop.sync(listOf(target)).sent >= 1u)
             laptop.lock()
 
@@ -366,7 +397,7 @@ class BackgroundFetchTest {
             assertFalse("nothing arrives while roaming", app.vault.entries.value.any { it.title == title })
             app.vault.lock()
         } finally {
-            runCatching { laptop.lock() }
+            target?.let { forget(laptop, it, password, ids) }
             directory.deleteRecursively()
         }
     }
@@ -380,6 +411,8 @@ class BackgroundFetchTest {
         val invite = app.vault.invite(Addresses.wifi(context) ?: "127.0.0.1", "Other device")
         val directory = File(context.cacheDir, "other-device").apply { deleteRecursively() }
         val laptop = Tessera(directory.path)
+        var target: Target? = null
+        val ids = mutableListOf<String>()
         try {
             val phone = laptop.inviteHost(invite.link)
             laptop.pair(invite.link, "Other device", Addresses.resolve(phone.address)!!)
@@ -387,9 +420,10 @@ class BackgroundFetchTest {
             app.vault.lock()
             laptop.unlock(password)
             val hub = laptop.peers().single { it.desktop }
-            val target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
+            target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
             val title = "Metered ${System.nanoTime()}"
             val id = laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false)), null)
+            ids += id
             val file = laptop.attach(id, "codes.txt", "4f2a-91bc".toByteArray())
             assertTrue(laptop.sync(listOf(target)).sent >= 1u)
             laptop.lock()
@@ -411,7 +445,7 @@ class BackgroundFetchTest {
                 app.vault.beforeSync = null
             }
         } finally {
-            runCatching { laptop.lock() }
+            target?.let { forget(laptop, it, password, ids) }
             directory.deleteRecursively()
         }
     }
@@ -425,6 +459,8 @@ class BackgroundFetchTest {
         val invite = app.vault.invite(Addresses.wifi(context) ?: "127.0.0.1", "Other device")
         val directory = File(context.cacheDir, "other-device").apply { deleteRecursively() }
         val laptop = Tessera(directory.path)
+        var target: Target? = null
+        val ids = mutableListOf<String>()
         try {
             val phone = laptop.inviteHost(invite.link)
             laptop.pair(invite.link, "Other device", Addresses.resolve(phone.address)!!)
@@ -432,8 +468,9 @@ class BackgroundFetchTest {
             app.vault.lock()
             laptop.unlock(password)
             val hub = laptop.peers().single { it.desktop }
-            val target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
+            target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
             val id = laptop.create(Kind.LOGIN, listOf(FieldValue("title", "Unmetered ${System.nanoTime()}", false)), null)
+            ids += id
             val file = laptop.attach(id, "codes.txt", "5e3b-a2cd".toByteArray())
             assertTrue(laptop.sync(listOf(target)).sent >= 1u)
             laptop.lock()
@@ -445,7 +482,7 @@ class BackgroundFetchTest {
             assertEquals("on Wi-Fi the file arrives with the changes", "5e3b-a2cd", String(app.vault.attachment(id, attachment)))
             app.vault.lock()
         } finally {
-            runCatching { laptop.lock() }
+            target?.let { forget(laptop, it, password, ids) }
             directory.deleteRecursively()
         }
     }

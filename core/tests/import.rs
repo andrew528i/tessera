@@ -2244,7 +2244,7 @@ fn ssh_keys_that_are_hidden_are_reported_as_skipped_in_the_preview_and_the_resul
         assert!(report.skipped.iter().any(|skipped| skipped.title == "My ssh key" && skipped.reason == import::SkipReason::Ssh));
         assert!(preview.rows.iter().all(|row| row.kind != Kind::Ssh));
         assert!(vault.entries().unwrap().iter().all(|item| item.kind != Kind::Ssh));
-        assert_eq!(report.added, preview.rows.len());
+        assert_eq!(report.added + report.skipped_recycle, parsed.drafts.len());
     }
 }
 
@@ -2284,7 +2284,7 @@ fn wrong_master_passwords_are_throttled_with_a_growing_wait() {
     drop(Vault::create(&path, VAULT_WORD, kdf()).unwrap());
     assert!(matches!(Vault::unlock(&path, b"wrong"), Err(Error::WrongPassword)));
     assert!(matches!(Vault::unlock(&path, b"wrong"), Err(Error::WrongPassword)));
-    let throttled = Vault::unlock(&path, b"wrong").unwrap_err();
+    let throttled = Vault::unlock(&path, b"wrong").err().unwrap();
     assert!(matches!(throttled, Error::Throttled { seconds: 5 }), "{throttled}");
     assert!(throttled.to_string().contains("Try again in 5 s"), "{throttled}");
     assert!(matches!(Vault::unlock(&path, VAULT_WORD), Err(Error::Throttled { .. })), "a correct password still waits out the throttle");

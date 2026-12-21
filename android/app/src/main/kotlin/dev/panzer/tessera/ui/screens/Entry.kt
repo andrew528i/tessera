@@ -67,6 +67,7 @@ import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import uniffi.tessera.TesseraException
 
 @Composable
 internal fun Brand(subtitle: String) {

@@ -39,6 +39,7 @@ AppDialog {
             return
         }
         busy = true
+        main.lastError = ""
         main.api.changePassword(changeCurrent.text, changeNew.text, changeRepeat.text, main.changeHiddenOpen ? changeHidden.text : "", main.changeHiddenOpen ? changeHiddenRepeat.text : "")
     }
     onClosed: {
@@ -52,7 +53,7 @@ AppDialog {
     Connections {
         target: changePasswordDialog.main
         ignoreUnknownSignals: true
-        function onLastErrorChanged() { changePasswordDialog.busy = false }
+        function onLastErrorChanged() { if (changePasswordDialog.main.lastError.length > 0) changePasswordDialog.busy = false }
     }
 
     TesseraPalette { id: theme }

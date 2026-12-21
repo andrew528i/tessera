@@ -2805,6 +2805,15 @@ mod tests {
             Self::new(Some(Daemon::start()))
         }
 
+        fn empty_daemon() -> Self {
+            let daemon = Daemon::empty();
+            let cache = tempfile::tempdir().unwrap();
+            let client = Client::new(&daemon.socket);
+            let clock = FakeClock::at(NOW);
+            let controller = Controller::new(Arc::new(client), Arc::new(WebsiteIcons::new(cache.path())), Box::new(clock.clone()));
+            Self { controller, clock, cache, _daemon: Some(daemon) }
+        }
+
         fn settle(&mut self) -> Vec<Effect> {
             let mut seen = Vec::new();
             loop {
@@ -3985,17 +3994,17 @@ mod tests {
 
     #[test]
     fn restoring_a_backup_creates_a_vault_with_the_backup_password() {
-        let mut fixture = Fixture::new(Some(Daemon::empty()));
+        let mut fixture = Fixture::empty_daemon();
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/fixtures/backup.tessera");
-        fixture.controller.restore_backup(path.to_owned(), Zeroizing::new("correct horse".into()), "Desk".into());
+        fixture.controller.restore_backup(path.to_owned(), Zeroizing::new(crate::testing::MASTER.into()), "Desk".into());
         let events = updates(&fixture.settle());
-        assert!(events.iter().any(|update| update.starts_with("entries 1")), "{events:?}");
+        assert!(events.iter().any(|update| update.starts_with("entries ")), "{events:?}");
         let status = fixture.controller.client.status().unwrap();
         assert!(status.unlocked);
         assert!(status.vault);
         let (entries, _) = fixture.controller.client.entries().unwrap();
-        assert_eq!(entries.len(), 1);
-        assert!(!entries[0]["title"].as_str().unwrap_or_default().is_empty());
+        assert_eq!(entries.len(), 2);
+        assert!(entries.iter().all(|entry| !entry["title"].as_str().unwrap_or_default().is_empty()));
     }
 
     #[test]

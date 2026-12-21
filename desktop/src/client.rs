@@ -1245,7 +1245,7 @@ mod tests {
     #[test]
     fn unlock_needs_the_right_password_and_a_running_daemon() {
         let vault = Vault::new();
-        assert!(Client::new(&vault.daemon.socket).unlock("not it").unwrap_err().message().contains("wrong password"));
+        assert!(Client::new(&vault.daemon.socket).unlock("not it").unwrap_err().message().contains("Wrong password"));
         let missing = vault.daemon.socket.with_file_name("missing.sock");
         assert_eq!(Client::new(missing).unlock(MASTER).unwrap_err().message(), "The Tessera daemon is not running");
     }

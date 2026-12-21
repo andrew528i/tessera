@@ -2289,3 +2289,25 @@ fn wrong_master_passwords_are_throttled_with_a_growing_wait() {
     assert!(matches!(Vault::unlock(&path, VAULT_WORD), Err(Error::Throttled { .. })), "a correct password still waits out the throttle");
     assert!(matches!(Vault::unlock(&path, b"wrong"), Err(Error::Throttled { .. })));
 }
+
+#[test]
+fn the_throttle_is_kept_next_to_the_vault_and_covers_every_password_check() {
+    let directory = TempDir::new().unwrap();
+    let path = directory.path().join("replica.db");
+    let mut vault = Vault::create(&path, VAULT_WORD, kdf()).unwrap();
+    let keys = vault.keys().clone();
+    assert!(vault.entries().unwrap().is_empty());
+    assert!(matches!(Vault::unlock(&path, b"wrong"), Err(Error::WrongPassword)));
+    assert!(matches!(Vault::unlock(&path, b"wrong"), Err(Error::WrongPassword)));
+    assert!(matches!(Vault::unlock(&path, b"wrong"), Err(Error::Throttled { seconds: 5 })));
+    let state = directory.path().join("replica.db.attempts");
+    assert!(state.is_file(), "the attempt state is a small file next to the vault");
+    let mut fresh = Vault::with_keys(&path, keys).unwrap();
+    assert!(matches!(fresh.export(VAULT_WORD, kdf(), "desk", NOW), Err(Error::Throttled { .. })), "export waits too");
+    assert!(matches!(fresh.backup(VAULT_WORD, kdf(), NOW), Err(Error::Throttled { .. })), "making a backup waits too");
+    assert!(matches!(fresh.verify_password(b"wrong"), Err(Error::Throttled { .. })), "the password check waits too");
+    assert!(matches!(fresh.create_hidden_space(VAULT_WORD, b"hidden password"), Err(Error::Throttled { .. })), "the hidden space waits too");
+    std::fs::remove_file(state).unwrap();
+    assert!(fresh.verify_password(VAULT_WORD).is_ok());
+    assert!(fresh.backup(VAULT_WORD, kdf(), NOW).is_ok());
+}

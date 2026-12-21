@@ -290,7 +290,7 @@ impl Session {
             Request::RestoreMany { ids } => ok(Moved { moved: vault.restore_many(&ids)? }),
             Request::RestoreGroup { name, ids } => ok(Created { id: vault.restore_group(&name, &ids)? }),
             Request::VerifyPassword { password } => {
-                vault.header()?.unlock(password.as_bytes())?;
+                vault.verify_password(password.as_bytes())?;
                 done()
             }
             Request::Attach { id, name, data } => {
@@ -634,7 +634,7 @@ impl Session {
 
     fn change_password_with_hidden(&mut self, current: &Secret, new: &Secret, hidden: Option<&Secret>) -> Reply {
         let vault = self.vault.take().ok_or_else(locked)?;
-        let verified = vault.header().and_then(|header| header.unlock(current.as_bytes()));
+        let verified = vault.verify_password(current.as_bytes());
         if let Err(error) = verified {
             self.vault = Some(vault);
             return Err(error.into());

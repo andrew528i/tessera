@@ -69,6 +69,7 @@ pub enum Failure {
     Conflict(String),
     Duplicate { message: String, path: String },
     Unreadable(String),
+    Throttled { message: String, seconds: u32 },
     Message { message: String, raw: String },
 }
 
@@ -80,6 +81,7 @@ impl Failure {
     pub fn message(&self) -> &str {
         match self {
             Failure::Locked(message) | Failure::Conflict(message) | Failure::Unreadable(message) => message,
+            Failure::Throttled { message, .. } => message,
             Failure::Message { message, .. } => message,
             Failure::Duplicate { message, .. } => message,
         }
@@ -95,6 +97,9 @@ impl Failure {
     pub fn import_kind(&self) -> &'static str {
         if matches!(self, Failure::Unreadable(_)) {
             return "unreadable";
+        }
+        if matches!(self, Failure::Throttled { .. }) {
+            return "throttled";
         }
         let raw = self.raw();
         if raw.contains("account-restricted") {
@@ -1051,6 +1056,10 @@ impl Client {
                 ErrorCode::Conflict => Err(Failure::Conflict(
                     crate::native::tr("Entry changed while it was being edited. Reload it and try again."),
                 )),
+                ErrorCode::Throttled { seconds } => Err(Failure::Throttled {
+                    message: crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]),
+                    seconds,
+                }),
                 _ => {
                     let message = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
                     Err(Failure::from(message))

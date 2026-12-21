@@ -381,6 +381,21 @@ impl Vault {
         }
     }
 
+    pub fn verify_password(&self, password: &[u8]) -> Result<()> {
+        crate::attempts::check(&self.path)?;
+        match self.header().and_then(|header| header.unlock(password)).map(drop) {
+            Ok(()) => {
+                crate::attempts::succeed(&self.path);
+                Ok(())
+            }
+            Err(Error::WrongPassword) => {
+                crate::attempts::failed(&self.path)?;
+                Err(Error::WrongPassword)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
     fn unlock_checked(path: &Path, password: &[u8]) -> Result<Self> {
         let db = replica::open(path)?;
         let header = replica::header(&db)?.ok_or_else(|| invalid("this device holds no vault yet"))?;
@@ -1062,7 +1077,7 @@ impl Vault {
     }
 
     pub fn export_passkey(&mut self, id: Id, password: &[u8]) -> Result<Zeroizing<String>> {
-        self.header()?.unlock(password)?;
+        self.verify_password(password)?;
         crate::format::passkey_file(self.item(id)?).ok_or(Error::NotFound)
     }
 
@@ -1531,7 +1546,7 @@ impl Vault {
     }
 
     pub fn backup(&mut self, password: &[u8], kdf: KdfParams, now: u64) -> Result<Vec<u8>> {
-        self.header()?.unlock(password)?;
+        self.verify_password(password)?;
         self.refresh()?;
         let items: Vec<Item> = self
             .cache
@@ -1615,7 +1630,7 @@ impl Vault {
             return Err(invalid("the hidden password needs at least 8 characters"));
         }
         let header = self.header()?;
-        let _ = header.unlock(current_password)?;
+        self.verify_password(current_password)?;
         let kek = header.kdf.stretch(hidden_password)?;
         let hidden = HiddenKeys::derive(&kek)?;
         let outer = self.outer.as_ref().ok_or(Error::Corrupt)?.clone();
@@ -2352,14 +2367,17 @@ impl Vault {
     }
 
     pub fn recover(&mut self, password: &[u8]) -> Result<usize> {
+        crate::attempts::check(&self.path)?;
         self.refresh()?;
         let orphans: Vec<(Header, Keys)> = replica::orphans(&self.db)?
             .into_iter()
             .filter_map(|orphan| orphan.unlock(password).ok().map(|keys| (orphan, keys)))
             .collect();
         if orphans.is_empty() {
+            crate::attempts::failed(&self.path)?;
             return Err(Error::WrongPassword);
         }
+        crate::attempts::succeed(&self.path);
         let foreign: Vec<Id> = self.foreign.iter().copied().collect();
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut recovered = 0;

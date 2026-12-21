@@ -49,6 +49,8 @@ pub enum TesseraError {
     Network { detail: String },
     #[error("The vault data is damaged")]
     Corrupt,
+    #[error("Too many wrong passwords. Try again in {seconds} s")]
+    Throttled { seconds: u32 },
     #[error("{detail}")]
     Internal { detail: String },
 }
@@ -65,7 +67,7 @@ impl From<Error> for TesseraError {
             Error::Newer => Self::Invalid { detail: error.to_string() },
             Error::Network(detail) => Self::Network { detail },
             Error::Corrupt => Self::Corrupt,
-            Error::Throttled { .. } => Self::WrongPassword,
+            Error::Throttled { seconds } => Self::Throttled { seconds },
             Error::Crypto | Error::Storage(_) => Self::Internal { detail: error.to_string() },
         }
     }

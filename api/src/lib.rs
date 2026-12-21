@@ -858,6 +858,7 @@ pub enum ErrorCode {
     Invalid,
     Network,
     Corrupt,
+    Throttled { seconds: u32 },
     Internal,
 }
 
@@ -887,7 +888,7 @@ impl From<tessera_core::Error> for ApiError {
             Error::Newer => ErrorCode::Invalid,
             Error::Network(_) => ErrorCode::Network,
             Error::Corrupt => ErrorCode::Corrupt,
-            Error::Throttled { .. } => ErrorCode::WrongPassword,
+            Error::Throttled { seconds } => ErrorCode::Throttled { seconds: *seconds },
             Error::Crypto | Error::Storage(_) => ErrorCode::Internal,
         };
         Self::new(code, error.to_string())

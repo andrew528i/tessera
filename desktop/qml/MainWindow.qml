@@ -934,7 +934,10 @@ Window {
         }
     }
 
+    function userActivity() { if (api && api.touch) api.touch() }
+    property bool temporaryListen: false
     function openAddDevice() {
+        temporaryListen = false
         baselineDevices = devices.slice()
         invite = null
         joiningName = ""
@@ -960,6 +963,10 @@ Window {
         joiningResult = ""
         pollTimer.stop()
         countdownTimer.stop()
+        if (temporaryListen) {
+            temporaryListen = false
+            api.setListen(false)
+        }
         api.loadDevices()
     }
 
@@ -1425,6 +1432,7 @@ Window {
         property alias field: field
         property bool secret: false
         property bool echo: false
+        property string hint: ""
         signal edited(string text)
         Layout.fillWidth: true
         spacing: 4
@@ -1456,6 +1464,7 @@ Window {
                 onTextEdited: labeledRoot.edited(text)
             }
         }
+        Label { visible: labeledRoot.hint.length > 0 && field.text.length === 0; text: labeledRoot.hint; color: theme.placeholderText; font.pixelSize: 11 }
     }
 
     component WelcomePanel: Item {
@@ -1534,7 +1543,7 @@ Window {
             Label { text: qsTr("Create a new vault"); color: theme.windowText; font.pixelSize: 18; font.weight: Font.DemiBold }
             LabeledField { id: createPassword; objectName: "createPassword"; label: qsTr("Master password (at least 8 characters)"); secret: true; echo: false }
             LabeledField { id: createRepeat; objectName: "createRepeat"; label: qsTr("Repeat the password"); secret: true }
-            LabeledField { id: createName; objectName: "createName"; label: qsTr("Device name") }
+            LabeledField { id: createName; objectName: "createName"; label: qsTr("Device name"); hint: qsTr("Blank uses this computer's name") }
             OverlayButton { objectName: "createHiddenToggle"; variant: "quiet"; flush: true; Layout.alignment: Qt.AlignLeft; text: qsTr("Add a hidden space (optional)"); onClicked: welcomeRoot.createHidden = !welcomeRoot.createHidden }
             LabeledField { visible: welcomeRoot.createHidden; id: createHiddenPassword; objectName: "createHiddenPassword"; label: qsTr("Hidden password (at least 8 characters)"); secret: true }
             LabeledField { visible: welcomeRoot.createHidden; id: createHiddenRepeat; objectName: "createHiddenRepeat"; label: qsTr("Repeat the hidden password"); secret: true }
@@ -1561,7 +1570,7 @@ Window {
             }
             LabeledField { id: joinLink; objectName: "joinLink"; label: qsTr("Pairing link") }
             LabeledField { id: joinPassword; objectName: "joinPassword"; label: qsTr("Master password"); secret: true }
-            LabeledField { id: joinName; objectName: "joinName"; label: qsTr("Device name") }
+            LabeledField { id: joinName; objectName: "joinName"; label: qsTr("Device name"); hint: qsTr("Blank uses this computer's name") }
             Label { visible: main.wizardError.length > 0; text: main.wizardError; color: theme.danger; font.pixelSize: 12 }
             RowLayout {
                 spacing: 8
@@ -2494,7 +2503,7 @@ Window {
                         objectName: "addDeviceListenToggle"
                         enabled: !main.listen.managed
                         text: main.listen.managed ? qsTr("Set by your system configuration") : qsTr("Let other devices connect")
-                        onClicked: main.api.setListen(true)
+                        onClicked: { if (!main.listen.enabled) main.temporaryListen = true; main.api.setListen(true) }
                     }
                 }
                 Label {

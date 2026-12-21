@@ -162,6 +162,11 @@ ApplicationWindow {
         helpPinned = false
     }
 
+    signal activity()
+    function userActivity() {
+        activity()
+    }
+
     function controlHelp(pressed) {
         if (pressed) {
             ctrlHelpTimer.restart()

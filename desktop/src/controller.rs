@@ -396,6 +396,7 @@ impl Controller {
                 }
                 match unlocked {
                     Ok(()) => {
+                        controller.last_activity = controller.clock.uptime();
                         eprintln!("Vault unlocked. Loading entries…");
                         controller.ui(Update::StatusText("Vault unlocked. Loading entries…".into()));
                         controller.refresh_status();
@@ -1340,6 +1341,10 @@ impl Controller {
         );
     }
 
+    pub fn touch(&mut self) {
+        self.last_activity = self.clock.uptime();
+    }
+
     pub fn check_inactivity(&mut self) {
         if self.locking || (!self.client.unlocked() && !self.loading_entries) {
             return;
@@ -1654,7 +1659,7 @@ impl Controller {
         }
     }
 
-    pub fn init_vault(&mut self, password: Zeroizing<String>, confirm: Zeroizing<String>, _name: String, import_after: bool, hidden: Zeroizing<String>, hidden_confirm: Zeroizing<String>) {
+    pub fn init_vault(&mut self, password: Zeroizing<String>, confirm: Zeroizing<String>, name: String, import_after: bool, hidden: Zeroizing<String>, hidden_confirm: Zeroizing<String>) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
             return;
         }
@@ -1683,9 +1688,9 @@ impl Controller {
         self.onboarding(
             move |client| {
                 if hidden.is_empty() {
-                    client.init(&password)?;
+                    client.init(&password, &name)?;
                 } else {
-                    client.init_with_hidden(&password, &hidden)?;
+                    client.init_with_hidden(&password, &hidden, &name)?;
                 }
                 client.unlock(&password)
             },
@@ -1731,6 +1736,7 @@ impl Controller {
                 controller.ui(Update::Loading(false));
                 match done {
                     Ok(()) if controller.client.unlocked() => {
+                        controller.last_activity = controller.clock.uptime();
                         controller.ui(Update::StatusText(String::new()));
                         controller.status = None;
                         controller.refresh_status();
@@ -3220,6 +3226,21 @@ mod tests {
         fixture.controller.check_inactivity();
         assert!(fixture.controller.locking);
         assert_eq!(updates(&fixture.controller.take_effects()), ["clear secrets", "hide", "status changed"]);
+    }
+
+    #[test]
+    fn unlocking_and_typing_reset_the_idle_clock() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.lock();
+        fixture.settle();
+        fixture.controller.take_effects();
+        fixture.clock.pass(Duration::from_secs(5000));
+        fixture.controller.unlock(secret(crate::testing::MASTER));
+        fixture.settle();
+        assert_eq!(fixture.controller.last_activity, fixture.clock.uptime());
+        fixture.clock.pass(Duration::from_secs(30));
+        fixture.controller.touch();
+        assert_eq!(fixture.controller.last_activity, fixture.clock.uptime());
     }
 
     #[test]

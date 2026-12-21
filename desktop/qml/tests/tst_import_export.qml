@@ -17,11 +17,9 @@ OverlayTestCase {
         compare(view.stage, "pick")
         view.pickFile("/tmp/export.xml")
         compare(view.fileName, "export.xml")
-        compare(view.stage, "credentials")
+        compare(view.stage, "pick")
         compare(view.groupName, "KeePassXC")
-        view.password = "secret"
-        click(child("importPreviewButton"))
-        compare(importPreviewRequests, [["/tmp/export.xml", "secret", ""]])
+        compare(importPreviewRequests, [["/tmp/export.xml", "", ""]])
         root.setImportPreview({
             "format": "keepass-xml",
             "source": "keepassxc",
@@ -47,7 +45,7 @@ OverlayTestCase {
         compare(view.stage, "placement")
         compare(view.placement, "folders")
         click(child("importConfirmButton"))
-        compare(importRequests, [["/tmp/export.xml", "secret", "", "folders", "KeePassXC"]])
+        compare(importRequests, [["/tmp/export.xml", "", "", "folders", "KeePassXC"]])
         root.importFinished({ "activity": "a1", "added": 3, "groups": 2, "weak": 0, "reused": 0, "replaced": 0, "copied": 0, "updated": 0, "duplicates": 1, "renamed": 0, "skipped": [] })
         compare(view.stage, "summary")
         compare(child("importSummaryText").text, "3 entries imported")
@@ -85,10 +83,12 @@ OverlayTestCase {
         click(child("importButton"))
         click(child("importSourceKeepass"))
         view.pickFile("/tmp/base.kdbx")
+        compare(importPreviewRequests[1], ["/tmp/base.kdbx", "", ""])
+        view.openFailed("this file needs the password", "wrong-password")
         view.pickKeyFile("/tmp/base.key")
         view.password = ""
         click(child("importPreviewButton"))
-        compare(importPreviewRequests[1], ["/tmp/base.kdbx", "", "/tmp/base.key"])
+        compare(importPreviewRequests[2], ["/tmp/base.kdbx", "", "/tmp/base.key"])
     }
 
     function test_skipped_and_warning_items_appear_once_in_one_format() {
@@ -114,6 +114,18 @@ OverlayTestCase {
         compare(notices[0].title, "Old bank note")
         compare(notices[0].reason, "too large")
         compare(child("importPreviewNotice").text, "“Old bank note”: too large")
+
+        view.setPreview({
+            "format": "bitwarden-json", "source": "bitwarden", "needsPassword": false,
+            "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1,
+            "skipped": [{ "title": "My ssh key", "reason": "ssh" }],
+            "warnings": [{ "kind": "expired", "title": "Expired" }],
+            "rows": []
+        })
+        settle()
+        const withSsh = view.importNotices()
+        verify(withSsh.some(item => item.title === "My ssh key" && item.reason === "SSH keys are not supported in this version"))
+        verify(withSsh.some(item => item.title === "Expired" && item.reason === "expired"))
     }
 
     function test_wrong_password_and_key_file_paths_are_calm() {
@@ -123,13 +135,18 @@ OverlayTestCase {
         click(child("importSourceKeepass"))
         compare(view.placement, "folders")
         view.pickFile("/tmp/Passwords.kdbx")
+        compare(view.stage, "pick")
+        compare(importPreviewRequests[0], ["/tmp/Passwords.kdbx", "", ""])
+        view.openFailed("this file needs the password", "wrong-password")
         compare(view.stage, "credentials")
         verify(child("importFileName").visible)
         verify(child("importFileNameIcon").source.toString().indexOf("source-keepassxc.svg") >= 0)
-        verify(!child("chooseImportKeyFile").visible, "the key file is not on the main path")
+        verify(child("chooseImportKeyFile").visible, "the key file is offered before a password fails")
+        compare(child("importError").text, "Enter the password this file was made with.")
         verify(!child("importKeyFileName").visible)
+        view.password = "secret"
         click(child("importPreviewButton"))
-        compare(importPreviewRequests[0], ["/tmp/Passwords.kdbx", "", ""])
+        compare(importPreviewRequests[1], ["/tmp/Passwords.kdbx", "secret", ""])
         view.openFailed("Wrong password", "wrong-password")
         compare(view.stage, "credentials")
         compare(child("importError").text, "Wrong password, or this file also needs a key file")
@@ -143,6 +160,7 @@ OverlayTestCase {
         click(child("removeImportKeyFile"))
         compare(view.keyFilePath, "")
         verify(!child("importKeyFileName").visible)
+        verify(child("chooseImportKeyFile").visible)
         view.pickKeyFile("/tmp/Passwords.key")
         view.openFailed("Wrong password", "wrong-password")
         compare(child("importIssueTitle").text, "Wrong password")
@@ -174,6 +192,9 @@ OverlayTestCase {
         view.openFailed("not readable", "damaged")
         compare(child("importPickIssueTitle").text, "This file is damaged")
         compare(child("importPickError").text, "It could not be read. Export it again from the app that made it.")
+        view.openFailed("not readable", "unreadable")
+        compare(child("importPickIssueTitle").text, "This file cannot be read")
+        compare(child("importPickError").text, "Check that you can open it, or choose another file.")
         view.setPreview({ "total": 0 })
         compare(view.stage, "pick")
         compare(child("importPickIssueTitle").text, "Nothing to import")
@@ -203,6 +224,23 @@ OverlayTestCase {
         view.password = "master"
         view.chooseExportFile("/tmp/backup.bin")
         compare(exportRequests, [["master", "/tmp/backup.bin.tessera"]])
+    }
+
+    function test_export_dialog_keeps_the_file_name_the_user_typed() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        view.startExport()
+        const dialog = child("exportSaveDialog")
+        dialog.currentFolder = "file:///tmp"
+        dialog.selectedFile = "file:///tmp/my-backup.tessera"
+        compare(dialog.selectedFile.toString(), "file:///tmp/my-backup.tessera")
+        view.password = "master"
+        view.prepareExportDialog()
+        const suggested = "file:///tmp/tessera-" + new Date().getFullYear() + "-" + String(new Date().getMonth() + 1).padStart(2, "0") + "-" + String(new Date().getDate()).padStart(2, "0") + ".tessera"
+        compare(dialog.selectedFile.toString(), suggested)
+        compare(dialog.currentFile.toString(), suggested)
+        compare(view.exportPath, "")
     }
 
     function test_opening_a_tessera_file_goes_to_its_password_step() {

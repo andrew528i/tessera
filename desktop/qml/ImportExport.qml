@@ -1,3 +1,4 @@
+import QtCore
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
@@ -242,7 +243,7 @@ ColumnLayout {
         } else if (stage === "credentials") {
             stage = "pick"
         } else if (stage === "preview") {
-            stage = "credentials"
+            stage = password === "" && keyFilePath === "" ? "pick" : "credentials"
         } else if (stage === "placement") {
             stage = "preview"
         }
@@ -486,14 +487,26 @@ ColumnLayout {
             return
         }
         if (kind === "wrong-password") {
+            if (password.length === 0) {
+                showIssue("", qsTr("Enter the password this file was made with."), [])
+                keyHint = source === "keepass"
+                stage = "credentials"
+                return
+            }
             if (source === "keepass" && keyFilePath === "") {
                 showIssue("", qsTr("Wrong password, or this file also needs a key file"), [])
                 keyHint = true
             } else {
                 showIssue(qsTr("Wrong password"), qsTr("Enter the password this file was made with."), [])
-                keyHint = false
+                keyHint = source === "keepass"
             }
             stage = "credentials"
+            return
+        }
+        if (kind === "unreadable") {
+            showIssue(qsTr("This file cannot be read"), qsTr("Check that you can open it, or choose another file."), [])
+            keyHint = false
+            stage = "pick"
             return
         }
         if (source === "keepass" && keyFilePath === "") {
@@ -570,13 +583,10 @@ ColumnLayout {
         fileName = baseName(path)
         keyFilePath = ""
         password = ""
-        keyHint = false
+        keyHint = source === "keepass"
         clearIssue()
-        if (passwordlessSource()) {
-            requestPreview()
-        } else {
-            stage = "credentials"
-        }
+        stage = source === "tessera" ? "credentials" : "pick"
+        if (source !== "tessera") requestPreview()
     }
 
     function pickKeyFile(path) {
@@ -587,16 +597,12 @@ ColumnLayout {
 
     function removeKeyFile() {
         keyFilePath = ""
-        keyHint = false
+        keyHint = source === "keepass"
         clearIssue()
     }
 
     function requestPreview() {
         if (busy || !filePath) return
-        if (source === "tessera" && password.length === 0) {
-            showIssue("", qsTr("Enter the password the backup was made with"), [])
-            return
-        }
         clearIssue()
         keyHint = false
         previewRequested(filePath, password, keyFilePath)
@@ -615,7 +621,7 @@ ColumnLayout {
     }
 
     function setPreview(value) {
-        if (!value || !(value.total > 0)) {
+        if (!value || !(value.total > 0 || (value.skipped || []).length > 0)) {
             showIssue(qsTr("Nothing to import"), qsTr("This file has no entries. Export it again from the app that made it."), [])
             preview = ({})
             previewCountsText = ""
@@ -827,15 +833,17 @@ ColumnLayout {
         source = "tessera"
         filePath = path
         fileName = baseName(path)
-        stage = "credentials"
+        keyHint = false
+        stage = /\.tessera$/i.test(path) ? "credentials" : "pick"
+        if (stage !== "credentials") requestPreview()
     }
 
     function skipReasonText(reason) {
-        return reason === "recycle-bin" ? qsTr("in the KeePassXC recycle bin") : reason === "passkey" ? qsTr("the passkey key could not be converted") : reason === "too-large" ? qsTr("too large") : reason
+        return reason === "recycle-bin" ? qsTr("in the KeePassXC recycle bin") : reason === "passkey" ? qsTr("the passkey key could not be converted") : reason === "too-large" ? qsTr("too large") : reason === "ssh" ? qsTr("SSH keys are not supported in this version") : reason
     }
 
     function warningReasonText(kind) {
-        return kind === "expired" ? qsTr("Expired") : kind === "totp" ? qsTr("One-time code kept as a custom field") : kind === "lost-tags" ? qsTr("Tags are not imported") : kind === "lost-history" ? qsTr("Earlier versions are not imported") : kind === "lost-attachments" ? qsTr("Attachments are not imported") : kind === "lost-icons" ? qsTr("The icon is not imported") : kind === "lost-favorites" ? qsTr("Favourites are not imported") : kind === "lost-passkeys" ? qsTr("Only one passkey of this entry is imported") : kind === "too-large" ? qsTr("too large") : kind
+        return kind === "expired" ? qsTr("expired") : kind === "totp" ? qsTr("One-time code kept as a custom field") : kind === "lost-tags" ? qsTr("Tags are not imported") : kind === "lost-history" ? qsTr("Earlier versions are not imported") : kind === "lost-attachments" ? qsTr("Attachments are not imported") : kind === "lost-icons" ? qsTr("The icon is not imported") : kind === "lost-favorites" ? qsTr("Favourites are not imported") : kind === "lost-passkeys" ? qsTr("Only one passkey of this entry is imported") : kind === "too-large" ? qsTr("too large") : kind
     }
 
     function importNotices() {
@@ -866,6 +874,19 @@ ColumnLayout {
 
     function tesseraPath(path) {
         return /\.tessera$/i.test(path) ? path : path + ".tessera"
+    }
+
+    function prepareExportDialog() {
+        const suggested = exportSaveDialog.currentFolder + "/" + exportDefaultName()
+        exportSaveDialog.currentFile = suggested
+        exportSaveDialog.selectedFile = suggested
+    }
+
+    function openExportDialog() {
+        if (exportPath === "" && password.length > 0) {
+            prepareExportDialog()
+            exportSaveDialog.open()
+        }
     }
 
     function chooseExportFile(path) {
@@ -1532,6 +1553,17 @@ ColumnLayout {
                 onClicked: importExport.healthRequested()
             }
         }
+        Repeater {
+            model: importExport.report.skipped || []
+            Label {
+                objectName: "importResultNotice"
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: palette.placeholderText
+                font.pixelSize: 11
+                text: qsTr("“%1” was not imported: %2").arg(modelData.title).arg(importExport.skipReasonText(modelData.reason))
+            }
+        }
         OverlayButton {
             objectName: "importDoneButton"
             variant: importExport.onboarding ? "primary" : "normal"
@@ -1563,7 +1595,7 @@ ColumnLayout {
             echoMode: TextInput.Password
             text: importExport.password
             onTextChanged: importExport.password = text
-            onAccepted: exportSaveDialog.open()
+            onAccepted: importExport.openExportDialog()
         }
         OverlayButton {
             objectName: "exportChooseButton"
@@ -1571,7 +1603,7 @@ ColumnLayout {
             Layout.fillWidth: false
             text: qsTr("Choose file and export…")
             enabled: !importExport.busy && importExport.password.length > 0
-            onClicked: exportSaveDialog.open()
+            onClicked: importExport.openExportDialog()
         }
     }
 
@@ -1591,11 +1623,12 @@ ColumnLayout {
 
     FileDialog {
         id: exportSaveDialog
+        objectName: "exportSaveDialog"
         title: qsTr("Export")
         fileMode: FileDialog.SaveFile
         defaultSuffix: "tessera"
         nameFilters: ["Tessera (*.tessera)"]
-        selectedFile: currentFolder + "/" + importExport.exportDefaultName()
+        currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation)
         onAccepted: importExport.chooseExportFile(importExport.localPath(selectedFile))
     }
 

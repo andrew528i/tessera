@@ -1751,6 +1751,26 @@
         <source>Websites</source>
         <translation>Websites</translation>
     </message>
+    <message>
+        <source>This file cannot be read</source>
+        <translation>Diese Datei kann nicht gelesen werden</translation>
+    </message>
+    <message>
+        <source>Check that you can open it, or choose another file.</source>
+        <translation>Prüfe, ob du sie öffnen kannst, oder wähle eine andere Datei.</translation>
+    </message>
+    <message>
+        <source>SSH keys are not supported in this version</source>
+        <translation>SSH-Schlüssel werden in dieser Version nicht unterstützt</translation>
+    </message>
+    <message>
+        <source>expired</source>
+        <translation>abgelaufen</translation>
+    </message>
+    <message>
+        <source>“%1” was not imported: %2</source>
+        <translation>„%1“ wurde nicht importiert: %2</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2883,6 +2903,10 @@
     <message>
         <source>Deniability is weaker: the hidden space is larger than its target</source>
         <translation>Die Abstreitbarkeit ist schwächer: Der versteckte Bereich ist größer als sein Ziel</translation>
+    </message>
+    <message>
+        <source>Blank uses this computer's name</source>
+        <translation>Leer: Name dieses Computers</translation>
     </message>
 </context>
 <context>
@@ -4534,6 +4558,14 @@
         <location filename="rust.cpp" line="128"/>
         <source>The hidden password must be different from the ordinary one</source>
         <translation>Das versteckte Passwort muss sich vom normalen Passwort unterscheiden</translation>
+    </message>
+    <message>
+        <source>This file cannot be read</source>
+        <translation>Diese Datei kann nicht gelesen werden</translation>
+    </message>
+    <message>
+        <source>Too many wrong passwords. Try again in %1 s</source>
+        <translation>Zu viele falsche Passwörter. Versuche es in %1 s erneut</translation>
     </message>
 </context>
 <context>

@@ -302,12 +302,13 @@ TestCase {
         }
         press("importSourceKeepass")
         view.pickFile(fixture("keepassxc.xml"))
+        view.openFailed("this file needs the password", "wrong-password")
         wait(40)
         verify(named("importFileName").visible)
         verify(named("importFileNameIcon").source.toString().indexOf("source-keepassxc.svg") >= 0, "the header shows the source logo")
-        verify(!named("chooseImportKeyFile").visible, "the key file stays off the main path")
+        verify(named("chooseImportKeyFile").visible, "the key file is offered before a password fails")
         verify(!named("importKeyFileName").visible, "no key file status line")
-        verify(!named("importIssueTitle").visible && !named("importError").visible)
+        verify(!named("importIssueTitle").visible)
         compare(named("importPasswordLabel").mapToItem(main.contentItem, 0, 0).x, named("importPassword").parent.mapToItem(main.contentItem, 0, 0).x)
         verify(named("importPreviewButton").width < view.width - 20, "the primary action is sized to its content")
         verify(named("importPreviewButton").height === 32)
@@ -402,10 +403,14 @@ TestCase {
             compare(view.source, item.source)
             compare(view.stage, "pick")
             view.pickFile(item.file)
-            compare(view.stage, "credentials")
+            if (item.source === "tessera") {
+                compare(view.stage, "credentials")
+                view.password = item.password
+                press("importPreviewButton")
+            } else {
+                compare(view.stage, "pick")
+            }
             compare(view.placement, "folders")
-            view.password = item.password
-            press("importPreviewButton")
             compare(fake.last("previewImport"), ["previewImport", item.file, item.password, ""])
             main.setImportPreview(item.preview)
             settle()
@@ -760,6 +765,7 @@ TestCase {
         compare(main.joiningResult, "Pixel 9 joined the vault and is syncing now.")
         press("cancelAddDevice")
         verify(!named("addDeviceDialog").visible)
+        compare(fake.last("setListen"), ["setListen", false], "cancelling stops the listener it turned on")
     }
 
     function test_trash_restores_and_deletes_forever_with_confirmation() {

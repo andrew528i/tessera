@@ -68,6 +68,7 @@ pub enum Failure {
     Locked(String),
     Conflict(String),
     Duplicate { message: String, path: String },
+    Unreadable(String),
     Message { message: String, raw: String },
 }
 
@@ -78,7 +79,7 @@ impl Failure {
 
     pub fn message(&self) -> &str {
         match self {
-            Failure::Locked(message) | Failure::Conflict(message) => message,
+            Failure::Locked(message) | Failure::Conflict(message) | Failure::Unreadable(message) => message,
             Failure::Message { message, .. } => message,
             Failure::Duplicate { message, .. } => message,
         }
@@ -92,6 +93,9 @@ impl Failure {
     }
 
     pub fn import_kind(&self) -> &'static str {
+        if matches!(self, Failure::Unreadable(_)) {
+            return "unreadable";
+        }
         let raw = self.raw();
         if raw.contains("account-restricted") {
             "restricted"
@@ -101,7 +105,7 @@ impl Failure {
             "damaged"
         } else if raw.contains("holds nothing") || raw.contains("no entries") {
             "empty"
-        } else if (raw.contains("is not a") && raw.contains("export")) || raw.contains("the file path") || raw.contains("is not a file") || raw.contains("cannot read") {
+        } else if (raw.contains("is not a") && raw.contains("export")) || raw.contains("the file path") || raw.contains("is not a file") {
             "unsupported"
         } else {
             "generic"
@@ -117,6 +121,10 @@ impl From<&str> for Failure {
 
 impl From<String> for Failure {
     fn from(raw: String) -> Self {
+        if let Some(rest) = raw.strip_prefix("Too many wrong passwords. Try again in ").and_then(|rest| rest.strip_suffix(" s")) {
+            let message = crate::native::trn("Too many wrong passwords. Try again in %1 s", &[rest]);
+            return Failure::Message { message, raw };
+        }
         let message = crate::native::tr(&raw);
         Failure::Message { message, raw }
     }
@@ -397,22 +405,49 @@ impl Client {
         (!password.is_empty()).then(|| Zeroizing::new(password.to_owned()))
     }
 
+    fn read_import(path: &str) -> Outcome<(String, Zeroizing<String>, Option<Zeroizing<String>>)> {
+        let file = std::path::Path::new(path);
+        let unreadable = || Failure::Unreadable(crate::native::tr("This file cannot be read"));
+        let metadata = fs::metadata(file).map_err(|_| unreadable())?;
+        if metadata.is_dir() {
+            let logins = fs::read(file.join("logins.json")).map_err(|_| unreadable())?;
+            let database = fs::read(file.join("key4.db")).map_err(|_| unreadable())?;
+            return Ok(("profile".to_owned(), Zeroizing::new(STANDARD.encode(&logins)), Some(Zeroizing::new(STANDARD.encode(&database)))));
+        }
+        if !metadata.is_file() {
+            return Err(unreadable());
+        }
+        let bytes = fs::read(file).map_err(|_| unreadable())?;
+        let name = file.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+        Ok((name, Zeroizing::new(STANDARD.encode(&bytes)), None))
+    }
+
+    fn read_key_file(path: &str) -> Outcome<Option<Zeroizing<String>>> {
+        if path.is_empty() {
+            return Ok(None);
+        }
+        let bytes = fs::read(path).map_err(|_| Failure::Unreadable(crate::native::tr("This file cannot be read")))?;
+        Ok(Some(Zeroizing::new(STANDARD.encode(&bytes))))
+    }
+
     pub fn preview_import(&self, path: &str, password: &str, key_file: &str) -> Outcome<ImportPreviewView> {
-        let key_file = (!key_file.is_empty()).then(|| key_file.to_owned());
+        let key_file = Self::read_key_file(key_file)?;
+        let (name, data, database) = Self::read_import(path)?;
         let mut session = guard(&self.session);
         self.call(
             &mut session,
-            &Request::ImportPreview { path: path.to_owned(), password: Self::optional_password(password), key_file },
+            &Request::ImportPreviewData { name, data, database, password: Self::optional_password(password), key_file },
             REQUEST_TIMEOUT,
         )
     }
 
     pub fn preview_import_row(&self, path: &str, password: &str, key_file: &str, key: &str) -> Outcome<ImportRowDetailsView> {
-        let key_file = (!key_file.is_empty()).then(|| key_file.to_owned());
+        let key_file = Self::read_key_file(key_file)?;
+        let (name, data, database) = Self::read_import(path)?;
         let mut session = guard(&self.session);
         self.call(
             &mut session,
-            &Request::ImportRow { path: path.to_owned(), password: Self::optional_password(password), key_file, key: key.to_owned() },
+            &Request::ImportRowData { name, data, database, password: Self::optional_password(password), key_file, key: key.to_owned() },
             REQUEST_TIMEOUT,
         )
     }
@@ -423,12 +458,15 @@ impl Client {
     }
 
     pub fn import_file(&self, path: &str, password: &str, key_file: &str, placement: Placement) -> Outcome<FileImportReport> {
-        let key_file = (!key_file.is_empty()).then(|| key_file.to_owned());
+        let key_file = Self::read_key_file(key_file)?;
+        let (name, data, database) = Self::read_import(path)?;
         let mut session = guard(&self.session);
         self.call(
             &mut session,
-            &Request::ImportFile {
-                path: path.to_owned(),
+            &Request::ImportFileData {
+                name,
+                data,
+                database,
                 password: Self::optional_password(password),
                 key_file,
                 placement,
@@ -456,12 +494,33 @@ impl Client {
     }
 
     pub fn export_file(&self, password: &str, path: &str, overwrite: bool) -> Outcome<ExportedFile> {
-        let mut session = guard(&self.session);
-        self.call(
-            &mut session,
-            &Request::ExportFile { password: Zeroizing::new(password.to_owned()), path: path.to_owned(), overwrite },
-            REQUEST_TIMEOUT,
-        )
+        let exported: tessera_api::Exported = {
+            let mut session = guard(&self.session);
+            self.call(&mut session, &Request::Export { password: Zeroizing::new(password.to_owned()) }, REQUEST_TIMEOUT)?
+        };
+        let bytes = STANDARD.decode(exported.data.as_bytes()).map_err(|_| Failure::from("the backup is not base64"))?;
+        let target = std::path::Path::new(path);
+        let failed = |error: std::io::Error| Failure::from(crate::native::trn("Cannot write %1: %2", &[path, &error.to_string()]));
+        if target.is_dir() {
+            return Err(Failure::from("the export path is a directory"));
+        }
+        if target.exists() && !overwrite {
+            return Err(Failure::from("the file already exists; choose overwrite to replace it"));
+        }
+        let parent = target.parent().filter(|parent| parent.is_dir()).ok_or_else(|| Failure::from("the export folder does not exist"))?;
+        let name = target.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "export".into());
+        let temporary = parent.join(format!(".{name}.{}.tmp", Id::random().map_err(|error| failed(std::io::Error::other(error.to_string())))?));
+        let written = (|| -> std::io::Result<()> {
+            let mut file = fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary)?;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            fs::rename(&temporary, target)
+        })();
+        if let Err(error) = written {
+            let _ = fs::remove_file(&temporary);
+            return Err(failed(error));
+        }
+        Ok(ExportedFile { activity: exported.activity })
     }
 
     pub fn import_totp(&self, path: &str, value: &str) -> Outcome<String> {
@@ -770,7 +829,7 @@ impl Client {
             Ok(Response::Ok(value)) => serde_json::from_value(value).map_err(|_| Failure::from("The Tessera daemon sent an unreadable reply")),
             Ok(Response::Error(error)) => {
                 let raw = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
-                Err(Failure::Message { message: crate::native::tr(&raw), raw })
+                Err(Failure::from(raw))
             }
             Err(_) => Err(Failure::from("The Tessera daemon sent an unreadable reply")),
         }
@@ -796,13 +855,15 @@ impl Client {
         self.alone(&Request::SetListen { enabled, port }, REQUEST_TIMEOUT)
     }
 
-    pub fn init(&self, password: &str) -> Outcome<()> {
-        self.alone::<Value>(&Request::Init { password: Zeroizing::new(password.to_owned()) }, REQUEST_TIMEOUT).map(drop)
+    pub fn init(&self, password: &str, name: &str) -> Outcome<()> {
+        let name = (!name.trim().is_empty()).then(|| name.trim().to_owned());
+        self.alone::<Value>(&Request::Init { password: Zeroizing::new(password.to_owned()), name }, REQUEST_TIMEOUT).map(drop)
     }
 
-    pub fn init_with_hidden(&self, password: &str, hidden: &str) -> Outcome<()> {
+    pub fn init_with_hidden(&self, password: &str, hidden: &str, name: &str) -> Outcome<()> {
+        let name = (!name.trim().is_empty()).then(|| name.trim().to_owned());
         self.alone::<Value>(
-            &Request::InitWithHidden { password: Zeroizing::new(password.to_owned()), hidden: Zeroizing::new(hidden.to_owned()) },
+            &Request::InitWithHidden { password: Zeroizing::new(password.to_owned()), hidden: Zeroizing::new(hidden.to_owned()), name },
             REQUEST_TIMEOUT,
         )
         .map(drop)
@@ -992,7 +1053,7 @@ impl Client {
                 )),
                 _ => {
                     let message = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
-                    Err(Failure::Message { message: crate::native::tr(&message), raw: message })
+                    Err(Failure::from(message))
                 }
             },
         }
@@ -1727,6 +1788,39 @@ mod tests {
     }
 
     #[test]
+    fn ssh_keys_are_listed_as_skipped_and_unreadable_or_damaged_files_are_named() {
+        let vault = Vault::new();
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures");
+        let bitwarden = fixtures.join("bitwarden.json");
+        let preview = vault.client.preview_import(bitwarden.to_str().unwrap(), "", "").unwrap();
+        if features::SSH_KEYS {
+            assert_eq!(preview.ssh, 1);
+        } else {
+            assert_eq!(preview.ssh, 0);
+            assert_eq!(preview.skipped.iter().map(|item| (item.title.as_str(), item.reason.as_str())).collect::<Vec<_>>(), [("My ssh key", "ssh")]);
+        }
+        let report = vault.client.import_file(bitwarden.to_str().unwrap(), "", "", Placement::KeepFolders).unwrap();
+        if features::SSH_KEYS {
+            assert!(report.skipped.is_empty());
+        } else {
+            assert!(report.skipped.iter().any(|item| item.title == "My ssh key" && item.reason == "ssh"));
+            assert!(vault.entries().iter().all(|entry| entry["kind"] != "ssh"));
+        }
+
+        let missing = fixtures.join("there-is-no-such-export.xml");
+        assert_eq!(vault.client.preview_import(missing.to_str().unwrap(), "", "").unwrap_err().import_kind(), "unreadable");
+
+        let folder = tempfile::tempdir().unwrap();
+        let damaged = folder.path().join("damaged.tessera");
+        let backup = fixtures.join("backup.tessera");
+        let bytes = fs::read(&backup).unwrap();
+        fs::write(&damaged, &bytes[..bytes.len() / 2]).unwrap();
+        let failure = vault.client.preview_import(damaged.to_str().unwrap(), "correct horse", "").unwrap_err();
+        assert_eq!(failure.import_kind(), "damaged", "{failure}");
+        assert_eq!(vault.client.preview_import(damaged.to_str().unwrap(), "wrong horse", "").unwrap_err().import_kind(), "wrong-password");
+    }
+
+    #[test]
     fn files_are_previewed_imported_undone_exported_and_logged() {
         let vault = Vault::new();
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures");
@@ -1753,7 +1847,7 @@ mod tests {
         let preview = vault.client.preview_import(pux.to_str().unwrap(), "", "").unwrap();
         assert_eq!(preview.format, tessera_api::ImportFormat::OnePux);
         assert_eq!(preview.source, "1password");
-        assert_eq!(preview.total, 28);
+        assert_eq!(preview.total, if features::SSH_KEYS { 28 } else { 27 });
 
         let chrome = fixtures.join("chrome.csv");
         let preview = vault.client.preview_import(chrome.to_str().unwrap(), "", "").unwrap();

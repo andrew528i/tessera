@@ -302,6 +302,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "checkInactivity"]
         fn check_inactivity(self: Pin<&mut Backend>);
+
+        #[cxx_name = "touch"]
+        fn touch(self: Pin<&mut Backend>);
         #[qinvokable]
         #[cxx_name = "handOverToNewerInstall"]
         fn hand_over_to_newer_install(self: Pin<&mut Backend>);
@@ -1043,6 +1046,10 @@ impl qobject::Backend {
 
     pub fn check_inactivity(self: Pin<&mut Self>) {
         self.drive(Controller::check_inactivity);
+    }
+
+    pub fn touch(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().controller.touch();
     }
 
     pub fn hand_over_to_newer_install(self: Pin<&mut Self>) {

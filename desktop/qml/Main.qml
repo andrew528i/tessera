@@ -203,6 +203,7 @@ Item {
         onUndoPreviewRequested: id => backend.undoPreview(id)
         onUndoImportRequested: id => backend.undoImport(id)
         onExportRequested: (password, path) => backend.exportFile(password, path)
+        onActivity: backend.touch()
         onGenerateRequested: (style, length) => backend.generatePassword(style, length)
     }
 

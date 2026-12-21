@@ -1751,6 +1751,26 @@
         <source>Websites</source>
         <translation>ウェブサイト</translation>
     </message>
+    <message>
+        <source>This file cannot be read</source>
+        <translation>このファイルを読み込めません</translation>
+    </message>
+    <message>
+        <source>Check that you can open it, or choose another file.</source>
+        <translation>開けるか確認するか、別のファイルを選んでください。</translation>
+    </message>
+    <message>
+        <source>SSH keys are not supported in this version</source>
+        <translation>このバージョンでは SSH キーはサポートされていません</translation>
+    </message>
+    <message>
+        <source>expired</source>
+        <translation>期限切れ</translation>
+    </message>
+    <message>
+        <source>“%1” was not imported: %2</source>
+        <translation>「%1」はインポートされませんでした: %2</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2883,6 +2903,10 @@
     <message>
         <source>Deniability is weaker: the hidden space is larger than its target</source>
         <translation>否認可能性が弱まります：隠しスペースが目標サイズを超えています</translation>
+    </message>
+    <message>
+        <source>Blank uses this computer's name</source>
+        <translation>空欄ではこのコンピューターの名前</translation>
     </message>
 </context>
 <context>
@@ -4534,6 +4558,14 @@
         <location filename="rust.cpp" line="128"/>
         <source>The hidden password must be different from the ordinary one</source>
         <translation>隠しパスワードは通常のパスワードと異なる必要があります</translation>
+    </message>
+    <message>
+        <source>This file cannot be read</source>
+        <translation>このファイルを読み込めません</translation>
+    </message>
+    <message>
+        <source>Too many wrong passwords. Try again in %1 s</source>
+        <translation>間違ったパスワードが多すぎます。%1 秒後にもう一度お試しください</translation>
     </message>
 </context>
 <context>

@@ -1751,6 +1751,26 @@
         <source>Websites</source>
         <translation>Sites web</translation>
     </message>
+    <message>
+        <source>This file cannot be read</source>
+        <translation>Impossible de lire ce fichier</translation>
+    </message>
+    <message>
+        <source>Check that you can open it, or choose another file.</source>
+        <translation>Vérifiez que vous pouvez l’ouvrir ou choisissez un autre fichier.</translation>
+    </message>
+    <message>
+        <source>SSH keys are not supported in this version</source>
+        <translation>Les clés SSH ne sont pas prises en charge dans cette version</translation>
+    </message>
+    <message>
+        <source>expired</source>
+        <translation>expiré</translation>
+    </message>
+    <message>
+        <source>“%1” was not imported: %2</source>
+        <translation>« %1 » n’a pas été importé : %2</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2883,6 +2903,10 @@
     <message>
         <source>Deniability is weaker: the hidden space is larger than its target</source>
         <translation>Le déni est plus faible : l’espace caché dépasse sa cible</translation>
+    </message>
+    <message>
+        <source>Blank uses this computer's name</source>
+        <translation>Vide : nom de cet ordinateur</translation>
     </message>
 </context>
 <context>
@@ -4534,6 +4558,14 @@
         <location filename="rust.cpp" line="128"/>
         <source>The hidden password must be different from the ordinary one</source>
         <translation>Le mot de passe caché doit différer du mot de passe habituel</translation>
+    </message>
+    <message>
+        <source>This file cannot be read</source>
+        <translation>Impossible de lire ce fichier</translation>
+    </message>
+    <message>
+        <source>Too many wrong passwords. Try again in %1 s</source>
+        <translation>Trop de mots de passe incorrects. Réessayez dans %1 s</translation>
     </message>
 </context>
 <context>

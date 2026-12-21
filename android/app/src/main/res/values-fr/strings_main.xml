@@ -136,10 +136,10 @@
     <string name="hidden_different">Le mot de passe caché doit différer du mot de passe principal</string>
     <string name="hidden_created">Espace caché créé. Déverrouillez avec le mot de passe caché pour l\'ouvrir.</string>
     <string name="hidden_creating">Création…</string>
-    <string name="hidden_warning_waiting">Mettez à jour vos autres appareils pour modifier ou supprimer cet espace caché.</string>
+    <string name="hidden_warning_waiting">Mettez à jour vos autres appareils pour modifier cet espace caché.</string>
     <string name="hidden_warning_size">Cet espace caché devient grand. Quelqu\'un qui examine votre coffre pourrait soupçonner sa présence.</string>
     <string name="hidden_spaces_title">Espaces cachés</string>
-    <string name="hidden_spaces_intro">Un espace caché est un ensemble distinct d\'entrées avec son propre mot de passe. Vous pouvez en créer plusieurs. Rien dans le coffre ordinaire n\'indique qu\'ils existent.</string>
+    <string name="hidden_spaces_intro">Un espace caché est un ensemble distinct d\'entrées avec son propre mot de passe. Vous pouvez en créer plusieurs. Rien dans le coffre ordinaire ne les signale.</string>
     <string name="hidden_create_section">Créer un espace caché</string>
     <string name="hidden_delete_section">Supprimer un espace caché</string>
     <string name="hidden_delete_hint">Saisissez le mot de passe de l\'espace caché à supprimer.</string>
@@ -147,7 +147,7 @@
     <string name="hidden_delete_action">Supprimer l\'espace caché</string>
     <string name="hidden_reason_empty">Saisissez le mot de passe caché</string>
     <string name="hidden_reason_repeat">Répétez le mot de passe caché</string>
-    <string name="hidden_delete_confirm_title">Supprimer cet espace caché ?</string>
+    <string name="hidden_delete_confirm_title">Supprimer l\'espace caché ?</string>
     <string name="hidden_delete_confirm_text">Cela supprime l\'espace caché et ses entrées sur ce téléphone. Les autres appareils le supprimeront lors de leur prochaine synchronisation. Les copies antérieures, comme les sauvegardes ou les appareils pas encore synchronisés, peuvent encore l\'ouvrir avec son mot de passe.</string>
     <string name="hidden_deleted">Espace caché supprimé</string>
     <string name="hidden_biometric_title">Confirmez que c\'est vous</string>

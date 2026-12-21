@@ -169,13 +169,6 @@ class Vault(
     private val _hiddenInfo = MutableStateFlow<HiddenInfo?>(null)
     val hiddenInfo: StateFlow<HiddenInfo?> = _hiddenInfo.asStateFlow()
 
-    private val _notice = MutableStateFlow<String?>(null)
-    val notice: StateFlow<String?> = _notice.asStateFlow()
-
-    fun clearNotice() {
-        _notice.value = null
-    }
-
     init {
         scope.launch { _sync.value = _sync.value.copy(last = settings.values.first().lastSync) }
     }
@@ -349,7 +342,6 @@ class Vault(
         val hiddenBefore = hiddenOpen || lastSpaceHidden
         hiddenOpen = runCatching { call { it.isHidden() } }.getOrDefault(false)
         lastSpaceHidden = hiddenOpen
-        _notice.value = null
         if (!hiddenOpen && hiddenBefore) {
             RecentLogins.clear()
             ConfirmedSaves.clear()
@@ -832,10 +824,8 @@ class Vault(
         if (manual) _sync.value = _sync.value.copy(running = true)
         return try {
             val result = exchange()
-            if (core.isUnlocked()) {
-                handleInbox(result.inbox, notify = false)
-                Diagnostics.log("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
-            }
+            if (core.isUnlocked()) handleInbox(result.inbox, notify = false)
+            Diagnostics.log("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
             val now = System.currentTimeMillis()
             settings.setLastSync(now)
             _sync.value = SyncState(running = false, last = now, error = null)
@@ -902,15 +892,8 @@ class Vault(
     suspend fun anyoneReachable(): Boolean =
         Addresses.wifi(context) != null || resolve(call { it.peers() }.filter { !it.`this` }).isNotEmpty()
 
-    suspend fun changePassword(current: String, new: String, hidden: String? = null) {
-        if (hidden.isNullOrEmpty()) network { it.changePassword(current, new) }
-        else network { it.changePasswordWithHidden(current, new, hidden) }
-        reload()
-        syncSoon(0)
-    }
-
-    suspend fun createHiddenSpace(current: String, hidden: String) {
-        network { it.createHiddenSpace(current, hidden) }
+    suspend fun changePassword(current: String, new: String) {
+        network { it.changePassword(current, new) }
         reload()
         syncSoon(0)
     }
@@ -933,8 +916,6 @@ class Vault(
         scope.launch { runCatching { syncNow() } }
         return closed
     }
-
-    suspend fun hiddenStatus(): HiddenInfo? = call { it.hiddenStatus() }
 
     suspend fun registerPush(token: String) {
         call { it.setPushToken(token) }

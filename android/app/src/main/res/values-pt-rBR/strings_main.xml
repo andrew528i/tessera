@@ -136,10 +136,10 @@
     <string name="hidden_different">A senha oculta deve ser diferente da senha mestra</string>
     <string name="hidden_created">Espaço oculto criado. Desbloqueie com a senha oculta para abri-lo.</string>
     <string name="hidden_creating">Criando…</string>
-    <string name="hidden_warning_waiting">Atualize seus outros dispositivos para alterar ou excluir este espaço oculto.</string>
+    <string name="hidden_warning_waiting">Atualize seus outros dispositivos para alterar este espaço oculto.</string>
     <string name="hidden_warning_size">Este espaço oculto está ficando grande. Alguém que examine seu cofre pode suspeitar que ele existe.</string>
     <string name="hidden_spaces_title">Espaços ocultos</string>
-    <string name="hidden_spaces_intro">Um espaço oculto é um conjunto separado de entradas com sua própria senha. Você pode criar mais de um. Nada no cofre comum indica que eles existem.</string>
+    <string name="hidden_spaces_intro">Um espaço oculto é um conjunto separado de entradas com sua própria senha. Você pode criar mais de um. Nada no cofre comum aponta para eles.</string>
     <string name="hidden_create_section">Criar um espaço oculto</string>
     <string name="hidden_delete_section">Excluir um espaço oculto</string>
     <string name="hidden_delete_hint">Digite a senha do espaço oculto que deseja excluir.</string>
@@ -147,7 +147,7 @@
     <string name="hidden_delete_action">Excluir espaço oculto</string>
     <string name="hidden_reason_empty">Digite a senha oculta</string>
     <string name="hidden_reason_repeat">Repita a senha oculta</string>
-    <string name="hidden_delete_confirm_title">Excluir este espaço oculto?</string>
+    <string name="hidden_delete_confirm_title">Excluir espaço oculto?</string>
     <string name="hidden_delete_confirm_text">Isso exclui o espaço oculto e suas entradas neste telefone. Outros dispositivos o excluem na próxima sincronização. Cópias anteriores, como backups ou dispositivos que ainda não sincronizaram, ainda podem abri-lo com a senha dele.</string>
     <string name="hidden_deleted">Espaço oculto excluído</string>
     <string name="hidden_biometric_title">Confirme que é você</string>

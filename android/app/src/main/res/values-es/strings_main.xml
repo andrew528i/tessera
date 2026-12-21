@@ -136,10 +136,10 @@
     <string name="hidden_different">La contraseña oculta debe ser diferente de la contraseña maestra</string>
     <string name="hidden_created">Espacio oculto creado. Desbloquea con la contraseña oculta para abrirlo.</string>
     <string name="hidden_creating">Creando…</string>
-    <string name="hidden_warning_waiting">Actualiza tus otros dispositivos para cambiar o eliminar este espacio oculto.</string>
+    <string name="hidden_warning_waiting">Actualiza tus otros dispositivos para cambiar este espacio oculto.</string>
     <string name="hidden_warning_size">Este espacio oculto está creciendo. Alguien que estudie tu caja fuerte podría sospechar que existe.</string>
     <string name="hidden_spaces_title">Espacios ocultos</string>
-    <string name="hidden_spaces_intro">Un espacio oculto es un conjunto aparte de entradas con su propia contraseña. Puedes crear más de uno. Nada en la caja fuerte normal indica que existen.</string>
+    <string name="hidden_spaces_intro">Un espacio oculto es un conjunto aparte de entradas con su propia contraseña. Puedes crear más de uno. Nada en la caja fuerte normal apunta a ellos.</string>
     <string name="hidden_create_section">Crear un espacio oculto</string>
     <string name="hidden_delete_section">Eliminar un espacio oculto</string>
     <string name="hidden_delete_hint">Escribe la contraseña del espacio oculto que quieres eliminar.</string>
@@ -147,7 +147,7 @@
     <string name="hidden_delete_action">Eliminar espacio oculto</string>
     <string name="hidden_reason_empty">Escribe la contraseña oculta</string>
     <string name="hidden_reason_repeat">Repite la contraseña oculta</string>
-    <string name="hidden_delete_confirm_title">¿Eliminar este espacio oculto?</string>
+    <string name="hidden_delete_confirm_title">¿Eliminar espacio oculto?</string>
     <string name="hidden_delete_confirm_text">Esto elimina el espacio oculto y sus entradas en este teléfono. Otros dispositivos lo eliminarán la próxima vez que se sincronicen. Las copias anteriores, como las copias de seguridad o los dispositivos que aún no se han sincronizado, todavía pueden abrirlo con su contraseña.</string>
     <string name="hidden_deleted">Espacio oculto eliminado</string>
     <string name="hidden_biometric_title">Confirma que eres tú</string>

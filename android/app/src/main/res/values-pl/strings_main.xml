@@ -141,10 +141,10 @@
     <string name="hidden_different">Ukryte hasło musi różnić się od hasła głównego</string>
     <string name="hidden_created">Utworzono ukrytą przestrzeń. Odblokuj ukrytym hasłem, aby ją otworzyć.</string>
     <string name="hidden_creating">Tworzenie…</string>
-    <string name="hidden_warning_waiting">Zaktualizuj inne urządzenia, aby zmienić lub usunąć tę ukrytą przestrzeń.</string>
+    <string name="hidden_warning_waiting">Zaktualizuj inne urządzenia, aby zmienić tę ukrytą przestrzeń.</string>
     <string name="hidden_warning_size">Ta ukryta przestrzeń się rozrasta. Ktoś, kto dokładnie zbada twój sejf, może ją podejrzewać.</string>
     <string name="hidden_spaces_title">Ukryte przestrzenie</string>
-    <string name="hidden_spaces_intro">Ukryta przestrzeń to osobny zestaw wpisów z własnym hasłem. Możesz mieć ich więcej niż jedną. Nic w zwykłym sejfie nie zdradza, że istnieją.</string>
+    <string name="hidden_spaces_intro">Ukryta przestrzeń to osobny zestaw wpisów z własnym hasłem. Możesz mieć ich więcej niż jedną. Nic w zwykłym sejfie na nie nie wskazuje.</string>
     <string name="hidden_create_section">Utwórz ukrytą przestrzeń</string>
     <string name="hidden_delete_section">Usuń ukrytą przestrzeń</string>
     <string name="hidden_delete_hint">Wpisz hasło ukrytej przestrzeni, którą chcesz usunąć.</string>
@@ -152,7 +152,7 @@
     <string name="hidden_delete_action">Usuń ukrytą przestrzeń</string>
     <string name="hidden_reason_empty">Wpisz ukryte hasło</string>
     <string name="hidden_reason_repeat">Powtórz ukryte hasło</string>
-    <string name="hidden_delete_confirm_title">Usunąć tę ukrytą przestrzeń?</string>
+    <string name="hidden_delete_confirm_title">Usunąć ukrytą przestrzeń?</string>
     <string name="hidden_delete_confirm_text">To usuwa ukrytą przestrzeń i jej wpisy z tego telefonu. Inne urządzenia usuną ją przy następnej synchronizacji. Wcześniejsze kopie, na przykład kopie zapasowe lub urządzenia, które jeszcze się nie zsynchronizowały, nadal otworzą ją z hasłem.</string>
     <string name="hidden_deleted">Ukryta przestrzeń usunięta</string>
     <string name="hidden_biometric_title">Potwierdź, że to ty</string>

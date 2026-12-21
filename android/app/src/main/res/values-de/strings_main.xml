@@ -135,10 +135,10 @@
     <string name="hidden_different">Das versteckte Passwort muss sich vom Master-Passwort unterscheiden</string>
     <string name="hidden_created">Versteckter Bereich erstellt. Entsperre mit dem versteckten Passwort, um ihn zu öffnen.</string>
     <string name="hidden_creating">Wird erstellt…</string>
-    <string name="hidden_warning_waiting">Aktualisiere deine anderen Geräte, um diesen versteckten Bereich zu ändern oder zu löschen.</string>
+    <string name="hidden_warning_waiting">Aktualisiere deine anderen Geräte, um diesen versteckten Bereich zu ändern.</string>
     <string name="hidden_warning_size">Dieser versteckte Bereich wird groß. Wer deinen Tresor genau prüft, könnte ihn vermuten.</string>
     <string name="hidden_spaces_title">Versteckte Bereiche</string>
-    <string name="hidden_spaces_intro">Ein versteckter Bereich ist ein eigener Satz Einträge mit eigenem Passwort. Du kannst mehrere anlegen. Im normalen Tresor deutet nichts darauf hin, dass sie existieren.</string>
+    <string name="hidden_spaces_intro">Ein versteckter Bereich ist ein eigener Satz Einträge mit eigenem Passwort. Du kannst mehrere anlegen. Im normalen Tresor deutet nichts auf sie hin.</string>
     <string name="hidden_create_section">Versteckten Bereich erstellen</string>
     <string name="hidden_delete_section">Versteckten Bereich löschen</string>
     <string name="hidden_delete_hint">Gib das Passwort des versteckten Bereichs ein, den du löschen möchtest.</string>
@@ -146,7 +146,7 @@
     <string name="hidden_delete_action">Versteckten Bereich löschen</string>
     <string name="hidden_reason_empty">Gib das versteckte Passwort ein</string>
     <string name="hidden_reason_repeat">Wiederhole das versteckte Passwort</string>
-    <string name="hidden_delete_confirm_title">Diesen versteckten Bereich löschen?</string>
+    <string name="hidden_delete_confirm_title">Versteckten Bereich löschen?</string>
     <string name="hidden_delete_confirm_text">Damit werden der versteckte Bereich und seine Einträge auf diesem Telefon gelöscht. Andere Geräte löschen ihn beim nächsten Abgleich. Frühere Kopien wie Backups oder noch nicht abgeglichene Geräte lassen sich weiterhin mit seinem Passwort öffnen.</string>
     <string name="hidden_deleted">Versteckter Bereich gelöscht</string>
     <string name="hidden_biometric_title">Bestätige, dass du es bist</string>

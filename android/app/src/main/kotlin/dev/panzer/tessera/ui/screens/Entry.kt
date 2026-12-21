@@ -59,6 +59,7 @@ import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Biometric
 import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.data.passwordLength
 import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
@@ -128,11 +129,11 @@ private fun CreateScreen(activity: FragmentActivity, onCreated: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(Build.MODEL ?: "Phone") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val long = password.length >= MIN_PASSWORD
+    val long = password.passwordLength() >= MIN_PASSWORD
     val same = repeat == password
     val hiddenSame = hiddenRepeat == hidden
     val hiddenDifferent = hidden != password
-    val hiddenOk = !hiddenOpen || (hidden.length >= MIN_PASSWORD && hiddenSame && hiddenDifferent)
+    val hiddenOk = !hiddenOpen || (hidden.passwordLength() >= MIN_PASSWORD && hiddenSame && hiddenDifferent)
 
     fun create() {
         if (!long || !same || !hiddenOk || busy) return
@@ -265,7 +266,6 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
     val vault = app.vault
     val biometric = app.biometric
     val scope = rememberCoroutineScope()
-    val notice by vault.notice.collectAsStateWithLifecycle()
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -344,7 +344,6 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
         verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
     ) {
         Brand(subtitle)
-        notice?.let { Text(it, color = Palette.accent, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unlockNotice")) }
         Spacer(Modifier.height(8.dp))
         TesseraTextField(
             value = password,

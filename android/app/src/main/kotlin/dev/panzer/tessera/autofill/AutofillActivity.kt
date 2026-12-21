@@ -785,8 +785,9 @@ class AutofillActivity : SheetActivity() {
         if (showingRecent) BackHandler { showingRecent = false }
         val allowNew = login.trim().isNotEmpty()
         val passwordOnly = form.usernames.isEmpty()
+        val uncaptured = form.password == null && chosenRecent == null
         val reason = when {
-            form.password == null -> stringResource(R.string.reason_save_password)
+            uncaptured -> stringResource(R.string.reason_save_password)
             form.network != null -> null
             destination == null -> stringResource(R.string.reason_save_destination)
             destination is SaveDestination.New && login.trim().isEmpty() && passwordOnly -> stringResource(R.string.reason_save_username)
@@ -864,7 +865,7 @@ class AutofillActivity : SheetActivity() {
                         label = stringResource(R.string.autofill_login_field),
                         keyboardType = KeyboardType.Email,
                         imeAction = ImeAction.Done,
-                        onDone = { if (form.password != null) save(destination) },
+                        onDone = { if (!uncaptured) save(destination) },
                         tag = "saveLogin",
                     )
                     DestinationButton(destinationText, (destination as? SaveDestination.Update)?.title, onClick = { picking = true })
@@ -914,7 +915,7 @@ class AutofillActivity : SheetActivity() {
                 }
             }
             if (!showingRecent) {
-                DisabledReason(reason.orEmpty(), tag = "saveReason", show = reason != null && (destination == null || sheetTouched))
+                DisabledReason(reason.orEmpty(), tag = "saveReason", show = reason != null && (uncaptured || destination == null || sheetTouched))
                 SaveButtons(primaryText, enabled, onPrimary = { save(destination) }, onDismiss = { finish() })
             }
         }

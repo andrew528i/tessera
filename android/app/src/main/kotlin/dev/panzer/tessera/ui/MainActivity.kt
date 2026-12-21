@@ -230,7 +230,10 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
     val openFresh: (String) -> Unit = { id ->
         scope.launch {
             runCatching { app.vault.preloadItem(id) }
-            mainHandler.post { navigation.navigate("item/$id") }
+            mainHandler.post {
+                navigation.popBackStack()
+                navigation.navigate("item/$id")
+            }
         }
     }
     val pending = app.pendingRoute

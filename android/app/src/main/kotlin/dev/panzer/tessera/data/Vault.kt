@@ -194,6 +194,7 @@ class Vault(
     }
 
     private fun forget() {
+        history.forgetMemory()
         openings.clear()
         _entries.value = emptyList()
         _groups.value = emptyList()

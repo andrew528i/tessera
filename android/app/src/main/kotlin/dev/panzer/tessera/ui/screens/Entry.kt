@@ -63,11 +63,10 @@ import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
+import dev.panzer.tessera.ui.components.rememberThrottle
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import uniffi.tessera.TesseraException
 
 @Composable
 internal fun Brand(subtitle: String) {
@@ -278,15 +277,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
     val focused = LocalWindowInfo.current.isWindowFocused
     var offered by remember { mutableStateOf(false) }
     var retried by remember { mutableStateOf(false) }
-    var wait by remember { mutableStateOf(0) }
-    LaunchedEffect(wait) {
-        if (wait > 0) {
-            error = activity.getString(R.string.error_throttled, wait)
-            delay(1000)
-            wait -= 1
-            if (wait == 0) error = null
-        }
-    }
+    val throttle = rememberThrottle()
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
@@ -326,7 +317,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
     }
 
     fun withPassword() {
-        if (wait > 0) return
+        if (throttle.active) return
         busy = true
         error = null
         scope.launch(Dispatchers.Main.immediate) {
@@ -336,10 +327,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
                 keepFingerprint(activity, settings)
                 onUnlocked()
             }.onFailure {
-                if (it is TesseraException.Throttled) {
-                    wait = it.seconds.toInt()
-                    error = activity.getString(R.string.error_throttled, wait)
-                } else {
+                if (!throttle.adopt(it)) {
                     error = describe(activity, it)
                 }
             }
@@ -368,13 +356,14 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
             onValueChange = { password = it },
             label = stringResource(R.string.unlock_password),
             secret = true,
-            imeAction = ImeAction.Go,
-            onDone = { if (password.isNotEmpty()) withPassword() },
+            imeAction = if (throttle.active) ImeAction.None else ImeAction.Go,
+            onDone = { if (password.isNotEmpty() && !throttle.active) withPassword() },
             tag = "password",
             focusRequester = passwordFocus,
         )
-        error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unlockError")) }
-        PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { withPassword() }, enabled = password.isNotEmpty() && wait == 0, busy = busy, tag = "unlock")
+        val shownError = if (throttle.active) activity.getString(R.string.error_throttled, throttle.seconds) else error
+        shownError?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unlockError")) }
+        PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { withPassword() }, enabled = password.isNotEmpty() && !throttle.active, busy = busy, tag = "unlock")
         if (canUseBiometric) {
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Palette.accent)

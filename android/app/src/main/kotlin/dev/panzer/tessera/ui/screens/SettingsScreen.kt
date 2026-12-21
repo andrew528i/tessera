@@ -95,6 +95,7 @@ import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.rememberNow
+import dev.panzer.tessera.ui.components.rememberThrottle
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
@@ -519,10 +520,11 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
     var hiddenRepeat by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val throttle = rememberThrottle()
     val hiddenOk = !hiddenOpen || (hidden.length >= 8 && hidden == hiddenRepeat && hidden != current && hidden != new)
     val keepPassword = hiddenOpen && new.isEmpty() && repeat.isEmpty()
 
-    fun ready() = !busy && current.isNotEmpty() && (keepPassword || new.length >= 8 && new == repeat) && hiddenOk
+    fun ready() = !busy && !throttle.active && current.isNotEmpty() && (keepPassword || new.length >= 8 && new == repeat) && hiddenOk
 
     fun change() {
         if (!ready()) return
@@ -531,7 +533,7 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
             if (keepPassword) {
                 runCatching { app.vault.createHiddenSpace(current, hidden) }
                     .onSuccess { onDone(resources.getString(R.string.hidden_created)) }
-                    .onFailure { error = describe(context, it) }
+                    .onFailure { if (!throttle.adopt(it)) error = describe(context, it) }
             } else {
                 runCatching { app.vault.changePassword(current, new, if (hiddenOpen) hidden else null) }
                     .onSuccess {
@@ -539,7 +541,7 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
                         app.settings.setBiometric(false)
                         onDone(resources.getString(R.string.settings_password_changed))
                     }
-                    .onFailure { error = describe(context, it) }
+                    .onFailure { if (!throttle.adopt(it)) error = describe(context, it) }
             }
             busy = false
         }
@@ -556,7 +558,7 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
                     TesseraTextField(current, { current = it }, stringResource(R.string.settings_current_password), secret = true, tag = "currentPassword")
                     TesseraTextField(new, { new = it }, stringResource(R.string.settings_new_password), secret = true, tag = "newPassword")
                     if (new.isNotEmpty() && new.length < 8) Text(stringResource(R.string.settings_password_short), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
-                    TesseraTextField(repeat, { repeat = it }, stringResource(R.string.settings_repeat_password), secret = true, imeAction = ImeAction.Done, onDone = { if (ready()) change() }, tag = "repeatPassword")
+                    TesseraTextField(repeat, { repeat = it }, stringResource(R.string.settings_repeat_password), secret = true, imeAction = if (throttle.active) ImeAction.None else ImeAction.Done, onDone = { if (ready()) change() }, tag = "repeatPassword")
                     if (repeat.isNotEmpty() && repeat != new) Text(stringResource(R.string.settings_passwords_differ), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
                     QuietButton(stringResource(R.string.hidden_create_option), onClick = { hiddenOpen = !hiddenOpen }, flush = true, tag = "hiddenCreateToggle")
                     if (hiddenOpen) {
@@ -567,7 +569,8 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
                         if (hiddenRepeat.isNotEmpty() && hiddenRepeat != hidden) Text(stringResource(R.string.settings_passwords_differ), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
                     }
                     if (!keepPassword) Text(stringResource(R.string.settings_password_spreads), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
-                    error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
+                    val shown = if (throttle.active) context.getString(R.string.error_throttled, throttle.seconds) else error
+                    shown?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
                 }
             },
             confirmButton = {

@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -101,6 +102,7 @@ import dev.panzer.tessera.ui.components.Tile
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.rememberNow
+import dev.panzer.tessera.ui.components.rememberThrottle
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.CUSTOM
 import dev.panzer.tessera.ui.PASSKEY
@@ -1530,9 +1532,10 @@ fun ExportDialog(
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val throttle = rememberThrottle()
 
     fun unlock() {
-        if (busy || password.isEmpty()) return
+        if (busy || password.isEmpty() || throttle.active) return
         busy = true
         error = null
         scope.launch(Dispatchers.Main.immediate) {
@@ -1541,7 +1544,7 @@ fun ExportDialog(
                     password = ""
                     onSave(exported)
                 }
-                .onFailure { error = describe(context, it) }
+                .onFailure { if (!throttle.adopt(it)) error = describe(context, it) }
             busy = false
         }
     }
@@ -1555,12 +1558,13 @@ fun ExportDialog(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.backup_export_text), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
-                    TesseraTextField(password, { password = it }, stringResource(R.string.backup_master_password), secret = true, tag = "exportPassword")
-                    error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("exportError")) }
+                    TesseraTextField(password, { password = it }, stringResource(R.string.backup_master_password), secret = true, imeAction = if (throttle.active) ImeAction.None else ImeAction.Done, onDone = { unlock() }, tag = "exportPassword")
+                    val shown = if (throttle.active) context.getString(R.string.error_throttled, throttle.seconds) else error
+                    shown?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("exportError")) }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { unlock() }, enabled = !busy && password.isNotEmpty(), modifier = Modifier.testTag("exportConfirm")) {
+                TextButton(onClick = { unlock() }, enabled = !busy && password.isNotEmpty() && !throttle.active, modifier = Modifier.testTag("exportConfirm")) {
                     Text(if (busy) stringResource(R.string.backup_encrypting) else stringResource(R.string.backup_export))
                 }
             },

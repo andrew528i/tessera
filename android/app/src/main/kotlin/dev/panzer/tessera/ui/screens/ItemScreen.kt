@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AttachFile
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
@@ -48,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -591,16 +593,43 @@ private fun ShareNetwork(network: String, password: String?, onDismiss: () -> Un
         onDispose { window.attributes = window.attributes.apply { screenBrightness = brightness } }
     }
     Ungated {
-        ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.veiled(), containerColor = Palette.surface) {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            modifier = Modifier.veiled(),
+            containerColor = Palette.surface,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
             Column(
-                Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(stringResource(R.string.item_share_network), style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.fillMaxWidth())
-                QrCode(wifiQrPayload(network, password.orEmpty()), stringResource(R.string.item_share_network), modifier = Modifier.size(260.dp), tag = "networkCode")
-                Text(network, style = MaterialTheme.typography.titleLarge, color = Palette.text, textAlign = TextAlign.Center, modifier = Modifier.testTag("networkName"))
-                Text(stringResource(R.string.item_share_network_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.item_share_network),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Palette.text,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconAction(Icons.Rounded.Close, stringResource(R.string.item_share_close), onDismiss, tint = Palette.muted, tag = "closeNetworkShare")
+                }
+                Text(
+                    network,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Palette.text,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp).testTag("networkName"),
+                )
+                QrCode(wifiQrPayload(network, password.orEmpty()), stringResource(R.string.item_share_network), modifier = Modifier.padding(vertical = 8.dp).size(300.dp), tag = "networkCode")
+                Text(
+                    stringResource(R.string.item_share_network_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
             }
         }
     }

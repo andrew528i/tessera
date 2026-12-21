@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -55,6 +56,7 @@ import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
@@ -161,7 +163,10 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                     if (removing) {
                         Text(stringResource(R.string.devices_remove_text), color = Palette.muted)
                     } else {
-                        TesseraTextField(name, { name = it }, stringResource(R.string.devices_name), imeAction = ImeAction.Done, onDone = { if (name.isNotBlank()) confirm() }, tag = "deviceRename")
+                        Column {
+                            TesseraTextField(name, { name = it }, stringResource(R.string.devices_name), imeAction = ImeAction.Done, onDone = { if (name.isNotBlank()) confirm() }, tag = "deviceRename")
+                            if (name.isBlank()) DisabledReason(stringResource(R.string.reason_device_name), modifier = Modifier.padding(top = 8.dp), tag = "deviceNameReason")
+                        }
                     }
                 },
                 confirmButton = {
@@ -303,11 +308,13 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 if (current != null) Text(stringResource(R.string.devices_invite_expired), color = Palette.warning, style = MaterialTheme.typography.bodyMedium)
                 PrimaryButton(text = if (current == null) stringResource(R.string.devices_show_code) else stringResource(R.string.devices_show_new_code), onClick = { create() }, busy = busy, tag = "showInvite")
             } else {
-                QrCode(current.link, stringResource(R.string.devices_pairing_code), modifier = Modifier.size(260.dp).align(Alignment.CenterHorizontally), tag = "inviteCode")
+                QrCode(current.link, stringResource(R.string.devices_pairing_code), modifier = Modifier.padding(vertical = 8.dp).size(300.dp).align(Alignment.CenterHorizontally), tag = "inviteCode")
                 Text(
                     stringResource(R.string.devices_invite_scan),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
                     "tessera pair '${current.link}'",

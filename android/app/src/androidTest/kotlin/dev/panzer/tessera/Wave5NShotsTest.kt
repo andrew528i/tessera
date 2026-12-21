@@ -47,6 +47,8 @@ class Wave5NShotsTest {
     private val link = arguments.getString("link")
     private val language = app.resources.configuration.locales[0].language
     private val shots = "/sdcard/Download/wave-5-n-shots/$language"
+    private val plain = "${context.packageName}/dev.panzer.tessera.PlainKeyboard"
+    private var keyboard = ""
     private var savedListeners = ""
 
     private val unlocked = object : ExternalResource() {
@@ -122,6 +124,9 @@ class Wave5NShotsTest {
     fun start() {
         shell("mkdir -p $shots")
         savedListeners = shell("settings get secure enabled_notification_listeners").trim()
+        keyboard = shell("settings get secure default_input_method").trim()
+        shell("ime enable $plain")
+        shell("ime set $plain")
         shell("pm grant ${app.packageName} android.permission.POST_NOTIFICATIONS")
         shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
         shell("appops set ${app.packageName} RECEIVE_SENSITIVE_NOTIFICATIONS allow")
@@ -178,6 +183,8 @@ class Wave5NShotsTest {
             shell("settings delete secure enabled_notification_listeners")
         }
         shell("settings delete secure autofill_service")
+        shell("ime set $keyboard")
+        shell("ime disable $plain")
         TestNotifications.cancel(app, 8201)
         app.getSystemService(NotificationManager::class.java).cancelAll()
         SmsCodes.fresh().forEach { SmsCodes.markUsed(it.code) }

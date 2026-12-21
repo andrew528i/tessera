@@ -148,6 +148,8 @@ Item {
             opacity: chipMouse.dragging ? 0.5 : 1
             Accessible.role: Accessible.Button
             Accessible.name: chip.label
+            Accessible.checkable: true
+            Accessible.checked: chip.selected
             property bool canReorder: strip.reorderable && chip.name !== ""
             Drag.active: chipMouse.dragging
             Drag.dragType: Drag.Automatic

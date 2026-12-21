@@ -22,7 +22,8 @@ ApplicationWindow {
     readonly property int preferredY: Math.round(Math.max(24, screenHeight / 2 - 240))
     readonly property int fixedHeight: Math.max(320, screenHeight - preferredY - 24)
     readonly property real dialogHeight: Math.max(duplicateDialog.visible ? duplicateDialog.implicitHeight : 0, groupDeleteDialog.visible ? groupDeleteDialog.implicitHeight : 0)
-    readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, Math.max(mainColumn.implicitHeight + 2 * theme.sheetPaddingV, dialogHeight + 2 * theme.spaceXxl)))
+    readonly property real menuHeight: moreMenu.visible ? moreButton.mapToItem(panel, 0, moreButton.height).y + moreMenu.implicitHeight + theme.spaceXxl : 0
+    readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, Math.max(mainColumn.implicitHeight + 2 * theme.sheetPaddingV, dialogHeight + 2 * theme.spaceXxl, menuHeight)))
     readonly property real panelHeight: Math.ceil(targetHeight)
 
     property string status: ""
@@ -30,6 +31,7 @@ ApplicationWindow {
     property bool vaultExists: true
     property bool undoAvailable: false
     property bool focusFollowsMouse: false
+    property bool anotherAppActive: Qt.application.state !== Qt.ApplicationActive
     property bool hadFocus: false
     required property var searchEntries
     required property var typedValue
@@ -1318,8 +1320,22 @@ ApplicationWindow {
     }
 
     function focusLost() {
-        if (hadFocus && visible && !loading && !savingEntry && !helpVisible && !unlockVisible
-            && !(view === "details" && entryDetails.passkeyExporting)) {
+        if (!hadFocus || !visible || loading || savingEntry || (view === "details" && entryDetails.passkeyExporting)) {
+            return
+        }
+        if (unlockVisible) {
+            return
+        }
+        if (helpVisible) {
+            Qt.callLater(closeIfAnotherAppIsActive)
+            return
+        }
+        hadFocus = false
+        closeRequested()
+    }
+
+    function closeIfAnotherAppIsActive() {
+        if (visible && anotherAppActive) {
             hadFocus = false
             closeRequested()
         }
@@ -1579,7 +1595,7 @@ ApplicationWindow {
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 28
                         enabled: !window.loading
-                        onClicked: moreMenu.popup(moreButton, moreButton.width - moreMenu.implicitWidth, moreButton.height)
+                        onClicked: moreMenu.popup(moreButton, moreButton.width - moreMenu.width, moreButton.height)
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTr("More actions")
                         ToolTip.visible: hovered
@@ -1589,7 +1605,6 @@ ApplicationWindow {
                     TesseraMenu {
                         id: moreMenu
                         objectName: "quickMoreMenu"
-                        popupType: Popup.Window
                         onClosed: Qt.callLater(window.focusCurrentField)
                         TesseraMenuItem { objectName: "generatedButton"; text: qsTr("Generated passwords (Ctrl+P)"); onTriggered: window.showGenerated() }
                         TesseraMenuItem { objectName: "helpButton"; text: qsTr("Shortcuts (F1)"); onTriggered: window.toggleHelp() }

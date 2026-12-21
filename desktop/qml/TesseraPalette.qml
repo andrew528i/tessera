@@ -70,13 +70,14 @@ QtObject {
 
     function tagTint(tag) {
         switch (tag) {
-        case "note": return dark ? "#f5b544" : "#b0730a"
-        case "card": return dark ? "#f2876b" : "#cc583a"
-        case "ssh": return dark ? "#9bb0c9" : "#4c6b8a"
-        case "wifi": return dark ? "#3d8bfd" : "#2f6feb"
-        case "app": return dark ? "#4fc1c9" : "#16858d"
-        case "totp": return dark ? "#6fc28b" : "#2a8a52"
-        case "passkey": return dark ? "#b794f6" : "#7b4fd1"
+        case "note": return dark ? "#f5b544" : "#7b5007"
+        case "card": return dark ? "#f38e74" : "#933f2a"
+        case "ssh": return dark ? "#9bb0c9" : "#425d78"
+        case "wifi": return dark ? "#75adfe" : "#2454b3"
+        case "app": return dark ? "#4fc1c9" : "#10646a"
+        case "totp": return dark ? "#6fc28b" : "#1f663d"
+        case "passkey": return dark ? "#bb9af7" : "#6943b2"
+        case "files": return dark ? "#a8abb2" : "#555a64"
         default: return placeholderText
         }
     }

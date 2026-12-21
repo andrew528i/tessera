@@ -359,6 +359,35 @@ pub fn passkey_file(item: &Item) -> Option<Zeroizing<String>> {
     Some(file)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Problem {
+    CardNumber,
+    Expiry,
+    Website,
+}
+
+pub fn field_problem(name: &str, value: &str) -> Option<Problem> {
+    let value = value.trim();
+    if value.is_empty() {
+        return None;
+    }
+    let digits = value.chars().filter(char::is_ascii_digit).count();
+    match name {
+        field::CARD_NUMBER => {
+            let stray = value.chars().any(|character| !character.is_ascii_digit() && !character.is_whitespace() && character != '-');
+            (stray || !(12..=19).contains(&digits)).then_some(Problem::CardNumber)
+        }
+        field::CARD_EXPIRY => Expiry::parse(value).is_none().then_some(Problem::Expiry),
+        field::URLS => value
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .any(|line| line.contains(char::is_whitespace) || line.split_once("://").is_some_and(|(_, rest)| rest.trim_matches('/').is_empty()))
+            .then_some(Problem::Website),
+        _ => None,
+    }
+}
+
 pub fn websites(text: &str) -> String {
     let mut websites: Vec<String> = Vec::new();
     for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
@@ -378,6 +407,25 @@ pub fn websites(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typed_card_numbers_expiry_dates_and_websites_are_checked() {
+        assert_eq!(field_problem(field::CARD_NUMBER, "4111 1111 1111 1111"), None);
+        assert_eq!(field_problem(field::CARD_NUMBER, "4111-1111-1111-1111"), None);
+        assert_eq!(field_problem(field::CARD_NUMBER, "12ab34"), Some(Problem::CardNumber));
+        assert_eq!(field_problem(field::CARD_NUMBER, "1234"), Some(Problem::CardNumber));
+        assert_eq!(field_problem(field::CARD_NUMBER, "12345678901234567890"), Some(Problem::CardNumber));
+        assert_eq!(field_problem(field::CARD_EXPIRY, "08/29"), None);
+        assert_eq!(field_problem(field::CARD_EXPIRY, "0829"), None);
+        assert_eq!(field_problem(field::CARD_EXPIRY, "13/99"), Some(Problem::Expiry));
+        assert_eq!(field_problem(field::CARD_EXPIRY, "1399"), Some(Problem::Expiry));
+        assert_eq!(field_problem(field::CARD_EXPIRY, "8"), Some(Problem::Expiry));
+        assert_eq!(field_problem(field::URLS, "github.com\nhttps://mail.example.com/login\nandroidapp://com.example"), None);
+        assert_eq!(field_problem(field::URLS, "not a url at all"), Some(Problem::Website));
+        assert_eq!(field_problem(field::URLS, "https://"), Some(Problem::Website));
+        assert_eq!(field_problem(field::USERNAME, "any thing at all"), None);
+        assert_eq!(field_problem(field::CARD_NUMBER, "  "), None);
+    }
 
     #[test]
     fn bare_domains_get_https_and_explicit_schemes_stay() {

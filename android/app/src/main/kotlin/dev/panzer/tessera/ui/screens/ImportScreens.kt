@@ -427,6 +427,7 @@ fun skipReason(context: Context, reason: String): String = when (reason) {
     "recycle-bin" -> context.getString(R.string.import_skipped_recycle)
     "passkey" -> context.getString(R.string.import_skipped_passkey)
     "too-large" -> context.getString(R.string.import_skipped_too_large)
+    "ssh" -> context.getString(R.string.import_skipped_ssh)
     else -> reason
 }
 
@@ -907,6 +908,14 @@ fun ImportFlowScreen(
                                     QuietButton(stringResource(R.string.import_review), onClick = onHealth, flush = true, tag = "openHealth")
                                 }
                             }
+                            report.skipped.forEach { skipped ->
+                                Text(
+                                    context.getString(R.string.import_skipped_item, skipped.title, skipReason(context, skipped.reason)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Palette.muted,
+                                    modifier = Modifier.testTag("importResultSkipped:" + skipped.title),
+                                )
+                            }
                             PrimaryButton(stringResource(R.string.import_done), onClick = { onDone(null) }, tag = "importDone", fill = false)
                         }
                     }
@@ -1021,6 +1030,14 @@ private fun ReviewList(
             color = Palette.muted,
             modifier = Modifier.padding(horizontal = 20.dp).testTag("importReviewSummary"),
         )
+        preview.skipped.forEach { skipped ->
+            Text(
+                context.getString(R.string.import_skipped_item, skipped.title, skipReason(context, skipped.reason)),
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.muted,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp).testTag("importPreviewSkipped:" + skipped.title),
+            )
+        }
         if (preview.rows.isNotEmpty()) {
             SearchField(query, onFocus = {}, onChange = onQuery)
         }

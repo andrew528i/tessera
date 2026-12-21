@@ -276,6 +276,8 @@
     <string name="import_skipped_title">Skipped</string>
     <string name="import_skipped_recycle">in the recycle bin</string>
     <string name="import_skipped_passkey">the passkey key could not be converted</string>
+    <string name="import_skipped_ssh">SSH keys are not supported in this version</string>
+    <string name="import_skipped_item">“%1$s” was not imported: %2$s</string>
     <string name="import_warnings_title">Will not be imported</string>
     <string name="import_warning_expired">expired</string>
     <string name="import_warning_totp">one-time code kept</string>

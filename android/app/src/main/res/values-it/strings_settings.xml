@@ -288,6 +288,8 @@
     <string name="import_skipped_title">Saltati</string>
     <string name="import_skipped_recycle">nel cestino</string>
     <string name="import_skipped_passkey">non è stato possibile convertire la chiave d’accesso</string>
+    <string name="import_skipped_ssh">Le chiavi SSH non sono supportate in questa versione</string>
+    <string name="import_skipped_item">«%1$s» non è stato importato: %2$s</string>
     <string name="import_warnings_title">Non verrà importato</string>
     <string name="import_warning_expired">scaduto</string>
     <string name="import_warning_totp">codice monouso salvato</string>

@@ -300,6 +300,8 @@
     <string name="import_skipped_title">Пропущено</string>
     <string name="import_skipped_recycle">в корзине</string>
     <string name="import_skipped_passkey">не удалось преобразовать ключ доступа</string>
+    <string name="import_skipped_ssh">SSH-ключи в этой версии не поддерживаются</string>
+    <string name="import_skipped_item">«%1$s» не импортирован: %2$s</string>
     <string name="import_warnings_title">Не будет импортировано</string>
     <string name="import_warning_expired">истёк срок</string>
     <string name="import_warning_totp">одноразовый код сохранён</string>

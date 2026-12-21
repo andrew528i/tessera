@@ -300,6 +300,8 @@
     <string name="import_skipped_title">Pominięte</string>
     <string name="import_skipped_recycle">w koszu</string>
     <string name="import_skipped_passkey">nie udało się przekonwertować klucza dostępu</string>
+    <string name="import_skipped_ssh">Klucze SSH nie są obsługiwane w tej wersji</string>
+    <string name="import_skipped_item">„%1$s” nie został zaimportowany: %2$s</string>
     <string name="import_warnings_title">Nie zostanie zaimportowane</string>
     <string name="import_warning_expired">wygasło</string>
     <string name="import_warning_totp">kod jednorazowy zapisany</string>

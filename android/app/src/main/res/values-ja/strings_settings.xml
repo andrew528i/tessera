@@ -264,6 +264,8 @@
     <string name="import_skipped_title">スキップ</string>
     <string name="import_skipped_recycle">ごみ箱にある</string>
     <string name="import_skipped_passkey">パスキーの鍵を変換できませんでした</string>
+    <string name="import_skipped_ssh">このバージョンでは SSH キーはサポートされていません</string>
+    <string name="import_skipped_item">「%1$s」はインポートされませんでした: %2$s</string>
     <string name="import_warnings_title">インポートされないもの</string>
     <string name="import_warning_expired">期限切れ</string>
     <string name="import_warning_totp">ワンタイムコードを保存</string>

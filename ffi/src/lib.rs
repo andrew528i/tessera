@@ -3017,10 +3017,18 @@ mod tests {
         assert_eq!(preview.total, if tessera_core::SSH_KEYS { 10 } else { 9 });
         assert_eq!((preview.format, preview.source.as_str()), (ImportFormat::BitwardenJson, "bitwarden"));
         assert_eq!(preview.passkeys, 2);
+        if tessera_core::SSH_KEYS {
+            assert!(preview.skipped.is_empty());
+        } else {
+            assert_eq!(preview.skipped.iter().map(|item| (item.title.as_str(), item.reason.as_str())).collect::<Vec<_>>(), [("My ssh key", "ssh")]);
+        }
         let imported = tessera
             .import_file(ImportFormat::BitwardenJson, json.to_vec(), None, None, Placement::Group, Some("Bitwarden".into()), ImportChoices::default())
             .unwrap();
         assert_eq!(imported.added, if tessera_core::SSH_KEYS { 9 } else { 8 });
+        if !tessera_core::SSH_KEYS {
+            assert_eq!(imported.skipped.iter().map(|item| (item.title.as_str(), item.reason.as_str())).collect::<Vec<_>>(), [("My ssh key", "ssh")]);
+        }
         assert_eq!(imported.skipped_recycle, 1);
         assert!(tessera.entries().unwrap().iter().any(|entry| entry.title == "Mail — Josué 📧" && entry.passkey.is_some()));
 

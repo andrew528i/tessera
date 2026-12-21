@@ -292,11 +292,11 @@ emulator:
 	  taken=""; \
 	  for i in $$indices; do \
 	    port=""; \
-	    for candidate in $$(seq 5554 2 5682 | shuf); do \
+	    for candidate in $$(seq 5554 2 5584 | shuf); do \
 	      case " $$taken " in *" $$candidate "*) continue;; esac; \
 	      if python3 -c "import socket,sys; s=socket.socket(); s.bind((sys.argv[1],int(sys.argv[2]))); t=socket.socket(); t.bind((sys.argv[1],int(sys.argv[2])+1)); s.close(); t.close()" 127.0.0.1 $$candidate 2>/dev/null; then port=$$candidate; taken="$$taken $$candidate"; break; fi; \
 	    done; \
-	    if [ -z "$$port" ]; then printf "No free emulator port between 5554 and 5682\n" >&2; exit 1; fi; \
+	    if [ -z "$$port" ]; then printf "No free emulator port between 5554 and 5584\n" >&2; exit 1; fi; \
 	    serial=emulator-$$port; \
 	    file=$$(cache_for $$i); \
 	    printf "%s\n" $$serial > $$file; \

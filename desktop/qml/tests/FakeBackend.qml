@@ -167,7 +167,7 @@ QtObject {
     function answerRow(details) { importRowReady(JSON.stringify(details)) }
     function answerPassword(ok, message) { passwordChecked(ok, message) }
     function importFile(path, password, keyFile, placement, group) { record("importFile", [path, password, keyFile, placement, group]) }
-    function exportFile(password, path) {}
+    function exportFile(password, path, request) { record("exportFile", [password, path, request]) }
     function undoPreview(id) {}
     function undoImport(id) {}
     function touch() { record("touch") }

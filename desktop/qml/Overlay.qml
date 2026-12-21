@@ -29,17 +29,17 @@ ApplicationWindow {
     property int throttleSeconds: 0
     property string throttleMessage: ""
     property var fileExists: null
+    property var nextRequest: null
 
-    function setThrottled(seconds) {
+    function setThrottled(seconds, message) {
         const active = seconds > 0
+        const showing = statusError && throttleMessage.length > 0 && status === throttleMessage
         throttled = active
         throttleSeconds = active ? seconds : 0
-        if (!active) {
-            throttleMessage = ""
-            if (statusError) {
-                status = ""
-                statusError = false
-            }
+        throttleMessage = active ? message : ""
+        if (showing) {
+            status = throttleMessage
+            statusError = active
         }
     }
     property bool vaultExists: true
@@ -137,7 +137,7 @@ ApplicationWindow {
     signal activityRequested()
     signal undoPreviewRequested(string id)
     signal undoImportRequested(string id)
-    signal exportRequested(string password, string path)
+    signal exportRequested(string password, string path, int request)
 
     function translucent(color, opacity) {
         return Qt.rgba(color.r, color.g, color.b, opacity)
@@ -991,16 +991,16 @@ ApplicationWindow {
         activityView.setUndoPreview(preview)
     }
 
-    function exportFinished(message) {
-        importExportView.finishExport(message)
+    function exportFinished(message, request) {
+        importExportView.finishExport(message, request)
     }
 
     function importFailed(message, kind, request) {
         importExportView.openFailed(message, kind, request)
     }
 
-    function exportFailed(message, kind) {
-        importExportView.exportFailed(message, kind)
+    function exportFailed(message, kind, request) {
+        importExportView.exportFailed(message, kind, request)
     }
 
     function mutationFinished(message) {
@@ -1462,13 +1462,14 @@ ApplicationWindow {
                 throttleSeconds: window.throttleSeconds
                 throttleMessage: window.throttleMessage
                 fileExists: window.fileExists
+                nextRequest: window.nextRequest
                 onCloseRequested: window.detailsAction()
                 onNotify: message => window.notify(message)
                 onPreviewRequested: (path, password, keyFile, request) => window.importPreviewRequested(path, password, keyFile, request)
                 onRowPreviewRequested: (path, password, keyFile, key) => window.importRowRequested(path, password, keyFile, key)
                 onVerifyRequested: password => window.verifyRequested(password)
                 onImportRequested: (path, password, keyFile, placement, group) => window.importRequested(path, password, keyFile, placement, group)
-                onExportRequested: (password, path) => window.exportRequested(password, path)
+                onExportRequested: (password, path, request) => window.exportRequested(password, path, request)
             }
 
             Activity {

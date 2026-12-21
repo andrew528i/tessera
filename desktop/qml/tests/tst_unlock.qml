@@ -4,6 +4,26 @@ import QtTest
 OverlayTestCase {
     name: "OverlayUnlock"
 
+    function test_the_throttle_countdown_updates_the_shown_wait_without_resetting_the_overlay() {
+        root.showUnlock()
+        root.setThrottled(5, "Too many wrong passwords. Try again in 5 s")
+        root.showError("Too many wrong passwords. Try again in 5 s")
+        root.loading = true
+        root.setThrottled(4, "Too many wrong passwords. Try again in 4 s")
+        compare(root.status, "Too many wrong passwords. Try again in 4 s")
+        verify(root.statusError)
+        verify(root.loading, "a tick is not an error: it leaves the overlay state alone")
+        root.loading = false
+        root.notify("Copied")
+        root.setThrottled(3, "Too many wrong passwords. Try again in 3 s")
+        compare(root.status, "Copied", "a newer message is not overwritten by the countdown")
+        root.showError("Too many wrong passwords. Try again in 3 s")
+        root.setThrottled(0, "")
+        compare(root.status, "")
+        verify(!root.statusError)
+        verify(!root.throttled)
+    }
+
     function test_save_interrupted_by_unlock_keeps_the_draft_and_saves_after_unlock() {
         const expected = login("New login", { "username": "user", "password": "secret" })
         root.startAdd()

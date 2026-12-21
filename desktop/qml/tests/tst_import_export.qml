@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Dialogs
 import QtTest
 
 OverlayTestCase {
@@ -329,7 +330,7 @@ OverlayTestCase {
         verify(child("importPreviewCheckConfirm").enabled)
     }
 
-    function test_a_preview_with_only_skipped_items_disables_continue() {
+    function test_a_preview_with_only_skipped_items_offers_only_ways_out() {
         root.showImportExport()
         settle()
         const view = child("importExport")
@@ -342,7 +343,7 @@ OverlayTestCase {
         compare(view.stage, "preview")
         compare(child("importPreviewCounts").text, "Nothing here can be imported")
         compare(child("importPreviewNotice").text, "“My ssh key”: SSH keys are not supported in this version")
-        verify(!child("importNextButton").enabled, "Continue is disabled when nothing can be imported")
+        verify(!child("importNextButton").visible, "no dead Continue when nothing can be imported")
         verify(child("importPreviewNothingBack").visible, "Back is offered when nothing can be imported")
         verify(child("importPreviewNothingChoose").visible, "another file can be picked")
         click(child("importPreviewNothingBack"))
@@ -372,7 +373,11 @@ OverlayTestCase {
         view.chooseExportFile("/tmp/existing.tessera")
         compare(exportRequests.length, 0, "nothing is written before the user agrees")
         verify(view.replaceOpen)
-        verify(child("exportReplaceText").text.indexOf("already exists") >= 0)
+        compare(child("exportSaveDialog").options & FileDialog.DontConfirmOverwrite, FileDialog.DontConfirmOverwrite, "the file dialog does not ask a second time")
+        const dialog = child("exportReplaceDialog")
+        compare(dialog.title, "Replace existing.tessera?")
+        compare(dialog.message, "existing.tessera already exists in /tmp. The backup will overwrite it.")
+        compare(dialog.acceptVariant, "danger")
         view.confirmReplaceExport()
         compare(exportRequests, [["master", "/tmp/existing.tessera"]])
         verify(!view.replaceOpen)
@@ -402,6 +407,62 @@ OverlayTestCase {
         settle()
         compare(view.stage, "home", "the abandoned export failure does not pull the user back")
         verify(root.status.indexOf("read-only") >= 0, "the failure is shown as a banner: " + root.status)
+    }
+
+    function test_an_abandoned_export_answer_is_not_applied_to_the_next_export() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        click(child("exportTesseraButton"))
+        view.password = "master"
+        view.chooseExportFile("/tmp/first.tessera")
+        const first = view.exportCurrent
+        click(child("importExportBack"))
+        click(child("exportTesseraButton"))
+        view.password = "master"
+        view.chooseExportFile("/tmp/second.tessera")
+        const second = view.exportCurrent
+        verify(first !== second, "every export has its own token")
+        root.status = ""
+        view.finishExport("Exported to /tmp/first.tessera", first)
+        settle()
+        compare(view.stage, "exportCredentials", "the late answer for the first file does not close the second export")
+        compare(view.exportPath, "/tmp/second.tessera")
+        verify(view.exportPending)
+        compare(root.status, "Exported to /tmp/first.tessera", "the first export is still reported")
+        view.exportFailed("Wrong password", "wrong-password", first)
+        settle()
+        verify(view.exportPending, "an answer that was already used is ignored")
+        compare(child("exportError").visible, false)
+        view.finishExport("Exported to /tmp/second.tessera", second)
+        settle()
+        compare(view.stage, "home")
+        compare(root.status, "Exported to /tmp/second.tessera")
+    }
+
+    function test_a_busy_answer_lets_the_user_try_again() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        click(child("exportTesseraButton"))
+        view.password = "master"
+        view.chooseExportFile("/tmp/busy.tessera")
+        view.exportFailed("Tessera is busy. Try again in a moment.", "busy", view.exportCurrent)
+        settle()
+        compare(view.stage, "exportCredentials")
+        compare(view.exportPath, "")
+        compare(child("exportError").text, "Tessera is busy. Try again in a moment.")
+        verify(child("exportChooseButton").enabled, "the export can be started again")
+        view.reset()
+        click(child("importButton"))
+        click(child("importSourceKeepass"))
+        view.pickFile("/tmp/busy.kdbx")
+        verify(view.previewPending)
+        view.openFailed("Tessera is busy. Try again in a moment.", "busy", view.previewCurrent)
+        settle()
+        verify(!view.previewPending, "the pick screen does not wait for an answer that never comes")
+        compare(view.stage, "pick")
+        compare(child("importPickError").text, "Tessera is busy. Try again in a moment.")
     }
 
     function test_export_throttle_counts_down_and_disables_the_button() {

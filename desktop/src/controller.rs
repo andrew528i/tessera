@@ -65,11 +65,11 @@ pub enum Update {
     ImportDone(FileImportReport),
     PasswordChecked { ok: bool, message: String },
     ImportFailed { message: String, kind: String, request: i32 },
-    ExportFailed { message: String, kind: String },
+    ExportFailed { message: String, kind: String, request: i32 },
     ImportOnboarding,
     Activity(Vec<ActivityView>),
     UndoPreview(UndoPreviewView),
-    ExportDone(String),
+    ExportDone { message: String, request: i32 },
     OpenImport(String),
     OpenGenerated,
     OpenEntryMain(String),
@@ -227,8 +227,9 @@ pub struct Controller {
     throttle_until: Option<Duration>,
     throttle_generation: u64,
     preview_generation: u64,
-    preview_token: i32,
     preview_running: bool,
+    listen_running: bool,
+    listen_next: Option<(bool, bool)>,
 }
 
 impl Controller {
@@ -298,8 +299,9 @@ impl Controller {
             throttle_until: None,
             throttle_generation: 0,
             preview_generation: 0,
-            preview_token: -1,
             preview_running: false,
+            listen_running: false,
+            listen_next: None,
         }
     }
 
@@ -909,12 +911,12 @@ impl Controller {
 
     pub fn preview_import(&mut self, path: String, password: Zeroizing<String>, key_file: String, request: i32) {
         if self.locking || self.loading_entries || self.typing_active || (self.reading_value && !self.preview_running) {
+            self.ui(Update::ImportFailed { message: busy(), kind: "busy".into(), request });
             return;
         }
         let token = self.session_generation;
         self.preview_generation += 1;
         let generation = self.preview_generation;
-        self.preview_token = request;
         self.preview_running = true;
         self.reading_value = true;
         self.ui(Update::Loading(true));
@@ -1126,8 +1128,9 @@ impl Controller {
 
 
 
-    pub fn export_file(&mut self, password: Zeroizing<String>, path: String) {
+    pub fn export_file(&mut self, password: Zeroizing<String>, path: String, request: i32) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            self.ui(Update::ExportFailed { message: busy(), kind: "busy".into(), request });
             return;
         }
         let token = self.session_generation;
@@ -1148,13 +1151,9 @@ impl Controller {
                 match done {
                     Ok(_) => {
                         controller.ui(Update::StatusText(String::new()));
-                        controller.ui(Update::ExportDone(crate::native::trn("Exported to %1", &[&target])));
+                        controller.ui(Update::ExportDone { message: crate::native::trn("Exported to %1", &[&target]), request });
                     }
-                    Err(failure) if failure.locked() => {
-                        controller.reading_value = false;
-                        controller.ui(Update::Loading(false));
-                        controller.unlock_required();
-                    }
+                    Err(failure) if failure.locked() => controller.unlock_required(),
                     Err(failure) => {
                         if let Failure::Throttled { seconds, .. } = &failure {
                             controller.throttle(*seconds);
@@ -1162,6 +1161,7 @@ impl Controller {
                         controller.ui(Update::ExportFailed {
                             message: failure.message().to_owned(),
                             kind: failure.import_kind().to_owned(),
+                            request,
                         });
                     }
                 }
@@ -1868,22 +1868,25 @@ impl Controller {
     }
 
     pub fn set_listen(&mut self, enabled: bool, temporary: bool) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+        if self.locking {
+            return;
+        }
+        if self.listen_running {
+            self.listen_next = Some((enabled, temporary));
             return;
         }
         let token = self.session_generation;
-        self.reading_value = true;
-        self.ui(Update::Loading(true));
+        self.listen_running = true;
         self.ui(Update::StatusError(false));
         let client = self.client.clone();
         self.work(
             move || client.set_listen(enabled, None, temporary),
             move |controller, updated| {
+                controller.listen_running = false;
+                let next = controller.listen_next.take();
                 if token != controller.session_generation {
                     return;
                 }
-                controller.reading_value = false;
-                controller.ui(Update::Loading(false));
                 match updated {
                     Ok(view) => {
                         controller.show_screen("listen", &view);
@@ -1891,6 +1894,9 @@ impl Controller {
                     }
                     Err(failure) if failure.locked() => controller.unlock_required(),
                     Err(failure) => controller.failed(failure.message()),
+                }
+                if let Some((enabled, temporary)) = next {
+                    controller.set_listen(enabled, temporary);
                 }
             },
         );
@@ -2846,6 +2852,10 @@ fn next_period(started: f64, period: f64) -> f64 {
     ((started / period).floor() + 1.0) * period
 }
 
+fn busy() -> String {
+    crate::native::tr("Tessera is busy. Try again in a moment.")
+}
+
 fn entry_count(count: usize) -> String {
     if count == 1 {
         crate::native::tr("1 entry")
@@ -2948,11 +2958,11 @@ mod tests {
                     Update::ImportPreview(preview, request) => format!("import preview {} {request}", preview.total),
                     Update::ImportDone(report) => format!("import done {}", report.added),
                     Update::ImportFailed { message, kind, request } => format!("import failed {kind} {message} {request}"),
-                    Update::ExportFailed { message, kind } => format!("export failed {kind} {message}"),
+                    Update::ExportFailed { message, kind, request } => format!("export failed {kind} {message} {request}"),
                     Update::ImportOnboarding => "import onboarding".to_owned(),
                     Update::Activity(items) => format!("activity {}", items.len()),
                     Update::UndoPreview(preview) => format!("undo preview {}", preview.entries),
-                    Update::ExportDone(message) => format!("export {message}"),
+                    Update::ExportDone { message, request } => format!("export {message} {request}"),
                     Update::OpenImport(path) => format!("open import {path}"),
                     Update::OpenGenerated => "open generated".to_owned(),
                     Update::OpenEntryMain(path) => format!("open entry main {path}"),
@@ -3402,7 +3412,7 @@ mod tests {
         let mut fixture = Fixture::unlocked();
         fixture.controller.take_effects();
         fixture.controller.client.lock_session();
-        fixture.controller.export_file(secret(crate::testing::MASTER), "/tmp/out.tessera".into());
+        fixture.controller.export_file(secret(crate::testing::MASTER), "/tmp/out.tessera".into(), 1);
         let effects = fixture.settle();
         let shown = updates(&effects);
         assert!(shown.contains(&"unlock".to_owned()), "{shown:?}");
@@ -3414,16 +3424,47 @@ mod tests {
         let mut fixture = Fixture::unlocked();
         fixture.controller.take_effects();
         for _ in 0..2 {
-            fixture.controller.export_file(secret("wrong password"), "/tmp/out.tessera".into());
+            fixture.controller.export_file(secret("wrong password"), "/tmp/out.tessera".into(), 1);
             fixture.settle();
             fixture.controller.take_effects();
         }
-        fixture.controller.export_file(secret("wrong password"), "/tmp/out.tessera".into());
+        fixture.controller.export_file(secret("wrong password"), "/tmp/out.tessera".into(), 1);
         let effects = fixture.settle();
         let shown = updates(&effects);
         assert!(shown.contains(&"throttled 5".to_owned()), "{shown:?}");
-        assert!(shown.iter().any(|line| line.starts_with("export failed throttled")), "{shown:?}");
+        assert!(shown.iter().any(|line| line.starts_with("export failed throttled") && line.ends_with(" 1")), "{shown:?}");
         assert!(fixture.controller.throttle_until.is_some());
+    }
+
+    #[test]
+    fn a_preview_or_export_that_cannot_start_now_is_answered() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.take_effects();
+        fixture.controller.reading_value = true;
+        fixture.controller.export_file(secret(crate::testing::MASTER), "/tmp/out.tessera".into(), 7);
+        fixture.controller.preview_import("/tmp/in.csv".into(), secret(""), String::new(), 8);
+        let shown = updates(&fixture.settle());
+        assert!(shown.contains(&"export failed busy Tessera is busy. Try again in a moment. 7".to_owned()), "{shown:?}");
+        assert!(shown.contains(&"import failed busy Tessera is busy. Try again in a moment. 8".to_owned()), "{shown:?}");
+    }
+
+    #[test]
+    fn closing_add_a_device_while_its_listener_starts_still_turns_it_off() {
+        let mut fixture = Fixture::unlocked();
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        fixture.controller.client.set_listen(false, Some(port), false).unwrap();
+        fixture.controller.take_effects();
+        fixture.controller.set_listen(true, true);
+        fixture.settle();
+        assert!(fixture.controller.client.listen().unwrap().enabled);
+        fixture.controller.set_listen(false, true);
+        fixture.settle();
+        assert!(!fixture.controller.client.listen().unwrap().enabled);
+        fixture.controller.set_listen(true, true);
+        fixture.controller.set_listen(false, true);
+        let shown = updates(&fixture.settle());
+        assert!(!shown.iter().any(|line| line.starts_with("error")), "{shown:?}");
+        assert!(!fixture.controller.client.listen().unwrap().enabled, "the stop sent while the start was running is not dropped");
     }
 
     #[test]

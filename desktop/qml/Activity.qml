@@ -144,12 +144,20 @@ ColumnLayout {
             }
             return qsTr("Nothing will change: the login already has this password")
         }
-        return (activity.undoPreview.entries > 0
+        const text = (activity.undoPreview.entries > 0
             ? (activity.undoPreview.entries === 1 ? qsTr("1 entry will move to the trash") : qsTr("%1 entries will move to the trash").arg(activity.undoPreview.entries))
             : qsTr("Nothing from this import is left to undo"))
             + (activity.undoPreview.entries > 0 && activity.undoPreview.edited > 0 ? ", " + qsTr("%1 of them were edited after the import").arg(activity.undoPreview.edited) : "")
             + (activity.undoPreview.entries > 0 ? qsTr(". They can be restored for 30 days.") : "")
             + (activity.undoPreview.entries === 0 && activity.undoPreview.restored > 0 ? qsTr("%1 replaced entries will go back to their previous version").arg(activity.undoPreview.restored) : "")
+        const groups = activity.undoPreview.groups || []
+        if (groups.length === 0) {
+            return text
+        }
+        const removed = groups.length === 1
+            ? qsTr("The group %1 that the import created will be removed, restoring its entries brings it back.").arg(groups[0])
+            : qsTr("The groups %1 that the import created will be removed, restoring their entries brings them back.").arg(groups.join(", "))
+        return text + (text.endsWith(".") ? " " : ". ") + removed
     }
 
     focus: true

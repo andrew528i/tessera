@@ -884,7 +884,7 @@ TestCase {
         compare(main.joiningResult, "Pixel 9 joined the vault and is syncing now.")
         press("cancelAddDevice")
         verify(!findChild(main, "addDeviceDialog").visible)
-        compare(fake.last("setListen"), ["setListen", false, false], "cancelling stops the listener it turned on")
+        compare(fake.last("setListen"), ["setListen", false, true], "cancelling releases only the listener it turned on")
     }
 
     function test_auto_lock_while_add_a_device_is_open_closes_it_with_a_message() {

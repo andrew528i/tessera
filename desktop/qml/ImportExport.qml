@@ -58,12 +58,14 @@ ColumnLayout {
     property var preview: ({})
     property var report: ({})
     property bool previewPending: false
-    property int previewToken: 0
+    property int requestCounter: 0
+    property var nextRequest: null
     property int previewCurrent: 0
     property int throttleSeconds: 0
     property string throttleMessage: ""
     property bool exportPending: false
-    property bool exportAbandoned: false
+    property int exportCurrent: 0
+    property int exportAbandoned: 0
     property bool exportThrottled: false
     property bool rowThrottled: false
     property string pendingExportPath: ""
@@ -76,7 +78,7 @@ ColumnLayout {
     signal rowPreviewRequested(string path, string password, string keyFile, string key)
     signal verifyRequested(string password)
     signal importRequested(string path, string password, string keyFile, string placement, string group)
-    signal exportRequested(string password, string path)
+    signal exportRequested(string password, string path, int request)
     signal healthRequested()
     signal notify(string message)
 
@@ -272,10 +274,19 @@ ColumnLayout {
         }
     }
 
+    function newRequest() {
+        if (nextRequest) {
+            return nextRequest()
+        }
+        requestCounter += 1
+        return requestCounter
+    }
+
     function abandonExport() {
         if (exportPending) {
             exportPending = false
-            exportAbandoned = true
+            exportAbandoned = exportCurrent
+            exportCurrent = 0
         }
     }
 
@@ -316,6 +327,7 @@ ColumnLayout {
         previewCurrent = 0
         previewPending = false
         exportPending = false
+        exportCurrent = 0
         exportThrottled = false
         rowThrottled = false
         pendingExportPath = ""
@@ -492,6 +504,11 @@ ColumnLayout {
         return parts[parts.length - 1]
     }
 
+    function folderName(path) {
+        const index = path.lastIndexOf("/")
+        return index > 0 ? path.slice(0, index) : "/"
+    }
+
     function restrictedSteps() {
         return [
             qsTr("Open Bitwarden → Tools → Export vault"),
@@ -506,6 +523,10 @@ ColumnLayout {
         }
         previewCurrent = 0
         previewPending = false
+        if (kind === "busy") {
+            showIssue("", message, [])
+            return
+        }
         if (kind === "restricted") {
             showIssue(qsTr("This file opens only in Bitwarden"), qsTr("Export again and choose “Password protected” JSON"), restrictedSteps())
             keyHint = false
@@ -658,8 +679,7 @@ ColumnLayout {
         clearIssue()
         keyHint = false
         previewPending = true
-        previewToken += 1
-        previewCurrent = previewToken
+        previewCurrent = newRequest()
         previewRequested(filePath, password, keyFilePath, previewCurrent)
     }
 
@@ -892,7 +912,7 @@ ColumnLayout {
         password = ""
         exportPath = ""
         exportPending = false
-        exportAbandoned = false
+        exportCurrent = 0
         exportThrottled = false
         pendingExportPath = ""
         clearIssue()
@@ -975,9 +995,21 @@ ColumnLayout {
     function sendExport(target) {
         exportPath = target
         exportPending = true
-        exportAbandoned = false
+        exportCurrent = newRequest()
         exportThrottled = false
-        exportRequested(password, target)
+        exportRequested(password, target, exportCurrent)
+    }
+
+    function exportAnswer(request) {
+        const unnamed = request === undefined || request < 0
+        if (exportPending && (unnamed || request === exportCurrent)) {
+            return "current"
+        }
+        if (exportAbandoned !== 0 && (unnamed || request === exportAbandoned)) {
+            exportAbandoned = 0
+            return "abandoned"
+        }
+        return unnamed ? "current" : ""
     }
 
     function confirmReplaceExport() {
@@ -995,10 +1027,16 @@ ColumnLayout {
         replaceOpen = false
     }
 
-    function finishExport(message) {
-        exportPending = false
-        exportAbandoned = false
-        reset()
+    function finishExport(message, request) {
+        const answer = exportAnswer(request)
+        if (answer === "") {
+            return
+        }
+        if (answer === "current") {
+            exportPending = false
+            exportCurrent = 0
+            reset()
+        }
         if (message) {
             notify(message)
         }
@@ -1010,17 +1048,22 @@ ColumnLayout {
         return message || qsTr("Could not export the file")
     }
 
-    function exportFailed(message, kind) {
-        if (exportAbandoned) {
-            exportAbandoned = false
-            exportPending = false
+    function exportFailed(message, kind, request) {
+        const answer = exportAnswer(request)
+        if (answer === "abandoned") {
             notify(exportFailureLine(message, kind))
             return
         }
+        if (answer === "") {
+            return
+        }
         exportPending = false
+        exportCurrent = 0
         exportPath = ""
         exportThrottled = kind === "throttled"
-        if (kind === "wrong-password") {
+        if (kind === "busy") {
+            showIssue("", message, [])
+        } else if (kind === "wrong-password") {
             showIssue(qsTr("Wrong password"), qsTr("Enter your master password and try again."), [])
         } else if (kind === "throttled") {
             showIssue("", message, [])
@@ -1603,11 +1646,12 @@ ColumnLayout {
         }
         OverlayButton {
             objectName: "importNextButton"
+            visible: importExport.preview.total > 0
             variant: importExport.onboarding ? "primary" : "normal"
             Layout.alignment: Qt.AlignLeft
             Layout.fillWidth: false
             text: qsTr("Continue")
-            enabled: !importExport.busy && importExport.preview.total > 0
+            enabled: !importExport.busy
             onClicked: importExport.continueToPlacement()
         }
         RowLayout {
@@ -1808,6 +1852,7 @@ ColumnLayout {
         fileMode: FileDialog.SaveFile
         defaultSuffix: "tessera"
         nameFilters: ["Tessera (*.tessera)"]
+        options: FileDialog.DontConfirmOverwrite
         currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation)
         onAccepted: importExport.chooseExportFile(importExport.localPath(selectedFile))
     }
@@ -1816,9 +1861,12 @@ ColumnLayout {
         id: replaceExportDialog
         objectName: "exportReplaceDialog"
         visible: importExport.replaceOpen
-        message: qsTr("The file already exists. Replace it?")
+        title: qsTr("Replace %1?").arg(importExport.baseName(importExport.pendingExportPath))
+        titleObjectName: "exportReplaceTitle"
+        message: qsTr("%1 already exists in %2. The backup will overwrite it.").arg(importExport.baseName(importExport.pendingExportPath)).arg(importExport.folderName(importExport.pendingExportPath))
         messageObjectName: "exportReplaceText"
         acceptText: qsTr("Replace")
+        acceptVariant: "danger"
         rejectText: qsTr("Cancel")
         acceptObjectName: "exportReplaceConfirm"
         rejectObjectName: "exportReplaceCancel"

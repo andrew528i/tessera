@@ -126,7 +126,7 @@ pub mod qobject {
         fn unlock_visible_assigned(self: Pin<&mut Backend>, visible: bool);
         #[qsignal]
         #[cxx_name = "throttledAssigned"]
-        fn throttled_assigned(self: Pin<&mut Backend>, seconds: i32);
+        fn throttled_assigned(self: Pin<&mut Backend>, seconds: i32, message: QString);
         #[qsignal]
         #[cxx_name = "importPreviewReady"]
         fn import_preview_ready(self: Pin<&mut Backend>, preview: QString, request: i32);
@@ -144,7 +144,7 @@ pub mod qobject {
         fn import_failed(self: Pin<&mut Backend>, message: QString, kind: QString, request: i32);
         #[qsignal]
         #[cxx_name = "exportFailed"]
-        fn export_failed(self: Pin<&mut Backend>, message: QString, kind: QString);
+        fn export_failed(self: Pin<&mut Backend>, message: QString, kind: QString, request: i32);
         #[qsignal]
         #[cxx_name = "importOnboarding"]
         fn import_onboarding(self: Pin<&mut Backend>);
@@ -156,7 +156,7 @@ pub mod qobject {
         fn undo_preview_ready(self: Pin<&mut Backend>, preview: QString);
         #[qsignal]
         #[cxx_name = "exportDone"]
-        fn export_done(self: Pin<&mut Backend>, message: QString);
+        fn export_done(self: Pin<&mut Backend>, message: QString, request: i32);
         #[qsignal]
         #[cxx_name = "openImport"]
         fn open_import_action(self: Pin<&mut Backend>, path: QString);
@@ -268,7 +268,7 @@ pub mod qobject {
         fn undo_import(self: Pin<&mut Backend>, id: &QString);
         #[qinvokable]
         #[cxx_name = "exportFile"]
-        fn export_file(self: Pin<&mut Backend>, password: &QString, path: &QString);
+        fn export_file(self: Pin<&mut Backend>, password: &QString, path: &QString, request: i32);
         #[qinvokable]
         #[cxx_name = "createGroup"]
         fn create_group(self: Pin<&mut Backend>, name: &QString);
@@ -759,7 +759,7 @@ impl Backend {
                 self.import_finished(json(&value));
             }
             Update::ImportFailed { message, kind, request } => self.import_failed(text(&message), text(&kind), request),
-            Update::ExportFailed { message, kind } => self.export_failed(text(&message), text(&kind)),
+            Update::ExportFailed { message, kind, request } => self.export_failed(text(&message), text(&kind), request),
             Update::ImportOnboarding => self.as_mut().import_onboarding(),
             Update::Activity(items) => {
                 let value = serde_json::to_value(&items).unwrap_or_default();
@@ -769,7 +769,7 @@ impl Backend {
                 let value = serde_json::to_value(preview).unwrap_or_default();
                 self.undo_preview_ready(json(&value));
             }
-            Update::ExportDone(message) => self.export_done(text(&crate::native::tr(&message))),
+            Update::ExportDone { message, request } => self.export_done(text(&crate::native::tr(&message)), request),
             Update::OpenImport(path) => self.open_import_action(text(&path)),
             Update::OpenGenerated => self.open_generated(),
             Update::OpenEntryMain(path) => self.open_entry_requested(text(&path)),
@@ -788,11 +788,8 @@ impl Backend {
             Update::Screen { screen, data } => self.screen_ready(text(screen), text(&data)),
             Update::UndoAvailable(available) => self.as_mut().set_undo_available(available),
             Update::Throttled(seconds) => {
-                self.as_mut().throttled_assigned(seconds.try_into().unwrap_or(i32::MAX));
-                if seconds > 0 {
-                    let message = crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]);
-                    self.as_mut().error_shown(text(&message));
-                }
+                let message = if seconds > 0 { crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]) } else { String::new() };
+                self.as_mut().throttled_assigned(seconds.try_into().unwrap_or(i32::MAX), text(&message));
             }
         }
     }
@@ -990,9 +987,9 @@ impl qobject::Backend {
         self.drive(move |controller| controller.undo_import(id));
     }
 
-    pub fn export_file(self: Pin<&mut Self>, password: &QString, path: &QString) {
+    pub fn export_file(self: Pin<&mut Self>, password: &QString, path: &QString, request: i32) {
         let (password, path) = (Zeroizing::new(password.to_string()), path.to_string());
-        self.drive(move |controller| controller.export_file(password, path));
+        self.drive(move |controller| controller.export_file(password, path, request));
     }
 
     pub fn delete_entry(self: Pin<&mut Self>, path: &QString) {

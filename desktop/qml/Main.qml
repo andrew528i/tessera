@@ -5,6 +5,12 @@ import "Theme.js" as ThemeJs
 
 Item {
     id: root
+    property int lastRequest: 0
+
+    function nextRequest() {
+        lastRequest += 1
+        return lastRequest
+    }
 
     function phrases() {
         return {
@@ -105,20 +111,6 @@ Item {
         }
         function onErrorShown(message) {
             mainWindow.wizardBusy = false
-            if (mainWindow.throttleSeconds > 0) {
-                mainWindow.throttleMessage = message
-                mainWindow.lastError = message
-                if (mainWindow.recoverOpen) {
-                    mainWindow.recoverError = message
-                }
-                if (overlay.throttled) {
-                    overlay.throttleMessage = message
-                }
-                if (overlay.visible || !mainWindow.visible) {
-                    overlay.showError(message)
-                }
-                return
-            }
             mainWindow.wizardError = message
             mainWindow.lastError = message
             if (mainWindow.recoverOpen) {
@@ -128,16 +120,17 @@ Item {
                 overlay.showError(message)
             }
         }
-        function onThrottledAssigned(seconds) {
+        function onThrottledAssigned(seconds, message) {
+            const started = seconds > 0 && !mainWindow.throttled
             mainWindow.throttled = seconds > 0
             mainWindow.throttleSeconds = seconds
-            overlay.setThrottled(seconds)
-            if (seconds === 0) {
+            mainWindow.throttleMessage = message
+            overlay.setThrottled(seconds, message)
+            if (started) {
+                mainWindow.wizardBusy = false
                 mainWindow.lastError = ""
-                mainWindow.wizardError = ""
-                mainWindow.throttleMessage = ""
-                if (mainWindow.recoverOpen) {
-                    mainWindow.recoverError = ""
+                if (overlay.visible || !mainWindow.visible) {
+                    overlay.showError(message)
                 }
             }
         }
@@ -190,6 +183,7 @@ Item {
         totpReplacement: (oldValue, newValue, site) => backend.totpReplacement(oldValue, newValue, site)
         cardFace: (number, url, tile) => JSON.parse(backend.cardFace(number, url, tile))
         fileExists: path => backend.fileExists(path)
+        nextRequest: () => root.nextRequest()
         holdFocus: backend.mainVisible
 
         onGeneratorStyleChanged: backend.setGenerator(overlay.generatorStyle, overlay.generatorLength)
@@ -230,7 +224,7 @@ Item {
         onActivityRequested: backend.loadActivity()
         onUndoPreviewRequested: id => backend.undoPreview(id)
         onUndoImportRequested: id => backend.undoImport(id)
-        onExportRequested: (password, path) => backend.exportFile(password, path)
+        onExportRequested: (password, path, request) => backend.exportFile(password, path, request)
         onActivity: backend.touch()
         onGenerateRequested: (style, length) => backend.generatePassword(style, length)
     }
@@ -239,6 +233,7 @@ Item {
         id: mainWindow
         objectName: "mainWindowObject"
         api: backend
+        nextRequest: () => root.nextRequest()
     }
 
     Backend {
@@ -263,10 +258,7 @@ Item {
             overlay.setEntries(parsedEntries, parsedGroups)
             mainWindow.setEntries(parsedEntries, parsedGroups)
         }
-        onErrorShown: message => {
-            if (overlay.visible || !mainWindow.visible) overlay.showError(message)
-            if (overlay.throttled) overlay.throttleMessage = message
-        }
+        onErrorShown: message => { if (overlay.visible || !mainWindow.visible) overlay.showError(message) }
         onSmsCodesReady: codes => overlay.setSmsCodes(JSON.parse(codes))
         onGeneratedReady: items => overlay.setGeneratedPasswords(JSON.parse(items))
         onFreshPasswordReady: password => overlay.setFreshPassword(password)
@@ -329,9 +321,9 @@ Item {
             mainWindow.importFailed(message, kind, request)
             overlay.importFailed(message, kind, request)
         }
-        onExportFailed: (message, kind) => {
-            mainWindow.exportFailed(message, kind)
-            overlay.exportFailed(message, kind)
+        onExportFailed: (message, kind, request) => {
+            mainWindow.exportFailed(message, kind, request)
+            overlay.exportFailed(message, kind, request)
         }
         onActivityReady: activity => {
             const parsed = JSON.parse(activity)
@@ -343,9 +335,9 @@ Item {
             overlay.setUndoPreview(parsed)
             mainWindow.setUndoPreview(parsed)
         }
-        onExportDone: message => {
-            overlay.exportFinished(message)
-            mainWindow.exportFinished(message)
+        onExportDone: (message, request) => {
+            overlay.exportFinished(message, request)
+            mainWindow.exportFinished(message, request)
         }
     }
 

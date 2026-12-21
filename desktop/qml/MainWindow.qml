@@ -87,6 +87,7 @@ Window {
     property bool throttled: false
     property int throttleSeconds: 0
     property string throttleMessage: ""
+    property var nextRequest: null
     property bool recoverOpen: false
     property string recoverError: ""
     property bool newerFormatOpen: false
@@ -309,14 +310,14 @@ Window {
         importExportPage.view.openFailed(message, kind, request)
     }
 
-    function exportFinished(message) {
-        importExportPage.view.finishExport(message)
+    function exportFinished(message, request) {
+        importExportPage.view.finishExport(message, request)
     }
 
-    function exportFailed(message, kind) {
+    function exportFailed(message, kind, request) {
         wizardBusy = false
         lastError = ""
-        importExportPage.view.exportFailed(message, kind)
+        importExportPage.view.exportFailed(message, kind, request)
     }
 
     function showMessage(text, error) {
@@ -990,7 +991,7 @@ Window {
         countdownTimer.stop()
         if (temporaryListen) {
             temporaryListen = false
-            if (!quiet) api.setListen(false, false)
+            if (!quiet) api.setListen(false, true)
         }
         if (!quiet) api.loadDevices()
     }

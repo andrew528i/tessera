@@ -580,11 +580,15 @@ impl Session {
             .map_err(|_| ApiError::new(ErrorCode::Invalid, "the backup is not base64"))?;
         let (_, opened) = backup::open(&bytes, password.as_bytes())?;
         check_password(password)?;
-        let mut vault = Vault::create(&self.shared.replica, password.as_bytes(), KdfParams::recommended()?)?;
+        let kdf = match opened.header_kdf.clone() {
+            Some(kdf) => kdf,
+            None => backup::info(&bytes)?.kdf,
+        };
+        let mut vault = Vault::create(&self.shared.replica, password.as_bytes(), kdf)?;
         let name = if name.trim().is_empty() { self.shared.name.clone() } else { name.trim().to_owned() };
         let statement = vault.sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name, kind: DeviceKind::Desktop })?;
         vault.add_statements(&[statement])?;
-        let imported = match vault.import(&opened) {
+        let imported = match vault.import(&opened).and_then(|imported| vault.restore_opaque(&opened).map(|_| imported)) {
             Ok(imported) => imported,
             Err(error) => {
                 drop(vault);

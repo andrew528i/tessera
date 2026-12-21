@@ -768,6 +768,69 @@ TestCase {
         compare(fake.last("setListen"), ["setListen", false, false], "cancelling stops the listener it turned on")
     }
 
+    function test_auto_lock_while_add_a_device_is_open_closes_it_with_a_message() {
+        main.selectSection("devices")
+        settle()
+        press("addDeviceButton")
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        settle()
+        press("addDeviceListenToggle")
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        settle()
+        verify(named("addDeviceDialog").visible)
+        main.clearSecrets()
+        settle()
+        verify(!named("addDeviceDialog").visible, "the dialog closes when the vault locks")
+        verify(main.messageText.indexOf("locked") >= 0, "the user is told why: " + main.messageText)
+    }
+
+    function test_a_temporary_listener_that_ends_closes_add_a_device_with_a_message() {
+        main.selectSection("devices")
+        settle()
+        press("addDeviceButton")
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        settle()
+        press("addDeviceListenToggle")
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        settle()
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        settle()
+        verify(!named("addDeviceDialog").visible, "the dialog closes when its listener ends")
+        verify(main.messageText.indexOf("locked") >= 0, "the user is told why: " + main.messageText)
+    }
+
+    function test_master_password_forms_show_the_throttle_wait_and_disable_submit() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
+        main.reloadStatus()
+        settle()
+        main.throttled = true
+        main.throttleSeconds = 5
+        main.throttleMessage = "Too many wrong passwords. Try again in 5 s"
+        named("mainUnlockPassword").field.text = "master"
+        settle()
+        verify(!named("mainUnlockButton").enabled, "Unlock is disabled during the wait")
+        verify(named("mainUnlockThrottle").visible)
+        compare(named("mainUnlockThrottle").text, "Too many wrong passwords. Try again in 5 s")
+        fake.info = Object.assign({}, fake.info, { "unlocked": true })
+        main.reloadStatus()
+        settle()
+        main.selectSection("importExport")
+        settle()
+        press("exportTesseraButton")
+        main.throttleSeconds = 5
+        main.throttleMessage = "Too many wrong passwords. Try again in 5 s"
+        settle()
+        const view = named("mainImportExport")
+        view.password = "master"
+        settle()
+        verify(!named("exportChooseButton").enabled, "Choose file and export is disabled during the wait")
+        main.throttleSeconds = 0
+        main.throttleMessage = ""
+        main.throttled = false
+        settle()
+        verify(named("exportChooseButton").enabled)
+    }
+
     function test_trash_restores_and_deletes_forever_with_confirmation() {
         main.selectSection("trash")
         settle()

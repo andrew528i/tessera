@@ -1795,6 +1795,10 @@
         <source>Check that you can write to the folder and that it has free space.</source>
         <translation>Проверьте, что в папку можно записать и на ней есть свободное место.</translation>
     </message>
+    <message>
+        <source>The file already exists. Replace it?</source>
+        <translation>Файл уже существует. Заменить его?</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2931,6 +2935,10 @@
     <message>
         <source>Blank uses this computer's name</source>
         <translation>Пусто — имя этого компьютера</translation>
+    </message>
+    <message>
+        <source>The vault locked, so other devices can no longer connect.</source>
+        <translation>Хранилище заблокировано, поэтому другие устройства больше не могут подключиться.</translation>
     </message>
 </context>
 <context>

@@ -1795,6 +1795,10 @@
         <source>Check that you can write to the folder and that it has free space.</source>
         <translation>Check that you can write to the folder and that it has free space.</translation>
     </message>
+    <message>
+        <source>The file already exists. Replace it?</source>
+        <translation>The file already exists. Replace it?</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2931,6 +2935,10 @@
     <message>
         <source>Blank uses this computer's name</source>
         <translation>Blank uses this computer's name</translation>
+    </message>
+    <message>
+        <source>The vault locked, so other devices can no longer connect.</source>
+        <translation>The vault locked, so other devices can no longer connect.</translation>
     </message>
 </context>
 <context>

@@ -26,12 +26,20 @@ ApplicationWindow {
     property string status: ""
     property bool statusError: false
     property bool throttled: false
+    property int throttleSeconds: 0
+    property string throttleMessage: ""
+    property var fileExists: null
 
-    function setThrottled(active) {
+    function setThrottled(seconds) {
+        const active = seconds > 0
         throttled = active
-        if (!active && statusError) {
-            status = ""
-            statusError = false
+        throttleSeconds = active ? seconds : 0
+        if (!active) {
+            throttleMessage = ""
+            if (statusError) {
+                status = ""
+                statusError = false
+            }
         }
     }
     property bool vaultExists: true
@@ -122,7 +130,7 @@ ApplicationWindow {
     signal closeRequested()
     signal setupRequested()
     signal undoRequested()
-    signal importPreviewRequested(string path, string password, string keyFile)
+    signal importPreviewRequested(string path, string password, string keyFile, int request)
     signal importRowRequested(string path, string password, string keyFile, string key)
     signal verifyRequested(string password)
     signal importRequested(string path, string password, string keyFile, string placement, string group)
@@ -944,8 +952,8 @@ ApplicationWindow {
         activityRequested()
     }
 
-    function setImportPreview(preview) {
-        importExportView.setPreview(preview)
+    function setImportPreview(preview, request) {
+        importExportView.setPreview(preview, request)
     }
 
     function setImportRowDetails(details) {
@@ -987,8 +995,8 @@ ApplicationWindow {
         importExportView.finishExport(message)
     }
 
-    function importFailed(message, kind) {
-        importExportView.openFailed(message, kind)
+    function importFailed(message, kind, request) {
+        importExportView.openFailed(message, kind, request)
     }
 
     function exportFailed(message, kind) {
@@ -1455,9 +1463,12 @@ ApplicationWindow {
                 sources: window.importSources
                 maxHeight: window.fixedHeight - 28
                 Layout.fillWidth: true
+                throttleSeconds: window.throttleSeconds
+                throttleMessage: window.throttleMessage
+                fileExists: window.fileExists
                 onCloseRequested: window.detailsAction()
                 onNotify: message => window.notify(message)
-                onPreviewRequested: (path, password, keyFile) => window.importPreviewRequested(path, password, keyFile)
+                onPreviewRequested: (path, password, keyFile, request) => window.importPreviewRequested(path, password, keyFile, request)
                 onRowPreviewRequested: (path, password, keyFile, key) => window.importRowRequested(path, password, keyFile, key)
                 onVerifyRequested: password => window.verifyRequested(password)
                 onImportRequested: (path, password, keyFile, placement, group) => window.importRequested(path, password, keyFile, placement, group)
@@ -1479,6 +1490,8 @@ ApplicationWindow {
                 id: entryDetails
                 objectName: "entryDetails"
                 cardFace: window.cardFace
+                throttleSeconds: window.throttleSeconds
+                throttleMessage: window.throttleMessage
                 onPasskeyExportRequested: (path, password, file) => window.passkeyExportRequested(path, password, file)
                 visible: window.view === "details" && !window.unlockVisible
                 Layout.fillWidth: true

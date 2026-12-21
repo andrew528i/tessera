@@ -1795,6 +1795,10 @@
         <source>Check that you can write to the folder and that it has free space.</source>
         <translation>フォルダーに書き込めることと、空き容量があることを確認してください</translation>
     </message>
+    <message>
+        <source>The file already exists. Replace it?</source>
+        <translation>ファイルはすでに存在します。置き換えますか？</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2931,6 +2935,10 @@
     <message>
         <source>Blank uses this computer's name</source>
         <translation>空欄ではこのコンピューターの名前</translation>
+    </message>
+    <message>
+        <source>The vault locked, so other devices can no longer connect.</source>
+        <translation>金庫がロックされたため、他のデバイスは接続できなくなりました。</translation>
     </message>
 </context>
 <context>

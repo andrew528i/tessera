@@ -1795,6 +1795,10 @@
         <source>Check that you can write to the folder and that it has free space.</source>
         <translation>Prüfe, ob du in den Ordner schreiben kannst und genug Speicherplatz frei ist.</translation>
     </message>
+    <message>
+        <source>The file already exists. Replace it?</source>
+        <translation>Die Datei existiert bereits. Ersetzen?</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2931,6 +2935,10 @@
     <message>
         <source>Blank uses this computer's name</source>
         <translation>Leer: Name dieses Computers</translation>
+    </message>
+    <message>
+        <source>The vault locked, so other devices can no longer connect.</source>
+        <translation>Der Tresor wurde gesperrt, daher können sich andere Geräte nicht mehr verbinden.</translation>
     </message>
 </context>
 <context>

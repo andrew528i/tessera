@@ -1795,6 +1795,10 @@
         <source>Check that you can write to the folder and that it has free space.</source>
         <translation>Sprawdź, czy możesz zapisywać w folderze i czy jest wolne miejsce.</translation>
     </message>
+    <message>
+        <source>The file already exists. Replace it?</source>
+        <translation>Plik już istnieje. Zastąpić go?</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2931,6 +2935,10 @@
     <message>
         <source>Blank uses this computer's name</source>
         <translation>Puste: nazwa tego komputera</translation>
+    </message>
+    <message>
+        <source>The vault locked, so other devices can no longer connect.</source>
+        <translation>Skarbiec został zablokowany, więc inne urządzenia nie mogą się już połączyć.</translation>
     </message>
 </context>
 <context>

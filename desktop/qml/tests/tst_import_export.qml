@@ -256,20 +256,77 @@ OverlayTestCase {
         click(child("importSourceKeepass"))
         view.pickFile("/tmp/slow.kdbx")
         compare(view.stage, "pick")
+        const stale = view.previewCurrent
         click(child("importExportBack"))
         compare(view.stage, "source")
-        root.setImportPreview({ "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] })
+        root.setImportPreview({ "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] }, stale)
         settle()
         compare(view.stage, "source", "an answer to the abandoned preview is ignored")
         view.pickFile("/tmp/slow.kdbx")
+        const staleError = view.previewCurrent
         click(child("importExportBack"))
-        view.openFailed("Wrong password", "wrong-password")
+        view.openFailed("Wrong password", "wrong-password", staleError)
         settle()
         compare(view.stage, "source", "an error for the abandoned preview is ignored")
         view.pickFile("/tmp/next.xml")
         root.setImportPreview({ "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] })
         settle()
         compare(view.stage, "preview", "a fresh preview still opens")
+    }
+
+    function test_a_late_preview_for_the_first_file_is_not_shown_for_the_next_one() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        click(child("importButton"))
+        click(child("importSourceKeepass"))
+        view.pickFile("/tmp/first.kdbx")
+        const first = view.previewCurrent
+        click(child("importExportBack"))
+        click(child("importButton"))
+        click(child("importSourceKeepass"))
+        view.pickFile("/tmp/second.kdbx")
+        const second = view.previewCurrent
+        verify(first !== second, "every preview request has its own token")
+        root.setImportPreview({ "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 7, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 7, "skipped": [], "warnings": [] }, first)
+        settle()
+        compare(view.stage, "pick", "the answer for the first file does not open the preview")
+        root.setImportPreview({ "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 2, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 2, "skipped": [], "warnings": [] }, second)
+        settle()
+        compare(view.stage, "preview")
+        compare(view.filePath, "/tmp/second.kdbx")
+        compare(view.preview.total, 2)
+    }
+
+    function test_a_preview_row_reveal_is_disabled_during_the_throttle() {
+        root.showImportExport()
+        const view = child("importExport")
+        view.setPreview({
+            "total": 1, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "skipped": [],
+            "rows": [{ "key": "c1", "title": "Shop", "status": { "kind": "new" }, "in_recycle_bin": false }]
+        })
+        settle()
+        click(child("importPreviewRow:c1"))
+        root.setImportRowDetails({
+            "key": "c1", "title": "Shop", "status": { "kind": "new" },
+            "fields": [{ "name": "password", "value": "fresh-secret", "protected": true, "shown": "fresh-secret", "masked": "••••••" }],
+            "history": []
+        })
+        settle()
+        click(child("importPreviewShow"))
+        child("importPreviewCheckPassword").text = "secret"
+        click(child("importPreviewCheckConfirm"))
+        view.throttleSeconds = 5
+        view.throttleMessage = "Too many wrong passwords. Try again in 5 s"
+        root.setPasswordChecked(false, "Too many wrong passwords. Try again in 5 s")
+        settle()
+        verify(!child("importPreviewCheckConfirm").enabled, "Show is disabled during the wait")
+        compare(child("importPreviewCheckError").text, "Too many wrong passwords. Try again in 5 s")
+        view.throttleSeconds = 0
+        view.throttleMessage = ""
+        settle()
+        verify(!child("importPreviewCheckError").visible, "the wait message clears when the wait ends")
+        verify(child("importPreviewCheckConfirm").enabled)
     }
 
     function test_a_preview_with_only_skipped_items_disables_continue() {
@@ -286,6 +343,10 @@ OverlayTestCase {
         compare(child("importPreviewCounts").text, "Nothing here can be imported")
         compare(child("importPreviewNotice").text, "“My ssh key”: SSH keys are not supported in this version")
         verify(!child("importNextButton").enabled, "Continue is disabled when nothing can be imported")
+        verify(child("importPreviewNothingBack").visible, "Back is offered when nothing can be imported")
+        verify(child("importPreviewNothingChoose").visible, "another file can be picked")
+        click(child("importPreviewNothingBack"))
+        compare(view.stage, "pick")
     }
 
     function test_a_too_large_file_is_named_before_anything_is_read() {
@@ -299,6 +360,72 @@ OverlayTestCase {
         compare(view.stage, "pick")
         compare(child("importPickIssueTitle").text, "This file is too large")
         compare(child("importPickError").text, "Files can be up to 24 MB.")
+    }
+
+    function test_export_asks_before_replacing_an_existing_file() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        view.fileExists = path => path === "/tmp/existing.tessera"
+        click(child("exportTesseraButton"))
+        view.password = "master"
+        view.chooseExportFile("/tmp/existing.tessera")
+        compare(exportRequests.length, 0, "nothing is written before the user agrees")
+        verify(view.replaceOpen)
+        verify(child("exportReplaceText").text.indexOf("already exists") >= 0)
+        view.confirmReplaceExport()
+        compare(exportRequests, [["master", "/tmp/existing.tessera"]])
+        verify(!view.replaceOpen)
+        view.finishExport("Exported to /tmp/existing.tessera")
+        settle()
+        view.startExport()
+        view.password = "master"
+        view.chooseExportFile("/tmp/existing.tessera")
+        verify(view.replaceOpen)
+        view.cancelReplaceExport()
+        verify(!view.replaceOpen)
+        compare(exportRequests.length, 1, "cancelling keeps the old file")
+    }
+
+    function test_a_failed_export_after_leaving_shows_a_banner() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        click(child("exportTesseraButton"))
+        view.password = "master"
+        view.chooseExportFile("/tmp/gone.tessera")
+        compare(exportRequests.length, 1)
+        click(child("importExportBack"))
+        compare(view.stage, "home")
+        root.status = ""
+        view.exportFailed("the export folder is read-only", "generic")
+        settle()
+        compare(view.stage, "home", "the abandoned export failure does not pull the user back")
+        verify(root.status.indexOf("read-only") >= 0, "the failure is shown as a banner: " + root.status)
+    }
+
+    function test_export_throttle_counts_down_and_disables_the_button() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        click(child("exportTesseraButton"))
+        view.password = "master"
+        view.chooseExportFile("/tmp/throttled.tessera")
+        view.throttleSeconds = 5
+        view.throttleMessage = "Too many wrong passwords. Try again in 5 s"
+        view.exportFailed("Too many wrong passwords. Try again in 5 s", "throttled")
+        settle()
+        compare(view.stage, "exportCredentials")
+        compare(child("exportError").text, "Too many wrong passwords. Try again in 5 s")
+        verify(!child("exportChooseButton").enabled, "the export button is disabled during the wait")
+        view.throttleSeconds = 3
+        view.throttleMessage = "Too many wrong passwords. Try again in 3 s"
+        compare(child("exportError").text, "Too many wrong passwords. Try again in 3 s")
+        view.throttleSeconds = 0
+        view.throttleMessage = ""
+        settle()
+        compare(child("exportError").visible, false, "the wait message clears when the wait ends")
+        verify(child("exportChooseButton").enabled)
     }
 
     function test_export_dialog_keeps_the_file_name_the_user_typed() {

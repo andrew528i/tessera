@@ -44,6 +44,7 @@ QtObject {
         "now": 2000000000000
     })
     property var calls: []
+    property var existingFiles: []
     signal importRowReady(string details)
     signal passwordChecked(bool ok, string message)
     property bool tray: true
@@ -161,6 +162,7 @@ QtObject {
     function reofferTotp(uri) { record("reofferTotp", [uri]) }
     function previewImport(path, password, keyFile) { record("previewImport", [path, password, keyFile]) }
     function previewImportRow(path, password, keyFile, key) { record("previewImportRow", [path, password, keyFile, key]) }
+    function fileExists(path) { return (!fake.existingFiles ? [] : fake.existingFiles).indexOf(path) >= 0 }
     function verifyPassword(password) { record("verifyPassword", [password]) }
     function answerRow(details) { importRowReady(JSON.stringify(details)) }
     function answerPassword(ok, message) { passwordChecked(ok, message) }

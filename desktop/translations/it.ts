@@ -1795,6 +1795,10 @@
         <source>Check that you can write to the folder and that it has free space.</source>
         <translation>Verifica di poter scrivere nella cartella e che ci sia spazio libero.</translation>
     </message>
+    <message>
+        <source>The file already exists. Replace it?</source>
+        <translation>Il file esiste già. Sostituirlo?</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2931,6 +2935,10 @@
     <message>
         <source>Blank uses this computer's name</source>
         <translation>Vuoto: nome di questo computer</translation>
+    </message>
+    <message>
+        <source>The vault locked, so other devices can no longer connect.</source>
+        <translation>Il caveau si è bloccato, quindi gli altri dispositivi non possono più connettersi.</translation>
     </message>
 </context>
 <context>

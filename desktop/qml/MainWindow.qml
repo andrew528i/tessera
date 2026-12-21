@@ -87,6 +87,8 @@ Window {
     property string recordedShortcut: ""
     property string lastError: ""
     property bool throttled: false
+    property int throttleSeconds: 0
+    property string throttleMessage: ""
     property bool recoverOpen: false
     property string recoverError: ""
     property bool newerFormatOpen: false
@@ -203,6 +205,13 @@ Window {
         }
     }
 
+    onThrottleSecondsChanged: {
+        if (changePasswordDialog.opened) {
+            const ok = changePasswordDialog.standardButton(Dialog.Ok)
+            if (ok) ok.enabled = throttleSeconds === 0
+        }
+    }
+
     onSectionChanged: {
         openSection(section)
         openPendingImport()
@@ -296,18 +305,18 @@ Window {
         activityView.setUndoPreview(preview)
     }
 
-    function setImportPreview(preview) {
-        importExportView.setPreview(preview)
+    function setImportPreview(preview, request) {
+        importExportView.setPreview(preview, request)
     }
 
     function setImportReport(report) {
         importExportView.setReport(report)
     }
 
-    function importFailed(message, kind) {
+    function importFailed(message, kind, request) {
         wizardBusy = false
         lastError = ""
-        importExportView.openFailed(message, kind)
+        importExportView.openFailed(message, kind, request)
     }
 
     function exportFinished(message) {
@@ -386,6 +395,15 @@ Window {
         lastError = ""
         messageText = ""
         messageUntil = 0
+        if (addDeviceOpen) {
+            addDeviceOpen = false
+            temporaryListen = false
+            invite = null
+            joiningResult = ""
+            pollTimer.stop()
+            countdownTimer.stop()
+            showMessage(qsTr("The vault locked, so other devices can no longer connect."), true)
+        }
     }
 
     function selectSection(name) {
@@ -671,7 +689,13 @@ Window {
         } else if (screen === "invite") {
             main.showInvite(data)
         } else if (screen === "listen") {
+            const wasEnabled = main.listen.enabled
             main.listen = data
+            if (main.addDeviceOpen && main.temporaryListen && wasEnabled && !data.enabled) {
+                main.temporaryListen = false
+                main.closeAddDevice(true)
+                main.showMessage(qsTr("The vault locked, so other devices can no longer connect."), true)
+            }
         } else if (screen === "trash") {
             main.trash = data
         } else if (screen === "health") {
@@ -965,7 +989,7 @@ Window {
         countdownTimer.restart()
     }
 
-    function closeAddDevice() {
+    function closeAddDevice(quiet) {
         addDeviceOpen = false
         invite = null
         joiningResult = ""
@@ -973,9 +997,9 @@ Window {
         countdownTimer.stop()
         if (temporaryListen) {
             temporaryListen = false
-            api.setListen(false, false)
+            if (!quiet) api.setListen(false, false)
         }
-        api.loadDevices()
+        if (!quiet) api.loadDevices()
     }
 
     function startRenameDevice(device) {
@@ -1384,9 +1408,12 @@ Window {
                             busy: false
                             sources: main.importSources
                             embedded: true
+                            throttleSeconds: main.throttleSeconds
+                            throttleMessage: main.throttleMessage
+                            fileExists: path => main.api.fileExists(path)
                             onCloseRequested: main.selectSection("passwords")
                             onNotify: message => main.showMessage(message, false)
-                            onPreviewRequested: (path, password, keyFile) => main.api.previewImport(path, password, keyFile)
+                            onPreviewRequested: (path, password, keyFile, request) => main.api.previewImport(path, password, keyFile, request)
                             onRowPreviewRequested: (path, password, keyFile, key) => main.api.previewImportRow(path, password, keyFile, key)
                             onVerifyRequested: password => main.api.verifyPassword(password)
                             onImportRequested: (path, password, keyFile, placement, group) => main.api.importFile(path, password, keyFile, placement, group)
@@ -1598,6 +1625,7 @@ Window {
             spacing: 10
             Label { text: qsTr("Unlock Tessera"); color: theme.windowText; font.pixelSize: 18; font.weight: Font.DemiBold }
             LabeledField { id: mainUnlockPassword; objectName: "mainUnlockPassword"; label: qsTr("Master password"); secret: true; function submit() { if (!main.throttled) main.api.unlock(mainUnlockPassword.text) } }
+            Label { objectName: "mainUnlockThrottle"; visible: main.throttleSeconds > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.throttleMessage; color: theme.danger; font.pixelSize: 12 }
             OverlayButton {
                 objectName: "mainUnlockButton"
                 variant: "primary"
@@ -2128,6 +2156,8 @@ Window {
                         onDeleteRequested: function(path) { main.deleteSelected() }
                         onRefreshRequested: main.api.loadDetails(main.selectedPath, !!main.detailsEntry.hasTotp, true, main.detailsEntry.totpPeriod || 30)
                         onPasskeyExportRequested: (path, password, file) => main.api.exportPasskey(path, password, file)
+                        throttleSeconds: main.throttleSeconds
+                        throttleMessage: main.throttleMessage
                         onCloseRequested: main.selectedPath = ""
                     }
 
@@ -3534,9 +3564,11 @@ Window {
             Label { objectName: "changeKeepHint"; visible: main.changeHiddenOpen && changeNew.text.length === 0 && changeRepeat.text.length === 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Leave the new password empty to keep the current one."); color: theme.placeholderText; font.pixelSize: 12 }
             LabeledField { visible: main.changeHiddenOpen; id: changeHidden; objectName: "changeHidden"; label: qsTr("Hidden password (at least 8 characters)"); secret: true }
             LabeledField { visible: main.changeHiddenOpen; id: changeHiddenRepeat; objectName: "changeHiddenRepeat"; label: qsTr("Repeat the hidden password"); secret: true }
+            Label { objectName: "changePasswordThrottle"; visible: main.throttleSeconds > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.throttleMessage; color: theme.danger; font.pixelSize: 12 }
         }
         standardButtons: Dialog.Ok | Dialog.Cancel
-        onAccepted: main.api.changePassword(changeCurrent.text, changeNew.text, changeRepeat.text, main.changeHiddenOpen ? changeHidden.text : "", main.changeHiddenOpen ? changeHiddenRepeat.text : "")
+        onOpened: { const ok = standardButton(Dialog.Ok); if (ok) ok.enabled = main.throttleSeconds === 0 }
+        onAccepted: { if (main.throttleSeconds === 0) main.api.changePassword(changeCurrent.text, changeNew.text, changeRepeat.text, main.changeHiddenOpen ? changeHidden.text : "", main.changeHiddenOpen ? changeHiddenRepeat.text : "") }
         onClosed: { main.changePasswordOpen = false; main.changeHiddenOpen = false; changeCurrent.text = ""; changeNew.text = ""; changeRepeat.text = ""; changeHidden.text = ""; changeHiddenRepeat.text = "" }
     }
 
@@ -3559,12 +3591,12 @@ Window {
                 font.pixelSize: 12
             }
             LabeledField { id: recoverPassword; objectName: "recoverPassword"; label: qsTr("The other master password"); secret: true }
-            Label { visible: main.recoverError.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.recoverError; color: theme.danger; font.pixelSize: 12 }
+            Label { objectName: "recoverErrorText"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.throttleSeconds > 0 ? main.throttleMessage : main.recoverError; color: theme.danger; font.pixelSize: 12 }
             RowLayout {
                 spacing: 8
                 Item { Layout.fillWidth: true }
                 OverlayButton { objectName: "recoverLater"; text: qsTr("Later"); onClicked: { main.recoverOpen = false; recoverPassword.text = "" } }
-                OverlayButton { objectName: "recoverSubmit"; variant: "primary"; enabled: recoverPassword.text.length > 0; text: qsTr("Recover"); onClicked: main.submitRecovery() }
+                OverlayButton { objectName: "recoverSubmit"; variant: "primary"; enabled: recoverPassword.text.length > 0 && main.throttleSeconds === 0; text: qsTr("Recover"); onClicked: main.submitRecovery() }
             }
         }
         onClosed: { main.recoverOpen = false; recoverPassword.text = ""; main.recoverError = "" }

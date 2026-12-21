@@ -1795,6 +1795,10 @@
         <source>Check that you can write to the folder and that it has free space.</source>
         <translation>Comprueba que puedes escribir en la carpeta y que tiene espacio libre.</translation>
     </message>
+    <message>
+        <source>The file already exists. Replace it?</source>
+        <translation>El archivo ya existe. ¿Reemplazarlo?</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2931,6 +2935,10 @@
     <message>
         <source>Blank uses this computer's name</source>
         <translation>Vacío: nombre de este equipo</translation>
+    </message>
+    <message>
+        <source>The vault locked, so other devices can no longer connect.</source>
+        <translation>La bóveda se bloqueó, así que otros dispositivos ya no pueden conectarse.</translation>
     </message>
 </context>
 <context>

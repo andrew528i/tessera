@@ -105,6 +105,20 @@ Item {
         }
         function onErrorShown(message) {
             mainWindow.wizardBusy = false
+            if (mainWindow.throttleSeconds > 0) {
+                mainWindow.throttleMessage = message
+                mainWindow.lastError = message
+                if (mainWindow.recoverOpen) {
+                    mainWindow.recoverError = message
+                }
+                if (overlay.throttled) {
+                    overlay.throttleMessage = message
+                }
+                if (overlay.visible || !mainWindow.visible) {
+                    overlay.showError(message)
+                }
+                return
+            }
             mainWindow.wizardError = message
             mainWindow.lastError = message
             if (mainWindow.recoverOpen) {
@@ -116,9 +130,15 @@ Item {
         }
         function onThrottledAssigned(seconds) {
             mainWindow.throttled = seconds > 0
-            overlay.setThrottled(seconds > 0)
+            mainWindow.throttleSeconds = seconds
+            overlay.setThrottled(seconds)
             if (seconds === 0) {
                 mainWindow.lastError = ""
+                mainWindow.wizardError = ""
+                mainWindow.throttleMessage = ""
+                if (mainWindow.recoverOpen) {
+                    mainWindow.recoverError = ""
+                }
             }
         }
         function onStatusShown(message) {
@@ -169,6 +189,7 @@ Item {
         typedShown: (name, value) => backend.typedShown(name, value)
         totpReplacement: (oldValue, newValue, site) => backend.totpReplacement(oldValue, newValue, site)
         cardFace: (number, url, tile) => JSON.parse(backend.cardFace(number, url, tile))
+        fileExists: path => backend.fileExists(path)
         holdFocus: backend.mainVisible
 
         onGeneratorStyleChanged: backend.setGenerator(overlay.generatorStyle, overlay.generatorLength)
@@ -202,7 +223,7 @@ Item {
         onFreshPasswordRequested: (style, length) => backend.freshPassword(style, length)
         onGeneratedUseRequested: (id, password, place, action) => backend.useGenerated(id, password, place, action)
         onGeneratedForgetRequested: id => backend.forgetGenerated(id)
-        onImportPreviewRequested: (path, password, keyFile) => backend.previewImport(path, password, keyFile)
+        onImportPreviewRequested: (path, password, keyFile, request) => backend.previewImport(path, password, keyFile, request)
         onImportRowRequested: (path, password, keyFile, key) => backend.previewImportRow(path, password, keyFile, key)
         onVerifyRequested: password => backend.verifyPassword(password)
         onImportRequested: (path, password, keyFile, placement, group) => backend.importFile(path, password, keyFile, placement, group)
@@ -242,7 +263,10 @@ Item {
             overlay.setEntries(parsedEntries, parsedGroups)
             mainWindow.setEntries(parsedEntries, parsedGroups)
         }
-        onErrorShown: message => { if (overlay.visible || !mainWindow.visible) overlay.showError(message) }
+        onErrorShown: message => {
+            if (overlay.visible || !mainWindow.visible) overlay.showError(message)
+            if (overlay.throttled) overlay.throttleMessage = message
+        }
         onSmsCodesReady: codes => overlay.setSmsCodes(JSON.parse(codes))
         onGeneratedReady: items => overlay.setGeneratedPasswords(JSON.parse(items))
         onFreshPasswordReady: password => overlay.setFreshPassword(password)
@@ -291,19 +315,19 @@ Item {
             overlay.setPasswordChecked(ok, message)
             mainWindow.setPasswordChecked(ok, message)
         }
-        onImportPreviewReady: preview => {
+        onImportPreviewReady: (preview, request) => {
             const parsed = JSON.parse(preview)
-            overlay.setImportPreview(parsed)
-            mainWindow.setImportPreview(parsed)
+            overlay.setImportPreview(parsed, request)
+            mainWindow.setImportPreview(parsed, request)
         }
         onImportFinished: report => {
             const parsed = JSON.parse(report)
             overlay.importFinished(parsed)
             mainWindow.setImportReport(parsed)
         }
-        onImportFailed: (message, kind) => {
-            mainWindow.importFailed(message, kind)
-            overlay.importFailed(message, kind)
+        onImportFailed: (message, kind, request) => {
+            mainWindow.importFailed(message, kind, request)
+            overlay.importFailed(message, kind, request)
         }
         onExportFailed: (message, kind) => {
             mainWindow.exportFailed(message, kind)

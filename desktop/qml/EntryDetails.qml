@@ -23,6 +23,8 @@ ColumnLayout {
     property bool cardView: true
     property bool passkeyOpen: false
     property bool passkeyExporting: false
+    property int throttleSeconds: 0
+    property string throttleMessage: ""
     property bool embedded: false
     readonly property bool isCard: entry.kind === "card" && fieldsLoaded && !!field("card.number")
     readonly property var cardFields: {
@@ -628,7 +630,19 @@ ColumnLayout {
             Layout.rightMargin: 12
             echoMode: TextInput.Password
             placeholderText: qsTr("Master password")
-            onAccepted: if (text) passkeyFile.open()
+            enabled: throttleSeconds === 0
+            onAccepted: if (text && throttleSeconds === 0) passkeyFile.open()
+        }
+        Label {
+            objectName: "passkeyExportThrottle"
+            visible: details.throttleSeconds > 0
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            wrapMode: Text.WordWrap
+            text: details.throttleMessage
+            color: palette.danger
+            font.pixelSize: 11
         }
         RowLayout {
             Layout.fillWidth: true
@@ -644,7 +658,7 @@ ColumnLayout {
             OverlayButton {
                 objectName: "passkeyExportConfirm"
                 variant: "primary"
-                enabled: passkeyPassword.text.length > 0
+                enabled: passkeyPassword.text.length > 0 && throttleSeconds === 0
                 text: qsTr("Export…")
                 onClicked: passkeyFile.open()
             }
@@ -662,6 +676,7 @@ ColumnLayout {
     }
 
     function finishPasskeyExport(file) {
+        if (throttleSeconds > 0) return
         passkeyExportRequested(entry.path, passkeyPassword.text, decodeURIComponent(file.toString().replace(/^file:\/\//, "")))
         passkeyPassword.text = ""
         passkeyExporting = false

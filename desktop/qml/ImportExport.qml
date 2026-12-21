@@ -58,11 +58,21 @@ ColumnLayout {
     property var preview: ({})
     property var report: ({})
     property bool previewPending: false
-    property bool previewAbandoned: false
+    property int previewToken: 0
+    property int previewCurrent: 0
+    property int throttleSeconds: 0
+    property string throttleMessage: ""
+    property bool exportPending: false
+    property bool exportAbandoned: false
+    property bool exportThrottled: false
+    property bool rowThrottled: false
+    property string pendingExportPath: ""
+    property bool replaceOpen: false
+    property var fileExists: null
     spacing: 8
 
     signal closeRequested()
-    signal previewRequested(string path, string password, string keyFile)
+    signal previewRequested(string path, string password, string keyFile, int request)
     signal rowPreviewRequested(string path, string password, string keyFile, string key)
     signal verifyRequested(string password)
     signal importRequested(string path, string password, string keyFile, string placement, string group)
@@ -234,6 +244,9 @@ ColumnLayout {
         if (stage === "home") {
             closeRequested()
         } else if (stage === "source" || stage === "summary" || stage === "exportCredentials") {
+            if (stage === "exportCredentials") {
+                abandonExport()
+            }
             if (importExport.onboarding) {
                 finishOnboarding()
             } else {
@@ -255,12 +268,20 @@ ColumnLayout {
     function abandonPreview() {
         if (previewPending) {
             previewPending = false
-            previewAbandoned = true
+            previewCurrent = 0
+        }
+    }
+
+    function abandonExport() {
+        if (exportPending) {
+            exportPending = false
+            exportAbandoned = true
         }
     }
 
     function reset() {
         abandonPreview()
+        abandonExport()
         stage = "home"
         onboarding = false
         source = ""
@@ -292,6 +313,13 @@ ColumnLayout {
         newExpanded = true
         closeRow()
         keyHint = false
+        previewCurrent = 0
+        previewPending = false
+        exportPending = false
+        exportThrottled = false
+        rowThrottled = false
+        pendingExportPath = ""
+        replaceOpen = false
         clearIssue()
     }
 
@@ -472,11 +500,11 @@ ColumnLayout {
         ]
     }
 
-    function openFailed(message, kind) {
-        if (previewAbandoned) {
-            previewAbandoned = false
+    function openFailed(message, kind, request) {
+        if (request !== undefined && request >= 0 && request !== previewCurrent) {
             return
         }
+        previewCurrent = 0
         previewPending = false
         if (kind === "restricted") {
             showIssue(qsTr("This file opens only in Bitwarden"), qsTr("Export again and choose “Password protected” JSON"), restrictedSteps())
@@ -630,8 +658,9 @@ ColumnLayout {
         clearIssue()
         keyHint = false
         previewPending = true
-        previewAbandoned = false
-        previewRequested(filePath, password, keyFilePath)
+        previewToken += 1
+        previewCurrent = previewToken
+        previewRequested(filePath, password, keyFilePath, previewCurrent)
     }
 
     function previewCounts(value) {
@@ -646,11 +675,11 @@ ColumnLayout {
         return parts.join(" · ")
     }
 
-    function setPreview(value) {
-        if (previewAbandoned) {
-            previewAbandoned = false
+    function setPreview(value, request) {
+        if (request !== undefined && request >= 0 && request !== previewCurrent) {
             return
         }
+        previewCurrent = 0
         previewPending = false
         if (!value || !(value.total > 0 || (value.skipped || []).length > 0)) {
             showIssue(qsTr("Nothing to import"), qsTr("This file has no entries. Export it again from the app that made it."), [])
@@ -770,9 +799,14 @@ ColumnLayout {
             rowRevealed = true
             rowAsking = false
             rowCheckError = ""
+            rowThrottled = false
             rowPassword = ""
         } else {
             rowCheckError = message || qsTr("Wrong password")
+            if (throttleSeconds > 0) {
+                rowThrottled = true
+                rowCheckError = throttleMessage || rowCheckError
+            }
         }
     }
 
@@ -785,10 +819,11 @@ ColumnLayout {
         rowChecking = false
         rowPassword = ""
         rowCheckError = ""
+        rowThrottled = false
     }
 
     function submitCheck() {
-        if (rowPassword.length === 0 || rowChecking) return
+        if (rowPassword.length === 0 || rowChecking || throttleSeconds > 0) return
         rowChecking = true
         rowCheckError = ""
         verifyRequested(rowPassword)
@@ -803,6 +838,7 @@ ColumnLayout {
         rowChecking = false
         rowPassword = ""
         rowCheckError = ""
+        rowThrottled = false
     }
 
     function continueToPlacement() {
@@ -855,6 +891,10 @@ ColumnLayout {
     function startExport() {
         password = ""
         exportPath = ""
+        exportPending = false
+        exportAbandoned = false
+        exportThrottled = false
+        pendingExportPath = ""
         clearIssue()
         stage = "exportCredentials"
     }
@@ -922,20 +962,64 @@ ColumnLayout {
     function chooseExportFile(path) {
         if (!busy && exportPath === "" && password.length > 0) {
             const target = tesseraPath(path)
-            exportPath = target
-            exportRequested(password, target)
+            const exists = importExport.fileExists ? importExport.fileExists(target) : false
+            if (exists) {
+                pendingExportPath = target
+                replaceOpen = true
+                return
+            }
+            sendExport(target)
         }
     }
 
+    function sendExport(target) {
+        exportPath = target
+        exportPending = true
+        exportAbandoned = false
+        exportThrottled = false
+        exportRequested(password, target)
+    }
+
+    function confirmReplaceExport() {
+        if (pendingExportPath === "") {
+            return
+        }
+        const target = pendingExportPath
+        pendingExportPath = ""
+        replaceOpen = false
+        sendExport(target)
+    }
+
+    function cancelReplaceExport() {
+        pendingExportPath = ""
+        replaceOpen = false
+    }
+
     function finishExport(message) {
+        exportPending = false
+        exportAbandoned = false
         reset()
         if (message) {
             notify(message)
         }
     }
 
+    function exportFailureLine(message, kind) {
+        if (kind === "wrong-password") return qsTr("Wrong password")
+        if (kind === "throttled") return message
+        return message || qsTr("Could not export the file")
+    }
+
     function exportFailed(message, kind) {
+        if (exportAbandoned) {
+            exportAbandoned = false
+            exportPending = false
+            notify(exportFailureLine(message, kind))
+            return
+        }
+        exportPending = false
         exportPath = ""
+        exportThrottled = kind === "throttled"
         if (kind === "wrong-password") {
             showIssue(qsTr("Wrong password"), qsTr("Enter your master password and try again."), [])
         } else if (kind === "throttled") {
@@ -944,6 +1028,19 @@ ColumnLayout {
             showIssue(qsTr("Could not export the file"), message || qsTr("Check that you can write to the folder and that it has free space."), [])
         }
         stage = "exportCredentials"
+    }
+
+    onThrottleSecondsChanged: {
+        if (throttleSeconds === 0) {
+            if (exportThrottled) {
+                exportThrottled = false
+                clearIssue()
+            }
+            if (rowThrottled) {
+                rowThrottled = false
+                rowCheckError = ""
+            }
+        }
     }
 
     focus: true
@@ -1502,6 +1599,25 @@ ColumnLayout {
             enabled: !importExport.busy && importExport.preview.total > 0
             onClicked: importExport.continueToPlacement()
         }
+        RowLayout {
+            visible: !(importExport.preview.total > 0)
+            Layout.fillWidth: true
+            spacing: 8
+            OverlayButton {
+                objectName: "importPreviewNothingBack"
+                text: qsTr("Back")
+                Layout.alignment: Qt.AlignLeft
+                Layout.fillWidth: false
+                onClicked: importExport.back()
+            }
+            OverlayButton {
+                objectName: "importPreviewNothingChoose"
+                text: qsTr("Choose another file")
+                Layout.alignment: Qt.AlignLeft
+                Layout.fillWidth: false
+                onClicked: importFileDialog.open()
+            }
+        }
     }
 
     ColumnLayout {
@@ -1643,7 +1759,7 @@ ColumnLayout {
             prefix: "export"
             visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
             titleText: importExport.issueTitle
-            lineText: importExport.issueLine
+            lineText: importExport.exportThrottled && importExport.throttleSeconds > 0 ? importExport.throttleMessage : importExport.issueLine
             steps: importExport.issueSteps
             expanded: importExport.issueHow
             onToggled: importExport.issueHow = !importExport.issueHow
@@ -1653,7 +1769,7 @@ ColumnLayout {
             Layout.alignment: Qt.AlignLeft
             Layout.fillWidth: false
             text: qsTr("Choose file and export…")
-            enabled: !importExport.busy && importExport.password.length > 0
+            enabled: !importExport.busy && importExport.password.length > 0 && importExport.throttleSeconds === 0
             onClicked: importExport.openExportDialog()
         }
     }
@@ -1681,6 +1797,62 @@ ColumnLayout {
         nameFilters: ["Tessera (*.tessera)"]
         currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation)
         onAccepted: importExport.chooseExportFile(importExport.localPath(selectedFile))
+    }
+
+    Dialog {
+        id: replaceExportDialog
+        objectName: "exportReplaceDialog"
+        visible: importExport.replaceOpen
+        parent: Overlay.overlay
+        modal: true
+        padding: 18
+        width: Math.min(420, parent ? parent.width - 48 : 420)
+        x: parent ? Math.round((parent.width - width) / 2) : 0
+        y: parent ? Math.round((parent.height - height) / 2) : 0
+        header: null
+        footer: null
+        closePolicy: Popup.CloseOnEscape
+        onClosed: if (importExport.replaceOpen) importExport.cancelReplaceExport()
+
+        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
+
+        background: Rectangle {
+            radius: 12
+            color: palette.window
+            border.width: 1
+            border.color: palette.mid
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 12
+            Label {
+                objectName: "exportReplaceText"
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("The file already exists. Replace it?")
+                color: palette.windowText
+                font.pixelSize: 13
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                OverlayButton {
+                    objectName: "exportReplaceCancel"
+                    text: qsTr("Cancel")
+                    onClicked: replaceExportDialog.close()
+                }
+                OverlayButton {
+                    objectName: "exportReplaceConfirm"
+                    variant: "primary"
+                    text: qsTr("Replace")
+                    onClicked: {
+                        importExport.confirmReplaceExport()
+                        replaceExportDialog.close()
+                    }
+                }
+            }
+        }
     }
 
     Dialog {
@@ -1772,7 +1944,7 @@ ColumnLayout {
                         objectName: "importPreviewCheckConfirm"
                         variant: "primary"
                         text: qsTr("Show")
-                        enabled: !importExport.rowChecking && importExport.rowPassword.length > 0
+                        enabled: !importExport.rowChecking && importExport.rowPassword.length > 0 && importExport.throttleSeconds === 0
                         onClicked: importExport.submitCheck()
                     }
                 }
@@ -1780,7 +1952,7 @@ ColumnLayout {
                     objectName: "importPreviewCheckError"
                     Layout.fillWidth: true
                     visible: text.length > 0
-                    text: importExport.rowCheckError
+                    text: importExport.rowThrottled && importExport.throttleSeconds > 0 ? importExport.throttleMessage : importExport.rowCheckError
                     color: palette.danger
                     font.pixelSize: 11
                     wrapMode: Text.WordWrap

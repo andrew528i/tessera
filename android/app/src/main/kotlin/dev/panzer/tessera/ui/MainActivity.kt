@@ -343,7 +343,10 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                     )
                 }
             }
-            composable("settings") {
+            composable(
+                "settings?changePassword={changePassword}",
+                arguments = listOf(navArgument("changePassword") { type = NavType.BoolType; defaultValue = false }),
+            ) { entry ->
                 Screen {
                     SettingsScreen(
                         activity = activity,
@@ -358,13 +361,31 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onJournal = { navigation.navigate("journal") },
                         onImport = { navigation.navigate("import") },
                         onMessage = message,
+                        openChangePassword = entry.arguments?.getBoolean("changePassword") ?: false,
                     )
                 }
             }
             composable("setup") { Screen { SetupScreen(activity, onDone = { navigation.popBackStack() }) } }
             composable("groups") { Screen { GroupsScreen(onBack = { navigation.popBackStack() }, onMessage = message, onUndoable = undoable) } }
             composable("devices") {
-                Screen { DevicesScreen(onBack = { navigation.popBackStack() }, onAdd = { navigation.navigate("addDevice") }, onMessage = message) }
+                Screen {
+                    DevicesScreen(
+                        onBack = { navigation.popBackStack() },
+                        onAdd = { navigation.navigate("addDevice") },
+                        onMessage = message,
+                        onRemoved = { name ->
+                            scope.launch(Dispatchers.Main.immediate) {
+                                snackbar.currentSnackbarData?.dismiss()
+                                val result = snackbar.showSnackbar(
+                                    activity.getString(R.string.devices_removed_keep, name),
+                                    actionLabel = activity.getString(R.string.devices_change_password),
+                                    duration = SnackbarDuration.Long,
+                                )
+                                if (result == SnackbarResult.ActionPerformed) navigation.navigate("settings?changePassword=true")
+                            }
+                        },
+                    )
+                }
             }
             composable("addDevice") { Screen { AddDeviceScreen(onBack = { navigation.popBackStack() }, onMessage = message) } }
             composable("generated") {

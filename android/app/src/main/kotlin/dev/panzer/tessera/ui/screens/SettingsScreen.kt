@@ -143,6 +143,7 @@ fun SettingsScreen(
     onJournal: () -> Unit,
     onImport: () -> Unit,
     onMessage: (String) -> Unit,
+    openChangePassword: Boolean = false,
 ) {
     val app = TesseraApplication.of(activity)
     val vault = app.vault
@@ -155,7 +156,7 @@ fun SettingsScreen(
     var trashCount by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(entries) { trashCount = runCatching { vault.trashed().size }.getOrNull() }
     val scope = rememberCoroutineScope()
-    var changing by remember { mutableStateOf(false) }
+    var changing by remember { mutableStateOf(openChangePassword) }
     var pickingLock by remember { mutableStateOf(false) }
     var pickingTheme by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }

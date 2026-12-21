@@ -76,7 +76,7 @@ import uniffi.tessera.InviteInfo
 import uniffi.tessera.PeerInfo
 
 @Composable
-fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> Unit) {
+fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> Unit, onRemoved: (String) -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val vault = TesseraApplication.of(context).vault
@@ -144,7 +144,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
             scope.launch(Dispatchers.Main.immediate) {
                 runCatching { if (removing) vault.removeDevice(device.fingerprint) else vault.renameDevice(device.fingerprint, name.trim()) }
                     .onSuccess {
-                        onMessage(if (removing) resources.getString(R.string.devices_removed, device.name) else resources.getString(R.string.devices_renamed, name.trim()))
+                        if (removing) onRemoved(device.name) else onMessage(resources.getString(R.string.devices_renamed, name.trim()))
                         chosen = null
                         revision++
                     }

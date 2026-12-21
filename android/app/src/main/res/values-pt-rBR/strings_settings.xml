@@ -204,6 +204,8 @@
     <string name="devices_in_vault_count">Neste cofre · %1$d</string>
     <string name="devices_load_failed">Não foi possível carregar os dispositivos: %1$s</string>
     <string name="devices_removed">%1$s removido</string>
+    <string name="devices_removed_keep">%1$s foi removido e ainda pode guardar uma cópia do cofre.</string>
+    <string name="devices_change_password">Alterar senha</string>
     <string name="devices_renamed">Renomeado para %1$s</string>
     <string name="devices_remove_title">Remover %1$s?</string>
     <string name="devices_remove_text">Ele para de sincronizar de vez. Para usá-lo de novo, redefina o Tessera nele e adicione-o como um novo dispositivo.</string>

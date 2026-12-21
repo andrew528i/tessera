@@ -7,12 +7,18 @@ use crate::error::{Error, Result, invalid};
 use crate::id::{ID_LEN, Id};
 use crate::item::Item;
 use crate::keys::{HIDDEN_ATTACHMENT_PURPOSE, HIDDEN_ITEM_PURPOSE, HIDDEN_LABEL, HIDDEN_ROOT_LABEL, Keys, OUTER_PURPOSE, aad};
+use crate::vector::Vector;
 
 pub const FLOOR: usize = 64;
 pub const MIN_RATIO: f64 = 0.5;
 pub const MAX_RATIO: f64 = 1.5;
 pub const DAILY_CAP: usize = 5;
 pub const REWRAP_PER_WRITE: usize = 3;
+pub const PAIR_MIN: f64 = 0.2;
+pub const PAIR_SHARE: f64 = 0.6;
+pub const SWEEP_CHANCE: f64 = 1.0 / 32.0;
+pub const SWEEP_MIN: usize = 4;
+pub const SWEEP_MAX: usize = 48;
 
 const BUCKETS: [usize; 24] = [
     1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, 24576, 32768, 49152, 65536, 98304, 131072, 196608, 262144, 393216,
@@ -179,6 +185,7 @@ pub const AUX_ORD: &str = "custom.ord";
 pub const AUX_DAY: &str = "custom.day";
 pub const AUX_DAY_COUNT: &str = "custom.daycount";
 pub const AUX_WEEK: &str = "custom.week";
+pub const AUX_PAIRED: &str = "custom.paired";
 
 pub const DAY_MILLIS: u64 = 24 * 60 * 60 * 1000;
 pub const WEEK_MILLIS: u64 = 7 * DAY_MILLIS;
@@ -220,6 +227,7 @@ pub struct ChaffState {
     pub day: u64,
     pub day_count: usize,
     pub week: u64,
+    pub paired: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -419,35 +427,71 @@ pub fn invalid_password() -> Error {
 }
 
 pub const TOMBSTONE: &str = "custom.deleted";
+pub const ROOT: &str = "custom.hidden";
 
 pub fn is_tombstone(item: &Item) -> bool {
     item.kind == crate::item::Kind::InboxKey && item.value(TOMBSTONE).is_some()
 }
 
+pub fn is_root(item: &Item) -> bool {
+    item.kind == crate::item::Kind::InboxKey && item.value(ROOT).is_some()
+}
+
 impl HiddenKeys {
-    pub fn seal_tombstone(&self, outer: &Key, epoch: u32, id: Id, inner_len: usize, stamp: crate::clock::Stamp) -> Result<Vec<u8>> {
+    pub fn seal_tombstone(&self, outer: &Key, epoch: u32, id: Id, plain_len: usize, root: bool, stamp: crate::clock::Stamp) -> Result<Vec<u8>> {
         let mut item = Item::new(id, crate::item::Kind::InboxKey, stamp);
         item.set(TOMBSTONE, Some("1".into()), false, stamp);
-        let target = inner_len.checked_sub(SEAL_OVERHEAD).unwrap_or(0);
-        item.set("custom.pad", Some("x".into()), false, stamp);
-        let base = serde_json::to_vec(&item).map_err(|_| Error::Corrupt)?.len();
-        if target > base {
-            let next = crate::clock::Stamp { counter: stamp.counter.wrapping_add(1), ..stamp };
-            item.set("custom.pad", Some(" ".repeat(target - base + 1)), false, next);
+        if root {
+            item.set(ROOT, Some("1".into()), false, stamp);
         }
-        let inner = Zeroizing::new(self.seal_item(epoch, &item)?);
+        let mut plain = Zeroizing::new(serde_json::to_vec(&item).map_err(|_| Error::Corrupt)?);
+        let target = bucket_len(plain_len.max(plain.len()));
+        plain.resize(target, b' ');
+        let inner = Zeroizing::new(self.item.seal(&aad(HIDDEN_ITEM_PURPOSE, epoch, &id), &plain)?);
         outer_seal(outer, epoch, id, &inner)
     }
 }
 
-pub fn chaff_rank(master: &Key, id: Id) -> [u8; 8] {
-    let mut input = master.as_bytes().to_vec();
-    input.extend_from_slice(b"tessera/chaff/order/v1");
-    input.extend_from_slice(id.as_bytes());
-    let digest = digest::digest(&digest::SHA256, &input);
-    let mut rank = [0u8; 8];
-    rank.copy_from_slice(&digest.as_ref()[..8]);
-    rank
+pub fn lineage() -> Result<Vector> {
+    let mut vector = Vector::default();
+    vector.set(Id::random()?, 1);
+    Ok(vector)
+}
+
+pub fn fresh(device: Id) -> Result<Vector> {
+    derive([&lineage()?], device)
+}
+
+pub fn ticker(device: Id) -> Id {
+    let digest = digest::digest(&digest::SHA256, &[b"tessera/opaque/ticker/v1".as_slice(), device.as_bytes()].concat());
+    let mut id = Id::default();
+    id.0.copy_from_slice(&digest.as_ref()[..ID_LEN]);
+    id
+}
+
+pub fn derive<'a>(replaced: impl IntoIterator<Item = &'a Vector>, device: Id) -> Result<Vector> {
+    let mut vector = Vector::joined(replaced);
+    vector.advance(ticker(device))?;
+    Ok(vector)
+}
+
+pub fn random_below(bound: usize) -> Result<usize> {
+    if bound == 0 {
+        return Ok(0);
+    }
+    let mut bytes = [0u8; 8];
+    crate::crypto::fill_random(&mut bytes)?;
+    Ok((u64::from_be_bytes(bytes) % bound as u64) as usize)
+}
+
+pub fn random_unit() -> Result<f64> {
+    let mut bytes = [0u8; 8];
+    crate::crypto::fill_random(&mut bytes)?;
+    Ok((u64::from_be_bytes(bytes) >> 11) as f64 / (1u64 << 53) as f64)
+}
+
+pub fn pair_cap(opaque_ids: usize) -> usize {
+    (PAIR_SHARE * opaque_ids as f64).floor() as usize
 }
 
 #[cfg(test)]

@@ -17,7 +17,6 @@ QtObject {
     readonly property color selection: dark ? "#262c35" : "#e6e9ef"
     readonly property color danger: dark ? "#f05252" : "#d93a3a"
     readonly property color warning: dark ? "#f5b544" : "#b0730a"
-    readonly property color success: dark ? "#34c759" : "#1f9d4d"
     readonly property color synced: dark ? "#6fc28b" : "#2a8a52"
     readonly property color letter: "#edeff2"
     readonly property color logoTile: "#f2f3f5"
@@ -58,7 +57,6 @@ QtObject {
     readonly property int controlHeightCompact: 32
     readonly property int controlHeightSmall: 26
     readonly property int fieldHeight: 34
-    readonly property int pageMargin: 16
     readonly property int pageWidth: 680
     readonly property int dialogPadding: 18
     readonly property int sheetPaddingV: 14

@@ -177,7 +177,7 @@ class MarkdownNoteTest {
                     !it.contains("**") && !it.contains("# Trip") && !it.contains("- [x]") && !it.contains("|")
             } == true
         }
-        assertTrue("the rendered note keeps the Note label", shown("Note"))
+        assertTrue("the rendered note keeps the Note label", shown(app.getString(R.string.field_note)))
         assertTrue("the rendered note keeps the one-tap copy icon", compose.exists("mdCopyIcon"))
 
         assertFalse(compose.exists("mdLinkDialog"))
@@ -292,13 +292,17 @@ class MarkdownNoteTest {
 
     @Test
     fun aProtectedMarkdownNoteCopiesAsSensitive() {
-        createNote("Secret note", "# Secret\n- code")
+        createNote("Secret note", "# Secret\n- code\n\nSee [mail](mailto:me@example.com)")
         runBlocking {
             val id = app.vault.entries.value.first { it.title == "Secret note" }.id
-            app.vault.update(id, listOf(FieldValue("notes", "# Secret\n- code", true)), null)
+            app.vault.update(id, listOf(FieldValue("notes", "# Secret\n- code\n\nSee [mail](mailto:me@example.com)", true)), null)
         }
         open("Secret note")
         waitFor("noteMarkdown")
+        assertTrue("a protected note is masked on screen", compose.exists("noteMarkdownMasked"))
+        assertFalse("the protected body is not shown in the clear", shown("code"))
+        assertTrue("there is a reveal control", compose.exists("noteMarkdownReveal"))
+
         compose.onNodeWithTag("mdCopyRaw").performScrollTo().performClick()
         compose.waitUntil(10_000) { clipboard()?.contains("# Secret") == true }
         var sensitive = false
@@ -313,6 +317,95 @@ class MarkdownNoteTest {
         assertTrue("a protected note copy keeps the protected flag", sensitive)
         compose.onNodeWithTag("mdCopyRendered").performScrollTo().performClick()
         compose.waitUntil(10_000) { clipboard()?.contains("Secret") == true && !clipboard()!!.contains("# Secret") }
+
+        compose.onNodeWithTag("noteMarkdownReveal").performClick()
+        waitForText("mail")
+        waitGone("noteMarkdownMasked")
+        compose.onAllNodes(hasTestTag("md:paragraph") and hasText("mail", substring = true), useUnmergedTree = true)[0].performScrollTo().performClick()
+        waitFor("mdLinkDialog")
+        compose.onNodeWithTag("mdLinkCopy").performClick()
+        compose.waitUntil(10_000) { clipboard() == "mailto:me@example.com" }
+        var linkSensitive = false
+        instrumentation.uiAutomation.adoptShellPermissionIdentity("android.permission.READ_CLIPBOARD_IN_BACKGROUND")
+        try {
+            instrumentation.runOnMainSync {
+                linkSensitive = app.getSystemService(ClipboardManager::class.java).primaryClipDescription?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
+            }
+        } finally {
+            instrumentation.uiAutomation.dropShellPermissionIdentity()
+        }
+        assertTrue("a link copied out of a protected note keeps the protected flag", linkSensitive)
+        compose.onNodeWithTag("back").performClick()
+    }
+
+    @Test
+    fun noteBodiesAreFoundThroughTheCoreAndProtectedOnesAreNot() {
+        createNote("Trip", "# Rome\nBook the Colosseum tour")
+        val secret = createNote("Secret", "the pantry code is hiddenword")
+        runBlocking { app.vault.update(secret, listOf(FieldValue("notes", "the pantry code is hiddenword", true)), null) }
+        val entries = app.vault.entries.value
+        val found = app.vault.search(entries, "colosseum", emptyList(), System.currentTimeMillis())
+        assertEquals(listOf("Trip"), found.map { it.title })
+        assertTrue("a protected note body is not searchable", app.vault.search(entries, "hiddenword", emptyList(), System.currentTimeMillis()).isEmpty())
+    }
+
+    @Test
+    fun aLegacyNoteWithoutAnOptionShowsPlainUntilSwitchedOn() {
+        val id = createNote("Legacy", "# Plan\n- one")
+        runBlocking { app.vault.update(id, listOf(FieldValue("option.markdown", null, false)), null) }
+        assertEquals(null, option(id))
+        open("Legacy")
+        waitFor("field:notes")
+        assertFalse("a note without an option stays plain on the read screen", compose.exists("noteMarkdown"))
+        compose.onNodeWithTag("edit").performClick()
+        waitFor("edit:notes")
+        waitFor("optionMarkdown")
+        compose.onNodeWithTag("optionMarkdown").assertIsOff()
+        assertFalse("the editor does not promise detected Markdown it will not save", compose.exists("optionMarkdownDetected"))
+        compose.onNodeWithTag("edit:title").performScrollTo().performTextInput(" 2")
+        compose.onNodeWithTag("save").performClick()
+        waitFor("title")
+        waitFor("field:notes")
+        assertEquals("a title-only save stores no option", null, option(id))
+
+        compose.onNodeWithTag("edit").performClick()
+        waitFor("edit:notes")
+        compose.onNodeWithTag("optionMarkdown").performScrollTo().performClick()
+        compose.onNodeWithTag("optionMarkdown").assertIsOn()
+        compose.onNodeWithTag("save").performClick()
+        waitFor("title")
+        waitFor("noteMarkdown")
+        assertEquals("switching the legacy note on stores an explicit on", "on", option(id))
+        compose.onNodeWithTag("back").performClick()
+    }
+
+    @Test
+    fun togglingBackToDetectedLeavesNoStaleDraftAcrossRecreation() {
+        val id = createNote("Draft rotate", "# Trip\n- one")
+        open("Draft rotate")
+        waitFor("noteMarkdown")
+        compose.onNodeWithTag("edit").performClick()
+        waitFor("edit:notes")
+        waitFor("optionMarkdown")
+        compose.onNodeWithTag("optionMarkdown").assertIsOn()
+        compose.onNodeWithTag("optionMarkdown").performScrollTo().performClick()
+        compose.onNodeWithTag("optionMarkdown").assertIsOff()
+        compose.activityRule.scenario.recreate()
+        waitFor("edit:notes")
+        waitFor("optionMarkdown")
+        compose.onNodeWithTag("optionMarkdown").assertIsOff()
+        compose.onNodeWithTag("optionMarkdown").performScrollTo().performClick()
+        compose.onNodeWithTag("optionMarkdown").assertIsOn()
+        assertTrue("back at detected the hint returns", compose.exists("optionMarkdownDetected"))
+        compose.activityRule.scenario.recreate()
+        waitFor("edit:notes")
+        waitFor("optionMarkdown")
+        compose.onNodeWithTag("optionMarkdown").assertIsOn()
+        assertTrue("the explicit off is not resurrected after rotation", compose.exists("optionMarkdownDetected"))
+        compose.onNodeWithTag("save").performClick()
+        waitFor("title")
+        waitFor("noteMarkdown")
+        assertEquals("no explicit value is stored", "auto", option(id))
         compose.onNodeWithTag("back").performClick()
     }
 
@@ -347,7 +440,7 @@ class MarkdownNoteTest {
         compose.onAllNodes(hasTestTag("md:paragraph") and hasText("me", substring = true), useUnmergedTree = true)[0].performScrollTo().performClick()
         waitFor("mdLinkDialog")
         compose.onNodeWithTag("mdLinkOpen").assertDoesNotExist()
-        assertTrue("a non-web link shows a plain Link title", shown("Link"))
+        assertTrue("a non-web link shows a plain Link title", shown(app.getString(R.string.markdown_link_title)))
         compose.onNodeWithTag("mdLinkCopy").performClick()
         compose.waitUntil(10_000) { clipboard() == "mailto:me@example.com" }
         waitGone("mdLinkDialog")

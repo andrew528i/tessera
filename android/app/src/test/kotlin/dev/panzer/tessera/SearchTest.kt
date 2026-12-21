@@ -19,7 +19,7 @@ import uniffi.tessera.Kind
 import uniffi.tessera.Tag
 
 class SearchTest {
-    private fun entry(id: String, title: String, username: String? = null, url: String? = null, group: String? = null, tags: List<Tag> = emptyList(), kind: Kind = Kind.LOGIN, notes: String? = null) = Entry(
+    private fun entry(id: String, title: String, username: String? = null, url: String? = null, group: String? = null, tags: List<Tag> = emptyList(), kind: Kind = Kind.LOGIN) = Entry(
         id = id,
         kind = kind,
         title = title,
@@ -35,7 +35,6 @@ class SearchTest {
         trashed = null,
         used = null,
         tags = tags,
-        notes = notes,
     )
 
     private val entries = listOf(
@@ -56,15 +55,6 @@ class SearchTest {
         assertEquals(listOf("Wi-Fi HomeNet", "Office"), Search.narrow(tagged, GroupFilter.All, Tag.WIFI).map { it.title })
         assertEquals(listOf("Office"), Search.narrow(tagged, GroupFilter.Group("Work"), Tag.WIFI).map { it.title })
         assertEquals(Tag.entries.size, Tag.entries.map(Tags::name).toSet().size)
-    }
-
-    @Test
-    fun wordsInANoteBodyFindTheNote() {
-        val note = entry("9", "Trip", kind = Kind.NOTE, notes = "# Rome\nBook the Colosseum tour")
-        val found = Search.filter(entries + note, "colosseum", GroupFilter.All)
-        assertEquals(listOf("Trip"), found.map { it.title })
-        val both = Search.filter(entries + note, "rome colosseum", GroupFilter.All)
-        assertEquals(listOf("Trip"), both.map { it.title })
     }
 
     @Test

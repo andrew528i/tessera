@@ -5,11 +5,14 @@ import dev.panzer.tessera.ui.MarkdownItem
 import dev.panzer.tessera.ui.MarkdownSpan
 import dev.panzer.tessera.ui.boundedLinkTarget
 import dev.panzer.tessera.ui.canOpenLink
+import dev.panzer.tessera.ui.fitTableWidths
 import dev.panzer.tessera.ui.linkTarget
 import dev.panzer.tessera.ui.looksMarkdown
 import dev.panzer.tessera.ui.markdownPlainText
+import dev.panzer.tessera.ui.markdownTooLarge
 import dev.panzer.tessera.ui.parseInline
 import dev.panzer.tessera.ui.parseMarkdown
+import androidx.compose.ui.unit.dp
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -183,5 +186,29 @@ class MarkdownTest {
         assertTrue(nested.isNotEmpty())
         val elapsed = (System.nanoTime() - started) / 1_000_000
         assertTrue("took ${elapsed}ms", elapsed < 3000)
+        assertTrue(markdownTooLarge("x".repeat(80_001)))
+        assertFalse(markdownTooLarge("x".repeat(80_000)))
+    }
+
+    @Test
+    fun linksWithAPortAndBlankTargetsAreHandled() {
+        assertEquals("https://example.com:8080/venue", linkTarget("example.com:8080/venue"))
+        assertEquals("https://localhost:3000", linkTarget("localhost:3000"))
+        assertEquals("https://example.com/path", linkTarget("https://example.com/path"))
+        assertEquals("mailto:me@example.com", linkTarget("mailto:me@example.com"))
+        assertEquals(null, linkTarget("   "))
+        assertTrue(canOpenLink(linkTarget("example.com:8080/venue")!!))
+        assertTrue(parseInline("[a](   )").all { it is MarkdownSpan.Text })
+        assertTrue(parseInline("[a]()").all { it is MarkdownSpan.Text })
+    }
+
+    @Test
+    fun tablesFillTheCardWidthAndScrollOnlyWhenWider() {
+        val narrow = fitTableWidths(listOf(100.dp, 50.dp), 300.dp)
+        assertEquals(300f, narrow.fold(0f) { sum, width -> sum + width.value }, 0.5f)
+        assertEquals(200f, narrow[0].value, 0.5f)
+        assertEquals(100f, narrow[1].value, 0.5f)
+        val wider = listOf(200.dp, 200.dp)
+        assertEquals(wider, fitTableWidths(wider, 300.dp))
     }
 }

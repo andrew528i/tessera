@@ -1973,11 +1973,12 @@ impl Controller {
     }
 
     pub fn change_password(&mut self, current: Zeroizing<String>, new: Zeroizing<String>, confirm: Zeroizing<String>, hidden: Zeroizing<String>, hidden_confirm: Zeroizing<String>) {
-        if new.chars().count() < 8 {
+        let keep = !hidden.is_empty() && new.is_empty() && confirm.is_empty();
+        if !keep && new.chars().count() < 8 {
             self.failed("The master password needs at least 8 characters");
             return;
         }
-        if new.as_str() != confirm.as_str() {
+        if !keep && new.as_str() != confirm.as_str() {
             self.failed("The passwords do not match");
             return;
         }
@@ -1994,6 +1995,10 @@ impl Controller {
                 self.failed("The hidden password must be different from the ordinary one");
                 return;
             }
+        }
+        if keep {
+            self.mutate(move |client| client.create_hidden_space(&current, &hidden), "Hidden space created");
+            return;
         }
         self.mutate(
             move |client| {
@@ -3924,6 +3929,20 @@ mod tests {
         assert!(format!("{:?}", client.entries().unwrap()).contains("Hidden entry"));
         client.lock_session();
         assert!(client.unlock("wrong password").is_err());
+    }
+
+    #[test]
+    fn a_hidden_space_created_later_keeps_the_master_password() {
+        let daemon = Daemon::start();
+        let client = daemon.client();
+        assert!(client.create_hidden_space("wrong password", "quiet hidden").is_err());
+        client.create_hidden_space(crate::testing::MASTER, "quiet hidden").unwrap();
+        client.lock_session();
+        assert!(client.unlock("quiet hidden").is_ok());
+        assert!(client.status().unwrap().hidden);
+        client.lock_session();
+        assert!(client.unlock(crate::testing::MASTER).is_ok(), "the master password still opens the ordinary vault");
+        assert!(!client.status().unwrap().hidden);
     }
 
     #[test]

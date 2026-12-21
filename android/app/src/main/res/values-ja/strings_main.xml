@@ -131,6 +131,9 @@
     <string name="hidden_repeat">隠しパスワードを再入力</string>
     <string name="hidden_different">隠しパスワードはマスターパスワードと異なる必要があります</string>
     <string name="hidden_create_option">隠しスペースを作成</string>
+    <string name="hidden_keep_password">現在のパスワードを使い続ける場合は、新しいパスワードを空のままにしてください。</string>
+    <string name="hidden_created">隠しスペースを作成しました。開くには隠しパスワードでロックを解除してください。</string>
+    <string name="hidden_creating">作成中…</string>
     <string name="hidden_warning_waiting">否認可能性が弱まります：まだすべての端末が隠しスペースに対応していません</string>
     <string name="hidden_warning_size">否認可能性が弱まります：隠しスペースが目標サイズを超えています</string>
 </resources>

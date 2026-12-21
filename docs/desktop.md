@@ -66,7 +66,7 @@ Tessera Desktop is a compact window for Wayland desktops. It comes as a Home Man
 - **The same vault:** groups, search, tags, cards shown as on the phone, website icons shared from your other devices, History, Trash, password check, generator, Journal, devices, and an Import and export section with the same review and row preview as the phone. A multi-select of entries reads Ctrl or Shift click, moves to a group or the trash, and asks before trashing more than one entry.
 - **Appearance and language:** System, Light or Dark, and the same nine languages as the phone.
 - **Lock:** after 15 minutes, 1 hour, 4 hours, 24 hours (the default) or Never, and on screen lock. Lock with the button or Ctrl+L; a visible Lock stays available.
-- **Hidden space:** on a locked Desktop the same shortcut accepts the hidden password and opens the hidden space; after locking, the ordinary password opens the ordinary vault again. Create it with one quiet line at vault setup, or through Settings → Change master password → Create a hidden space. See [hidden-space.md](hidden-space.md).
+- **Hidden space:** on a locked Desktop the same shortcut accepts the hidden password and opens the hidden space; after locking, the ordinary password opens the ordinary vault again. Create it with one quiet line at vault setup, or through Settings → Change master password → Create a hidden space, leaving the new password empty to keep the current one. See [hidden-space.md](hidden-space.md).
 - **Files:** double-clicking a `.tessera` file opens Tessera Desktop's import. Exporting a passkey writes it to a file with a warning that the file holds the passkey itself.
 
 ## Security of the daemon

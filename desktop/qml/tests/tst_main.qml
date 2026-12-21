@@ -166,6 +166,28 @@ TestCase {
         settle()
     }
 
+    function test_a_hidden_space_can_be_created_keeping_the_master_password() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("settings")
+        settle()
+        press("changePasswordButton")
+        settle()
+        const dialog = findChild(main, "changePasswordDialog")
+        named("changeCurrent").field.text = "correct horse"
+        verify(!named("changeKeepHint").visible)
+        press("changeHiddenToggle")
+        settle()
+        verify(named("changeKeepHint").visible)
+        named("changeHidden").field.text = "quiet hidden"
+        named("changeHiddenRepeat").field.text = "quiet hidden"
+        dialog.accept()
+        settle()
+        compare(fake.last("changePassword"), ["changePassword", "correct horse", "", "", "quiet hidden", "quiet hidden"])
+        dialog.close()
+        settle()
+    }
+
     function test_hidden_space_deniability_warning_is_shown_inside_the_hidden_space() {
         fake.info = Object.assign({}, fake.info, {
             "vault": true, "unlocked": true, "hidden": true,

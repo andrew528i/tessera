@@ -2713,6 +2713,11 @@
         <translation>Repita a nova senha</translation>
     </message>
     <message>
+        <location filename="../qml/MainWindow.qml" line="3516"/>
+        <source>Leave the new password empty to keep the current one.</source>
+        <translation>Deixe a nova senha vazia para manter a atual.</translation>
+    </message>
+    <message>
         <location filename="../qml/MainWindow.qml" line="3104"/>
         <source>The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password. Enter it once to bring them back.</source>
         <translation>A senha mestra foi alterada em dois dispositivos ao mesmo tempo. Algumas alterações neste computador foram salvas com outra senha. Digite uma vez para trazê-los de volta.</translation>
@@ -3618,6 +3623,11 @@
         <location filename="rust.cpp" line="39"/>
         <source>Lock</source>
         <translation>Bloquear</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="40"/>
+        <source>Hidden space created</source>
+        <translation>Espaço oculto criado</translation>
     </message>
     <message>
         <location filename="rust.cpp" line="40"/>

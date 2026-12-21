@@ -135,6 +135,9 @@
     <string name="hidden_repeat">Ripeti la password nascosta</string>
     <string name="hidden_different">La password nascosta deve essere diversa dalla password principale</string>
     <string name="hidden_create_option">Crea uno spazio nascosto</string>
+    <string name="hidden_keep_password">Lascia vuota la nuova password per mantenere quella attuale.</string>
+    <string name="hidden_created">Spazio nascosto creato. Sblocca con la password nascosta per aprirlo.</string>
+    <string name="hidden_creating">Creazione…</string>
     <string name="hidden_warning_waiting">La negazione è più debole: non tutti i dispositivi comprendono ancora lo spazio nascosto</string>
     <string name="hidden_warning_size">La negazione è più debole: lo spazio nascosto è più grande del suo obiettivo</string>
 </resources>

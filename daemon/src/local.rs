@@ -332,6 +332,7 @@ impl Session {
             }
             Request::ChangePassword { current, new } => self.change_password(&current, &new),
             Request::ChangePasswordWithHidden { current, new, hidden } => self.change_password_with_hidden(&current, &new, Some(&hidden)),
+            Request::CreateHiddenSpace { current, hidden } => self.create_hidden_space(&current, &hidden),
             Request::Sync => self.shared.handle.block_on(self.shared.sync_all()).and_then(ok),
             Request::Devices => devices(&self.shared),
             Request::Invite { name } => invite(&self.shared, vault, name.as_deref()),
@@ -656,6 +657,17 @@ impl Session {
                 Err(error)
             }
         }
+    }
+
+    fn create_hidden_space(&mut self, current: &Secret, hidden: &Secret) -> Reply {
+        check_password(hidden)?;
+        if hidden.as_bytes() == current.as_bytes() {
+            return Err(ApiError::new(ErrorCode::Invalid, "the hidden password must be different from the ordinary one"));
+        }
+        self.vault.as_mut().ok_or_else(locked)?.create_hidden_space(current.as_bytes(), hidden.as_bytes())?;
+        self.dirty = true;
+        self.shared.wake.notify_one();
+        done()
     }
 
 }

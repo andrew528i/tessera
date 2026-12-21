@@ -135,6 +135,9 @@
     <string name="hidden_repeat">Répétez le mot de passe caché</string>
     <string name="hidden_different">Le mot de passe caché doit différer du mot de passe principal</string>
     <string name="hidden_create_option">Créer un espace caché</string>
+    <string name="hidden_keep_password">Laissez le nouveau mot de passe vide pour garder l\'actuel.</string>
+    <string name="hidden_created">Espace caché créé. Déverrouillez avec le mot de passe caché pour l\'ouvrir.</string>
+    <string name="hidden_creating">Création…</string>
     <string name="hidden_warning_waiting">Le déni est plus faible : tous les appareils ne comprennent pas encore l’espace caché</string>
     <string name="hidden_warning_size">Le déni est plus faible : l’espace caché dépasse sa cible</string>
 </resources>

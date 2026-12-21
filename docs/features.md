@@ -51,7 +51,7 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 
 ## Hidden space
 
-A second password can open a separate set of entries inside the same vault. There is no settings item; it is created during vault setup or through Settings → Security → Change master password → Create a hidden space. It protects against someone who forces the ordinary password, not against everything: [hidden-space.md](hidden-space.md) explains the limits openly.
+A second password can open a separate set of entries inside the same vault. There is no settings item; it is created during vault setup or through Settings → Security → Change master password → Create a hidden space, with the new password left empty to keep the current one. It protects against someone who forces the ordinary password, not against everything: [hidden-space.md](hidden-space.md) explains the limits openly.
 
 ## Private by default
 

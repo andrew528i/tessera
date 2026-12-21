@@ -2,7 +2,7 @@
 
 A second password opens a different set of entries that lives inside the same vault. Nobody can prove that the second set exists: not from the vault file, not from sync traffic, and not from the app's screens or logs. A typical use is someone forcing the owner to unlock Tessera: the owner gives the ordinary password or a fingerprint and sees an ordinary, lived-in vault.
 
-The feature is for people who know about it. There is no settings item. There is one quiet line while a vault is created, "Add a hidden space (optional)", and it can also be created later through Settings → Security → Change master password → Create a hidden space. A hidden password equal to the ordinary one is refused.
+The feature is for people who know about it. There is no settings item. There is one quiet line while a vault is created, "Add a hidden space (optional)", and it can also be created later through Settings → Security → Change master password → Create a hidden space; leave the new password empty to keep the current one. A hidden password equal to the ordinary one is refused.
 
 ## Threat model
 

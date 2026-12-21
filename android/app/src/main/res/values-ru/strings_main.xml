@@ -140,6 +140,9 @@
     <string name="hidden_repeat">Повторите скрытый пароль</string>
     <string name="hidden_different">Скрытый пароль должен отличаться от мастер-пароля</string>
     <string name="hidden_create_option">Создать скрытое пространство</string>
+    <string name="hidden_keep_password">Оставьте новый пароль пустым, чтобы сохранить текущий.</string>
+    <string name="hidden_created">Скрытое пространство создано. Чтобы открыть его, разблокируйте Tessera скрытым паролем.</string>
+    <string name="hidden_creating">Создание…</string>
     <string name="hidden_warning_waiting">Правдоподобное отрицание слабее: пока не все устройства понимают скрытое пространство</string>
     <string name="hidden_warning_size">Правдоподобное отрицание слабее: скрытое пространство больше целевого размера</string>
 </resources>

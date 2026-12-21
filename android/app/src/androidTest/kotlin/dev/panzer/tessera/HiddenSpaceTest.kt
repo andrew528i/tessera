@@ -375,4 +375,35 @@ class HiddenSpaceTest {
         assertTrue("the hidden space opens again after locking the ordinary one", app.vault.isHidden())
         leaveFresh(next)
     }
+
+    @Test
+    fun createsLaterKeepingTheMasterPassword() {
+        assumeTrue("needs a freshly installed app, run make check", arguments.getString("fresh") != null)
+        fresh(ordinary)
+        createFromUi(ordinary, "Kept phone", null)
+        val laterHidden = "kept hidden battery"
+
+        compose.onNodeWithTag("settings").performClick()
+        waitFor("changePassword")
+        compose.onNodeWithTag("changePassword").performScrollTo().performClick()
+        waitFor("currentPassword")
+        type("currentPassword", ordinary)
+        compose.onNodeWithTag("confirmChange").assertIsNotEnabled()
+        compose.onNodeWithTag("hiddenCreateToggle").performClick()
+        waitFor("hiddenPassword")
+        type("hiddenPassword", laterHidden)
+        type("hiddenRepeat", laterHidden)
+        compose.onNodeWithTag("confirmChange").assertIsEnabled().performClick()
+        compose.waitUntil(30_000) { !compose.exists("confirmChange") }
+        compose.onNodeWithTag("back").performScrollTo().performClick()
+        waitFor("entries")
+
+        compose.onNodeWithTag("lock").performClick()
+        waitFor("password")
+        unlockUi(laterHidden, hiddenSpace = true)
+        compose.onNodeWithTag("lock").performClick()
+        waitFor("password")
+        unlockUi(ordinary, hiddenSpace = false)
+        leaveFresh(ordinary)
+    }
 }

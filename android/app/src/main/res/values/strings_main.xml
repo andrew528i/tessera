@@ -134,6 +134,9 @@
     <string name="hidden_repeat">Repeat the hidden password</string>
     <string name="hidden_different">The hidden password must be different from the master password</string>
     <string name="hidden_create_option">Create a hidden space</string>
+    <string name="hidden_keep_password">Leave the new password empty to keep the current one.</string>
+    <string name="hidden_created">Hidden space created. Unlock with the hidden password to open it.</string>
+    <string name="hidden_creating">Creating…</string>
     <string name="hidden_warning_waiting">Deniability is weaker: not every device understands the hidden space yet</string>
     <string name="hidden_warning_size">Deniability is weaker: the hidden space is larger than its target</string>
 </resources>

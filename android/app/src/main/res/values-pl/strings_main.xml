@@ -140,6 +140,9 @@
     <string name="hidden_repeat">Powtórz ukryte hasło</string>
     <string name="hidden_different">Ukryte hasło musi różnić się od hasła głównego</string>
     <string name="hidden_create_option">Utwórz ukrytą przestrzeń</string>
+    <string name="hidden_keep_password">Zostaw nowe hasło puste, aby zachować obecne.</string>
+    <string name="hidden_created">Utworzono ukrytą przestrzeń. Odblokuj ukrytym hasłem, aby ją otworzyć.</string>
+    <string name="hidden_creating">Tworzenie…</string>
     <string name="hidden_warning_waiting">Zaprzeczalność jest słabsza: nie wszystkie urządzenia rozumieją jeszcze ukrytą przestrzeń</string>
     <string name="hidden_warning_size">Zaprzeczalność jest słabsza: ukryta przestrzeń jest większa niż jej cel</string>
 </resources>

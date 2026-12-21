@@ -902,6 +902,16 @@ impl Client {
         .map(drop)
     }
 
+    pub fn create_hidden_space(&self, current: &str, hidden: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(
+            &mut session,
+            &Request::CreateHiddenSpace { current: Zeroizing::new(current.to_owned()), hidden: Zeroizing::new(hidden.to_owned()) },
+            REQUEST_TIMEOUT,
+        )
+        .map(drop)
+    }
+
     pub fn recover(&self, password: &str) -> Outcome<u64> {
         let mut session = guard(&self.session);
         self.call::<u64>(&mut session, &Request::Recover { password: Zeroizing::new(password.to_owned()) }, REQUEST_TIMEOUT)

@@ -134,6 +134,9 @@
     <string name="hidden_repeat">Verstecktes Passwort wiederholen</string>
     <string name="hidden_different">Das versteckte Passwort muss sich vom Master-Passwort unterscheiden</string>
     <string name="hidden_create_option">Versteckten Bereich erstellen</string>
+    <string name="hidden_keep_password">Lass das neue Passwort leer, um das aktuelle zu behalten.</string>
+    <string name="hidden_created">Versteckter Bereich erstellt. Entsperre mit dem versteckten Passwort, um ihn zu öffnen.</string>
+    <string name="hidden_creating">Wird erstellt…</string>
     <string name="hidden_warning_waiting">Die Abstreitbarkeit ist schwächer: Noch versteht nicht jedes Gerät den versteckten Bereich</string>
     <string name="hidden_warning_size">Die Abstreitbarkeit ist schwächer: Der versteckte Bereich ist größer als sein Ziel</string>
 </resources>

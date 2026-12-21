@@ -520,20 +520,27 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val hiddenOk = !hiddenOpen || (hidden.length >= 8 && hidden == hiddenRepeat && hidden != current && hidden != new)
+    val keepPassword = hiddenOpen && new.isEmpty() && repeat.isEmpty()
 
-    fun ready() = !busy && current.isNotEmpty() && new.length >= 8 && new == repeat && hiddenOk
+    fun ready() = !busy && current.isNotEmpty() && (keepPassword || new.length >= 8 && new == repeat) && hiddenOk
 
     fun change() {
         if (!ready()) return
         busy = true
         scope.launch(Dispatchers.Main.immediate) {
-            runCatching { app.vault.changePassword(current, new, if (hiddenOpen) hidden else null) }
-                .onSuccess {
-                    app.biometric.disable()
-                    app.settings.setBiometric(false)
-                    onDone(resources.getString(R.string.settings_password_changed))
-                }
-                .onFailure { error = describe(context, it) }
+            if (keepPassword) {
+                runCatching { app.vault.createHiddenSpace(current, hidden) }
+                    .onSuccess { onDone(resources.getString(R.string.hidden_created)) }
+                    .onFailure { error = describe(context, it) }
+            } else {
+                runCatching { app.vault.changePassword(current, new, if (hiddenOpen) hidden else null) }
+                    .onSuccess {
+                        app.biometric.disable()
+                        app.settings.setBiometric(false)
+                        onDone(resources.getString(R.string.settings_password_changed))
+                    }
+                    .onFailure { error = describe(context, it) }
+            }
             busy = false
         }
     }
@@ -553,12 +560,13 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
                     if (repeat.isNotEmpty() && repeat != new) Text(stringResource(R.string.settings_passwords_differ), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
                     QuietButton(stringResource(R.string.hidden_create_option), onClick = { hiddenOpen = !hiddenOpen }, flush = true, tag = "hiddenCreateToggle")
                     if (hiddenOpen) {
+                        if (keepPassword) Text(stringResource(R.string.hidden_keep_password), color = Palette.muted, style = MaterialTheme.typography.bodySmall)
                         TesseraTextField(hidden, { hidden = it }, stringResource(R.string.hidden_password), secret = true, tag = "hiddenPassword")
                         TesseraTextField(hiddenRepeat, { hiddenRepeat = it }, stringResource(R.string.hidden_repeat), secret = true, tag = "hiddenRepeat")
                         if (hidden.isNotEmpty() && (hidden == current || hidden == new)) Text(stringResource(R.string.hidden_different), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
                         if (hiddenRepeat.isNotEmpty() && hiddenRepeat != hidden) Text(stringResource(R.string.settings_passwords_differ), color = Palette.warning, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text(stringResource(R.string.settings_password_spreads), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
+                    if (!keepPassword) Text(stringResource(R.string.settings_password_spreads), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
                     error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
                 }
             },
@@ -567,7 +575,16 @@ private fun ChangePassword(onDone: (String?) -> Unit) {
                     enabled = ready(),
                     onClick = { change() },
                     modifier = Modifier.testTag("confirmChange"),
-                ) { Text(if (busy) stringResource(R.string.settings_changing) else stringResource(R.string.settings_change)) }
+                ) {
+                    Text(
+                        when {
+                            busy && keepPassword -> stringResource(R.string.hidden_creating)
+                            busy -> stringResource(R.string.settings_changing)
+                            keepPassword -> stringResource(R.string.edit_create)
+                            else -> stringResource(R.string.settings_change)
+                        },
+                    )
+                }
             },
             dismissButton = { TextButton(onClick = { onDone(null) }, enabled = !busy) { Text(stringResource(R.string.settings_cancel)) } },
         )

@@ -61,6 +61,7 @@ pub enum Request {
     Health,
     ChangePassword { current: Secret, new: Secret },
     ChangePasswordWithHidden { current: Secret, new: Secret, hidden: Secret },
+    CreateHiddenSpace { current: Secret, hidden: Secret },
     Sync,
     Devices,
     Invite { #[serde(default)] name: Option<String> },

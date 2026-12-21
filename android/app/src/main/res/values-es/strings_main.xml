@@ -135,6 +135,9 @@
     <string name="hidden_repeat">Repite la contraseña oculta</string>
     <string name="hidden_different">La contraseña oculta debe ser diferente de la contraseña maestra</string>
     <string name="hidden_create_option">Crear un espacio oculto</string>
+    <string name="hidden_keep_password">Deja vacía la nueva contraseña para conservar la actual.</string>
+    <string name="hidden_created">Espacio oculto creado. Desbloquea con la contraseña oculta para abrirlo.</string>
+    <string name="hidden_creating">Creando…</string>
     <string name="hidden_warning_waiting">La negación es más débil: aún no todos los dispositivos entienden el espacio oculto</string>
     <string name="hidden_warning_size">La negación es más débil: el espacio oculto es más grande que su objetivo</string>
 </resources>

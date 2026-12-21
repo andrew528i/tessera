@@ -215,6 +215,7 @@ pub struct Controller {
     details_has_totp: bool,
     details_period: i32,
     details_refresh_pending: bool,
+    pending_history: Option<String>,
     locking: bool,
     reload_error: String,
     clipboard_value: Option<Zeroizing<String>>,
@@ -284,6 +285,7 @@ impl Controller {
             details_has_totp: false,
             details_period: 30,
             details_refresh_pending: false,
+            pending_history: None,
             locking: false,
             reload_error: String::new(),
             clipboard_value: None,
@@ -1783,6 +1785,7 @@ impl Controller {
                     Err(failure) if failure.locked() => controller.unlock_required(),
                     Err(failure) => controller.failed(failure.message()),
                 }
+                controller.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
             },
         );
     }
@@ -1850,11 +1853,25 @@ impl Controller {
     }
 
     pub fn load_history(&mut self, path: String) {
-        self.screen("history", move |client| client.history(&path));
+        if self.locking {
+            return;
+        }
+        if self.reading_value || self.loading_entries {
+            self.pending_history = Some(path);
+            return;
+        }
+        self.pending_history = None;
+        self.screen("history", move |client| client.history_view(&path));
     }
 
-    pub fn revert_version(&mut self, path: String, version: String) {
-        self.mutate(move |client| client.revert(&path, &version), "Version restored");
+    pub fn revert_version(&mut self, path: String, version: String, message: String) {
+        self.mutate_outcome("Restoring", move |client| client.revert(&path, &version).map(|()| ((), message)), |_, ()| {});
+    }
+
+    fn load_queued_history(&mut self) {
+        if let Some(path) = self.pending_history.take() {
+            self.load_history(path);
+        }
     }
 
     pub fn restore_entries(&mut self, paths: Vec<String>) {
@@ -2104,6 +2121,7 @@ impl Controller {
         self.editor_main = None;
         self.editor_quick = None;
         self.pending_edit = None;
+        self.pending_history = None;
         self.last_search.clear();
         self.last_search_time = None;
         if let Some(pending) = self.pending_totp.take() {
@@ -2228,6 +2246,7 @@ impl Controller {
         {
             self.edit_entry(path);
         }
+        self.load_queued_history();
     }
 
     fn hidden_space(&self) -> bool {
@@ -2474,6 +2493,7 @@ impl Controller {
             || !self.client.unlocked()
             || self.details_path.is_empty()
         {
+            self.load_queued_history();
             return;
         }
         self.details_refresh_pending = false;

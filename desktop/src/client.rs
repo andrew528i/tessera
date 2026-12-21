@@ -20,6 +20,7 @@ use tessera_api::{
     Placement, Request, Response, Revealed, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView, WebsiteIconView,
 };
 use tessera_core::format::{masked_value, shown_value};
+use tessera_core::clock::Stamp;
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
@@ -295,7 +296,7 @@ impl Client {
         for name in names.into_iter().filter(|name| !values[*name].is_empty()) {
             let value = &values[name];
             if name == "urls" {
-                fields.extend(value.lines().enumerate().map(|(index, website)| {
+                fields.extend(value.lines().enumerate().filter(|(_, website)| !(wifi && is_settings_app(website))).map(|(index, website)| {
                     if let Some(package) = tessera_core::site::app(website) {
                         let stored = apps.iter().find(|app| app.package == package);
                         let title = stored
@@ -318,18 +319,9 @@ impl Client {
                 }));
                 continue;
             }
-            let label: String = if let Some(custom) = name.strip_prefix(CUSTOM_PREFIX) {
-                custom.to_owned()
-            } else {
-                let raw = match name.as_str() {
-                    "username" if wifi => "Network",
-                    _ => LABELS.iter().find(|(known, _)| known == name).map_or(name.as_str(), |(_, label)| label),
-                };
-                crate::native::tr(raw)
-            };
             fields.push(json!({
                 "name": name,
-                "label": label,
+                "label": field_label(name, wifi),
                 "value": value,
                 "shown": shown_value(name, value),
                 "masked": masked_value(name, value),
@@ -842,6 +834,54 @@ impl Client {
         self.call(&mut session, &Request::History { id: id(path)? }, REQUEST_TIMEOUT)
     }
 
+    pub fn history_view(&self, path: &str) -> Outcome<Value> {
+        let mut session = guard(&self.session);
+        let (item, current) = self.values(&mut session, path)?;
+        let versions: Vec<VersionView> = self.call(&mut session, &Request::History { id: id(path)? }, REQUEST_TIMEOUT)?;
+        let wifi = item.entry.tags.contains(&Tag::Wifi);
+        let mut shown = Vec::new();
+        for version in versions {
+            let mut values: BTreeMap<String, (Zeroizing<String>, bool)> = BTreeMap::new();
+            for field in version.fields.iter().filter(|field| in_history(&field.name)) {
+                let value = match &field.value {
+                    Some(value) => Zeroizing::new(value.clone()),
+                    None if field.protected => self.reveal_at(&mut session, path, &field.name, Some(version.version))?,
+                    None => Zeroizing::new(String::new()),
+                };
+                values.insert(field.name.clone(), (value, field.protected));
+            }
+            let mut names: Vec<&String> = values.keys().chain(current.keys().filter(|name| in_history(name))).collect();
+            names.sort_by_key(|name| (name.as_str() != "title", order(name), name.to_string()));
+            names.dedup();
+            let mut differs = Vec::new();
+            let mut fields = Vec::new();
+            for name in names {
+                let now = current.get(name).map_or("", String::as_str);
+                let then = values.get(name).map_or("", |(value, _)| value.as_str());
+                let changed = now.trim_end() != then.trim_end();
+                if changed {
+                    differs.push(field_label(name, wifi));
+                }
+                if then.is_empty() {
+                    continue;
+                }
+                let secret = values.get(name).is_some_and(|(_, protected)| *protected) || SECRET_FIELDS.contains(&name.as_str());
+                fields.push(json!({
+                    "name": name,
+                    "label": field_label(name, wifi),
+                    "value": then,
+                    "shown": shown_value(name, then),
+                    "masked": masked_value(name, then),
+                    "secret": secret,
+                    "multiline": MULTILINE_FIELDS.contains(&name.as_str()) || then.contains('\n'),
+                    "differs": changed,
+                }));
+            }
+            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "fields": fields }));
+        }
+        Ok(json!({ "path": path, "versions": shown }))
+    }
+
     pub fn revert(&self, path: &str, version: &str) -> Outcome<()> {
         let version: tessera_core::clock::Stamp = serde_json::from_str(version).map_err(|_| Failure::from("That version is no longer there"))?;
         let mut session = guard(&self.session);
@@ -1022,7 +1062,11 @@ impl Client {
     }
 
     fn reveal(&self, session: &mut Session, path: &str, field: &str) -> Outcome<Secret> {
-        match self.call::<Revealed>(session, &Request::Reveal { id: id(path)?, field: field.to_owned(), version: None }, REQUEST_TIMEOUT) {
+        self.reveal_at(session, path, field, None)
+    }
+
+    fn reveal_at(&self, session: &mut Session, path: &str, field: &str, version: Option<Stamp>) -> Outcome<Secret> {
+        match self.call::<Revealed>(session, &Request::Reveal { id: id(path)?, field: field.to_owned(), version }, REQUEST_TIMEOUT) {
             Ok(revealed) => Ok(revealed.value),
             Err(Failure::Message { raw, .. }) if raw == "no such item" => Ok(Zeroizing::new(String::new())),
             Err(failure) => Err(failure),
@@ -1077,6 +1121,7 @@ fn summary(entry: &Entry, now: f64) -> Value {
         "totpDigits": 6,
         "totpAlgorithm": "SHA1",
         "recent": if now - last < RECENT_SECONDS { last } else { 0.0 },
+        "modified": entry.modified,
         "tags": tags.join(","),
         "ending": "",
     })
@@ -1120,6 +1165,28 @@ fn order(name: &str) -> usize {
         None if name.starts_with(CUSTOM_PREFIX) => DETAIL_ORDER.len() + 1,
         None => DETAIL_ORDER.len(),
     }
+}
+
+fn field_label(name: &str, wifi: bool) -> String {
+    if let Some(custom) = name.strip_prefix(CUSTOM_PREFIX) {
+        return custom.to_owned();
+    }
+    let raw = match name {
+        "username" if wifi => "Network",
+        "title" => "Title",
+        "totp" => "One-time code",
+        "urls" => "Websites",
+        _ => label(name),
+    };
+    crate::native::tr(raw)
+}
+
+fn in_history(name: &str) -> bool {
+    !matches!(name, "group" | "trashed") && !name.starts_with("passkey.")
+}
+
+fn is_settings_app(website: &str) -> bool {
+    tessera_core::site::app(website).is_some_and(|package| package == "com.android.settings")
 }
 
 fn label(field: &str) -> &str {
@@ -1187,6 +1254,42 @@ mod tests {
 
     fn titles(entries: &[Value], key: &str) -> Vec<Value> {
         entries.iter().map(|entry| entry[key].clone()).collect()
+    }
+
+    #[test]
+    fn history_lists_what_each_version_held_and_what_differs_from_now() {
+        let vault = Vault::new();
+        let path = vault.add("Mail", "", "me", "mail.example.com", "");
+        let first = vault.client.editable(&path).unwrap();
+        vault.save("Mail", "login", "", &path, &first.snapshot, json!({ "username": "me@example.com" })).unwrap();
+        let second = vault.client.editable(&path).unwrap();
+        vault.save("Mail", "login", "", &path, &second.snapshot, json!({ "password": "changed" })).unwrap();
+
+        let history = vault.client.history_view(&path).unwrap();
+        assert_eq!(history["path"], path.as_str());
+        let versions = history["versions"].as_array().unwrap();
+        assert_eq!(versions.len(), 2, "{history}");
+        assert_eq!(versions[0]["differs"], json!(["Password"]));
+        assert_eq!(versions[1]["differs"], json!(["Username", "Password"]));
+        let field = |version: &Value, name: &str| version["fields"].as_array().unwrap().iter().find(|field| field["name"] == name).cloned().unwrap();
+        assert_eq!(field(&versions[1], "username")["value"], "me");
+        assert_eq!(field(&versions[1], "username")["differs"], true);
+        assert_eq!(field(&versions[1], "title")["differs"], false);
+        let password = field(&versions[1], "password");
+        assert_eq!(password["value"], "secret-Mail", "an old protected value is revealed from that version");
+        assert_eq!(password["secret"], true);
+        assert_eq!(password["masked"], "••••••••••");
+        assert_eq!(field(&versions[0], "username")["value"], "me@example.com");
+        assert!(versions.iter().all(|version| version["at"].as_u64().unwrap() > 0 && version["version"]["m"].as_u64().is_some()));
+    }
+
+    #[test]
+    fn a_wifi_entry_hides_the_android_settings_app_and_names_the_network() {
+        let vault = Vault::new();
+        let path = vault.add("Wi-Fi Studio", "", "Studio", "androidapp://com.android.settings", "");
+        let (fields, _) = vault.client.details(&path).unwrap();
+        assert!(fields.iter().all(|field| field["app"].is_null()), "{fields:?}");
+        assert!(fields.iter().any(|field| field["name"] == "username" && field["label"] == "Network"), "{fields:?}");
     }
 
     #[test]

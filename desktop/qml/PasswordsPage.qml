@@ -76,9 +76,9 @@ Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: implicitHeight
                         spacing: theme.spaceS
-                        OverlayButton { objectName: "setupUseShortcut"; variant: "quiet"; fontSize: 11; text: qsTr("Use %1").arg(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P"); onClicked: main.api.setShortcut(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P") }
-                        OverlayButton { objectName: "setupAutostart"; variant: main.settings.autostart ? "primary" : "normal"; fontSize: 11; text: qsTr("Start at login"); onClicked: main.api.setAutostart(!main.settings.autostart) }
-                        OverlayButton { objectName: "setupDismiss"; variant: "quiet"; fontSize: 11; text: qsTr("Dismiss"); onClicked: main.api.dismissSetup() }
+                        OverlayButton { objectName: "setupUseShortcut"; variant: "quiet"; compact: true; text: qsTr("Use %1").arg(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P"); onClicked: main.api.setShortcut(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P") }
+                        OverlayButton { objectName: "setupAutostart"; variant: main.settings.autostart ? "primary" : "normal"; compact: true; text: qsTr("Start at login"); onClicked: main.api.setAutostart(!main.settings.autostart) }
+                        OverlayButton { objectName: "setupDismiss"; variant: "quiet"; compact: true; text: qsTr("Dismiss"); onClicked: main.api.dismissSetup() }
                     }
                 }
             }
@@ -107,7 +107,7 @@ Item {
                         color: theme.windowText
                         font.pixelSize: theme.fontCaption
                     }
-                    OverlayButton { objectName: "recoveryBannerButton"; fontSize: 11; variant: "primary"; text: qsTr("Recover changes…"); onClicked: main.openRecovery() }
+                    OverlayButton { objectName: "recoveryBannerButton"; compact: true; variant: "primary"; text: qsTr("Recover changes…"); onClicked: main.openRecovery() }
                 }
             }
 
@@ -143,8 +143,7 @@ Item {
                 OverlayButton {
                     objectName: "mainNewEntryButton"
                     variant: "quiet"
-                    text: "+"
-                    fontSize: main.width < 980 ? 16 : 18
+                    iconName: "plus"
                     Layout.preferredWidth: main.width < 980 ? 28 : 32
                     Layout.preferredHeight: 28
                     onClicked: main.startNew(main.currentGroup)
@@ -152,13 +151,13 @@ Item {
                     ToolTip.text: qsTr("New entry (Ctrl+N)")
                 }
                 OverlayButton {
+                    id: groupMenuButton
                     objectName: "groupMenuButton"
                     variant: "quiet"
-                    text: "⋯"
-                    fontSize: main.width < 980 ? 12 : 14
+                    iconName: "more"
                     Layout.preferredWidth: main.width < 980 ? 28 : 32
                     Layout.preferredHeight: 28
-                    onClicked: groupMenu.popup()
+                    onClicked: groupMenu.popup(groupMenuButton, 0, groupMenuButton.height)
                     ToolTip.visible: hovered
                     ToolTip.text: qsTr("Group menu")
                 }
@@ -180,36 +179,37 @@ Item {
                     objectName: "selectionSelectAll"
                     variant: "quiet"
                     text: qsTr("Select all")
-                    fontSize: 11
+                    compact: true
                     onClicked: main.selectAllVisible()
                 }
                 OverlayButton {
+                    id: selectionMoveButton
                     objectName: "selectionMove"
                     variant: "quiet"
                     text: qsTr("Move to group")
-                    fontSize: 11
-                    onClicked: selectionMoveMenu.popup()
+                    compact: true
+                    onClicked: selectionMoveMenu.popup(selectionMoveButton, 0, selectionMoveButton.height)
                 }
                 OverlayButton {
                     objectName: "selectionTrash"
                     variant: "danger"
                     text: qsTr("Move to trash")
-                    fontSize: 11
+                    compact: true
                     onClicked: main.deleteSelected()
                 }
                 OverlayButton {
                     objectName: "selectionClear"
                     variant: "quiet"
                     text: qsTr("Cancel")
-                    fontSize: 11
+                    compact: true
                     onClicked: main.clearSelection()
                 }
             }
 
-            Menu {
+            TesseraMenu {
                 id: selectionMoveMenu
                 objectName: "selectionMoveMenu"
-                MenuItem {
+                TesseraMenuItem {
                     objectName: "selectionMoveGeneral"
                     visible: main.selectionCommonGroup() !== ""
                     text: qsTr("General")
@@ -217,7 +217,7 @@ Item {
                 }
                 Instantiator {
                     model: main.selectionMoveGroups()
-                    delegate: MenuItem {
+                    delegate: TesseraMenuItem {
                         required property string modelData
                         objectName: "selectionMoveGroup:" + modelData
                         text: modelData
@@ -228,18 +228,18 @@ Item {
                 }
             }
 
-            Menu {
+            TesseraMenu {
                 id: groupMenu
                 objectName: "groupMenu"
-                MenuItem { objectName: "groupNewEntry"; enabled: main.currentGroup.length > 0; text: qsTr("New entry here"); onTriggered: main.startNew(main.currentGroup) }
-                MenuItem { objectName: "groupChooseEntries"; enabled: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.groupList().indexOf(main.currentGroup) >= 0; text: qsTr("Choose entries…"); onTriggered: main.chooseEntriesFor(main.currentGroup) }
-                MenuItem { objectName: "groupRename"; enabled: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.groupList().indexOf(main.currentGroup) >= 0; text: qsTr("Rename"); onTriggered: main.renameGroupFromMenu(main.currentGroup) }
-                MenuItem { objectName: "groupCreate"; text: qsTr("New group…"); onTriggered: main.createGroupFromMenu() }
-                MenuSeparator {}
-                MenuItem { objectName: "groupMoveUp"; text: qsTr("Move up"); enabled: main.groupList().indexOf(main.currentGroup) > 0; onTriggered: main.moveCurrentGroup(-1) }
-                MenuItem { objectName: "groupMoveDown"; text: qsTr("Move down"); enabled: main.groupList().indexOf(main.currentGroup) >= 0 && main.groupList().indexOf(main.currentGroup) < main.groupList().length - 1; onTriggered: main.moveCurrentGroup(1) }
-                MenuSeparator {}
-                MenuItem { objectName: "groupDelete"; text: qsTr("Delete group"); enabled: main.currentGroup.length > 0 && main.groupList().indexOf(main.currentGroup) >= 0; onTriggered: main.deleteGroupFromMenu(main.currentGroup) }
+                TesseraMenuItem { objectName: "groupNewEntry"; enabled: main.currentGroup.length > 0; text: qsTr("New entry here"); onTriggered: main.startNew(main.currentGroup) }
+                TesseraMenuItem { objectName: "groupChooseEntries"; enabled: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.groupList().indexOf(main.currentGroup) >= 0; text: qsTr("Choose entries…"); onTriggered: main.chooseEntriesFor(main.currentGroup) }
+                TesseraMenuItem { objectName: "groupRename"; enabled: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.groupList().indexOf(main.currentGroup) >= 0; text: qsTr("Rename"); onTriggered: main.renameGroupFromMenu(main.currentGroup) }
+                TesseraMenuItem { objectName: "groupCreate"; text: qsTr("New group…"); onTriggered: main.createGroupFromMenu() }
+                TesseraMenuSeparator {}
+                TesseraMenuItem { objectName: "groupMoveUp"; text: qsTr("Move up"); enabled: main.groupList().indexOf(main.currentGroup) > 0; onTriggered: main.moveCurrentGroup(-1) }
+                TesseraMenuItem { objectName: "groupMoveDown"; text: qsTr("Move down"); enabled: main.groupList().indexOf(main.currentGroup) >= 0 && main.groupList().indexOf(main.currentGroup) < main.groupList().length - 1; onTriggered: main.moveCurrentGroup(1) }
+                TesseraMenuSeparator {}
+                TesseraMenuItem { objectName: "groupDelete"; text: qsTr("Delete group"); enabled: main.currentGroup.length > 0 && main.groupList().indexOf(main.currentGroup) >= 0; onTriggered: main.deleteGroupFromMenu(main.currentGroup) }
             }
 
             ListView {
@@ -248,6 +248,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: main.filtered().length > 0
                 clip: true
+                ScrollBar.vertical: TesseraScrollBar {}
                 spacing: theme.spaceXxs
                 model: main.filtered()
                 currentIndex: -1
@@ -385,57 +386,37 @@ Item {
                             main.selectedPaths = [maskRow.modelData.path]
                         }
                     }
-                    Menu {
+                    TesseraMenu {
                         id: entryMenu
                         objectName: "entryMenu"
-                        MenuItem { objectName: "entryEdit"; visible: main.selectedPaths.length <= 1; text: qsTr("Edit"); onTriggered: main.startEdit() }
-                        Menu { id: moveMenu; objectName: "moveToMenu"; title: qsTr("Move to group");
+                        TesseraMenuItem { objectName: "entryEdit"; visible: main.selectedPaths.length <= 1; text: qsTr("Edit"); onTriggered: main.startEdit() }
+                        TesseraMenu { id: moveMenu; objectName: "moveToMenu"; title: qsTr("Move to group");
                             Repeater {
                                 model: main.selectionMoveGroups()
-                                delegate: MenuItem { required property var modelData; required property int index; text: modelData; onTriggered: main.moveSelectedTo(modelData) }
+                                delegate: TesseraMenuItem { required property var modelData; required property int index; text: modelData; onTriggered: main.moveSelectedTo(modelData) }
                             }
-                            MenuSeparator {}
-                            MenuItem { text: qsTr("New group…"); onTriggered: main.createGroupFromMenu() }
-                            MenuItem { visible: main.selectionCommonGroup() !== ""; text: qsTr("General"); onTriggered: main.moveSelectedTo("") }
+                            TesseraMenuSeparator {}
+                            TesseraMenuItem { text: qsTr("New group…"); onTriggered: main.createGroupFromMenu() }
+                            TesseraMenuItem { visible: main.selectionCommonGroup() !== ""; text: qsTr("General"); onTriggered: main.moveSelectedTo("") }
                         }
-                        MenuItem { objectName: "entryTrash"; text: qsTr("Move to trash"); onTriggered: main.deleteSelected() }
+                        TesseraMenuItem { objectName: "entryTrash"; text: qsTr("Move to trash"); onTriggered: main.deleteSelected() }
                     }
                 }
             }
 
-            Item {
+            EmptyState {
                 objectName: "mainEmptyState"
                 visible: main.filtered().length === 0 && !main.editing && !main.creatingEntry
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    width: parent.width - 20
-                    spacing: theme.spaceM
-                    Label {
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        text: main.entries.length === 0 ? qsTr("No entries yet") : (main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped ? qsTr("Nothing here yet") : qsTr("No matches"))
-                        color: theme.placeholderText
-                        font.pixelSize: theme.fontBody
-                    }
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: theme.spaceM
-                        visible: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.entries.length > 0
-                        OverlayButton {
-                            objectName: "emptyChooseEntries"
-                            variant: "primary"
-                            text: qsTr("Choose entries…")
-                            onClicked: main.chooseEntriesFor(main.currentGroup)
-                        }
-                        OverlayButton {
-                            objectName: "emptyNewEntry"
-                            text: qsTr("New entry here")
-                            onClicked: main.startNew(main.currentGroup)
-                        }
-                    }
-                }
+                readonly property bool inGroup: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.entries.length > 0
+                text: main.entries.length === 0 ? qsTr("No entries yet") : (main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped ? qsTr("Nothing here yet") : qsTr("No matches"))
+                actionText: inGroup ? qsTr("Choose entries…") : ""
+                actionObjectName: "emptyChooseEntries"
+                secondaryText: inGroup ? qsTr("New entry here") : ""
+                secondaryObjectName: "emptyNewEntry"
+                onActionTriggered: main.chooseEntriesFor(main.currentGroup)
+                onSecondaryTriggered: main.startNew(main.currentGroup)
             }
         }
 
@@ -447,6 +428,10 @@ Item {
             Layout.fillHeight: true
             Layout.minimumWidth: 320
         }
+    }
+
+    ChooseEntriesDialog {
+        main: page.main
     }
 
     GroupNameDialog {

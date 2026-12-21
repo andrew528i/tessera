@@ -103,7 +103,8 @@ ColumnLayout {
             visible: (issueRoot.steps || []).length > 0
             variant: "quiet"
             flush: true
-            fontSize: 12
+            compact: true
+            fontSize: theme.fontSmall
             Layout.alignment: Qt.AlignLeft
             text: qsTr("How?")
             onClicked: issueRoot.toggled()
@@ -155,7 +156,7 @@ ColumnLayout {
                 variant: "quiet"
                 flush: true
                 alignLeft: true
-                fontSize: 11
+                compact: true
                 Layout.fillWidth: true
                 Layout.leftMargin: theme.spaceXl
                 Layout.alignment: Qt.AlignLeft
@@ -891,7 +892,7 @@ ColumnLayout {
         OverlayButton {
             objectName: "importExportBack"
             visible: !importExport.embedded || importExport.onboarding
-            text: "←"
+            iconName: "back"
             Layout.preferredWidth: 40
             enabled: !importExport.busy
             onClicked: importExport.back()
@@ -956,7 +957,7 @@ ColumnLayout {
             clip: true
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.vertical: TesseraScrollBar {}
             ColumnLayout {
                 width: sourceScroll.availableWidth
                 spacing: 0
@@ -1148,7 +1149,7 @@ ColumnLayout {
             clip: true
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.vertical: TesseraScrollBar {}
             ColumnLayout {
                 id: profileButtons
                 width: parent.width
@@ -1333,7 +1334,8 @@ ColumnLayout {
                 objectName: "removeImportKeyFile"
                 variant: "quiet"
                 flush: true
-                fontSize: 12
+                compact: true
+                fontSize: theme.fontSmall
                 text: qsTr("Remove")
                 enabled: !importExport.busy
                 onClicked: importExport.removeKeyFile()
@@ -1344,7 +1346,8 @@ ColumnLayout {
             objectName: "chooseImportKeyFile"
             variant: "quiet"
             flush: true
-            fontSize: 12
+            compact: true
+            fontSize: theme.fontSmall
             Layout.alignment: Qt.AlignLeft
             text: qsTr("Choose key file")
             enabled: !importExport.busy
@@ -1465,7 +1468,7 @@ ColumnLayout {
             enabled: !importExport.busy
             onClicked: importExport.placement = "group"
         }
-        TextField {
+        TesseraTextField {
             objectName: "importGroupName"
             Layout.fillWidth: true
             visible: importExport.placement === "group"
@@ -1526,7 +1529,8 @@ ColumnLayout {
                 objectName: "openHealth"
                 variant: "quiet"
                 flush: true
-                fontSize: 12
+                compact: true
+                fontSize: theme.fontSmall
                 Layout.alignment: Qt.AlignVCenter
                 text: qsTr("Review")
                 onClicked: importExport.healthRequested()
@@ -1557,7 +1561,7 @@ ColumnLayout {
             color: theme.placeholderText
             font.pixelSize: theme.fontCaption
         }
-        TextField {
+        TesseraTextField {
             objectName: "exportPassword"
             Layout.fillWidth: true
             echoMode: TextInput.Password
@@ -1675,7 +1679,7 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: theme.spaceS
-                    TextField {
+                    TesseraTextField {
                         objectName: "importPreviewCheckPassword"
                         Layout.fillWidth: true
                         echoMode: TextInput.Password

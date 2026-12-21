@@ -100,7 +100,7 @@ Rectangle {
             OverlayButton {
                 objectName: "sidebarLockButton"
                 variant: "quiet"
-                icon.source: Qt.resolvedUrl(main.status.unlocked ? "icons/lock.svg" : "icons/unlock.svg")
+                iconName: main.status.unlocked ? "lock" : "unlock"
                 Layout.preferredWidth: 32
                 Layout.preferredHeight: 28
                 onClicked: main.status.unlocked ? main.api.lock() : main.showUnlockPanel()
@@ -112,7 +112,7 @@ Rectangle {
             OverlayButton {
                 objectName: "sidebarSyncButton"
                 variant: "quiet"
-                icon.source: Qt.resolvedUrl("icons/sync.svg")
+                iconName: "sync"
                 Layout.preferredWidth: 32
                 Layout.preferredHeight: 28
                 enabled: !!main.status.unlocked && !main.status.syncing

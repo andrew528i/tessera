@@ -150,11 +150,11 @@ Rectangle {
         visible: fieldInput.text.length > 0
         color: clearMouse.containsMouse ? Qt.rgba(theme.windowText.r, theme.windowText.g, theme.windowText.b, 0.08) : "transparent"
 
-        Label {
+        Icon {
             anchors.centerIn: parent
-            text: "×"
+            name: "close"
             color: theme.placeholderText
-            font.pixelSize: theme.fontTitle
+            size: 14
         }
         Accessible.role: Accessible.Button
         Accessible.name: qsTr("Clear search")

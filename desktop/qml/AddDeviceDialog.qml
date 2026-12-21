@@ -2,29 +2,30 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-Rectangle {
+AppDialog {
+    id: dialog
     required property var main
-    color: theme.scrim
+    objectName: "addDeviceDialog"
+    visible: main.addDeviceOpen
+    preferredWidth: 520
+    onClosed: {
+        if (main.addDeviceOpen) {
+            main.closeAddDevice()
+        }
+    }
 
     TesseraPalette { id: theme }
 
-    Rectangle {
-        anchors.centerIn: parent
-        width: Math.min(520, parent.width - 40)
-        height: Math.min(parent.height - 24, addColumn.implicitHeight + 36)
-        radius: theme.radiusL
-        color: theme.window
-        border.width: 1
-        border.color: theme.mid
-        Flickable {
-            anchors.fill: parent
-            anchors.margins: theme.dialogPadding
-            contentWidth: width
-            contentHeight: addColumn.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-            ColumnLayout {
+    Flickable {
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(addColumn.implicitHeight, (dialog.parent ? dialog.parent.height : 600) - 2 * theme.spaceHuge - 2 * theme.dialogPadding)
+        contentWidth: width
+        contentHeight: addColumn.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: TesseraScrollBar {}
+
+        ColumnLayout {
             id: addColumn
             width: parent.width
             spacing: theme.spaceL
@@ -151,7 +152,7 @@ Rectangle {
                 }
                 OverlayButton {
                     objectName: "copyPairingCommand"
-                    fontSize: 11
+                    compact: true
                     text: qsTr("Copy command")
                     onClicked: main.api.copyValue("tessera pair '" + main.invite.link + "'", qsTr("Copied"), Date.now() / 1000 + 15, true)
                 }
@@ -161,7 +162,6 @@ Rectangle {
                 visible: main.invite === null
                 spacing: theme.spaceM
                 OverlayButton { objectName: "cancelAddDeviceIdle"; text: qsTr("Cancel"); onClicked: main.closeAddDevice() }
-            }
             }
         }
     }

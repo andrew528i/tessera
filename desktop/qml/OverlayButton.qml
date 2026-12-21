@@ -6,17 +6,26 @@ Button {
     property string variant: "normal"
     property bool iconTile: false
     property bool alignLeft: false
-    property int fontSize: 11
+    property bool compact: false
+    property int fontSize: compact ? theme.fontCaption : theme.fontBody
     property bool flush: false
     property int iconSize: 16
+    property string iconName: ""
     readonly property color dangerColor: theme.danger
     readonly property bool primary: variant === "primary"
     readonly property bool danger: variant === "danger"
     readonly property bool quiet: variant === "quiet"
     readonly property bool selected: variant === "selected"
+    readonly property color foreground: !control.enabled ? theme.placeholderText
+        : control.primary ? theme.highlightedText
+        : control.selected ? theme.windowText
+        : control.quiet ? theme.highlight
+        : control.danger ? control.dangerColor : theme.buttonText
 
-    implicitWidth: flush ? contentItem.implicitWidth : Math.max(64, contentItem.implicitWidth + 20)
-    implicitHeight: iconTile ? 40 : 32
+    implicitWidth: flush ? contentItem.implicitWidth
+        : text.length === 0 ? Math.max(implicitHeight, contentItem.implicitWidth + 2 * theme.spaceM)
+        : Math.max(compact ? 56 : 72, contentItem.implicitWidth + (compact ? 2 * theme.spaceM : 2 * theme.spaceXl))
+    implicitHeight: iconTile ? 40 : compact ? theme.controlHeightCompact : theme.controlHeight
     padding: flush ? 0 : theme.spaceM
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
@@ -32,7 +41,7 @@ Button {
 
         Row {
             id: contentRow
-            x: control.alignLeft ? 12 : (parent.width - width) / 2
+            x: control.alignLeft ? theme.spaceXl : (parent.width - width) / 2
             y: (parent.height - height) / 2
             spacing: control.iconTile ? theme.spaceM : theme.spaceXs
 
@@ -43,9 +52,18 @@ Button {
                 source: control.icon.source
                 size: 30
             }
+            Icon {
+                objectName: "buttonGlyph"
+                visible: control.iconName.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                name: control.iconName
+                color: control.foreground
+                size: control.iconSize
+            }
             Image {
                 objectName: "buttonIcon"
                 visible: !control.iconTile && control.icon.source.toString().length > 0
+                opacity: control.enabled ? 1 : 0.45
                 source: control.icon.source
                 width: visible ? control.iconSize : 0
                 height: visible ? control.iconSize : 0
@@ -60,13 +78,9 @@ Button {
                 horizontalAlignment: control.alignLeft ? Text.AlignLeft : Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
-                color: !control.enabled ? theme.placeholderText
-                    : control.primary ? theme.highlightedText
-                    : control.selected ? theme.highlightedText
-                    : control.quiet ? theme.highlight
-                    : control.danger ? control.dangerColor : theme.buttonText
+                color: control.foreground
                 font.pixelSize: control.fontSize
-                font.weight: control.primary || control.selected ? Font.DemiBold : Font.Normal
+                font.weight: control.primary || control.selected || control.danger ? Font.DemiBold : Font.Normal
             }
         }
     }

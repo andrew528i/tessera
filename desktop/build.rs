@@ -3,7 +3,7 @@ use std::path::Path;
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 use qt_build_utils::{QResource, QResourceFile, QResources};
 
-const QML: [&str; 54] = [
+const QML: [&str; 66] = [
     "qml/AppDialog.qml",
     "qml/Main.qml",
     "qml/Overlay.qml",
@@ -58,6 +58,18 @@ const QML: [&str; 54] = [
     "qml/TrashPage.qml",
     "qml/UnlockPage.qml",
     "qml/WelcomePage.qml",
+    "qml/Banner.qml",
+    "qml/EmptyState.qml",
+    "qml/Icon.qml",
+    "qml/TesseraBusyIndicator.qml",
+    "qml/TesseraComboBox.qml",
+    "qml/TesseraMenu.qml",
+    "qml/TesseraMenuItem.qml",
+    "qml/TesseraMenuSeparator.qml",
+    "qml/TesseraScrollBar.qml",
+    "qml/TesseraSlider.qml",
+    "qml/TesseraSpinBox.qml",
+    "qml/TesseraTextField.qml",
 ];
 
 fn main() {
@@ -66,6 +78,7 @@ fn main() {
         "qml/Search.js",
         "qml/Theme.js",
         "qml/Groups.js",
+        "qml/Icons.js",
         "qml/qr-code.png",
         "qml/icons/source-tessera.svg",
         "qml/icons/source-keepassxc.svg",
@@ -84,11 +97,6 @@ fn main() {
         "qml/icons/source-duckduckgo.svg",
         "qml/icons/source-vanadium.svg",
         "qml/icons/source-browser.svg",
-        "qml/icons/plus.svg",
-        "qml/icons/lock.svg",
-        "qml/icons/unlock.svg",
-        "qml/icons/sync.svg",
-        "qml/icons/more.svg",
     ]
         .into_iter()
         .map(|file| QResourceFile::new(root.join(file)).alias(file))

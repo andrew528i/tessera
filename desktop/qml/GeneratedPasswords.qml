@@ -124,6 +124,14 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: theme.spaceM
 
+        OverlayButton {
+            objectName: "generatedBack"
+            iconName: "back"
+            Layout.preferredWidth: 40
+            onClicked: generated.closeRequested()
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Back")
+        }
         Label {
             Layout.fillWidth: true
             text: generated.settingsOpen ? qsTr("Generator settings") : qsTr("New password")
@@ -134,19 +142,11 @@ ColumnLayout {
         OverlayButton {
             objectName: "generatorSettingsButton"
             variant: generated.settingsOpen ? "primary" : "normal"
-            text: "⚙"
+            iconName: "settings"
             Layout.preferredWidth: 40
             onClicked: generated.settingsOpen = !generated.settingsOpen
             ToolTip.visible: hovered
             ToolTip.text: qsTr("Generator settings")
-        }
-        OverlayButton {
-            objectName: "generatedBack"
-            text: "←"
-            Layout.preferredWidth: 40
-            onClicked: generated.closeRequested()
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Back")
         }
     }
 
@@ -207,7 +207,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: theme.spaceM
 
-                Slider {
+                TesseraSlider {
                     id: lengthSlider
                     objectName: "generatorLength"
                     Layout.fillWidth: true
@@ -322,6 +322,7 @@ ColumnLayout {
         model: ListModel { id: keptModel }
         currentIndex: generated.currentIndex - 1
         clip: true
+        ScrollBar.vertical: TesseraScrollBar {}
         spacing: theme.spaceXxs
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds

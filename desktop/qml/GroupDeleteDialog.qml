@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-Dialog {
+AppDialog {
     id: dialog
     property string groupName: ""
     property int groupCount: 0
@@ -20,42 +20,22 @@ Dialog {
         open()
     }
 
-    parent: Overlay.overlay
-    modal: true
-    padding: theme.dialogPadding
-    width: Math.min(440, parent ? parent.width - 48 : 440)
-    x: parent ? Math.round((parent.width - width) / 2) : 0
-    y: parent ? Math.round((parent.height - height) / 2) : 0
-    header: null
-    footer: null
-    closePolicy: Popup.CloseOnEscape
+    preferredWidth: 440
+    title: qsTr("Delete the group “%1”?").arg(dialog.groupName)
+    titleObjectName: "groupDeleteTitle"
+    acceptText: qsTr("Delete group")
+    acceptVariant: "danger"
+    rejectText: qsTr("Cancel")
+    acceptObjectName: "groupDeleteConfirm"
+    rejectObjectName: "groupDeleteCancel"
+    onAccepted: dialog.confirmed(dialog.groupName, dialog.toTrash, dialog.destination)
 
     TesseraPalette { id: theme }
 
-    Overlay.modal: Rectangle {
-        color: theme.scrim
-    }
-
-    background: Rectangle {
-        radius: theme.radiusL
-        color: theme.window
-        border.width: 1
-        border.color: theme.mid
-    }
-
-    contentItem: ColumnLayout {
+    ColumnLayout {
         objectName: "groupDeleteSheet"
+        Layout.fillWidth: true
         spacing: theme.spaceL
-
-        Label {
-            objectName: "groupDeleteTitle"
-            Layout.fillWidth: true
-            text: qsTr("Delete the group “%1”?").arg(dialog.groupName)
-            color: theme.windowText
-            font.pixelSize: theme.fontTitle
-            font.weight: Font.DemiBold
-            wrapMode: Text.WordWrap
-        }
 
         Label {
             objectName: "groupDeleteCount"
@@ -115,26 +95,6 @@ Dialog {
                 text: qsTr("Restorable for 30 days")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontCaption
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: theme.spaceM
-            Item { Layout.fillWidth: true }
-            OverlayButton {
-                objectName: "groupDeleteCancel"
-                text: qsTr("Cancel")
-                onClicked: dialog.reject()
-            }
-            OverlayButton {
-                objectName: "groupDeleteConfirm"
-                variant: "danger"
-                text: qsTr("Delete group")
-                onClicked: {
-                    dialog.confirmed(dialog.groupName, dialog.toTrash, dialog.destination)
-                    dialog.accept()
-                }
             }
         }
     }

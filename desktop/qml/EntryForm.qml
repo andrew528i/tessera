@@ -173,7 +173,7 @@ ColumnLayout {
             variant: "quiet"
             implicitWidth: 52
             implicitHeight: 28
-            fontSize: 11
+            compact: true
             text: secret.shown ? qsTr("Hide") : qsTr("Show")
             onClicked: secret.shown = !secret.shown
         }
@@ -808,10 +808,8 @@ ColumnLayout {
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
         clip: true
-        ScrollBar.vertical: ScrollBar {
+        ScrollBar.vertical: TesseraScrollBar {
             policy: formFlick.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
-            width: 4
-            contentItem: Rectangle { radius: theme.radiusXs; color: theme.mid }
         }
 
         function reveal(item) {
@@ -1036,7 +1034,7 @@ ColumnLayout {
                         variant: "quiet"
                         implicitWidth: 52
                         implicitHeight: 28
-                        fontSize: 11
+                        compact: true
                         text: form.showPassword ? qsTr("Hide") : qsTr("Show")
                         onClicked: form.showPassword = !form.showPassword
                     }
@@ -1044,7 +1042,7 @@ ColumnLayout {
                         objectName: "generatePasswordButton"
                         variant: "quiet"
                         implicitHeight: 28
-                        fontSize: 11
+                        compact: true
                         text: qsTr("Generate")
                         enabled: !form.busy
                         onClicked: form.generate()
@@ -1100,7 +1098,7 @@ ColumnLayout {
                             objectName: "entryPasskeyRemove"
                             variant: form.dropPasskey ? "quiet" : "danger"
                             implicitHeight: 26
-                            fontSize: 11
+                            compact: true
                             text: form.dropPasskey ? qsTr("Keep") : qsTr("Remove")
                             enabled: !form.busy
                             onClicked: {
@@ -1171,7 +1169,7 @@ ColumnLayout {
                                 objectName: "entryRemoveWebsite:" + index
                                 variant: "quiet"
                                 implicitHeight: 26
-                                fontSize: 11
+                                compact: true
                                 enabled: !form.busy
                                 text: qsTr("Remove")
                                 onClicked: form.removeWebsite(index)
@@ -1183,7 +1181,7 @@ ColumnLayout {
                         objectName: "entryAddWebsite"
                         variant: "quiet"
                         implicitHeight: 26
-                        fontSize: 11
+                        compact: true
                         enabled: !form.busy
                         text: qsTr("Add website")
                         onClicked: form.addWebsite()
@@ -1222,7 +1220,7 @@ ColumnLayout {
                         objectName: "privateKeyShowButton"
                         variant: "quiet"
                         implicitHeight: 28
-                        fontSize: 11
+                        compact: true
                         Layout.alignment: Qt.AlignTop
                         text: form.showPrivateKey ? qsTr("Hide") : privateKeyField.text ? qsTr("Show") : qsTr("Paste or type")
                         onClicked: {
@@ -1253,7 +1251,7 @@ ColumnLayout {
                 visible: !form.totpVisible
                 variant: "quiet"
                 Layout.alignment: Qt.AlignLeft
-                fontSize: 11
+                compact: true
                 text: qsTr("+  Add a one-time code")
                 onClicked: {
                     form.totpExpanded = true
@@ -1290,7 +1288,7 @@ ColumnLayout {
                         variant: "quiet"
                         implicitWidth: 52
                         implicitHeight: 28
-                        fontSize: 11
+                        compact: true
                         text: form.showTotp ? qsTr("Hide") : qsTr("Show")
                         onClicked: form.showTotp = !form.showTotp
                     }
@@ -1313,7 +1311,7 @@ ColumnLayout {
                 variant: "quiet"
                 Layout.alignment: Qt.AlignLeft
                 implicitHeight: 28
-                fontSize: 11
+                compact: true
                 text: form.totpOptions ? qsTr("Done") : qsTr("Advanced")
                 onClicked: form.totpOptions = !form.totpOptions
             }
@@ -1324,7 +1322,7 @@ ColumnLayout {
                 FieldRow {
                     label: qsTr("Seconds")
                     first: true
-                    SpinBox {
+                    TesseraSpinBox {
                         id: periodField
                         objectName: "entryTotpPeriod"
                         from: 1
@@ -1340,7 +1338,7 @@ ColumnLayout {
                 }
                 FieldRow {
                     label: qsTr("Digits")
-                    SpinBox {
+                    TesseraSpinBox {
                         id: digitsField
                         objectName: "entryTotpDigits"
                         from: 6
@@ -1356,7 +1354,7 @@ ColumnLayout {
                 }
                 FieldRow {
                     label: qsTr("Algorithm")
-                    ComboBox {
+                    TesseraComboBox {
                         id: algorithmField
                         objectName: "entryTotpAlgorithm"
                         model: ["SHA1", "SHA256", "SHA512"]
@@ -1422,7 +1420,7 @@ ColumnLayout {
                                 objectName: "entryCustomHidden:" + index
                                 variant: modelData.hidden ? "primary" : "quiet"
                                 implicitHeight: 26
-                                fontSize: 11
+                                compact: true
                                 enabled: !form.busy
                                 text: modelData.hidden ? qsTr("Hidden") : qsTr("Visible")
                                 onClicked: form.setCustomHidden(index, !modelData.hidden)
@@ -1431,7 +1429,7 @@ ColumnLayout {
                                 objectName: "entryCustomRemove:" + index
                                 variant: "quiet"
                                 implicitHeight: 26
-                                fontSize: 11
+                                compact: true
                                 enabled: !form.busy
                                 text: qsTr("Remove")
                                 onClicked: form.removeCustomField(index)
@@ -1479,7 +1477,7 @@ ColumnLayout {
                             objectName: "entryCustomAddHidden"
                             variant: form.newCustomHidden ? "primary" : "quiet"
                             implicitHeight: 26
-                            fontSize: 11
+                            compact: true
                             enabled: !form.busy
                             text: form.newCustomHidden ? qsTr("Hidden") : qsTr("Visible")
                             onClicked: form.newCustomHidden = !form.newCustomHidden
@@ -1487,7 +1485,7 @@ ColumnLayout {
                         OverlayButton {
                             objectName: "entryCustomAdd"
                             implicitHeight: 26
-                            fontSize: 11
+                            compact: true
                             enabled: !form.busy && newCustomName.text.trim().length > 0
                             text: qsTr("Add")
                             onClicked: {

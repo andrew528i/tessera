@@ -17,7 +17,7 @@ Item {
         clip: true
         contentWidth: availableWidth
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-        ScrollBar.vertical.policy: ScrollBar.AsNeeded
+        ScrollBar.vertical: TesseraScrollBar {}
         ColumnLayout {
             id: settingsColumn
             objectName: "settingsColumn"
@@ -44,7 +44,7 @@ Item {
                         objectName: "shortcutChange"
                         Layout.alignment: Qt.AlignVCenter
                         visible: !main.recordingShortcut && !main.settings.shortcutManaged
-                        fontSize: 11
+                        compact: true
                         text: qsTr("Change")
                         onClicked: { main.recordedShortcut = ""; main.recordingShortcut = true; Qt.callLater(() => shortcutRecorder.forceActiveFocus()) }
                     }
@@ -68,21 +68,21 @@ Item {
                         objectName: "shortcutRemove"
                         visible: main.settings.shortcut.length > 0 && !main.settings.shortcutManaged
                         variant: "quiet"
-                        fontSize: 11
+                        compact: true
                         text: qsTr("Remove")
                         onClicked: { main.recordingShortcut = false; main.api.setShortcut("") }
                     }
                     OverlayButton {
                         objectName: "shortcutConfigure"
                         visible: main.settings.shortcutBackend === "portal" && main.settings.shortcut.length > 0 && !main.settings.shortcutManaged
-                        fontSize: 11
+                        compact: true
                         text: qsTr("Desktop shortcut settings")
                         onClicked: { main.recordingShortcut = false; main.api.configureShortcut() }
                     }
                     OverlayButton {
                         objectName: "shortcutCancel"
                         variant: "quiet"
-                        fontSize: 11
+                        compact: true
                         text: qsTr("Cancel")
                         onClicked: main.recordingShortcut = false
                     }
@@ -113,7 +113,7 @@ Item {
                     OverlayButton {
                         objectName: "copyShortcutCommand"
                         Layout.alignment: Qt.AlignVCenter
-                        fontSize: 11
+                        compact: true
                         text: qsTr("Copy")
                         onClicked: main.copy("tessera-desktop", qsTr("Command copied"))
                     }
@@ -147,7 +147,7 @@ Item {
                     text: qsTr("Language")
                     value: main.currentLanguageLabel()
                     trailing: "▾"
-                    onClicked: languageMenu.popup(languagePicker)
+                    onClicked: languageMenu.popup(languagePicker, 0, languagePicker.height)
                 }
                 SettingsDivider {}
                 SettingsActionRow {
@@ -269,18 +269,21 @@ Item {
             Item { Layout.preferredHeight: 8 }
         }
     }
-    Menu {
+    TesseraMenu {
         id: languageMenu
         objectName: "languageMenu"
-        MenuItem { objectName: "language:system"; text: qsTr("System default"); checkable: true; checked: (main.settings.language || "system") === "system"; onTriggered: main.api.setLanguage("system") }
-        MenuItem { objectName: "language:en"; text: "English"; checkable: true; checked: (main.settings.language || "system") === "en"; onTriggered: main.api.setLanguage("en") }
-        MenuItem { objectName: "language:de"; text: "Deutsch"; checkable: true; checked: (main.settings.language || "system") === "de"; onTriggered: main.api.setLanguage("de") }
-        MenuItem { objectName: "language:es"; text: "Español"; checkable: true; checked: (main.settings.language || "system") === "es"; onTriggered: main.api.setLanguage("es") }
-        MenuItem { objectName: "language:fr"; text: "Français"; checkable: true; checked: (main.settings.language || "system") === "fr"; onTriggered: main.api.setLanguage("fr") }
-        MenuItem { objectName: "language:it"; text: "Italiano"; checkable: true; checked: (main.settings.language || "system") === "it"; onTriggered: main.api.setLanguage("it") }
-        MenuItem { objectName: "language:ja"; text: "日本語"; checkable: true; checked: (main.settings.language || "system") === "ja"; onTriggered: main.api.setLanguage("ja") }
-        MenuItem { objectName: "language:pl"; text: "Polski"; checkable: true; checked: (main.settings.language || "system") === "pl"; onTriggered: main.api.setLanguage("pl") }
-        MenuItem { objectName: "language:pt_BR"; text: "Português (Brasil)"; checkable: true; checked: (main.settings.language || "system") === "pt_BR"; onTriggered: main.api.setLanguage("pt_BR") }
-        MenuItem { objectName: "language:ru"; text: "Русский"; checkable: true; checked: (main.settings.language || "system") === "ru"; onTriggered: main.api.setLanguage("ru") }
+        Instantiator {
+            model: main.languages
+            delegate: TesseraMenuItem {
+                required property var modelData
+                objectName: "language:" + modelData[0]
+                text: modelData[1]
+                checkable: true
+                checked: (main.settings.language || "system") === modelData[0]
+                onTriggered: main.api.setLanguage(modelData[0])
+            }
+            onObjectAdded: (index, object) => languageMenu.insertItem(index, object)
+            onObjectRemoved: (index, object) => languageMenu.removeItem(object)
+        }
     }
 }

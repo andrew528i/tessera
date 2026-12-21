@@ -60,6 +60,7 @@ QtObject {
     readonly property int pageMargin: 16
     readonly property int pageWidth: 680
     readonly property int dialogPadding: 18
+    readonly property int sheetPaddingV: 14
     readonly property int dialogWidth: 420
 
     function tile(title) {

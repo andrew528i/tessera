@@ -34,6 +34,7 @@ Item {
                 objectName: "trashList"
                 anchors.fill: parent
                 clip: true
+                ScrollBar.vertical: TesseraScrollBar {}
                 spacing: 0
                 model: main.trash
                 delegate: Rectangle {
@@ -54,8 +55,8 @@ Item {
                             Label { Layout.fillWidth: true; text: modelData.title; color: theme.windowText; font.pixelSize: theme.fontBody; elide: Text.ElideRight }
                             Label { Layout.fillWidth: true; elide: Text.ElideRight; text: qsTr("Deleted %1").arg(main.timeAgo(modelData.trashed)); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
                         }
-                        OverlayButton { objectName: "restoreTrash:" + modelData.title; fontSize: 11; text: qsTr("Restore"); onClicked: main.restoreTrash(modelData.path) }
-                        OverlayButton { objectName: "purgeTrash:" + modelData.title; fontSize: 11; variant: "danger"; text: qsTr("Delete forever"); onClicked: { main.purgePath = modelData.path; purgeDialog.open() } }
+                        OverlayButton { objectName: "restoreTrash:" + modelData.title; compact: true; text: qsTr("Restore"); onClicked: main.restoreTrash(modelData.path) }
+                        OverlayButton { objectName: "purgeTrash:" + modelData.title; compact: true; variant: "danger"; text: qsTr("Delete forever"); onClicked: { main.purgePath = modelData.path; purgeDialog.open() } }
                     }
                     Rectangle {
                         anchors.left: parent.left
@@ -71,12 +72,10 @@ Item {
             }
         }
     }
-    Label {
+    EmptyState {
         visible: main.trash.length === 0
-        anchors.centerIn: parent
+        anchors.fill: parent
         text: qsTr("The trash is empty")
-        color: theme.placeholderText
-        font.pixelSize: theme.fontBody
     }
 
     EmptyTrashDialog {

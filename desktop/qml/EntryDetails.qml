@@ -170,7 +170,7 @@ ColumnLayout {
             objectName: "detailsCardView"
             variant: details.cardView ? "primary" : "quiet"
             Layout.preferredHeight: 26
-            fontSize: 11
+            compact: true
             text: qsTr("Card")
             onClicked: details.cardView = true
         }
@@ -178,7 +178,7 @@ ColumnLayout {
             objectName: "detailsFieldsView"
             variant: details.cardView ? "quiet" : "primary"
             Layout.preferredHeight: 26
-            fontSize: 11
+            compact: true
             text: qsTr("Fields")
             onClicked: details.cardView = false
         }
@@ -205,7 +205,7 @@ ColumnLayout {
             objectName: "detailsCardTurn"
             variant: "quiet"
             Layout.preferredHeight: 26
-            fontSize: 11
+            compact: true
             text: bankCard.back ? qsTr("Front side") : qsTr("Back side")
             onClicked: bankCard.back = !bankCard.back
         }
@@ -214,7 +214,7 @@ ColumnLayout {
             visible: !!details.cardFields["card.cvv"]
             variant: "quiet"
             Layout.preferredHeight: 26
-            fontSize: 11
+            compact: true
             text: qsTr("Copy CVV")
             onClicked: details.copyField(details.cardFields["card.cvv"])
         }
@@ -223,7 +223,7 @@ ColumnLayout {
             visible: !!details.cardFields["card.pin"]
             variant: "quiet"
             Layout.preferredHeight: 26
-            fontSize: 11
+            compact: true
             text: qsTr("Copy PIN")
             onClicked: details.copyField(details.cardFields["card.pin"])
         }
@@ -245,10 +245,8 @@ ColumnLayout {
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
             clip: true
-            ScrollBar.vertical: ScrollBar {
+            ScrollBar.vertical: TesseraScrollBar {
                 policy: fieldsFlick.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
-                width: 4
-                contentItem: Rectangle { radius: theme.radiusXs; color: theme.mid }
             }
 
             ColumnLayout {
@@ -351,7 +349,7 @@ ColumnLayout {
                                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
                                 Layout.preferredWidth: 52
                                 Layout.preferredHeight: 28
-                                fontSize: 11
+                                compact: true
                                 text: row.shown ? qsTr("Hide") : qsTr("Show")
                                 onClicked: row.shown = !row.shown
                             }
@@ -362,8 +360,7 @@ ColumnLayout {
                                 Layout.alignment: Qt.AlignVCenter
                                 Layout.preferredWidth: 32
                                 Layout.preferredHeight: 28
-                                fontSize: 13
-                                text: "↗"
+                                iconName: "open"
                                 onClicked: details.websiteOpenRequested(row.modelData.value)
                                 ToolTip.visible: hovered
                                 ToolTip.text: qsTr("Open ") + row.modelData.value
@@ -375,7 +372,7 @@ ColumnLayout {
                                 Layout.alignment: Qt.AlignVCenter
                                 Layout.preferredWidth: 52
                                 Layout.preferredHeight: 28
-                                fontSize: 11
+                                compact: true
                                 text: details.passkeyOpen ? qsTr("Less") : qsTr("More")
                                 onClicked: details.passkeyOpen = !details.passkeyOpen
                             }
@@ -386,8 +383,7 @@ ColumnLayout {
                                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
                                 Layout.preferredWidth: 32
                                 Layout.preferredHeight: 28
-                                fontSize: 13
-                                text: "⧉"
+                                iconName: "copy"
                                 onClicked: details.copyField(row.modelData)
                                 ToolTip.visible: hovered
                                 ToolTip.text: qsTr("Copy %1").arg((row.modelData.label || row.modelData.name || "").toLowerCase())
@@ -486,7 +482,7 @@ ColumnLayout {
                     variant: "quiet"
                     Layout.margins: theme.spaceS
                     Layout.preferredHeight: 28
-                    fontSize: 11
+                    compact: true
                     text: qsTr("Export to a file…")
                     onClicked: {
                         details.passkeyExporting = true
@@ -593,8 +589,7 @@ ColumnLayout {
                     variant: "quiet"
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 28
-                    fontSize: 13
-                    text: "⧉"
+                    iconName: "copy"
                     enabled: !details.loading && details.totpCode.length > 0
                     onClicked: details.copyTotp()
                     ToolTip.visible: hovered
@@ -620,7 +615,7 @@ ColumnLayout {
             color: theme.windowText
             font.pixelSize: theme.fontCaption
         }
-        TextField {
+        TesseraTextField {
             id: passkeyPassword
             objectName: "passkeyExportPassword"
             Layout.fillWidth: true
@@ -675,7 +670,7 @@ ColumnLayout {
         OverlayButton {
             objectName: "detailsBackButton"
             visible: !details.embedded
-            text: "←"
+            iconName: "back"
             Layout.preferredWidth: 40
             onClicked: details.closeRequested()
             ToolTip.visible: hovered

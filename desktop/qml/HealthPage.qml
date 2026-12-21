@@ -13,19 +13,19 @@ Item {
         width: Math.min(parent.width, theme.pageWidth)
         spacing: theme.spaceL
         Label { text: qsTr("Password check"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
-        Label {
+        EmptyState {
             visible: main.health.reused.length === 0 && main.health.weak.length === 0
-            Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 30
+            Layout.fillWidth: true
+            Layout.fillHeight: true
             text: qsTr("All your passwords look good")
-            color: theme.placeholderText
-            font.pixelSize: theme.fontBody
         }
         Flickable {
+            visible: main.health.reused.length > 0 || main.health.weak.length > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentHeight: healthColumn.implicitHeight
             clip: true
+            ScrollBar.vertical: TesseraScrollBar {}
             ColumnLayout {
                 id: healthColumn
                 width: parent.width
@@ -65,7 +65,7 @@ Item {
                                             delegate: OverlayButton {
                                                 required property var modelData
                                                 objectName: "healthReused:" + modelData.id
-                                                fontSize: 11
+                                                compact: true
                                                 variant: "quiet"
                                                 text: modelData.title
                                                 onClicked: main.openEntryById(modelData.id)
@@ -114,7 +114,7 @@ Item {
                                         anchors.leftMargin: theme.spaceXl
                                         anchors.verticalCenter: parent.verticalCenter
                                         spacing: theme.spaceM
-                                        OverlayButton { objectName: "healthEntry:" + modelData.id; fontSize: 11; variant: "quiet"; text: modelData.title; onClicked: main.openEntryById(modelData.id) }
+                                        OverlayButton { objectName: "healthEntry:" + modelData.id; compact: true; variant: "quiet"; text: modelData.title; onClicked: main.openEntryById(modelData.id) }
                                     }
                                 }
                                 Rectangle {

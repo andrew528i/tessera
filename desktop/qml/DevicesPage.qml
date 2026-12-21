@@ -40,6 +40,7 @@ Item {
                     objectName: "devicesList"
                     anchors.fill: parent
                     clip: true
+                    ScrollBar.vertical: TesseraScrollBar {}
                     spacing: 0
                     model: main.devices
                     delegate: Rectangle {
@@ -105,8 +106,8 @@ Item {
                                     font.pixelSize: theme.fontCaption
                                 }
                             }
-                            OverlayButton { objectName: "renameDevice:" + modelData.name; fontSize: 11; text: qsTr("Rename"); onClicked: main.startRenameDevice(modelData) }
-                            OverlayButton { id: removeDeviceAction; objectName: "removeDevice:" + modelData.name; visible: !modelData.this; fontSize: 11; variant: "danger"; text: qsTr("Remove"); onClicked: main.startRemoveDevice(modelData) }
+                            OverlayButton { objectName: "renameDevice:" + modelData.name; compact: true; text: qsTr("Rename"); onClicked: main.startRenameDevice(modelData) }
+                            OverlayButton { id: removeDeviceAction; objectName: "removeDevice:" + modelData.name; visible: !modelData.this; compact: true; variant: "danger"; text: qsTr("Remove"); onClicked: main.startRemoveDevice(modelData) }
                             Item { visible: modelData.this; Layout.preferredWidth: removeDeviceAction.implicitWidth; Layout.preferredHeight: 1 }
                         }
                         Rectangle {
@@ -123,14 +124,16 @@ Item {
                 }
             }
 
-            Label {
+            EmptyState {
                 visible: main.devices.length === 0
-                anchors.centerIn: parent
+                anchors.fill: parent
                 text: qsTr("No devices yet")
-                color: theme.placeholderText
-                font.pixelSize: theme.fontBody
             }
         }
+    }
+
+    AddDeviceDialog {
+        main: page.main
     }
 
     RenameDeviceDialog {

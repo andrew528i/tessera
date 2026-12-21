@@ -1,20 +1,16 @@
 import QtQuick
-import QtQuick.Controls.Basic
 
-Dialog {
+AppDialog {
     id: purgeDialog
     required property var main
-    parent: Overlay.overlay
     visible: main.purgePath.length > 0
     title: qsTr("Delete forever?")
-    modal: true
-    x: Math.round((main.width - width) / 2)
-    y: Math.round((main.height - height) / 2)
-    width: 360
-    contentItem: Label { text: qsTr("This entry cannot be restored."); color: theme.windowText; font.pixelSize: theme.fontSmall; wrapMode: Text.WordWrap }
-    standardButtons: Dialog.Ok | Dialog.Cancel
+    message: qsTr("This entry cannot be restored.")
+    acceptText: qsTr("Delete forever")
+    acceptVariant: "danger"
+    rejectText: qsTr("Cancel")
+    acceptObjectName: "purgeAccept"
+    rejectObjectName: "purgeCancel"
     onAccepted: main.api.purgeEntry(main.purgePath)
     onClosed: main.purgePath = ""
-
-    TesseraPalette { id: theme }
 }

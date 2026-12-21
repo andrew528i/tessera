@@ -20,7 +20,7 @@ ApplicationWindow {
     readonly property int panelX: Math.round((width - panelWidth) / 2)
     readonly property int preferredY: Math.round(Math.max(24, height / 2 - 240))
     readonly property int fixedHeight: Math.max(320, screenHeight - preferredY - 24)
-    readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, mainColumn.implicitHeight + 28))
+    readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, mainColumn.implicitHeight + 2 * theme.sheetPaddingV))
     property real panelHeight: targetHeight
 
     property string status: ""
@@ -1392,7 +1392,7 @@ ApplicationWindow {
             anchors.top: parent.top
             anchors.leftMargin: theme.spaceXxl
             anchors.rightMargin: theme.spaceXxl
-            anchors.topMargin: theme.spaceXl
+            anchors.topMargin: theme.sheetPaddingV
             spacing: theme.spaceL
 
             GroupManager {
@@ -1566,7 +1566,7 @@ ApplicationWindow {
                         id: addEntryButton
                         objectName: "addEntryButton"
                         variant: "quiet"
-                        icon.source: Qt.resolvedUrl("icons/plus.svg")
+                        iconName: "plus"
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 28
                         enabled: !window.loading
@@ -1581,32 +1581,32 @@ ApplicationWindow {
                         id: moreButton
                         objectName: "moreButton"
                         variant: "quiet"
-                        icon.source: Qt.resolvedUrl("icons/more.svg")
+                        iconName: "more"
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 28
                         enabled: !window.loading
-                        onClicked: moreMenu.popup(moreButton)
+                        onClicked: moreMenu.popup(moreButton, 0, moreButton.height)
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTr("More actions")
                         ToolTip.visible: hovered
                         ToolTip.text: qsTr("More actions")
                     }
 
-                    Menu {
+                    TesseraMenu {
                         id: moreMenu
                         objectName: "quickMoreMenu"
-                        MenuItem { objectName: "generatedButton"; text: qsTr("Generated passwords (Ctrl+P)"); onTriggered: window.showGenerated() }
-                        MenuItem { objectName: "helpButton"; text: qsTr("Shortcuts (F1)"); onTriggered: window.toggleHelp() }
-                        MenuSeparator {}
-                        MenuItem { objectName: "manageGroupsButton"; text: qsTr("Groups (Ctrl+G)"); onTriggered: window.showGroupManager() }
-                        MenuItem { objectName: "importExportButton"; text: qsTr("Import and export (Ctrl+I)"); onTriggered: window.showImportExport() }
-                        MenuItem { objectName: "activityButton"; text: qsTr("Journal (Ctrl+Shift+A)"); onTriggered: window.showActivity() }
+                        TesseraMenuItem { objectName: "generatedButton"; text: qsTr("Generated passwords (Ctrl+P)"); onTriggered: window.showGenerated() }
+                        TesseraMenuItem { objectName: "helpButton"; text: qsTr("Shortcuts (F1)"); onTriggered: window.toggleHelp() }
+                        TesseraMenuSeparator {}
+                        TesseraMenuItem { objectName: "manageGroupsButton"; text: qsTr("Groups (Ctrl+G)"); onTriggered: window.showGroupManager() }
+                        TesseraMenuItem { objectName: "importExportButton"; text: qsTr("Import and export (Ctrl+I)"); onTriggered: window.showImportExport() }
+                        TesseraMenuItem { objectName: "activityButton"; text: qsTr("Journal (Ctrl+Shift+A)"); onTriggered: window.showActivity() }
                     }
 
                     OverlayButton {
                         objectName: "lockButton"
                         variant: "quiet"
-                        icon.source: Qt.resolvedUrl("icons/lock.svg")
+                        iconName: "lock"
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 28
                         onClicked: window.lockRequested()
@@ -1662,7 +1662,7 @@ ApplicationWindow {
                     width: 110
                     height: 30
                     variant: "primary"
-                    fontSize: 11
+                    compact: true
                     text: qsTr("Set up Tessera")
                     onClicked: window.setupRequested()
                 }
@@ -1726,7 +1726,8 @@ ApplicationWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 64
                     height: 30
-                    fontSize: 10
+                    compact: true
+                    fontSize: theme.fontTiny
                     text: window.showMasterPassword ? qsTr("Hide") : qsTr("Show")
                     onClicked: window.showMasterPassword = !window.showMasterPassword
                 }
@@ -1940,17 +1941,8 @@ ApplicationWindow {
                     }
                 }
 
-                ScrollBar.vertical: ScrollBar {
+                ScrollBar.vertical: TesseraScrollBar {
                     id: listScroll
-                    visible: list.contentHeight > list.height
-                    width: visible ? 2 : 0
-                    policy: ScrollBar.AsNeeded
-                    contentItem: Rectangle {
-                        implicitWidth: 2
-                        radius: width / 2
-                        color: translucent(theme.windowText, 0.22)
-                    }
-                    background: Item {}
                 }
             }
 
@@ -1994,7 +1986,7 @@ ApplicationWindow {
                     anchors.centerIn: parent
                     spacing: theme.spaceM
 
-                    BusyIndicator {
+                    TesseraBusyIndicator {
                         running: loadingState.visible
                         Layout.preferredWidth: 20
                         Layout.preferredHeight: 20
@@ -2035,7 +2027,8 @@ ApplicationWindow {
                     anchors.rightMargin: theme.spaceXs
                     anchors.verticalCenter: parent.verticalCenter
                     variant: "quiet"
-                    fontSize: 10
+                    compact: true
+                    fontSize: theme.fontTiny
                     text: qsTr("Undo")
                     onClicked: window.undoRequested()
                 }
@@ -2126,7 +2119,7 @@ ApplicationWindow {
                     anchors.centerIn: parent
                     spacing: theme.spaceS
 
-                    BusyIndicator {
+                    TesseraBusyIndicator {
                         visible: window.loading
                         running: visible
                         width: 17
@@ -2228,30 +2221,19 @@ ApplicationWindow {
         enabled: (window.view === "list" || window.view === "editor") && !window.unlockVisible
         onActivated: window.view === "editor" ? entryForm.focusNext(true) : window.cycleGroup(true)
     }
-    Dialog {
+    AppDialog {
         id: duplicateDialog
         visible: window.duplicateOpen
-        title: qsTr("This entry already exists")
-        modal: true
         x: Math.round(panel.x + (panel.width - width) / 2)
         y: Math.round(panel.y + Math.max(0, (panel.height - height) / 2))
-        width: Math.min(420, panel.width - 32)
-        contentItem: ColumnLayout {
-            spacing: theme.spaceL
-            Label {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: window.duplicateMessage.length > 0 ? window.duplicateMessage : qsTr("An entry with these values already exists in the vault.")
-                color: theme.windowText
-                font.pixelSize: theme.fontSmall
-            }
-            RowLayout {
-                spacing: theme.spaceM
-                Item { Layout.fillWidth: true }
-                OverlayButton { objectName: "duplicateKeepEditing"; text: qsTr("Keep editing"); onClicked: window.duplicateOpen = false }
-                OverlayButton { objectName: "duplicateOpenSaved"; variant: "primary"; text: qsTr("Open saved"); onClicked: window.openDuplicateSaved() }
-            }
-        }
+        preferredWidth: Math.min(theme.dialogWidth, panel.width - 2 * theme.spaceXxl)
+        title: qsTr("This entry already exists")
+        message: window.duplicateMessage.length > 0 ? window.duplicateMessage : qsTr("An entry with these values already exists in the vault.")
+        acceptText: qsTr("Open saved")
+        rejectText: qsTr("Keep editing")
+        acceptObjectName: "duplicateOpenSaved"
+        rejectObjectName: "duplicateKeepEditing"
+        onAccepted: window.openDuplicateSaved()
         onClosed: window.duplicateOpen = false
     }
 

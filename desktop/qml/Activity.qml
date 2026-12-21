@@ -156,6 +156,16 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
+        OverlayButton {
+            objectName: "activityBack"
+            visible: !activity.embedded
+            iconName: "back"
+            Layout.preferredWidth: 40
+            enabled: !activity.busy
+            onClicked: activity.closeRequested()
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Back")
+        }
         Label {
             text: qsTr("Journal")
             color: theme.windowText
@@ -163,16 +173,6 @@ ColumnLayout {
             font.weight: Font.DemiBold
         }
         Item { Layout.fillWidth: true }
-        OverlayButton {
-            objectName: "activityBack"
-            visible: !activity.embedded
-            text: "←"
-            Layout.preferredWidth: 40
-            enabled: !activity.busy
-            onClicked: activity.closeRequested()
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Back")
-        }
     }
 
     Label {

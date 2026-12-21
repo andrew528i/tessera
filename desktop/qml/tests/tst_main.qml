@@ -310,7 +310,7 @@ TestCase {
         verify(!named("importIssueTitle").visible && !named("importError").visible)
         compare(named("importPasswordLabel").mapToItem(main.contentItem, 0, 0).x, named("importPassword").parent.mapToItem(main.contentItem, 0, 0).x)
         verify(named("importPreviewButton").width < view.width - 20, "the primary action is sized to its content")
-        verify(named("importPreviewButton").height === 32)
+        compare(named("importPreviewButton").height, 34, "the primary action has the platform height")
         compare(named("importPreviewButton").text, "Continue")
         compare(named("importPreviewButton").variant, "primary")
         view.setPreview({ "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] })
@@ -599,7 +599,7 @@ TestCase {
         settle()
         main.chooseEntriesFor("Work")
         settle()
-        const dialog = named("chooseEntriesDialog")
+        const dialog = findChild(main, "chooseEntriesDialog")
         verify(dialog.visible)
         compare(main.chooseDelta(), { "added": 0, "removed": 0 })
         verify(!named("chooseSave").enabled)
@@ -732,7 +732,7 @@ TestCase {
         verify(named("deviceRow:Desk") !== null)
         verify(named("deviceRow:Pixel 9") !== null)
         press("addDeviceButton")
-        verify(named("addDeviceDialog").visible)
+        verify(findChild(main, "addDeviceDialog").visible)
         verify(fake.last("loadListen") !== null)
         main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
         settle()
@@ -759,7 +759,7 @@ TestCase {
         ])
         compare(main.joiningResult, "Pixel 9 joined the vault and is syncing now.")
         press("cancelAddDevice")
-        verify(!named("addDeviceDialog").visible)
+        verify(!findChild(main, "addDeviceDialog").visible)
     }
 
     function test_trash_restores_and_deletes_forever_with_confirmation() {

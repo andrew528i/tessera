@@ -376,6 +376,7 @@ Window {
 
     function selectSection(name) {
         section = name
+        lastError = ""
         api.openMain(name)
     }
 
@@ -1130,52 +1131,24 @@ Window {
                 anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXxl
                 spacing: theme.spaceL
 
-                Rectangle {
+                Banner {
                     id: messageBar
-                    visible: main.messageText.length > 0
                     Layout.fillWidth: true
-                    Layout.preferredHeight: visible ? 30 : 0
-                    radius: theme.radiusM
-                    color: theme.base
-                    Label {
-                        objectName: "messageText"
-                        anchors.left: parent.left
-                        anchors.leftMargin: theme.spaceL
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: main.messageText
-                        color: main.messageError ? theme.danger : theme.windowText
-                        font.pixelSize: theme.fontSmall
-                    }
-                    OverlayButton {
-                        objectName: "undoButton"
-                        visible: main.api && main.api.undoAvailable
-                        anchors.right: parent.right
-                        anchors.rightMargin: theme.spaceXs
-                        anchors.verticalCenter: parent.verticalCenter
-                        variant: "quiet"
-                        fontSize: 11
-                        text: qsTr("Undo")
-                        onClicked: main.api.undo()
-                    }
+                    text: main.messageText
+                    error: main.messageError
+                    textObjectName: "messageText"
+                    actionText: main.api && main.api.undoAvailable ? qsTr("Undo") : ""
+                    actionObjectName: "undoButton"
+                    onActionTriggered: main.api.undo()
+                    onCloseRequested: main.messageText = ""
                 }
 
-                Rectangle {
-                    visible: main.lastError.length > 0
+                Banner {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: visible ? 30 : 0
-                    radius: theme.radiusM
-                    color: theme.base
-                    Label {
-                        objectName: "errorText"
-                        anchors.left: parent.left
-                        anchors.leftMargin: theme.spaceL
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: main.lastError
-                        color: theme.danger
-                        font.pixelSize: theme.fontSmall
-                        elide: Text.ElideRight
-                        width: parent.width - 20
-                    }
+                    text: main.lastError
+                    error: true
+                    textObjectName: "errorText"
+                    onCloseRequested: main.lastError = ""
                 }
 
                 WelcomePage {
@@ -1254,24 +1227,6 @@ Window {
             }
 
         }
-    }
-
-    ChooseEntriesDialog {
-        id: chooseDialog
-        main: main
-        anchors.fill: parent
-        z: 50
-        visible: main.chooseEntriesOpen
-        objectName: "chooseEntriesDialog"
-    }
-
-    AddDeviceDialog {
-        id: addDeviceDialog
-        main: main
-        anchors.fill: parent
-        z: 50
-        visible: main.addDeviceOpen
-        objectName: "addDeviceDialog"
     }
 
     function showUnlockPanel() {

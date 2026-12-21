@@ -109,6 +109,14 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
+        OverlayButton {
+            objectName: "groupManagerBack"
+            iconName: "back"
+            Layout.preferredWidth: 40
+            onClicked: manager.closeRequested()
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Back")
+        }
         Label {
             text: qsTr("Groups")
             color: theme.windowText
@@ -122,20 +130,12 @@ ColumnLayout {
             enabled: !manager.busy
             onClicked: manager.startNew()
         }
-        OverlayButton {
-            objectName: "groupManagerBack"
-            text: "←"
-            Layout.preferredWidth: 40
-            onClicked: manager.closeRequested()
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Back")
-        }
     }
 
     RowLayout {
         visible: manager.creatingNew
         Layout.fillWidth: true
-        TextField {
+        TesseraTextField {
             id: newGroupName
             objectName: "newGroupName"
             Layout.fillWidth: true
@@ -185,6 +185,7 @@ ColumnLayout {
         model: ListModel { id: groupModel }
         currentIndex: manager.currentIndex
         clip: true
+        ScrollBar.vertical: TesseraScrollBar {}
         spacing: 0
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
@@ -253,7 +254,7 @@ ColumnLayout {
                 RowLayout {
                     visible: editing
                     Layout.fillWidth: true
-                    TextField {
+                    TesseraTextField {
                         id: renameField
                         objectName: "groupRenameField"
                         property string renameError: manager.pathError(path, text.trim())

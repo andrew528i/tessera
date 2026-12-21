@@ -57,8 +57,8 @@ Rectangle {
             Layout.fillWidth: true
             spacing: theme.spaceS
             visible: main.selectedPath.length > 0
-            OverlayButton { objectName: "detailsTab"; variant: main.detailsTab === "details" ? "primary" : "quiet"; fontSize: 12; text: qsTr("Details"); enabled: main.selectedPath.length > 0; onClicked: main.detailsTab = "details" }
-            OverlayButton { objectName: "historyTab"; variant: main.detailsTab === "history" ? "primary" : "quiet"; fontSize: 12; text: qsTr("History"); enabled: main.selectedPath.length > 0; onClicked: main.openHistory() }
+            OverlayButton { objectName: "detailsTab"; variant: main.detailsTab === "details" ? "primary" : "quiet"; compact: true; fontSize: theme.fontSmall; text: qsTr("Details"); enabled: main.selectedPath.length > 0; onClicked: main.detailsTab = "details" }
+            OverlayButton { objectName: "historyTab"; variant: main.detailsTab === "history" ? "primary" : "quiet"; compact: true; fontSize: theme.fontSmall; text: qsTr("History"); enabled: main.selectedPath.length > 0; onClicked: main.openHistory() }
             Item { Layout.fillWidth: true }
         }
 
@@ -100,10 +100,11 @@ Rectangle {
         ListView {
             id: historyList
             objectName: "historyList"
-            visible: main.detailsTab === "history" && main.selectedPath.length > 0
+            visible: main.detailsTab === "history" && main.selectedPath.length > 0 && main.historyVersions.length > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            ScrollBar.vertical: TesseraScrollBar {}
             spacing: theme.spaceXs
             model: main.historyVersions
             delegate: Rectangle {
@@ -138,30 +139,25 @@ Rectangle {
                     OverlayButton {
                         objectName: "restoreVersion:" + modelData.version.m
                         Layout.preferredHeight: 28
-                        fontSize: 11
+                        compact: true
                         text: qsTr("Restore")
                         onClicked: { restoreVersionConfirm.version = modelData.version; restoreVersionConfirm.open() }
                     }
                 }
             }
         }
-        Label {
+        EmptyState {
             visible: main.detailsTab === "history" && main.selectedPath.length > 0 && main.historyVersions.length === 0
             Layout.fillWidth: true
+            Layout.fillHeight: true
             text: qsTr("No older versions yet")
-            color: theme.placeholderText
-            font.pixelSize: theme.fontSmall
         }
-        Label {
+        EmptyState {
             objectName: "detailsEmpty"
             visible: main.selectedPath.length === 0
             Layout.fillWidth: true
             Layout.fillHeight: true
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
             text: qsTr("Select an entry to see its details")
-            color: theme.placeholderText
-            font.pixelSize: theme.fontBody
         }
     }
 

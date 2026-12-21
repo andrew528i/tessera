@@ -791,6 +791,7 @@ fn read_limited(path: &std::path::Path, shown: &std::path::Path) -> Result<Vec<u
 }
 
 fn load_import_file(file: &std::path::Path) -> Result<(String, Vec<u8>, Option<Zeroizing<String>>, core_import::Format), String> {
+    check_import_path(file)?;
     let absolute = std::fs::canonicalize(file).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
     let metadata = std::fs::metadata(&absolute).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
     if metadata.is_dir() {
@@ -1400,7 +1401,7 @@ fn check(command: &Command) -> Outcome {
         Command::Save { output: Some(target), .. } if target.exists() => Err(format!("{} already exists", target.display())),
         Command::Export { file, force } if !force && file.exists() => Err(format!("{} already exists; choose --force to replace it", file.display())),
         Command::Import { file, key_file, .. } => {
-            readable(file).map(drop)?;
+            check_import_path(file)?;
             if let Some(key_file) = key_file {
                 readable(key_file).map(drop)?;
             }
@@ -1458,6 +1459,36 @@ fn readable(path: &Path) -> Result<u64, String> {
         return Err(format!("{} is not a file", path.display()));
     }
     Ok(metadata.len())
+}
+
+fn check_import_path(path: &Path) -> Result<(), String> {
+    let metadata = std::fs::metadata(path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    if metadata.is_dir() {
+        for name in ["logins.json", "key4.db"] {
+            let source = path.join(name);
+            let meta = match std::fs::metadata(&source) {
+                Ok(meta) => meta,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    return Err(format!("{} is not a Firefox profile: {} is missing", path.display(), name));
+                }
+                Err(error) => return Err(format!("cannot read {}: {error}", source.display())),
+            };
+            if !meta.is_file() {
+                return Err(format!("{} is not a Firefox profile: {} is not a file", path.display(), name));
+            }
+            if meta.len() > core_import::MAX_FILE as u64 {
+                return Err(format!("{} is too large; files can be up to {}", source.display(), output::size(core_import::MAX_FILE as u64)));
+            }
+        }
+        return Ok(());
+    }
+    if !metadata.is_file() {
+        return Err(format!("{} is not a file", path.display()));
+    }
+    if metadata.len() > core_import::MAX_FILE as u64 {
+        return Err(format!("{} is too large; files can be up to {}", path.display(), output::size(core_import::MAX_FILE as u64)));
+    }
+    Ok(())
 }
 
 fn check_totp(value: Option<&str>) -> Outcome {
@@ -1735,11 +1766,28 @@ mod tests {
     #[test]
     fn a_firefox_profile_folder_is_read_on_the_client_side() {
         let profile = Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/firefox-profile");
+        let profile_text = profile.to_str().unwrap();
+        checked(&["import", profile_text]).expect("the profile folder passes the pre-password check");
         let (name, bytes, database, format) = load_import_file(&profile).unwrap();
         assert_eq!(name, "profile");
         assert_eq!(format, core_import::Format::FirefoxCsv);
         assert!(String::from_utf8_lossy(&bytes).contains("logins"));
         assert!(database.is_some(), "key4.db travels as the database");
+    }
+
+    #[test]
+    fn a_firefox_profile_that_misses_a_file_is_named() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let profile = directory.path().join("abc.default");
+        std::fs::create_dir(&profile).unwrap();
+        std::fs::write(profile.join("logins.json"), "{\"logins\":[]}").unwrap();
+        let error = checked(&["import", profile.to_str().unwrap()]).expect_err("a profile without key4.db is refused");
+        assert!(error.contains("key4.db") && error.contains("missing"), "{error}");
+        assert!(load_import_file(&profile).unwrap_err().contains("key4.db"));
+        std::fs::remove_file(profile.join("logins.json")).unwrap();
+        std::fs::write(profile.join("key4.db"), "").unwrap();
+        let error = checked(&["import", profile.to_str().unwrap()]).expect_err("a profile without logins.json is refused");
+        assert!(error.contains("logins.json") && error.contains("missing"), "{error}");
     }
 
     #[test]

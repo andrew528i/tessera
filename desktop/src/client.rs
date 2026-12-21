@@ -434,7 +434,8 @@ impl Client {
             let logins_path = file.join("logins.json");
             let database_path = file.join("key4.db");
             for source in [&logins_path, &database_path] {
-                if fs::metadata(source).map(|meta| meta.len()).unwrap_or(u64::MAX) > limit {
+                let metadata = fs::metadata(source).map_err(|_| unreadable())?;
+                if metadata.len() > limit {
                     return Err(too_large());
                 }
             }
@@ -899,7 +900,13 @@ impl Client {
     }
 
     pub fn set_listen(&self, enabled: bool, port: Option<u16>, temporary: bool) -> Outcome<ListenView> {
-        self.alone(&Request::SetListen { enabled, port, temporary }, REQUEST_TIMEOUT)
+        let request = Request::SetListen { enabled, port, temporary };
+        let mut session = guard(&self.session);
+        if session.connection.is_some() {
+            return self.call(&mut session, &request, REQUEST_TIMEOUT);
+        }
+        drop(session);
+        self.alone(&request, REQUEST_TIMEOUT)
     }
 
     pub fn init(&self, password: &str, name: &str) -> Outcome<()> {
@@ -1907,6 +1914,22 @@ mod tests {
         key_file.set_len(tessera_core::import::MAX_FILE as u64 + 1).unwrap();
         let failure = vault.client.preview_import(data.to_str().unwrap(), "", key.to_str().unwrap()).unwrap_err();
         assert_eq!(failure.import_kind(), "too-large");
+    }
+
+    #[test]
+    fn a_firefox_profile_that_misses_a_file_is_unreadable_not_too_large() {
+        let vault = Vault::new();
+        let folder = tempfile::tempdir().unwrap();
+        let profile = folder.path().join("profile.default");
+        fs::create_dir(&profile).unwrap();
+        fs::write(profile.join("logins.json"), b"{\"logins\":[]}").unwrap();
+        let failure = vault.client.preview_import(profile.to_str().unwrap(), "", "").unwrap_err();
+        assert_eq!(failure.import_kind(), "unreadable", "a profile without key4.db says it cannot be read: {failure}");
+        let without_logins = folder.path().join("other.default");
+        fs::create_dir(&without_logins).unwrap();
+        fs::write(without_logins.join("key4.db"), b"").unwrap();
+        let failure = vault.client.preview_import(without_logins.to_str().unwrap(), "", "").unwrap_err();
+        assert_eq!(failure.import_kind(), "unreadable", "a profile without logins.json says it cannot be read: {failure}");
     }
 
     #[test]

@@ -57,7 +57,7 @@ class FirstFrameTest {
     @After
     fun clean() {
         runBlocking {
-            app.vault.entries.value.filter { it.title == "First frame code" }.forEach { runCatching { app.vault.purge(it.id) } }
+            app.vault.entries.value.filter { it.title.startsWith("First frame") }.forEach { runCatching { app.vault.purge(it.id) } }
         }
     }
 
@@ -75,6 +75,7 @@ class FirstFrameTest {
                 null,
             )
         }
+        runBlocking { app.vault.preloadItem(id) }
         val veil = Veil()
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -92,5 +93,55 @@ class FirstFrameTest {
         assertTrue("the first frame carries a code: $shown", Regex("""\d{3} \d{3}""").matches(shown))
         assertTrue("the code belongs to this entry", shown == dev.panzer.tessera.ui.spacedCode(before) || shown.replace(" ", "") == before)
         compose.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun anEntryWithoutAPreloadDrawsItsFrameWithoutWaitingForTheVault() {
+        val id = runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "First frame later", false),
+                    FieldValue("username", "octocat", false),
+                    FieldValue("password", "secret-pass-2", true),
+                ),
+                null,
+            )
+        }
+        val veil = Veil()
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            CompositionLocalProvider(LocalVeil provides veil) {
+                TesseraTheme(ThemeMode.DARK) {
+                    ItemScreen(id = id, onBack = {}, onEdit = {}, onHistory = {}, onMessage = {})
+                }
+            }
+        }
+        assertTrue("the screen draws its back button at once", exists("back"))
+        assertTrue("the entry is loaded off the main thread, not in the first frame", !exists("title"))
+        compose.mainClock.autoAdvance = true
+        compose.waitUntil(10_000) { exists("title") }
+    }
+
+    @Test
+    fun lockingDropsThePreloadedEntry() {
+        val id = runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "First frame locked", false),
+                    FieldValue("password", "secret-pass-3", true),
+                ),
+                null,
+            )
+        }
+        runBlocking { app.vault.preloadItem(id) }
+        assertTrue("the entry is preloaded", app.vault.cachedOpening(id) != null)
+        runBlocking { app.vault.lock() }
+        assertTrue("locking drops the preloaded entry", app.vault.cachedOpening(id) == null)
+        runBlocking {
+            app.vault.unlock(password!!)
+            app.vault.enter()
+        }
     }
 }

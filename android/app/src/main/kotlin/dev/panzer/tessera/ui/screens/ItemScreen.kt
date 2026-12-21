@@ -13,6 +13,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -126,7 +128,6 @@ import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import uniffi.tessera.AttachmentInfo
 import uniffi.tessera.Code
@@ -148,18 +149,10 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     val vault = TesseraApplication.of(context).vault
     val entries by vault.entries.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val opening = remember(id) {
-        runCatching {
-            runBlocking {
-                val loaded = vault.item(id)
-                val fresh = if (loaded.entry.hasTotp) runCatching { vault.totp(id) } else null
-                loaded to fresh
-            }
-        }.getOrNull()
-    }
-    var item by remember { mutableStateOf(opening?.first) }
-    var code by remember { mutableStateOf(opening?.second?.getOrNull()) }
-    var totpBroken by remember { mutableStateOf(opening?.second?.exceptionOrNull() is TesseraException.Invalid) }
+    val cached = remember(id) { vault.cachedOpening(id) }
+    var item by remember { mutableStateOf(cached?.item) }
+    var code by remember { mutableStateOf(cached?.code?.getOrNull()) }
+    var totpBroken by remember { mutableStateOf(cached?.code?.exceptionOrNull() is TesseraException.Invalid) }
     var saving by remember { mutableStateOf<AttachmentInfo?>(null) }
     var attaching by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<AttachmentInfo?>(null) }
@@ -172,15 +165,14 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     val now = rememberNow()
 
     LaunchedEffect(id, entries) {
-        runCatching {
-            val loaded = vault.item(id)
-            val fresh = if (loaded.entry.hasTotp) runCatching { vault.totp(id) } else null
-            loaded to fresh
-        }.onSuccess { (loaded, fresh) ->
-            code = fresh?.getOrNull()
-            totpBroken = fresh?.exceptionOrNull() is TesseraException.Invalid
-            item = loaded
-        }.onFailure { onBack() }
+        val opening = vault.preloadItem(id)
+        if (opening == null) {
+            onBack()
+        } else {
+            code = opening.code?.getOrNull()
+            totpBroken = opening.code?.exceptionOrNull() is TesseraException.Invalid
+            item = opening.item
+        }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(item?.entry?.hasTotp) {
@@ -255,7 +247,18 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
         onMessage(Clipboard.copied(context, label, sensitive))
     }
 
-    val current = item ?: return
+    val current = item
+    if (current == null) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.item_back), onBack, tag = "back")
+            }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(28.dp), color = Palette.accent, strokeWidth = 2.dp)
+            }
+        }
+        return
+    }
     val kind = current.entry.kind
     val values = current.fields.associateBy { it.name }
     val ordered = fieldsOf(kind, current.entry.tags).mapNotNull { spec -> values[spec.name]?.let { spec to it } }
@@ -600,7 +603,7 @@ private fun ShareNetwork(network: String, password: String?, onDismiss: () -> Un
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -611,7 +614,7 @@ private fun ShareNetwork(network: String, password: String?, onDismiss: () -> Un
                         color = Palette.text,
                         modifier = Modifier.weight(1f),
                     )
-                    IconAction(Icons.Rounded.Close, stringResource(R.string.item_share_close), onDismiss, tint = Palette.muted, tag = "closeNetworkShare")
+                    IconAction(Icons.Rounded.Close, stringResource(R.string.settings_close), onDismiss, tint = Palette.muted, tag = "closeNetworkShare")
                 }
                 Text(
                     network,
@@ -622,7 +625,10 @@ private fun ShareNetwork(network: String, password: String?, onDismiss: () -> Un
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 8.dp).testTag("networkName"),
                 )
-                QrCode(wifiQrPayload(network, password.orEmpty()), stringResource(R.string.item_share_network), modifier = Modifier.padding(vertical = 8.dp).size(300.dp), tag = "networkCode")
+                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val side = minOf(maxWidth, 300.dp)
+                    QrCode(wifiQrPayload(network, password.orEmpty()), stringResource(R.string.item_share_network), modifier = Modifier.padding(vertical = 8.dp).size(side), tag = "networkCode")
+                }
                 Text(
                     stringResource(R.string.item_share_network_hint),
                     style = MaterialTheme.typography.bodyMedium,

@@ -97,6 +97,19 @@ class LockedSaveTest {
         }
     }
 
+    private fun tap(node: () -> UiObject2) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (true) {
+            try {
+                node().click()
+                return
+            } catch (stale: androidx.test.uiautomator.StaleObjectException) {
+                if (System.currentTimeMillis() >= deadline) throw stale
+                Thread.sleep(150)
+            }
+        }
+    }
+
     private fun waitFor(what: String, check: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 15_000
         while (!check()) {
@@ -225,9 +238,9 @@ class LockedSaveTest {
         sheet()
         pick(update).click()
         pick(app.getString(R.string.autofill_picker_update, title))
-        pick(app.getString(R.string.autofill_destination_new))
-        lowest("Locked Work").click()
-        val chosen = app.getString(R.string.autofill_destination_new_group, "Locked Work")
+        tap { pick(app.getString(R.string.autofill_destination_new)) }
+        tap { lowest("Locked Work") }
+        val chosen = app.getString(R.string.autofill_destination_new)
         pick(chosen)
         assertEquals("a new group cannot be made while locked", null, device.findObject(By.text(app.getString(R.string.edit_new_group_pill))))
         device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 5_000).click()

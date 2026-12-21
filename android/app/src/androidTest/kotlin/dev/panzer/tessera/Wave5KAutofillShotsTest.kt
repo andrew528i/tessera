@@ -78,6 +78,12 @@ class Wave5KAutofillShotsTest {
         keyboard = shell("settings get secure default_input_method").trim()
         shell("ime enable $plain")
         shell("ime set $plain")
+        runBlocking {
+            app.vault.entries.value.filter { it.title.startsWith("A2 ") }.forEach { runCatching { app.vault.purge(it.id) } }
+            app.vault.groups.value.filter { it.name.startsWith("A2 ") }.forEach { runCatching { app.vault.deleteGroup(it.id) } }
+            listOf("Work", "Personal").forEach { name -> if (app.vault.groups.value.none { it.name == name }) app.vault.createGroup(name) }
+            app.vault.keepGenerated("qesZi4-vywjeq-gedgex", "github.com", null, "alex.morgan")
+        }
     }
 
     @After

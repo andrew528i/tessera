@@ -174,7 +174,7 @@ class LockScenariosTest {
         device.wait(Until.findObject(By.res("android", "autofill_save_yes")), 15_000)?.click() ?: error("the save prompt did not appear")
         waitFor("the saved confirmation appears") { device.hasObject(By.text(app.getString(R.string.autofill_change)).pkg(app.packageName)) }
         pick(app.getString(R.string.autofill_change)).click()
-        pick("New login › General")
+        pick(app.getString(R.string.autofill_destination_new))
         waitFor("the unlocked save sheet is open") { device.hasObject(By.text("Save").pkg(app.packageName)) }
 
         instrumentation.runOnMainSync { app.vault.lock() }

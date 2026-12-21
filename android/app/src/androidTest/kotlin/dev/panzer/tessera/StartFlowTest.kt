@@ -61,6 +61,7 @@ class StartFlowTest {
         waitFor("createVault")
         compose.onNodeWithTag("joinVault").performClick()
         waitFor("link")
+        assertEquals("the pair button says what is missing", app.getString(R.string.reason_pair_link), compose.onNodeWithTag("pairReason", useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") { it.text })
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         waitFor("createVault")
         compose.onNodeWithTag("createVault").performClick()
@@ -69,6 +70,7 @@ class StartFlowTest {
         compose.onNodeWithTag("newPassword").performTextInput("short")
         compose.onNodeWithTag("repeatPassword").performTextInput("short")
         compose.onNodeWithTag("create").assertIsNotEnabled()
+        assertEquals("the create button says why", app.getString(R.string.reason_at_least_8), compose.onNodeWithTag("createReason", useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") { it.text })
         compose.onNodeWithTag("newPassword").performTextClearance()
         compose.onNodeWithTag("newPassword").performTextInput(password)
         waitFor("passwordMismatch")
@@ -76,6 +78,7 @@ class StartFlowTest {
         compose.onNodeWithTag("repeatPassword").performTextClearance()
         compose.onNodeWithTag("repeatPassword").performTextInput(password)
         compose.waitUntil(5_000) { !compose.exists("passwordMismatch") }
+        compose.waitUntil(5_000) { !compose.exists("createReason") }
         compose.onNodeWithTag("deviceName").performTextClearance()
         compose.onNodeWithTag("deviceName").performTextInput("Start phone")
         compose.onNodeWithTag("create").assertIsEnabled().performClick()

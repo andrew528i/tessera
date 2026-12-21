@@ -17,15 +17,15 @@ Item {
         clip: true
         contentWidth: availableWidth
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-        ScrollBar.vertical.policy: ScrollBar.AlwaysOn
+        ScrollBar.vertical.policy: ScrollBar.AsNeeded
         ColumnLayout {
             id: settingsColumn
             objectName: "settingsColumn"
-            width: Math.min(settingsScroll.availableWidth, 680)
+            width: Math.min(settingsScroll.availableWidth, theme.pageWidth)
             x: Math.max(0, (settingsScroll.availableWidth - width) / 2)
-            spacing: 12
+            spacing: theme.spaceXl
 
-            Label { text: qsTr("General"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold }
+            Label { text: qsTr("General"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold }
             SettingsCard {
                 SettingsRow {
                     label: qsTr("Open Tessera with")
@@ -35,7 +35,7 @@ Item {
                         Layout.maximumWidth: 300
                         text: main.recordingShortcut ? (main.recordedShortcut.length > 0 ? main.recordedShortcut : qsTr("Press the keys, Enter to keep, Esc to cancel")) : (main.settings.shortcutManaged ? qsTr("Set by your system configuration") : (main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : qsTr("No shortcut")))
                         color: main.recordingShortcut ? theme.highlight : (main.settings.shortcutManaged ? theme.warning : theme.windowText)
-                        font.pixelSize: 13
+                        font.pixelSize: theme.fontBody
                         horizontalAlignment: Text.AlignRight
                         wrapMode: Text.WordWrap
                         elide: Text.ElideRight
@@ -52,18 +52,18 @@ Item {
                 Rectangle {
                     visible: main.recordingShortcut
                     Layout.fillWidth: true
-                    Layout.leftMargin: 12
-                    Layout.rightMargin: 12
+                    Layout.leftMargin: theme.spaceXl
+                    Layout.rightMargin: theme.spaceXl
                     Layout.preferredHeight: visible ? 1 : 0
                     color: theme.mid
                 }
                 Flow {
                     visible: main.recordingShortcut
                     Layout.fillWidth: true
-                    Layout.leftMargin: 12
-                    Layout.rightMargin: 12
-                    Layout.bottomMargin: 9
-                    spacing: 6
+                    Layout.leftMargin: theme.spaceXl
+                    Layout.rightMargin: theme.spaceXl
+                    Layout.bottomMargin: theme.spaceL
+                    spacing: theme.spaceS
                     OverlayButton {
                         objectName: "shortcutRemove"
                         visible: main.settings.shortcut.length > 0 && !main.settings.shortcutManaged
@@ -106,7 +106,7 @@ Item {
                         Layout.maximumWidth: 180
                         text: "tessera-desktop"
                         color: theme.windowText
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontSmall
                         font.family: "monospace"
                         elide: Text.ElideRight
                     }
@@ -158,7 +158,7 @@ Item {
                 }
             }
 
-            Label { text: qsTr("Security"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+            Label { text: qsTr("Security"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold; Layout.topMargin: theme.spaceS }
             SettingsCard {
                 SettingsChoiceRow {
                     compact: main.width < 980
@@ -195,7 +195,7 @@ Item {
                 }
             }
 
-            Label { text: qsTr("Sync and devices"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+            Label { text: qsTr("Sync and devices"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold; Layout.topMargin: theme.spaceS }
             SettingsCard {
                 SettingsRow {
                     label: main.statusSummary()
@@ -214,7 +214,7 @@ Item {
                 }
             }
 
-            Label { text: qsTr("Appearance"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+            Label { text: qsTr("Appearance"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold; Layout.topMargin: theme.spaceS }
             SettingsCard {
                 SettingsChoiceRow {
                     compact: main.width < 980
@@ -236,7 +236,7 @@ Item {
                 }
             }
 
-            Label { text: qsTr("Passwords"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+            Label { text: qsTr("Passwords"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold; Layout.topMargin: theme.spaceS }
             SettingsCard {
                 SettingsChoiceRow {
                     compact: main.width < 980
@@ -258,7 +258,7 @@ Item {
                 }
             }
 
-            Label { text: qsTr("Backup"); color: theme.windowText; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+            Label { text: qsTr("Backup"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold; Layout.topMargin: theme.spaceS }
             SettingsCard {
                 SettingsActionRow {
                     objectName: "backupOpen"

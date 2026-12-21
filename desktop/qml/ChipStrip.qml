@@ -62,7 +62,7 @@ Item {
         orientation: ListView.Horizontal
         model: strip.model
         clip: true
-        spacing: 4
+        spacing: theme.spaceXs
         interactive: contentWidth > width
         boundsBehavior: Flickable.StopAtBounds
         highlightMoveDuration: 0
@@ -107,7 +107,7 @@ Item {
                 x: 4
                 width: extraLabel.implicitWidth + 22
                 height: 28
-                radius: 14
+                radius: height / 2
                 color: extraMouse.containsMouse ? theme.mid : "transparent"
                 border.width: 1
                 border.color: theme.mid
@@ -117,7 +117,7 @@ Item {
                     anchors.centerIn: parent
                     text: strip.extra
                     color: theme.highlight
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontCaption
                 }
                 MouseArea {
                     id: extraMouse
@@ -140,7 +140,7 @@ Item {
             objectName: strip.prefix + ":" + name
             width: Math.min(180, chipText.implicitWidth + 18)
             height: 28
-            radius: 14
+            radius: height / 2
             color: selected ? tint : dropArea.containsDrag || (strip.reorderable && dropAreaG.groupDrag && dropAreaG.containsDrag) ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.3) : chipMouse.containsMouse ? theme.mid : strip.chipColor
             border.width: list.activeFocus && list.currentIndex === chip.index ? 1 : 0
             border.color: theme.highlight
@@ -183,14 +183,14 @@ Item {
             Label {
                 id: chipText
                 anchors.fill: parent
-                anchors.leftMargin: 9
-                anchors.rightMargin: 9
+                anchors.leftMargin: theme.spaceL
+                anchors.rightMargin: theme.spaceL
                 text: chip.label
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 color: chip.selected ? theme.window : chip.tint
-                font.pixelSize: 11
+                font.pixelSize: theme.fontCaption
                 font.weight: chip.selected ? Font.DemiBold : Font.Normal
             }
             MouseArea {

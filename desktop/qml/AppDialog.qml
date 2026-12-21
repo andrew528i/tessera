@@ -14,7 +14,7 @@ Dialog {
 
     parent: Overlay.overlay
     modal: true
-    padding: 18
+    padding: theme.dialogPadding
     width: Math.min(420, parent ? parent.width - 48 : 420)
     x: parent ? Math.round((parent.width - width) / 2) : 0
     y: parent ? Math.round((parent.height - height) / 2) : 0
@@ -25,24 +25,24 @@ Dialog {
     TesseraPalette { id: theme }
 
     Overlay.modal: Rectangle {
-        color: Qt.rgba(0, 0, 0, 0.55)
+        color: theme.scrim
     }
 
     background: Rectangle {
-        radius: 12
+        radius: theme.radiusL
         color: theme.window
         border.width: 1
         border.color: theme.mid
     }
 
     contentItem: ColumnLayout {
-        spacing: 10
+        spacing: theme.spaceL
 
         Label {
             Layout.fillWidth: true
             text: control.title
             color: theme.windowText
-            font.pixelSize: 17
+            font.pixelSize: theme.fontTitle
             font.weight: Font.DemiBold
             wrapMode: Text.WordWrap
         }
@@ -53,13 +53,13 @@ Dialog {
             visible: text.length > 0
             text: control.message
             color: theme.windowText
-            font.pixelSize: 12
+            font.pixelSize: theme.fontSmall
             wrapMode: Text.WordWrap
         }
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: theme.spaceM
 
             Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
             OverlayButton {

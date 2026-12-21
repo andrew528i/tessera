@@ -10,16 +10,16 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(parent.width, 640)
-        spacing: 10
-        Label { text: qsTr("Password check"); color: theme.windowText; font.pixelSize: 17; font.weight: Font.DemiBold }
+        width: Math.min(parent.width, theme.pageWidth)
+        spacing: theme.spaceL
+        Label { text: qsTr("Password check"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
         Label {
             visible: main.health.reused.length === 0 && main.health.weak.length === 0
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 30
             text: qsTr("All your passwords look good")
             color: theme.placeholderText
-            font.pixelSize: 13
+            font.pixelSize: theme.fontBody
         }
         Flickable {
             Layout.fillWidth: true
@@ -29,13 +29,13 @@ Item {
             ColumnLayout {
                 id: healthColumn
                 width: parent.width
-                spacing: 8
-                Label { visible: main.health.reused.length > 0; text: qsTr("Reused passwords"); color: theme.windowText; font.pixelSize: 13; font.weight: Font.DemiBold }
+                spacing: theme.spaceM
+                Label { visible: main.health.reused.length > 0; text: qsTr("Reused passwords"); color: theme.windowText; font.pixelSize: theme.fontBody; font.weight: Font.DemiBold }
                 Rectangle {
                     visible: main.health.reused.length > 0
                     Layout.fillWidth: true
                     Layout.preferredHeight: reusedColumn.implicitHeight
-                    radius: 8
+                    radius: theme.radiusM
                     color: theme.base
                     border.width: 1
                     border.color: theme.mid
@@ -57,9 +57,9 @@ Item {
                                     Layout.preferredHeight: 44
                                     Row {
                                         anchors.left: parent.left
-                                        anchors.leftMargin: 12
+                                        anchors.leftMargin: theme.spaceXl
                                         anchors.verticalCenter: parent.verticalCenter
-                                        spacing: 8
+                                        spacing: theme.spaceM
                                         Repeater {
                                             model: reusedRow.modelData
                                             delegate: OverlayButton {
@@ -75,8 +75,8 @@ Item {
                                 }
                                 Rectangle {
                                     Layout.fillWidth: true
-                                    Layout.leftMargin: 12
-                                    Layout.rightMargin: 12
+                                    Layout.leftMargin: theme.spaceXl
+                                    Layout.rightMargin: theme.spaceXl
                                     Layout.preferredHeight: 1
                                     color: theme.mid
                                     visible: reusedRow.index < main.health.reused.length - 1
@@ -85,12 +85,12 @@ Item {
                         }
                     }
                 }
-                Label { visible: main.health.weak.length > 0; text: qsTr("Weak passwords"); color: theme.windowText; font.pixelSize: 13; font.weight: Font.DemiBold }
+                Label { visible: main.health.weak.length > 0; text: qsTr("Weak passwords"); color: theme.windowText; font.pixelSize: theme.fontBody; font.weight: Font.DemiBold }
                 Rectangle {
                     visible: main.health.weak.length > 0
                     Layout.fillWidth: true
                     Layout.preferredHeight: weakColumn.implicitHeight
-                    radius: 8
+                    radius: theme.radiusM
                     color: theme.base
                     border.width: 1
                     border.color: theme.mid
@@ -111,16 +111,16 @@ Item {
                                     Layout.preferredHeight: 44
                                     Row {
                                         anchors.left: parent.left
-                                        anchors.leftMargin: 12
+                                        anchors.leftMargin: theme.spaceXl
                                         anchors.verticalCenter: parent.verticalCenter
-                                        spacing: 8
+                                        spacing: theme.spaceM
                                         OverlayButton { objectName: "healthEntry:" + modelData.id; fontSize: 11; variant: "quiet"; text: modelData.title; onClicked: main.openEntryById(modelData.id) }
                                     }
                                 }
                                 Rectangle {
                                     Layout.fillWidth: true
-                                    Layout.leftMargin: 12
-                                    Layout.rightMargin: 12
+                                    Layout.leftMargin: theme.spaceXl
+                                    Layout.rightMargin: theme.spaceXl
                                     Layout.preferredHeight: 1
                                     color: theme.mid
                                     visible: index < main.health.weak.length - 1

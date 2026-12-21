@@ -6,7 +6,7 @@ Rectangle {
     Layout.fillWidth: true
     Layout.preferredHeight: implicitHeight
     implicitHeight: cardColumn.implicitHeight
-    radius: 8
+    radius: theme.radiusM
     color: theme.base
     border.width: 1
     border.color: theme.mid

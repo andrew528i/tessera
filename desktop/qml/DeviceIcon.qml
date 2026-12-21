@@ -8,9 +8,9 @@ Rectangle {
     width: size
     height: size
     radius: Math.round(size * 0.28)
-    color: palette.base
+    color: theme.base
 
-    TesseraPalette { id: palette }
+    TesseraPalette { id: theme }
 
     Item {
         visible: tile.kind === "mobile"
@@ -23,7 +23,7 @@ Rectangle {
             radius: Math.round(tile.size * 0.09)
             color: "transparent"
             border.width: Math.max(1.5, Math.round(tile.size * 0.06))
-            border.color: "#ffffff"
+            border.color: theme.highlightedText
         }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -32,7 +32,7 @@ Rectangle {
             width: Math.round(tile.size * 0.14)
             height: Math.max(1, Math.round(tile.size * 0.05))
             radius: height / 2
-            color: "#ffffff"
+            color: theme.highlightedText
         }
     }
 
@@ -51,14 +51,14 @@ Rectangle {
             radius: Math.round(tile.size * 0.06)
             color: "transparent"
             border.width: Math.max(1.5, Math.round(tile.size * 0.06))
-            border.color: "#ffffff"
+            border.color: theme.highlightedText
         }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: screen.bottom
             width: Math.max(1.5, Math.round(tile.size * 0.06))
             height: Math.round(tile.size * 0.1)
-            color: "#ffffff"
+            color: theme.highlightedText
         }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -66,7 +66,7 @@ Rectangle {
             width: Math.round(parent.width * 0.56)
             height: Math.max(1.5, Math.round(tile.size * 0.06))
             radius: height / 2
-            color: "#ffffff"
+            color: theme.highlightedText
         }
     }
 }

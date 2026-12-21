@@ -12,11 +12,11 @@ ColumnLayout {
     property bool compact: false
     signal picked(var value)
     Layout.fillWidth: true
-    Layout.leftMargin: 12
-    Layout.rightMargin: 12
-    Layout.topMargin: 9
-    Layout.bottomMargin: 9
-    spacing: 8
+    Layout.leftMargin: theme.spaceXl
+    Layout.rightMargin: theme.spaceXl
+    Layout.topMargin: theme.spaceL
+    Layout.bottomMargin: theme.spaceL
+    spacing: theme.spaceM
 
     TesseraPalette { id: theme }
 
@@ -24,14 +24,14 @@ ColumnLayout {
         Layout.fillWidth: true
         text: choiceRow.label
         color: theme.windowText
-        font.pixelSize: 13
+        font.pixelSize: theme.fontBody
         wrapMode: Text.WordWrap
     }
     Flow {
         id: choicesFlow
         Layout.fillWidth: true
         Layout.preferredHeight: implicitHeight
-        spacing: choiceRow.compact ? 4 : 6
+        spacing: choiceRow.compact ? theme.spaceXs : theme.spaceS
         Repeater {
             model: choiceRow.options
             delegate: OverlayButton {

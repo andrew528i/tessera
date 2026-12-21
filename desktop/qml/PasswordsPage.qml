@@ -45,21 +45,21 @@ Item {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, 1080)
-        spacing: main.width < 980 ? 6 : 12
+        spacing: main.width < 980 ? theme.spaceS : theme.spaceXl
 
         ColumnLayout {
             Layout.minimumWidth: main.width < 980 ? 150 : 280
             Layout.preferredWidth: main.width < 980 ? 164 : 320
             Layout.maximumWidth: main.width < 980 ? 172 : 360
             Layout.fillHeight: true
-            spacing: 8
+            spacing: theme.spaceM
 
             Rectangle {
                 id: setupCard
                 visible: !main.settings.setupDone && main.status.recovery !== true
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? setupColumn.implicitHeight + 20 : 0
-                radius: 8
+                radius: theme.radiusM
                 color: theme.base
                 border.width: 1
                 border.color: theme.mid
@@ -68,14 +68,14 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.margins: 10
-                    spacing: 6
-                    Label { text: qsTr("Finish setting up"); color: theme.windowText; font.pixelSize: 12; font.weight: Font.DemiBold }
-                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Open Tessera with %1 from anywhere.").arg(main.settings.shortcut || "Super+P"); color: theme.placeholderText; font.pixelSize: 11 }
+                    anchors.margins: theme.spaceL
+                    spacing: theme.spaceS
+                    Label { text: qsTr("Finish setting up"); color: theme.windowText; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold }
+                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Open Tessera with %1 from anywhere.").arg(main.settings.shortcut || "Super+P"); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
                     Flow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: implicitHeight
-                        spacing: 6
+                        spacing: theme.spaceS
                         OverlayButton { objectName: "setupUseShortcut"; variant: "quiet"; fontSize: 11; text: qsTr("Use %1").arg(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P"); onClicked: main.api.setShortcut(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P") }
                         OverlayButton { objectName: "setupAutostart"; variant: main.settings.autostart ? "primary" : "normal"; fontSize: 11; text: qsTr("Start at login"); onClicked: main.api.setAutostart(!main.settings.autostart) }
                         OverlayButton { objectName: "setupDismiss"; variant: "quiet"; fontSize: 11; text: qsTr("Dismiss"); onClicked: main.api.dismissSetup() }
@@ -88,7 +88,7 @@ Item {
                 visible: main.status.recovery === true
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? recoveryColumn.implicitHeight + 20 : 0
-                radius: 8
+                radius: theme.radiusM
                 color: theme.base
                 border.width: 1
                 border.color: theme.warning
@@ -97,15 +97,15 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.margins: 10
-                    spacing: 6
-                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Recover changes"); color: theme.warning; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    anchors.margins: theme.spaceL
+                    spacing: theme.spaceS
+                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Recover changes"); color: theme.warning; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold }
                     Label {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         text: qsTr("The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password.")
                         color: theme.windowText
-                        font.pixelSize: 11
+                        font.pixelSize: theme.fontCaption
                     }
                     OverlayButton { objectName: "recoveryBannerButton"; fontSize: 11; variant: "primary"; text: qsTr("Recover changes…"); onClicked: main.openRecovery() }
                 }
@@ -125,7 +125,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 visible: main.selectedPaths.length === 0
-                spacing: main.width < 980 ? 4 : 6
+                spacing: main.width < 980 ? theme.spaceXs : theme.spaceS
                 ChipStrip {
                     id: groupStrip
                     objectName: "mainGroupStrip"
@@ -169,12 +169,12 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: implicitHeight
                 visible: main.selectedPaths.length > 0
-                spacing: 6
+                spacing: theme.spaceS
                 Label {
                     objectName: "selectionCount"
                     text: qsTr("%1 selected").arg(main.selectedPaths.length)
                     color: theme.windowText
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontSmall
                 }
                 OverlayButton {
                     objectName: "selectionSelectAll"
@@ -248,7 +248,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: main.filtered().length > 0
                 clip: true
-                spacing: 2
+                spacing: theme.spaceXxs
                 model: main.filtered()
                 currentIndex: -1
                 activeFocusOnTab: true
@@ -282,7 +282,7 @@ Item {
                     objectName: "entryRow:" + modelData.title
                     width: entryList.width
                     height: 50
-                    radius: 7
+                    radius: theme.radiusM
                     color: selected ? theme.selection : (rowMouse.containsMouse ? theme.midlight : "transparent")
                     border.width: main.selectedPath === modelData.path && main.selectedPaths.length === 0 ? 1 : 0
                     border.color: theme.highlight
@@ -290,7 +290,7 @@ Item {
                     EntryIcon {
                         id: rowIcon
                         anchors.left: parent.left
-                        anchors.leftMargin: 8
+                        anchors.leftMargin: theme.spaceM
                         anchors.verticalCenter: parent.verticalCenter
                         title: maskRow.modelData.title
                         source: maskRow.modelData.icon || ""
@@ -298,22 +298,22 @@ Item {
                     }
                     Column {
                         anchors.left: rowIcon.right
-                        anchors.leftMargin: 10
+                        anchors.leftMargin: theme.spaceL
                         anchors.right: parent.right
-                        anchors.rightMargin: 8
+                        anchors.rightMargin: theme.spaceM
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 1
+                        spacing: theme.spaceXxs
                         Label {
                             text: maskRow.modelData.title
                             color: theme.windowText
-                            font.pixelSize: 13
+                            font.pixelSize: theme.fontBody
                             elide: Text.ElideRight
                             width: parent.width
                         }
                         Label {
                             text: maskRow.modelData.ending || maskRow.modelData.username || maskRow.modelData.group || ""
                             color: theme.placeholderText
-                            font.pixelSize: 11
+                            font.pixelSize: theme.fontCaption
                             elide: Text.ElideRight
                             width: parent.width
                         }
@@ -411,17 +411,17 @@ Item {
                 ColumnLayout {
                     anchors.centerIn: parent
                     width: parent.width - 20
-                    spacing: 8
+                    spacing: theme.spaceM
                     Label {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         text: main.entries.length === 0 ? qsTr("No entries yet") : (main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped ? qsTr("Nothing here yet") : qsTr("No matches"))
                         color: theme.placeholderText
-                        font.pixelSize: 13
+                        font.pixelSize: theme.fontBody
                     }
                     RowLayout {
                         Layout.alignment: Qt.AlignHCenter
-                        spacing: 8
+                        spacing: theme.spaceM
                         visible: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.entries.length > 0
                         OverlayButton {
                             objectName: "emptyChooseEntries"

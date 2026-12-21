@@ -13,9 +13,11 @@ Dialog {
     y: Math.round((main.height - height) / 2)
     width: 320
     contentItem: ColumnLayout {
-        spacing: 8
+        spacing: theme.spaceM
         LabeledField { id: groupDialogField; objectName: "groupDialogField"; label: qsTr("Group name"); text: main.groupDialogName; onEdited: text => main.groupDialogName = text }
     }
     standardButtons: Dialog.Ok | Dialog.Cancel
     onAccepted: main.submitGroupDialog()
+
+    TesseraPalette { id: theme }
 }

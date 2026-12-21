@@ -12,16 +12,16 @@ Dialog {
     y: Math.round((main.height - height) / 2)
     width: 380
     contentItem: ColumnLayout {
-        spacing: 10
+        spacing: theme.spaceL
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: main.duplicateMessage.length > 0 ? main.duplicateMessage : qsTr("An entry with these values already exists in the vault.")
             color: theme.windowText
-            font.pixelSize: 12
+            font.pixelSize: theme.fontSmall
         }
         RowLayout {
-            spacing: 8
+            spacing: theme.spaceM
             Item { Layout.fillWidth: true }
             OverlayButton { objectName: "duplicateKeepEditing"; text: qsTr("Keep editing"); onClicked: { main.duplicateOpen = false } }
             OverlayButton { objectName: "duplicateOpenSaved"; variant: "primary"; text: qsTr("Open saved"); onClicked: main.openDuplicateSaved() }

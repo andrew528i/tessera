@@ -11,19 +11,19 @@ ColumnLayout {
     property bool echo: false
     signal edited(string text)
     Layout.fillWidth: true
-    spacing: 4
+    spacing: theme.spaceXs
 
     TesseraPalette { id: theme }
 
     Label {
         text: parent.label
         color: theme.placeholderText
-        font.pixelSize: 11
+        font.pixelSize: theme.fontCaption
     }
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 34
-        radius: 7
+        radius: theme.radiusM
         color: theme.base
         border.width: 1
         border.color: field.activeFocus ? theme.highlight : theme.mid
@@ -32,12 +32,12 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
+            anchors.leftMargin: theme.spaceL
+            anchors.rightMargin: theme.spaceL
             color: theme.windowText
             selectionColor: theme.highlight
             selectedTextColor: theme.highlightedText
-            font.pixelSize: 13
+            font.pixelSize: theme.fontBody
             echoMode: parent.parent.secret && !parent.parent.echo ? TextInput.Password : TextInput.Normal
             clip: true
             onTextEdited: labeledRoot.edited(text)

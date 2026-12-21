@@ -23,16 +23,16 @@ OverlayButton {
         implicitHeight: 44
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
-            spacing: 6
+            anchors.leftMargin: theme.spaceXl
+            anchors.rightMargin: theme.spaceXl
+            spacing: theme.spaceS
             Label {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 80
                 Layout.alignment: Qt.AlignVCenter
                 text: actionRow.text
                 color: theme.windowText
-                font.pixelSize: 13
+                font.pixelSize: theme.fontBody
                 elide: Text.ElideRight
             }
             Label {
@@ -41,7 +41,7 @@ OverlayButton {
                 visible: actionRow.value.length > 0
                 text: actionRow.value
                 color: theme.placeholderText
-                font.pixelSize: 13
+                font.pixelSize: theme.fontBody
                 elide: Text.ElideRight
             }
             Label {
@@ -49,7 +49,7 @@ OverlayButton {
                 visible: actionRow.trailing.length > 0
                 text: actionRow.trailing
                 color: theme.placeholderText
-                font.pixelSize: 15
+                font.pixelSize: theme.fontLarge
             }
         }
     }

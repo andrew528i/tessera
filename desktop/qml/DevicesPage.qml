@@ -11,12 +11,12 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(parent.width, 640)
-        spacing: 10
+        width: Math.min(parent.width, theme.pageWidth)
+        spacing: theme.spaceL
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
-            Label { text: qsTr("Devices"); color: theme.windowText; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.fillWidth: true }
+            spacing: theme.spaceM
+            Label { text: qsTr("Devices"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold; Layout.fillWidth: true }
             OverlayButton { objectName: "addDeviceButton"; variant: "primary"; text: qsTr("Add a device"); onClicked: main.openAddDevice() }
         }
         Item {
@@ -26,7 +26,7 @@ Item {
             Rectangle {
                 visible: main.devices.length > 0
                 width: parent.width
-                radius: 8
+                radius: theme.radiusM
                 color: theme.base
                 border.width: 1
                 border.color: theme.mid
@@ -52,9 +52,9 @@ Item {
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 8
-                            spacing: 10
+                            anchors.leftMargin: theme.spaceXl
+                            anchors.rightMargin: theme.spaceM
+                            spacing: theme.spaceL
 
                             DeviceIcon {
                                 kind: modelData.kind === "mobile" ? "mobile" : "computer"
@@ -64,13 +64,13 @@ Item {
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: 2
+                                spacing: theme.spaceXxs
                                 RowLayout {
-                                    spacing: 8
+                                    spacing: theme.spaceM
                                     Label {
                                         text: modelData.name
                                         color: theme.windowText
-                                        font.pixelSize: 13
+                                        font.pixelSize: theme.fontBody
                                         font.weight: Font.DemiBold
                                         elide: Text.ElideRight
                                         Layout.maximumWidth: 240
@@ -80,14 +80,14 @@ Item {
                                         Layout.alignment: Qt.AlignVCenter
                                         width: thisDeviceLabel.implicitWidth + 12
                                         height: 18
-                                        radius: 9
+                                        radius: theme.radiusM
                                         color: Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.16)
                                         Label {
                                             id: thisDeviceLabel
                                             anchors.centerIn: parent
                                             text: qsTr("This computer")
                                             color: theme.highlight
-                                            font.pixelSize: 10
+                                            font.pixelSize: theme.fontTiny
                                             font.weight: Font.DemiBold
                                         }
                                     }
@@ -102,7 +102,7 @@ Item {
                                             ? " · " + qsTr("online now")
                                             : (modelData.seen ? " · " + qsTr("last seen %1").arg(main.timeAgo(modelData.seen)) : ""))
                                     color: theme.placeholderText
-                                    font.pixelSize: 11
+                                    font.pixelSize: theme.fontCaption
                                 }
                             }
                             OverlayButton { objectName: "renameDevice:" + modelData.name; fontSize: 11; text: qsTr("Rename"); onClicked: main.startRenameDevice(modelData) }
@@ -114,7 +114,7 @@ Item {
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
                             anchors.leftMargin: 54
-                            anchors.rightMargin: 12
+                            anchors.rightMargin: theme.spaceXl
                             height: 1
                             color: theme.mid
                             visible: index < main.devices.length - 1
@@ -128,7 +128,7 @@ Item {
                 anchors.centerIn: parent
                 text: qsTr("No devices yet")
                 color: theme.placeholderText
-                font.pixelSize: 13
+                font.pixelSize: theme.fontBody
             }
         }
     }

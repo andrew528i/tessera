@@ -6,10 +6,10 @@ Rectangle {
     objectName: "searchField"
     implicitWidth: 200
     implicitHeight: 42
-    radius: 8
-    color: palette.base
+    radius: theme.radiusM
+    color: theme.base
     border.width: 1
-    border.color: fieldInput.activeFocus ? palette.highlight : palette.mid
+    border.color: fieldInput.activeFocus ? theme.highlight : theme.mid
     property alias text: fieldInput.text
     property alias input: fieldInput
     property string placeholder: ""
@@ -24,7 +24,7 @@ Rectangle {
     signal controlPressed()
     signal controlReleased()
 
-    TesseraPalette { id: palette }
+    TesseraPalette { id: theme }
 
     function focusInput() {
         fieldInput.forceActiveFocus()
@@ -41,7 +41,7 @@ Rectangle {
     Item {
         objectName: "searchIcon"
         anchors.left: parent.left
-        anchors.leftMargin: 12
+        anchors.leftMargin: theme.spaceXl
         anchors.verticalCenter: parent.verticalCenter
         width: 16
         height: 16
@@ -51,10 +51,10 @@ Rectangle {
             y: 1
             width: 10
             height: 10
-            radius: 5
+            radius: theme.radiusS
             color: "transparent"
             border.width: 1.6
-            border.color: palette.placeholderText
+            border.color: theme.placeholderText
         }
         Rectangle {
             x: 9.2
@@ -62,7 +62,7 @@ Rectangle {
             width: 5.2
             height: 1.7
             radius: 0.85
-            color: palette.placeholderText
+            color: theme.placeholderText
             rotation: 45
             transformOrigin: Item.TopLeft
         }
@@ -72,12 +72,12 @@ Rectangle {
         anchors.left: parent.left
         anchors.leftMargin: 36
         anchors.right: clearSearch.left
-        anchors.rightMargin: 8
+        anchors.rightMargin: theme.spaceM
         anchors.verticalCenter: parent.verticalCenter
         visible: field.placeholder.length > 0 && fieldInput.text.length === 0
         text: field.placeholder
-        color: palette.placeholderText
-        font.pixelSize: 13
+        color: theme.placeholderText
+        font.pixelSize: theme.fontBody
         elide: Text.ElideRight
         Accessible.role: Accessible.StaticText
         Accessible.name: field.placeholder
@@ -90,12 +90,12 @@ Rectangle {
         anchors.right: clearSearch.left
         anchors.verticalCenter: parent.verticalCenter
         anchors.leftMargin: 36
-        anchors.rightMargin: 8
-        color: palette.windowText
-        selectionColor: palette.highlight
-        selectedTextColor: palette.highlightedText
+        anchors.rightMargin: theme.spaceM
+        color: theme.windowText
+        selectionColor: theme.highlight
+        selectedTextColor: theme.highlightedText
         selectByMouse: true
-        font.pixelSize: 13
+        font.pixelSize: theme.fontBody
         clip: true
         Accessible.role: Accessible.EditableText
         Accessible.name: field.placeholder
@@ -142,19 +142,19 @@ Rectangle {
     Rectangle {
         id: clearSearch
         anchors.right: parent.right
-        anchors.rightMargin: 6
+        anchors.rightMargin: theme.spaceS
         anchors.verticalCenter: parent.verticalCenter
         width: 30
         height: 30
-        radius: 7
+        radius: theme.radiusM
         visible: fieldInput.text.length > 0
-        color: clearMouse.containsMouse ? Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, 0.08) : "transparent"
+        color: clearMouse.containsMouse ? Qt.rgba(theme.windowText.r, theme.windowText.g, theme.windowText.b, 0.08) : "transparent"
 
         Label {
             anchors.centerIn: parent
             text: "×"
-            color: palette.placeholderText
-            font.pixelSize: 17
+            color: theme.placeholderText
+            font.pixelSize: theme.fontTitle
         }
         Accessible.role: Accessible.Button
         Accessible.name: qsTr("Clear search")

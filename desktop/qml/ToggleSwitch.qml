@@ -8,7 +8,7 @@ Rectangle {
     function clicked() { toggle.toggled() }
     width: 40
     height: 22
-    radius: 11
+    radius: height / 2
     color: checked ? theme.highlight : theme.mid
     border.width: 1
     border.color: activeFocus ? theme.windowText : (checked ? theme.highlight : theme.faint)
@@ -26,7 +26,7 @@ Rectangle {
     Rectangle {
         width: 16
         height: 16
-        radius: 8
+        radius: theme.radiusM
         y: 3
         x: toggle.checked ? toggle.width - width - 3 : 3
         color: toggle.checked ? theme.highlightedText : theme.placeholderText

@@ -13,20 +13,20 @@ Dialog {
     y: Math.round((main.height - height) / 2)
     width: 420
     contentItem: ColumnLayout {
-        spacing: 8
+        spacing: theme.spaceM
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: qsTr("The device loses access to the vault and will not receive new changes.")
             color: theme.windowText
-            font.pixelSize: 12
+            font.pixelSize: theme.fontSmall
         }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: qsTr("If the device was lost or stolen, change the master password afterwards.")
             color: theme.placeholderText
-            font.pixelSize: 12
+            font.pixelSize: theme.fontSmall
         }
         OverlayButton { objectName: "changePasswordLink"; variant: "quiet"; fontSize: 11; text: qsTr("Change master password"); onClicked: { main.removeDeviceOpen = false; main.selectSection("settings"); main.changePasswordOpen = true } }
     }

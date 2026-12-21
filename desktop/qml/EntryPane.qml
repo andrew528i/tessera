@@ -7,7 +7,7 @@ Rectangle {
     required property var main
     function resetEditor() { editorForm.reset() }
     clip: true
-    radius: 9
+    radius: theme.radiusM
     color: theme.base
     border.width: 1
     border.color: theme.mid
@@ -48,14 +48,14 @@ Rectangle {
         id: detailsColumn
         objectName: "detailsColumn"
         anchors.fill: parent
-        anchors.margins: main.width < 980 ? 6 : 12
-        spacing: 8
+        anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXl
+        spacing: theme.spaceM
         visible: !main.editing && !main.creatingEntry
 
         RowLayout {
             objectName: "detailsTabs"
             Layout.fillWidth: true
-            spacing: 6
+            spacing: theme.spaceS
             visible: main.selectedPath.length > 0
             OverlayButton { objectName: "detailsTab"; variant: main.detailsTab === "details" ? "primary" : "quiet"; fontSize: 12; text: qsTr("Details"); enabled: main.selectedPath.length > 0; onClicked: main.detailsTab = "details" }
             OverlayButton { objectName: "historyTab"; variant: main.detailsTab === "history" ? "primary" : "quiet"; fontSize: 12; text: qsTr("History"); enabled: main.selectedPath.length > 0; onClicked: main.openHistory() }
@@ -104,34 +104,34 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            spacing: 4
+            spacing: theme.spaceXs
             model: main.historyVersions
             delegate: Rectangle {
                 required property var modelData
                 width: historyList.width - 8
                 height: 58
-                radius: 6
+                radius: theme.radiusS
                 color: theme.window
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 8
-                    spacing: 8
+                    anchors.leftMargin: theme.spaceL
+                    anchors.rightMargin: theme.spaceM
+                    spacing: theme.spaceM
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 2
+                        spacing: theme.spaceXxs
                         Label {
                             Layout.fillWidth: true
                             text: main.timeAgo(modelData.at)
                             color: theme.windowText
-                            font.pixelSize: 12
+                            font.pixelSize: theme.fontSmall
                             elide: Text.ElideRight
                         }
                         Label {
                             Layout.fillWidth: true
                             text: modelData.fields.map(field => field.name).join(", ")
                             color: theme.placeholderText
-                            font.pixelSize: 11
+                            font.pixelSize: theme.fontCaption
                             elide: Text.ElideRight
                         }
                     }
@@ -150,7 +150,7 @@ Rectangle {
             Layout.fillWidth: true
             text: qsTr("No older versions yet")
             color: theme.placeholderText
-            font.pixelSize: 12
+            font.pixelSize: theme.fontSmall
         }
         Label {
             objectName: "detailsEmpty"
@@ -161,7 +161,7 @@ Rectangle {
             verticalAlignment: Text.AlignVCenter
             text: qsTr("Select an entry to see its details")
             color: theme.placeholderText
-            font.pixelSize: 13
+            font.pixelSize: theme.fontBody
         }
     }
 

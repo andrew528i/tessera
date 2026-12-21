@@ -5,11 +5,13 @@ Item {
     required property var main
     readonly property alias view: activityView
 
+    TesseraPalette { id: theme }
+
     Activity {
         id: activityView
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(parent.width, 680)
+        width: Math.min(parent.width, theme.pageWidth)
         height: implicitHeight
         objectName: "mainActivity"
         busy: false

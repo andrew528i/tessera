@@ -12,14 +12,14 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: main.width < 980 ? 6 : 12
-        spacing: main.height < 560 ? 4 : 6
+        anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXl
+        spacing: main.height < 560 ? theme.spaceXs : theme.spaceS
 
         RowLayout {
-            Layout.leftMargin: 8
-            Layout.topMargin: 4
-            Layout.bottomMargin: 6
-            spacing: 8
+            Layout.leftMargin: theme.spaceM
+            Layout.topMargin: theme.spaceXs
+            Layout.bottomMargin: theme.spaceS
+            spacing: theme.spaceM
             Mark {
                 objectName: "sidebarMark"
                 size: 14
@@ -28,7 +28,7 @@ Rectangle {
             Label {
                 text: qsTr("Tessera")
                 color: theme.windowText
-                font.pixelSize: 17
+                font.pixelSize: theme.fontTitle
                 font.weight: Font.DemiBold
                 Layout.alignment: Qt.AlignVCenter
             }
@@ -42,15 +42,15 @@ Rectangle {
                 objectName: "section:" + modelData[0]
                 Layout.fillWidth: true
                 Layout.preferredHeight: main.height < 560 ? 28 : 34
-                radius: 7
+                radius: theme.radiusM
                 color: main.section === modelData[0] ? theme.selection : (sectionMouse.containsMouse ? theme.midlight : "transparent")
                 Label {
                     anchors.left: parent.left
-                    anchors.leftMargin: 10
+                    anchors.leftMargin: theme.spaceL
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData[1]
                     color: main.section === modelData[0] ? theme.windowText : theme.placeholderText
-                    font.pixelSize: 13
+                    font.pixelSize: theme.fontBody
                     font.weight: main.section === modelData[0] ? Font.DemiBold : Font.Normal
                 }
                 Accessible.role: Accessible.PageTab
@@ -81,7 +81,7 @@ Rectangle {
                 width: parent.width
                 text: main.statusLine()
                 color: main.status.syncError ? theme.danger : main.status.newerFormat === true && main.status.unlocked === true ? theme.warning : theme.placeholderText
-                font.pixelSize: 11
+                font.pixelSize: theme.fontCaption
                 wrapMode: Text.WordWrap
             }
             MouseArea {
@@ -96,7 +96,7 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: theme.spaceS
             OverlayButton {
                 objectName: "sidebarLockButton"
                 variant: "quiet"

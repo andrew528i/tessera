@@ -24,7 +24,7 @@ Item {
         objectName: "welcomeChoices"
         anchors.centerIn: parent
         width: Math.min(600, parent.width)
-        spacing: 10
+        spacing: theme.spaceL
         visible: main.welcomeMode === "choices"
         Mark {
             objectName: "welcomeMark"
@@ -36,7 +36,7 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             text: qsTr("Tessera")
             color: theme.windowText
-            font.pixelSize: 28
+            font.pixelSize: theme.fontDisplay
             font.weight: Font.DemiBold
         }
         Label {
@@ -46,7 +46,7 @@ Item {
             wrapMode: Text.WordWrap
             text: qsTr("Your passwords live encrypted on your own devices and sync between them directly")
             color: theme.placeholderText
-            font.pixelSize: 13
+            font.pixelSize: theme.fontBody
         }
         Item { Layout.preferredHeight: 10 }
         OverlayButton {
@@ -77,18 +77,18 @@ Item {
         objectName: "welcomeCreate"
         anchors.centerIn: parent
         width: Math.min(420, parent.width)
-        spacing: 10
+        spacing: theme.spaceL
         visible: main.welcomeMode === "create"
-        Label { text: qsTr("Create a new vault"); color: theme.windowText; font.pixelSize: 18; font.weight: Font.DemiBold }
+        Label { text: qsTr("Create a new vault"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
         LabeledField { id: createPassword; objectName: "createPassword"; label: qsTr("Master password (at least 8 characters)"); secret: true; echo: false }
         LabeledField { id: createRepeat; objectName: "createRepeat"; label: qsTr("Repeat the password"); secret: true }
         LabeledField { id: createName; objectName: "createName"; label: qsTr("Device name") }
         OverlayButton { objectName: "createHiddenToggle"; variant: "quiet"; flush: true; Layout.alignment: Qt.AlignLeft; text: qsTr("Add a hidden space (optional)"); onClicked: welcomeRoot.createHidden = !welcomeRoot.createHidden }
         LabeledField { visible: welcomeRoot.createHidden; id: createHiddenPassword; objectName: "createHiddenPassword"; label: qsTr("Hidden password (at least 8 characters)"); secret: true }
         LabeledField { visible: welcomeRoot.createHidden; id: createHiddenRepeat; objectName: "createHiddenRepeat"; label: qsTr("Repeat the hidden password"); secret: true }
-        Label { visible: main.wizardError.length > 0; text: main.wizardError; color: theme.danger; font.pixelSize: 12 }
+        Label { visible: main.wizardError.length > 0; text: main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
         RowLayout {
-            spacing: 8
+            spacing: theme.spaceM
             OverlayButton { objectName: "createSubmit"; variant: "primary"; text: main.wizardBusy ? qsTr("Creating…") : qsTr("Create vault"); enabled: !main.wizardBusy; onClicked: welcomeRoot.submitCreate() }
             OverlayButton { text: qsTr("Back"); onClicked: main.welcomeMode = "choices" }
         }
@@ -97,22 +97,22 @@ Item {
         objectName: "welcomeJoin"
         anchors.centerIn: parent
         width: Math.min(420, parent.width)
-        spacing: 10
+        spacing: theme.spaceL
         visible: main.welcomeMode === "join"
-        Label { text: qsTr("Join your vault from another device"); color: theme.windowText; font.pixelSize: 18; font.weight: Font.DemiBold }
+        Label { text: qsTr("Join your vault from another device"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: theme.placeholderText
-            font.pixelSize: 12
+            font.pixelSize: theme.fontSmall
             text: qsTr("On your phone open Settings → Devices → Add device. On another computer open Devices → Add device. Copy the pairing link and paste it here.")
         }
         LabeledField { id: joinLink; objectName: "joinLink"; label: qsTr("Pairing link") }
         LabeledField { id: joinPassword; objectName: "joinPassword"; label: qsTr("Master password"); secret: true }
         LabeledField { id: joinName; objectName: "joinName"; label: qsTr("Device name") }
-        Label { visible: main.wizardError.length > 0; text: main.wizardError; color: theme.danger; font.pixelSize: 12 }
+        Label { visible: main.wizardError.length > 0; text: main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
         RowLayout {
-            spacing: 8
+            spacing: theme.spaceM
             OverlayButton { objectName: "joinSubmit"; variant: "primary"; text: main.wizardBusy ? qsTr("Joining…") : qsTr("Join the vault"); enabled: !main.wizardBusy; onClicked: welcomeRoot.submitJoin() }
             OverlayButton { text: qsTr("Back"); onClicked: main.welcomeMode = "choices" }
         }

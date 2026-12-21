@@ -9,7 +9,7 @@ Button {
     property int fontSize: 11
     property bool flush: false
     property int iconSize: 16
-    readonly property color dangerColor: palette.danger
+    readonly property color dangerColor: theme.danger
     readonly property bool primary: variant === "primary"
     readonly property bool danger: variant === "danger"
     readonly property bool quiet: variant === "quiet"
@@ -17,14 +17,14 @@ Button {
 
     implicitWidth: flush ? contentItem.implicitWidth : Math.max(64, contentItem.implicitWidth + 20)
     implicitHeight: iconTile ? 40 : 32
-    padding: flush ? 0 : 8
+    padding: flush ? 0 : theme.spaceM
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
     Accessible.role: Accessible.Button
     Accessible.name: control.text.length > 0 ? control.text : control.ToolTip.text
     ToolTip.delay: 500
 
-    TesseraPalette { id: palette }
+    TesseraPalette { id: theme }
 
     contentItem: Item {
         implicitWidth: contentRow.implicitWidth
@@ -34,7 +34,7 @@ Button {
             id: contentRow
             x: control.alignLeft ? 12 : (parent.width - width) / 2
             y: (parent.height - height) / 2
-            spacing: control.iconTile ? 8 : 5
+            spacing: control.iconTile ? theme.spaceM : theme.spaceXs
 
             EntryIcon {
                 objectName: "buttonIconTile"
@@ -60,11 +60,11 @@ Button {
                 horizontalAlignment: control.alignLeft ? Text.AlignLeft : Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
-                color: !control.enabled ? palette.placeholderText
-                    : control.primary ? palette.highlightedText
-                    : control.selected ? palette.highlightedText
-                    : control.quiet ? palette.highlight
-                    : control.danger ? control.dangerColor : palette.buttonText
+                color: !control.enabled ? theme.placeholderText
+                    : control.primary ? theme.highlightedText
+                    : control.selected ? theme.highlightedText
+                    : control.quiet ? theme.highlight
+                    : control.danger ? control.dangerColor : theme.buttonText
                 font.pixelSize: control.fontSize
                 font.weight: control.primary || control.selected ? Font.DemiBold : Font.Normal
             }
@@ -72,24 +72,24 @@ Button {
     }
 
     background: Rectangle {
-        radius: 6
+        radius: theme.radiusS
         border.width: control.activeFocus || control.selected ? 1 : (control.primary || control.quiet ? 0 : 1)
-        border.color: control.activeFocus ? palette.highlight
-            : control.selected ? palette.highlight
+        border.color: control.activeFocus ? theme.highlight
+            : control.selected ? theme.highlight
             : control.danger ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.42)
-            : palette.mid
-        color: control.quiet ? (control.pressed ? palette.mid : control.hovered ? palette.midlight : "transparent")
-            : !control.enabled ? palette.button
-            : control.selected && control.pressed ? Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.32)
-            : control.selected && control.hovered ? Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.28)
-            : control.selected ? Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.22)
-            : control.primary && control.pressed ? Qt.darker(palette.highlight, 1.15)
-            : control.primary && control.hovered ? Qt.lighter(palette.highlight, 1.08)
-            : control.primary ? palette.highlight
+            : theme.mid
+        color: control.quiet ? (control.pressed ? theme.mid : control.hovered ? theme.midlight : "transparent")
+            : !control.enabled ? theme.button
+            : control.selected && control.pressed ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.32)
+            : control.selected && control.hovered ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.28)
+            : control.selected ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.22)
+            : control.primary && control.pressed ? Qt.darker(theme.highlight, 1.15)
+            : control.primary && control.hovered ? Qt.lighter(theme.highlight, 1.08)
+            : control.primary ? theme.highlight
             : control.danger && control.pressed ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.24)
             : control.danger && control.hovered ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.16)
             : control.danger ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.10)
-            : control.pressed ? palette.mid
-            : control.hovered ? palette.midlight : palette.button
+            : control.pressed ? theme.mid
+            : control.hovered ? theme.midlight : theme.button
     }
 }

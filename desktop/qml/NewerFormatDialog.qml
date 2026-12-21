@@ -13,17 +13,17 @@ Dialog {
     y: Math.round((main.height - height) / 2)
     width: 380
     contentItem: ColumnLayout {
-        spacing: 10
+        spacing: theme.spaceL
         Label {
             objectName: "newerFormatHelp"
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: qsTr("Another device has a newer version, so some things are hidden here.")
             color: theme.windowText
-            font.pixelSize: 12
+            font.pixelSize: theme.fontSmall
         }
         RowLayout {
-            spacing: 8
+            spacing: theme.spaceM
             Item { Layout.fillWidth: true }
             OverlayButton { objectName: "newerFormatLater"; text: qsTr("Not now"); onClicked: main.newerFormatOpen = false }
             OverlayButton { objectName: "newerFormatUpdate"; variant: "primary"; text: qsTr("Update"); onClicked: { main.newerFormatOpen = false; main.api.openUrl(main.updateUrl) } }

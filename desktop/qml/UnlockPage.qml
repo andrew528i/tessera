@@ -12,10 +12,10 @@ Item {
     ColumnLayout {
         anchors.left: parent.left
         anchors.top: parent.top
-        anchors.topMargin: 16
+        anchors.topMargin: theme.spaceXxl
         width: Math.min(360, parent.width)
-        spacing: 10
-        Label { text: qsTr("Unlock Tessera"); color: theme.windowText; font.pixelSize: 18; font.weight: Font.DemiBold }
+        spacing: theme.spaceL
+        Label { text: qsTr("Unlock Tessera"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
         LabeledField { id: mainUnlockPassword; objectName: "mainUnlockPassword"; label: qsTr("Master password"); secret: true; function submit() { main.api.unlock(mainUnlockPassword.text) } }
         OverlayButton {
             objectName: "mainUnlockButton"

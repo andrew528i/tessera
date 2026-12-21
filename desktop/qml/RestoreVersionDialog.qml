@@ -15,7 +15,7 @@ Dialog {
     contentItem: Label {
         text: qsTr("Restore this version? The current values stay in the history.")
         color: theme.windowText
-        font.pixelSize: 12
+        font.pixelSize: theme.fontSmall
         wrapMode: Text.WordWrap
     }
     onAccepted: main.restoreVersion(version)

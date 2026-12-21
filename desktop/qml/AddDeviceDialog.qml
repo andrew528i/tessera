@@ -4,7 +4,7 @@ import QtQuick.Layouts
 
 Rectangle {
     required property var main
-    color: Qt.rgba(0, 0, 0, 0.55)
+    color: theme.scrim
 
     TesseraPalette { id: theme }
 
@@ -12,13 +12,13 @@ Rectangle {
         anchors.centerIn: parent
         width: Math.min(520, parent.width - 40)
         height: Math.min(parent.height - 24, addColumn.implicitHeight + 36)
-        radius: 12
+        radius: theme.radiusL
         color: theme.window
         border.width: 1
         border.color: theme.mid
         Flickable {
             anchors.fill: parent
-            anchors.margins: 18
+            anchors.margins: theme.dialogPadding
             contentWidth: width
             contentHeight: addColumn.implicitHeight
             clip: true
@@ -27,18 +27,18 @@ Rectangle {
             ColumnLayout {
             id: addColumn
             width: parent.width
-            spacing: 10
-            Label { text: main.joiningResult.length > 0 ? main.joiningResult : qsTr("Add a device"); color: main.joiningResult.length > 0 ? "#6fc28b" : theme.windowText; font.pixelSize: 17; font.weight: Font.DemiBold }
+            spacing: theme.spaceL
+            Label { text: main.joiningResult.length > 0 ? main.joiningResult : qsTr("Add a device"); color: main.joiningResult.length > 0 ? theme.synced : theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
             RowLayout {
                 visible: main.invite === null && !main.listen.enabled
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: theme.spaceM
                 Label {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: qsTr("Other devices can reach this computer only while it accepts connections.")
                     color: theme.placeholderText
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontSmall
                 }
                 OverlayButton {
                     objectName: "addDeviceListenToggle"
@@ -53,7 +53,7 @@ Rectangle {
                 wrapMode: Text.WordWrap
                 text: qsTr("Set by your system configuration")
                 color: theme.placeholderText
-                font.pixelSize: 11
+                font.pixelSize: theme.fontCaption
             }
             LabeledField { id: addName; objectName: "addDeviceName"; label: qsTr("Device name (optional)"); visible: main.invite === null; Layout.fillWidth: true }
             OverlayButton {
@@ -69,7 +69,7 @@ Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 width: qrCanvas.width + 24
                 height: qrCanvas.height + 24
-                radius: 10
+                radius: theme.radiusL
                 color: "#ffffff"
                 Item {
                     id: qrCanvas
@@ -111,14 +111,14 @@ Rectangle {
                 Layout.fillWidth: true
                 text: qsTr("Scan it in Tessera on the other phone. On a computer run this while Tessera stays open here:")
                 color: theme.placeholderText
-                font.pixelSize: 12
+                font.pixelSize: theme.fontSmall
                 wrapMode: Text.WordWrap
             }
             Rectangle {
                 visible: main.invite !== null
                 Layout.fillWidth: true
                 Layout.preferredHeight: commandLabel.implicitHeight + 20
-                radius: 7
+                radius: theme.radiusM
                 color: theme.base
                 border.width: 1
                 border.color: theme.mid
@@ -127,11 +127,11 @@ Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
+                    anchors.leftMargin: theme.spaceL
+                    anchors.rightMargin: theme.spaceL
                     text: main.invite !== null ? "tessera pair '" + main.invite.link + "'" : ""
                     color: theme.windowText
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontCaption
                     font.family: "monospace"
                     wrapMode: Text.WrapAnywhere
                     Accessible.role: Accessible.StaticText
@@ -141,13 +141,13 @@ Rectangle {
             RowLayout {
                 visible: main.invite !== null
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: theme.spaceM
                 Label {
                     objectName: "inviteCountdown"
                     Layout.fillWidth: true
                     text: qsTr("Works once, %1:%2 left").arg(Math.floor(main.countdownSeconds / 60)).arg((main.countdownSeconds % 60 < 10 ? "0" : "") + (main.countdownSeconds % 60))
                     color: main.countdownSeconds <= 0 ? theme.warning : theme.placeholderText
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontSmall
                 }
                 OverlayButton {
                     objectName: "copyPairingCommand"
@@ -159,7 +159,7 @@ Rectangle {
             }
             RowLayout {
                 visible: main.invite === null
-                spacing: 8
+                spacing: theme.spaceM
                 OverlayButton { objectName: "cancelAddDeviceIdle"; text: qsTr("Cancel"); onClicked: main.closeAddDevice() }
             }
             }

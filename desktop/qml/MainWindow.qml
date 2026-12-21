@@ -114,7 +114,6 @@ Window {
     readonly property var sectionNames: [["passwords", qsTr("Passwords")], ["devices", qsTr("Devices")], ["health", qsTr("Password check")], ["activity", qsTr("Journal")], ["importExport", qsTr("Import and export")], ["trash", qsTr("Trash")], ["settings", qsTr("Settings")]]
 
     TesseraPalette { id: theme }
-    TesseraPalette { id: palette }
     palette.window: theme.window
     palette.windowText: theme.windowText
     palette.base: theme.base
@@ -1128,30 +1127,30 @@ Window {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: main.width < 980 ? 6 : 16
-                spacing: 10
+                anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXxl
+                spacing: theme.spaceL
 
                 Rectangle {
                     id: messageBar
                     visible: main.messageText.length > 0
                     Layout.fillWidth: true
                     Layout.preferredHeight: visible ? 30 : 0
-                    radius: 7
+                    radius: theme.radiusM
                     color: theme.base
                     Label {
                         objectName: "messageText"
                         anchors.left: parent.left
-                        anchors.leftMargin: 10
+                        anchors.leftMargin: theme.spaceL
                         anchors.verticalCenter: parent.verticalCenter
                         text: main.messageText
                         color: main.messageError ? theme.danger : theme.windowText
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontSmall
                     }
                     OverlayButton {
                         objectName: "undoButton"
                         visible: main.api && main.api.undoAvailable
                         anchors.right: parent.right
-                        anchors.rightMargin: 4
+                        anchors.rightMargin: theme.spaceXs
                         anchors.verticalCenter: parent.verticalCenter
                         variant: "quiet"
                         fontSize: 11
@@ -1164,16 +1163,16 @@ Window {
                     visible: main.lastError.length > 0
                     Layout.fillWidth: true
                     Layout.preferredHeight: visible ? 30 : 0
-                    radius: 7
+                    radius: theme.radiusM
                     color: theme.base
                     Label {
                         objectName: "errorText"
                         anchors.left: parent.left
-                        anchors.leftMargin: 10
+                        anchors.leftMargin: theme.spaceL
                         anchors.verticalCenter: parent.verticalCenter
                         text: main.lastError
                         color: theme.danger
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontSmall
                         elide: Text.ElideRight
                         width: parent.width - 20
                     }

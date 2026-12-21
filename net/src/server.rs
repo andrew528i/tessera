@@ -242,10 +242,6 @@ impl PeerApi for PeerService {
         if self.blocking(move |replica| Ok(replica.members()?.removed.contains(&asking))).await? {
             return Err(Status::permission_denied("this device was removed from the vault and cannot join it again"));
         }
-        let version = request.version;
-        if !self.blocking(move |replica| Ok(replica.members()?.admits(version))).await? {
-            return Err(Status::failed_precondition("update Tessera on the new device first, then pair it again"));
-        }
         let (statement, header) = self.invites.redeem(&request.token, &device, &request.name, kind).map_err(status)?;
         let (header, statements) = self
             .blocking(move |replica| {

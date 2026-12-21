@@ -93,7 +93,6 @@ message EnrollRequest {
   bytes token = 1;
   string name = 2;
   string kind = 3;
-  uint32 version = 4;
 }
 
 message EnrollReply {

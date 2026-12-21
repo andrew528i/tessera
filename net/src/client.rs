@@ -61,7 +61,7 @@ impl PeerClient {
         };
         let reply = self
             .grpc
-            .enroll(pb::EnrollRequest { token: token.to_vec(), name: name.to_owned(), kind: kind.to_owned(), version: tessera_core::members::APP_VERSION })
+            .enroll(pb::EnrollRequest { token: token.to_vec(), name: name.to_owned(), kind: kind.to_owned() })
             .await
             .map_err(error)?
             .into_inner();

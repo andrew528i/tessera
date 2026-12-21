@@ -910,6 +910,38 @@ class AutofillSaveTest {
     }
 
     @Test
+    fun aSaveSheetWithoutACapturedPasswordSaysWhyAndSavesAChosenGeneratedPassword() {
+        runBlocking { app.vault.keepGenerated("recent-nopass-8", "github.com", null, "nopass@example.com") }
+        app.startActivity(
+            Intent()
+                .setClassName(app.packageName, "dev.panzer.tessera.autofill.AutofillActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("mode", "Save")
+                .putExtra("domain", "github.com")
+                .putExtra("username", "nopass@example.com"),
+        )
+        assertEquals("the disabled Save says why before any typing", app.getString(R.string.reason_save_password), pick(app.getString(R.string.reason_save_password)).text)
+        primaryButton().click()
+        Thread.sleep(500)
+        assertTrue("Save does nothing without a password", app.vault.entries.value.none { it.username == "nopass@example.com" })
+        pick(app.getString(R.string.generated_title)).click()
+        waitFor("the recent passwords show the generated one") { device.findObject(By.text("Github").pkg(app.packageName)) != null }
+        val newest = device.findObjects(By.text(app.getString(R.string.recent_passwords_use)).pkg(app.packageName)).minByOrNull { it.visibleBounds.top }
+            ?: error("no Use button on the recent row, visible: " + visibleTexts())
+        newest.click()
+        waitFor("the sheet names the chosen password") {
+            device.findObject(By.text(app.getString(R.string.recent_passwords_chosen, "Github")).pkg(app.packageName)) != null
+        }
+        assertTrue("the reason is gone once a password is chosen", device.findObject(By.text(app.getString(R.string.reason_save_password)).pkg(app.packageName)) == null)
+        pick(app.getString(R.string.autofill_save_confirm)).click()
+        confirmation()
+        waitFor("the login is saved with the chosen generated password") {
+            app.vault.entries.value.any { it.username == "nopass@example.com" && secret(it.id) == "recent-nopass-8" }
+        }
+        device.pressBack()
+    }
+
+    @Test
     fun theSaveSheetKeepsTheUsernameTypedOnTheFormInsteadOfAnEarlierLogin() {
         RecentLogins.remember(Target(null, target), "earlier@example.com")
         form("username,password,confirm")

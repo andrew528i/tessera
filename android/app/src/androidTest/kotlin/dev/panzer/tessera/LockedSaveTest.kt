@@ -221,6 +221,39 @@ class LockedSaveTest {
     }
 
     @Test
+    fun aCoreLockForgetsTheGeneratedPasswordsInMemory() {
+        val made = listOf("core-lock-secret-1", "core-lock-fresh-1")
+        try {
+            runBlocking {
+                app.vault.lock()
+                app.vault.unlock(arguments.getString("password")!!)
+                app.vault.enter()
+                app.vault.keepGenerated(made[0], "github.com", null, "one@example.com")
+                assertTrue("the recent list is published while unlocked", app.generated.items.value.any { it.password == made[0] })
+            }
+            runBlocking {
+                val field = app.vault.javaClass.getDeclaredField("core")
+                field.isAccessible = true
+                (field.get(app.vault) as uniffi.tessera.Tessera).lock()
+                runCatching { app.vault.reload() }
+                assertEquals("a core Locked error closes the unlocked session", Stage.Locked, app.vault.stage.value)
+                assertTrue("the recent list is forgotten when the core closes", app.generated.items.value.isEmpty())
+                app.vault.keepGenerated(made[1], null, target, null)
+                assertTrue("a generation after the core lock stays out of memory", app.generated.items.value.isEmpty())
+                assertTrue("the generation is still kept on disk", app.generated.load().any { it.password == made[1] })
+            }
+        } finally {
+            runBlocking {
+                if (app.vault.stage.value != Stage.Unlocked) {
+                    app.vault.unlock(arguments.getString("password")!!)
+                    app.vault.enter()
+                }
+                app.generated.load().filter { it.password in made }.forEach { runCatching { app.vault.forgetGenerated(it.id) } }
+            }
+        }
+    }
+
+    @Test
     fun anUnlockedSaveStaysTheSame() {
         runBlocking {
             app.locked.clear()

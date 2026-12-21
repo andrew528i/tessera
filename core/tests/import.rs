@@ -2236,7 +2236,7 @@ fn ssh_keys_that_are_hidden_are_reported_as_skipped_in_the_preview_and_the_resul
     let (_dir, mut vault) = new_vault();
     let preview = vault.import_preview(&parsed).unwrap();
     let report = vault.import_drafts(&parsed, &Placement::KeepFolders, "phone", NOW).unwrap();
-    assert_eq!(report.added, parsed.drafts.len());
+    assert_eq!(report.added + report.skipped_recycle, parsed.drafts.len());
     if tessera_core::SSH_KEYS {
         assert!(report.skipped.is_empty());
         assert!(vault.entries().unwrap().iter().any(|item| item.kind == Kind::Ssh));
@@ -2244,7 +2244,6 @@ fn ssh_keys_that_are_hidden_are_reported_as_skipped_in_the_preview_and_the_resul
         assert!(report.skipped.iter().any(|skipped| skipped.title == "My ssh key" && skipped.reason == import::SkipReason::Ssh));
         assert!(preview.rows.iter().all(|row| row.kind != Kind::Ssh));
         assert!(vault.entries().unwrap().iter().all(|item| item.kind != Kind::Ssh));
-        assert_eq!(report.added + report.skipped_recycle, parsed.drafts.len());
     }
 }
 

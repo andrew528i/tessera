@@ -1,0 +1,67 @@
+# Android
+
+The app runs on Android 13 and newer. Passkeys and Credential Manager need Android 14 and newer.
+
+## Two builds
+
+The app comes in two builds that differ in the code permissions:
+
+- **`full`**, the APK from GitHub and the one you build yourself. It can read an incoming SMS to offer the one-time code in it, and with your permission it reads one-time codes and confirmation links from notifications (Gmail and other mail apps). Both are optional and off until you allow them.
+- **`play`**, the build on Google Play. It has no SMS permission and no notification listener at all, and no screen, permission row or text about codes from SMS or notifications. Everything else is the same.
+
+SMS codes and mail codes from notifications are `full` only.
+
+## Install
+
+- **Google Play:** join the closed test from the Play listing. The `play` build is the one installed from there.
+- **GitHub:** download the `full` APK from the releases, or build it from source as [building.md](building.md#android) describes. Android asks to allow installs from the app you open it from.
+
+On first start, create a new vault (optionally with a hidden space, see below), join a vault from another device with a QR code or link, or restore a backup. Then choose Tessera in Settings → Passwords, passkeys and accounts.
+
+## Autofill and saving
+
+- Tessera fills logins in apps and in Chrome, Vanadium and other browsers. Suggestions appear as a list under the field or as chips above the keyboard, whichever your keyboard supports.
+- Touch and hold an entry and slide to the username, password or code you need. In the vault list it is copied; in the autofill picker it goes into the field you came from.
+- Field reading and form judgement live in the Rust core: hints, input types, labels and visible text in nine languages. It tells a login from a phone number, a date, a name or a search field, tells a new password from a current one, and links an app-saved login to its verified website domains.
+- A strong password is offered on sign-up and password-change forms. It is filled at once and saved after you submit, so it is never lost halfway through a form. Backing out without submitting keeps it in the generated password history.
+- New and changed logins trigger one Tessera save sheet after the site accepted them; the sheet updates the existing login when the site changed or reset its password, and keeps the old password in History. A password-only reset page picks the matching login instead of creating one without a username.
+- Wi-Fi passwords typed in Android Settings are offered for saving, named after the network.
+- Passkeys and passwords for apps work through Credential Manager on Android 14 and newer.
+- One-time codes shown in separate boxes are filled one character per box, in order.
+- When Chrome has its own autofill turned on instead of Tessera, one plain sentence names Chrome's setting "Autofill using another service" and opens it when the browser allows. It can be hidden for good; a row in Settings → Autofill keeps the state.
+- While the vault is locked, filling asks for the master password only after you pick a login or entry. A save made while locked waits in the inbox and is applied when you unlock Tessera.
+
+## Lock and appearance
+
+- **Lock Tessera:** When I leave Tessera, After 1, 3, 5 or 15 minutes, After 1 hour, When the screen turns off, or Only when the phone restarts. After 3 minutes by default. Until then, suggestions fill without asking.
+- After a fill with the master password, a short fill session keeps filling the same site or app for up to one idle minute, and five minutes in total.
+- Biometric unlock wraps only the ordinary space's key. Lock now locks at once.
+- **Theme:** System, Light or Dark. System follows the phone. The light theme covers every screen, sheet and dialog.
+- Blocked screenshots and a blurred preview in recent apps.
+- Website icons are fetched from the sites themselves like a browser does, shared between your devices through the vault, and never fetched for hidden entries.
+- Codes from SMS (`full` only): a code is offered above the keyboard as soon as it arrives and stays in memory for five minutes. It is never saved. A code can also be copied from the notification, and sent to your computer at home.
+- Codes from notifications (`full` only): optional notification access, off by default, reads one-time codes and confirmation links from Gmail and other mail apps, offers the code while you type and keeps it in memory for five minutes. A notification offers to copy the code, and a code can be relayed to your computer. The journal records the app name, never the digits.
+
+## Organize
+
+- Tags such as 2FA, Passkey, Wi-Fi, App, Note and Card, with a filter that appears while you search.
+- Groups: rename, reorder, and delete. Deleting a group asks whether its entries move to another group or to the trash; an empty group gets a plain confirmation. An Undo snackbar recreates the group and its entries.
+- Multi-select: hold an entry, choose Select, then tap others. The selection bar offers Select all, Move to group and Move to trash, one synced change with Undo.
+- Trash keeps entries for 30 days; restore one or empty the trash.
+- History shows earlier versions of an entry and restores any of them.
+- Password check finds reused and weak passwords. The generator makes passwords and passphrases and keeps a history until a login takes one.
+- A Quick Settings tile and a home-screen widget search the vault without opening the app.
+
+## Hidden space
+
+Create it with one quiet line under the master password step when making a vault, or later through Settings → Security → Change master password → Create a hidden space. The hidden password must differ from the ordinary one and is never stored for biometric unlock. Only one space is open at a time; locking returns to the unlock screen. The hidden space tells only its own user when deniability gets weaker. Read [hidden-space.md](hidden-space.md) for what it protects against and its limits.
+
+## Backup, reset and privacy
+
+- Settings → Export writes an encrypted `.tessera` backup; restoring or importing works as [import.md](import.md) describes.
+- Settings → This phone → Reset Tessera takes the phone out of the vault and clears only Tessera's own data, nothing else on the phone.
+- Background sync runs every three hours on Wi-Fi and can be turned off in Settings. Optional push wake-ups come from your own computers and carry no vault data.
+- The app keeps a short diagnostics journal in its own storage for bug reports. It never records a password or code, and it is never sent anywhere.
+- No ads, no analytics, no tracking. See [PRIVACY.md](../PRIVACY.md).
+
+The interface is available in English, Russian, German, Spanish, French, Italian, Japanese, Polish and Brazilian Portuguese. "Tessera" is never translated.

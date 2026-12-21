@@ -1,0 +1,7 @@
+New in 1.2:
+- Light or system theme
+- One lock setting: leaving, 1, 3, 5 or 15 min, an hour, screen off, or phone restart
+- Multi-select: move or trash entries, with Undo; group delete asks where entries go
+- Better field detection and saving; changed or reset passwords update the login
+- Import review with entry preview
+- Hidden space: an optional second password opens a separate space. Nobody can prove it exists, but an expert with old copies and the ordinary password may see hints

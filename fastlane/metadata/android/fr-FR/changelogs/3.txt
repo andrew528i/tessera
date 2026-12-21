@@ -1,0 +1,7 @@
+Nouveautés 1.2 :
+- Thème clair ou système
+- Verrouillage : sortie, 1, 3, 5, 15 min, heure, écran éteint, redémarrage
+- Sélection multiple avec Annuler ; supprimer un groupe demande sa destination
+- Meilleure détection des champs et enregistrement ; un mot de passe modifié met à jour l'identifiant
+- Revue d'importation avec aperçu
+- Espace caché : un second mot de passe ouvre un espace à part. Invérifiable, mais un expert avec d'anciennes copies et le mot de passe ordinaire peut voir des indices

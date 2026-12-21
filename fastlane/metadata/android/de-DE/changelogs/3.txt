@@ -1,0 +1,7 @@
+Neu in 1.2:
+- Helles oder Systemdesign
+- Sperre: Verlassen, 1, 3, 5, 15 Min., Stunde, Bildschirm aus, Neustart
+- Mehrfachauswahl: verschieben oder löschen, mit Rückgängig; Gruppenlöschen fragt nach dem Ziel
+- Bessere Felderkennung und Speichern; geänderte Passwörter aktualisieren den Eintrag
+- Importüberprüfung mit Vorschau
+- Versteckter Bereich: ein zweites Passwort öffnet einen eigenen Bereich. Nicht beweisbar, doch ein Fachmann mit alten Kopien und normalem Passwort kann Hinweise sehen

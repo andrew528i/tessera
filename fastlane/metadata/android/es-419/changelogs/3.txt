@@ -1,0 +1,7 @@
+Novedades de 1.2:
+- Tema claro o del sistema
+- Bloqueo: al salir, 1, 3, 5, 15 minutos, una hora, pantalla apagada o reinicio
+- Selección múltiple: mover o borrar, con Deshacer; borrar grupo pregunta destino
+- Mejor detección de campos y guardado; contraseñas cambiadas actualizan el acceso
+- Revisión de importación con vista previa
+- Espacio oculto: una segunda contraseña abre un espacio aparte. No se puede demostrar, pero un experto con copias antiguas y la contraseña normal puede ver indicios

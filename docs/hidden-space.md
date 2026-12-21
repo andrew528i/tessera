@@ -10,7 +10,13 @@ The feature is for people who know about it. There is no settings item. There is
 - **Weaker against:** an expert with several copies of the file taken over time who also has the ordinary password. They may see statistical hints, but never proof.
 - **Out of scope:** malware on an unlocked device; a person who watches the screen while the hidden space is open.
 
-Tessera is open source, so an attacker knows the feature exists. The protection is that nobody can prove the hidden space is there, not that nobody suspects it. An ordinary vault looks more lived-in when it is actually used, with real entries.
+## Honest limits
+
+- **Tessera is open source,** so an attacker knows the feature exists. The protection is that nobody can prove the hidden space is there, not that nobody suspects it.
+- **An expert with several old copies of the file and the ordinary password** may see statistical hints, but never proof.
+- **The ordinary vault should be real:** in daily use, with real entries, so it looks lived-in.
+- **Private warnings:** if the hidden space grows past its target band, or a device in the vault does not understand opaque rows yet, Tessera tells only the hidden space's user that deniability gets weaker.
+- **No promises beyond this:** the hidden space is not protection against malware, a watched screen, or an expert with old copies and the ordinary password.
 
 ## Storage and plain columns
 

@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -88,6 +90,7 @@ import dev.panzer.tessera.ui.CARD_CVV
 import dev.panzer.tessera.ui.CARD_FIELDS
 import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.CARD_PIN
+import dev.panzer.tessera.ui.MARKDOWN_DETECTED
 import dev.panzer.tessera.ui.MARKDOWN_ON
 import dev.panzer.tessera.ui.MARKDOWN_OPTION
 import dev.panzer.tessera.ui.NOTES
@@ -143,7 +146,7 @@ import uniffi.tessera.maskedValue
 import uniffi.tessera.shownValue
 import uniffi.tessera.wifiQrPayload
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
@@ -161,7 +164,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     var sharing by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var passkeyOpen by rememberSaveable(id) { mutableStateOf(false) }
-    var pendingLink by remember { mutableStateOf<String?>(null) }
+    var pendingLink by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var exported by remember { mutableStateOf<String?>(null) }
     val pages = rememberPagerState { 2 }
     var back by rememberSaveable(id) { mutableStateOf(false) }
@@ -263,7 +266,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     val apps = current.entry.urls.mapNotNull(Search::app).filterNot { Tag.WIFI in current.entry.tags && it == Networks.SETTINGS }
     val network = Networks.named(current.entry).takeIf { Tag.WIFI in current.entry.tags }
     val card = kind == Kind.CARD && values[CARD_NUMBER] != null
-    val noteMarkdown = kind == Kind.NOTE && !values[NOTES]?.value.isNullOrBlank() && current.options.any { it.name == MARKDOWN_OPTION && it.value == MARKDOWN_ON }
+    val noteMarkdown = kind == Kind.NOTE && !values[NOTES]?.value.isNullOrBlank() && current.options.any { it.name == MARKDOWN_OPTION && (it.value == MARKDOWN_ON || it.value == MARKDOWN_DETECTED) }
     val listed = if (card) ordered.filter { it.first.name !in CARD_FIELDS } else ordered.filter { !(noteMarkdown && it.first.name == NOTES) }
     val labels = ordered.associate { (spec, _) -> spec.name to stringResource(spec.label) }
 
@@ -355,23 +358,41 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
             }
             if (noteMarkdown) {
                 val raw = values[NOTES]?.value.orEmpty()
+                val sensitive = values[NOTES]?.protected == true
+                val noteLabel = resources.getString(R.string.field_note)
                 Panel(Modifier.testTag("noteMarkdown")) {
                     Column {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 12.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(noteLabel, style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { copy(noteLabel, raw, sensitive) }, modifier = Modifier.testTag("mdCopyIcon")) {
+                                Icon(
+                                    Icons.Rounded.ContentCopy,
+                                    contentDescription = stringResource(R.string.field_copy_named, noteLabel),
+                                    tint = Palette.accent,
+                                )
+                            }
+                        }
                         MarkdownView(
                             raw,
                             onLink = { pendingLink = it },
-                            modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 10.dp),
+                            modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
                         )
                         Divider()
-                        Row(Modifier.padding(horizontal = 4.dp)) {
+                        FlowRow(
+                            Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             QuietButton(
                                 stringResource(R.string.markdown_copy),
-                                onClick = { copy(resources.getString(R.string.field_note), raw, false) },
+                                onClick = { copy(noteLabel, raw, sensitive) },
                                 tag = "mdCopyRaw",
                             )
                             QuietButton(
                                 stringResource(R.string.markdown_copy_formatted),
-                                onClick = { copy(resources.getString(R.string.markdown_rendered_note), markdownPlainText(raw), false) },
+                                onClick = { copy(resources.getString(R.string.markdown_rendered_note), markdownPlainText(raw), sensitive) },
                                 tag = "mdCopyRendered",
                             )
                         }
@@ -558,9 +579,17 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
         }
     }
 
-    MarkdownLinkDialog(pendingLink, onDismiss = { pendingLink = null }, onOpen = { url ->
-        if (!openWebLink(context, url)) onMessage(resources.getString(R.string.item_no_app_for_link, url))
-    })
+    MarkdownLinkDialog(
+        pendingLink,
+        onDismiss = { pendingLink = null },
+        onOpen = { url ->
+            if (!openWebLink(context, url)) onMessage(resources.getString(R.string.item_no_app_for_link, url))
+        },
+        onCopy = { target ->
+            Clipboard.copy(context, target, false)
+            onMessage(Clipboard.copied(context, resources.getString(R.string.markdown_link_title), false))
+        },
+    )
 
     removing?.let { file ->
         Ungated {

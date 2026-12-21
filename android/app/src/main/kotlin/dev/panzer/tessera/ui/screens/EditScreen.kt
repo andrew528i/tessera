@@ -60,6 +60,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -102,6 +103,7 @@ import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.CUSTOM
 import dev.panzer.tessera.ui.MARKDOWN_OFF
 import dev.panzer.tessera.ui.MARKDOWN_ON
+import dev.panzer.tessera.ui.looksMarkdown
 import dev.panzer.tessera.ui.NOTES
 import dev.panzer.tessera.ui.PASSKEY
 import dev.panzer.tessera.ui.PASSKEY_NAME
@@ -202,8 +204,8 @@ fun EditScreen(
     var tags by remember { mutableStateOf(restored?.tags ?: emptyList<Tag>()) }
     var markdown by remember { mutableStateOf(restored?.markdown) }
     var originalMarkdown by remember { mutableStateOf(restored?.originalMarkdown) }
-    var preview by remember { mutableStateOf(false) }
-    var pendingLink by remember { mutableStateOf<String?>(null) }
+    var preview by rememberSaveable { mutableStateOf(false) }
+    var pendingLink by rememberSaveable { mutableStateOf<String?>(null) }
     val titleFocus = remember { FocusRequester() }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         when {
@@ -218,7 +220,7 @@ fun EditScreen(
         group != originalGroup ||
         pendingGroup != null ||
         dropPasskey ||
-        markdown != originalMarkdown
+        markdown != null
     val empty = title.isBlank() && kindFields.getValue(kind).all { values[it.name].isNullOrBlank() } && custom.all { it.value.isBlank() }
 
     fun cancel() {
@@ -287,7 +289,7 @@ fun EditScreen(
                 val value = latestDraft.value
                 if (value.loaded && (id == null || value.title.trim() != value.baseline[TITLE].orEmpty().trim() ||
                         kindFields.getValue(value.kind).any { value.values[it.name].orEmpty().trim() != value.baseline[it.name].orEmpty().trim() } ||
-                        value.custom != value.originalFields || value.group != value.originalGroup || value.dropPasskey || value.markdown != value.originalMarkdown)) {
+                        value.custom != value.originalFields || value.group != value.originalGroup || value.dropPasskey || value.markdown != null)) {
                     EditDrafts.save(draftKey, value)
                 }
             }
@@ -403,6 +405,25 @@ fun EditScreen(
 
     if (!loaded) return
 
+    val notes = values[NOTES].orEmpty()
+    val detected = kind == Kind.NOTE && looksMarkdown(notes)
+    val storedExplicit = when (originalMarkdown) {
+        MARKDOWN_ON -> true
+        MARKDOWN_OFF -> false
+        else -> null
+    }
+    val override = when (markdown) {
+        MARKDOWN_ON -> true
+        MARKDOWN_OFF -> false
+        else -> null
+    }
+    val markdownOn = override ?: storedExplicit ?: detected
+    val markdownDetected = override == null && storedExplicit == null && detected
+    val toggleMarkdown: (Boolean) -> Unit = { on ->
+        val base = storedExplicit ?: detected
+        markdown = if (on == base) null else if (on) MARKDOWN_ON else MARKDOWN_OFF
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -473,8 +494,6 @@ fun EditScreen(
                 )
             }
             if (kind == Kind.NOTE) {
-                val markdownOn = markdown == MARKDOWN_ON
-                val notes = values[NOTES].orEmpty()
                 QuietButton(
                     stringResource(if (preview) R.string.edit_hide_preview else R.string.edit_preview),
                     onClick = { preview = !preview },
@@ -486,28 +505,11 @@ fun EditScreen(
                         Column(Modifier.padding(18.dp)) {
                             if (notes.isBlank()) {
                                 Text(stringResource(R.string.edit_preview_empty), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-                            } else {
+                            } else if (markdownOn) {
                                 MarkdownView(notes, onLink = { pendingLink = it })
+                            } else {
+                                Text(notes, style = MaterialTheme.typography.bodyLarge, color = Palette.text, modifier = Modifier.testTag("mdPreviewPlain"))
                             }
-                        }
-                    }
-                }
-                Column {
-                    SectionLabel(stringResource(R.string.edit_options))
-                    Panel(Modifier.testTag("optionsPanel")) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .toggleable(value = markdownOn, role = Role.Checkbox, onValueChange = { on ->
-                                    markdown = if (on) MARKDOWN_ON else MARKDOWN_OFF
-                                })
-                                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
-                                .testTag("optionMarkdown"),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SelectionMark(markdownOn)
-                            Spacer(Modifier.width(12.dp))
-                            Text(stringResource(R.string.option_markdown), style = MaterialTheme.typography.bodyLarge, color = Palette.text)
                         }
                     }
                 }
@@ -554,6 +556,36 @@ fun EditScreen(
                     .padding(vertical = 8.dp)
                     .testTag("addField"),
             )
+            if (kind == Kind.NOTE) {
+                Column {
+                    SectionLabel(stringResource(R.string.edit_options))
+                    Panel(Modifier.testTag("optionsPanel")) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .toggleable(value = markdownOn, role = Role.Checkbox, onValueChange = toggleMarkdown)
+                                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+                                .testTag("optionMarkdown"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SelectionMark(markdownOn)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.option_markdown), style = MaterialTheme.typography.bodyLarge, color = Palette.text)
+                                Text(stringResource(R.string.option_markdown_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.padding(top = 2.dp))
+                            }
+                            if (markdownDetected) {
+                                Text(
+                                    stringResource(R.string.option_markdown_detected),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Palette.accent,
+                                    modifier = Modifier.padding(start = 8.dp).testTag("optionMarkdownDetected"),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             Column {
                 SectionLabel(stringResource(R.string.edit_group))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -879,9 +911,17 @@ fun EditScreen(
         }
     }
 
-    MarkdownLinkDialog(pendingLink, onDismiss = { pendingLink = null }, onOpen = { url ->
-        if (!openWebLink(context, url)) onMessage(resources.getString(R.string.item_no_app_for_link, url))
-    })
+    MarkdownLinkDialog(
+        pendingLink,
+        onDismiss = { pendingLink = null },
+        onOpen = { url ->
+            if (!openWebLink(context, url)) onMessage(resources.getString(R.string.item_no_app_for_link, url))
+        },
+        onCopy = { target ->
+            Clipboard.copy(context, target, false)
+            onMessage(Clipboard.copied(context, resources.getString(R.string.markdown_link_title), false))
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

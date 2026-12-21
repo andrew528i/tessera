@@ -1,14 +1,9 @@
 package dev.panzer.tessera.ui
 
-import androidx.compose.foundation.background
 import android.content.Context
 import android.content.Intent
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
-import androidx.core.net.toUri
-import dev.panzer.tessera.TesseraApplication
-import dev.panzer.tessera.ui.components.Ungated
-import dev.panzer.tessera.ui.components.veiled
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,9 +16,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -32,8 +30,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.CollectionItemInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
@@ -43,11 +49,17 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import dev.panzer.tessera.R
+import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.ui.components.SelectionMark
+import dev.panzer.tessera.ui.components.Ungated
+import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
 
@@ -61,24 +73,35 @@ sealed interface MarkdownSpan {
     data class Image(val alt: String, val url: String) : MarkdownSpan
 }
 
-data class MarkdownItem(val spans: List<MarkdownSpan>, val checked: Boolean? = null)
+data class MarkdownItem(
+    val spans: List<MarkdownSpan>,
+    val checked: Boolean? = null,
+    val level: Int = 0,
+    val ordered: Boolean = false,
+    val number: Int? = null,
+)
 
 sealed interface MarkdownBlock {
     data class Heading(val level: Int, val spans: List<MarkdownSpan>) : MarkdownBlock
     data class Paragraph(val spans: List<MarkdownSpan>) : MarkdownBlock
-    data class ListBlock(val ordered: Boolean, val items: List<MarkdownItem>) : MarkdownBlock
+    data class ListBlock(val items: List<MarkdownItem>) : MarkdownBlock
     data class Quote(val spans: List<MarkdownSpan>) : MarkdownBlock
     data class CodeBlock(val language: String, val text: String) : MarkdownBlock
     data class Table(val headers: List<List<MarkdownSpan>>, val rows: List<List<List<MarkdownSpan>>>) : MarkdownBlock
     data object Rule : MarkdownBlock
 }
 
-private data class ListMarker(val ordered: Boolean, val content: String)
+private data class ListMarker(val ordered: Boolean, val content: String, val level: Int, val number: Int?)
+
+private const val MAX_RENDER_CHARS = 80_000
+private const val MAX_INLINE_DEPTH = 8
+private const val MAX_INLINE_STEPS = 20_000
 
 private val TASK = Regex("""^\[([ xX])](?:\s+(.*))?$""", RegexOption.DOT_MATCHES_ALL)
 private val WHITESPACE = Regex("\\s+")
 
 fun parseMarkdown(source: String): List<MarkdownBlock> {
+    if (source.length > MAX_RENDER_CHARS) return listOf(MarkdownBlock.Paragraph(listOf(MarkdownSpan.Text(source))))
     val lines = source.replace("\r\n", "\n").replace('\r', '\n').split('\n')
     val blocks = mutableListOf<MarkdownBlock>()
     var index = 0
@@ -114,16 +137,19 @@ fun parseMarkdown(source: String): List<MarkdownBlock> {
             continue
         }
         if (trimmed.contains('|') && index + 1 < lines.size && isTableRule(lines[index + 1].trim())) {
-            val headers = tableCells(line)
+            val rawHeaders = tableCells(line)
             index += 2
-            val rows = mutableListOf<List<List<MarkdownSpan>>>()
+            val rawRows = mutableListOf<List<List<MarkdownSpan>>>()
             while (index < lines.size) {
                 val row = lines[index].trim()
                 if (row.isEmpty() || !row.contains('|') || isRule(row)) break
-                rows += tableCells(row)
+                rawRows += tableCells(row)
                 index++
             }
-            blocks += MarkdownBlock.Table(headers, rows)
+            val columns = maxOf(rawHeaders.size, rawRows.maxOfOrNull { it.size } ?: 0)
+            val empty: List<MarkdownSpan> = emptyList()
+            fun fit(cells: List<List<MarkdownSpan>>): List<List<MarkdownSpan>> = List(columns) { column -> cells.getOrElse(column) { empty } }
+            blocks += MarkdownBlock.Table(fit(rawHeaders), rawRows.map(::fit))
             continue
         }
         if (quoteStart(trimmed)) {
@@ -138,44 +164,43 @@ fun parseMarkdown(source: String): List<MarkdownBlock> {
         }
         val first = listMarker(line)
         if (first != null) {
-            val ordered = first.ordered
             val items = mutableListOf<Pair<ListMarker, MutableList<String>>>()
             while (index < lines.size) {
                 val current = lines[index]
                 val currentTrimmed = current.trim()
                 if (currentTrimmed.isEmpty()) {
                     val next = lines.getOrNull(index + 1)?.let(::listMarker)
-                    if (next != null && next.ordered == ordered) {
+                    if (next != null && (next.ordered == first.ordered || next.level != first.level)) {
                         index++
                         continue
                     }
                     break
                 }
                 val marker = listMarker(current)
-                if (marker != null && marker.ordered == ordered) {
+                if (marker != null && marker.level == first.level && marker.ordered != first.ordered) break
+                if (marker != null) {
                     items += marker to mutableListOf(marker.content)
                     index++
                     continue
                 }
-                if (marker != null) break
                 if (headingOf(currentTrimmed) != null || fenceOf(currentTrimmed) != null || isRule(currentTrimmed) || quoteStart(currentTrimmed)) break
                 if (items.isEmpty()) break
                 items.last().second += currentTrimmed
                 index++
             }
-            val parsed = items.map { (_, body) ->
+            val parsed = items.map { (marker, body) ->
                 var text = body.joinToString("\n").trim()
                 var checked: Boolean? = null
-                if (!ordered) {
+                if (!marker.ordered) {
                     val task = TASK.find(text)
                     if (task != null) {
                         checked = task.groupValues[1].lowercase() == "x"
                         text = task.groupValues[2]
                     }
                 }
-                MarkdownItem(parseInline(text), checked)
+                MarkdownItem(parseInline(text), checked, marker.level, marker.ordered, marker.number)
             }
-            blocks += MarkdownBlock.ListBlock(ordered, parsed)
+            blocks += MarkdownBlock.ListBlock(parsed)
             continue
         }
         val paragraph = mutableListOf<String>()
@@ -216,14 +241,16 @@ private fun isRule(line: String): Boolean {
 private fun quoteStart(line: String): Boolean = line == ">" || line.startsWith("> ")
 
 private fun listMarker(line: String): ListMarker? {
+    val indent = line.takeWhile { it == ' ' || it == '\t' }.sumOf { if (it == '\t') 4 else 1 }
+    val level = (indent / 2).coerceAtMost(8)
     val trimmed = line.trimStart()
     for (marker in listOf("- ", "* ", "+ ")) {
-        if (trimmed.startsWith(marker)) return ListMarker(false, trimmed.removePrefix(marker))
+        if (trimmed.startsWith(marker)) return ListMarker(false, trimmed.removePrefix(marker), level, null)
     }
     val digits = trimmed.takeWhile { it.isDigit() }
     if (digits.isEmpty() || digits.length > 9) return null
     val rest = trimmed.substring(digits.length)
-    if (rest.startsWith(". ") || rest.startsWith(") ")) return ListMarker(true, rest.substring(2))
+    if (rest.startsWith(". ") || rest.startsWith(") ")) return ListMarker(true, rest.substring(2), level, digits.toIntOrNull())
     return null
 }
 
@@ -236,11 +263,14 @@ private fun isTableRule(line: String): Boolean {
 private fun tableCells(line: String): List<List<MarkdownSpan>> =
     line.trim().trim('|').split('|').map { parseInline(it.trim()) }
 
-private fun delimited(text: String, markerStart: Int, marker: String, wordBoundary: Boolean = false): Int {
+private fun delimited(text: String, markerStart: Int, marker: String, wordBoundary: Boolean = false, budget: IntArray): Int {
     val start = markerStart + marker.length
     if (wordBoundary && markerStart > 0 && text[markerStart - 1].isLetterOrDigit()) return -1
     var index = start
-    while (index <= text.length - marker.length) {
+    val last = text.length - marker.length
+    while (index <= last) {
+        budget[0]--
+        if (budget[0] < 0) return -1
         if (text.startsWith(marker, index) && text[index - 1] != '\\') {
             val inner = text.substring(start, index)
             val after = index + marker.length
@@ -252,11 +282,24 @@ private fun delimited(text: String, markerStart: Int, marker: String, wordBounda
     return -1
 }
 
-private fun parseTarget(text: String, start: Int): Pair<String, Int>? {
+private fun findChar(text: String, character: Char, from: Int, budget: IntArray): Int {
+    var index = from
+    while (index < text.length) {
+        budget[0]--
+        if (budget[0] < 0) return -1
+        if (text[index] == character) return index
+        index++
+    }
+    return -1
+}
+
+private fun parseTarget(text: String, start: Int, budget: IntArray): Pair<String, Int>? {
     if (text.getOrNull(start) != '(') return null
     var depth = 0
     var index = start
     while (index < text.length) {
+        budget[0]--
+        if (budget[0] < 0) return null
         when (text[index]) {
             '(' -> depth++
             ')' -> {
@@ -269,7 +312,10 @@ private fun parseTarget(text: String, start: Int): Pair<String, Int>? {
     return null
 }
 
-fun parseInline(text: String): List<MarkdownSpan> {
+fun parseInline(text: String): List<MarkdownSpan> = parseInline(text, 0, intArrayOf(MAX_INLINE_STEPS))
+
+private fun parseInline(text: String, depth: Int, budget: IntArray): List<MarkdownSpan> {
+    if (depth >= MAX_INLINE_DEPTH) return listOf(MarkdownSpan.Text(text))
     val spans = mutableListOf<MarkdownSpan>()
     val literal = StringBuilder()
     fun flush() {
@@ -280,6 +326,11 @@ fun parseInline(text: String): List<MarkdownSpan> {
     }
     var index = 0
     while (index < text.length) {
+        if (budget[0] <= 0) {
+            literal.append(text, index, text.length)
+            break
+        }
+        budget[0]--
         val character = text[index]
         when {
             character == '\\' && index + 1 < text.length && text[index + 1] in "\\`*_{}[]()#+-.!>~|" -> {
@@ -290,7 +341,7 @@ fun parseInline(text: String): List<MarkdownSpan> {
                 var run = 0
                 while (index + run < text.length && text[index + run] == '`') run++
                 val marker = "`".repeat(run)
-                val close = delimited(text, index, marker)
+                val close = delimited(text, index, marker, budget = budget)
                 if (close >= 0) {
                     flush()
                     spans += MarkdownSpan.Code(text.substring(index + run, close).trim().replace(WHITESPACE, " "))
@@ -302,10 +353,10 @@ fun parseInline(text: String): List<MarkdownSpan> {
             }
             (character == '*' || character == '_') && index + 1 < text.length && text[index + 1] == character -> {
                 val marker = "$character$character"
-                val close = delimited(text, index, marker, wordBoundary = character == '_')
+                val close = delimited(text, index, marker, wordBoundary = character == '_', budget = budget)
                 if (close >= 0) {
                     flush()
-                    spans += MarkdownSpan.Bold(parseInline(text.substring(index + 2, close)))
+                    spans += MarkdownSpan.Bold(parseInline(text.substring(index + 2, close), depth + 1, budget))
                     index = close + 2
                 } else {
                     literal.append(marker)
@@ -313,10 +364,10 @@ fun parseInline(text: String): List<MarkdownSpan> {
                 }
             }
             character == '~' && index + 1 < text.length && text[index + 1] == '~' -> {
-                val close = delimited(text, index, "~~")
+                val close = delimited(text, index, "~~", budget = budget)
                 if (close >= 0) {
                     flush()
-                    spans += MarkdownSpan.Strike(parseInline(text.substring(index + 2, close)))
+                    spans += MarkdownSpan.Strike(parseInline(text.substring(index + 2, close), depth + 1, budget))
                     index = close + 2
                 } else {
                     literal.append("~~")
@@ -324,8 +375,8 @@ fun parseInline(text: String): List<MarkdownSpan> {
                 }
             }
             character == '!' && index + 1 < text.length && text[index + 1] == '[' -> {
-                val close = text.indexOf(']', index + 2)
-                val target = close.takeIf { it > 0 }?.let { parseTarget(text, it + 1) }
+                val close = findChar(text, ']', index + 2, budget)
+                val target = close.takeIf { it > 0 }?.let { parseTarget(text, it + 1, budget) }
                 if (close > 0 && target != null) {
                     flush()
                     spans += MarkdownSpan.Image(text.substring(index + 2, close), target.first)
@@ -336,11 +387,11 @@ fun parseInline(text: String): List<MarkdownSpan> {
                 }
             }
             character == '[' -> {
-                val close = text.indexOf(']', index + 1)
-                val target = close.takeIf { it > 0 }?.let { parseTarget(text, it + 1) }
+                val close = findChar(text, ']', index + 1, budget)
+                val target = close.takeIf { it > 0 }?.let { parseTarget(text, it + 1, budget) }
                 if (close > 0 && target != null && target.first.isNotEmpty()) {
                     flush()
-                    spans += MarkdownSpan.Link(parseInline(text.substring(index + 1, close)), target.first)
+                    spans += MarkdownSpan.Link(parseInline(text.substring(index + 1, close), depth + 1, budget), target.first)
                     index = target.second
                 } else {
                     literal.append('[')
@@ -348,10 +399,10 @@ fun parseInline(text: String): List<MarkdownSpan> {
                 }
             }
             character == '*' || character == '_' -> {
-                val close = delimited(text, index, character.toString(), wordBoundary = character == '_')
+                val close = delimited(text, index, character.toString(), wordBoundary = true, budget = budget)
                 if (close >= 0) {
                     flush()
-                    spans += MarkdownSpan.Italic(parseInline(text.substring(index + 1, close)))
+                    spans += MarkdownSpan.Italic(parseInline(text.substring(index + 1, close), depth + 1, budget))
                     index = close + 1
                 } else {
                     literal.append(character)
@@ -368,24 +419,25 @@ fun parseInline(text: String): List<MarkdownSpan> {
     return spans
 }
 
-fun markdownPlainText(source: String): String = parseMarkdown(source).joinToString("\n\n") { block ->
+fun markdownPlainText(source: String): String = parseMarkdown(source).mapNotNull { block ->
     when (block) {
         is MarkdownBlock.Heading -> plainSpans(block.spans)
         is MarkdownBlock.Paragraph -> plainSpans(block.spans)
-        is MarkdownBlock.ListBlock -> block.items.mapIndexed { index, item ->
+        is MarkdownBlock.ListBlock -> block.items.joinToString("\n") { item ->
+            val indent = "  ".repeat(item.level)
             val prefix = when {
-                item.checked != null -> if (item.checked == true) "- [x] " else "- [ ] "
-                block.ordered -> "${index + 1}. "
-                else -> "- "
+                item.checked != null -> if (item.checked) "\u2611 " else "\u2610 "
+                item.ordered -> "${item.number ?: 1}. "
+                else -> "\u2022 "
             }
-            prefix + plainSpans(item.spans)
-        }.joinToString("\n")
-        is MarkdownBlock.Quote -> plainSpans(block.spans).lines().joinToString("\n") { "> $it" }
+            indent + prefix + plainSpans(item.spans).replace("\n", "\n" + indent + " ".repeat(prefix.length))
+        }
+        is MarkdownBlock.Quote -> plainSpans(block.spans)
         is MarkdownBlock.CodeBlock -> block.text
-        is MarkdownBlock.Table -> (listOf(block.headers) + block.rows).joinToString("\n") { row -> row.joinToString(" | ") { plainSpans(it) } }
-        MarkdownBlock.Rule -> "---"
+        is MarkdownBlock.Table -> (listOf(block.headers) + block.rows).joinToString("\n") { row -> row.joinToString("  ") { plainSpans(it) } }
+        MarkdownBlock.Rule -> null
     }
-}
+}.joinToString("\n\n")
 
 fun plainSpans(spans: List<MarkdownSpan>): String = spans.joinToString("") { span ->
     when (span) {
@@ -394,7 +446,14 @@ fun plainSpans(spans: List<MarkdownSpan>): String = spans.joinToString("") { spa
         is MarkdownSpan.Italic -> plainSpans(span.spans)
         is MarkdownSpan.Strike -> plainSpans(span.spans)
         is MarkdownSpan.Code -> span.text
-        is MarkdownSpan.Link -> plainSpans(span.spans)
+        is MarkdownSpan.Link -> {
+            val label = plainSpans(span.spans).trim()
+            when {
+                label.isEmpty() -> span.url
+                label == span.url -> label
+                else -> "$label (${span.url})"
+            }
+        }
         is MarkdownSpan.Image -> "[${span.alt.ifEmpty { span.url }}]"
     }
 }
@@ -438,21 +497,26 @@ private fun annotated(spans: List<MarkdownSpan>, onLink: (String) -> Unit): Anno
 @Composable
 fun MarkdownView(text: String, onLink: (String) -> Unit, modifier: Modifier = Modifier, tag: String = "markdown") {
     val blocks = remember(text) { parseMarkdown(text) }
-    Column(modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        blocks.forEach { block -> MarkdownBlockView(block, onLink) }
+    SelectionContainer {
+        Column(modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            blocks.forEach { block -> MarkdownBlockView(block, onLink) }
+        }
     }
 }
 
+private fun displayWidth(text: String): Int = text.sumOf { character -> if (character.code > 0x2E80) 2 else 1 }
+
 @Composable
-private fun TableRow(cells: List<List<MarkdownSpan>>, header: Boolean, onLink: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(if (header) Palette.raised else Palette.surface)) {
+private fun TableRow(cells: List<List<MarkdownSpan>>, widths: List<Dp>, header: Boolean, onLink: (String) -> Unit) {
+    Row(Modifier.background(if (header) Palette.raised else Palette.surface)) {
         val style = if (header) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium
-        cells.forEach { cell ->
+        cells.forEachIndexed { column, cell ->
             Text(
                 annotated(cell, onLink),
                 style = style,
-                color = if (header) Palette.muted else Palette.text,
-                modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp),
+                fontWeight = if (header) FontWeight.SemiBold else null,
+                color = Palette.text,
+                modifier = Modifier.width(widths.getOrElse(column) { 72.dp }).padding(horizontal = 10.dp, vertical = 8.dp),
             )
         }
     }
@@ -462,6 +526,7 @@ private fun TableRow(cells: List<List<MarkdownSpan>>, header: Boolean, onLink: (
 private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit) {
     val doneLabel = stringResource(R.string.markdown_done)
     val todoLabel = stringResource(R.string.markdown_todo)
+    val line = Palette.muted
     when (block) {
         is MarkdownBlock.Heading -> {
             val style = when (block.level) {
@@ -470,25 +535,50 @@ private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit) {
                 3 -> MaterialTheme.typography.titleMedium
                 else -> MaterialTheme.typography.labelLarge
             }
-            Text(annotated(block.spans, onLink), style = style, color = Palette.text, modifier = Modifier.testTag("md:heading"))
+            Text(
+                annotated(block.spans, onLink),
+                style = style,
+                color = Palette.text,
+                modifier = Modifier.semantics { heading() }.testTag("md:heading"),
+            )
         }
         is MarkdownBlock.Paragraph -> Text(annotated(block.spans, onLink), style = MaterialTheme.typography.bodyLarge, color = Palette.text, modifier = Modifier.testTag("md:paragraph"))
-        is MarkdownBlock.ListBlock -> Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("md:list")) {
+        is MarkdownBlock.ListBlock -> Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.testTag("md:list").semantics { collectionInfo = CollectionInfo(rowCount = block.items.size, columnCount = 1) },
+        ) {
             block.items.forEachIndexed { index, item ->
                 val checked = item.checked
-                Row(verticalAlignment = Alignment.Top, modifier = Modifier.testTag("md:item")) {
+                val state = if (checked == true) doneLabel else todoLabel
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier
+                        .padding(start = (item.level * 16).dp)
+                        .semantics(mergeDescendants = checked != null) {
+                            collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
+                            if (checked != null) {
+                                role = Role.Checkbox
+                                stateDescription = state
+                            }
+                        }
+                        .testTag("md:item"),
+                ) {
                     when {
                         checked != null -> Box(
                             Modifier
-                                .semantics { contentDescription = if (checked) doneLabel else todoLabel }
+                                .semantics {
+                                    contentDescription = state
+                                    role = Role.Checkbox
+                                    stateDescription = state
+                                }
                                 .testTag(if (checked) "md:checked" else "md:unchecked")
                                 .padding(top = 1.dp),
                         ) { SelectionMark(checked) }
                         else -> Text(
-                            if (block.ordered) "${index + 1}." else "•",
+                            if (item.ordered) "${item.number ?: (index + 1)}." else "\u2022",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = Palette.muted,
-                            modifier = Modifier.widthIn(min = if (block.ordered) 28.dp else 20.dp),
+                            color = Palette.text,
+                            modifier = Modifier.widthIn(min = if (item.ordered) 28.dp else 20.dp),
                         )
                     }
                     Spacer(Modifier.width(8.dp))
@@ -497,7 +587,7 @@ private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit) {
             }
         }
         is MarkdownBlock.Quote -> Row(Modifier.height(IntrinsicSize.Min).testTag("md:quote")) {
-            Box(Modifier.width(3.dp).fillMaxHeight().background(Palette.outline))
+            Box(Modifier.width(3.dp).fillMaxHeight().background(line))
             Spacer(Modifier.width(10.dp))
             Text(annotated(block.spans, onLink), style = MaterialTheme.typography.bodyLarge, color = Palette.muted, modifier = Modifier.weight(1f))
         }
@@ -512,37 +602,75 @@ private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit) {
                 Text(block.text, style = MaterialTheme.typography.bodyMedium, fontFamily = Mono, color = Palette.text, modifier = Modifier.testTag("md:code"))
             }
         }
-        is MarkdownBlock.Table -> Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.small)
-                .background(Palette.surface)
-                .testTag("md:table"),
-        ) {
-            TableRow(block.headers, true, onLink)
-            block.rows.forEach { cells ->
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.outline))
-                TableRow(cells, false, onLink)
+        is MarkdownBlock.Table -> {
+            val columns = block.headers.size
+            val widths = List(columns) { column ->
+                val content = (listOf(block.headers) + block.rows).maxOfOrNull { row -> displayWidth(plainSpans(row.getOrElse(column) { emptyList() })) } ?: 0
+                (content.coerceIn(6, 32) * 8 + 20).dp
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .background(Palette.surface)
+                    .testTag("md:table")
+                    .horizontalScroll(rememberScrollState()),
+            ) {
+                Column {
+                    TableRow(block.headers, widths, true, onLink)
+                    block.rows.forEach { cells ->
+                        Box(Modifier.width(widths.fold(0.dp) { sum, width -> sum + width }).height(1.dp).background(Palette.faint))
+                        TableRow(cells, widths, false, onLink)
+                    }
+                }
             }
         }
-        MarkdownBlock.Rule -> Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Palette.outline))
+        MarkdownBlock.Rule -> Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(line).testTag("md:rule"))
     }
 }
 
+fun linkTarget(raw: String): String? {
+    val target = raw.trim()
+    if (target.isEmpty()) return null
+    val hasScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:").containsMatchIn(target)
+    return if (hasScheme) target else "https://$target"
+}
+
+fun canOpenLink(target: String): Boolean = target.trim().lowercase().let { it.startsWith("http://") || it.startsWith("https://") }
+
+fun boundedLinkTarget(target: String, limit: Int = 160): String {
+    val trimmed = target.trim()
+    if (trimmed.length <= limit) return trimmed
+    val head = (limit - 16).coerceAtLeast(8)
+    return trimmed.take(head) + "\u2026" + trimmed.takeLast(12)
+}
+
 @Composable
-fun MarkdownLinkDialog(url: String?, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
-    val target = url ?: return
-    val canOpen = target.trim().lowercase().let { it.startsWith("http://") || it.startsWith("https://") }
+fun MarkdownLinkDialog(url: String?, onDismiss: () -> Unit, onOpen: (String) -> Unit, onCopy: (String) -> Unit) {
+    val raw = url ?: return
+    val target = linkTarget(raw) ?: return
+    val canOpen = canOpenLink(target)
     Ungated {
         AlertDialog(
             onDismissRequest = onDismiss,
             modifier = Modifier.veiled().testTag("mdLinkDialog"),
             containerColor = Palette.surface,
-            title = { Text(stringResource(R.string.markdown_link_title)) },
-            text = { Text(target, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag("mdLinkTarget")) },
+            title = { Text(stringResource(if (canOpen) R.string.markdown_link_open_title else R.string.markdown_link_title)) },
+            text = {
+                Text(
+                    boundedLinkTarget(target),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.muted,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("mdLinkTarget"),
+                )
+            },
             confirmButton = {
                 if (canOpen) {
                     TextButton(onClick = { onDismiss(); onOpen(target) }, modifier = Modifier.testTag("mdLinkOpen")) { Text(stringResource(R.string.vault_open)) }
+                } else {
+                    TextButton(onClick = { onDismiss(); onCopy(target) }, modifier = Modifier.testTag("mdLinkCopy")) { Text(stringResource(R.string.markdown_link_copy)) }
                 }
             },
             dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("mdLinkCancel")) { Text(stringResource(R.string.entry_cancel)) } },
@@ -552,8 +680,9 @@ fun MarkdownLinkDialog(url: String?, onDismiss: () -> Unit, onOpen: (String) -> 
 
 fun openWebLink(context: Context, url: String): Boolean {
     val app = TesseraApplication.of(context)
+    val target = linkTarget(url) ?: return false
     app.expectingReturn = true
-    val opened = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }.isSuccess
+    val opened = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, target.toUri())) }.isSuccess
     if (!opened) app.expectingReturn = false
     return opened
 }

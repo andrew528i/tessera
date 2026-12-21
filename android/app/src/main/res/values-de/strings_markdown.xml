@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="markdown_copy">Text kopieren</string>
-    <string name="markdown_copy_formatted">Formatiert kopieren</string>
-    <string name="markdown_rendered_note">Formatierte Notiz</string>
-    <string name="markdown_link_title">Link öffnen?</string>
+    <string name="markdown_copy_formatted">Als Text kopieren</string>
+    <string name="markdown_rendered_note">Notiz</string>
+    <string name="markdown_link_title">Link</string>
+    <string name="markdown_link_open_title">Link öffnen?</string>
+    <string name="markdown_link_copy">Kopieren</string>
     <string name="markdown_image">Bild: %1$s</string>
     <string name="markdown_image_unnamed">Bild</string>
     <string name="markdown_done">Erledigt</string>
@@ -12,5 +14,7 @@
     <string name="edit_preview">Vorschau</string>
     <string name="edit_hide_preview">Vorschau ausblenden</string>
     <string name="edit_preview_empty">Noch nichts anzuzeigen.</string>
-    <string name="option_markdown">Markdown</string>
+    <string name="option_markdown">Formatierung (Markdown)</string>
+    <string name="option_markdown_hint">Zeigt Überschriften, Listen und Links.</string>
+    <string name="option_markdown_detected">Erkannt</string>
 </resources>

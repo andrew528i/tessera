@@ -1,5 +1,6 @@
 package dev.panzer.tessera
 
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -129,13 +130,13 @@ class MarkdownNoteTest {
         return text
     }
 
-    private fun option(id: String): String? = runBlocking { runCatching { app.vault.item(id) }.getOrNull()?.options?.firstOrNull { it.name == "option.markdown" }?.value }
+    private fun option(id: String): String? = runBlocking { app.vault.item(id).options.firstOrNull { it.name == "option.markdown" }?.value }
 
     @Test
     fun aMarkdownNoteRendersFormattedAndAPlainNoteStaysPlain() {
         val source = "# Trip plan\n\n- [x] tickets\n- [ ] hotel\n\n1. first\n2. second\n\n**bold** and *italic* and `code`\n\n[site](https://example.com)\n\n| City | Day |\n| --- | --- |\n| Rome | 1 |\n\n```kotlin\nval x = 1\n```"
         val id = createNote("Trip", source)
-        assertEquals("on", option(id))
+        assertEquals("auto", option(id))
         open("Trip")
         waitFor("noteMarkdown")
         compose.onNodeWithTag("noteMarkdown").assertIsDisplayed()
@@ -164,7 +165,14 @@ class MarkdownNoteTest {
         compose.onNodeWithTag("mdCopyRaw").performScrollTo().performClick()
         compose.waitUntil(10_000) { clipboard() == source }
         compose.onNodeWithTag("mdCopyRendered").performScrollTo().performClick()
-        compose.waitUntil(10_000) { clipboard()?.let { it.contains("Trip plan") && it.contains("- [x] tickets") && !it.contains("**") && !it.contains("# Trip") } == true }
+        compose.waitUntil(10_000) {
+            clipboard()?.let {
+                it.contains("Trip plan") && it.contains("tickets") && it.contains("site (https://example.com)") &&
+                    !it.contains("**") && !it.contains("# Trip") && !it.contains("- [x]") && !it.contains("|")
+            } == true
+        }
+        assertTrue("the rendered note keeps the Note label", shown("Note"))
+        assertTrue("the rendered note keeps the one-tap copy icon", compose.exists("mdCopyIcon"))
 
         assertFalse(compose.exists("mdLinkDialog"))
         val linkNode = compose.onAllNodes(hasTestTag("md:paragraph") and hasText("site", substring = true), useUnmergedTree = true)
@@ -193,6 +201,7 @@ class MarkdownNoteTest {
         waitFor("edit:notes")
         waitFor("optionMarkdown")
         compose.onNodeWithTag("optionMarkdown").assertIsOn()
+        assertTrue("an auto-detected note is marked as detected", compose.exists("optionMarkdownDetected"))
 
         compose.onNodeWithTag("previewToggle").performScrollTo().performClick()
         waitFor("mdPreview")
@@ -203,6 +212,12 @@ class MarkdownNoteTest {
 
         compose.onNodeWithTag("optionMarkdown").performScrollTo().performClick()
         compose.onNodeWithTag("optionMarkdown").assertIsOff()
+        compose.onNodeWithTag("previewToggle").performScrollTo().performClick()
+        waitFor("mdPreview")
+        assertTrue("the preview is plain when the switch is off", compose.exists("mdPreviewPlain"))
+        assertTrue("the preview shows the source while off", previewShown("# Trip"))
+        compose.onNodeWithTag("previewToggle").performScrollTo().performClick()
+        waitGone("mdPreview")
         compose.onNodeWithTag("save").performClick()
         waitFor("title")
         compose.waitUntil(15_000) { compose.exists("field:notes") && !compose.exists("noteMarkdown") }
@@ -230,15 +245,116 @@ class MarkdownNoteTest {
     }
 
     @Test
-    fun linkTargetsWithoutAWebSchemeCannotBeOpened() {
+    fun theSwitchFollowsTheTextLiveAndTogglingBackToDetectedStoresNothing() {
+        createNote("Draft", "Buy milk")
+        open("Draft")
+        waitFor("field:notes")
+        compose.onNodeWithTag("edit").performClick()
+        waitFor("edit:notes")
+        compose.onNodeWithTag("optionMarkdown").assertIsOff()
+        compose.onNodeWithTag("edit:notes").performScrollTo().performTextInput("\n# Trip plan")
+        compose.waitUntil(10_000) { runCatching { compose.onNodeWithTag("optionMarkdown").assertIsOn() }.isSuccess }
+        assertTrue("live detection shows the detected hint", compose.exists("optionMarkdownDetected"))
+        compose.onNodeWithTag("previewToggle").performScrollTo().performClick()
+        waitFor("mdPreview")
+        compose.waitUntil(15_000) { previewShown("Trip plan") }
+        compose.onNodeWithTag("previewToggle").performScrollTo().performClick()
+        compose.onNodeWithTag("save").performClick()
+        waitFor("title")
+        waitFor("noteMarkdown")
+        assertEquals("saving an untouched live detection leaves it automatic", "auto", option(app.vault.entries.value.first { it.title == "Draft" }.id))
+
+        val id = app.vault.entries.value.first { it.title == "Draft" }.id
+        compose.onNodeWithTag("back").performClick()
+        open("Draft")
+        waitFor("noteMarkdown")
+        compose.onNodeWithTag("edit").performClick()
+        waitFor("edit:notes")
+        waitFor("optionMarkdown")
+        compose.onNodeWithTag("optionMarkdown").assertIsOn()
+        assertTrue(compose.exists("optionMarkdownDetected"))
+        compose.onNodeWithTag("optionMarkdown").performScrollTo().performClick()
+        compose.onNodeWithTag("optionMarkdown").assertIsOff()
+        compose.onNodeWithTag("optionMarkdown").performClick()
+        compose.onNodeWithTag("optionMarkdown").assertIsOn()
+        assertTrue("back at the detected state the hint returns", compose.exists("optionMarkdownDetected"))
+        compose.onNodeWithTag("save").performClick()
+        waitFor("title")
+        waitFor("noteMarkdown")
+        assertEquals("toggling back to the detected state stores no explicit value", "auto", option(id))
+    }
+
+    @Test
+    fun aProtectedMarkdownNoteCopiesAsSensitive() {
+        createNote("Secret note", "# Secret\n- code")
+        runBlocking {
+            val id = app.vault.entries.value.first { it.title == "Secret note" }.id
+            app.vault.update(id, listOf(FieldValue("notes", "# Secret\n- code", true)), null)
+        }
+        open("Secret note")
+        waitFor("noteMarkdown")
+        compose.onNodeWithTag("mdCopyRaw").performScrollTo().performClick()
+        compose.waitUntil(10_000) { clipboard()?.contains("# Secret") == true }
+        var sensitive = false
+        instrumentation.uiAutomation.adoptShellPermissionIdentity("android.permission.READ_CLIPBOARD_IN_BACKGROUND")
+        try {
+            instrumentation.runOnMainSync {
+                sensitive = app.getSystemService(ClipboardManager::class.java).primaryClipDescription?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
+            }
+        } finally {
+            instrumentation.uiAutomation.dropShellPermissionIdentity()
+        }
+        assertTrue("a protected note copy keeps the protected flag", sensitive)
+        compose.onNodeWithTag("mdCopyRendered").performScrollTo().performClick()
+        compose.waitUntil(10_000) { clipboard()?.contains("Secret") == true && !clipboard()!!.contains("# Secret") }
+        compose.onNodeWithTag("back").performClick()
+    }
+
+    @Test
+    fun previewAndLinkDialogSurviveActivityRecreation() {
+        createNote("Rotate", "# Trip\n- one\n\nSee [site](https://example.com)")
+        open("Rotate")
+        waitFor("noteMarkdown")
+        compose.onAllNodes(hasTestTag("md:paragraph") and hasText("site", substring = true), useUnmergedTree = true)[0].performScrollTo().performClick()
+        waitFor("mdLinkDialog")
+        compose.activityRule.scenario.recreate()
+        waitFor("mdLinkDialog")
+        compose.onNodeWithTag("mdLinkCancel").performClick()
+        waitGone("mdLinkDialog")
+        compose.onNodeWithTag("edit").performClick()
+        waitFor("edit:notes")
+        compose.onNodeWithTag("previewToggle").performScrollTo().performClick()
+        waitFor("mdPreview")
+        compose.activityRule.scenario.recreate()
+        waitFor("mdPreview")
+        compose.onNodeWithTag("previewToggle").performScrollTo().performClick()
+        waitGone("mdPreview")
+    }
+
+    @Test
+    fun linkTargetsWithoutAWebSchemeOfferCopyInsteadOfOpen() {
         val spans = parseInline("[mail](mailto:me@example.com)")
-        assertEquals("mail", plainSpans(spans))
+        assertEquals("mail (mailto:me@example.com)", plainSpans(spans))
         createNote("Mail note", "[me](mailto:me@example.com)")
         open("Mail note")
         waitFor("noteMarkdown")
         compose.onAllNodes(hasTestTag("md:paragraph") and hasText("me", substring = true), useUnmergedTree = true)[0].performScrollTo().performClick()
         waitFor("mdLinkDialog")
         compose.onNodeWithTag("mdLinkOpen").assertDoesNotExist()
+        assertTrue("a non-web link shows a plain Link title", shown("Link"))
+        compose.onNodeWithTag("mdLinkCopy").performClick()
+        compose.waitUntil(10_000) { clipboard() == "mailto:me@example.com" }
+        waitGone("mdLinkDialog")
+        compose.onNodeWithTag("back").performClick()
+
+        createNote("Site note", "See [venue](example.com/venue) here")
+        open("Site note")
+        waitFor("noteMarkdown")
+        compose.onAllNodes(hasTestTag("md:paragraph") and hasText("venue", substring = true), useUnmergedTree = true)[0].performScrollTo().performClick()
+        waitFor("mdLinkDialog")
+        val target = compose.onNodeWithTag("mdLinkTarget", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
+        assertEquals("https://example.com/venue", target)
+        assertTrue("a scheme-less link can be opened like a URL", compose.exists("mdLinkOpen"))
         compose.onNodeWithTag("mdLinkCancel").performClick()
         waitGone("mdLinkDialog")
     }

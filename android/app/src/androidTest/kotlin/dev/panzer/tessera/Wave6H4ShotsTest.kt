@@ -113,7 +113,7 @@ class Wave6H4ShotsTest {
 
     @Test
     fun captureMarkdownNoteAndOptionsInBothThemes() {
-        val rich = "# Trip to Rome\n\n- [x] Book flights\n- [x] Reserve hotel\n- [ ] Rent a car\n\n## Day one\n\n1. Colosseum\n2. Roman Forum\n\nBring **passport** and *insurance* papers, code `ROMA2026`.\n\nSee [the venue](https://example.com/venue).\n\n| Day | Plan |\n| --- | --- |\n| Mon | Colosseum |\n| Tue | Vatican |\n\n```text\nReservation: 8H7K2\n```"
+        val rich = "# Trip to Rome\n\n- [x] Book flights\n- [x] Reserve hotel\n  - [ ] Check in early\n- [ ] Rent a car\n\n## Day one\n\n1. Colosseum\n2. Roman Forum\n\nBring **passport** and *insurance* papers, code `ROMA2026`, ~~old plan~~.\n\n> The tickets are in the blue folder.\n\n---\n\nSee [the venue](https://example.com/venue).\n\n| Day | Plan |\n| --- | --- |\n| Mon | Colosseum |\n| Tue | Vatican |\n\n```text\nReservation: 8H7K2\n```"
         runBlocking {
             app.vault.create(Kind.NOTE, listOf(FieldValue("title", "Trip to Rome", false), FieldValue("notes", rich, false)), null)
             app.vault.create(Kind.NOTE, listOf(FieldValue("title", "Shopping list", false), FieldValue("notes", "Milk\nBread\nEggs\nCoffee", false)), null)

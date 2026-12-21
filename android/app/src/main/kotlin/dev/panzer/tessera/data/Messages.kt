@@ -118,6 +118,7 @@ object CoreMessages {
         "Argon2 salt has a wrong length",
         "bad",
         "broken percent escape",
+        "unknown value for {}",
         "cannot move the entries into the group being deleted",
         "cannot read {}: {}",
         "cannot write {}: {}",

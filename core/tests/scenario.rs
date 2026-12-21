@@ -3268,13 +3268,14 @@ fn column_profile(path: &PathBuf) -> std::result::Result<ColumnProfile, String> 
         .map_err(|error| error.to_string())?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(|error| error.to_string())?;
-    let mut profile = Vec::new();
+    let mut latest: std::collections::BTreeMap<Vec<u8>, (u32, usize, usize, bool, usize)> = std::collections::BTreeMap::new();
     for (id, vector, epoch, blob, source) in &rows {
         let bucket = tessera_core::hidden::bucket_of_blob(blob.len()).unwrap_or(blob.len());
-        profile.push((*epoch, id.len(), vector.len(), source.is_some(), bucket));
+        latest.insert(id.clone(), (*epoch, id.len(), vector.len(), source.is_some(), bucket));
     }
+    let mut profile: Vec<(u32, usize, usize, bool, usize)> = latest.values().copied().collect();
     profile.sort();
-    Ok((rows.len(), profile))
+    Ok((latest.len(), profile))
 }
 
 fn rule9_device() -> (aws_lc_rs::signature::PqdsaKeyPair, Vec<u8>, String) {
@@ -3679,14 +3680,14 @@ fn hidden_id(vault: &mut Vault, state: &HiddenRules, key: u16) -> std::result::R
 
 fn blob_sizes(path: &PathBuf) -> std::result::Result<Vec<usize>, String> {
     let db = rusqlite::Connection::open(path).map_err(|error| error.to_string())?;
-    let mut statement = db.prepare("SELECT blob FROM versions").map_err(|error| error.to_string())?;
-    let sizes = statement
-        .query_map([], |row| row.get::<_, Vec<u8>>(0))
-        .map_err(|error| error.to_string())?
-        .collect::<rusqlite::Result<Vec<_>>>()
-        .map_err(|error| error.to_string())?;
-    let mut out: Vec<usize> = sizes
-        .iter()
+    let mut statement = db.prepare("SELECT id, blob FROM versions ORDER BY id, seq").map_err(|error| error.to_string())?;
+    let mut latest: std::collections::BTreeMap<Vec<u8>, Vec<u8>> = std::collections::BTreeMap::new();
+    for row in statement.query_map([], |row| Ok((row.get::<_, Vec<u8>>(0)?, row.get::<_, Vec<u8>>(1)?))).map_err(|error| error.to_string())? {
+        let (id, blob) = row.map_err(|error| error.to_string())?;
+        latest.insert(id, blob);
+    }
+    let mut out: Vec<usize> = latest
+        .values()
         .map(|blob| tessera_core::hidden::bucket_of_blob(blob.len()).unwrap_or(blob.len()))
         .collect();
     out.sort();

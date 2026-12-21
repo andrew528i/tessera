@@ -428,12 +428,12 @@ impl HiddenKeys {
     pub fn seal_tombstone(&self, outer: &Key, epoch: u32, id: Id, inner_len: usize, stamp: crate::clock::Stamp) -> Result<Vec<u8>> {
         let mut item = Item::new(id, crate::item::Kind::InboxKey, stamp);
         item.set(TOMBSTONE, Some("1".into()), false, stamp);
-        let base = serde_json::to_vec(&item).map_err(|_| Error::Corrupt)?.len();
         let target = inner_len.checked_sub(SEAL_OVERHEAD).unwrap_or(0);
-        let overhead = ",\"custom.pad\":\"\"".len();
-        if target > base + overhead {
-            let pad = " ".repeat(target - base - overhead);
-            item.set("custom.pad", Some(pad), false, stamp);
+        item.set("custom.pad", Some("x".into()), false, stamp);
+        let base = serde_json::to_vec(&item).map_err(|_| Error::Corrupt)?.len();
+        if target > base {
+            let next = crate::clock::Stamp { counter: stamp.counter.wrapping_add(1), ..stamp };
+            item.set("custom.pad", Some(" ".repeat(target - base + 1)), false, next);
         }
         let inner = Zeroizing::new(self.seal_item(epoch, &item)?);
         outer_seal(outer, epoch, id, &inner)

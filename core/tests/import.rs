@@ -2265,12 +2265,13 @@ fn undoing_an_import_hides_the_groups_it_created_and_restoring_brings_them_back(
     let names: Vec<String> = vault.groups().unwrap().into_iter().map(|group| group.name).collect();
     assert_eq!(names, ["Personal"], "the import-created group is gone from the group list");
     assert_eq!(vault.trashed().unwrap().len(), 2);
-    assert!(vault.item(projects.id).unwrap().trashed_at().is_some(), "the hidden group is not a live group");
+    assert!(vault.item(projects.id).is_err(), "the import-created group is removed, not left as a trashed record older clients would show");
+    assert!(vault.trashed().unwrap().iter().all(|item| item.kind != Kind::Group), "older clients never see a trashed group row");
 
     assert_eq!(vault.restore_many(&[git, mail]).unwrap(), 2);
-    let restored = vault.item(git).unwrap();
-    assert_eq!(restored.group(), Some(projects.id), "the entry comes back with its group");
-    assert_eq!(vault.item(projects.id).unwrap().value(field::TITLE), Some("Projects"));
+    let group = vault.group_of(git).unwrap().unwrap();
+    assert_eq!(group.name, "Projects", "the entry comes back with its group");
+    assert_eq!(vault.item(git).unwrap().group(), Some(group.id));
     assert_eq!(vault.item(mail).unwrap().group(), Some(existing));
     let names: Vec<String> = vault.groups().unwrap().into_iter().map(|group| group.name).collect();
     assert!(names.contains(&"Projects".to_owned()));

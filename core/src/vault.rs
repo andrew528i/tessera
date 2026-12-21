@@ -1334,6 +1334,21 @@ impl Vault {
     }
 
     pub fn restore_many(&mut self, ids: &[Id]) -> Result<usize> {
+        self.refresh()?;
+        let mut removed_groups: BTreeMap<Id, String> = BTreeMap::new();
+        for item in self.cache.values().filter(|item| item.kind == Kind::Activity && !item.is_purged()) {
+            if let Some(activity) = Activity::from_item(item) {
+                for (id, name) in activity.removed_groups {
+                    removed_groups.entry(id).or_insert(name);
+                }
+            }
+        }
+        let mut live_groups: BTreeMap<String, Id> = self
+            .cache
+            .values()
+            .filter(|item| item.kind == Kind::Group && !item.is_purged() && item.trashed_at().is_none())
+            .filter_map(|item| item.value(field::TITLE).map(|name| (name.to_owned(), item.id)))
+            .collect();
         let mut taken = self.identities()?;
         self.write(|batch| {
             let mut seen = BTreeSet::new();
@@ -1348,13 +1363,30 @@ impl Vault {
                 }
                 check_unique(&taken, &item)?;
                 taken.push((identity(&item), item.id));
-                if let Some(group) = item.group()
-                    && let Ok(mut target) = batch.load(group)
-                    && target.kind == Kind::Group
-                    && target.trashed_at().is_some()
-                {
-                    target.set(field::TRASHED, None, false, batch.stamp);
-                    batch.save(target)?;
+                if let Some(group) = item.group() {
+                    match batch.load(group) {
+                        Ok(mut target) if target.kind == Kind::Group && target.trashed_at().is_some() => {
+                            target.set(field::TRASHED, None, false, batch.stamp);
+                            batch.save(target)?;
+                        }
+                        Ok(target) if target.kind == Kind::Group => {}
+                        _ => {
+                            if let Some(name) = removed_groups.get(&group) {
+                                let target = match live_groups.get(name) {
+                                    Some(existing) => *existing,
+                                    None => {
+                                        let mut created = batch.insert(Kind::Group)?;
+                                        created.set(field::TITLE, Some(name.clone()), false, batch.stamp);
+                                        let created_id = created.id;
+                                        batch.save(created)?;
+                                        live_groups.insert(name.clone(), created_id);
+                                        created_id
+                                    }
+                                };
+                                item.set(field::GROUP, Some(target.to_string()), false, batch.stamp);
+                            }
+                        }
+                    }
                 }
                 item.set(field::TRASHED, None, false, batch.stamp);
                 batch.save(item)?;
@@ -2104,6 +2136,10 @@ impl Vault {
                 self.cache.values().filter(|entry| is_entry(entry) && entry.group() == Some(*group)).all(|entry| to_trash.contains(&entry.id))
             })
             .collect();
+        let removed_groups: Vec<(Id, String)> = empty_groups
+            .iter()
+            .filter_map(|group| self.cache.get(group).map(|item| (*group, item.value(field::TITLE).unwrap_or_default().to_owned())))
+            .collect();
         let restores = action.restores.clone();
         let now = now_millis();
         let trashed = to_trash.len();
@@ -2131,11 +2167,10 @@ impl Vault {
                 }
             }
             for group in &empty_groups {
-                let mut item = batch.load(*group)?;
-                item.set(field::TRASHED, Some(batch.stamp.millis.to_string()), false, batch.stamp);
-                batch.save(item)?;
+                let item = batch.load(*group)?;
+                batch.purge(item)?;
             }
-            activity::mark(batch, activity_id, Some(edited), now)?;
+            activity::mark(batch, activity_id, Some(edited), now, &removed_groups)?;
             Ok(())
         })?;
         Ok(trashed)

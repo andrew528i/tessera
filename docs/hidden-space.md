@@ -23,7 +23,7 @@ The feature is for people who know about it. There is no settings item. There is
 - **Blocks of hidden changes.** A hidden session, the first open of a space created later, or a delete writes a block of opaque rows with no ordinary row between them. Plain vaults write the same kind of block when they re-wrap a random 4 to 96 opaque rows (about one unlock or ordinary write in 32). Every hidden transaction is padded with re-wraps of single rows so the share of its rows on paired ids matches the vault's share, and its rows are shuffled inside the transaction. A block longer than two such sweeps (192 rows) is still a hint, so a very large space should be deleted in a vault that is otherwise in use, and very long hidden sessions split.
 - **Deleting is not erasing old copies.** Backups, server copies and devices that never synced after the delete keep the space and open it with its password. A device that had the space open while offline keeps its unsynced edits until it syncs, then closes the space and tombstones them too.
 - **Concurrent new entries.** Two devices that create hidden entries while offline from each other can, rarely, pick the same free chaff row; the two entries then merge into one when the devices sync. The chance is about one in the number of free chaff rows per pair of offline creations.
-- **Older devices.** Hidden spaces can be neither created, changed nor deleted until every device in the vault reports version 3. A device still on 1.2 must be updated before it joins a vault that already holds hidden spaces: 1.2 re-wraps an opaque id by keeping one row, which can drop a hidden entry.
+- **Older devices.** Every device of a vault with hidden spaces must run this version. Release 1.2 re-wraps an opaque id by keeping one row, which can drop a hidden entry, so update every device before using hidden spaces.
 - **No promises beyond this:** the hidden space is not protection against malware, a watched screen, or an expert with old copies and the ordinary password.
 
 ## Storage and plain columns
@@ -54,7 +54,7 @@ Each vault draws its own ratio `r` uniformly from 0.5 to 1.5 from its random see
 - each new ordinary entry adds chaff with probability `r`;
 - a random drip of 0 to 2 rows a week covers vaults that sit unchanged;
 - at most 5 ids a day after the seed, at most `max(64, r × ordinary entries)` ids, and at most twice the ordinary vault plus 4 MB of opaque bytes;
-- right after the seed (for older vaults: on the first open once every device runs version 3) the vault pairs a share of its chaff ids, drawn from the OS random generator between 20 and 60 % and never stored, with a second random row; each later chaff id brings a second row with probability 40 %, half the time for itself and half the time for a random older single, so old singles gain partners in every vault;
+- right after the seed (for older vaults: on the first open after the update) the vault pairs a share of its chaff ids, drawn from the OS random generator between 20 and 60 % and never stored, with a second random row; each later chaff id brings a second row with probability 40 %, half the time for itself and half the time for a random older single, so old singles gain partners in every vault;
 - one chaff row in 16 is drawn on the bucket a hidden inbox record uses;
 - opaque rows are never deleted; a hidden entry is a second row next to a chaff row it cannot open, so it adds no id and never touches the chaff row;
 - a deleted hidden entry is overwritten in place with a sealed tombstone of the same size, which only its own space can tell from chaff and which that space reuses first;
@@ -78,7 +78,7 @@ With several hidden spaces, each space has its own entries, groups, settings and
 
 There is no new file and no schema change. Existing vaults open unchanged; the outer wrapping key is written into the ordinary encrypted data on the first unlock after the update, and chaff is seeded on the first open once every device in the signed device list reports a version that understands opaque rows.
 
-Release 1.2 already reported version 2, so the paired rows, tombstones and several spaces of this version need version 3 on every device. Until then nothing opaque beyond the hidden root is written, nothing is paired, and a hidden space can be neither changed nor deleted. A hidden space can be created, tells its own user privately that it is waiting for every device, and starts writing when the last device updates.
+Until then nothing opaque beyond the hidden root is written. A hidden space can be created, tells its own user privately that it is waiting for every device, and starts writing when the last device updates.
 
 A new `.tessera` backup carries the opaque rows, so restoring it on a fresh device keeps the hidden space. An ordinary import into another vault carries only the open space. An old backup still restores as before. Sync treats opaque rows like every other row and prunes only what a newer row supersedes; a device with only the ordinary space open stores, syncs and re-wraps them and never drops or repairs them.
 

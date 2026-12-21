@@ -1768,9 +1768,6 @@ impl Vault {
         if Self::open_hidden_space(&self.db, &hidden, &outer).is_ok() {
             return Err(invalid("this vault already has a hidden space with that password"));
         }
-        if !self.opaque_allowed()? {
-            return Err(invalid("every device needs to update before the hidden space can change"));
-        }
         let now = now_millis();
         self.write_hidden_root(&hidden, now, false)?;
         self.refresh()?;
@@ -1787,9 +1784,6 @@ impl Vault {
     pub fn delete_hidden_space(&mut self) -> Result<()> {
         if self.space != Space::Hidden {
             return Err(invalid("a hidden space is deleted from the hidden space itself"));
-        }
-        if !self.opaque_allowed()? {
-            return Err(invalid("every device needs to update before the hidden space can change"));
         }
         self.refresh()?;
         self.wipe_hidden()?;

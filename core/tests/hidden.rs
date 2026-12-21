@@ -256,14 +256,12 @@ fn a_hidden_space_waits_for_every_device_before_writing() {
     let statement = vault.sign_claim(Claim::Add { fingerprint: fingerprint.clone(), name: "Old phone".into(), kind: DeviceKind::Mobile }).unwrap();
     vault.create_hidden_space(ORDINARY, HIDDEN).unwrap();
     vault.add_statements(&[statement]).unwrap();
-    assert!(matches!(vault.create_hidden_space_open(HIDDEN_TWO), Err(Error::Invalid(_))), "no new space while a device has not updated");
     let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
     let before = opaque_ids(&fixture.path).len();
     let status = hidden.hidden_status().unwrap().unwrap();
     assert!(status.waiting_for_devices, "the hidden space tells its user it is waiting");
     assert!(hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Secret")]).is_err(), "nothing opaque is written while a device is old");
     assert_eq!(opaque_ids(&fixture.path).len(), before, "a refused hidden write leaves no row behind");
-    assert!(matches!(hidden.delete_hidden_space(), Err(Error::Invalid(_))), "deleting waits for every device too");
     let profile = profile_statement(&pair, &key, &fingerprint, APP_VERSION);
     vault.add_statements(&[profile]).unwrap();
     let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
@@ -1579,16 +1577,18 @@ fn an_older_device_keeps_pairs_and_hidden_changes_off() {
     for index in 0..20 {
         ordinary.create_item(Kind::Login, &[Change::set(field::TITLE, format!("Site {index}"))]).unwrap();
     }
-    assert!(matches!(ordinary.create_hidden_space_open(HIDDEN), Err(Error::Invalid(_))), "no space is created while a device has not updated");
+    ordinary.create_hidden_space_open(HIDDEN).unwrap();
     drop(ordinary);
     let shape = shape(&fixture.path, 0);
-    assert_eq!(shape.pairs, 0, "nothing is paired while a device that has not reported version {APP_VERSION} is in the vault");
+    assert_eq!(shape.pairs, 0, "nothing is paired while a device that does not understand opaque rows is in the vault");
     assert!(shape.widest <= 1);
-    assert!(matches!(Vault::unlock(&fixture.path, HIDDEN), Err(Error::WrongPassword)), "a refused creation leaves nothing behind");
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    assert!(hidden.hidden_status().unwrap().unwrap().waiting_for_devices);
+    assert!(hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Secret")]).is_err(), "hidden writes wait for every device");
+    drop(hidden);
     let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
     ordinary.add_statements(&[profile_statement(&pair, &key, &fingerprint, APP_VERSION)]).unwrap();
     ordinary.create_item(Kind::Login, &[Change::set(field::TITLE, "After update")]).unwrap();
-    ordinary.create_hidden_space_open(HIDDEN).unwrap();
     drop(ordinary);
     assert!(shape_of(&fixture.path).pairs > 0, "pairs start once the last device reports version {APP_VERSION}");
     let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();

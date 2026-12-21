@@ -882,12 +882,30 @@ class AutofillSaveTest {
         pick("Sign in").click()
         offerSave()
         changeSave()
-        pick(app.getString(R.string.recent_passwords_title)).click()
+        val listName = app.getString(R.string.generated_title)
+        pick(listName).click()
+        waitFor("the list has a heading") {
+            device.findObject(By.text(listName.uppercase()).pkg(app.packageName)) != null || device.findObject(By.text(listName).pkg(app.packageName)) != null
+        }
+        assertTrue("the list is headed", device.findObject(By.text(listName.uppercase()).pkg(app.packageName)) != null)
         waitFor("the recent passwords show the generated one") { device.findObject(By.text("Github").pkg(app.packageName)) != null }
         assertTrue("the recent row names the login", visibleTexts().contains("recent@example.com"))
-        device.pressBack()
-        waitFor("back returns to the save sheet") { device.findObject(By.text(app.getString(R.string.autofill_save_confirm)).pkg(app.packageName)) != null }
-        device.pressBack()
+        assertTrue("the copy action names its row", device.findObject(By.desc(app.getString(R.string.recent_passwords_copy_named, "Github"))) != null)
+        assertTrue("the show action names its row", device.findObject(By.desc(app.getString(R.string.recent_passwords_show_named, "Github"))) != null)
+        assertTrue("the use action names its row", device.findObjects(By.desc(app.getString(R.string.recent_passwords_use_named, "Github"))).isNotEmpty())
+        assertEquals("Save is not offered while the list is open", null, device.findObject(By.text("Save").pkg(app.packageName)))
+        val newest = device.findObjects(By.text(app.getString(R.string.recent_passwords_use)).pkg(app.packageName)).minByOrNull { it.visibleBounds.top }
+            ?: error("no Use button on the recent row, visible: " + visibleTexts())
+        newest.click()
+        waitFor("using a recent password returns to the save sheet naming the choice") {
+            device.findObject(By.text(app.getString(R.string.recent_passwords_chosen, "Github")).pkg(app.packageName)) != null
+        }
+        waitFor("the save button is back") { device.findObject(By.text("Save").pkg(app.packageName)) != null }
+        pick(app.getString(R.string.autofill_save_confirm)).click()
+        confirmation()
+        waitFor("the login is saved with the chosen generated password") {
+            app.vault.entries.value.any { it.username == "recent@example.com" && secret(it.id) == "recent-sheet-pass-7" }
+        }
         device.pressBack()
     }
 

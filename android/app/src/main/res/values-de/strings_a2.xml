@@ -1,21 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="item_share_close">Schließen</string>
-    <string name="recent_passwords_title">Zuletzt erzeugte Passwörter</string>
     <string name="recent_passwords_use">Verwenden</string>
     <string name="recent_passwords_use_named">Das Passwort für %1$s verwenden</string>
     <string name="recent_passwords_copy_named">Das Passwort für %1$s kopieren</string>
-    <string name="recent_passwords_empty">Noch keine erzeugten Passwörter</string>
-    <string name="reason_master_password">Geben Sie Ihr Master-Passwort ein</string>
-    <string name="reason_at_least_8">Mindestens 8 Zeichen verwenden</string>
-    <string name="reason_repeat_password">Wiederholen Sie das Passwort gleich</string>
-    <string name="reason_pair_link">Fügen Sie den Kopplungslink ein oder scannen Sie den Code</string>
-    <string name="reason_choose_entries">Wählen Sie Einträge zum Hinzufügen oder Entfernen</string>
-    <string name="reason_device_name">Geben Sie einen Gerätenamen ein</string>
-    <string name="reason_group_name">Geben Sie einen Gruppennamen ein</string>
-    <string name="reason_group_unchanged">Ändern Sie den Namen zum Speichern</string>
-    <string name="reason_field_name">Geben Sie einen Feldnamen ein</string>
-    <string name="reason_import_select">Wählen Sie mindestens einen Eintrag zum Importieren aus</string>
-    <string name="reason_save_destination">Wählen Sie, wo der Login gespeichert wird</string>
-    <string name="reason_save_username">Geben Sie einen Benutzernamen ein</string>
+    <string name="recent_passwords_show_named">Das Passwort für %1$s anzeigen</string>
+    <string name="recent_passwords_hide_named">Das Passwort für %1$s ausblenden</string>
+    <string name="recent_passwords_chosen">Speichert das erzeugte Passwort für %1$s</string>
+    <string name="recent_passwords_all">Alle erzeugten Passwörter</string>
+    <string name="reason_master_password">Gib dein Master-Passwort ein</string>
+    <string name="reason_at_least_8">Nutze mindestens 8 Zeichen</string>
+    <string name="reason_repeat_password">Gib das Passwort erneut ein</string>
+    <string name="reason_pair_link">Füge den Kopplungslink ein oder scanne den Code</string>
+    <string name="reason_choose_entries">Wähle Einträge zum Hinzufügen oder Entfernen</string>
+    <string name="reason_device_name">Gib einen Gerätenamen ein</string>
+    <string name="reason_group_name">Gib einen Gruppennamen ein</string>
+    <string name="reason_group_unchanged">Ändere den Namen zum Speichern</string>
+    <string name="reason_field_name">Gib einen Feldnamen ein</string>
+    <string name="reason_import_select">Wähle mindestens einen Eintrag zum Importieren</string>
+    <string name="reason_save_destination">Wähle, wo der Login gespeichert wird</string>
+    <string name="reason_save_username">Gib einen Benutzernamen ein</string>
+    <string name="reason_save_password">Es wurde kein Passwort zum Speichern erfasst</string>
 </resources>

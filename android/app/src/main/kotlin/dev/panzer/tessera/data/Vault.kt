@@ -111,6 +111,8 @@ private fun visible(tag: Tag): Boolean = when (tag) {
 
 data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null)
 
+data class ItemOpening(val item: ItemDetails, val code: Result<Code>?)
+
 class Vault(
     private val context: Context,
     private val settings: Settings,
@@ -130,6 +132,7 @@ class Vault(
     private val serving = Mutex()
     @Volatile private var hiddenOpen = false
     @Volatile private var lastSpaceHidden = false
+    private val openings = java.util.concurrent.ConcurrentHashMap<String, ItemOpening>()
 
     private val _stage = MutableStateFlow(if (core.isSetUp()) Stage.Locked else Stage.Unpaired)
     val stage: StateFlow<Stage> = _stage.asStateFlow()
@@ -191,6 +194,7 @@ class Vault(
     }
 
     private fun forget() {
+        openings.clear()
         _entries.value = emptyList()
         _groups.value = emptyList()
         _loaded.value = false
@@ -323,6 +327,7 @@ class Vault(
     }
 
     private suspend fun opened() {
+        history.allowMemory()
         call { it.purgeExpired() }
         applyPending(notify = true)
         nameNetworks()
@@ -635,6 +640,7 @@ class Vault(
     }
 
     suspend fun reload() {
+        openings.clear()
         val (entries, groups) = call { it.entries() to it.groups() }
         _newerFormat.value = runCatching { call { it.newerFormat() } }.getOrDefault(false)
         _hiddenInfo.value = runCatching { call { it.hiddenStatus() } }.getOrNull()
@@ -658,6 +664,11 @@ class Vault(
         }
         val kept = call { it.generated() }.map { GeneratedPassword(it.id, it.password, it.domain, it.packageName, it.created.toLong(), it.username, it.place) }
         withContext(Dispatchers.IO) { history.replace(kept) }
+    }
+
+    suspend fun refreshGeneratedList() {
+        if (!core.isUnlocked()) return
+        runCatching { refreshGenerated() }.onFailure { Diagnostics.log("vault", "could not refresh the generated passwords", it) }
     }
 
     suspend fun keepGenerated(password: String, domain: String?, packageName: String?, username: String?): String {
@@ -688,6 +699,14 @@ class Vault(
         call { it.nameGenerated(recent.id, name) }
         refreshGenerated()
     }
+
+    fun cachedOpening(id: String): ItemOpening? = openings[id]
+
+    suspend fun preloadItem(id: String): ItemOpening? = runCatching {
+        val loaded = item(id)
+        val fresh = if (loaded.entry.hasTotp) runCatching { totp(id) } else null
+        ItemOpening(loaded, fresh).also { openings[id] = it }
+    }.getOrNull()
 
     suspend fun item(id: String): ItemDetails {
         val item = call { it.item(id) }

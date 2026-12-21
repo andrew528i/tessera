@@ -181,6 +181,46 @@ class LockedSaveTest {
     }
 
     @Test
+    fun aLockedSaveNeverShowsRecentGeneratedPasswords() {
+        val made = listOf("locked-secret-1", "locked-fresh-1")
+        try {
+            runBlocking {
+                app.locked.clear()
+                if (app.vault.stage.value != Stage.Unlocked) {
+                    app.vault.unlock(arguments.getString("password")!!)
+                    app.vault.enter()
+                }
+                app.vault.keepGenerated(made[0], "github.com", null, "someone@example.com")
+            }
+            runBlocking { app.vault.lock() }
+            assertTrue("the recent list is forgotten when the vault locks", app.generated.items.value.none { it.password == made[0] })
+            form()
+            type("Username", "lockedrecent@example.com")
+            type("Password", "locked-pass-4")
+            submit()
+            confirmation()
+            pick(app.getString(R.string.autofill_change)).click()
+            sheet()
+            assertEquals("no generated passwords link while locked", null, device.findObject(By.text(app.getString(R.string.generated_title)).pkg(app.packageName)))
+            runBlocking {
+                app.vault.keepGenerated(made[1], null, target, null)
+                assertTrue("a locked generation keeps the history out of memory", app.generated.items.value.isEmpty())
+                assertTrue("the locked generation is still kept on disk", app.generated.load().any { it.password == made[1] })
+            }
+            assertEquals("still no generated passwords link after a locked generation", null, device.findObject(By.text(app.getString(R.string.generated_title)).pkg(app.packageName)))
+            device.pressBack()
+        } finally {
+            runBlocking {
+                if (app.vault.stage.value != Stage.Unlocked) {
+                    app.vault.unlock(arguments.getString("password")!!)
+                    app.vault.enter()
+                }
+                app.generated.load().filter { it.password in made }.forEach { runCatching { app.vault.forgetGenerated(it.id) } }
+            }
+        }
+    }
+
+    @Test
     fun anUnlockedSaveStaysTheSame() {
         runBlocking {
             app.locked.clear()

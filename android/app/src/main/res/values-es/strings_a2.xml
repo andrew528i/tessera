@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="item_share_close">Cerrar</string>
-    <string name="recent_passwords_title">Contraseñas recientes</string>
     <string name="recent_passwords_use">Usar</string>
     <string name="recent_passwords_use_named">Usar la contraseña de %1$s</string>
     <string name="recent_passwords_copy_named">Copiar la contraseña de %1$s</string>
-    <string name="recent_passwords_empty">Aún no hay contraseñas generadas</string>
+    <string name="recent_passwords_show_named">Mostrar la contraseña de %1$s</string>
+    <string name="recent_passwords_hide_named">Ocultar la contraseña de %1$s</string>
+    <string name="recent_passwords_chosen">Guarda la contraseña generada de %1$s</string>
+    <string name="recent_passwords_all">Todas las contraseñas generadas</string>
     <string name="reason_master_password">Introduce tu contraseña maestra</string>
     <string name="reason_at_least_8">Usa al menos 8 caracteres</string>
     <string name="reason_repeat_password">Repite la contraseña para que coincida</string>
@@ -18,4 +19,5 @@
     <string name="reason_import_select">Selecciona al menos un elemento para importar</string>
     <string name="reason_save_destination">Elige dónde guardar este inicio de sesión</string>
     <string name="reason_save_username">Introduce un nombre de usuario</string>
+    <string name="reason_save_password">No se capturó ninguna contraseña para guardar</string>
 </resources>

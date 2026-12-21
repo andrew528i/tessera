@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="item_share_close">Zamknij</string>
-    <string name="recent_passwords_title">Ostatnie hasła</string>
     <string name="recent_passwords_use">Użyj</string>
     <string name="recent_passwords_use_named">Użyj hasła dla %1$s</string>
     <string name="recent_passwords_copy_named">Kopiuj hasło dla %1$s</string>
-    <string name="recent_passwords_empty">Nie ma jeszcze wygenerowanych haseł</string>
+    <string name="recent_passwords_show_named">Pokaż hasło dla %1$s</string>
+    <string name="recent_passwords_hide_named">Ukryj hasło dla %1$s</string>
+    <string name="recent_passwords_chosen">Zapisze wygenerowane hasło dla %1$s</string>
+    <string name="recent_passwords_all">Wszystkie wygenerowane hasła</string>
     <string name="reason_master_password">Wpisz hasło główne</string>
     <string name="reason_at_least_8">Użyj co najmniej 8 znaków</string>
     <string name="reason_repeat_password">Powtórz to samo hasło</string>
@@ -18,4 +19,5 @@
     <string name="reason_import_select">Wybierz co najmniej jedną pozycję do importu</string>
     <string name="reason_save_destination">Wybierz, gdzie zapisać ten login</string>
     <string name="reason_save_username">Wpisz nazwę użytkownika</string>
+    <string name="reason_save_password">Nie wykryto hasła do zapisania</string>
 </resources>

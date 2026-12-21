@@ -105,6 +105,14 @@ class SaveDestinationTest {
     }
 
     @Test
+    fun aNewLoginOffersANewGroupEvenWhenTheVaultHasNoCustomGroups() {
+        assertTrue("a new login can create its first group", SaveDestinations.offersGroupChoice(SaveDestination.New(null), locked = false, groups = emptyList()))
+        assertTrue("a new login offers the existing groups", SaveDestinations.offersGroupChoice(SaveDestination.New("work"), locked = false, groups = groups))
+        assertFalse("a locked save never creates a group", SaveDestinations.offersGroupChoice(SaveDestination.New(null), locked = true, groups = emptyList()))
+        assertFalse("updating a login keeps its group", SaveDestinations.offersGroupChoice(SaveDestination.Update("1", "GitHub", "work"), locked = false, groups = groups))
+    }
+
+    @Test
     fun theRelatedLoginsOfASecondAccountAreOfferedForUpdate() {
         val found = MatchResult(null, null, "a different login of this site", 2)
         assertEquals(SaveDestination.New("work"), SaveDestinations.choose(found, entries, groups, target, null, locked = false, login = "third@example.com"))

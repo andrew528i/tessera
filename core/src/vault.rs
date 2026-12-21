@@ -1147,6 +1147,9 @@ impl Vault {
             return Err(invalid("groups are created with create_group"));
         }
         let changes = normalize(changes)?;
+        if kind != Kind::Note && has_option_change(&changes) {
+            return Err(invalid("options belong to notes"));
+        }
         let taken = self.identities()?;
         let id = self.write(|batch| {
             let mut item = batch.insert(kind)?;
@@ -1166,6 +1169,9 @@ impl Vault {
         let taken = self.identities()?;
         self.write(|batch| {
             let mut item = batch.entry(id)?;
+            if item.kind != Kind::Note && has_option_change(&changes) {
+                return Err(invalid("options belong to notes"));
+            }
             let before = identity(&item);
             let notes = changes.iter().any(|change| change.name == field::NOTES);
             item.remember(batch.stamp);
@@ -1198,6 +1204,9 @@ impl Vault {
             let mut item = batch.entry(id)?;
             if crate::item::revision(&item) != revision {
                 return Err(Error::Conflict);
+            }
+            if item.kind != Kind::Note && has_option_change(&changes) {
+                return Err(invalid("options belong to notes"));
             }
             let before = identity(&item);
             let notes = changes.iter().any(|change| change.name == field::NOTES);
@@ -1827,7 +1836,7 @@ impl Vault {
                     continue;
                 }
                 let fields = normalized_fields(&draft.changes)?;
-                let options = normalized_options(&draft.changes)?;
+                let options = normalized_options(draft.kind, &draft.changes)?;
                 let digest = fields_content(draft.kind, &fields);
                 let is_backup = format == Format::TesseraBackup;
                 let backup_item = if is_backup { draft.key.parse::<Id>().ok().and_then(|id| backup_items.get(&id).copied()) } else { None };
@@ -3225,12 +3234,19 @@ fn normalized_fields(changes: &[Change]) -> Result<BTreeMap<String, (String, boo
     Ok(fields)
 }
 
-fn normalized_options(changes: &[Change]) -> Result<BTreeMap<String, String>> {
+fn has_option_change(changes: &[Change]) -> bool {
+    changes.iter().any(|change| crate::item::option::known(&change.name))
+}
+
+fn normalized_options(kind: Kind, changes: &[Change]) -> Result<BTreeMap<String, String>> {
     let mut options = BTreeMap::new();
     for change in normalize(changes)? {
         if crate::item::option::known(&change.name)
             && let Some(value) = change.value.as_deref().filter(|value| !value.is_empty())
         {
+            if kind != Kind::Note {
+                return Err(invalid("options belong to notes"));
+            }
             options.insert(change.name.clone(), value.to_owned());
         }
     }
@@ -3789,6 +3805,8 @@ mod tests {
             .unwrap();
         assert_eq!(vault.item(note).unwrap().option(option), Some("auto"));
         assert!(vault.item(note).unwrap().markdown());
+        vault.update(note, &[Change::set(field::NOTES, "# Trip\n- tickets\n- [x] hotel")]).unwrap();
+        assert!(vault.item(note).unwrap().markdown(), "a new detected on refreshes the stamp of a stale one");
 
         let refused = vault
             .create_item(Kind::Note, &[Change::set(field::TITLE, "Steps"), Change::set(field::NOTES, "1. one\n2. two"), Change::set(option, "off")])
@@ -3812,6 +3830,11 @@ mod tests {
 
         let login = vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Shop"), Change::set(field::NOTES, "- not a note")]).unwrap();
         assert!(!vault.item(login).unwrap().has_option(option), "logins have no note option");
+        assert!(matches!(vault.create_item(Kind::Login, &[Change::set(option, "on")]), Err(Error::Invalid(_))), "options are rejected outside notes");
+        assert!(matches!(vault.update(login, &[Change::set(option, "on")]), Err(Error::Invalid(_))), "a login never takes a note option");
+        let login_revision = crate::item::revision(vault.item(login).unwrap());
+        assert!(matches!(vault.update_loaded(login, &login_revision, &[Change::set(option, "on")]), Err(Error::Invalid(_))));
+        assert!(!vault.item(login).unwrap().has_option(option));
 
         assert!(matches!(vault.create_item(Kind::Note, &[Change::set("option.markdown", "maybe")]), Err(Error::Invalid(_))));
         assert!(matches!(vault.create_item(Kind::Note, &[Change::set("option.future", "on")]), Err(Error::Invalid(_))), "the option namespace is closed");
@@ -3865,6 +3888,28 @@ mod tests {
         assert_eq!(vault.item(note).unwrap().value(field::NOTES), Some("plain words"));
         assert_eq!(vault.item(note).unwrap().option(option), None, "restoring a version without an option clears it");
         assert!(!vault.item(note).unwrap().markdown());
+    }
+
+    #[test]
+    fn an_old_client_edit_makes_detected_markdown_stale() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let option = crate::item::option::MARKDOWN;
+        let note = vault
+            .create_item(Kind::Note, &[Change::set(field::TITLE, "Trip"), Change::set(field::NOTES, "# Trip\n- tickets")])
+            .unwrap();
+        assert!(vault.item(note).unwrap().markdown());
+        vault
+            .write(|batch| {
+                let stamp = batch.stamp;
+                let mut item = batch.entry(note)?;
+                item.set(field::NOTES, Some("plain words from an old client".into()), false, stamp);
+                batch.save(item)
+            })
+            .unwrap();
+        let item = vault.item(note).unwrap();
+        assert_eq!(item.option(option), Some("auto"), "the stored option is still there");
+        assert!(!item.markdown(), "a detected option older than the note text is stale");
     }
 
     #[test]

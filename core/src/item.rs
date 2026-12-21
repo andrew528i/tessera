@@ -249,7 +249,7 @@ impl Item {
     }
 
     pub fn set_option(&mut self, name: &str, value: Option<String>, stamp: Stamp) {
-        if self.is_purged() || !option::known(name) {
+        if self.is_purged() || self.kind != Kind::Note || !option::known(name) {
             return;
         }
         if let Some(value) = value.as_deref()
@@ -260,7 +260,6 @@ impl Item {
         let value = value.filter(|value| option::valid(name, value));
         match self.options.get(name) {
             Some(current) if current.stamp >= stamp => {}
-            Some(current) if current.value == value => {}
             None if value.is_none() => {}
             _ => {
                 self.options.insert(name.to_owned(), OptionField { value, stamp });
@@ -275,7 +274,21 @@ impl Item {
         self.fields.get(field::NOTES).is_some_and(|notes| notes.stamp <= field.stamp)
     }
 
+    pub fn search_notes(&self) -> &str {
+        if self.kind != Kind::Note {
+            return "";
+        }
+        self.fields
+            .get(field::NOTES)
+            .filter(|notes| !notes.protected)
+            .and_then(|notes| notes.value.as_deref())
+            .unwrap_or("")
+    }
+
     pub fn markdown(&self) -> bool {
+        if self.kind != Kind::Note {
+            return false;
+        }
         match self.option(option::MARKDOWN) {
             Some(option::ON) => true,
             Some(option::DETECTED) => self.auto_valid(),
@@ -401,7 +414,7 @@ impl Item {
             }
         }
         for (name, theirs) in &other.options {
-            if self.options.get(name).is_none_or(|ours| newer(&theirs.stamp, theirs, &ours.stamp, ours)) {
+            if self.options.get(name).is_none_or(|ours| option_wins(theirs, ours)) {
                 self.options.insert(name.clone(), theirs.clone());
             }
         }
@@ -510,6 +523,15 @@ impl Item {
 
 fn newer<T: Ord>(theirs_stamp: &Stamp, theirs: &T, ours_stamp: &Stamp, ours: &T) -> bool {
     (theirs_stamp, theirs) > (ours_stamp, ours)
+}
+
+fn option_wins(theirs: &OptionField, ours: &OptionField) -> bool {
+    let explicit = |value: Option<&str>| matches!(value, Some(option::ON) | Some(option::OFF));
+    match (explicit(theirs.value.as_deref()), explicit(ours.value.as_deref())) {
+        (true, false) => true,
+        (false, true) => false,
+        _ => newer(&theirs.stamp, theirs, &ours.stamp, ours),
+    }
 }
 
 pub fn revision(item: &Item) -> String {
@@ -876,5 +898,64 @@ mod tests {
         let mut kept = peer.clone();
         kept.merge(&plain).unwrap();
         assert!(kept.markdown(), "an explicit on is the user's choice and stays");
+    }
+
+    #[test]
+    fn explicit_choices_beat_a_newer_detection_from_another_device() {
+        let mut phone = Item::new(Id([8; 16]), Kind::Note, stamp(1, 1));
+        phone.set(field::NOTES, Some("# Plan\n- one".into()), false, stamp(2, 1));
+        phone.detect_markdown(stamp(2, 1));
+        phone.set(option::MARKDOWN, Some(option::OFF.into()), false, stamp(3, 1));
+
+        let mut tablet = Item::new(Id([8; 16]), Kind::Note, stamp(1, 1));
+        tablet.set(field::NOTES, Some("# Plan\n- one".into()), false, stamp(2, 1));
+        tablet.detect_markdown(stamp(2, 1));
+        tablet.set(field::NOTES, Some("# Plan\n- two".into()), false, stamp(5, 2));
+        tablet.detect_markdown(stamp(5, 2));
+        assert_eq!(tablet.option(option::MARKDOWN), Some(option::DETECTED));
+
+        let mut left = phone.clone();
+        left.merge(&tablet).unwrap();
+        let mut right = tablet.clone();
+        right.merge(&phone).unwrap();
+        assert_eq!(left, right, "both devices agree after the sync merge");
+        assert_eq!(left.option(option::MARKDOWN), Some(option::OFF), "an explicit choice beats a newer detected on");
+        assert!(!left.markdown());
+        assert_eq!(left.value(field::NOTES), Some("# Plan\n- two"));
+
+        let mut plain_tablet = Item::new(Id([9; 16]), Kind::Note, stamp(1, 1));
+        plain_tablet.set(field::NOTES, Some("# Start\n- one".into()), false, stamp(2, 1));
+        plain_tablet.detect_markdown(stamp(2, 1));
+        let mut chosen = plain_tablet.clone();
+        chosen.set(option::MARKDOWN, Some(option::ON.into()), false, stamp(3, 1));
+        let mut cleared = plain_tablet.clone();
+        cleared.set(field::NOTES, Some("plain words".into()), false, stamp(6, 2));
+        cleared.detect_markdown(stamp(6, 2));
+        assert_eq!(cleared.options.get(option::MARKDOWN).and_then(|field| field.value.clone()), None);
+        let mut forward = chosen.clone();
+        forward.merge(&cleared).unwrap();
+        let mut backward = cleared.clone();
+        backward.merge(&chosen).unwrap();
+        assert_eq!(forward, backward);
+        assert_eq!(forward.option(option::MARKDOWN), Some(option::ON), "an explicit on beats a newer detection clear");
+        assert!(forward.markdown());
+        assert_eq!(forward.value(field::NOTES), Some("plain words"));
+    }
+
+    #[test]
+    fn options_belong_only_to_notes_and_protected_notes_are_not_searchable() {
+        let mut login = Item::new(Id([10; 16]), Kind::Login, stamp(1, 1));
+        login.set(field::NOTES, Some("- not a note".into()), false, stamp(2, 1));
+        login.set(option::MARKDOWN, Some(option::ON.into()), false, stamp(3, 1));
+        assert!(!login.has_option(option::MARKDOWN), "a login never takes a note option");
+        assert!(!login.markdown());
+        assert!(login.options().is_empty());
+
+        let mut note = Item::new(Id([11; 16]), Kind::Note, stamp(1, 1));
+        note.set(field::NOTES, Some("# Trip\ncolosseum".into()), false, stamp(2, 1));
+        assert_eq!(note.search_notes(), "# Trip\ncolosseum");
+        note.set(field::NOTES, Some("# Trip\ncolosseum".into()), true, stamp(3, 1));
+        assert_eq!(note.search_notes(), "", "a protected note body is not searchable");
+        assert_eq!(login.search_notes(), "", "only notes have searchable note text");
     }
 }

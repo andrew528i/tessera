@@ -245,7 +245,7 @@ impl Item {
     }
 
     pub fn has_option(&self, name: &str) -> bool {
-        self.options.get(name).is_some_and(|field| field.value.is_some()) && option::known(name)
+        self.option(name).is_some()
     }
 
     pub fn set_option(&mut self, name: &str, value: Option<String>, stamp: Stamp) {

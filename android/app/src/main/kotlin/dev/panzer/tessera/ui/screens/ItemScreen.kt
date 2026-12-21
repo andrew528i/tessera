@@ -88,7 +88,14 @@ import dev.panzer.tessera.ui.CARD_CVV
 import dev.panzer.tessera.ui.CARD_FIELDS
 import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.CARD_PIN
+import dev.panzer.tessera.ui.MARKDOWN_ON
+import dev.panzer.tessera.ui.MARKDOWN_OPTION
+import dev.panzer.tessera.ui.NOTES
 import dev.panzer.tessera.ui.FieldSpec
+import dev.panzer.tessera.ui.MarkdownLinkDialog
+import dev.panzer.tessera.ui.MarkdownView
+import dev.panzer.tessera.ui.markdownPlainText
+import dev.panzer.tessera.ui.openWebLink
 import dev.panzer.tessera.ui.PASSKEY
 import dev.panzer.tessera.ui.PASSKEY_ID
 import dev.panzer.tessera.ui.PASSKEY_NAME
@@ -154,6 +161,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     var sharing by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var passkeyOpen by rememberSaveable(id) { mutableStateOf(false) }
+    var pendingLink by remember { mutableStateOf<String?>(null) }
     var exported by remember { mutableStateOf<String?>(null) }
     val pages = rememberPagerState { 2 }
     var back by rememberSaveable(id) { mutableStateOf(false) }
@@ -255,7 +263,8 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     val apps = current.entry.urls.mapNotNull(Search::app).filterNot { Tag.WIFI in current.entry.tags && it == Networks.SETTINGS }
     val network = Networks.named(current.entry).takeIf { Tag.WIFI in current.entry.tags }
     val card = kind == Kind.CARD && values[CARD_NUMBER] != null
-    val listed = if (card) ordered.filter { it.first.name !in CARD_FIELDS } else ordered
+    val noteMarkdown = kind == Kind.NOTE && !values[NOTES]?.value.isNullOrBlank() && current.options.any { it.name == MARKDOWN_OPTION && it.value == MARKDOWN_ON }
+    val listed = if (card) ordered.filter { it.first.name !in CARD_FIELDS } else ordered.filter { !(noteMarkdown && it.first.name == NOTES) }
     val labels = ordered.associate { (spec, _) -> spec.name to stringResource(spec.label) }
 
     @Composable
@@ -340,6 +349,31 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                         if (code == null && totpBroken) {
                             if (listed.isNotEmpty()) Divider()
                             FieldRow(stringResource(R.string.item_one_time_code), stringResource(R.string.item_totp_broken), protected = false, onCopy = null, modifier = Modifier.testTag("totpBroken"))
+                        }
+                    }
+                }
+            }
+            if (noteMarkdown) {
+                val raw = values[NOTES]?.value.orEmpty()
+                Panel(Modifier.testTag("noteMarkdown")) {
+                    Column {
+                        MarkdownView(
+                            raw,
+                            onLink = { pendingLink = it },
+                            modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 10.dp),
+                        )
+                        Divider()
+                        Row(Modifier.padding(horizontal = 4.dp)) {
+                            QuietButton(
+                                stringResource(R.string.markdown_copy),
+                                onClick = { copy(resources.getString(R.string.field_note), raw, false) },
+                                tag = "mdCopyRaw",
+                            )
+                            QuietButton(
+                                stringResource(R.string.markdown_copy_formatted),
+                                onClick = { copy(resources.getString(R.string.markdown_rendered_note), markdownPlainText(raw), false) },
+                                tag = "mdCopyRendered",
+                            )
                         }
                     }
                 }
@@ -523,6 +557,10 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
             }
         }
     }
+
+    MarkdownLinkDialog(pendingLink, onDismiss = { pendingLink = null }, onOpen = { url ->
+        if (!openWebLink(context, url)) onMessage(resources.getString(R.string.item_no_app_for_link, url))
+    })
 
     removing?.let { file ->
         Ungated {

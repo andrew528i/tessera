@@ -1,6 +1,7 @@
 package dev.panzer.tessera.ui.screens
 
 import dev.panzer.tessera.ui.CUSTOM
+import dev.panzer.tessera.ui.MARKDOWN_OPTION
 import dev.panzer.tessera.ui.PASSKEY
 import dev.panzer.tessera.ui.PASSKEY_NAME
 import dev.panzer.tessera.ui.PASSKEY_RP
@@ -8,6 +9,7 @@ import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.kindFields
 import uniffi.tessera.FieldValue
 import uniffi.tessera.ItemDetails
+import uniffi.tessera.Kind
 import uniffi.tessera.typedValue
 
 internal object EditRules {
@@ -41,6 +43,7 @@ internal object EditRules {
         val originalCustom = freshOriginal.keys.filter { name ->
             name != TITLE && !name.startsWith(PASSKEY) && kindFields.getValue(item.entry.kind).none { it.name == name }
         }
+        val markdown = item.options.firstOrNull { it.name == MARKDOWN_OPTION }?.value
         return EditDraft(
             title = freshTitle,
             values = freshValues,
@@ -58,6 +61,8 @@ internal object EditRules {
             tags = item.entry.tags,
             revision = item.revision,
             loaded = true,
+            markdown = markdown,
+            originalMarkdown = markdown,
         )
     }
 
@@ -70,6 +75,7 @@ internal object EditRules {
         var title = fresh.title
         var group = fresh.group
         var dropPasskey = fresh.dropPasskey
+        var markdown = fresh.markdown
         if (current.title.trim() != current.baseline[TITLE].orEmpty().trim()) title = current.title
         kindFields.getValue(fresh.kind).forEach { spec ->
             val name = spec.name
@@ -82,6 +88,7 @@ internal object EditRules {
             custom.addAll(current.custom)
         }
         if (current.group != current.originalGroup) group = current.group
+        if (current.markdown != current.originalMarkdown) markdown = current.markdown
         dropPasskey = current.dropPasskey
         return fresh.copy(
             title = title,
@@ -89,6 +96,7 @@ internal object EditRules {
             custom = custom,
             group = group,
             dropPasskey = dropPasskey,
+            markdown = markdown,
         )
     }
 
@@ -97,7 +105,8 @@ internal object EditRules {
         draft.custom.toList() != draft.originalFields.toList() ||
         draft.group != draft.originalGroup ||
         pendingGroup ||
-        draft.dropPasskey
+        draft.dropPasskey ||
+        draft.markdown != draft.originalMarkdown
 
     fun empty(draft: EditDraft): Boolean = draft.title.isBlank() &&
         kindFields.getValue(draft.kind).all { draft.values[it.name].isNullOrBlank() } &&
@@ -134,5 +143,8 @@ internal object EditRules {
         }
         draft.originalCustom.filter { id != null && it !in kept }.forEach { add(FieldValue(it, null, false)) }
         if (draft.dropPasskey) draft.passkeyFields.forEach { add(FieldValue(it, null, false)) }
+        if (draft.kind == Kind.NOTE && draft.markdown != draft.originalMarkdown) {
+            add(FieldValue(MARKDOWN_OPTION, draft.markdown, false))
+        }
     }
 }

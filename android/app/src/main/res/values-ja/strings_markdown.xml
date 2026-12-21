@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="markdown_copy">テキストをコピー</string>
+    <string name="markdown_copy_formatted">書式付きでコピー</string>
+    <string name="markdown_rendered_note">書式付きメモ</string>
+    <string name="markdown_link_title">リンクを開きますか？</string>
+    <string name="markdown_image">画像: %1$s</string>
+    <string name="markdown_image_unnamed">画像</string>
+    <string name="markdown_done">完了</string>
+    <string name="markdown_todo">未完了</string>
+    <string name="edit_options">オプション</string>
+    <string name="edit_preview">プレビュー</string>
+    <string name="edit_hide_preview">プレビューを隠す</string>
+    <string name="edit_preview_empty">プレビューする内容はまだありません。</string>
+    <string name="option_markdown">Markdown</string>
+</resources>

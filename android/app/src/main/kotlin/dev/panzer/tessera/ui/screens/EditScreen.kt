@@ -100,6 +100,9 @@ import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.data.Websites
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.CUSTOM
+import dev.panzer.tessera.ui.MARKDOWN_OFF
+import dev.panzer.tessera.ui.MARKDOWN_ON
+import dev.panzer.tessera.ui.NOTES
 import dev.panzer.tessera.ui.PASSKEY
 import dev.panzer.tessera.ui.PASSKEY_NAME
 import dev.panzer.tessera.ui.PASSKEY_RP
@@ -108,6 +111,9 @@ import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.TOTP
 import dev.panzer.tessera.ui.URLS
 import dev.panzer.tessera.ui.USERNAME
+import dev.panzer.tessera.ui.MarkdownLinkDialog
+import dev.panzer.tessera.ui.MarkdownView
+import dev.panzer.tessera.ui.openWebLink
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.OutlinedButton
 import dev.panzer.tessera.ui.components.Panel
@@ -194,6 +200,10 @@ fun EditScreen(
     var attach by remember { mutableStateOf<Pair<String, TotpDestination>?>(null) }
     var replaceAsk by remember { mutableStateOf<Pair<String, String>?>(null) }
     var tags by remember { mutableStateOf(restored?.tags ?: emptyList<Tag>()) }
+    var markdown by remember { mutableStateOf(restored?.markdown) }
+    var originalMarkdown by remember { mutableStateOf(restored?.originalMarkdown) }
+    var preview by remember { mutableStateOf(false) }
+    var pendingLink by remember { mutableStateOf<String?>(null) }
     val titleFocus = remember { FocusRequester() }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         when {
@@ -207,7 +217,8 @@ fun EditScreen(
         custom.toList() != originalFields.toList() ||
         group != originalGroup ||
         pendingGroup != null ||
-        dropPasskey
+        dropPasskey ||
+        markdown != originalMarkdown
     val empty = title.isBlank() && kindFields.getValue(kind).all { values[it.name].isNullOrBlank() } && custom.all { it.value.isBlank() }
 
     fun cancel() {
@@ -251,6 +262,8 @@ fun EditScreen(
         tags = tags,
         revision = revision,
         loaded = loaded,
+        markdown = markdown,
+        originalMarkdown = originalMarkdown,
     )
 
     fun route(): String {
@@ -274,7 +287,7 @@ fun EditScreen(
                 val value = latestDraft.value
                 if (value.loaded && (id == null || value.title.trim() != value.baseline[TITLE].orEmpty().trim() ||
                         kindFields.getValue(value.kind).any { value.values[it.name].orEmpty().trim() != value.baseline[it.name].orEmpty().trim() } ||
-                        value.custom != value.originalFields || value.group != value.originalGroup || value.dropPasskey)) {
+                        value.custom != value.originalFields || value.group != value.originalGroup || value.dropPasskey || value.markdown != value.originalMarkdown)) {
                     EditDrafts.save(draftKey, value)
                 }
             }
@@ -323,6 +336,8 @@ fun EditScreen(
         originalCustom.addAll(next.originalCustom)
         revision = next.revision
         loaded = next.loaded
+        markdown = next.markdown
+        originalMarkdown = next.originalMarkdown
     }
 
     LaunchedEffect(id) {
@@ -456,6 +471,46 @@ fun EditScreen(
                         else -> null
                     },
                 )
+            }
+            if (kind == Kind.NOTE) {
+                val markdownOn = markdown == MARKDOWN_ON
+                val notes = values[NOTES].orEmpty()
+                QuietButton(
+                    stringResource(if (preview) R.string.edit_hide_preview else R.string.edit_preview),
+                    onClick = { preview = !preview },
+                    flush = true,
+                    tag = "previewToggle",
+                )
+                if (preview) {
+                    Panel(Modifier.testTag("mdPreview")) {
+                        Column(Modifier.padding(18.dp)) {
+                            if (notes.isBlank()) {
+                                Text(stringResource(R.string.edit_preview_empty), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                            } else {
+                                MarkdownView(notes, onLink = { pendingLink = it })
+                            }
+                        }
+                    }
+                }
+                Column {
+                    SectionLabel(stringResource(R.string.edit_options))
+                    Panel(Modifier.testTag("optionsPanel")) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .toggleable(value = markdownOn, role = Role.Checkbox, onValueChange = { on ->
+                                    markdown = if (on) MARKDOWN_ON else MARKDOWN_OFF
+                                })
+                                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+                                .testTag("optionMarkdown"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SelectionMark(markdownOn)
+                            Spacer(Modifier.width(12.dp))
+                            Text(stringResource(R.string.option_markdown), style = MaterialTheme.typography.bodyLarge, color = Palette.text)
+                        }
+                    }
+                }
             }
             custom.forEachIndexed { index, field ->
                 TesseraTextField(
@@ -823,6 +878,10 @@ fun EditScreen(
             )
         }
     }
+
+    MarkdownLinkDialog(pendingLink, onDismiss = { pendingLink = null }, onOpen = { url ->
+        if (!openWebLink(context, url)) onMessage(resources.getString(R.string.item_no_app_for_link, url))
+    })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

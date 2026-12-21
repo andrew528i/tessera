@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="markdown_copy">Copiar texto</string>
+    <string name="markdown_copy_formatted">Copiar formatado</string>
+    <string name="markdown_rendered_note">Nota formatada</string>
+    <string name="markdown_link_title">Abrir link?</string>
+    <string name="markdown_image">Imagem: %1$s</string>
+    <string name="markdown_image_unnamed">Imagem</string>
+    <string name="markdown_done">Concluído</string>
+    <string name="markdown_todo">A fazer</string>
+    <string name="edit_options">Opções</string>
+    <string name="edit_preview">Pré-visualização</string>
+    <string name="edit_hide_preview">Ocultar pré-visualização</string>
+    <string name="edit_preview_empty">Ainda não há nada para visualizar.</string>
+    <string name="option_markdown">Markdown</string>
+</resources>

@@ -22,8 +22,9 @@ internal data class EditDraft(
     val tags: List<Tag>,
     val revision: String,
     val loaded: Boolean,
+    val markdown: String? = null,
+    val originalMarkdown: String? = null,
 )
-
 internal object EditDrafts {
     private val drafts = mutableMapOf<String, EditDraft>()
 

@@ -14,8 +14,8 @@ ColumnLayout {
     Layout.fillWidth: true
     Layout.leftMargin: theme.spaceXl
     Layout.rightMargin: theme.spaceXl
-    Layout.topMargin: theme.spaceL
-    Layout.bottomMargin: theme.spaceL
+    Layout.topMargin: theme.rowPaddingV
+    Layout.bottomMargin: theme.rowPaddingV
     spacing: theme.spaceM
 
     TesseraPalette { id: theme }

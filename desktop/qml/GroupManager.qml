@@ -211,8 +211,8 @@ ColumnLayout {
                 anchors.fill: parent
                 anchors.leftMargin: theme.spaceXl
                 anchors.rightMargin: theme.spaceS
-                anchors.topMargin: theme.spaceL
-                anchors.bottomMargin: theme.spaceL
+                anchors.topMargin: theme.rowPaddingV
+                anchors.bottomMargin: theme.rowPaddingV
                 spacing: theme.spaceM
 
                 RowLayout {
@@ -235,6 +235,7 @@ ColumnLayout {
                     }
                     OverlayButton {
                         objectName: "groupRenameButton"
+                        compact: true
                         variant: "quiet"
                         visible: !editing
                         text: qsTr("Rename")
@@ -243,6 +244,7 @@ ColumnLayout {
                     }
                     OverlayButton {
                         objectName: "groupDeleteButton"
+                        compact: true
                         variant: "danger"
                         visible: !editing
                         text: qsTr("Delete")

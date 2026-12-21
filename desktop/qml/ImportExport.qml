@@ -103,7 +103,6 @@ ColumnLayout {
             visible: (issueRoot.steps || []).length > 0
             variant: "quiet"
             flush: true
-            compact: true
             fontSize: theme.fontSmall
             Layout.alignment: Qt.AlignLeft
             text: qsTr("How?")
@@ -957,7 +956,12 @@ ColumnLayout {
             clip: true
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ScrollBar.vertical: TesseraScrollBar {}
+            ScrollBar.vertical: TesseraScrollBar {
+                parent: sourceScroll
+                x: sourceScroll.mirrored ? 0 : sourceScroll.width - width
+                y: sourceScroll.topPadding
+                height: sourceScroll.availableHeight
+            }
             ColumnLayout {
                 width: sourceScroll.availableWidth
                 spacing: 0
@@ -1144,12 +1148,18 @@ ColumnLayout {
             font.pixelSize: theme.fontCaption
         }
         ScrollView {
+            id: profileScroll
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(profileButtons.implicitHeight, Math.max(64, importExport.maxHeight - 168))
             clip: true
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ScrollBar.vertical: TesseraScrollBar {}
+            ScrollBar.vertical: TesseraScrollBar {
+                parent: profileScroll
+                x: profileScroll.mirrored ? 0 : profileScroll.width - width
+                y: profileScroll.topPadding
+                height: profileScroll.availableHeight
+            }
             ColumnLayout {
                 id: profileButtons
                 width: parent.width
@@ -1334,7 +1344,6 @@ ColumnLayout {
                 objectName: "removeImportKeyFile"
                 variant: "quiet"
                 flush: true
-                compact: true
                 fontSize: theme.fontSmall
                 text: qsTr("Remove")
                 enabled: !importExport.busy
@@ -1346,7 +1355,6 @@ ColumnLayout {
             objectName: "chooseImportKeyFile"
             variant: "quiet"
             flush: true
-            compact: true
             fontSize: theme.fontSmall
             Layout.alignment: Qt.AlignLeft
             text: qsTr("Choose key file")
@@ -1529,7 +1537,6 @@ ColumnLayout {
                 objectName: "openHealth"
                 variant: "quiet"
                 flush: true
-                compact: true
                 fontSize: theme.fontSmall
                 Layout.alignment: Qt.AlignVCenter
                 text: qsTr("Review")

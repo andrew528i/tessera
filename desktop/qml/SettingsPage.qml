@@ -17,7 +17,12 @@ Item {
         clip: true
         contentWidth: availableWidth
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-        ScrollBar.vertical: TesseraScrollBar {}
+        ScrollBar.vertical: TesseraScrollBar {
+            parent: settingsScroll
+            x: settingsScroll.mirrored ? 0 : settingsScroll.width - width
+            y: settingsScroll.topPadding
+            height: settingsScroll.availableHeight
+        }
         ColumnLayout {
             id: settingsColumn
             objectName: "settingsColumn"
@@ -62,7 +67,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.leftMargin: theme.spaceXl
                     Layout.rightMargin: theme.spaceXl
-                    Layout.bottomMargin: theme.spaceL
+                    Layout.bottomMargin: theme.rowPaddingV
                     spacing: theme.spaceS
                     OverlayButton {
                         objectName: "shortcutRemove"

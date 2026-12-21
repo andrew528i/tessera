@@ -24,7 +24,7 @@ Button {
 
     implicitWidth: flush ? contentItem.implicitWidth
         : text.length === 0 ? Math.max(implicitHeight, contentItem.implicitWidth + 2 * theme.spaceM)
-        : Math.max(compact ? 56 : 72, contentItem.implicitWidth + (compact ? 2 * theme.spaceM : 2 * theme.spaceXl))
+        : Math.max(compact ? 64 : 72, contentItem.implicitWidth + (compact ? 2 * theme.spaceL : 2 * theme.spaceXl))
     implicitHeight: iconTile ? 40 : compact ? theme.controlHeightCompact : theme.controlHeight
     padding: flush ? 0 : theme.spaceM
     focusPolicy: Qt.StrongFocus

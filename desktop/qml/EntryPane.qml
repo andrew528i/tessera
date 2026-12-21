@@ -57,8 +57,8 @@ Rectangle {
             Layout.fillWidth: true
             spacing: theme.spaceS
             visible: main.selectedPath.length > 0
-            OverlayButton { objectName: "detailsTab"; variant: main.detailsTab === "details" ? "primary" : "quiet"; compact: true; fontSize: theme.fontSmall; text: qsTr("Details"); enabled: main.selectedPath.length > 0; onClicked: main.detailsTab = "details" }
-            OverlayButton { objectName: "historyTab"; variant: main.detailsTab === "history" ? "primary" : "quiet"; compact: true; fontSize: theme.fontSmall; text: qsTr("History"); enabled: main.selectedPath.length > 0; onClicked: main.openHistory() }
+            OverlayButton { objectName: "detailsTab"; variant: main.detailsTab === "details" ? "primary" : "quiet"; fontSize: theme.fontSmall; text: qsTr("Details"); enabled: main.selectedPath.length > 0; onClicked: main.detailsTab = "details" }
+            OverlayButton { objectName: "historyTab"; variant: main.detailsTab === "history" ? "primary" : "quiet"; fontSize: theme.fontSmall; text: qsTr("History"); enabled: main.selectedPath.length > 0; onClicked: main.openHistory() }
             Item { Layout.fillWidth: true }
         }
 

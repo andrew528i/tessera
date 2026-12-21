@@ -13,7 +13,7 @@ Rectangle {
     signal closeRequested()
 
     visible: text.length > 0
-    implicitHeight: visible ? row.implicitHeight + 2 * theme.spaceXs : 0
+    implicitHeight: visible ? row.implicitHeight + 2 * theme.spaceXxs : 0
     radius: theme.radiusM
     color: error ? Qt.rgba(theme.danger.r, theme.danger.g, theme.danger.b, 0.12) : theme.base
     border.width: 1
@@ -47,6 +47,7 @@ Rectangle {
             visible: banner.actionText.length > 0
             variant: "quiet"
             compact: true
+            Layout.preferredHeight: theme.controlHeightSmall
             text: banner.actionText
             onClicked: banner.actionTriggered()
         }
@@ -56,7 +57,8 @@ Rectangle {
             compact: true
             iconName: "close"
             iconSize: 12
-            Layout.preferredWidth: theme.controlHeightCompact
+            Layout.preferredWidth: theme.controlHeightSmall
+            Layout.preferredHeight: theme.controlHeightSmall
             onClicked: banner.closeRequested()
             ToolTip.visible: hovered
             ToolTip.text: qsTr("Close")

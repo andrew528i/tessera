@@ -55,12 +55,15 @@ QtObject {
     readonly property int radiusL: 12
 
     readonly property int controlHeight: 34
-    readonly property int controlHeightCompact: 28
+    readonly property int controlHeightCompact: 32
+    readonly property int controlHeightSmall: 26
     readonly property int fieldHeight: 34
     readonly property int pageMargin: 16
     readonly property int pageWidth: 680
     readonly property int dialogPadding: 18
     readonly property int sheetPaddingV: 14
+    readonly property int rowPaddingV: 9
+    readonly property int chipPaddingH: 9
     readonly property int dialogWidth: 420
 
     function tile(title) {

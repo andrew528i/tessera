@@ -3,11 +3,11 @@ import QtQuick.Controls.Basic
 
 ScrollBar {
     id: bar
-    readonly property int thickness: bar.hovered || bar.pressed ? theme.spaceM : theme.spaceS
+    readonly property int thickness: bar.hovered || bar.pressed ? theme.spaceM : theme.spaceXs
 
     policy: ScrollBar.AsNeeded
     minimumSize: 0.08
-    padding: theme.spaceXxs
+    padding: 0
     visible: policy !== ScrollBar.AlwaysOff && size < 1
 
     TesseraPalette { id: theme }

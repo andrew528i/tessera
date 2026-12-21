@@ -6,7 +6,7 @@ MenuItem {
     readonly property TesseraPalette theme: TesseraPalette {}
 
     implicitWidth: Math.max(160, implicitContentWidth + leftPadding + rightPadding)
-    implicitHeight: visible ? theme.controlHeightCompact + theme.spaceXs : 0
+    implicitHeight: visible ? theme.controlHeightCompact : 0
     leftPadding: theme.spaceL
     rightPadding: theme.spaceL
     spacing: theme.spaceS

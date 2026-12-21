@@ -138,7 +138,7 @@ Item {
             readonly property bool selected: strip.current === name
             readonly property color tint: modelData.tint !== undefined ? modelData.tint : theme.windowText
             objectName: strip.prefix + ":" + name
-            width: Math.min(180, chipText.implicitWidth + 18)
+            width: Math.min(180, chipText.implicitWidth + 2 * theme.chipPaddingH)
             height: 28
             radius: height / 2
             color: selected ? tint : dropArea.containsDrag || (strip.reorderable && dropAreaG.groupDrag && dropAreaG.containsDrag) ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.3) : chipMouse.containsMouse ? theme.mid : strip.chipColor
@@ -183,8 +183,8 @@ Item {
             Label {
                 id: chipText
                 anchors.fill: parent
-                anchors.leftMargin: theme.spaceL
-                anchors.rightMargin: theme.spaceL
+                anchors.leftMargin: theme.chipPaddingH
+                anchors.rightMargin: theme.chipPaddingH
                 text: chip.label
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter

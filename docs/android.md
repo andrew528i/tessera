@@ -60,7 +60,7 @@ Create it with one quiet line under the master password step when making a vault
 
 - Settings → Export writes an encrypted `.tessera` backup; restoring or importing works as [import.md](import.md) describes.
 - Settings → This phone → Reset Tessera takes the phone out of the vault and clears only Tessera's own data, nothing else on the phone.
-- Background sync runs every three hours on Wi-Fi and can be turned off in Settings. Optional push wake-ups come from your own computers and carry no vault data.
+- Background sync runs every three hours, and when you open the app if the last fetch was a few minutes ago. Changes arrive on any network; attached files are downloaded only on Wi-Fi or when you open the file. Nothing is fetched in the background while roaming. It can be turned off in Settings. Optional push wake-ups come from your own computers and carry no vault data.
 - The app keeps a short diagnostics journal in its own storage for bug reports. It never records a password or code, and it is never sent anywhere.
 - No ads, no analytics, no tracking. See [PRIVACY.md](../PRIVACY.md).
 

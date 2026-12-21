@@ -21,6 +21,7 @@ import dev.panzer.tessera.ui.components.ALL_GROUPS
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -39,12 +40,14 @@ class DevicesHintTest {
     private val compose = createAndroidComposeRule<MainActivity>()
 
     private var setupSeen = 0
+    private var removedNotice = false
 
     private val unlocked = object : ExternalResource() {
         override fun before() {
             assumeTrue("needs a test hub, run make check", link != null && password != null)
             runBlocking {
                 setupSeen = app.settings.values.first().setupSeen
+                removedNotice = app.settings.values.first().deviceRemoved
                 app.settings.setSetupSeen(SETUP_VERSION)
                 if (app.vault.stage.value == Stage.Unpaired) app.vault.pair(link!!, "Emulator")
                 if (app.vault.stage.value != Stage.Unlocked) {
@@ -60,7 +63,10 @@ class DevicesHintTest {
         }
 
         override fun after() {
-            runBlocking { app.settings.setSetupSeen(setupSeen) }
+            runBlocking {
+                app.settings.setSetupSeen(setupSeen)
+                app.settings.setDeviceRemoved(removedNotice)
+            }
         }
     }
 
@@ -116,11 +122,30 @@ class DevicesHintTest {
             val hint = compose.activity.getString(R.string.devices_removed_keep, "Old phone")
             waitForText(hint)
             assertTrue("the device is gone from the vault", runBlocking { app.vault.devices().none { it.name == "Old phone" } })
-            val action = compose.activity.getString(R.string.devices_change_password)
+            val action = compose.activity.getString(R.string.settings_change_password)
             waitForText(action)
-            compose.onNode(hasText(action), useUnmergedTree = true).performClick()
+            waitFor("removedDeviceNote")
+            assertTrue("the note stays on the Devices screen", compose.exists("removedDeviceNote"))
+            compose.onNodeWithTag("changePasswordFromDevices").performClick()
             waitFor("currentPassword")
             compose.onNodeWithTag("currentPassword", useUnmergedTree = true).assertIsDisplayed()
+            val cancel = compose.activity.getString(R.string.settings_cancel)
+            compose.onNode(hasText(cancel), useUnmergedTree = true).performClick()
+            compose.waitUntil(15_000) { !compose.exists("currentPassword") }
+            compose.onNodeWithTag("groups").performScrollTo().performClick()
+            compose.waitUntil(15_000) { !compose.exists("groups") }
+            compose.onNodeWithTag("back").performClick()
+            waitFor("groups")
+            assertFalse("the dialog does not reopen after visiting another screen", compose.exists("currentPassword"))
+            compose.onNodeWithTag("back").performClick()
+            waitFor("settings")
+            compose.onNodeWithTag("settings").performClick()
+            waitFor("devices")
+            compose.onNodeWithTag("devices").performScrollTo().performClick()
+            waitFor("removedDeviceNote")
+            compose.onNodeWithTag("dismissRemovedDevice").performClick()
+            compose.waitUntil(15_000) { !compose.exists("removedDeviceNote") }
+            assertFalse("dismissing clears the note for good", runBlocking { app.settings.values.first().deviceRemoved })
         } finally {
             directory.deleteRecursively()
             runBlocking {

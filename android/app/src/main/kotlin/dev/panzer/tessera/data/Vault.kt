@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -128,6 +129,8 @@ class Vault(
     private var pendingSync: Job? = null
     private var backfill: Job? = null
     private val serving = Mutex()
+    private val syncing = Mutex()
+    @Volatile internal var beforeSync: (suspend () -> Unit)? = null
     @Volatile private var hiddenOpen = false
     @Volatile private var lastSpaceHidden = false
 
@@ -747,7 +750,16 @@ class Vault(
         return generate(style, length)
     }
 
-    suspend fun attachment(id: String, attachment: AttachmentInfo): ByteArray = call { it.attachment(id, attachment.id) }
+    suspend fun attachment(id: String, attachment: AttachmentInfo): ByteArray {
+        val first = runCatching { call { it.attachment(id, attachment.id) } }
+        val error = first.exceptionOrNull()
+        if (error !is TesseraException.Invalid || error.detail != FILE_NOT_DOWNLOADED) return first.getOrThrow()
+        syncing.withLock {
+            beforeSync?.invoke()
+            exchange(files = true)
+        }
+        return call { it.attachment(id, attachment.id) }
+    }
 
     suspend fun create(kind: Kind, fields: List<FieldValue>, group: String?): String = changed { it.create(kind, fields, group) }
 
@@ -815,9 +827,10 @@ class Vault(
         }
     }
 
-    suspend fun syncNow(manual: Boolean = false): SyncResult {
-        if (manual) _sync.value = _sync.value.copy(running = true)
-        return try {
+    suspend fun syncNow(manual: Boolean = false): SyncResult = syncing.withLock {
+        if (manual) _sync.update { it.copy(running = true) }
+        try {
+            beforeSync?.invoke()
             val result = exchange()
             handleInbox(result.inbox, notify = false)
             Diagnostics.log("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
@@ -828,30 +841,32 @@ class Vault(
             reload()
             result
         } catch (cancelled: CancellationException) {
-            _sync.value = _sync.value.copy(running = false)
+            _sync.update { it.copy(running = false) }
             throw cancelled
         } catch (error: Throwable) {
             Diagnostics.log("sync", "failed: ${error.message ?: error.javaClass.simpleName}")
             val away = error is NoPeers || error is TesseraException.Network
-            _sync.value = _sync.value.copy(running = false, error = if (away) null else describe(context, error))
+            _sync.update { it.copy(running = false, error = if (away) null else describe(context, error)) }
             throw error
         }
     }
 
-    suspend fun fetch(): Int {
-        val result = exchange(background = true)
+    suspend fun fetch(files: Boolean = true): Int = syncing.withLock {
+        beforeSync?.invoke()
+        val result = exchange(background = true, files = files)
         val now = System.currentTimeMillis()
         settings.setLastSync(now)
-        _sync.value = _sync.value.copy(last = now, error = null)
+        settings.setLastFetch(now)
+        _sync.update { if (it.running) it else it.copy(last = now, error = null) }
         if (result.received > 0u && core.isUnlocked()) reload()
-        return result.received.toInt()
+        result.received.toInt()
     }
 
-    private suspend fun exchange(background: Boolean = false): SyncResult {
+    private suspend fun exchange(background: Boolean = false, files: Boolean = true): SyncResult {
         val others = call { it.peers() }.filter { !it.`this` }
-        val first = reach(others.filter { it.desktop })
+        val first = reach(others.filter { it.desktop }, files)
         val result = if (first != null && first.peers > 0u) first else {
-            val second = reach(others.filter { !it.desktop }, listed = !background)
+            val second = reach(others.filter { !it.desktop }, listed = !background, files = files)
             second?.copy(failures = first?.failures.orEmpty() + second.failures) ?: first ?: throw NoPeers()
         }
         if (result.peers == 0u) {
@@ -861,16 +876,16 @@ class Vault(
         return result
     }
 
-    internal suspend fun reach(peers: List<PeerInfo>, listed: Boolean = true): SyncResult? {
+    internal suspend fun reach(peers: List<PeerInfo>, files: Boolean = true, listed: Boolean = true): SyncResult? {
         val known = if (listed) resolve(peers) else emptyList()
-        val first = if (known.isEmpty()) null else network { it.sync(known) }
+        val first = if (known.isEmpty()) null else network { it.syncWithFiles(known, files) }
         val missing = peers.filter { peer -> peer.fingerprint !in first?.reached.orEmpty() }
         if (missing.isEmpty() || Addresses.wifi(context) == null) return first
         val found = nearby.find(missing.map { it.fingerprint }.toSet())
         val targets = missing.mapNotNull { peer -> found[peer.fingerprint]?.let { Target(peer.fingerprint, peer.name, it) } }
         if (targets.isEmpty()) return first
         Diagnostics.log("sync", "found ${targets.size} devices nearby at new addresses")
-        val second = network { it.sync(targets) }
+        val second = network { it.syncWithFiles(targets, files) }
         return first?.let { it + second } ?: second
     }
 
@@ -894,6 +909,7 @@ class Vault(
     suspend fun changePassword(current: String, new: String, hidden: String? = null) {
         if (hidden.isNullOrEmpty()) network { it.changePassword(current, new) }
         else network { it.changePasswordWithHidden(current, new, hidden) }
+        settings.setDeviceRemoved(false)
         reload()
         syncSoon(0)
     }
@@ -960,5 +976,6 @@ class Vault(
     companion object {
         private const val SYNC_DELAY_MILLIS = 1_500L
         private const val RESET_SYNC_MILLIS = 15_000L
+        private const val FILE_NOT_DOWNLOADED = "the file is not downloaded yet, sync this device with another one"
     }
 }

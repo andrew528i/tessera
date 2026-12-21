@@ -2,6 +2,8 @@ package dev.panzer.tessera.data
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -35,7 +37,8 @@ class Background(
     private val context: Context,
     private val settings: Settings,
     private val vault: Vault,
-    private val pushAvailable: Boolean = pushConfigured(context),
+    internal val pushAvailable: Boolean = pushConfigured(context),
+    private val link: () -> Link = { linkOf(context) },
 ) {
     private val running = Mutex()
     private val work get() = WorkManager.getInstance(context)
@@ -94,28 +97,28 @@ class Background(
     fun foreground() {
         if (!::scope.isInitialized) return
         scope.launch {
-            val current = settings.values.first()
-            if (!current.backgroundSync || !vault.isPaired()) return@launch
-            if (System.currentTimeMillis() - current.lastFetch < CATCH_UP_MILLIS) return@launch
-            runCatching { run() }
+            runCatching { run(foreground = true) }
+                .onFailure { Diagnostics.log("background", "foreground fetch failed", it) }
         }
     }
 
-    suspend fun run(): Int = running.withLock {
+    suspend fun run(foreground: Boolean = false): Int = running.withLock {
         if (!vault.isPaired()) return 0
-        val enabled = settings.values.first().backgroundSync
-        if (!enabled) {
+        val current = settings.values.first()
+        if (!current.backgroundSync) {
             vault.registerPush("")
             return 0
         }
-        try {
-            pushToken()?.let { vault.registerPush(it) }
-            val changes = vault.fetch()
-            Diagnostics.log("background", "fetched $changes changes")
-            changes
-        } finally {
-            settings.setLastFetch(System.currentTimeMillis())
+        if (foreground && System.currentTimeMillis() - current.lastFetch < CATCH_UP_MILLIS) return 0
+        val state = link()
+        if (state == Link.Offline || state == Link.Roaming) {
+            Diagnostics.log("background", "fetch skipped: ${if (state == Link.Roaming) "roaming" else "offline"}")
+            return 0
         }
+        pushToken()?.let { vault.registerPush(it) }
+        val changes = vault.fetch(files = state == Link.Unmetered)
+        Diagnostics.log("background", "fetched $changes changes")
+        changes
     }
 
     private suspend fun pushToken(): String? {
@@ -142,7 +145,21 @@ class Background(
 
 private const val CATCH_UP_MILLIS = 3 * 60_000L
 
-private fun pushConfigured(context: Context): Boolean =
+enum class Link { Offline, Roaming, Metered, Unmetered }
+
+internal fun linkOf(context: Context): Link {
+    val manager = context.getSystemService(ConnectivityManager::class.java) ?: return Link.Offline
+    val network = manager.activeNetwork ?: return Link.Offline
+    val capabilities = manager.getNetworkCapabilities(network) ?: return Link.Offline
+    return when {
+        !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> Link.Offline
+        !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING) -> Link.Roaming
+        !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) -> Link.Metered
+        else -> Link.Unmetered
+    }
+}
+
+internal fun pushConfigured(context: Context): Boolean =
     BuildConfig.FIREBASE_APP.isNotEmpty() && runCatching {
         val info = context.packageManager.getPackageInfo("com.google.android.gms", PackageManager.PackageInfoFlags.of(0))
         info.applicationInfo?.enabled == true

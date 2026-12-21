@@ -146,7 +146,9 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
-        TesseraApplication.of(this).returned()
+        val app = TesseraApplication.of(this)
+        app.returned()
+        app.background.foreground()
     }
 
     override fun onResume() {
@@ -347,6 +349,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                 "settings?changePassword={changePassword}",
                 arguments = listOf(navArgument("changePassword") { type = NavType.BoolType; defaultValue = false }),
             ) { entry ->
+                val changePassword by entry.savedStateHandle.getStateFlow("changePassword", false).collectAsStateWithLifecycle()
                 Screen {
                     SettingsScreen(
                         activity = activity,
@@ -361,7 +364,8 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onJournal = { navigation.navigate("journal") },
                         onImport = { navigation.navigate("import") },
                         onMessage = message,
-                        openChangePassword = entry.arguments?.getBoolean("changePassword") ?: false,
+                        openChangePassword = changePassword,
+                        onChangePasswordConsumed = { entry.savedStateHandle["changePassword"] = false },
                     )
                 }
             }
@@ -374,16 +378,21 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onAdd = { navigation.navigate("addDevice") },
                         onMessage = message,
                         onRemoved = { name ->
+                            val app = TesseraApplication.of(activity)
                             scope.launch(Dispatchers.Main.immediate) {
+                                app.settings.setDeviceRemoved(true)
                                 snackbar.currentSnackbarData?.dismiss()
                                 val result = snackbar.showSnackbar(
                                     activity.getString(R.string.devices_removed_keep, name),
-                                    actionLabel = activity.getString(R.string.devices_change_password),
+                                    actionLabel = activity.getString(R.string.settings_change_password),
                                     duration = SnackbarDuration.Long,
                                 )
-                                if (result == SnackbarResult.ActionPerformed) navigation.navigate("settings?changePassword=true")
+                                if (result == SnackbarResult.ActionPerformed) {
+                                    navigation.navigate("settings?changePassword=true") { popUpTo("vault") }
+                                }
                             }
                         },
+                        onChangePassword = { navigation.navigate("settings?changePassword=true") { popUpTo("vault") } },
                     )
                 }
             }

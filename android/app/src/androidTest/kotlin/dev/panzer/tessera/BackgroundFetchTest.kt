@@ -1,5 +1,6 @@
 package dev.panzer.tessera
 
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.ListenableWorker
@@ -10,9 +11,14 @@ import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.Background
 import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.FetchWorker
+import dev.panzer.tessera.data.Link
 import dev.panzer.tessera.data.Stage
+import dev.panzer.tessera.ui.MainActivity
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -20,6 +26,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -28,6 +35,7 @@ import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
 import uniffi.tessera.Target
 import uniffi.tessera.Tessera
+import uniffi.tessera.TesseraException
 
 @RunWith(AndroidJUnit4::class)
 class BackgroundFetchTest {
@@ -41,6 +49,23 @@ class BackgroundFetchTest {
             app.vault.unlock(password)
             app.vault.enter()
         }
+        quiet()
+    }
+
+    private suspend fun quiet() {
+        var last = -1
+        var stable = 0
+        withTimeout(30_000) {
+            while (stable < 4) {
+                val count = Diagnostics.records().count { it.area == "sync" || it.area == "background" }
+                if (count == last) stable++ else {
+                    last = count
+                    stable = 0
+                }
+                delay(250)
+            }
+        }
+        while (app.vault.sync.value.running) delay(50)
     }
 
     @Test
@@ -180,16 +205,248 @@ class BackgroundFetchTest {
     @Test
     fun thePeriodicFetchRunsOnAnyNetwork() = runBlocking {
         assumeTrue("needs a test hub, run make check", arguments.getString("link") != null && arguments.getString("password") != null)
+        val previous = app.settings.values.first().backgroundSync
         app.settings.setBackgroundSync(true)
-        val manager = WorkManager.getInstance(context)
-        var found: androidx.work.WorkInfo? = null
-        withTimeout(15_000) {
-            while (found == null) {
-                found = withContext(Dispatchers.IO) { manager.getWorkInfosForUniqueWork(Background.PERIODIC).get() }
-                    .firstOrNull { !it.state.isFinished }
-                if (found == null) delay(100)
+        try {
+            val manager = WorkManager.getInstance(context)
+            var found: androidx.work.WorkInfo? = null
+            withTimeout(15_000) {
+                while (found == null) {
+                    found = withContext(Dispatchers.IO) { manager.getWorkInfosForUniqueWork(Background.PERIODIC).get() }
+                        .firstOrNull { !it.state.isFinished }
+                    if (found == null) delay(100)
+                }
             }
+            assertEquals("the periodic fetch is not limited to unmetered networks", NetworkType.CONNECTED, found!!.constraints.requiredNetworkType)
+        } finally {
+            app.settings.setBackgroundSync(previous)
         }
-        assertEquals("the periodic fetch is not limited to unmetered networks", NetworkType.CONNECTED, found!!.constraints.requiredNetworkType)
+    }
+
+    @Test
+    fun aFailedCatchUpIsLoggedAndRetriedOnTheNextOpen() = runBlocking {
+        val link = arguments.getString("link")
+        val password = arguments.getString("password")
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
+        paired(password!!, link!!)
+        val failures = { Diagnostics.records().count { it.message.contains("foreground fetch failed") } }
+        val before = failures()
+        app.vault.beforeSync = { throw TesseraException.Network("offline") }
+        app.settings.setLastFetch(0)
+        try {
+            app.background.foreground()
+            withTimeout(15_000) { while (failures() <= before) delay(100) }
+            assertEquals("a failed fetch is not counted as a fetch", 0L, app.settings.values.first().lastFetch)
+            app.vault.beforeSync = null
+            app.background.foreground()
+            withTimeout(30_000) { while (app.settings.values.first().lastFetch == 0L) delay(100) }
+        } finally {
+            app.vault.beforeSync = null
+        }
+    }
+
+    @Test
+    fun twoQuickOpensFetchOnlyOnce() = runBlocking {
+        val link = arguments.getString("link")
+        val password = arguments.getString("password")
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
+        paired(password!!, link!!)
+        val gate = CompletableDeferred<Unit>()
+        var calls = 0
+        app.vault.beforeSync = { calls++; if (calls == 1) gate.await() }
+        app.settings.setLastFetch(0)
+        try {
+            app.background.foreground()
+            withTimeout(10_000) { while (calls == 0) delay(20) }
+            app.background.foreground()
+            delay(700)
+            gate.complete(Unit)
+            withTimeout(30_000) { while (app.settings.values.first().lastFetch == 0L) delay(100) }
+            delay(300)
+            assertEquals("the second open does not run another fetch", 1, calls)
+        } finally {
+            gate.complete(Unit)
+            app.vault.beforeSync = null
+        }
+    }
+
+    @Test
+    fun onlyTheMainScreenStartsTheCatchUpNotAnAutofillSheet() = runBlocking<Unit> {
+        val link = arguments.getString("link")
+        val password = arguments.getString("password")
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
+        paired(password!!, link!!)
+        val failures = { Diagnostics.records().count { it.message.contains("foreground fetch failed") } }
+        val before = failures()
+        app.settings.setLastFetch(0)
+        app.vault.beforeSync = { throw TesseraException.Network("offline") }
+        try {
+            val quick = ActivityScenario.launch(dev.panzer.tessera.quick.QuickActivity::class.java)
+            delay(3_000)
+            quick.close()
+            delay(500)
+            assertEquals("an autofill sheet does not start the catch-up", before, failures())
+            ActivityScenario.launch(MainActivity::class.java).use {
+                withTimeout(30_000) { while (failures() <= before) delay(100) }
+            }
+            assertTrue("opening the app starts the catch-up", failures() > before)
+        } finally {
+            app.vault.beforeSync = null
+        }
+    }
+
+    @Test
+    fun playServicesPushRegistrationStillHappens() = runBlocking {
+        val link = arguments.getString("link")
+        val password = arguments.getString("password")
+        assumeTrue("needs a test hub and the Firebase build", link != null && password != null && BuildConfig.FIREBASE_APP.isNotEmpty())
+        paired(password!!, link!!)
+        app.settings.setPushToken("")
+        app.settings.setPushTried(0)
+        assertTrue("push is configured with Play services present", app.background.pushAvailable)
+        app.background.run()
+        withTimeout(20_000) { while (app.settings.values.first().pushToken.isEmpty()) delay(200) }
+        assertTrue(app.settings.values.first().pushToken.isNotEmpty())
+    }
+
+    @Test
+    fun aBackgroundFetchWaitsForAManualSyncAndKeepsItsState() = runBlocking {
+        val link = arguments.getString("link")
+        val password = arguments.getString("password")
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
+        paired(password!!, link!!)
+        val gate = CompletableDeferred<Unit>()
+        var calls = 0
+        app.vault.beforeSync = { calls++; if (calls == 1) gate.await() }
+        try {
+            val manual = async { runCatching { app.vault.syncNow(manual = true) } }
+            withTimeout(10_000) { while (!app.vault.sync.value.running) delay(20) }
+            val fetched = async { runCatching { app.vault.fetch() } }
+            delay(800)
+            assertFalse("the background fetch waits for the manual sync", fetched.isCompleted)
+            gate.complete(Unit)
+            awaitAll(manual, fetched)
+            assertFalse(app.vault.sync.value.running)
+            assertNull(app.vault.sync.value.error)
+            assertEquals(2, calls)
+        } finally {
+            gate.complete(Unit)
+            app.vault.beforeSync = null
+        }
+    }
+
+    @Test
+    fun roamingSkipsTheBackgroundFetch() = runBlocking {
+        val link = arguments.getString("link")
+        val password = arguments.getString("password")
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
+        paired(password!!, link!!)
+        val invite = app.vault.invite(Addresses.wifi(context) ?: "127.0.0.1", "Other device")
+        val directory = File(context.cacheDir, "other-device").apply { deleteRecursively() }
+        val laptop = Tessera(directory.path)
+        try {
+            val phone = laptop.inviteHost(invite.link)
+            laptop.pair(invite.link, "Other device", Addresses.resolve(phone.address)!!)
+            app.vault.syncNow()
+            app.vault.lock()
+            laptop.unlock(password)
+            val hub = laptop.peers().single { it.desktop }
+            val target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
+            val title = "Roaming ${System.nanoTime()}"
+            laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false)), null)
+            assertTrue(laptop.sync(listOf(target)).sent >= 1u)
+            laptop.lock()
+
+            app.settings.setLastFetch(0)
+            val roaming = Background(context, app.settings, app.vault, pushAvailable = false, link = { Link.Roaming })
+            assertEquals(0, roaming.run())
+            assertEquals("a skipped fetch is not counted as a fetch", 0L, app.settings.values.first().lastFetch)
+            withTimeout(5_000) { while (Diagnostics.records().none { it.message.contains("fetch skipped: roaming") }) delay(100) }
+            app.vault.unlock(password)
+            assertFalse("nothing arrives while roaming", app.vault.entries.value.any { it.title == title })
+            app.vault.lock()
+        } finally {
+            runCatching { laptop.lock() }
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun meteredFetchBringsChangesButLeavesFilesForWifiOrOpening() = runBlocking {
+        val link = arguments.getString("link")
+        val password = arguments.getString("password")
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
+        paired(password!!, link!!)
+        val invite = app.vault.invite(Addresses.wifi(context) ?: "127.0.0.1", "Other device")
+        val directory = File(context.cacheDir, "other-device").apply { deleteRecursively() }
+        val laptop = Tessera(directory.path)
+        try {
+            val phone = laptop.inviteHost(invite.link)
+            laptop.pair(invite.link, "Other device", Addresses.resolve(phone.address)!!)
+            app.vault.syncNow()
+            app.vault.lock()
+            laptop.unlock(password)
+            val hub = laptop.peers().single { it.desktop }
+            val target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
+            val title = "Metered ${System.nanoTime()}"
+            val id = laptop.create(Kind.LOGIN, listOf(FieldValue("title", title, false)), null)
+            val file = laptop.attach(id, "codes.txt", "4f2a-91bc".toByteArray())
+            assertTrue(laptop.sync(listOf(target)).sent >= 1u)
+            laptop.lock()
+
+            var calls = 0
+            val metered = Background(context, app.settings, app.vault, pushAvailable = false, link = { Link.Metered })
+            app.vault.beforeSync = { calls++ }
+            try {
+                assertTrue(metered.run() >= 1)
+                assertEquals("one sync for the background fetch", 1, calls)
+                app.vault.unlock(password)
+                val loaded = app.vault.item(id)
+                assertEquals(title, loaded.entry.title)
+                val attachment = loaded.attachments.single { it.id == file }
+                assertEquals("opening the file brings it", "4f2a-91bc", String(app.vault.attachment(id, attachment)))
+                assertEquals("the file did not come with the metered fetch, opening it synced once more", 2, calls)
+                app.vault.lock()
+            } finally {
+                app.vault.beforeSync = null
+            }
+        } finally {
+            runCatching { laptop.lock() }
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun unmeteredFetchBringsFiles() = runBlocking {
+        val link = arguments.getString("link")
+        val password = arguments.getString("password")
+        assumeTrue("needs a test hub, run make check", link != null && password != null)
+        paired(password!!, link!!)
+        val invite = app.vault.invite(Addresses.wifi(context) ?: "127.0.0.1", "Other device")
+        val directory = File(context.cacheDir, "other-device").apply { deleteRecursively() }
+        val laptop = Tessera(directory.path)
+        try {
+            val phone = laptop.inviteHost(invite.link)
+            laptop.pair(invite.link, "Other device", Addresses.resolve(phone.address)!!)
+            app.vault.syncNow()
+            app.vault.lock()
+            laptop.unlock(password)
+            val hub = laptop.peers().single { it.desktop }
+            val target = Target(hub.fingerprint, hub.name, hub.addresses.firstNotNullOf { Addresses.resolve(it) })
+            val id = laptop.create(Kind.LOGIN, listOf(FieldValue("title", "Unmetered ${System.nanoTime()}", false)), null)
+            val file = laptop.attach(id, "codes.txt", "5e3b-a2cd".toByteArray())
+            assertTrue(laptop.sync(listOf(target)).sent >= 1u)
+            laptop.lock()
+
+            val unmetered = Background(context, app.settings, app.vault, pushAvailable = false, link = { Link.Unmetered })
+            assertTrue(unmetered.run() >= 1)
+            app.vault.unlock(password)
+            val attachment = app.vault.item(id).attachments.single { it.id == file }
+            assertEquals("on Wi-Fi the file arrives with the changes", "5e3b-a2cd", String(app.vault.attachment(id, attachment)))
+            app.vault.lock()
+        } finally {
+            runCatching { laptop.lock() }
+            directory.deleteRecursively()
+        }
     }
 }

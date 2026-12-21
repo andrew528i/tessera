@@ -203,9 +203,9 @@
     <string name="devices_in_vault">Dans ce coffre-fort</string>
     <string name="devices_in_vault_count">Dans ce coffre-fort · %1$d</string>
     <string name="devices_load_failed">Impossible de charger les appareils : %1$s</string>
-    <string name="devices_removed">%1$s retiré</string>
+    <string name="devices_removed_note">Un appareil retiré peut encore garder une copie du coffre-fort. Modifiez le mot de passe principal pour le bloquer.</string>
     <string name="devices_removed_keep">%1$s a été retiré et pourrait encore garder une copie du coffre-fort.</string>
-    <string name="devices_change_password">Modifier le mot de passe</string>
+    <string name="devices_dismiss">Masquer</string>
     <string name="devices_renamed">Renommé en %1$s</string>
     <string name="devices_remove_title">Retirer %1$s ?</string>
     <string name="devices_remove_text">Il ne se synchronisera plus jamais. Pour le réutiliser, réinitialisez Tessera dessus et ajoutez-le comme nouvel appareil.</string>

@@ -214,9 +214,9 @@
     <string name="devices_in_vault">W tym sejfie</string>
     <string name="devices_in_vault_count">W tym sejfie · %1$d</string>
     <string name="devices_load_failed">Nie udało się wczytać urządzeń: %1$s</string>
-    <string name="devices_removed">Usunięto %1$s</string>
+    <string name="devices_removed_note">Na usuniętym urządzeniu mogła nadal pozostać kopia sejfu. Zmień hasło główne, aby odciąć do niej dostęp.</string>
     <string name="devices_removed_keep">Usunięto %1$s, ale to urządzenie może nadal mieć kopię sejfu.</string>
-    <string name="devices_change_password">Zmień hasło</string>
+    <string name="devices_dismiss">Ukryj</string>
     <string name="devices_renamed">Zmieniono nazwę na %1$s</string>
     <string name="devices_remove_title">Usunąć %1$s?</string>
     <string name="devices_remove_text">Na zawsze przestanie się synchronizować. Aby znów z niego korzystać, zresetuj na nim Tesserę i dodaj je jako nowe urządzenie.</string>

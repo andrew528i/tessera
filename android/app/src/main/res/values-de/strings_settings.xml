@@ -192,9 +192,9 @@
     <string name="devices_in_vault">In diesem Tresor</string>
     <string name="devices_in_vault_count">In diesem Tresor · %1$d</string>
     <string name="devices_load_failed">Geräte konnten nicht geladen werden: %1$s</string>
-    <string name="devices_removed">%1$s entfernt</string>
+    <string name="devices_removed_note">Auf einem entfernten Gerät kann noch eine Kopie des Tresors liegen. Ändere das Master-Passwort, um es auszusperren.</string>
     <string name="devices_removed_keep">%1$s wurde entfernt und könnte noch eine Kopie des Tresors haben.</string>
-    <string name="devices_change_password">Passwort ändern</string>
+    <string name="devices_dismiss">Ausblenden</string>
     <string name="devices_renamed">Umbenannt in %1$s</string>
     <string name="devices_remove_title">%1$s entfernen?</string>
     <string name="devices_remove_text">Das Gerät synchronisiert dann nie mehr. Um es wieder zu nutzen, setze Tessera darauf zurück und füge es als neues Gerät hinzu.</string>

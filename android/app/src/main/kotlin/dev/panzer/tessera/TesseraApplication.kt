@@ -74,7 +74,6 @@ class TesseraApplication : Application() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 filters.shown(clock(), lockMode.minutes?.let { it * 60_000L } ?: 0L)
-                background.foreground()
                 if (vault.isPaired()) {
                     val host = Addresses.wifi(this@TesseraApplication)
                     scope.launch { val _ = runCatching { if (host != null) vault.serve(host) else vault.stopServing() } }

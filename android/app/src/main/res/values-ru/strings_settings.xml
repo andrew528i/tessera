@@ -214,9 +214,9 @@
     <string name="devices_in_vault">В этом хранилище</string>
     <string name="devices_in_vault_count">В этом хранилище · %1$d</string>
     <string name="devices_load_failed">Не удалось загрузить устройства: %1$s</string>
-    <string name="devices_removed">Устройство %1$s удалено</string>
+    <string name="devices_removed_note">На удалённом устройстве могла остаться копия хранилища. Смените мастер-пароль, чтобы закрыть к нему доступ.</string>
     <string name="devices_removed_keep">Устройство %1$s удалено, но на нём могла остаться копия хранилища.</string>
-    <string name="devices_change_password">Изменить пароль</string>
+    <string name="devices_dismiss">Скрыть</string>
     <string name="devices_renamed">Новое название: %1$s</string>
     <string name="devices_remove_title">Удалить %1$s?</string>
     <string name="devices_remove_text">Устройство перестанет синхронизироваться навсегда. Чтобы снова использовать его, сбросьте на нём Tessera и добавьте как новое устройство.</string>

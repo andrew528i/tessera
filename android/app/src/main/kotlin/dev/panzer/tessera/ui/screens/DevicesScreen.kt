@@ -49,10 +49,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Addresses
+import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Divider
@@ -76,11 +78,13 @@ import uniffi.tessera.InviteInfo
 import uniffi.tessera.PeerInfo
 
 @Composable
-fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> Unit, onRemoved: (String) -> Unit) {
+fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> Unit, onRemoved: (String) -> Unit, onChangePassword: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val vault = TesseraApplication.of(context).vault
+    val app = TesseraApplication.of(context)
+    val vault = app.vault
     val scope = rememberCoroutineScope()
+    val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
     var devices by remember { mutableStateOf<List<PeerInfo>?>(null) }
     var chosen by remember { mutableStateOf<PeerInfo?>(null) }
     var revision by remember { mutableIntStateOf(0) }
@@ -120,6 +124,15 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.muted,
             )
+            if (settings.deviceRemoved) Panel(Modifier.testTag("removedDeviceNote")) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.devices_removed_note), color = Palette.text, style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        QuietButton(stringResource(R.string.settings_change_password), onClick = onChangePassword, tag = "changePasswordFromDevices")
+                        QuietButton(stringResource(R.string.devices_dismiss), onClick = { scope.launch(Dispatchers.Main.immediate) { app.settings.setDeviceRemoved(false) } }, tag = "dismissRemovedDevice")
+                    }
+                }
+            }
             PrimaryButton(text = stringResource(R.string.devices_add), onClick = onAdd, tag = "addDevice")
             Column {
                 SectionLabel(devices?.let { stringResource(R.string.devices_in_vault_count, it.size) } ?: stringResource(R.string.devices_in_vault))

@@ -32,6 +32,7 @@ data class AppSettings(
     val backgroundSync: Boolean = true,
     val lastSync: Long = 0,
     val lastFetch: Long = 0,
+    val deviceRemoved: Boolean = false,
     val lockAfter: LockAfter = DEFAULT_LOCK_AFTER,
     val websiteIcons: Boolean = true,
     val pushToken: String = "",
@@ -97,6 +98,7 @@ class Settings(private val context: Context) {
         val backgroundSync = booleanPreferencesKey("background_sync")
         val lastSync = longPreferencesKey("last_sync")
         val lastFetch = longPreferencesKey("last_fetch")
+        val deviceRemoved = booleanPreferencesKey("device_removed")
         val autoLock = intPreferencesKey("auto_lock_minutes")
         val lockAfter = stringPreferencesKey("lock_after")
         val websiteIcons = booleanPreferencesKey("website_icons")
@@ -124,6 +126,7 @@ class Settings(private val context: Context) {
         backgroundSync = stored[Keys.backgroundSync] ?: true,
         lastSync = stored[Keys.lastSync] ?: 0,
         lastFetch = stored[Keys.lastFetch] ?: 0,
+        deviceRemoved = stored[Keys.deviceRemoved] ?: false,
         lockAfter = lockAfterOf(stored[Keys.lockAfter], stored[Keys.autoLock]),
         websiteIcons = stored[Keys.websiteIcons] ?: true,
         pushToken = stored[Keys.pushToken].orEmpty(),
@@ -149,6 +152,8 @@ class Settings(private val context: Context) {
     suspend fun setLastSync(value: Long) = context.store.edit { it[Keys.lastSync] = value }
 
     suspend fun setLastFetch(value: Long) = context.store.edit { it[Keys.lastFetch] = value }
+
+    suspend fun setDeviceRemoved(value: Boolean) = context.store.edit { it[Keys.deviceRemoved] = value }
 
     suspend fun setLockAfter(value: LockAfter) = context.store.edit {
         it[Keys.lockAfter] = value.key
@@ -191,5 +196,6 @@ class Settings(private val context: Context) {
         it.remove(Keys.lastSync)
         it.remove(Keys.lastFetch)
         it.remove(Keys.setupSeen)
+        it.remove(Keys.deviceRemoved)
     }
 }

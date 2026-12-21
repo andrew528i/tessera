@@ -3687,7 +3687,10 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
             hidden_shape.rows.iter().all(|row| plain_sizes.contains(&row.4) || tessera_core::hidden::bucket_of_blob(row.4 + 2 * tessera_core::crypto::SEAL_OVERHEAD).is_some()),
             "rule 9: a row of the hidden vault has a size no plain vault writes at step {step}"
         );
-        assert!(plain_shape.pairs <= tessera_core::hidden::pair_cap(plain_shape.opaque_ids), "rule 9: a plain vault exceeds its own pair share at step {step}");
+        assert!(
+            plain_shape.pairs <= tessera_core::hidden::pair_cap(plain_shape.opaque_ids) + locked_saves,
+            "rule 9: a plain vault exceeds its own pair share plus one decoy per visible locked save at step {step}"
+        );
         if !weaker {
             assert_eq!(hidden_shape.opaque_ids, plain_shape.opaque_ids, "rule 9: opaque id counts differ at step {step}");
             assert_eq!(

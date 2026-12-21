@@ -11,7 +11,7 @@ Rectangle {
     property bool slowDetails: false
     function resetEditor() { editorForm.reset() }
     function versionKey(version) { return JSON.stringify(version) }
-    function versionDate(at) { return new Date(at).toLocaleString(dateLocale, Locale.ShortFormat) }
+    function versionDate(at) { return new Date(at).toLocaleString(dateLocale, "d MMM yyyy, HH:mm") }
     function requestCloseEditor() {
         if (editorForm.changed()) {
             discardDialog.open()
@@ -376,6 +376,7 @@ Rectangle {
                         text: qsTr("Restore this version")
                         onClicked: {
                             restoreVersionConfirm.version = versionCard.modelData.version
+                            restoreVersionConfirm.entryTitle = (versionCard.modelData.fields.find(field => field.name === "title") || { "value": main.detailsEntry.title || "" }).value
                             restoreVersionConfirm.when = pane.versionDate(versionCard.modelData.at)
                             restoreVersionConfirm.open()
                         }

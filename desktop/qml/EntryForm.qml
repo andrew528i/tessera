@@ -199,6 +199,7 @@ ColumnLayout {
         property alias area: area
         property string name: ""
         property string placeholder: ""
+        property string label: ""
         property int lines: 3
         Layout.fillWidth: true
         Layout.preferredHeight: Math.max(area.font.pixelSize * 1.45 * lines + 12, Math.min(area.implicitHeight, area.font.pixelSize * 1.45 * 9 + 12))
@@ -207,6 +208,7 @@ ColumnLayout {
         TextArea {
             id: area
             objectName: long.name
+            Accessible.name: long.label
             enabled: !form.busy
             background: Item {}
             leftPadding: 0
@@ -840,7 +842,7 @@ ColumnLayout {
 
         ColumnLayout {
             id: cards
-            width: formFlick.width
+            width: formFlick.width - (formFlick.interactive ? theme.spaceXl : 0)
             spacing: form.spacing
 
             Card {
@@ -859,6 +861,7 @@ ColumnLayout {
                     }
                     PlainField {
                         id: titleField
+                        Accessible.name: qsTr("Title")
                         objectName: "entryTitleField"
                         placeholderText: qsTr("Title")
                         font.pixelSize: theme.fontTitle
@@ -1046,12 +1049,13 @@ ColumnLayout {
                 FieldRow {
                     label: qsTr("Username")
                     first: true
-                    PlainField { id: usernameField; objectName: "entryUsernameField"; placeholderText: qsTr("name or email") }
+                    PlainField { id: usernameField; objectName: "entryUsernameField"; placeholderText: qsTr("name or email"); Accessible.name: qsTr("Username") }
                 }
                 FieldRow {
                     label: qsTr("Password")
                     PlainField {
                         id: passwordField
+                        Accessible.name: qsTr("Password")
                         objectName: "entryPasswordField"
                         placeholderText: qsTr("optional")
                         font.family: "monospace"
@@ -1087,7 +1091,7 @@ ColumnLayout {
                 FieldRow {
                     label: qsTr("Card holder")
                     first: true
-                    PlainField { id: holderField; objectName: "entryCardHolderField"; placeholderText: qsTr("as printed on the card") }
+                    PlainField { id: holderField; objectName: "entryCardHolderField"; placeholderText: qsTr("as printed on the card"); Accessible.name: qsTr("Card holder") }
                 }
                 FieldRow {
                     label: qsTr("Number")
@@ -1097,7 +1101,7 @@ ColumnLayout {
                 FieldRow {
                     label: qsTr("Expiry")
                     problem: form.expiryProblem.length > 0 && !expiryField.activeFocus
-                    PlainField { id: expiryField; objectName: "entryCardExpiryField"; placeholderText: qsTr("MM/YY"); mask: "card.expiry" }
+                    PlainField { id: expiryField; objectName: "entryCardExpiryField"; placeholderText: qsTr("MM/YY"); mask: "card.expiry"; Accessible.name: qsTr("Expiry") }
                 }
                 FieldRow {
                     label: qsTr("CVV")
@@ -1174,6 +1178,7 @@ ColumnLayout {
 
                             TextField {
                                 id: websiteField
+                                Accessible.name: qsTr("Websites")
                                 objectName: index === 0 ? "entryUrlField" : "entryUrlField" + index
                                 Layout.fillWidth: true
                                 text: modelData
@@ -1232,7 +1237,7 @@ ColumnLayout {
                     label: qsTr("Public key")
                     first: true
                     tall: true
-                    LongField { id: publicKeyField; name: "entrySshPublicField"; placeholder: qsTr("ssh-ed25519 AAAA…"); lines: 2 }
+                    LongField { id: publicKeyField; name: "entrySshPublicField"; label: qsTr("Public key"); placeholder: qsTr("ssh-ed25519 AAAA…"); lines: 2 }
                 }
                 FieldRow {
                     label: qsTr("Private key")
@@ -1241,6 +1246,7 @@ ColumnLayout {
                     LongField {
                         id: privateKeyField
                         name: "entrySshPrivateField"
+                        label: qsTr("Private key")
                         visible: form.showPrivateKey
                         placeholder: qsTr("-----BEGIN OPENSSH PRIVATE KEY-----")
                         lines: 4
@@ -1278,7 +1284,7 @@ ColumnLayout {
                     label: qsTr("Notes")
                     first: true
                     tall: true
-                    LongField { id: notesField; name: "entryNotesField"; placeholder: form.kind === "note" ? qsTr("Write anything") : qsTr("optional"); lines: form.kind === "note" ? 7 : 2 }
+                    LongField { id: notesField; name: "entryNotesField"; label: qsTr("Notes"); placeholder: form.kind === "note" ? qsTr("Write anything") : qsTr("optional"); lines: form.kind === "note" ? 7 : 2 }
                 }
             }
 
@@ -1306,6 +1312,7 @@ ColumnLayout {
 
                     PlainField {
                         id: totpField
+                        Accessible.name: qsTr("One-time code")
                         objectName: "entryTotpField"
                         placeholderText: qsTr("Secret")
                         font.family: "monospace"

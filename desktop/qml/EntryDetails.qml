@@ -27,6 +27,7 @@ ColumnLayout {
     property bool passkeyExporting: false
     property bool embedded: false
     property string editedText: ""
+    property string shownPath: ""
     readonly property bool isCard: entry.kind === "card" && fieldsLoaded && !!field("card.number")
     readonly property var cardFields: {
         const result = {}
@@ -64,6 +65,10 @@ ColumnLayout {
     signal passkeyExportRequested(string path, string password, string file)
 
     onEntryChanged: {
+        if (shownPath === (entry.path || "")) {
+            return
+        }
+        shownPath = entry.path || ""
         cardView = true
         passkeyOpen = false
         passkeyExporting = false
@@ -340,7 +345,7 @@ ColumnLayout {
                     Rectangle {
                         id: tagLabel
                         required property string modelData
-                        readonly property color tint: theme.tagTints[modelData] || theme.placeholderText
+                        readonly property color tint: (theme.tagTints || {})[modelData] || theme.placeholderText
                         objectName: "detailsTag:" + modelData
                         width: tagText.implicitWidth + 2 * theme.spaceM
                         height: tagText.implicitHeight + theme.spaceXs
@@ -524,6 +529,7 @@ ColumnLayout {
                             }
                             Label {
                                 objectName: "detailsTotpCode"
+                                Layout.fillWidth: true
                                 text: details.totpShown ? details.totpDisplay : "··· ···"
                                 color: details.totpShown ? theme.windowText : theme.faint
                                 font.family: "monospace"

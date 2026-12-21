@@ -404,8 +404,11 @@ Window {
         if (currentGroup && currentGroup !== ungrouped && built.groups.indexOf(currentGroup) < 0) {
             currentGroup = ""
         }
-        if (detailsEntry.path && !entries.some(entry => entry.path === detailsEntry.path) && !editing) {
+        const shown = detailsEntry.path ? entries.find(entry => entry.path === detailsEntry.path) : null
+        if (detailsEntry.path && !shown && !editing) {
             detailsEntry = ({})
+        } else if (shown) {
+            detailsEntry = shown
         }
         if (main.selectedPath.length > 0 && main.detailsLoading && !editing && !creatingEntry) {
             selectEntry(main.selectedPath)

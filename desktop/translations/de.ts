@@ -504,208 +504,208 @@
 <context>
     <name>EntryDetails</name>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="51"/>
+        <location filename="../qml/EntryDetails.qml" line="52"/>
         <source>Login</source>
         <translation>Login</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="51"/>
+        <location filename="../qml/EntryDetails.qml" line="52"/>
         <source>Note</source>
         <translation>Notiz</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="51"/>
-        <location filename="../qml/EntryDetails.qml" line="382"/>
+        <location filename="../qml/EntryDetails.qml" line="52"/>
+        <location filename="../qml/EntryDetails.qml" line="387"/>
         <source>Card</source>
         <translation>Karte</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="51"/>
+        <location filename="../qml/EntryDetails.qml" line="52"/>
         <source>SSH key</source>
         <translation>SSH-Schlüssel</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="52"/>
+        <location filename="../qml/EntryDetails.qml" line="53"/>
         <source>Wi-Fi</source>
         <translation>WLAN</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="52"/>
+        <location filename="../qml/EntryDetails.qml" line="53"/>
         <source>App</source>
         <translation>App</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="52"/>
+        <location filename="../qml/EntryDetails.qml" line="53"/>
         <source>2FA</source>
         <translation>2FA</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="52"/>
+        <location filename="../qml/EntryDetails.qml" line="53"/>
         <source>Passkey</source>
         <translation>Passkey</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="102"/>
+        <location filename="../qml/EntryDetails.qml" line="107"/>
         <source>%1 copied for 15 seconds.</source>
         <translation>%1 wurde 15 Sekunden lang kopiert.</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="124"/>
+        <location filename="../qml/EntryDetails.qml" line="129"/>
         <source>Code copied for 15 seconds.</source>
         <translation>Code wurde 15 Sekunden lang kopiert.</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="266"/>
+        <location filename="../qml/EntryDetails.qml" line="271"/>
         <source>Hide %1</source>
         <translation>%1 ausblenden</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="266"/>
+        <location filename="../qml/EntryDetails.qml" line="271"/>
         <source>Show %1</source>
         <translation>%1 anzeigen</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="274"/>
+        <location filename="../qml/EntryDetails.qml" line="279"/>
         <source>Open %1</source>
         <translation>%1 öffnen</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="316"/>
+        <location filename="../qml/EntryDetails.qml" line="321"/>
         <source>Untitled</source>
         <translation>Ohne Titel</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="325"/>
+        <location filename="../qml/EntryDetails.qml" line="330"/>
         <source>General</source>
         <translation>Allgemein</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="420"/>
+        <location filename="../qml/EntryDetails.qml" line="425"/>
         <source>Front side</source>
         <translation>Vorderseite</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="420"/>
+        <location filename="../qml/EntryDetails.qml" line="425"/>
         <source>Back side</source>
         <translation>Rückseite</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="427"/>
+        <location filename="../qml/EntryDetails.qml" line="432"/>
         <source>Copy CVV</source>
         <translation>CVV kopieren</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="434"/>
+        <location filename="../qml/EntryDetails.qml" line="439"/>
         <source>Copy PIN</source>
         <translation>PIN kopieren</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="474"/>
+        <location filename="../qml/EntryDetails.qml" line="479"/>
         <source>Loading…</source>
         <translation>Laden…</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="283"/>
+        <location filename="../qml/EntryDetails.qml" line="288"/>
         <source>Less</source>
         <translation>Weniger</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="283"/>
-        <location filename="../qml/EntryDetails.qml" line="584"/>
+        <location filename="../qml/EntryDetails.qml" line="288"/>
+        <location filename="../qml/EntryDetails.qml" line="590"/>
         <source>More</source>
         <translation>Weitere Felder</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="292"/>
-        <location filename="../qml/EntryDetails.qml" line="545"/>
+        <location filename="../qml/EntryDetails.qml" line="297"/>
+        <location filename="../qml/EntryDetails.qml" line="551"/>
         <source>Copy %1</source>
         <translation>%1 kopieren</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="389"/>
+        <location filename="../qml/EntryDetails.qml" line="394"/>
         <source>Details</source>
         <translation>Details</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="442"/>
+        <location filename="../qml/EntryDetails.qml" line="447"/>
         <source>Click a value on the card to copy it, or the card itself to turn it over.</source>
         <translation>Klicke auf einen Wert auf der Karte, um ihn zu kopieren, oder auf die Karte selbst, um sie umzudrehen.</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="556"/>
+        <location filename="../qml/EntryDetails.qml" line="562"/>
         <source>Websites</source>
         <translation>Websites</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="570"/>
+        <location filename="../qml/EntryDetails.qml" line="576"/>
         <source>Apps</source>
         <translation>Apps</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="598"/>
+        <location filename="../qml/EntryDetails.qml" line="604"/>
         <source>Export to a file…</source>
         <translation>In eine Datei exportieren…</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="610"/>
+        <location filename="../qml/EntryDetails.qml" line="616"/>
         <source>Files</source>
         <translation>Dateien</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="510"/>
-        <location filename="../qml/EntryDetails.qml" line="521"/>
-        <location filename="../qml/EntryDetails.qml" line="545"/>
+        <location filename="../qml/EntryDetails.qml" line="515"/>
+        <location filename="../qml/EntryDetails.qml" line="526"/>
+        <location filename="../qml/EntryDetails.qml" line="551"/>
         <source>One-time code</source>
         <translation>Einmalcode</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="684"/>
+        <location filename="../qml/EntryDetails.qml" line="690"/>
         <source>The file holds the passkey itself. Anyone who gets it can sign in as you, so import it into the other password manager right away and then delete the file.</source>
         <translation>Die Datei enthält den Passkey selbst. Wer sie bekommt, kann sich als du anmelden. Importiere sie also sofort in den anderen Passwortmanager und lösche die Datei dann.</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="696"/>
+        <location filename="../qml/EntryDetails.qml" line="702"/>
         <source>Master password</source>
         <translation>Master-Passwort</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="704"/>
+        <location filename="../qml/EntryDetails.qml" line="710"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="714"/>
+        <location filename="../qml/EntryDetails.qml" line="720"/>
         <source>Export…</source>
         <translation>Exportieren…</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="724"/>
+        <location filename="../qml/EntryDetails.qml" line="730"/>
         <source>Passkey files (%1)</source>
         <translation>Passkey-Dateien (%1)</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="747"/>
+        <location filename="../qml/EntryDetails.qml" line="753"/>
         <source>Back</source>
         <translation>Zurück</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="370"/>
-        <location filename="../qml/EntryDetails.qml" line="749"/>
+        <location filename="../qml/EntryDetails.qml" line="375"/>
+        <location filename="../qml/EntryDetails.qml" line="755"/>
         <source>Edit</source>
         <translation>Bearbeiten</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="667"/>
+        <location filename="../qml/EntryDetails.qml" line="673"/>
         <source>History</source>
         <translation>Verlauf</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="756"/>
+        <location filename="../qml/EntryDetails.qml" line="762"/>
         <source>Move to trash</source>
         <translation>In den Papierkorb</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="750"/>
+        <location filename="../qml/EntryDetails.qml" line="756"/>
         <source>Open in window</source>
         <translation>Im Fenster öffnen</translation>
     </message>
@@ -738,56 +738,57 @@
         <translation>Titel ist erforderlich</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="192"/>
-        <location filename="../qml/EntryForm.qml" line="1068"/>
-        <location filename="../qml/EntryForm.qml" line="1261"/>
-        <location filename="../qml/EntryForm.qml" line="1331"/>
+        <location filename="../qml/EntryForm.qml" line="194"/>
+        <location filename="../qml/EntryForm.qml" line="1074"/>
+        <location filename="../qml/EntryForm.qml" line="1269"/>
+        <location filename="../qml/EntryForm.qml" line="1340"/>
         <source>Hide</source>
         <translation>Ausblenden</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="192"/>
-        <location filename="../qml/EntryForm.qml" line="1068"/>
-        <location filename="../qml/EntryForm.qml" line="1261"/>
-        <location filename="../qml/EntryForm.qml" line="1331"/>
+        <location filename="../qml/EntryForm.qml" line="194"/>
+        <location filename="../qml/EntryForm.qml" line="1074"/>
+        <location filename="../qml/EntryForm.qml" line="1269"/>
+        <location filename="../qml/EntryForm.qml" line="1340"/>
         <source>Show</source>
         <translation>Anzeigen</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="773"/>
+        <location filename="../qml/EntryForm.qml" line="777"/>
         <source>New entry</source>
         <translation>Neuer Eintrag</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="863"/>
+        <location filename="../qml/EntryForm.qml" line="866"/>
+        <location filename="../qml/EntryForm.qml" line="868"/>
         <source>Title</source>
         <translation>Titel</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="869"/>
-        <location filename="../qml/EntryForm.qml" line="956"/>
+        <location filename="../qml/EntryForm.qml" line="874"/>
+        <location filename="../qml/EntryForm.qml" line="961"/>
         <source>Group</source>
         <translation>Gruppe</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1004"/>
+        <location filename="../qml/EntryForm.qml" line="1009"/>
         <source>New group name</source>
         <translation>Neuer Gruppenname</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1018"/>
+        <location filename="../qml/EntryForm.qml" line="1023"/>
         <source>Group names cannot contain /</source>
         <translation>Gruppennamen dürfen kein / enthalten</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1026"/>
-        <location filename="../qml/EntryForm.qml" line="1536"/>
+        <location filename="../qml/EntryForm.qml" line="1031"/>
+        <location filename="../qml/EntryForm.qml" line="1545"/>
         <source>Add</source>
         <translation>Hinzufügen</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="768"/>
-        <location filename="../qml/EntryForm.qml" line="1034"/>
+        <location filename="../qml/EntryForm.qml" line="772"/>
+        <location filename="../qml/EntryForm.qml" line="1039"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -797,200 +798,213 @@
         <translation>Gib einen Titel ein, um den Eintrag zu speichern.</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="879"/>
+        <location filename="../qml/EntryForm.qml" line="884"/>
         <source>General</source>
         <translation>Allgemein</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="882"/>
+        <location filename="../qml/EntryForm.qml" line="887"/>
         <source>%1 · new</source>
         <translation>%1 · neu</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="978"/>
+        <location filename="../qml/EntryForm.qml" line="983"/>
         <source>New group</source>
         <translation>Neue Gruppe</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1047"/>
+        <location filename="../qml/EntryForm.qml" line="1052"/>
+        <location filename="../qml/EntryForm.qml" line="1054"/>
         <source>Username</source>
         <translation>Benutzername</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1049"/>
+        <location filename="../qml/EntryForm.qml" line="1054"/>
         <source>name or email</source>
         <translation>E-Mail oder Login</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1052"/>
+        <location filename="../qml/EntryForm.qml" line="1057"/>
+        <location filename="../qml/EntryForm.qml" line="1060"/>
         <source>Password</source>
         <translation>Passwort</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1056"/>
-        <location filename="../qml/EntryForm.qml" line="1281"/>
+        <location filename="../qml/EntryForm.qml" line="1062"/>
+        <location filename="../qml/EntryForm.qml" line="1289"/>
         <source>optional</source>
         <translation>Optional</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1079"/>
+        <location filename="../qml/EntryForm.qml" line="1085"/>
         <source>Generate</source>
         <translation>Generieren</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1088"/>
+        <location filename="../qml/EntryForm.qml" line="1094"/>
+        <location filename="../qml/EntryForm.qml" line="1096"/>
         <source>Card holder</source>
         <translation>Karteninhaber</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1090"/>
+        <location filename="../qml/EntryForm.qml" line="1096"/>
         <source>as printed on the card</source>
         <translation>wie auf der Karte aufgedruckt</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1093"/>
+        <location filename="../qml/EntryForm.qml" line="1099"/>
+        <location filename="../qml/EntryForm.qml" line="1101"/>
         <source>Number</source>
         <translation>Nummer</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1098"/>
+        <location filename="../qml/EntryForm.qml" line="1104"/>
+        <location filename="../qml/EntryForm.qml" line="1106"/>
         <source>Expiry</source>
         <translation>Ablauf</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1100"/>
+        <location filename="../qml/EntryForm.qml" line="1106"/>
         <source>MM/YY</source>
         <translation>MM/JJ</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1103"/>
+        <location filename="../qml/EntryForm.qml" line="1109"/>
+        <location filename="../qml/EntryForm.qml" line="1110"/>
         <source>CVV</source>
         <translation>CVV</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1107"/>
+        <location filename="../qml/EntryForm.qml" line="1113"/>
+        <location filename="../qml/EntryForm.qml" line="1114"/>
         <source>PIN</source>
         <translation>PIN</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1117"/>
+        <location filename="../qml/EntryForm.qml" line="1123"/>
         <source>Passkey</source>
         <translation>Passkey</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1135"/>
+        <location filename="../qml/EntryForm.qml" line="1141"/>
         <source>Keep</source>
         <translation>Behalten</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1135"/>
+        <location filename="../qml/EntryForm.qml" line="1141"/>
         <source>Remove</source>
         <translation>Entfernen</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1150"/>
+        <location filename="../qml/EntryForm.qml" line="1156"/>
         <source>Removed when you save. The site still lists this passkey until you remove it there too.</source>
         <translation>Wird beim Speichern entfernt. Die Website führt den Passkey weiter, bis du ihn auch dort entfernst.</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1165"/>
+        <location filename="../qml/EntryForm.qml" line="1171"/>
+        <location filename="../qml/EntryForm.qml" line="1183"/>
         <source>Websites</source>
         <translation>Websites</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1183"/>
-        <location filename="../qml/EntryForm.qml" line="1211"/>
+        <location filename="../qml/EntryForm.qml" line="1190"/>
+        <location filename="../qml/EntryForm.qml" line="1218"/>
         <source>website</source>
         <translation>Website</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1211"/>
-        <location filename="../qml/EntryForm.qml" line="1478"/>
+        <location filename="../qml/EntryForm.qml" line="1218"/>
+        <location filename="../qml/EntryForm.qml" line="1487"/>
         <source>Remove %1</source>
         <translation>%1 entfernen</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1222"/>
+        <location filename="../qml/EntryForm.qml" line="1229"/>
         <source>Add website</source>
         <translation>Website hinzufügen</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1232"/>
+        <location filename="../qml/EntryForm.qml" line="1239"/>
+        <location filename="../qml/EntryForm.qml" line="1242"/>
         <source>Public key</source>
         <translation>Öffentlicher Schlüssel</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1235"/>
+        <location filename="../qml/EntryForm.qml" line="1242"/>
         <source>ssh-ed25519 AAAA…</source>
         <translation>ssh-ed25519 AAAA…</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1238"/>
+        <location filename="../qml/EntryForm.qml" line="1245"/>
+        <location filename="../qml/EntryForm.qml" line="1251"/>
         <source>Private key</source>
         <translation>Privater Schlüssel</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1245"/>
+        <location filename="../qml/EntryForm.qml" line="1253"/>
         <source>-----BEGIN OPENSSH PRIVATE KEY-----</source>
         <translation>-----BEGIN OPENSSH PRIVATE KEY-----</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1578"/>
+        <location filename="../qml/EntryForm.qml" line="1587"/>
         <source>Move to trash</source>
         <translation>In den Papierkorb</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1251"/>
+        <location filename="../qml/EntryForm.qml" line="1259"/>
         <source>Not set</source>
         <translation>Nicht festgelegt</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1261"/>
+        <location filename="../qml/EntryForm.qml" line="1269"/>
         <source>Paste or type</source>
         <translation>Einfügen oder eingeben</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1271"/>
+        <location filename="../qml/EntryForm.qml" line="1279"/>
+        <location filename="../qml/EntryForm.qml" line="1280"/>
         <source>Passphrase</source>
         <translation>Passphrase</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1278"/>
+        <location filename="../qml/EntryForm.qml" line="1286"/>
+        <location filename="../qml/EntryForm.qml" line="1289"/>
         <source>Notes</source>
         <translation>Notizen</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1281"/>
+        <location filename="../qml/EntryForm.qml" line="1289"/>
         <source>Write anything</source>
         <translation>Schreiben Sie etwas</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1304"/>
+        <location filename="../qml/EntryForm.qml" line="1312"/>
+        <location filename="../qml/EntryForm.qml" line="1317"/>
         <source>One-time code</source>
         <translation>Einmalcode</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1353"/>
+        <location filename="../qml/EntryForm.qml" line="1362"/>
         <source>Advanced</source>
         <translation>Erweitert</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1361"/>
+        <location filename="../qml/EntryForm.qml" line="1370"/>
         <source>Seconds</source>
         <translation>Sekunden</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1378"/>
+        <location filename="../qml/EntryForm.qml" line="1387"/>
         <source>Digits</source>
         <translation>Ziffern</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1394"/>
+        <location filename="../qml/EntryForm.qml" line="1403"/>
         <source>Algorithm</source>
         <translation>Algorithmus</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1340"/>
+        <location filename="../qml/EntryForm.qml" line="1349"/>
         <source>Read a QR code from the screen</source>
         <translation>Lesen Sie einen QR-Code vom Bildschirm</translation>
     </message>
@@ -1015,12 +1029,12 @@
         <translation>SSH-Schlüssel bearbeiten</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="773"/>
+        <location filename="../qml/EntryForm.qml" line="777"/>
         <source>Edit</source>
         <translation>Bearbeiten</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/EntryForm.qml" line="1251"/>
+        <location filename="../qml/EntryForm.qml" line="1259"/>
         <source>Hidden · %n line(s)</source>
         <translation>
             <numerusform>Verborgen · %n Zeile</numerusform>
@@ -1028,80 +1042,80 @@
         </translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1292"/>
+        <location filename="../qml/EntryForm.qml" line="1300"/>
         <source>Add a one-time code</source>
         <translation>Einmalcode hinzufügen</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1310"/>
+        <location filename="../qml/EntryForm.qml" line="1319"/>
         <source>Secret</source>
         <translation>Geheimnis</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1413"/>
+        <location filename="../qml/EntryForm.qml" line="1422"/>
         <source>Custom fields</source>
         <translation>Benutzerdefinierte Felder</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1428"/>
+        <location filename="../qml/EntryForm.qml" line="1437"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1446"/>
-        <location filename="../qml/EntryForm.qml" line="1478"/>
-        <location filename="../qml/EntryForm.qml" line="1508"/>
+        <location filename="../qml/EntryForm.qml" line="1455"/>
+        <location filename="../qml/EntryForm.qml" line="1487"/>
+        <location filename="../qml/EntryForm.qml" line="1517"/>
         <source>Value</source>
         <translation>Wert</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1465"/>
-        <location filename="../qml/EntryForm.qml" line="1467"/>
-        <location filename="../qml/EntryForm.qml" line="1527"/>
-        <location filename="../qml/EntryForm.qml" line="1529"/>
+        <location filename="../qml/EntryForm.qml" line="1474"/>
+        <location filename="../qml/EntryForm.qml" line="1476"/>
+        <location filename="../qml/EntryForm.qml" line="1536"/>
+        <location filename="../qml/EntryForm.qml" line="1538"/>
         <source>Hidden</source>
         <translation>Versteckt</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1465"/>
-        <location filename="../qml/EntryForm.qml" line="1467"/>
-        <location filename="../qml/EntryForm.qml" line="1527"/>
-        <location filename="../qml/EntryForm.qml" line="1529"/>
+        <location filename="../qml/EntryForm.qml" line="1474"/>
+        <location filename="../qml/EntryForm.qml" line="1476"/>
+        <location filename="../qml/EntryForm.qml" line="1536"/>
+        <location filename="../qml/EntryForm.qml" line="1538"/>
         <source>Visible</source>
         <translation>Sichtbar</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1491"/>
+        <location filename="../qml/EntryForm.qml" line="1500"/>
         <source>Field name</source>
         <translation>Feldname</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="783"/>
+        <location filename="../qml/EntryForm.qml" line="787"/>
         <source>Add entry</source>
         <translation>Neuer Eintrag</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="783"/>
+        <location filename="../qml/EntryForm.qml" line="787"/>
         <source>Save</source>
         <translation>Speichern</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="547"/>
+        <location filename="../qml/EntryForm.qml" line="551"/>
         <source>Replace the code for %1 at %2?</source>
         <translation>Code für %1 bei %2 ersetzen?</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="548"/>
+        <location filename="../qml/EntryForm.qml" line="552"/>
         <source>The saved code is for %1.</source>
         <translation>Der gespeicherte Code gehört zu %1.</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="550"/>
+        <location filename="../qml/EntryForm.qml" line="554"/>
         <source>Replace</source>
         <translation>Ersetzen</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="551"/>
+        <location filename="../qml/EntryForm.qml" line="555"/>
         <source>Keep the old one</source>
         <translation>Den alten behalten</translation>
     </message>
@@ -1184,42 +1198,42 @@
         <translation>Diese Version wiederherstellen</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="392"/>
+        <location filename="../qml/EntryPane.qml" line="393"/>
         <source>No earlier versions yet</source>
         <translation>Noch keine früheren Versionen</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="393"/>
+        <location filename="../qml/EntryPane.qml" line="394"/>
         <source>When you change this entry, the values it had before are kept here.</source>
         <translation>Wenn du diesen Eintrag änderst, bleiben die vorherigen Werte hier erhalten.</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="426"/>
+        <location filename="../qml/EntryPane.qml" line="427"/>
         <source>The scanned code was not saved.</source>
         <translation>Der gescannte Code wurde nicht gespeichert.</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="436"/>
+        <location filename="../qml/EntryPane.qml" line="437"/>
         <source>Discard changes?</source>
         <translation>Änderungen verwerfen?</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="437"/>
+        <location filename="../qml/EntryPane.qml" line="438"/>
         <source>This entry has not been saved yet.</source>
         <translation>Dieser Eintrag wurde noch nicht gespeichert.</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="437"/>
+        <location filename="../qml/EntryPane.qml" line="438"/>
         <source>Your edits to this entry have not been saved.</source>
         <translation>Deine Änderungen an diesem Eintrag wurden nicht gespeichert.</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="438"/>
+        <location filename="../qml/EntryPane.qml" line="439"/>
         <source>Discard</source>
         <translation>Verwerfen</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="440"/>
+        <location filename="../qml/EntryPane.qml" line="441"/>
         <source>Keep editing</source>
         <translation>Weiter bearbeiten</translation>
     </message>
@@ -2471,7 +2485,7 @@
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="107"/>
-        <location filename="../qml/MainWindow.qml" line="996"/>
+        <location filename="../qml/MainWindow.qml" line="999"/>
         <source>System default</source>
         <translation>Systemstandard</translation>
     </message>
@@ -2586,99 +2600,99 @@
         <translation>Tessera läuft im Hintergrund weiter. Öffnen Sie es mit der Verknüpfung oder über das Anwendungsmenü.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="798"/>
+        <location filename="../qml/MainWindow.qml" line="801"/>
         <source>New group</source>
         <translation>Neue Gruppe</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="809"/>
+        <location filename="../qml/MainWindow.qml" line="812"/>
         <source>Rename group</source>
         <translation>Gruppe umbenennen</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="935"/>
+        <location filename="../qml/MainWindow.qml" line="938"/>
         <source>%1 joined the vault and is syncing now.</source>
         <translation>%1 ist dem Tresor beigetreten und synchronisiert jetzt.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1021"/>
-        <location filename="../qml/MainWindow.qml" line="1022"/>
+        <location filename="../qml/MainWindow.qml" line="1024"/>
+        <location filename="../qml/MainWindow.qml" line="1025"/>
         <source>Copied</source>
         <translation>Kopiert</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1307"/>
+        <location filename="../qml/MainWindow.qml" line="1310"/>
         <source>Syncing…</source>
         <translation>Wird synchronisiert…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1145"/>
+        <location filename="../qml/MainWindow.qml" line="1148"/>
         <source>Undo</source>
         <translation>Rückgängig</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1277"/>
+        <location filename="../qml/MainWindow.qml" line="1280"/>
         <source>No vault on this computer</source>
         <translation>Dieses Gerät hat noch keinen Tresor</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1280"/>
+        <location filename="../qml/MainWindow.qml" line="1283"/>
         <source>Locked</source>
         <translation>Gesperrt</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1283"/>
+        <location filename="../qml/MainWindow.qml" line="1286"/>
         <source>Sync failed - %1</source>
         <translation>Synchronisierung fehlgeschlagen – %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1294"/>
+        <location filename="../qml/MainWindow.qml" line="1297"/>
         <source>Recovery needed</source>
         <translation>Wiederherstellung nötig</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1310"/>
+        <location filename="../qml/MainWindow.qml" line="1313"/>
         <source>Last sync failed - %1</source>
         <translation>Letzte Synchronisierung fehlgeschlagen – %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1313"/>
+        <location filename="../qml/MainWindow.qml" line="1316"/>
         <source>Last synced %1</source>
         <translation>Zuletzt synchronisiert %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1302"/>
-        <location filename="../qml/MainWindow.qml" line="1315"/>
+        <location filename="../qml/MainWindow.qml" line="1305"/>
+        <location filename="../qml/MainWindow.qml" line="1318"/>
         <source>Not synced yet</source>
         <translation>Noch nicht synchronisiert</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1329"/>
+        <location filename="../qml/MainWindow.qml" line="1332"/>
         <source>In this group</source>
         <translation>In dieser Gruppe</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1331"/>
+        <location filename="../qml/MainWindow.qml" line="1334"/>
         <source>No entries in this group yet</source>
         <translation>Hier ist noch nichts</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1336"/>
+        <location filename="../qml/MainWindow.qml" line="1339"/>
         <source>Other entries</source>
         <translation>Andere Einträge</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1350"/>
+        <location filename="../qml/MainWindow.qml" line="1353"/>
         <source>Save · +%1 −%2</source>
         <translation>Speichern · +%1 −%2</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1297"/>
+        <location filename="../qml/MainWindow.qml" line="1300"/>
         <source>Synced · Update ›</source>
         <translation>Abgeglichen · Update ›</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1300"/>
+        <location filename="../qml/MainWindow.qml" line="1303"/>
         <source>Synced · %1</source>
         <translation>Abgeglichen · %1</translation>
     </message>
@@ -2698,12 +2712,12 @@
         <translation>Dunkel</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1287"/>
+        <location filename="../qml/MainWindow.qml" line="1290"/>
         <source>Deniability is weaker: not every device understands the hidden space yet</source>
         <translation>Die Abstreitbarkeit ist schwächer: Noch versteht nicht jedes Gerät den versteckten Bereich</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1290"/>
+        <location filename="../qml/MainWindow.qml" line="1293"/>
         <source>Deniability is weaker: the hidden space is larger than its target</source>
         <translation>Die Abstreitbarkeit ist schwächer: Der versteckte Bereich ist größer als sein Ziel</translation>
     </message>
@@ -3591,32 +3605,32 @@
 <context>
     <name>RestoreVersionDialog</name>
     <message>
-        <location filename="../qml/RestoreVersionDialog.qml" line="8"/>
+        <location filename="../qml/RestoreVersionDialog.qml" line="9"/>
         <source>Restore this version?</source>
         <translation>Diese Version wiederherstellen?</translation>
     </message>
     <message>
-        <location filename="../qml/RestoreVersionDialog.qml" line="9"/>
+        <location filename="../qml/RestoreVersionDialog.qml" line="10"/>
         <source>The entry goes back to how it was then. The current version stays in the history.</source>
         <translation>Der Eintrag wird auf diesen Stand zurückgesetzt. Die aktuelle Version bleibt im Verlauf.</translation>
     </message>
     <message>
-        <location filename="../qml/RestoreVersionDialog.qml" line="10"/>
+        <location filename="../qml/RestoreVersionDialog.qml" line="11"/>
         <source>Restore</source>
         <translation>Wiederherstellen</translation>
     </message>
     <message>
-        <location filename="../qml/RestoreVersionDialog.qml" line="11"/>
+        <location filename="../qml/RestoreVersionDialog.qml" line="12"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../qml/RestoreVersionDialog.qml" line="14"/>
+        <location filename="../qml/RestoreVersionDialog.qml" line="15"/>
         <source>%1 is back to the version from %2.</source>
         <translation>%1 ist wieder auf dem Stand vom %2.</translation>
     </message>
     <message>
-        <location filename="../qml/RestoreVersionDialog.qml" line="14"/>
+        <location filename="../qml/RestoreVersionDialog.qml" line="15"/>
         <source>The entry</source>
         <translation>Der Eintrag</translation>
     </message>

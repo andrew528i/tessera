@@ -504,208 +504,208 @@
 <context>
     <name>EntryDetails</name>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="51"/>
+        <location filename="../qml/EntryDetails.qml" line="52"/>
         <source>Login</source>
         <translation>ログイン</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="51"/>
+        <location filename="../qml/EntryDetails.qml" line="52"/>
         <source>Note</source>
         <translation>メモ</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="51"/>
-        <location filename="../qml/EntryDetails.qml" line="382"/>
+        <location filename="../qml/EntryDetails.qml" line="52"/>
+        <location filename="../qml/EntryDetails.qml" line="387"/>
         <source>Card</source>
         <translation>カード</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="51"/>
+        <location filename="../qml/EntryDetails.qml" line="52"/>
         <source>SSH key</source>
         <translation>SSH 鍵</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="52"/>
+        <location filename="../qml/EntryDetails.qml" line="53"/>
         <source>Wi-Fi</source>
         <translation>Wi-Fi</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="52"/>
+        <location filename="../qml/EntryDetails.qml" line="53"/>
         <source>App</source>
         <translation>アプリ</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="52"/>
+        <location filename="../qml/EntryDetails.qml" line="53"/>
         <source>2FA</source>
         <translation>2FA</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="52"/>
+        <location filename="../qml/EntryDetails.qml" line="53"/>
         <source>Passkey</source>
         <translation>パスキー</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="102"/>
+        <location filename="../qml/EntryDetails.qml" line="107"/>
         <source>%1 copied for 15 seconds.</source>
         <translation>%1 は 15 秒間コピーされました。</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="124"/>
+        <location filename="../qml/EntryDetails.qml" line="129"/>
         <source>Code copied for 15 seconds.</source>
         <translation>コードは 15 秒間コピーされました。</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="266"/>
+        <location filename="../qml/EntryDetails.qml" line="271"/>
         <source>Hide %1</source>
         <translation>%1を非表示</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="266"/>
+        <location filename="../qml/EntryDetails.qml" line="271"/>
         <source>Show %1</source>
         <translation>%1を表示</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="274"/>
+        <location filename="../qml/EntryDetails.qml" line="279"/>
         <source>Open %1</source>
         <translation>%1を開く</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="316"/>
+        <location filename="../qml/EntryDetails.qml" line="321"/>
         <source>Untitled</source>
         <translation>無題</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="325"/>
+        <location filename="../qml/EntryDetails.qml" line="330"/>
         <source>General</source>
         <translation>一般</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="420"/>
+        <location filename="../qml/EntryDetails.qml" line="425"/>
         <source>Front side</source>
         <translation>表面</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="420"/>
+        <location filename="../qml/EntryDetails.qml" line="425"/>
         <source>Back side</source>
         <translation>裏面</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="427"/>
+        <location filename="../qml/EntryDetails.qml" line="432"/>
         <source>Copy CVV</source>
         <translation>CVV をコピー</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="434"/>
+        <location filename="../qml/EntryDetails.qml" line="439"/>
         <source>Copy PIN</source>
         <translation>PIN をコピー</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="474"/>
+        <location filename="../qml/EntryDetails.qml" line="479"/>
         <source>Loading…</source>
         <translation>読み込み中…</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="283"/>
+        <location filename="../qml/EntryDetails.qml" line="288"/>
         <source>Less</source>
         <translation>少ない</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="283"/>
-        <location filename="../qml/EntryDetails.qml" line="584"/>
+        <location filename="../qml/EntryDetails.qml" line="288"/>
+        <location filename="../qml/EntryDetails.qml" line="590"/>
         <source>More</source>
         <translation>その他</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="292"/>
-        <location filename="../qml/EntryDetails.qml" line="545"/>
+        <location filename="../qml/EntryDetails.qml" line="297"/>
+        <location filename="../qml/EntryDetails.qml" line="551"/>
         <source>Copy %1</source>
         <translation>%1をコピー</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="389"/>
+        <location filename="../qml/EntryDetails.qml" line="394"/>
         <source>Details</source>
         <translation>詳細</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="442"/>
+        <location filename="../qml/EntryDetails.qml" line="447"/>
         <source>Click a value on the card to copy it, or the card itself to turn it over.</source>
         <translation>カード上の値をクリックするとコピーでき、カード自体をクリックすると裏返ります。</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="556"/>
+        <location filename="../qml/EntryDetails.qml" line="562"/>
         <source>Websites</source>
         <translation>ウェブサイト</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="570"/>
+        <location filename="../qml/EntryDetails.qml" line="576"/>
         <source>Apps</source>
         <translation>アプリ</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="598"/>
+        <location filename="../qml/EntryDetails.qml" line="604"/>
         <source>Export to a file…</source>
         <translation>ファイルにエクスポート…</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="610"/>
+        <location filename="../qml/EntryDetails.qml" line="616"/>
         <source>Files</source>
         <translation>ファイル</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="510"/>
-        <location filename="../qml/EntryDetails.qml" line="521"/>
-        <location filename="../qml/EntryDetails.qml" line="545"/>
+        <location filename="../qml/EntryDetails.qml" line="515"/>
+        <location filename="../qml/EntryDetails.qml" line="526"/>
+        <location filename="../qml/EntryDetails.qml" line="551"/>
         <source>One-time code</source>
         <translation>ワンタイムコード</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="684"/>
+        <location filename="../qml/EntryDetails.qml" line="690"/>
         <source>The file holds the passkey itself. Anyone who gets it can sign in as you, so import it into the other password manager right away and then delete the file.</source>
         <translation>ファイルにはパスキーそのものが含まれます。入手した人は誰でもあなたとしてログインできるため、すぐに別のパスワードマネージャーにインポートしてからファイルを削除してください。</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="696"/>
+        <location filename="../qml/EntryDetails.qml" line="702"/>
         <source>Master password</source>
         <translation>マスターパスワード</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="704"/>
+        <location filename="../qml/EntryDetails.qml" line="710"/>
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="714"/>
+        <location filename="../qml/EntryDetails.qml" line="720"/>
         <source>Export…</source>
         <translation>エクスポート…</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="724"/>
+        <location filename="../qml/EntryDetails.qml" line="730"/>
         <source>Passkey files (%1)</source>
         <translation>パスキーファイル (%1)</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="747"/>
+        <location filename="../qml/EntryDetails.qml" line="753"/>
         <source>Back</source>
         <translation>戻る</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="370"/>
-        <location filename="../qml/EntryDetails.qml" line="749"/>
+        <location filename="../qml/EntryDetails.qml" line="375"/>
+        <location filename="../qml/EntryDetails.qml" line="755"/>
         <source>Edit</source>
         <translation>編集</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="667"/>
+        <location filename="../qml/EntryDetails.qml" line="673"/>
         <source>History</source>
         <translation>履歴</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="756"/>
+        <location filename="../qml/EntryDetails.qml" line="762"/>
         <source>Move to trash</source>
         <translation>ゴミ箱に移動</translation>
     </message>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="750"/>
+        <location filename="../qml/EntryDetails.qml" line="756"/>
         <source>Open in window</source>
         <translation>ウィンドウで開く</translation>
     </message>
@@ -738,56 +738,57 @@
         <translation>タイトルは必須です</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="192"/>
-        <location filename="../qml/EntryForm.qml" line="1068"/>
-        <location filename="../qml/EntryForm.qml" line="1261"/>
-        <location filename="../qml/EntryForm.qml" line="1331"/>
+        <location filename="../qml/EntryForm.qml" line="194"/>
+        <location filename="../qml/EntryForm.qml" line="1074"/>
+        <location filename="../qml/EntryForm.qml" line="1269"/>
+        <location filename="../qml/EntryForm.qml" line="1340"/>
         <source>Hide</source>
         <translation>非表示</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="192"/>
-        <location filename="../qml/EntryForm.qml" line="1068"/>
-        <location filename="../qml/EntryForm.qml" line="1261"/>
-        <location filename="../qml/EntryForm.qml" line="1331"/>
+        <location filename="../qml/EntryForm.qml" line="194"/>
+        <location filename="../qml/EntryForm.qml" line="1074"/>
+        <location filename="../qml/EntryForm.qml" line="1269"/>
+        <location filename="../qml/EntryForm.qml" line="1340"/>
         <source>Show</source>
         <translation>表示</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="773"/>
+        <location filename="../qml/EntryForm.qml" line="777"/>
         <source>New entry</source>
         <translation>新しい項目</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="863"/>
+        <location filename="../qml/EntryForm.qml" line="866"/>
+        <location filename="../qml/EntryForm.qml" line="868"/>
         <source>Title</source>
         <translation>タイトル</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="869"/>
-        <location filename="../qml/EntryForm.qml" line="956"/>
+        <location filename="../qml/EntryForm.qml" line="874"/>
+        <location filename="../qml/EntryForm.qml" line="961"/>
         <source>Group</source>
         <translation>グループ</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1004"/>
+        <location filename="../qml/EntryForm.qml" line="1009"/>
         <source>New group name</source>
         <translation>新しいグループ名</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1018"/>
+        <location filename="../qml/EntryForm.qml" line="1023"/>
         <source>Group names cannot contain /</source>
         <translation>グループ名に / は使用できません</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1026"/>
-        <location filename="../qml/EntryForm.qml" line="1536"/>
+        <location filename="../qml/EntryForm.qml" line="1031"/>
+        <location filename="../qml/EntryForm.qml" line="1545"/>
         <source>Add</source>
         <translation>追加</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="768"/>
-        <location filename="../qml/EntryForm.qml" line="1034"/>
+        <location filename="../qml/EntryForm.qml" line="772"/>
+        <location filename="../qml/EntryForm.qml" line="1039"/>
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
@@ -797,200 +798,213 @@
         <translation>保存するにはタイトルを入力してください。</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="879"/>
+        <location filename="../qml/EntryForm.qml" line="884"/>
         <source>General</source>
         <translation>一般</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="882"/>
+        <location filename="../qml/EntryForm.qml" line="887"/>
         <source>%1 · new</source>
         <translation>%1 · 新規</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="978"/>
+        <location filename="../qml/EntryForm.qml" line="983"/>
         <source>New group</source>
         <translation>新しいグループ</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1047"/>
+        <location filename="../qml/EntryForm.qml" line="1052"/>
+        <location filename="../qml/EntryForm.qml" line="1054"/>
         <source>Username</source>
         <translation>ユーザー名</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1049"/>
+        <location filename="../qml/EntryForm.qml" line="1054"/>
         <source>name or email</source>
         <translation>メールアドレスまたはログイン</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1052"/>
+        <location filename="../qml/EntryForm.qml" line="1057"/>
+        <location filename="../qml/EntryForm.qml" line="1060"/>
         <source>Password</source>
         <translation>パスワード</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1056"/>
-        <location filename="../qml/EntryForm.qml" line="1281"/>
+        <location filename="../qml/EntryForm.qml" line="1062"/>
+        <location filename="../qml/EntryForm.qml" line="1289"/>
         <source>optional</source>
         <translation>任意</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1079"/>
+        <location filename="../qml/EntryForm.qml" line="1085"/>
         <source>Generate</source>
         <translation>生成</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1088"/>
+        <location filename="../qml/EntryForm.qml" line="1094"/>
+        <location filename="../qml/EntryForm.qml" line="1096"/>
         <source>Card holder</source>
         <translation>カード名義人</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1090"/>
+        <location filename="../qml/EntryForm.qml" line="1096"/>
         <source>as printed on the card</source>
         <translation>カードに印刷されているように</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1093"/>
+        <location filename="../qml/EntryForm.qml" line="1099"/>
+        <location filename="../qml/EntryForm.qml" line="1101"/>
         <source>Number</source>
         <translation>番号</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1098"/>
+        <location filename="../qml/EntryForm.qml" line="1104"/>
+        <location filename="../qml/EntryForm.qml" line="1106"/>
         <source>Expiry</source>
         <translation>有効期限</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1100"/>
+        <location filename="../qml/EntryForm.qml" line="1106"/>
         <source>MM/YY</source>
         <translation>YY/MM</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1103"/>
+        <location filename="../qml/EntryForm.qml" line="1109"/>
+        <location filename="../qml/EntryForm.qml" line="1110"/>
         <source>CVV</source>
         <translation>CVV</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1107"/>
+        <location filename="../qml/EntryForm.qml" line="1113"/>
+        <location filename="../qml/EntryForm.qml" line="1114"/>
         <source>PIN</source>
         <translation>PIN</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1117"/>
+        <location filename="../qml/EntryForm.qml" line="1123"/>
         <source>Passkey</source>
         <translation>パスキー</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1135"/>
+        <location filename="../qml/EntryForm.qml" line="1141"/>
         <source>Keep</source>
         <translation>保持</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1135"/>
+        <location filename="../qml/EntryForm.qml" line="1141"/>
         <source>Remove</source>
         <translation>削除</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1150"/>
+        <location filename="../qml/EntryForm.qml" line="1156"/>
         <source>Removed when you save. The site still lists this passkey until you remove it there too.</source>
         <translation>保存すると削除されます。サイト側でも削除するまで、このパスキーはサイトに残ります。</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1165"/>
+        <location filename="../qml/EntryForm.qml" line="1171"/>
+        <location filename="../qml/EntryForm.qml" line="1183"/>
         <source>Websites</source>
         <translation>ウェブサイト</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1183"/>
-        <location filename="../qml/EntryForm.qml" line="1211"/>
+        <location filename="../qml/EntryForm.qml" line="1190"/>
+        <location filename="../qml/EntryForm.qml" line="1218"/>
         <source>website</source>
         <translation>ウェブサイト</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1211"/>
-        <location filename="../qml/EntryForm.qml" line="1478"/>
+        <location filename="../qml/EntryForm.qml" line="1218"/>
+        <location filename="../qml/EntryForm.qml" line="1487"/>
         <source>Remove %1</source>
         <translation>%1を削除</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1222"/>
+        <location filename="../qml/EntryForm.qml" line="1229"/>
         <source>Add website</source>
         <translation>ウェブサイトを追加</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1232"/>
+        <location filename="../qml/EntryForm.qml" line="1239"/>
+        <location filename="../qml/EntryForm.qml" line="1242"/>
         <source>Public key</source>
         <translation>公開鍵</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1235"/>
+        <location filename="../qml/EntryForm.qml" line="1242"/>
         <source>ssh-ed25519 AAAA…</source>
         <translation>ssh-ed25519 ああああ…</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1238"/>
+        <location filename="../qml/EntryForm.qml" line="1245"/>
+        <location filename="../qml/EntryForm.qml" line="1251"/>
         <source>Private key</source>
         <translation>秘密鍵</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1245"/>
+        <location filename="../qml/EntryForm.qml" line="1253"/>
         <source>-----BEGIN OPENSSH PRIVATE KEY-----</source>
         <translation>-----OPENSSH 秘密鍵の開始-----</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1578"/>
+        <location filename="../qml/EntryForm.qml" line="1587"/>
         <source>Move to trash</source>
         <translation>ゴミ箱に移動</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1251"/>
+        <location filename="../qml/EntryForm.qml" line="1259"/>
         <source>Not set</source>
         <translation>未設定</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1261"/>
+        <location filename="../qml/EntryForm.qml" line="1269"/>
         <source>Paste or type</source>
         <translation>貼り付けるか入力します</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1271"/>
+        <location filename="../qml/EntryForm.qml" line="1279"/>
+        <location filename="../qml/EntryForm.qml" line="1280"/>
         <source>Passphrase</source>
         <translation>パスフレーズ</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1278"/>
+        <location filename="../qml/EntryForm.qml" line="1286"/>
+        <location filename="../qml/EntryForm.qml" line="1289"/>
         <source>Notes</source>
         <translation>メモ</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1281"/>
+        <location filename="../qml/EntryForm.qml" line="1289"/>
         <source>Write anything</source>
         <translation>何でも書いてください</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1304"/>
+        <location filename="../qml/EntryForm.qml" line="1312"/>
+        <location filename="../qml/EntryForm.qml" line="1317"/>
         <source>One-time code</source>
         <translation>ワンタイムコード</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1353"/>
+        <location filename="../qml/EntryForm.qml" line="1362"/>
         <source>Advanced</source>
         <translation>詳細設定</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1361"/>
+        <location filename="../qml/EntryForm.qml" line="1370"/>
         <source>Seconds</source>
         <translation>秒</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1378"/>
+        <location filename="../qml/EntryForm.qml" line="1387"/>
         <source>Digits</source>
         <translation>桁数</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1394"/>
+        <location filename="../qml/EntryForm.qml" line="1403"/>
         <source>Algorithm</source>
         <translation>アルゴリズム</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1340"/>
+        <location filename="../qml/EntryForm.qml" line="1349"/>
         <source>Read a QR code from the screen</source>
         <translation>画面からQRコードを読み取る</translation>
     </message>
@@ -1015,92 +1029,92 @@
         <translation>SSHキーを編集</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="773"/>
+        <location filename="../qml/EntryForm.qml" line="777"/>
         <source>Edit</source>
         <translation>編集</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/EntryForm.qml" line="1251"/>
+        <location filename="../qml/EntryForm.qml" line="1259"/>
         <source>Hidden · %n line(s)</source>
         <translation>
             <numerusform>非表示 · %n 行</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1292"/>
+        <location filename="../qml/EntryForm.qml" line="1300"/>
         <source>Add a one-time code</source>
         <translation>ワンタイムコードを追加</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1310"/>
+        <location filename="../qml/EntryForm.qml" line="1319"/>
         <source>Secret</source>
         <translation>シークレット</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1413"/>
+        <location filename="../qml/EntryForm.qml" line="1422"/>
         <source>Custom fields</source>
         <translation>カスタムフィールド</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1428"/>
+        <location filename="../qml/EntryForm.qml" line="1437"/>
         <source>Name</source>
         <translation>名前</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1446"/>
-        <location filename="../qml/EntryForm.qml" line="1478"/>
-        <location filename="../qml/EntryForm.qml" line="1508"/>
+        <location filename="../qml/EntryForm.qml" line="1455"/>
+        <location filename="../qml/EntryForm.qml" line="1487"/>
+        <location filename="../qml/EntryForm.qml" line="1517"/>
         <source>Value</source>
         <translation>値</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1465"/>
-        <location filename="../qml/EntryForm.qml" line="1467"/>
-        <location filename="../qml/EntryForm.qml" line="1527"/>
-        <location filename="../qml/EntryForm.qml" line="1529"/>
+        <location filename="../qml/EntryForm.qml" line="1474"/>
+        <location filename="../qml/EntryForm.qml" line="1476"/>
+        <location filename="../qml/EntryForm.qml" line="1536"/>
+        <location filename="../qml/EntryForm.qml" line="1538"/>
         <source>Hidden</source>
         <translation>隠された</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1465"/>
-        <location filename="../qml/EntryForm.qml" line="1467"/>
-        <location filename="../qml/EntryForm.qml" line="1527"/>
-        <location filename="../qml/EntryForm.qml" line="1529"/>
+        <location filename="../qml/EntryForm.qml" line="1474"/>
+        <location filename="../qml/EntryForm.qml" line="1476"/>
+        <location filename="../qml/EntryForm.qml" line="1536"/>
+        <location filename="../qml/EntryForm.qml" line="1538"/>
         <source>Visible</source>
         <translation>見える</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="1491"/>
+        <location filename="../qml/EntryForm.qml" line="1500"/>
         <source>Field name</source>
         <translation>フィールド名</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="783"/>
+        <location filename="../qml/EntryForm.qml" line="787"/>
         <source>Add entry</source>
         <translation>新しい項目</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="783"/>
+        <location filename="../qml/EntryForm.qml" line="787"/>
         <source>Save</source>
         <translation>保存</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="547"/>
+        <location filename="../qml/EntryForm.qml" line="551"/>
         <source>Replace the code for %1 at %2?</source>
         <translation>%2 の %1 のコードを置き換えますか？</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="548"/>
+        <location filename="../qml/EntryForm.qml" line="552"/>
         <source>The saved code is for %1.</source>
         <translation>保存されているコードは %1 のものです。</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="550"/>
+        <location filename="../qml/EntryForm.qml" line="554"/>
         <source>Replace</source>
         <translation>置き換える</translation>
     </message>
     <message>
-        <location filename="../qml/EntryForm.qml" line="551"/>
+        <location filename="../qml/EntryForm.qml" line="555"/>
         <source>Keep the old one</source>
         <translation>古い方を残す</translation>
     </message>
@@ -1183,42 +1197,42 @@
         <translation>このバージョンを復元</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="392"/>
+        <location filename="../qml/EntryPane.qml" line="393"/>
         <source>No earlier versions yet</source>
         <translation>以前のバージョンはまだありません</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="393"/>
+        <location filename="../qml/EntryPane.qml" line="394"/>
         <source>When you change this entry, the values it had before are kept here.</source>
         <translation>この項目を変更すると、以前の値がここに残ります。</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="426"/>
+        <location filename="../qml/EntryPane.qml" line="427"/>
         <source>The scanned code was not saved.</source>
         <translation>スキャンしたコードは保存されていません。</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="436"/>
+        <location filename="../qml/EntryPane.qml" line="437"/>
         <source>Discard changes?</source>
         <translation>変更を破棄しますか？</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="437"/>
+        <location filename="../qml/EntryPane.qml" line="438"/>
         <source>This entry has not been saved yet.</source>
         <translation>この項目はまだ保存されていません。</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="437"/>
+        <location filename="../qml/EntryPane.qml" line="438"/>
         <source>Your edits to this entry have not been saved.</source>
         <translation>この項目の変更はまだ保存されていません。</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="438"/>
+        <location filename="../qml/EntryPane.qml" line="439"/>
         <source>Discard</source>
         <translation>破棄</translation>
     </message>
     <message>
-        <location filename="../qml/EntryPane.qml" line="440"/>
+        <location filename="../qml/EntryPane.qml" line="441"/>
         <source>Keep editing</source>
         <translation>編集を続ける</translation>
     </message>
@@ -2470,7 +2484,7 @@
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="107"/>
-        <location filename="../qml/MainWindow.qml" line="996"/>
+        <location filename="../qml/MainWindow.qml" line="999"/>
         <source>System default</source>
         <translation>システムのデフォルト</translation>
     </message>
@@ -2585,99 +2599,99 @@
         <translation>Tessera はバックグラウンドで実行され続けます。ショートカットまたはアプリケーション メニューから開きます。</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="798"/>
+        <location filename="../qml/MainWindow.qml" line="801"/>
         <source>New group</source>
         <translation>新しいグループ</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="809"/>
+        <location filename="../qml/MainWindow.qml" line="812"/>
         <source>Rename group</source>
         <translation>グループ名を変更</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="935"/>
+        <location filename="../qml/MainWindow.qml" line="938"/>
         <source>%1 joined the vault and is syncing now.</source>
         <translation>%1 が保管庫に参加し、同期を開始しました。</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1021"/>
-        <location filename="../qml/MainWindow.qml" line="1022"/>
+        <location filename="../qml/MainWindow.qml" line="1024"/>
+        <location filename="../qml/MainWindow.qml" line="1025"/>
         <source>Copied</source>
         <translation>コピーしました</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1307"/>
+        <location filename="../qml/MainWindow.qml" line="1310"/>
         <source>Syncing…</source>
         <translation>同期中…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1145"/>
+        <location filename="../qml/MainWindow.qml" line="1148"/>
         <source>Undo</source>
         <translation>元に戻す</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1277"/>
+        <location filename="../qml/MainWindow.qml" line="1280"/>
         <source>No vault on this computer</source>
         <translation>このデバイスにはまだ保管庫がありません</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1280"/>
+        <location filename="../qml/MainWindow.qml" line="1283"/>
         <source>Locked</source>
         <translation>ロックされています</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1283"/>
+        <location filename="../qml/MainWindow.qml" line="1286"/>
         <source>Sync failed - %1</source>
         <translation>同期に失敗しました - %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1294"/>
+        <location filename="../qml/MainWindow.qml" line="1297"/>
         <source>Recovery needed</source>
         <translation>回復が必要です</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1310"/>
+        <location filename="../qml/MainWindow.qml" line="1313"/>
         <source>Last sync failed - %1</source>
         <translation>前回の同期に失敗しました - %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1313"/>
+        <location filename="../qml/MainWindow.qml" line="1316"/>
         <source>Last synced %1</source>
         <translation>最終同期：%1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1302"/>
-        <location filename="../qml/MainWindow.qml" line="1315"/>
+        <location filename="../qml/MainWindow.qml" line="1305"/>
+        <location filename="../qml/MainWindow.qml" line="1318"/>
         <source>Not synced yet</source>
         <translation>未同期</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1329"/>
+        <location filename="../qml/MainWindow.qml" line="1332"/>
         <source>In this group</source>
         <translation>このグループでは</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1331"/>
+        <location filename="../qml/MainWindow.qml" line="1334"/>
         <source>No entries in this group yet</source>
         <translation>ここにはまだ何もありません</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1336"/>
+        <location filename="../qml/MainWindow.qml" line="1339"/>
         <source>Other entries</source>
         <translation>その他の項目</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1350"/>
+        <location filename="../qml/MainWindow.qml" line="1353"/>
         <source>Save · +%1 −%2</source>
         <translation>保存 · +%1 −%2</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1297"/>
+        <location filename="../qml/MainWindow.qml" line="1300"/>
         <source>Synced · Update ›</source>
         <translation>同期済み · 更新 ›</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1300"/>
+        <location filename="../qml/MainWindow.qml" line="1303"/>
         <source>Synced · %1</source>
         <translation>同期済み · %1</translation>
     </message>
@@ -2697,12 +2711,12 @@
         <translation>ダーク</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1287"/>
+        <location filename="../qml/MainWindow.qml" line="1290"/>
         <source>Deniability is weaker: not every device understands the hidden space yet</source>
         <translation>否認可能性が弱まります：まだすべての端末が隠しスペースに対応していません</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1290"/>
+        <location filename="../qml/MainWindow.qml" line="1293"/>
         <source>Deniability is weaker: the hidden space is larger than its target</source>
         <translation>否認可能性が弱まります：隠しスペースが目標サイズを超えています</translation>
     </message>
@@ -3590,32 +3604,32 @@
 <context>
     <name>RestoreVersionDialog</name>
     <message>
-        <location filename="../qml/RestoreVersionDialog.qml" line="8"/>
+        <location filename="../qml/RestoreVersionDialog.qml" line="9"/>
         <source>Restore this version?</source>
         <translation>このバージョンを復元しますか？</translation>
     </message>
     <message>
-        <location filename="../qml/RestoreVersionDialog.qml" line="9"/>
+        <location filename="../qml/RestoreVersionDialog.qml" line="10"/>
         <source>The entry goes back to how it was then. The current version stays in the history.</source>
         <translation>項目は当時の状態に戻ります。現在のバージョンは履歴に残ります。</translation>
     </message>
     <message>
-        <location filename="../qml/RestoreVersionDialog.qml" line="10"/>
+        <location filename="../qml/RestoreVersionDialog.qml" line="11"/>
         <source>Restore</source>
         <translation>復元</translation>
     </message>
     <message>
-        <location filename="../qml/RestoreVersionDialog.qml" line="11"/>
+        <location filename="../qml/RestoreVersionDialog.qml" line="12"/>
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="../qml/RestoreVersionDialog.qml" line="14"/>
+        <location filename="../qml/RestoreVersionDialog.qml" line="15"/>
         <source>%1 is back to the version from %2.</source>
         <translation>%1 を %2 のバージョンに戻しました。</translation>
     </message>
     <message>
-        <location filename="../qml/RestoreVersionDialog.qml" line="14"/>
+        <location filename="../qml/RestoreVersionDialog.qml" line="15"/>
         <source>The entry</source>
         <translation>項目</translation>
     </message>

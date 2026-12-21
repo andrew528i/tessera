@@ -203,7 +203,8 @@ class Wave6A2SaveShotsTest {
             Thread.sleep(1_000)
             for ((mode, folder) in listOf(ThemeMode.LIGHT to "light", ThemeMode.DARK to "dark")) {
                 setTheme(mode)
-                tap { openSaveSheet(locale, if (mode == ThemeMode.LIGHT) "correct-horse-42" else "correct-horse-43") }
+                val field = openSaveSheet(locale, "shot-$language-$folder")
+                tap { field }
                 val ime = System.currentTimeMillis() + 5_000
                 while (!keyboardShown()) {
                     assertTrue("the keyboard did not open", System.currentTimeMillis() < ime)
@@ -216,21 +217,18 @@ class Wave6A2SaveShotsTest {
                 Thread.sleep(400)
                 capture("$language/$folder", "02-save-sheet-keyboard-scrolled")
                 val save = localized(locale, R.string.autofill_save_confirm)
+                val update = localized(locale, R.string.autofill_save_update)
                 val deadline = System.currentTimeMillis() + 5_000
-                while (onScreen(save) == null && System.currentTimeMillis() < deadline) {
+                while (onScreen(save) == null && onScreen(update) == null && System.currentTimeMillis() < deadline) {
                     device.swipe(width / 2, height * 5 / 12, width / 2, height * 2 / 12, 24)
                     Thread.sleep(300)
                 }
-                assertTrue("Save stays reachable with the keyboard open: " + visibleTexts(), onScreen(save) != null)
-                device.pressBack()
-                Thread.sleep(300)
-                device.pressBack()
-                Thread.sleep(600)
-                shell("am force-stop $target")
-                Thread.sleep(300)
-
-                openSaveSheet(locale, if (mode == ThemeMode.LIGHT) "correct-horse-44" else "correct-horse-45")
+                assertTrue("Save stays reachable with the keyboard open: " + visibleTexts(), onScreen(save) != null || onScreen(update) != null)
+                if (keyboardShown()) device.pressBack()
+                Thread.sleep(500)
                 val listName = localized(locale, R.string.generated_title)
+                device.swipe(width / 2, height / 3, width / 2, height * 3 / 4, 24)
+                Thread.sleep(300)
                 val linkDeadline = System.currentTimeMillis() + 10_000
                 while (onScreen(listName) == null && System.currentTimeMillis() < linkDeadline) {
                     device.swipe(width / 2, height * 3 / 4, width / 2, height / 2, 24)
@@ -247,9 +245,9 @@ class Wave6A2SaveShotsTest {
                 device.pressBack()
                 Thread.sleep(300)
                 device.pressBack()
-                Thread.sleep(600)
+                Thread.sleep(400)
                 shell("am force-stop $target")
-                Thread.sleep(300)
+                Thread.sleep(500)
             }
         }
     }

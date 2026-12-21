@@ -20,7 +20,7 @@ ApplicationWindow {
     readonly property int panelX: Math.round((width - panelWidth) / 2)
     readonly property int preferredY: Math.round(Math.max(24, height / 2 - 240))
     readonly property int fixedHeight: Math.max(320, screenHeight - preferredY - 24)
-    readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, mainColumn.implicitHeight + 28))
+    readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, mainColumn.implicitHeight + 2 * theme.sheetPaddingV))
     property real panelHeight: targetHeight
 
     property string status: ""
@@ -1353,10 +1353,6 @@ ApplicationWindow {
     }
 
     TesseraPalette {
-        id: palette
-    }
-
-    TesseraPalette {
         id: theme
     }
 
@@ -1405,9 +1401,9 @@ ApplicationWindow {
         y: window.preferredY
         width: window.panelWidth
         height: window.panelHeight
-        radius: 12
-        color: palette.window
-        border.color: palette.mid
+        radius: theme.radiusL
+        color: theme.window
+        border.color: theme.mid
         border.width: 1
         clip: true
 
@@ -1424,10 +1420,10 @@ ApplicationWindow {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.leftMargin: 16
-            anchors.rightMargin: 16
-            anchors.topMargin: 14
-            spacing: 10
+            anchors.leftMargin: theme.spaceXxl
+            anchors.rightMargin: theme.spaceXxl
+            anchors.topMargin: theme.sheetPaddingV
+            spacing: theme.spaceL
 
             GroupManager {
                 id: groupManager
@@ -1547,7 +1543,7 @@ ApplicationWindow {
             ColumnLayout {
                 visible: window.view === "list" && !window.unlockVisible
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: theme.spaceL
 
                 // Collapsed rather than hidden while empty, so the input keeps the focus typing opens it with.
                 Rectangle {
@@ -1587,7 +1583,7 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 28
-                    spacing: 6
+                    spacing: theme.spaceS
 
                     ChipStrip {
                         id: groupStrip
@@ -1597,7 +1593,7 @@ ApplicationWindow {
                         Layout.preferredHeight: 28
                         model: window.groupChips
                         current: window.currentGroup
-                        background: palette.window
+                        background: theme.window
                         onPicked: name => window.selectGroup(name)
                     }
 
@@ -1605,7 +1601,7 @@ ApplicationWindow {
                         id: addEntryButton
                         objectName: "addEntryButton"
                         variant: "quiet"
-                        icon.source: Qt.resolvedUrl("icons/plus.svg")
+                        iconName: "plus"
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 28
                         enabled: !window.loading
@@ -1620,32 +1616,32 @@ ApplicationWindow {
                         id: moreButton
                         objectName: "moreButton"
                         variant: "quiet"
-                        icon.source: Qt.resolvedUrl("icons/more.svg")
+                        iconName: "more"
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 28
                         enabled: !window.loading
-                        onClicked: moreMenu.popup(moreButton)
+                        onClicked: moreMenu.popup(moreButton, moreButton.width - moreMenu.width, moreButton.height)
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTr("More actions")
                         ToolTip.visible: hovered
                         ToolTip.text: qsTr("More actions")
                     }
 
-                    Menu {
+                    TesseraMenu {
                         id: moreMenu
                         objectName: "quickMoreMenu"
-                        MenuItem { objectName: "generatedButton"; text: qsTr("Generated passwords (Ctrl+P)"); onTriggered: window.showGenerated() }
-                        MenuItem { objectName: "helpButton"; text: qsTr("Shortcuts (F1)"); onTriggered: window.toggleHelp() }
-                        MenuSeparator {}
-                        MenuItem { objectName: "manageGroupsButton"; text: qsTr("Groups (Ctrl+G)"); onTriggered: window.showGroupManager() }
-                        MenuItem { objectName: "importExportButton"; text: qsTr("Import and export (Ctrl+I)"); onTriggered: window.showImportExport() }
-                        MenuItem { objectName: "activityButton"; text: qsTr("Journal (Ctrl+Shift+A)"); onTriggered: window.showActivity() }
+                        TesseraMenuItem { objectName: "generatedButton"; text: qsTr("Generated passwords (Ctrl+P)"); onTriggered: window.showGenerated() }
+                        TesseraMenuItem { objectName: "helpButton"; text: qsTr("Shortcuts (F1)"); onTriggered: window.toggleHelp() }
+                        TesseraMenuSeparator {}
+                        TesseraMenuItem { objectName: "manageGroupsButton"; text: qsTr("Groups (Ctrl+G)"); onTriggered: window.showGroupManager() }
+                        TesseraMenuItem { objectName: "importExportButton"; text: qsTr("Import and export (Ctrl+I)"); onTriggered: window.showImportExport() }
+                        TesseraMenuItem { objectName: "activityButton"; text: qsTr("Journal (Ctrl+Shift+A)"); onTriggered: window.showActivity() }
                     }
 
                     OverlayButton {
                         objectName: "lockButton"
                         variant: "quiet"
-                        icon.source: Qt.resolvedUrl("icons/lock.svg")
+                        iconName: "lock"
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 28
                         onClicked: window.lockRequested()
@@ -1667,7 +1663,7 @@ ApplicationWindow {
                     Layout.preferredHeight: shown ? 28 : 0
                     model: window.tagChips
                     current: window.currentTag
-                    background: palette.window
+                    background: theme.window
                     onPicked: name => window.selectTag(name)
                 }
             }
@@ -1677,31 +1673,31 @@ ApplicationWindow {
                 visible: window.unlockVisible && !window.vaultExists
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? 42 : 0
-                radius: 8
-                color: palette.base
+                radius: theme.radiusM
+                color: theme.base
                 border.width: 1
-                border.color: palette.mid
+                border.color: theme.mid
                 Label {
                     anchors.left: parent.left
-                    anchors.leftMargin: 12
+                    anchors.leftMargin: theme.spaceXl
                     anchors.right: setupButton.left
-                    anchors.rightMargin: 8
+                    anchors.rightMargin: theme.spaceM
                     anchors.verticalCenter: parent.verticalCenter
                     text: qsTr("This computer has no vault yet")
-                    color: palette.placeholderText
-                    font.pixelSize: 13
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontBody
                     elide: Text.ElideRight
                 }
                 OverlayButton {
                     id: setupButton
                     objectName: "setupTesseraButton"
                     anchors.right: parent.right
-                    anchors.rightMargin: 5
+                    anchors.rightMargin: theme.spaceXs
                     anchors.verticalCenter: parent.verticalCenter
                     width: 110
                     height: 30
                     variant: "primary"
-                    fontSize: 11
+                    compact: true
                     text: qsTr("Set up Tessera")
                     onClicked: window.setupRequested()
                 }
@@ -1713,14 +1709,14 @@ ApplicationWindow {
                 visible: window.unlockVisible && window.vaultExists
                 Layout.fillWidth: true
                 Layout.preferredHeight: 42
-                radius: 8
-                color: palette.base
+                radius: theme.radiusM
+                color: theme.base
                 border.width: 1
-                border.color: masterPassword.activeFocus ? palette.highlight : palette.mid
+                border.color: masterPassword.activeFocus ? theme.highlight : theme.mid
 
                 Mark {
                     anchors.left: parent.left
-                    anchors.leftMargin: 13
+                    anchors.leftMargin: theme.spaceXl
                     anchors.verticalCenter: parent.verticalCenter
                     size: 14
                 }
@@ -1729,12 +1725,12 @@ ApplicationWindow {
                     anchors.left: parent.left
                     anchors.right: revealPassword.left
                     anchors.leftMargin: 36
-                    anchors.rightMargin: 8
+                    anchors.rightMargin: theme.spaceM
                     anchors.verticalCenter: parent.verticalCenter
                     visible: masterPassword.text.length === 0
                     text: qsTr("Master password")
-                    color: palette.placeholderText
-                    font.pixelSize: 13
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontBody
                     elide: Text.ElideRight
                 }
 
@@ -1745,14 +1741,14 @@ ApplicationWindow {
                     anchors.right: revealPassword.left
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.leftMargin: 36
-                    anchors.rightMargin: 8
+                    anchors.rightMargin: theme.spaceM
                     enabled: !window.loading
                     echoMode: window.showMasterPassword ? TextInput.Normal : TextInput.Password
-                    color: palette.windowText
-                    selectionColor: palette.highlight
-                    selectedTextColor: palette.highlightedText
+                    color: theme.windowText
+                    selectionColor: theme.highlight
+                    selectedTextColor: theme.highlightedText
                     selectByMouse: true
-                    font.pixelSize: 13
+                    font.pixelSize: theme.fontBody
                     clip: true
                     onAccepted: window.requestUnlock()
                 }
@@ -1761,11 +1757,12 @@ ApplicationWindow {
                     id: revealPassword
                     objectName: "revealMasterPasswordButton"
                     anchors.right: parent.right
-                    anchors.rightMargin: 5
+                    anchors.rightMargin: theme.spaceXs
                     anchors.verticalCenter: parent.verticalCenter
                     width: 64
                     height: 30
-                    fontSize: 10
+                    compact: true
+                    fontSize: theme.fontTiny
                     text: window.showMasterPassword ? qsTr("Hide") : qsTr("Show")
                     onClicked: window.showMasterPassword = !window.showMasterPassword
                 }
@@ -1780,10 +1777,10 @@ ApplicationWindow {
                 visible: window.view === "list" && !window.unlockVisible && fresh
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? 50 : 0
-                radius: 8
-                color: palette.base
+                radius: theme.radiusM
+                color: theme.base
                 border.width: 1
-                border.color: palette.mid
+                border.color: theme.mid
 
                 Timer {
                     interval: 5000
@@ -1795,31 +1792,31 @@ ApplicationWindow {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 8
-                    spacing: 10
+                    anchors.leftMargin: theme.spaceXl
+                    anchors.rightMargin: theme.spaceM
+                    spacing: theme.spaceL
 
                     Rectangle {
                         Layout.preferredWidth: smsLabel.implicitWidth + 12
                         Layout.preferredHeight: 20
-                        radius: 5
+                        radius: theme.radiusS
                         color: theme.selection
 
                         Label {
                             id: smsLabel
                             anchors.centerIn: parent
                             text: qsTr("Code")
-                            color: palette.highlight
-                            font.pixelSize: 10
+                            color: theme.highlight
+                            font.pixelSize: theme.fontTiny
                             font.weight: Font.DemiBold
                         }
                     }
                     Label {
                         objectName: "smsCodeText"
                         text: window.smsCode ? window.spacedCode(window.smsCode.code) : ""
-                        color: palette.windowText
+                        color: theme.windowText
                         font.family: "monospace"
-                        font.pixelSize: 17
+                        font.pixelSize: theme.fontTitle
                         font.weight: Font.DemiBold
                     }
                     Label {
@@ -1827,8 +1824,8 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         text: window.smsCode ? qsTr("%1  ·  %2").arg(window.smsCode.sender).arg(smsBanner.age < 1 ? qsTr("just now") : qsTr("%1 min ago").arg(smsBanner.age).replace(/ /g, "\u00a0")) : ""
                         elide: Text.ElideRight
-                        color: palette.placeholderText
-                        font.pixelSize: 11
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontCaption
                     }
                     OverlayButton {
                         objectName: "smsTypeButton"
@@ -1859,7 +1856,7 @@ ApplicationWindow {
                 Layout.preferredHeight: visible ? Math.min(Math.max(window.rowPitch * 2 - 2, window.maxListHeight - (window.helpVisible ? helpGrid.implicitHeight + 10 : 0)), contentHeight) : 0
                 model: ListModel { id: entries }
                 clip: true
-                spacing: 2
+                spacing: theme.spaceXxs
                 currentIndex: -1
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
@@ -1892,9 +1889,9 @@ ApplicationWindow {
                     readonly property bool selected: list.currentIndex === index
                     width: list.width
                     height: 48
-                    radius: 8
+                    radius: theme.radiusM
                     color: selected ? theme.selection
-                        : entryMouse.containsMouse ? palette.midlight : "transparent"
+                        : entryMouse.containsMouse ? theme.midlight : "transparent"
 
                     MouseArea {
                         id: entryMouse
@@ -1909,9 +1906,9 @@ ApplicationWindow {
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 12
+                        anchors.leftMargin: theme.spaceXl
+                        anchors.rightMargin: theme.spaceXl
+                        spacing: theme.spaceXl
 
                         EntryIcon {
                             objectName: "entryIcon"
@@ -1921,25 +1918,25 @@ ApplicationWindow {
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 1
+                            spacing: theme.spaceXxs
 
                             Row {
                                 Layout.fillWidth: true
-                                spacing: 5
+                                spacing: theme.spaceXs
 
                                 Label {
                                     id: entryTitle
                                     width: Math.min(implicitWidth, parent.width - (entryTags.width > 0 ? entryTags.width + parent.spacing : 0))
                                     text: title || qsTr("Untitled")
                                     elide: Text.ElideRight
-                                    color: palette.windowText
-                                    font.pixelSize: 13
+                                    color: theme.windowText
+                                    font.pixelSize: theme.fontBody
                                     font.weight: Font.DemiBold
                                 }
                                 Row {
                                     id: entryTags
                                     anchors.verticalCenter: entryTitle.verticalCenter
-                                    spacing: 5
+                                    spacing: theme.spaceXs
 
                                     Repeater {
                                         model: entryDelegate.shownTags
@@ -1950,7 +1947,7 @@ ApplicationWindow {
                                             objectName: "entryTag:" + modelData
                                             width: tagLabel.implicitWidth + 10
                                             height: 14
-                                            radius: 4
+                                            radius: theme.radiusXs
                                             color: Qt.rgba(tint.r, tint.g, tint.b, 0.16)
 
                                             Label {
@@ -1958,7 +1955,7 @@ ApplicationWindow {
                                                 anchors.centerIn: parent
                                                 text: theme.tagLabels[parent.modelData]
                                                 color: parent.tint
-                                                font.pixelSize: 9
+                                                font.pixelSize: theme.fontTiny
                                                 font.weight: Font.DemiBold
                                             }
                                         }
@@ -1972,24 +1969,15 @@ ApplicationWindow {
                                 visible: text.length > 0
                                 text: window.subtitle({ "ending": ending, "username": username, "url": url, "group": group })
                                 elide: Text.ElideRight
-                                color: palette.placeholderText
-                                font.pixelSize: 11
+                                color: theme.placeholderText
+                                font.pixelSize: theme.fontCaption
                             }
                         }
                     }
                 }
 
-                ScrollBar.vertical: ScrollBar {
+                ScrollBar.vertical: TesseraScrollBar {
                     id: listScroll
-                    visible: list.contentHeight > list.height
-                    width: visible ? 2 : 0
-                    policy: ScrollBar.AsNeeded
-                    contentItem: Rectangle {
-                        implicitWidth: 2
-                        radius: 1
-                        color: translucent(palette.windowText, 0.22)
-                    }
-                    background: Item {}
                 }
             }
 
@@ -2001,15 +1989,15 @@ ApplicationWindow {
 
                 ColumnLayout {
                     anchors.centerIn: parent
-                    spacing: 3
+                    spacing: theme.spaceXxs
 
                     Label {
                         Layout.alignment: Qt.AlignHCenter
                         text: window.allEntries.length === 0 ? qsTr("No entries yet")
                             : search.text.length > 0 ? qsTr("No matching entries")
                             : qsTr("Nothing in this group yet")
-                        color: palette.windowText
-                        font.pixelSize: 12
+                        color: theme.windowText
+                        font.pixelSize: theme.fontSmall
                     }
                     Label {
                         Layout.alignment: Qt.AlignHCenter
@@ -2017,8 +2005,8 @@ ApplicationWindow {
                             : search.text.length > 0 && window.currentGroup ? window.elsewhere()
                             : search.text.length > 0 ? qsTr("Try another search")
                             : qsTr("Ctrl+N adds one here")
-                        color: palette.placeholderText
-                        font.pixelSize: 10
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontTiny
                     }
                 }
             }
@@ -2031,17 +2019,17 @@ ApplicationWindow {
 
                 RowLayout {
                     anchors.centerIn: parent
-                    spacing: 8
+                    spacing: theme.spaceM
 
-                    BusyIndicator {
+                    TesseraBusyIndicator {
                         running: loadingState.visible
                         Layout.preferredWidth: 20
                         Layout.preferredHeight: 20
                     }
                     Label {
                         text: qsTr("Loading…")
-                        color: palette.placeholderText
-                        font.pixelSize: 11
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontCaption
                     }
                 }
             }
@@ -2051,19 +2039,19 @@ ApplicationWindow {
                 visible: window.status.length > 0 && !loadingState.visible
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? statusText.implicitHeight + 16 : 0
-                radius: 7
-                color: window.statusError ? translucent(window.errorColor, 0.08) : translucent(palette.windowText, 0.035)
+                radius: theme.radiusM
+                color: window.statusError ? translucent(window.errorColor, 0.08) : translucent(theme.windowText, 0.035)
 
                 Label {
                     id: statusText
                     anchors.left: parent.left
                     anchors.right: undoButton.left
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 8
+                    anchors.leftMargin: theme.spaceL
+                    anchors.rightMargin: theme.spaceM
                     text: window.status
-                    color: window.statusError ? window.errorColor : palette.placeholderText
-                    font.pixelSize: 10
+                    color: window.statusError ? window.errorColor : theme.placeholderText
+                    font.pixelSize: theme.fontTiny
                     wrapMode: Text.WordWrap
                 }
                 OverlayButton {
@@ -2071,10 +2059,11 @@ ApplicationWindow {
                     objectName: "undoButton"
                     visible: window.undoAvailable
                     anchors.right: parent.right
-                    anchors.rightMargin: 4
+                    anchors.rightMargin: theme.spaceXs
                     anchors.verticalCenter: parent.verticalCenter
                     variant: "quiet"
-                    fontSize: 10
+                    compact: true
+                    fontSize: theme.fontTiny
                     text: qsTr("Undo")
                     onClicked: window.undoRequested()
                 }
@@ -2098,39 +2087,39 @@ ApplicationWindow {
                         objectName: "help:" + modelData.action
                         Layout.fillWidth: true
                         Layout.preferredHeight: 34
-                        radius: 8
+                        radius: theme.radiusM
                         opacity: window.loading ? 0.5 : 1
-                        color: hintMouse.pressed ? palette.mid : hintMouse.containsMouse ? palette.midlight : palette.base
+                        color: hintMouse.pressed ? theme.mid : hintMouse.containsMouse ? theme.midlight : theme.base
 
                         Label {
                             anchors.left: parent.left
-                            anchors.leftMargin: 10
+                            anchors.leftMargin: theme.spaceL
                             anchors.right: keys.left
-                            anchors.rightMargin: 6
+                            anchors.rightMargin: theme.spaceS
                             anchors.verticalCenter: parent.verticalCenter
                             text: hint.modelData.label
                             elide: Text.ElideRight
-                            color: palette.windowText
-                            font.pixelSize: 11
+                            color: theme.windowText
+                            font.pixelSize: theme.fontCaption
                         }
                         Rectangle {
                             id: keys
                             anchors.right: parent.right
-                            anchors.rightMargin: 6
+                            anchors.rightMargin: theme.spaceS
                             anchors.verticalCenter: parent.verticalCenter
                             width: keyText.implicitWidth + 12
                             height: 22
-                            radius: 6
-                            color: palette.window
+                            radius: theme.radiusS
+                            color: theme.window
                             border.width: 1
-                            border.color: palette.mid
+                            border.color: theme.mid
 
                             Label {
                                 id: keyText
                                 anchors.centerIn: parent
                                 text: hint.modelData.keys
-                                color: palette.placeholderText
-                                font.pixelSize: 10
+                                color: theme.placeholderText
+                                font.pixelSize: theme.fontTiny
                                 font.family: "monospace"
                             }
                         }
@@ -2163,9 +2152,9 @@ ApplicationWindow {
                     Row {
                     id: unlockRow
                     anchors.centerIn: parent
-                    spacing: 7
+                    spacing: theme.spaceS
 
-                    BusyIndicator {
+                    TesseraBusyIndicator {
                         visible: window.loading
                         running: visible
                         width: 17
@@ -2175,8 +2164,8 @@ ApplicationWindow {
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         text: window.loading ? qsTr("Unlocking…") : qsTr("Unlock Tessera")
-                        color: unlockButton.enabled || window.loading ? palette.highlightedText : palette.placeholderText
-                        font.pixelSize: 11
+                        color: unlockButton.enabled || window.loading ? theme.highlightedText : theme.placeholderText
+                        font.pixelSize: theme.fontCaption
                         font.weight: Font.DemiBold
                     }
                     }
@@ -2267,30 +2256,19 @@ ApplicationWindow {
         enabled: (window.view === "list" || window.view === "editor") && !window.unlockVisible
         onActivated: window.view === "editor" ? entryForm.focusNext(true) : window.cycleGroup(true)
     }
-    Dialog {
+    AppDialog {
         id: duplicateDialog
         visible: window.duplicateOpen
-        title: qsTr("This entry already exists")
-        modal: true
         x: Math.round(panel.x + (panel.width - width) / 2)
         y: Math.round(panel.y + Math.max(0, (panel.height - height) / 2))
-        width: Math.min(420, panel.width - 32)
-        contentItem: ColumnLayout {
-            spacing: 10
-            Label {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: window.duplicateMessage.length > 0 ? window.duplicateMessage : qsTr("An entry with these values already exists in the vault.")
-                color: theme.windowText
-                font.pixelSize: 12
-            }
-            RowLayout {
-                spacing: 8
-                Item { Layout.fillWidth: true }
-                OverlayButton { objectName: "duplicateKeepEditing"; text: qsTr("Keep editing"); onClicked: window.duplicateOpen = false }
-                OverlayButton { objectName: "duplicateOpenSaved"; variant: "primary"; text: qsTr("Open saved"); onClicked: window.openDuplicateSaved() }
-            }
-        }
+        preferredWidth: Math.min(theme.dialogWidth, panel.width - 2 * theme.spaceXxl)
+        title: qsTr("This entry already exists")
+        message: window.duplicateMessage.length > 0 ? window.duplicateMessage : qsTr("An entry with these values already exists in the vault.")
+        acceptText: qsTr("Open saved")
+        rejectText: qsTr("Keep editing")
+        acceptObjectName: "duplicateOpenSaved"
+        rejectObjectName: "duplicateKeepEditing"
+        onAccepted: window.openDuplicateSaved()
         onClosed: window.duplicateOpen = false
     }
 

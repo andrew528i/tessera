@@ -28,7 +28,7 @@ ColumnLayout {
     readonly property int styleLength: !sized ? 0 : length >= styleSpec.from && length <= styleSpec.to ? length : styleSpec.initial
     readonly property int keptCount: keptModel.count
     readonly property color dangerColor: theme.danger
-    spacing: 8
+    spacing: theme.spaceM
 
     signal closeRequested()
     signal regenerateRequested()
@@ -122,31 +122,31 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: theme.spaceM
 
+        OverlayButton {
+            objectName: "generatedBack"
+            iconName: "back"
+            Layout.preferredWidth: 40
+            onClicked: generated.closeRequested()
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Back")
+        }
         Label {
             Layout.fillWidth: true
             text: generated.settingsOpen ? qsTr("Generator settings") : qsTr("New password")
             color: theme.windowText
-            font.pixelSize: 15
+            font.pixelSize: theme.fontLarge
             font.weight: Font.DemiBold
         }
         OverlayButton {
             objectName: "generatorSettingsButton"
             variant: generated.settingsOpen ? "primary" : "normal"
-            text: "⚙"
+            iconName: "settings"
             Layout.preferredWidth: 40
             onClicked: generated.settingsOpen = !generated.settingsOpen
             ToolTip.visible: hovered
             ToolTip.text: qsTr("Generator settings")
-        }
-        OverlayButton {
-            objectName: "generatedBack"
-            text: "←"
-            Layout.preferredWidth: 40
-            onClicked: generated.closeRequested()
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Back")
         }
     }
 
@@ -155,7 +155,7 @@ ColumnLayout {
         visible: generated.settingsOpen
         Layout.fillWidth: true
         implicitHeight: settingsColumn.implicitHeight + 24
-        radius: 10
+        radius: theme.radiusL
         color: theme.base
         border.width: 1
         border.color: theme.mid
@@ -165,12 +165,12 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 12
-            spacing: 10
+            anchors.margins: theme.spaceXl
+            spacing: theme.spaceL
 
             Flow {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: theme.spaceS
 
                 Repeater {
                     model: generated.styles
@@ -182,7 +182,7 @@ ColumnLayout {
                         objectName: "generatorStyle:" + modelData.name
                         implicitWidth: styleLabel.implicitWidth + 22
                         implicitHeight: 28
-                        radius: 14
+                        radius: height / 2
                         color: chosen ? theme.selection : "transparent"
                         border.width: 1
                         border.color: chosen ? theme.highlight : theme.mid
@@ -192,7 +192,7 @@ ColumnLayout {
                             anchors.centerIn: parent
                             text: styleChip.modelData.label
                             color: styleChip.chosen ? theme.windowText : theme.placeholderText
-                            font.pixelSize: 11
+                            font.pixelSize: theme.fontCaption
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -205,9 +205,9 @@ ColumnLayout {
             RowLayout {
                 visible: generated.sized
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: theme.spaceM
 
-                Slider {
+                TesseraSlider {
                     id: lengthSlider
                     objectName: "generatorLength"
                     Layout.fillWidth: true
@@ -223,7 +223,7 @@ ColumnLayout {
                     objectName: "generatorLengthLabel"
                     text: generated.styleLength + " " + (generated.styleSpec.unit || "")
                     color: theme.placeholderText
-                    font.pixelSize: 10
+                    font.pixelSize: theme.fontTiny
                 }
             }
         }
@@ -233,7 +233,7 @@ ColumnLayout {
         objectName: "freshPassword"
         Layout.fillWidth: true
         implicitHeight: freshColumn.implicitHeight + 24
-        radius: 10
+        radius: theme.radiusL
         color: theme.base
         border.width: 1
         border.color: generated.currentIndex === 0 ? theme.highlight : theme.mid
@@ -243,8 +243,8 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 12
-            spacing: 10
+            anchors.margins: theme.spaceXl
+            spacing: theme.spaceL
 
             Label {
                 objectName: "freshPasswordText"
@@ -252,7 +252,7 @@ ColumnLayout {
                 text: generated.fresh || "…"
                 color: theme.windowText
                 font.family: "monospace"
-                font.pixelSize: 17
+                font.pixelSize: theme.fontTitle
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideMiddle
             }
@@ -260,13 +260,13 @@ ColumnLayout {
                 Layout.fillWidth: true
                 text: generated.placeLabel ? qsTr("Kept for %1 once you use it").arg(generated.placeLabel) : qsTr("Kept here once you use it")
                 color: theme.placeholderText
-                font.pixelSize: 10
+                font.pixelSize: theme.fontTiny
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
             }
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: theme.spaceS
 
                 OverlayButton {
                     objectName: "regeneratePassword"
@@ -309,8 +309,8 @@ ColumnLayout {
         visible: generated.keptCount > 0
         text: qsTr("Kept, not saved yet")
         color: theme.placeholderText
-        font.pixelSize: 11
-        Layout.topMargin: 6
+        font.pixelSize: theme.fontCaption
+        Layout.topMargin: theme.spaceS
     }
 
     ListView {
@@ -322,7 +322,8 @@ ColumnLayout {
         model: ListModel { id: keptModel }
         currentIndex: generated.currentIndex - 1
         clip: true
-        spacing: 2
+        ScrollBar.vertical: TesseraScrollBar {}
+        spacing: theme.spaceXxs
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
         highlightFollowsCurrentItem: false
@@ -341,17 +342,17 @@ ColumnLayout {
             objectName: "kept:" + index
             width: keptList.width
             height: 48
-            radius: 8
+            radius: theme.radiusM
             color: selected ? theme.selection : rowMouse.containsMouse ? theme.midlight : "transparent"
 
             Rectangle {
                 visible: keptRow.selected
                 anchors.left: parent.left
-                anchors.leftMargin: 3
+                anchors.leftMargin: theme.spaceXxs
                 anchors.verticalCenter: parent.verticalCenter
                 width: 3
                 height: 22
-                radius: 2
+                radius: theme.radiusXs
                 color: theme.highlight
             }
 
@@ -368,9 +369,9 @@ ColumnLayout {
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 6
-                spacing: 12
+                anchors.leftMargin: theme.spaceXl
+                anchors.rightMargin: theme.spaceS
+                spacing: theme.spaceXl
 
                 EntryIcon {
                     title: keptRow.place || qsTr("Generated")
@@ -378,13 +379,13 @@ ColumnLayout {
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 1
+                    spacing: theme.spaceXxs
 
                     Label {
                         Layout.fillWidth: true
                         text: keptRow.deleting ? qsTr("Enter or Delete forgets it, Esc keeps it") : (keptRow.place || qsTr("Unknown window")) + (keptRow.username ? "  ·  " + keptRow.username : "")
                         color: keptRow.deleting ? generated.dangerColor : theme.windowText
-                        font.pixelSize: 13
+                        font.pixelSize: theme.fontBody
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
@@ -392,7 +393,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         text: qsTr("%1  ·  %2").arg(generated.ago(keptRow.created)).arg(keptRow.selected && generated.revealed ? keptRow.password : "•".repeat(12) + (keptRow.selected ? qsTr("   Ctrl+H shows it") : ""))
                         color: theme.placeholderText
-                        font.pixelSize: 11
+                        font.pixelSize: theme.fontCaption
                         font.family: keptRow.selected && generated.revealed ? "monospace" : Qt.application.font.family
                         elide: Text.ElideRight
                     }

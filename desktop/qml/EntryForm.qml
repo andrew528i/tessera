@@ -55,7 +55,7 @@ ColumnLayout {
     property string validationError: ""
     readonly property color dangerColor: theme.danger
     readonly property string titleRequiredMessage: qsTr("Title is required")
-    spacing: 8
+    spacing: theme.spaceM
 
     signal saveRequested(var request)
     signal generateRequested()
@@ -69,7 +69,7 @@ ColumnLayout {
         default property alias content: cardColumn.data
         Layout.fillWidth: true
         implicitHeight: cardColumn.implicitHeight
-        radius: 10
+        radius: theme.radiusL
         color: theme.base
         border.width: 1
         border.color: theme.mid
@@ -95,7 +95,7 @@ ColumnLayout {
         Rectangle {
             visible: !row.first
             anchors.left: parent.left
-            anchors.leftMargin: 12
+            anchors.leftMargin: theme.spaceXl
             anchors.right: parent.right
             height: 1
             color: theme.mid
@@ -108,16 +108,16 @@ ColumnLayout {
             text: row.label
             elide: Text.ElideRight
             color: theme.placeholderText
-            font.pixelSize: 11
+            font.pixelSize: theme.fontCaption
         }
         RowLayout {
             id: slot
             anchors.left: parent.left
-            anchors.leftMargin: row.stacked ? 12 : 134
+            anchors.leftMargin: row.stacked ? theme.spaceXl : 134
             anchors.right: parent.right
-            anchors.rightMargin: 6
+            anchors.rightMargin: theme.spaceS
             y: row.stacked ? 28 : (row.tall ? 6 : (row.height - height) / 2)
-            spacing: 2
+            spacing: theme.spaceXxs
         }
     }
 
@@ -126,14 +126,14 @@ ColumnLayout {
         Layout.fillWidth: true
         background: Item {}
         leftPadding: 0
-        rightPadding: 4
-        topPadding: 6
-        bottomPadding: 6
+        rightPadding: theme.spaceXs
+        topPadding: theme.spaceS
+        bottomPadding: theme.spaceS
         color: theme.windowText
         placeholderTextColor: theme.faint
         selectionColor: theme.highlight
         selectedTextColor: theme.highlightedText
-        font.pixelSize: 12
+        font.pixelSize: theme.fontSmall
         activeFocusOnTab: true
         enabled: !form.busy
         selectByMouse: true
@@ -160,7 +160,7 @@ ColumnLayout {
         property bool shown: false
         property string name: ""
         Layout.fillWidth: true
-        spacing: 2
+        spacing: theme.spaceXxs
 
         PlainField {
             id: input
@@ -173,7 +173,7 @@ ColumnLayout {
             variant: "quiet"
             implicitWidth: 52
             implicitHeight: 28
-            fontSize: 11
+            compact: true
             text: secret.shown ? qsTr("Hide") : qsTr("Show")
             onClicked: secret.shown = !secret.shown
         }
@@ -196,9 +196,9 @@ ColumnLayout {
             enabled: !form.busy
             background: Item {}
             leftPadding: 0
-            rightPadding: 4
-            topPadding: 6
-            bottomPadding: 6
+            rightPadding: theme.spaceXs
+            topPadding: theme.spaceS
+            bottomPadding: theme.spaceS
             placeholderText: long.placeholder
             placeholderTextColor: theme.faint
             color: theme.windowText
@@ -206,7 +206,7 @@ ColumnLayout {
             selectedTextColor: theme.highlightedText
             selectByMouse: true
             wrapMode: TextEdit.WrapAnywhere
-            font.pixelSize: 12
+            font.pixelSize: theme.fontSmall
             font.family: long.name.startsWith("entrySsh") ? "monospace" : Qt.application.font.family
             onTextChanged: form.edited()
             Keys.onTabPressed: event => {
@@ -742,20 +742,20 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: theme.spaceM
 
         Label {
             Layout.fillWidth: true
             text: form.creating ? qsTr("New entry") : (form.editLabels[form.kind] || qsTr("Edit"))
             color: theme.windowText
-            font.pixelSize: 15
+            font.pixelSize: theme.fontLarge
             font.weight: Font.DemiBold
         }
         Rectangle {
             visible: form.creating
             implicitWidth: kindRow.implicitWidth + 6
             implicitHeight: 30
-            radius: 9
+            radius: theme.radiusM
             color: theme.base
             border.width: 1
             border.color: theme.mid
@@ -763,7 +763,7 @@ ColumnLayout {
             Row {
                 id: kindRow
                 anchors.centerIn: parent
-                spacing: 2
+                spacing: theme.spaceXxs
 
                 Repeater {
                     model: form.kinds
@@ -775,7 +775,7 @@ ColumnLayout {
                         objectName: "entryKindButton:" + modelData
                         width: segmentLabel.implicitWidth + 20
                         height: 24
-                        radius: 7
+                        radius: theme.radiusM
                         color: selected ? theme.highlight : segmentMouse.containsMouse ? theme.midlight : "transparent"
 
                         Label {
@@ -783,7 +783,7 @@ ColumnLayout {
                             anchors.centerIn: parent
                             text: form.kindLabels[segment.modelData]
                             color: segment.selected ? theme.highlightedText : theme.windowText
-                            font.pixelSize: 11
+                            font.pixelSize: theme.fontCaption
                             font.weight: segment.selected ? Font.DemiBold : Font.Normal
                         }
                         MouseArea {
@@ -808,10 +808,8 @@ ColumnLayout {
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
         clip: true
-        ScrollBar.vertical: ScrollBar {
+        ScrollBar.vertical: TesseraScrollBar {
             policy: formFlick.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
-            width: 4
-            contentItem: Rectangle { radius: 2; color: theme.mid }
         }
 
         function reveal(item) {
@@ -838,11 +836,11 @@ ColumnLayout {
             Card {
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 12
-                    Layout.rightMargin: 12
-                    Layout.topMargin: 10
-                    Layout.bottomMargin: 10
-                    spacing: 12
+                    Layout.leftMargin: theme.spaceXl
+                    Layout.rightMargin: theme.spaceXl
+                    Layout.topMargin: theme.spaceL
+                    Layout.bottomMargin: theme.spaceL
+                    spacing: theme.spaceXl
 
                     EntryIcon {
                         title: titleField.text || form.kindLabels[form.kind]
@@ -853,7 +851,7 @@ ColumnLayout {
                         id: titleField
                         objectName: "entryTitleField"
                         placeholderText: qsTr("Title")
-                        font.pixelSize: 16
+                        font.pixelSize: theme.fontTitle
                         font.weight: Font.DemiBold
                     }
                 }
@@ -949,7 +947,7 @@ ColumnLayout {
                         ChipStrip {
                             id: groupChoices
                             anchors.fill: parent
-                            anchors.margins: 1
+                            anchors.margins: theme.spaceXxs
                             visible: !groupField.creating
                             prefix: "groupChoice"
                             model: groupField.chips
@@ -968,7 +966,7 @@ ColumnLayout {
                         RowLayout {
                             anchors.fill: parent
                             visible: groupField.creating
-                            spacing: 6
+                            spacing: theme.spaceS
 
                             TextField {
                                 id: newGroup
@@ -976,12 +974,12 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 30
                                 placeholderText: qsTr("New group name")
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontSmall
                                 color: theme.windowText
                                 placeholderTextColor: theme.faint
                                 selectionColor: theme.highlight
                                 selectedTextColor: theme.highlightedText
-                                leftPadding: 12
+                                leftPadding: theme.spaceXl
                                 background: Rectangle {
                                     radius: height / 2
                                     color: theme.window
@@ -1036,7 +1034,7 @@ ColumnLayout {
                         variant: "quiet"
                         implicitWidth: 52
                         implicitHeight: 28
-                        fontSize: 11
+                        compact: true
                         text: form.showPassword ? qsTr("Hide") : qsTr("Show")
                         onClicked: form.showPassword = !form.showPassword
                     }
@@ -1044,7 +1042,7 @@ ColumnLayout {
                         objectName: "generatePasswordButton"
                         variant: "quiet"
                         implicitHeight: 28
-                        fontSize: 11
+                        compact: true
                         text: qsTr("Generate")
                         enabled: !form.busy
                         onClicked: form.generate()
@@ -1093,14 +1091,14 @@ ColumnLayout {
                             text: form.passkey
                             elide: Text.ElideRight
                             color: form.dropPasskey ? theme.faint : theme.windowText
-                            font.pixelSize: 12
+                            font.pixelSize: theme.fontSmall
                             font.strikeout: form.dropPasskey
                         }
                         OverlayButton {
                             objectName: "entryPasskeyRemove"
                             variant: form.dropPasskey ? "quiet" : "danger"
                             implicitHeight: 26
-                            fontSize: 11
+                            compact: true
                             text: form.dropPasskey ? qsTr("Keep") : qsTr("Remove")
                             enabled: !form.busy
                             onClicked: {
@@ -1113,13 +1111,13 @@ ColumnLayout {
                 Label {
                     visible: form.dropPasskey
                     Layout.fillWidth: true
-                    Layout.leftMargin: 12
-                    Layout.rightMargin: 12
-                    Layout.bottomMargin: 8
+                    Layout.leftMargin: theme.spaceXl
+                    Layout.rightMargin: theme.spaceXl
+                    Layout.bottomMargin: theme.spaceM
                     text: qsTr("Removed when you save. The site still lists this passkey until you remove it there too.")
                     wrapMode: Text.WordWrap
                     color: theme.warning
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontCaption
                 }
             }
 
@@ -1128,10 +1126,10 @@ ColumnLayout {
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.margins: 10
-                    spacing: 6
+                    Layout.margins: theme.spaceL
+                    spacing: theme.spaceS
 
-                    Label { text: qsTr("Websites"); color: theme.placeholderText; font.pixelSize: 11 }
+                    Label { text: qsTr("Websites"); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
 
                     Repeater {
                         model: form.websites
@@ -1139,7 +1137,7 @@ ColumnLayout {
                             required property string modelData
                             required property int index
                             Layout.fillWidth: true
-                            spacing: 4
+                            spacing: theme.spaceXs
 
                             TextField {
                                 id: websiteField
@@ -1155,7 +1153,7 @@ ColumnLayout {
                                 placeholderTextColor: theme.faint
                                 selectionColor: theme.highlight
                                 selectedTextColor: theme.highlightedText
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontSmall
                                 activeFocusOnTab: true
                                 enabled: !form.busy
                                 selectByMouse: true
@@ -1171,7 +1169,7 @@ ColumnLayout {
                                 objectName: "entryRemoveWebsite:" + index
                                 variant: "quiet"
                                 implicitHeight: 26
-                                fontSize: 11
+                                compact: true
                                 enabled: !form.busy
                                 text: qsTr("Remove")
                                 onClicked: form.removeWebsite(index)
@@ -1183,7 +1181,7 @@ ColumnLayout {
                         objectName: "entryAddWebsite"
                         variant: "quiet"
                         implicitHeight: 26
-                        fontSize: 11
+                        compact: true
                         enabled: !form.busy
                         text: qsTr("Add website")
                         onClicked: form.addWebsite()
@@ -1216,13 +1214,13 @@ ColumnLayout {
                         visible: !form.showPrivateKey
                         text: privateKeyField.text ? qsTr("Hidden · ") + privateKeyField.text.split("\n").length + qsTr(" lines") : qsTr("Not set")
                         color: theme.faint
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontSmall
                     }
                     OverlayButton {
                         objectName: "privateKeyShowButton"
                         variant: "quiet"
                         implicitHeight: 28
-                        fontSize: 11
+                        compact: true
                         Layout.alignment: Qt.AlignTop
                         text: form.showPrivateKey ? qsTr("Hide") : privateKeyField.text ? qsTr("Show") : qsTr("Paste or type")
                         onClicked: {
@@ -1253,7 +1251,7 @@ ColumnLayout {
                 visible: !form.totpVisible
                 variant: "quiet"
                 Layout.alignment: Qt.AlignLeft
-                fontSize: 11
+                compact: true
                 text: qsTr("+  Add a one-time code")
                 onClicked: {
                     form.totpExpanded = true
@@ -1290,7 +1288,7 @@ ColumnLayout {
                         variant: "quiet"
                         implicitWidth: 52
                         implicitHeight: 28
-                        fontSize: 11
+                        compact: true
                         text: form.showTotp ? qsTr("Hide") : qsTr("Show")
                         onClicked: form.showTotp = !form.showTotp
                     }
@@ -1313,7 +1311,7 @@ ColumnLayout {
                 variant: "quiet"
                 Layout.alignment: Qt.AlignLeft
                 implicitHeight: 28
-                fontSize: 11
+                compact: true
                 text: form.totpOptions ? qsTr("Done") : qsTr("Advanced")
                 onClicked: form.totpOptions = !form.totpOptions
             }
@@ -1324,7 +1322,7 @@ ColumnLayout {
                 FieldRow {
                     label: qsTr("Seconds")
                     first: true
-                    SpinBox {
+                    TesseraSpinBox {
                         id: periodField
                         objectName: "entryTotpPeriod"
                         from: 1
@@ -1334,13 +1332,13 @@ ColumnLayout {
                         enabled: !form.busy
                         Layout.fillWidth: true
                         Layout.preferredHeight: 30
-                        font.pixelSize: 11
+                        font.pixelSize: theme.fontCaption
                         Keys.onEscapePressed: form.closeRequested()
                     }
                 }
                 FieldRow {
                     label: qsTr("Digits")
-                    SpinBox {
+                    TesseraSpinBox {
                         id: digitsField
                         objectName: "entryTotpDigits"
                         from: 6
@@ -1350,20 +1348,20 @@ ColumnLayout {
                         enabled: !form.busy
                         Layout.preferredWidth: 110
                         Layout.preferredHeight: 30
-                        font.pixelSize: 11
+                        font.pixelSize: theme.fontCaption
                         Keys.onEscapePressed: form.closeRequested()
                     }
                 }
                 FieldRow {
                     label: qsTr("Algorithm")
-                    ComboBox {
+                    TesseraComboBox {
                         id: algorithmField
                         objectName: "entryTotpAlgorithm"
                         model: ["SHA1", "SHA256", "SHA512"]
                         enabled: !form.busy
                         Layout.preferredWidth: 120
                         Layout.preferredHeight: 30
-                        font.pixelSize: 11
+                        font.pixelSize: theme.fontCaption
                         Keys.onEscapePressed: form.closeRequested()
                     }
                 }
@@ -1371,10 +1369,10 @@ ColumnLayout {
             Card {
                 ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.margins: 10
-                    spacing: 6
+                    Layout.margins: theme.spaceL
+                    spacing: theme.spaceS
 
-                    Label { text: qsTr("Custom fields"); color: theme.placeholderText; font.pixelSize: 11 }
+                    Label { text: qsTr("Custom fields"); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
 
                     Repeater {
                         model: form.customFields
@@ -1382,7 +1380,7 @@ ColumnLayout {
                             required property var modelData
                             required property int index
                             Layout.fillWidth: true
-                            spacing: 4
+                            spacing: theme.spaceXs
 
                             TextField {
                                 objectName: "entryCustomName:" + index
@@ -1395,7 +1393,7 @@ ColumnLayout {
                                 placeholderTextColor: theme.faint
                                 selectionColor: theme.highlight
                                 selectedTextColor: theme.highlightedText
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontSmall
                                 activeFocusOnTab: true
                                 enabled: !form.busy
                                 selectByMouse: true
@@ -1413,7 +1411,7 @@ ColumnLayout {
                                 placeholderTextColor: theme.faint
                                 selectionColor: theme.highlight
                                 selectedTextColor: theme.highlightedText
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontSmall
                                 activeFocusOnTab: true
                                 enabled: !form.busy
                                 selectByMouse: true
@@ -1422,7 +1420,7 @@ ColumnLayout {
                                 objectName: "entryCustomHidden:" + index
                                 variant: modelData.hidden ? "primary" : "quiet"
                                 implicitHeight: 26
-                                fontSize: 11
+                                compact: true
                                 enabled: !form.busy
                                 text: modelData.hidden ? qsTr("Hidden") : qsTr("Visible")
                                 onClicked: form.setCustomHidden(index, !modelData.hidden)
@@ -1431,7 +1429,7 @@ ColumnLayout {
                                 objectName: "entryCustomRemove:" + index
                                 variant: "quiet"
                                 implicitHeight: 26
-                                fontSize: 11
+                                compact: true
                                 enabled: !form.busy
                                 text: qsTr("Remove")
                                 onClicked: form.removeCustomField(index)
@@ -1441,7 +1439,7 @@ ColumnLayout {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 4
+                        spacing: theme.spaceXs
 
                         TextField {
                             id: newCustomName
@@ -1453,7 +1451,7 @@ ColumnLayout {
                             placeholderTextColor: theme.faint
                             selectionColor: theme.highlight
                             selectedTextColor: theme.highlightedText
-                            font.pixelSize: 12
+                            font.pixelSize: theme.fontSmall
                             activeFocusOnTab: true
                             enabled: !form.busy
                             selectByMouse: true
@@ -1470,7 +1468,7 @@ ColumnLayout {
                             placeholderTextColor: theme.faint
                             selectionColor: theme.highlight
                             selectedTextColor: theme.highlightedText
-                            font.pixelSize: 12
+                            font.pixelSize: theme.fontSmall
                             activeFocusOnTab: true
                             enabled: !form.busy
                             selectByMouse: true
@@ -1479,7 +1477,7 @@ ColumnLayout {
                             objectName: "entryCustomAddHidden"
                             variant: form.newCustomHidden ? "primary" : "quiet"
                             implicitHeight: 26
-                            fontSize: 11
+                            compact: true
                             enabled: !form.busy
                             text: form.newCustomHidden ? qsTr("Hidden") : qsTr("Visible")
                             onClicked: form.newCustomHidden = !form.newCustomHidden
@@ -1487,7 +1485,7 @@ ColumnLayout {
                         OverlayButton {
                             objectName: "entryCustomAdd"
                             implicitHeight: 26
-                            fontSize: 11
+                            compact: true
                             enabled: !form.busy && newCustomName.text.trim().length > 0
                             text: qsTr("Add")
                             onClicked: {
@@ -1513,8 +1511,8 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        Layout.topMargin: 8
-        spacing: 8
+        Layout.topMargin: theme.spaceM
+        spacing: theme.spaceM
 
         Label {
             Layout.fillWidth: true
@@ -1522,7 +1520,7 @@ ColumnLayout {
             text: form.validationError
             wrapMode: Text.WordWrap
             color: form.dangerColor
-            font.pixelSize: 11
+            font.pixelSize: theme.fontCaption
         }
         Item { Layout.fillWidth: true; visible: !(form.validationError.length > 0 && form.validationError !== form.titleRequiredMessage) }
         OverlayButton {

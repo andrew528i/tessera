@@ -40,10 +40,10 @@ ColumnLayout {
         ? fields.filter(item => !(isCard && cardView && item.name.startsWith("card.")) && (passkeyOpen || !item.passkeyDetail)) : []
     readonly property var regularFields: fieldsLoaded ? listedFields.filter(item => !item.app) : []
     readonly property var appFields: fieldsLoaded ? listedFields.filter(item => !!item.app) : []
-    readonly property color dangerColor: palette.danger
+    readonly property color dangerColor: theme.danger
     readonly property string totpDisplay: details.totpCode.length === 6 ? details.totpCode.slice(0, 3) + " " + details.totpCode.slice(3) : details.totpCode
     readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "ssh": qsTr("SSH key") })
-    spacing: 8
+    spacing: theme.spaceM
 
     signal editRequested()
     signal openInWindowRequested(string path)
@@ -129,11 +129,11 @@ ColumnLayout {
         }
     }
 
-    TesseraPalette { id: palette }
+    TesseraPalette { id: theme }
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 12
+        spacing: theme.spaceXl
 
         EntryIcon {
             objectName: "detailsIcon"
@@ -143,14 +143,14 @@ ColumnLayout {
         }
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 2
+            spacing: theme.spaceXxs
 
             Label {
                 Layout.fillWidth: true
                 text: details.entry.title || qsTr("Untitled")
                 elide: Text.ElideRight
-                color: palette.windowText
-                font.pixelSize: 17
+                color: theme.windowText
+                font.pixelSize: theme.fontTitle
                 font.weight: Font.DemiBold
             }
             Label {
@@ -158,21 +158,21 @@ ColumnLayout {
                 Layout.fillWidth: true
                 text: [details.kindLabels[details.entry.kind] || "", details.entry.group || qsTr("General")].filter(part => part).join("  ·  ")
                 elide: Text.ElideRight
-                color: palette.placeholderText
-                font.pixelSize: 11
+                color: theme.placeholderText
+                font.pixelSize: theme.fontCaption
             }
         }
     }
 
     RowLayout {
         visible: details.isCard
-        spacing: 6
+        spacing: theme.spaceS
 
         OverlayButton {
             objectName: "detailsCardView"
             variant: details.cardView ? "primary" : "quiet"
             Layout.preferredHeight: 26
-            fontSize: 11
+            compact: true
             text: qsTr("Card")
             onClicked: details.cardView = true
         }
@@ -180,7 +180,7 @@ ColumnLayout {
             objectName: "detailsFieldsView"
             variant: details.cardView ? "quiet" : "primary"
             Layout.preferredHeight: 26
-            fontSize: 11
+            compact: true
             text: qsTr("Fields")
             onClicked: details.cardView = false
         }
@@ -195,19 +195,19 @@ ColumnLayout {
         Layout.preferredHeight: Math.round(width / 1.586)
         title: details.entry.title || ""
         fields: details.cardFields
-        face: details.isCard ? details.cardFace(details.field("card.number").value, details.entry.url || "", palette.tile(details.entry.title)) : ({ "label": "", "start": "#23262b", "end": "#454b55" })
+        face: details.isCard ? details.cardFace(details.field("card.number").value, details.entry.url || "", theme.tile(details.entry.title)) : ({ "label": "", "start": "#23262b", "end": "#454b55" })
         onCopyRequested: field => details.copyField(field)
     }
 
     RowLayout {
         visible: details.isCard && details.cardView
-        spacing: 6
+        spacing: theme.spaceS
 
         OverlayButton {
             objectName: "detailsCardTurn"
             variant: "quiet"
             Layout.preferredHeight: 26
-            fontSize: 11
+            compact: true
             text: bankCard.back ? qsTr("Front side") : qsTr("Back side")
             onClicked: bankCard.back = !bankCard.back
         }
@@ -216,7 +216,7 @@ ColumnLayout {
             visible: !!details.cardFields["card.cvv"]
             variant: "quiet"
             Layout.preferredHeight: 26
-            fontSize: 11
+            compact: true
             text: qsTr("Copy CVV")
             onClicked: details.copyField(details.cardFields["card.cvv"])
         }
@@ -225,7 +225,7 @@ ColumnLayout {
             visible: !!details.cardFields["card.pin"]
             variant: "quiet"
             Layout.preferredHeight: 26
-            fontSize: 11
+            compact: true
             text: qsTr("Copy PIN")
             onClicked: details.copyField(details.cardFields["card.pin"])
         }
@@ -235,10 +235,10 @@ ColumnLayout {
         visible: !details.fieldsLoaded || details.listedFields.length > 0 || details.attachments.length > 0
         Layout.fillWidth: true
         Layout.preferredHeight: visible ? Math.min(fieldsColumn.implicitHeight, details.maxFieldsHeight) : 0
-        radius: 10
-        color: palette.base
+        radius: theme.radiusL
+        color: theme.base
         border.width: 1
-        border.color: palette.mid
+        border.color: theme.mid
 
         Flickable {
             id: fieldsFlick
@@ -247,10 +247,8 @@ ColumnLayout {
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
             clip: true
-            ScrollBar.vertical: ScrollBar {
+            ScrollBar.vertical: TesseraScrollBar {
                 policy: fieldsFlick.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
-                width: 4
-                contentItem: Rectangle { radius: 2; color: palette.mid }
             }
 
             ColumnLayout {
@@ -260,10 +258,10 @@ ColumnLayout {
 
                 Label {
                     visible: !details.fieldsLoaded
-                    Layout.margins: 12
+                    Layout.margins: theme.spaceXl
                     text: qsTr("Loading…")
-                    color: palette.placeholderText
-                    font.pixelSize: 11
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontCaption
                 }
 
                 Repeater {
@@ -281,20 +279,20 @@ ColumnLayout {
                         Rectangle {
                             visible: row.index > 0
                             anchors.left: parent.left
-                            anchors.leftMargin: 12
+                            anchors.leftMargin: theme.spaceXl
                             anchors.right: parent.right
                             height: 1
-                            color: palette.mid
+                            color: theme.mid
                         }
 
                         RowLayout {
                             id: line
                             anchors.left: parent.left
-                            anchors.leftMargin: 12
+                            anchors.leftMargin: theme.spaceXl
                             anchors.right: parent.right
-                            anchors.rightMargin: 6
+                            anchors.rightMargin: theme.spaceS
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: 4
+                            spacing: theme.spaceXs
 
                             Label {
                                 objectName: "detailsFieldLabel:" + row.modelData.name
@@ -302,13 +300,13 @@ ColumnLayout {
                                 Layout.preferredWidth: 118
                                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
                                 elide: Text.ElideRight
-                                color: palette.placeholderText
-                                font.pixelSize: 11
+                                color: theme.placeholderText
+                                font.pixelSize: theme.fontCaption
                             }
                             RowLayout {
                                 Layout.fillWidth: true
                                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
-                                spacing: 8
+                                spacing: theme.spaceM
 
                                 EntryIcon {
                                     objectName: "detailsAppIcon:" + row.modelData.name
@@ -319,7 +317,7 @@ ColumnLayout {
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: 1
+                                    spacing: theme.spaceXxs
 
                                     Label {
                                         objectName: "detailsValue:" + row.modelData.name
@@ -331,9 +329,9 @@ ColumnLayout {
                                         textFormat: Text.PlainText
                                         wrapMode: row.modelData.multiline ? Text.WrapAnywhere : Text.NoWrap
                                         elide: row.modelData.multiline ? Text.ElideNone : Text.ElideRight
-                                        color: palette.windowText
+                                        color: theme.windowText
                                         font.family: row.modelData.secret || row.modelData.name.startsWith("ssh.") ? "monospace" : Qt.application.font.family
-                                        font.pixelSize: 12
+                                        font.pixelSize: theme.fontSmall
                                     }
                                     Label {
                                         objectName: "detailsSecondary:" + row.modelData.name
@@ -341,8 +339,8 @@ ColumnLayout {
                                         visible: !!row.modelData.secondary
                                         text: row.modelData.secondary || ""
                                         elide: Text.ElideRight
-                                        color: palette.placeholderText
-                                        font.pixelSize: 10
+                                        color: theme.placeholderText
+                                        font.pixelSize: theme.fontTiny
                                     }
                                 }
                             }
@@ -353,7 +351,7 @@ ColumnLayout {
                                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
                                 Layout.preferredWidth: 52
                                 Layout.preferredHeight: 28
-                                fontSize: 11
+                                compact: true
                                 text: row.shown ? qsTr("Hide") : qsTr("Show")
                                 onClicked: row.shown = !row.shown
                             }
@@ -364,8 +362,7 @@ ColumnLayout {
                                 Layout.alignment: Qt.AlignVCenter
                                 Layout.preferredWidth: 32
                                 Layout.preferredHeight: 28
-                                fontSize: 13
-                                text: "↗"
+                                iconName: "open"
                                 onClicked: details.websiteOpenRequested(row.modelData.value)
                                 ToolTip.visible: hovered
                                 ToolTip.text: qsTr("Open ") + row.modelData.value
@@ -377,7 +374,7 @@ ColumnLayout {
                                 Layout.alignment: Qt.AlignVCenter
                                 Layout.preferredWidth: 52
                                 Layout.preferredHeight: 28
-                                fontSize: 11
+                                compact: true
                                 text: details.passkeyOpen ? qsTr("Less") : qsTr("More")
                                 onClicked: details.passkeyOpen = !details.passkeyOpen
                             }
@@ -388,8 +385,7 @@ ColumnLayout {
                                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
                                 Layout.preferredWidth: 32
                                 Layout.preferredHeight: 28
-                                fontSize: 13
-                                text: "⧉"
+                                iconName: "copy"
                                 onClicked: details.copyField(row.modelData)
                                 ToolTip.visible: hovered
                                 ToolTip.text: qsTr("Copy %1").arg((row.modelData.label || row.modelData.name || "").toLowerCase())
@@ -401,20 +397,20 @@ ColumnLayout {
                 Rectangle {
                     visible: details.appFields.length > 0 && details.regularFields.length > 0
                     Layout.fillWidth: true
-                    Layout.leftMargin: 12
+                    Layout.leftMargin: theme.spaceXl
                     Layout.preferredHeight: 1
-                    color: palette.mid
+                    color: theme.mid
                 }
 
                 Label {
                     objectName: "detailsAppsLabel"
                     visible: details.appFields.length > 0
-                    Layout.leftMargin: 12
-                    Layout.topMargin: 10
-                    Layout.bottomMargin: 4
+                    Layout.leftMargin: theme.spaceXl
+                    Layout.topMargin: theme.spaceL
+                    Layout.bottomMargin: theme.spaceXs
                     text: qsTr("Apps").toUpperCase()
-                    color: palette.placeholderText
-                    font.pixelSize: 10
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontTiny
                     font.weight: Font.DemiBold
                     font.letterSpacing: 1
                 }
@@ -432,20 +428,20 @@ ColumnLayout {
                         Rectangle {
                             visible: appRow.index > 0
                             anchors.left: parent.left
-                            anchors.leftMargin: 12
+                            anchors.leftMargin: theme.spaceXl
                             anchors.right: parent.right
                             height: 1
-                            color: palette.mid
+                            color: theme.mid
                         }
 
                         RowLayout {
                             id: appLine
                             anchors.left: parent.left
-                            anchors.leftMargin: 12
+                            anchors.leftMargin: theme.spaceXl
                             anchors.right: parent.right
-                            anchors.rightMargin: 12
+                            anchors.rightMargin: theme.spaceXl
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: 8
+                            spacing: theme.spaceM
 
                             EntryIcon {
                                 objectName: "detailsAppIcon:" + appRow.modelData.name
@@ -455,7 +451,7 @@ ColumnLayout {
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: 1
+                                spacing: theme.spaceXxs
 
                                 Label {
                                     objectName: "detailsValue:" + appRow.modelData.name
@@ -465,8 +461,8 @@ ColumnLayout {
                                     text: appRow.modelData.value
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
-                                    color: palette.windowText
-                                    font.pixelSize: 12
+                                    color: theme.windowText
+                                    font.pixelSize: theme.fontSmall
                                 }
                                 Label {
                                     objectName: "detailsSecondary:" + appRow.modelData.name
@@ -474,8 +470,8 @@ ColumnLayout {
                                     visible: !!appRow.modelData.secondary
                                     text: appRow.modelData.secondary || ""
                                     elide: Text.ElideRight
-                                    color: palette.placeholderText
-                                    font.pixelSize: 10
+                                    color: theme.placeholderText
+                                    font.pixelSize: theme.fontTiny
                                 }
                             }
                         }
@@ -486,9 +482,9 @@ ColumnLayout {
                     objectName: "detailsPasskeyExport"
                     visible: details.passkeyOpen && !!details.field("passkey")
                     variant: "quiet"
-                    Layout.margins: 6
+                    Layout.margins: theme.spaceS
                     Layout.preferredHeight: 28
-                    fontSize: 11
+                    compact: true
                     text: qsTr("Export to a file…")
                     onClicked: {
                         details.passkeyExporting = true
@@ -509,33 +505,33 @@ ColumnLayout {
                         Rectangle {
                             visible: details.fields.length > 0 || file.index > 0
                             anchors.left: parent.left
-                            anchors.leftMargin: 12
+                            anchors.leftMargin: theme.spaceXl
                             anchors.right: parent.right
                             height: 1
-                            color: palette.mid
+                            color: theme.mid
                         }
 
                         RowLayout {
                             anchors.left: parent.left
-                            anchors.leftMargin: 12
+                            anchors.leftMargin: theme.spaceXl
                             anchors.right: parent.right
-                            anchors.rightMargin: 6
+                            anchors.rightMargin: theme.spaceS
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: 4
+                            spacing: theme.spaceXs
 
                             Label {
                                 text: file.index === 0 ? qsTr("Files") : ""
                                 Layout.preferredWidth: 118
-                                color: palette.placeholderText
-                                font.pixelSize: 11
+                                color: theme.placeholderText
+                                font.pixelSize: theme.fontCaption
                             }
                             Label {
                                 objectName: "detailsFile:" + file.modelData.name
                                 Layout.fillWidth: true
                                 text: file.modelData.name + "  ·  " + file.modelData.size
                                 elide: Text.ElideMiddle
-                                color: palette.windowText
-                                font.pixelSize: 12
+                                color: theme.windowText
+                                font.pixelSize: theme.fontSmall
                             }
                         }
                     }
@@ -549,45 +545,45 @@ ColumnLayout {
         visible: !!details.entry.hasTotp
         Layout.fillWidth: true
         Layout.preferredHeight: visible ? totpColumn.implicitHeight + 24 : 0
-        radius: 10
-        color: palette.base
+        radius: theme.radiusL
+        color: theme.base
         border.width: 1
-        border.color: palette.mid
+        border.color: theme.mid
 
         ColumnLayout {
             id: totpColumn
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.leftMargin: 12
-            anchors.rightMargin: 6
-            anchors.topMargin: 12
-            spacing: 8
+            anchors.leftMargin: theme.spaceXl
+            anchors.rightMargin: theme.spaceS
+            anchors.topMargin: theme.spaceXl
+            spacing: theme.spaceM
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: theme.spaceM
                 Label {
                     text: qsTr("One-time code")
                     Layout.preferredWidth: 118
                     Layout.alignment: Qt.AlignVCenter
-                    color: palette.placeholderText
-                    font.pixelSize: 11
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontCaption
                 }
                 Label {
                     objectName: "detailsTotpCode"
                     text: details.loading ? "······" : details.totpDisplay
                     Layout.alignment: Qt.AlignVCenter
-                    color: palette.highlight
+                    color: theme.highlight
                     font.family: "monospace"
-                    font.pixelSize: 22
+                    font.pixelSize: theme.fontHeadline
                     font.weight: Font.DemiBold
                 }
                 Label {
                     Layout.alignment: Qt.AlignVCenter
                     text: qsTr("%1 s").arg(details.remaining)
-                    color: palette.placeholderText
-                    font.pixelSize: 10
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontTiny
                 }
                 Item { Layout.fillWidth: true }
                 OverlayButton {
@@ -595,8 +591,7 @@ ColumnLayout {
                     variant: "quiet"
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 28
-                    fontSize: 13
-                    text: "⧉"
+                    iconName: "copy"
                     enabled: !details.loading && details.totpCode.length > 0
                     onClicked: details.copyTotp()
                     ToolTip.visible: hovered
@@ -611,23 +606,23 @@ ColumnLayout {
         objectName: "passkeyExportPanel"
         visible: details.passkeyExporting
         Layout.fillWidth: true
-        spacing: 8
+        spacing: theme.spaceM
 
         Label {
             Layout.fillWidth: true
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
+            Layout.leftMargin: theme.spaceXl
+            Layout.rightMargin: theme.spaceXl
             text: qsTr("The file holds the passkey itself. Anyone who gets it can sign in as you, so import it into the other password manager right away and then delete the file.")
             wrapMode: Text.WordWrap
-            color: palette.windowText
-            font.pixelSize: 11
+            color: theme.windowText
+            font.pixelSize: theme.fontCaption
         }
-        TextField {
+        TesseraTextField {
             id: passkeyPassword
             objectName: "passkeyExportPassword"
             Layout.fillWidth: true
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
+            Layout.leftMargin: theme.spaceXl
+            Layout.rightMargin: theme.spaceXl
             echoMode: TextInput.Password
             placeholderText: qsTr("Master password")
             enabled: throttleSeconds === 0
@@ -637,12 +632,12 @@ ColumnLayout {
             objectName: "passkeyExportThrottle"
             visible: details.throttleSeconds > 0
             Layout.fillWidth: true
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
+            Layout.leftMargin: theme.spaceXl
+            Layout.rightMargin: theme.spaceXl
             wrapMode: Text.WordWrap
             text: details.throttleMessage
-            color: palette.danger
-            font.pixelSize: 11
+            color: theme.danger
+            font.pixelSize: theme.fontCaption
         }
         RowLayout {
             Layout.fillWidth: true
@@ -685,12 +680,12 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Layout.topMargin: 0
-        spacing: 6
+        spacing: theme.spaceS
 
         OverlayButton {
             objectName: "detailsBackButton"
             visible: !details.embedded
-            text: "←"
+            iconName: "back"
             Layout.preferredWidth: 40
             onClicked: details.closeRequested()
             ToolTip.visible: hovered

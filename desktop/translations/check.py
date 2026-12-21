@@ -14,7 +14,7 @@ IDENTICAL_ALLOWED = {
     'Samsung Internet', 'DuckDuckGo', 'Vanadium', '1Password', 'Bitwarden', 'Login', 'MM/YY', 'Name', 'Note', 'Notes', 'PIN',
     'Passkey', 'Passphrase', 'Password', 'SMS', 'Secret', '%1 s', 'Super+P', 'TOTP', 'Tessera', 'Visible',
     '1 login', '%1 logins', '1 note', '%1 notes', '1 passkey', '%1 passkeys',
-    'Website', 'Websites', 'ssh-ed25519 AAAA…', 'tesserad: {error}', '{}: {error}', 'System',
+    'Website', 'Websites', 'Wi-Fi', '2FA', 'ssh-ed25519 AAAA…', 'tesserad: {error}', '{}: {error}', 'System',
 }
 CYRILLIC_TESSERA = re.compile(r'[Тт][её][сс][её][рp]', re.IGNORECASE)
 JAPANESE_TESSERA = re.compile(r'テッセラ|テセラ')
@@ -88,6 +88,8 @@ def check_current():
                 seen_in.setdefault(src, set()).add(ctx_name)
                 translation = msg.find('translation')
                 text = (translation.text if translation is not None else '') or ''
+                if translation is not None and msg.get('numerus') == 'yes':
+                    text = ' '.join(form.text or '' for form in translation.findall('numerusform'))
                 if translation is not None and translation.attrib.get('type') in ('obsolete', 'unfinished', 'vanished') or not text.strip():
                     problems.append(f'{lang}.ts: no translation for {src!r}')
                 else:

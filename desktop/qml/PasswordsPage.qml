@@ -7,6 +7,10 @@ Item {
     id: page
     required property var main
     function resetEditor() { entryPane.resetEditor() }
+    function tagTint(tag) {
+        const tints = { "note": theme.warning, "card": theme.danger, "ssh": theme.placeholderText, "wifi": theme.highlight, "app": theme.synced, "totp": theme.synced, "passkey": theme.highlight, "files": theme.placeholderText }
+        return tints[tag] || theme.placeholderText
+    }
     function scrollToEntry(index) { entryList.positionViewAtIndex(index, ListView.Contain) }
 
     TesseraPalette { id: theme }
@@ -323,7 +327,7 @@ Item {
                     readonly property bool selected: main.selectedPaths.indexOf(modelData.path) >= 0 || main.selectedPath === modelData.path
                     readonly property bool selecting: main.selectedPaths.length > 0
                     readonly property bool ticked: main.selectedPaths.indexOf(modelData.path) >= 0
-                    readonly property var entryTags: (modelData.tags || "").split(",").filter(tag => tag.length > 0 && theme.tagLabels[tag] !== undefined)
+                    readonly property var entryTags: (modelData.tags || "").split(",").filter(tag => tag.length > 0 && theme.tagLabels && theme.tagLabels[tag] !== undefined).map(tag => ({ "key": tag, "label": theme.tagLabels[tag], "tint": page.tagTint(tag) }))
                     objectName: "entryRow:" + modelData.title
                     width: entryList.width
                     height: 50
@@ -394,19 +398,19 @@ Item {
                                 Repeater {
                                     model: maskRow.entryTags
                                     Rectangle {
-                                        required property string modelData
-                                        objectName: "entryTag:" + modelData
+                                        required property var modelData
+                                        objectName: "entryTag:" + modelData.key
                                         width: tagLabel.implicitWidth + 2 * theme.spaceS
                                         height: 18
                                         radius: height / 2
-                                        color: Qt.rgba(theme.tagTints[modelData].r, theme.tagTints[modelData].g, theme.tagTints[modelData].b, 0.14)
+                                        color: Qt.rgba(modelData.tint.r, modelData.tint.g, modelData.tint.b, 0.14)
                                         border.width: 1
-                                        border.color: Qt.rgba(theme.tagTints[modelData].r, theme.tagTints[modelData].g, theme.tagTints[modelData].b, 0.28)
+                                        border.color: Qt.rgba(modelData.tint.r, modelData.tint.g, modelData.tint.b, 0.28)
                                         Label {
                                             id: tagLabel
                                             anchors.centerIn: parent
-                                            text: theme.tagLabels[modelData]
-                                            color: theme.tagTints[modelData]
+                                            text: modelData.label
+                                            color: modelData.tint
                                             font.pixelSize: theme.fontTiny
                                         }
                                     }

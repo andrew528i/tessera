@@ -1,0 +1,2 @@
+Novedades de 1.3:
+- Las notas se pueden escribir en Markdown: títulos, listas, listas de tareas, tablas y enlaces; se desactiva por nota en Formato (Markdown)

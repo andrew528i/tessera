@@ -58,7 +58,8 @@ Full instructions for each platform are in [Computer](docs/desktop.md) and [Andr
 ## Features
 
 - Autofill in apps and browsers, a strong password on every sign-up, save prompts for logins and Wi-Fi passwords, passkeys through Credential Manager
-- Logins, notes, cards, TOTP codes, groups, multi-select, History, Trash, password check and a password generator
+- Logins, notes (Markdown with headings, lists, checklists, tables and links), cards, TOTP codes, groups, multi-select, History, Trash, password check and a password generator
+- Search goes through note bodies too, on the phone and in the core the desktop uses
 - Encrypted backups, import from other password managers with a review before anything changes and source logos on every list
 - Sync directly between your devices, with post-quantum cryptography end to end; a locked device still relays encrypted changes
 - Light and dark themes, one lock setting for every surface, nine interface languages

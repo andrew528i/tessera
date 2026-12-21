@@ -1165,28 +1165,32 @@ impl Tessera {
         })
     }
 
-    pub fn delete_hidden_space(&self, password: String) -> Outcome<()> {
+    pub fn delete_hidden_space(&self, password: String) -> Outcome<bool> {
         let password = Zeroizing::new(password);
-        let mut guard = lock(&self.vault);
-        if guard.as_ref().is_some_and(|vault| vault.space() == tessera_core::Space::Hidden) {
+        let inside = {
+            let guard = lock(&self.vault);
+            let vault = guard.as_ref().ok_or(TesseraError::Locked)?;
+            vault.space() == tessera_core::Space::Hidden
+        };
+        if inside {
+            let mut guard = lock(&self.vault);
             let vault = guard.as_mut().ok_or(TesseraError::Locked)?;
+            if vault.space() != tessera_core::Space::Hidden {
+                return Err(TesseraError::Locked);
+            }
             vault.confirm_hidden_password(password.as_bytes())?;
             vault.delete_hidden_space()?;
             *guard = None;
             *lock(&self.hidden_last) = None;
-            return Ok(());
+            return Ok(true);
         }
-        if guard.is_none() {
-            return Err(TesseraError::Locked);
-        }
-        let mut hidden = Vault::unlock(&self.replica, password.as_bytes())?;
-        if hidden.space() != tessera_core::Space::Hidden {
-            return Err(TesseraError::WrongPassword);
-        }
+        let mut hidden = Vault::open_hidden(&self.replica, password.as_bytes())?;
         hidden.delete_hidden_space()?;
-        let current = guard.as_mut().ok_or(TesseraError::Locked)?;
-        current.refresh()?;
-        Ok(())
+        drop(hidden);
+        self.with(|vault| {
+            vault.refresh()?;
+            Ok(false)
+        })
     }
 
     pub fn hidden_status(&self) -> Outcome<Option<HiddenInfo>> {

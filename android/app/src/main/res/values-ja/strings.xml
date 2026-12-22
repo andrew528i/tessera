@@ -99,8 +99,9 @@
     <string name="core_hidden_password_short">隠しパスワードは 8 文字以上にしてください</string>
     <string name="core_hidden_password_same">隠しパスワードは通常のパスワードと異なる必要があります</string>
     <string name="core_hidden_already_exists">そのパスワードは別の隠しスペースで使われています</string>
-    <string name="core_hidden_waiting_for_change">隠しスペースを変更する前に、次の端末を更新してください: %1$s</string>
-    <string name="core_hidden_waiting_for_save">Tessera のロックを解除して、このログインをもう一度保存してください</string>
+    <string name="core_hidden_waiting_for_change">隠しスペースを変更する前に、次の端末を更新してください：%1$s</string>
+    <string name="core_hidden_waiting_for_save">この保存を保持するには、すべてのデバイスを更新してください</string>
+    <string name="core_locked_save_unlock_first">Tessera がロックされている間は、このログインをまだ保存できません。Tessera のロックを解除して、もう一度保存してください</string>
     <string name="core_biometrics_ordinary_only">生体認証では通常のスペースだけが開きます</string>
     <string name="core_hidden_delete_inside">削除するには隠しスペースを開いてください</string>
 </resources>

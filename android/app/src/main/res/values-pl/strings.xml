@@ -100,7 +100,8 @@
     <string name="core_hidden_password_same">Ukryte hasło musi różnić się od zwykłego hasła</string>
     <string name="core_hidden_already_exists">To hasło jest już używane przez inną ukrytą przestrzeń</string>
     <string name="core_hidden_waiting_for_change">Zaktualizuj te urządzenia, zanim zmienisz ukrytą przestrzeń: %1$s</string>
-    <string name="core_hidden_waiting_for_save">Odblokuj Tessera i zapisz ten login ponownie</string>
+    <string name="core_hidden_waiting_for_save">Wszystkie urządzenia muszą zostać zaktualizowane, aby zachować ten zapis</string>
+    <string name="core_locked_save_unlock_first">Tego loginu nie można jeszcze zachować, gdy Tessera jest zablokowana. Odblokuj Tessera i zapisz go ponownie</string>
     <string name="core_biometrics_ordinary_only">Biometria otwiera tylko zwykłą przestrzeń</string>
     <string name="core_hidden_delete_inside">Otwórz ukrytą przestrzeń, aby ją usunąć</string>
 </resources>

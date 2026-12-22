@@ -103,8 +103,9 @@ Button {
 
     background: Rectangle {
         radius: theme.radiusS
-        border.width: control.activeFocus || control.selected ? 1 : (control.primary || control.quiet ? 0 : 1)
-        border.color: control.activeFocus ? theme.highlight
+        border.width: control.activeFocus && control.primary ? 2 : control.activeFocus || control.selected ? 1 : (control.primary || control.quiet ? 0 : 1)
+        border.color: control.activeFocus && control.primary ? theme.windowText
+            : control.activeFocus ? theme.highlight
             : control.selected ? theme.highlight
             : control.danger ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.42)
             : theme.mid

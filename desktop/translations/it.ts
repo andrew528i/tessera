@@ -3192,6 +3192,17 @@
         <source>Search</source>
         <translation>Cerca</translation>
     </message>
+    <message>
+        <source>Copied</source>
+        <translation>Copiato</translation>
+    </message>
+    <message numerus="yes">
+        <source>Copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Copiato. Gli appunti si svuotano tra %n secondo.</numerusform>
+            <numerusform>Copiato. Gli appunti si svuotano tra %n secondi.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>

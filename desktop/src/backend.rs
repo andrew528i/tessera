@@ -61,7 +61,7 @@ pub mod qobject {
         fn error_shown(self: Pin<&mut Backend>, message: QString);
         #[qsignal]
         #[cxx_name = "typingFailed"]
-        fn typing_failed(self: Pin<&mut Backend>, message: QString, offer_copy: bool);
+        fn typing_failed(self: Pin<&mut Backend>, message: QString, offer_copy: bool, secret: bool);
         #[qsignal]
         #[cxx_name = "copyWithdrawn"]
         fn copy_withdrawn(self: Pin<&mut Backend>);
@@ -812,7 +812,7 @@ impl Backend {
             Update::StatusChanged => self.as_mut().status_changed(),
             Update::Screen { screen, data } => self.screen_ready(text(screen), text(&data)),
             Update::UndoAvailable(available) => self.as_mut().set_undo_available(available),
-            Update::TypingFailed { message, offer_copy } => self.typing_failed(text(&crate::native::tr(&message)), offer_copy),
+            Update::TypingFailed { message, offer_copy, secret } => self.typing_failed(text(&crate::native::tr(&message)), offer_copy, secret),
             Update::WithdrawCopy => self.copy_withdrawn(),
         }
     }

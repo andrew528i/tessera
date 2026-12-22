@@ -30,6 +30,7 @@ ApplicationWindow {
     property bool statusError: false
     property int clipboardSeconds: 15
     property bool copyOffer: false
+    property bool copySecret: false
     property bool vaultExists: true
     property bool undoAvailable: false
     property bool focusFollowsMouse: false
@@ -264,12 +265,12 @@ ApplicationWindow {
             { "keys": "Ctrl+3", "label": qsTr("CVV"), "action": "slot-3" },
             { "keys": "Ctrl+4", "label": qsTr("Card holder"), "action": "slot-4" },
             { "keys": "Ctrl+5", "label": qsTr("PIN"), "action": "slot-5" },
-            { "keys": "Ctrl+Alt+1…5", "label": qsTr("Copy instead"), "action": "" }
+            { "keys": "Ctrl+Alt+1…5", "label": qsTr("Copy"), "action": "" }
         ] : [
             { "keys": "Ctrl+1", "label": qsTr("Username"), "action": "username" },
             { "keys": "Ctrl+2", "label": qsTr("Password"), "action": "password" },
             { "keys": "Ctrl+3", "label": qsTr("TOTP"), "action": "totp" },
-            { "keys": "Ctrl+Alt+1…3", "label": qsTr("Copy instead"), "action": "copy-password" }
+            { "keys": "Ctrl+Alt+1…3", "label": qsTr("Copy"), "action": "copy-password" }
         ]).concat([
             { "keys": "Ctrl+0", "label": qsTr("Code"), "action": "sms" },
             { "keys": "Ctrl+Enter", "label": qsTr("Open URL"), "action": "open" },
@@ -736,12 +737,24 @@ ApplicationWindow {
         Qt.callLater(focusCurrentField)
     }
 
-    function offerCopy(message, offered) {
+    onStatusChanged: copyOffer = false
+
+    function offerCopy(message, offered, secret) {
         showError(message)
         copyOffer = offered
+        copySecret = secret
         if (offered) {
             Qt.callLater(() => copyInsteadButton.forceActiveFocus())
         }
+    }
+
+    function acceptCopy() {
+        if (!copyOffer) {
+            return
+        }
+        const secret = copySecret
+        copyOfferAccepted()
+        showStatus(secret ? qsTr("Copied. The clipboard clears in %n seconds.", "", clipboardSeconds) : qsTr("Copied"))
     }
 
     function showError(message) {
@@ -2070,17 +2083,16 @@ ApplicationWindow {
                 OverlayButton {
                     id: copyInsteadButton
                     objectName: "copyInsteadButton"
-                    visible: window.copyOffer && window.statusError
+                    visible: window.copyOffer
                     anchors.right: undoButton.visible ? undoButton.left : parent.right
                     anchors.rightMargin: theme.spaceXs
                     anchors.verticalCenter: parent.verticalCenter
                     variant: "primary"
                     compact: true
-                    fontSize: theme.fontTiny
                     text: qsTr("Copy instead")
                     Keys.onReturnPressed: clicked()
                     Keys.onEnterPressed: clicked()
-                    onClicked: window.copyOfferAccepted()
+                    onClicked: window.acceptCopy()
                 }
             }
 
@@ -2227,8 +2239,8 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+D"; onActivated: window.detailsAction() }
     Shortcut { sequence: "Ctrl+E"; enabled: window.view === "details" || window.view === "list"; onActivated: window.view === "details" ? window.editDetails() : window.startEdit(window.currentEntry()) }
     Shortcut { sequence: "Ctrl+Shift+O"; enabled: window.view === "details"; onActivated: window.openInMain() }
-    Shortcut { sequence: "Return"; enabled: window.view === "details"; onActivated: window.detailsEnter() }
-    Shortcut { sequence: "Enter"; enabled: window.view === "details"; onActivated: window.detailsEnter() }
+    Shortcut { sequence: "Return"; enabled: window.view === "details" && !copyInsteadButton.activeFocus; onActivated: window.detailsEnter() }
+    Shortcut { sequence: "Enter"; enabled: window.view === "details" && !copyInsteadButton.activeFocus; onActivated: window.detailsEnter() }
     Shortcut { sequence: "Return"; enabled: window.view === "groups" && !groupManager.creatingNew && !groupManager.editingPath; onActivated: groupManager.activate() }
     Shortcut { sequence: "Enter"; enabled: window.view === "groups" && !groupManager.creatingNew && !groupManager.editingPath; onActivated: groupManager.activate() }
     Shortcut { sequence: "PgDown"; enabled: window.view === "details"; onActivated: entryDetails.scrollBy(1) }
@@ -2246,15 +2258,15 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+W"; enabled: window.view === "editor"; onActivated: window.requestDiscard() }
     Shortcut { sequence: "Ctrl+H"; enabled: window.unlockVisible; onActivated: window.showMasterPassword = !window.showMasterPassword }
     Shortcut { sequence: "Ctrl+L"; onActivated: window.lockRequested() }
-    Shortcut { sequence: "Ctrl+C"; enabled: copyInsteadButton.visible; onActivated: window.copyOfferAccepted() }
+    Shortcut { sequence: "Ctrl+C"; enabled: copyInsteadButton.visible; onActivated: window.acceptCopy() }
     Shortcut { sequence: "Delete"; onActivated: window.deleteAction() }
     Shortcut { sequence: "Ctrl+P"; enabled: window.view === "list"; onActivated: window.showGenerated() }
     Shortcut { sequence: "Ctrl+I"; enabled: window.view === "list"; onActivated: window.showImportExport() }
     Shortcut { sequence: "Ctrl+Shift+A"; enabled: window.view === "list"; onActivated: window.showActivity() }
     Shortcut { sequence: "Ctrl+R"; enabled: window.view === "generated"; onActivated: window.requestFreshPassword() }
     Shortcut { sequence: "Ctrl+S"; enabled: window.view === "generated"; onActivated: generatedView.save() }
-    Shortcut { sequence: "Return"; enabled: window.view === "generated"; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
-    Shortcut { sequence: "Enter"; enabled: window.view === "generated"; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
+    Shortcut { sequence: "Return"; enabled: window.view === "generated" && !copyInsteadButton.activeFocus; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
+    Shortcut { sequence: "Enter"; enabled: window.view === "generated" && !copyInsteadButton.activeFocus; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
     Shortcut { sequence: "Ctrl+H"; enabled: window.view === "generated"; onActivated: generatedView.revealed = !generatedView.revealed }
     Shortcut { sequence: "Up"; enabled: window.view === "generated"; onActivated: generatedView.moveSelection(-1) }
     Shortcut { sequence: "Down"; enabled: window.view === "generated"; onActivated: generatedView.moveSelection(1) }

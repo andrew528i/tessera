@@ -110,8 +110,8 @@ Item {
         function onUndoAvailableChanged() {
             overlay.undoAvailable = backend.undoAvailable
         }
-        function onTypingFailed(message, offerCopy) {
-            overlay.offerCopy(message, offerCopy)
+        function onTypingFailed(message, offerCopy, secret) {
+            overlay.offerCopy(message, offerCopy, secret)
         }
         function onCopyWithdrawn() {
             overlay.copyOffer = false

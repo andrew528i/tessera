@@ -78,7 +78,7 @@ pub enum Update {
     StatusChanged,
     Screen { screen: &'static str, data: String },
     UndoAvailable(bool),
-    TypingFailed { message: String, offer_copy: bool },
+    TypingFailed { message: String, offer_copy: bool, secret: bool },
     WithdrawCopy,
 }
 
@@ -342,6 +342,11 @@ impl Controller {
     fn reveal(&mut self) {
         self.last_activity = self.clock.uptime();
         self.cancel_pending_value();
+        if self.follows_windows && self.own_window_active && !self.window.visible && !self.target.is_empty() {
+            self.target.clear();
+            self.last_search.clear();
+            self.ui(Update::TargetContext { caption: String::new(), class: String::new(), desktop: String::new() });
+        }
         if self.last_search_time.is_none_or(|time| self.clock.uptime().saturating_sub(time) > SEARCH_MEMORY) {
             self.last_search.clear();
         }
@@ -376,6 +381,7 @@ impl Controller {
 
     pub fn target_changed(&mut self, window: String, caption: String, class: String, desktop: String, external: bool) {
         window.clone_into(&mut self.current_target.lock().unwrap_or_else(PoisonError::into_inner));
+        self.own_window_active = !external;
         if !external {
             return;
         }
@@ -454,6 +460,7 @@ impl Controller {
     }
 
     pub fn select_value(&mut self, path: String, field: String, action: String, totp_period: i32) {
+        self.withdraw_copy_offer();
         if self.value_busy(&action) {
             return;
         }
@@ -487,6 +494,7 @@ impl Controller {
     }
 
     pub fn select_sms(&mut self, code: Zeroizing<String>, action: String) {
+        self.withdraw_copy_offer();
         if self.value_busy(&action) {
             return;
         }
@@ -496,6 +504,7 @@ impl Controller {
     }
 
     pub fn use_generated(&mut self, id: String, password: Zeroizing<String>, place: String, action: String) {
+        self.withdraw_copy_offer();
         if self.value_busy(&action) {
             return;
         }
@@ -1385,13 +1394,17 @@ impl Controller {
         let Err(failure) = typed else {
             return;
         };
+        if failure.message.is_empty() {
+            return;
+        }
         self.typing_failed(failure.message, failure.offer_copy, value);
     }
 
     fn typing_failed(&mut self, message: String, offer_copy: bool, value: Option<(Zeroizing<String>, bool)>) {
         eprintln!("Auto-Type stopped: {message}");
         self.offered = value.filter(|_| offer_copy);
-        self.ui(Update::TypingFailed { message, offer_copy: self.offered.is_some() });
+        let secret = self.offered.as_ref().is_some_and(|(_, secret)| *secret);
+        self.ui(Update::TypingFailed { message, offer_copy: self.offered.is_some(), secret });
     }
 
     pub fn accept_copy_offer(&mut self) {
@@ -1399,7 +1412,6 @@ impl Controller {
             return;
         };
         self.ui(Update::WithdrawCopy);
-        self.ui(Update::Hide);
         self.copy_value(value, secret);
     }
 
@@ -2489,18 +2501,18 @@ impl Controller {
             return;
         }
         let refusal = if valid_until > 0.0 && self.clock.wall() >= valid_until {
-            Some(crate::native::tr("The TOTP expired. Auto-Type stopped; nothing was copied."))
+            Some((crate::native::tr("The TOTP expired. Auto-Type stopped; nothing was copied."), false))
         } else if self.follows_windows && expected.is_empty() {
-            Some(crate::native::tr("Target window is unknown. Auto-Type stopped; nothing was copied."))
+            Some((crate::native::tr("Target window is unknown. Auto-Type stopped; nothing was copied."), true))
         } else if self.follows_windows && expected != self.target {
-            Some(crate::native::tr("Window changed. Auto-Type stopped; nothing was copied."))
+            Some((crate::native::tr("Window changed. Auto-Type stopped; nothing was copied."), true))
         } else {
             None
         };
-        if let Some(message) = refusal {
+        if let Some((message, offer_copy)) = refusal {
             self.typing_finished();
-            self.typing_value = None;
-            self.typing_failed(message, false, None);
+            let value = self.typing_value.take();
+            self.typing_failed(message, offer_copy, value);
             return;
         }
         self.effects.push(Effect::Type { text: value, expected, valid_until });
@@ -2770,6 +2782,7 @@ impl Controller {
         if !self.client.unlocked() {
             self.unlock_required();
         }
+        self.withdraw_copy_offer();
         let message = if message.is_empty() { "Tessera request failed" } else { message };
         eprintln!("Desktop error: {message}");
         self.ui(Update::Error(message.to_owned()));
@@ -2944,7 +2957,7 @@ mod tests {
                     Update::ClearSecrets => "clear secrets".to_owned(),
                     Update::Entries { entries, .. } => format!("entries {}", entries.len()),
                     Update::Error(message) => format!("error {message}"),
-                    Update::TypingFailed { message, offer_copy } => format!("typing failed {offer_copy} {message}"),
+                    Update::TypingFailed { message, offer_copy, secret } => format!("typing failed {offer_copy} {secret} {message}"),
                     Update::WithdrawCopy => "withdraw copy".to_owned(),
                     Update::Status(message) => format!("status {message}"),
                     Update::Duplicate { path, .. } => format!("duplicate {path}"),
@@ -3308,7 +3321,7 @@ mod tests {
         controller.type_value(1, "old-window".into(), secret("secret"), 0.0);
         let effects = controller.take_effects();
         assert!(copies(&effects).is_empty() && typed(&effects).is_empty());
-        assert!(updates(&effects).last().unwrap().starts_with("typing failed false Window changed."));
+        assert!(updates(&effects).last().unwrap().starts_with("typing failed false false Window changed."));
         target(controller, "");
         for expected in ["old-window", ""] {
             controller.type_value(1, expected.into(), secret("secret"), 0.0);
@@ -3467,11 +3480,11 @@ mod tests {
         let effects = controller.take_effects();
         assert!(copies(&effects).is_empty(), "nothing reaches the clipboard on its own");
         assert!(!effects.iter().any(|effect| matches!(effect, Effect::Notify(_))));
-        assert_eq!(updates(&effects).last().unwrap(), "typing failed true Auto-Type was not allowed. Copy the value instead.");
+        assert_eq!(updates(&effects).last().unwrap(), "typing failed true true Auto-Type was not allowed. Copy the value instead.");
         controller.accept_copy_offer();
         let effects = controller.take_effects();
         assert_eq!(copies(&effects), [("secret".to_owned(), true)]);
-        assert_eq!(updates(&effects), ["withdraw copy", "hide"]);
+        assert_eq!(updates(&effects), ["withdraw copy"], "the overlay stays to confirm the copy");
         assert_eq!(later(effects).len(), 1, "the copied secret is cleared like any other");
         controller.accept_copy_offer();
         assert!(copies(&controller.take_effects()).is_empty(), "an offer is used once");
@@ -3489,9 +3502,54 @@ mod tests {
         controller.typing_value = Some((secret("secret"), true));
         controller.typing_done(Err(crate::platform::TypeFailure::stop("Window changed during Auto-Type. Typing stopped.".into())));
         let effects = controller.take_effects();
-        assert_eq!(updates(&effects).last().unwrap(), "typing failed false Window changed during Auto-Type. Typing stopped.");
+        assert_eq!(updates(&effects).last().unwrap(), "typing failed false false Window changed during Auto-Type. Typing stopped.");
         controller.accept_copy_offer();
-        assert!(copies(&controller.take_effects()).is_empty(), "a changed window never offers the secret");
+        assert!(copies(&controller.take_effects()).is_empty(), "a failure without an offer keeps no secret");
+
+        let offered = |controller: &mut Controller| {
+            controller.typing_active = true;
+            controller.typing_value = Some((secret("old secret"), true));
+            controller.typing_done(Err(crate::platform::TypeFailure::offer("Auto-Type was not allowed. Copy the value instead.".into())));
+            controller.take_effects();
+        };
+        offered(controller);
+        controller.select_sms(secret("123456"), "copy".into());
+        assert!(updates(&controller.take_effects()).contains(&"withdraw copy".to_owned()), "the next value action takes the offer back");
+        controller.accept_copy_offer();
+        assert!(copies(&controller.take_effects()).is_empty());
+        offered(controller);
+        controller.failed("The entry could not be saved.");
+        assert!(updates(&controller.take_effects()).contains(&"withdraw copy".to_owned()), "an unrelated error takes the offer back");
+        controller.accept_copy_offer();
+        assert!(copies(&controller.take_effects()).is_empty(), "the old secret is never copied next to another error");
+        controller.typing_active = true;
+        controller.typing_done(Err(crate::platform::TypeFailure::stop(String::new())));
+        assert!(!updates(&controller.take_effects()).iter().any(|update| update.starts_with("typing failed")), "a cancelled typing says nothing");
+    }
+
+    #[test]
+    fn opening_tessera_over_its_own_window_forgets_the_old_target() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.follows_windows = true;
+        controller.target_changed("browser".into(), "GitHub".into(), "firefox".into(), "firefox".into(), true);
+        controller.target_changed("main".into(), "Tessera".into(), "tessera".into(), "dev.panzer.tessera.Desktop".into(), false);
+        controller.take_effects();
+        controller.show();
+        let effects = controller.take_effects();
+        assert!(updates(&effects).contains(&"context   ".to_owned()), "{:?}", updates(&effects));
+        controller.value_generation = 1;
+        controller.typing_value = Some((secret("secret"), true));
+        controller.type_value(1, controller.target.clone(), secret("secret"), 0.0);
+        let effects = controller.take_effects();
+        assert!(typed(&effects).is_empty() && copies(&effects).is_empty());
+        assert_eq!(updates(&effects).last().unwrap(), "typing failed true true Target window is unknown. Auto-Type stopped; nothing was copied.");
+
+        controller.window.visible = true;
+        controller.target_changed("browser".into(), "GitHub".into(), "firefox".into(), "firefox".into(), true);
+        controller.target_changed("overlay".into(), "Tessera".into(), "tessera".into(), "dev.panzer.tessera.Desktop".into(), false);
+        controller.show_unlock();
+        assert_eq!(controller.target, "browser", "a shortcut pressed while the overlay is open keeps the target");
     }
 
     #[test]
@@ -3512,7 +3570,7 @@ mod tests {
         let effects = controller.take_effects();
         assert!(typed(&effects).is_empty());
         assert!(!controller.typing_active, "a refusal before typing frees the overlay");
-        assert_eq!(updates(&effects), ["loading false", "typing failed false Window changed. Auto-Type stopped; nothing was copied."]);
+        assert_eq!(updates(&effects), ["loading false", "typing failed true true Window changed. Auto-Type stopped; nothing was copied."]);
 
         let token = pending(controller);
         controller.value_fetched(token, "/Work/GitHub", "totp", secret("123456"), "type", fixture.clock.wall() + 30.0);
@@ -3828,7 +3886,7 @@ mod tests {
         controller.window.status = TYPING_STATUS.into();
         controller.typing_done(Err(crate::platform::TypeFailure::stop("Window changed during Auto-Type. Typing stopped.".into())));
         assert!(!controller.typing_active);
-        assert_eq!(updates(&controller.take_effects()), ["loading false", "text ", "typing failed false Window changed during Auto-Type. Typing stopped."]);
+        assert_eq!(updates(&controller.take_effects()), ["loading false", "text ", "typing failed false false Window changed during Auto-Type. Typing stopped."]);
     }
 
     #[test]

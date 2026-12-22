@@ -321,11 +321,8 @@ fn person_name_words(raw: &str) -> bool {
     while let Some(offset) = raw[from..].find("name") {
         let start = from + offset;
         let end = start + 4;
-        let before = &raw[..start];
-        let blocked = before.ends_with("account ")
-            || before.ends_with("user ")
-            || before.ends_with("login ")
-            || before.ends_with("benutzer ");
+        let before = raw[..start].strip_suffix([' ', '_', '-']).unwrap_or("");
+        let blocked = ["account", "user", "login", "benutzer"].iter().any(|word| before.ends_with(word));
         if !blocked && !boundary_bad(raw[..start].chars().next_back(), false) && !boundary_bad(raw[end..].chars().next(), false) {
             return true;
         }
@@ -470,11 +467,11 @@ impl Field {
             .collect()
     }
 
-    fn autocomplete(&self) -> Vec<String> {
+    pub(crate) fn autocomplete(&self) -> Vec<String> {
         self.autocomplete.to_lowercase().split(' ').map(str::trim).filter(|token| !token.is_empty()).map(str::to_owned).collect()
     }
 
-    fn html_type(&self) -> String {
+    pub(crate) fn html_type(&self) -> String {
         self.html_type.to_lowercase()
     }
 
@@ -482,7 +479,7 @@ impl Field {
         self.inputmode.to_lowercase()
     }
 
-    fn words(&self) -> String {
+    pub(crate) fn words(&self) -> String {
         let parts = [
             self.id_entry.clone().unwrap_or_default(),
             self.hint.clone().unwrap_or_default(),
@@ -572,7 +569,7 @@ impl Field {
         if self.country_words() || self.country_hint() {
             return false;
         }
-        if (phone_words(&words) || self.phone_hint()) && !login_words(&words) {
+        if (phone_words(&words) || self.phone_hint()) && !login_words(&words) && !email_words(&words) {
             return false;
         }
         let autocomplete = self.autocomplete();
@@ -638,14 +635,14 @@ impl Field {
         current_words(&self.clean_words())
     }
 
-    fn explicit_username(&self) -> bool {
+    pub(crate) fn explicit_username(&self) -> bool {
         let words = self.clean_words();
         local_words(&words)
             || self.hints().iter().any(|hint| hint.contains("username") || hint.contains("nickname"))
             || self.autocomplete().iter().any(|token| token == "username" || token == "nickname")
     }
 
-    fn email_like(&self) -> bool {
+    pub(crate) fn email_like(&self) -> bool {
         self.html_type() == "email"
             || self.hints().iter().any(|hint| hint.contains("email"))
             || self.autocomplete().iter().any(|token| token == "email")

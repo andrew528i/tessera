@@ -2,6 +2,8 @@ pub mod activity;
 pub mod apps;
 pub mod attempts;
 pub mod backup;
+pub mod browser;
+pub mod checkout;
 pub mod clock;
 pub mod code;
 pub mod crypto;

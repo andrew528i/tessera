@@ -140,7 +140,7 @@ impl From<String> for Failure {
             return Failure::Message { message, raw };
         }
         if let Some(names) = raw.strip_prefix("devices to update before the hidden space can change: ") {
-            let message = crate::native::trn("Update these devices to change this hidden space: %1", &[names]);
+            let message = crate::native::trn("Update these devices to change this hidden space: %1.", &[names]);
             return Failure::Message { message, raw };
         }
         let message = crate::native::tr(&raw);
@@ -702,8 +702,8 @@ impl Client {
             }
         }
         if wifi {
-            let network = values.get("username").map(|network| network.trim().to_owned()).unwrap_or_default();
-            if network.is_empty() && original.is_empty() {
+            let network = values.get("username").map(|network| network.trim().to_owned());
+            if network.as_ref().map_or(original.is_empty(), String::is_empty) {
                 return Err(Failure::from("Network name is required"));
             }
             if let Some(urls) = values.get_mut("urls").filter(|urls| !urls.lines().any(is_settings_app)) {
@@ -1563,11 +1563,18 @@ mod tests {
         let cafe = vault.save("Cafe", "wifi", "", "", "", json!({ "username": "Cafe Guest", "urls": "https://cafe.example.com" })).unwrap();
         assert_eq!(vault.stored(&cafe)["urls"], format!("{SETTINGS_APP}\nhttps://cafe.example.com"));
         assert_eq!(vault.save("Office", "wifi", "", "", "", json!({ "username": " ", "password": "x" })).unwrap_err().message(), "Network name is required");
+        assert_eq!(vault.save("Office", "wifi", "", "", "", json!({ "password": "x" })).unwrap_err().message(), "Network name is required");
 
         let editable = vault.client.editable(&home).unwrap();
         vault.save("Wi-Fi Home 5G", "wifi", "", &home, &editable.snapshot, json!({ "password": "battery staple" })).unwrap();
         assert_eq!(vault.client.value(&home, "password").unwrap().as_str(), "battery staple");
         assert_eq!(vault.stored(&home)["urls"], SETTINGS_APP, "an edit keeps the entry a Wi-Fi network");
+        let editable = vault.client.editable(&home).unwrap();
+        assert_eq!(
+            vault.save("Wi-Fi Home 5G", "wifi", "", &home, &editable.snapshot, json!({ "username": "" })).unwrap_err().message(),
+            "Network name is required",
+            "an edit cannot take the network name away"
+        );
 
         match vault.save("Wi-Fi Home 5G", "wifi", "", "", "", json!({ "username": "Home 5G", "password": "other" })).unwrap_err() {
             Failure::Duplicate { path, message } => {
@@ -1582,7 +1589,7 @@ mod tests {
     fn a_hidden_space_waiting_for_devices_names_them() {
         let error = tessera_api::ApiError::new(ErrorCode::Invalid, "devices to update before the hidden space can change: Old laptop, Pixel 7");
         let failure = daemon_failure(&Request::Sync, error);
-        assert_eq!(failure.message(), "Update these devices to change this hidden space: Old laptop, Pixel 7");
+        assert_eq!(failure.message(), "Update these devices to change this hidden space: Old laptop, Pixel 7.");
         assert_eq!(failure.raw(), "devices to update before the hidden space can change: Old laptop, Pixel 7");
     }
 

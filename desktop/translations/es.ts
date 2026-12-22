@@ -535,6 +535,17 @@
         <source>Older version</source>
         <translation>Versión antigua</translation>
     </message>
+    <message>
+        <source>Not seen for a long time</source>
+        <translation>Sin conexión desde hace mucho</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not seen for %n days</source>
+        <translation>
+            <numerusform>Sin conexión desde hace %n día</numerusform>
+            <numerusform>Sin conexión desde hace %n días</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -827,6 +838,10 @@
     <message>
         <source>Share network</source>
         <translation>Compartir red</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
     </message>
 </context>
 <context>
@@ -3344,12 +3359,16 @@
         <translation>La bóveda se bloqueó, así que otros dispositivos ya no pueden conectarse.</translation>
     </message>
     <message>
-        <source>Update these devices to change this hidden space: %1</source>
-        <translation>Actualiza estos dispositivos para cambiar este espacio oculto: %1</translation>
-    </message>
-    <message>
         <source>Update your other devices to change this hidden space.</source>
         <translation>Actualiza tus otros dispositivos para cambiar este espacio oculto.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Actualiza estos dispositivos para cambiar este espacio oculto: %1.</translation>
+    </message>
+    <message>
+        <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
+        <translation>Si ya no usas alguno, abre Tessera con la contraseña maestra y quítalo en Dispositivos.</translation>
     </message>
 </context>
 <context>
@@ -3983,6 +4002,10 @@
             <numerusform>Copiado. El portapapeles se vacía en %n segundo.</numerusform>
             <numerusform>Copiado. El portapapeles se vacía en %n segundos.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Card or details</source>
+        <translation>Tarjeta o detalles</translation>
     </message>
 </context>
 <context>
@@ -6428,8 +6451,8 @@
         <translation>Esta red Wi-Fi ya está guardada. Cambia su nombre para conservar ambas o abre la guardada.</translation>
     </message>
     <message>
-        <source>Update these devices to change this hidden space: %1</source>
-        <translation>Actualiza estos dispositivos para cambiar este espacio oculto: %1</translation>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Actualiza estos dispositivos para cambiar este espacio oculto: %1.</translation>
     </message>
 </context>
 <context>
@@ -6613,8 +6636,12 @@
         <translation>Cerrar</translation>
     </message>
     <message>
-        <source>Scan this code with the camera of another phone to join the network</source>
-        <translation>Escanea este código con la cámara de otro teléfono para unirte a la red</translation>
+        <source>QR code for %1</source>
+        <translation>Código QR de %1</translation>
+    </message>
+    <message>
+        <source>Scan this code with your phone&apos;s camera to join the network</source>
+        <translation>Escanea este código con la cámara de tu teléfono para unirte a la red</translation>
     </message>
 </context>
 </TS>

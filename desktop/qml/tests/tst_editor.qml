@@ -499,8 +499,8 @@ OverlayTestCase {
         root.startAdd()
         compare(form.kind, "login")
         compare(findItem("entryKindButton:ssh"), null, "SSH keys cannot be created while they are hidden")
-        keyClick(Qt.Key_5, Qt.AltModifier)
-        compare(form.kind, "login")
+        keyClick(Qt.Key_4, Qt.AltModifier)
+        compare(form.kind, "login", "Alt+4 stays the SSH key and does nothing while SSH keys are hidden")
         click(item("entryKindButton:note"))
         title.text = "Wi-Fi"
         child("entryNotesField").text = "ASUS\ncorrect horse"
@@ -513,7 +513,9 @@ OverlayTestCase {
         root.startAdd()
         settle()
         const form = child("entryForm")
-        keyClick(Qt.Key_4, Qt.AltModifier)
+        form.websites = ["cafe.example.com"]
+        child("entryTotpField").text = "otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP"
+        keyClick(Qt.Key_5, Qt.AltModifier)
         compare(form.kind, "wifi")
         verify(item("entryKindButton:wifi").selected)
         verify(!child("entryUrlField").visible, "a Wi-Fi network has no websites")
@@ -548,6 +550,23 @@ OverlayTestCase {
         click(child("saveEntryButton"))
         compare(savedEntries[savedEntries.length - 1].values, { "password": "battery staple" }, "only the change is saved and the entry stays a Wi-Fi network")
         compare(savedEntries[savedEntries.length - 1].kind, "wifi")
+        root.discardEditor()
+
+        root.startEdit(wifi)
+        root.setEditorValues("/Wi-Fi Home 5G", { "username": "Home 5G", "password": "correct horse", "urls": "androidapp://com.android.settings", "notes": "", "totp": "" }, "snapshot wifi")
+        child("entryUsernameField").text = ""
+        verify(!child("saveEntryButton").enabled, "an edit cannot take the network name away")
+        child("entryUsernameField").text = "Studio "
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].title, "Wi-Fi Studio", "the automatic title follows the renamed network")
+        compare(savedEntries[savedEntries.length - 1].values, { "username": "Studio" }, "the name is saved without stray spaces")
+        root.discardEditor()
+
+        root.startEdit(withChanges(wifi, { "title": "Router upstairs" }))
+        root.setEditorValues("/Wi-Fi Home 5G", { "username": "Home 5G", "password": "correct horse", "urls": "androidapp://com.android.settings", "notes": "", "totp": "" }, "snapshot wifi")
+        child("entryUsernameField").text = "Studio"
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].title, "Router upstairs", "a title the user chose stays")
     }
 
     function test_card_fields_are_shown_masked_and_saved_plain() {

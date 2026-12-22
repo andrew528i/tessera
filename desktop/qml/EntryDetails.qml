@@ -59,6 +59,9 @@ ColumnLayout {
     readonly property string totpDisplay: details.totpCode.length === 6 ? details.totpCode.slice(0, 3) + " " + details.totpCode.slice(3) : details.totpCode
     readonly property bool totpShown: !loading && totpCode.length > 0 && !totpExpired
     readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "ssh": qsTr("SSH key") })
+    readonly property string kindLabel: tags.indexOf("wifi") >= 0 ? qsTr("Wi-Fi") : kindLabels[entry.kind] || ""
+    property real maxDialogHeight: 0
+    readonly property real dialogHeight: shareNetworkDialog.visible ? shareNetworkDialog.implicitHeight : 0
     property bool pageActive: true
     spacing: embedded ? theme.spaceXxl : theme.spaceM
 
@@ -74,7 +77,33 @@ ColumnLayout {
     signal historyRequested()
     signal passkeyExportRequested(string path, string password, string file)
 
+    Keys.onLeftPressed: event => {
+        event.accepted = isCard
+        if (isCard) {
+            showCardPage(0)
+        }
+    }
+    Keys.onRightPressed: event => {
+        event.accepted = isCard
+        if (isCard) {
+            showCardPage(1)
+        }
+    }
+    onVisibleChanged: if (!visible) shareNetworkDialog.close()
+    onFieldsLoadedChanged: if (!fieldsLoaded) shareNetworkDialog.close()
+
+    Connections {
+        target: details.Window.window
+        ignoreUnknownSignals: true
+        function onVisibleChanged() {
+            if (!details.Window.window.visible) {
+                shareNetworkDialog.close()
+            }
+        }
+    }
+
     onEntryChanged: {
+        cardPages.sideways = 0
         cardPages.instant = true
         cardPages.currentIndex = 0
         cardPages.instant = false
@@ -123,6 +152,11 @@ ColumnLayout {
     }
 
     function scrollCardPages(event) {
+        const now = Date.now()
+        if (now - cardPages.lastWheel > 400) {
+            cardPages.sideways = 0
+        }
+        cardPages.lastWheel = now
         const across = event.pixelDelta.x !== 0 ? event.pixelDelta.x : event.angleDelta.x / 2
         const down = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2
         if (Math.abs(across) <= Math.abs(down)) {
@@ -368,7 +402,7 @@ ColumnLayout {
             Label {
                 objectName: "detailsKind"
                 Layout.fillWidth: true
-                text: [details.kindLabels[details.entry.kind] || "", details.entry.group || qsTr("General")].filter(part => part).join("  ·  ")
+                text: [details.kindLabel, details.entry.group || qsTr("General")].filter(part => part).join("  ·  ")
                 elide: Text.ElideRight
                 color: theme.placeholderText
                 font.pixelSize: details.embedded ? theme.fontBody : theme.fontCaption
@@ -453,6 +487,7 @@ ColumnLayout {
         objectName: "detailsCardPages"
         property int currentIndex: 0
         property real sideways: 0
+        property double lastWheel: 0
         property bool instant: false
         property real dragged: 0
         readonly property real step: width + theme.spaceXxl
@@ -462,9 +497,6 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: Math.max(cardPage.implicitHeight, cardFieldsPage.implicitHeight)
         clip: true
-        Keys.onLeftPressed: details.showCardPage(0)
-        Keys.onRightPressed: details.showCardPage(1)
-
         DragHandler {
             id: pageDrag
             target: null
@@ -895,6 +927,7 @@ ColumnLayout {
 
     ShareNetworkDialog {
         id: shareNetworkDialog
+        maxHeight: details.maxDialogHeight
     }
 
     MarkdownLinkDialog {

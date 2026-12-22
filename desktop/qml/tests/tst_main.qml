@@ -490,7 +490,7 @@ TestCase {
         openHiddenSpaces()
         verify(!named("hiddenCreate").visible && !named("hiddenNewPassword").visible, "a space is created from the ordinary vault")
         compare(named("hiddenIntro").text, "You are in this hidden space. Enter its password to delete it. To create another hidden space, unlock the ordinary vault with your master password.")
-        compare(named("hiddenWarning").text, "Update these devices to change this hidden space: Old laptop, Pixel 7")
+        compare(named("hiddenWarning").text, "Update these devices to change this hidden space: Old laptop, Pixel 7. If one is no longer in use, open Tessera with the master password and remove it in Devices.")
         compare(fake.count("loadDevices"), loads, "the hidden space screen does not look at the devices")
         verify(named("hiddenDeletePasswordField").activeFocus, "the password field is focused")
         compare(named("hiddenDelete").text, "Delete this hidden space")
@@ -3199,13 +3199,14 @@ TestCase {
         settle()
         tryVerify(() => named("deviceStatus:Pixel 7") !== null, 3000, "the device rows are shown")
         compare(named("deviceStatus:Desk").text, "This computer  ·  Version 1.3.0")
-        compare(named("deviceStatus:Pixel 7").text, "Needs an update  ·  Synced 2\u00a0d\u00a0ago  ·  Older version")
+        compare(named("deviceStatus:Pixel 7").text, "Synced 2\u00a0d\u00a0ago  ·  Older version")
         compare(named("deviceStatus:Old laptop").text, "Synced 45\u00a0d\u00a0ago  ·  Version 1.3.0", "the last contact counts even without a direct exchange")
         compare(named("deviceStatus:Tablet").text, "Synced 1\u00a0h\u00a0ago  ·  Version 1.2.9", "the newest contact is shown")
-        const warning = named("deviceStatus:Pixel 7").color
-        verify(Qt.colorEqual(named("deviceStatus:Old laptop").color, warning), "a long silent device stands out like one that is behind")
-        verify(!Qt.colorEqual(named("deviceStatus:Tablet").color, warning), "an older but working device does not")
-        verify(!Qt.colorEqual(named("deviceStatus:Desk").color, warning))
+        compare(named("deviceWarning:Pixel 7").text, "Needs an update", "the mark is said in words, not only by colour")
+        compare(named("deviceWarning:Old laptop").text, "Not seen for 45 days")
+        compare(named("deviceWarning:Tablet").text, "Needs an update", "an older release needs an update too, as on the phone")
+        verify(!named("deviceWarning:Desk").visible, "this computer is never marked")
+        verify(named("deviceWarning:Pixel 7").visible && named("deviceRow:Pixel 7").height > named("deviceRow:Desk").height, "the mark gets its own line")
         verify(named("removeDevice:Pixel 7").visible && named("removeDevice:Old laptop").visible, "both can be removed from their row")
     }
 

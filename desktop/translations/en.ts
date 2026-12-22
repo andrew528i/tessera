@@ -535,6 +535,17 @@
         <source>Older version</source>
         <translation>Older version</translation>
     </message>
+    <message>
+        <source>Not seen for a long time</source>
+        <translation>Not seen for a long time</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not seen for %n days</source>
+        <translation>
+            <numerusform>Not seen for %n day</numerusform>
+            <numerusform>Not seen for %n days</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -827,6 +838,10 @@
     <message>
         <source>Share network</source>
         <translation>Share network</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
     </message>
 </context>
 <context>
@@ -3344,12 +3359,16 @@
         <translation>The vault locked, so other devices can no longer connect.</translation>
     </message>
     <message>
-        <source>Update these devices to change this hidden space: %1</source>
-        <translation>Update these devices to change this hidden space: %1</translation>
-    </message>
-    <message>
         <source>Update your other devices to change this hidden space.</source>
         <translation>Update your other devices to change this hidden space.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Update these devices to change this hidden space: %1.</translation>
+    </message>
+    <message>
+        <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
+        <translation>If one is no longer in use, open Tessera with the master password and remove it in Devices.</translation>
     </message>
 </context>
 <context>
@@ -3983,6 +4002,10 @@
             <numerusform>Copied. The clipboard clears in %n second.</numerusform>
             <numerusform>Copied. The clipboard clears in %n seconds.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Card or details</source>
+        <translation>Card or details</translation>
     </message>
 </context>
 <context>
@@ -6428,8 +6451,8 @@
         <translation>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</translation>
     </message>
     <message>
-        <source>Update these devices to change this hidden space: %1</source>
-        <translation>Update these devices to change this hidden space: %1</translation>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Update these devices to change this hidden space: %1.</translation>
     </message>
 </context>
 <context>
@@ -6613,8 +6636,12 @@
         <translation>Close</translation>
     </message>
     <message>
-        <source>Scan this code with the camera of another phone to join the network</source>
-        <translation>Scan this code with the camera of another phone to join the network</translation>
+        <source>QR code for %1</source>
+        <translation>QR code for %1</translation>
+    </message>
+    <message>
+        <source>Scan this code with your phone&apos;s camera to join the network</source>
+        <translation>Scan this code with your phone&apos;s camera to join the network</translation>
     </message>
 </context>
 </TS>

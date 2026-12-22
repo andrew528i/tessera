@@ -535,6 +535,16 @@
         <source>Older version</source>
         <translation>古いバージョン</translation>
     </message>
+    <message>
+        <source>Not seen for a long time</source>
+        <translation>長い間見られていません</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not seen for %n days</source>
+        <translation>
+            <numerusform>%n 日間見られていません</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -825,6 +835,10 @@
     <message>
         <source>Share network</source>
         <translation>ネットワークを共有</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
     </message>
 </context>
 <context>
@@ -3341,12 +3355,16 @@
         <translation>金庫がロックされたため、他のデバイスは接続できなくなりました。</translation>
     </message>
     <message>
-        <source>Update these devices to change this hidden space: %1</source>
-        <translation>この隠しスペースを変更するには、次の端末を更新してください: %1</translation>
-    </message>
-    <message>
         <source>Update your other devices to change this hidden space.</source>
         <translation>この隠しスペースを変更するには、他の端末を更新してください。</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>この隠しスペースを変更するには、次の端末を更新してください: %1。</translation>
+    </message>
+    <message>
+        <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
+        <translation>使っていない端末があれば、マスターパスワードで Tessera を開き、「デバイス」から削除してください。</translation>
     </message>
 </context>
 <context>
@@ -3979,6 +3997,10 @@
         <translation>
             <numerusform>コピーしました。クリップボードは %n 秒後に消去されます。</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Card or details</source>
+        <translation>カードまたは詳細</translation>
     </message>
 </context>
 <context>
@@ -6423,8 +6445,8 @@
         <translation>このWi-Fiネットワークはすでに保存されています。両方を残すには名前を変更するか、保存済みのものを開いてください。</translation>
     </message>
     <message>
-        <source>Update these devices to change this hidden space: %1</source>
-        <translation>この隠しスペースを変更するには、次の端末を更新してください: %1</translation>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>この隠しスペースを変更するには、次の端末を更新してください: %1。</translation>
     </message>
 </context>
 <context>
@@ -6608,8 +6630,12 @@
         <translation>閉じる</translation>
     </message>
     <message>
-        <source>Scan this code with the camera of another phone to join the network</source>
-        <translation>別のスマートフォンのカメラでこのコードを読み取ると、このネットワークに接続できます</translation>
+        <source>QR code for %1</source>
+        <translation>%1 の QR コード</translation>
+    </message>
+    <message>
+        <source>Scan this code with your phone&apos;s camera to join the network</source>
+        <translation>スマートフォンのカメラでこのコードを読み取ると、このネットワークに接続できます</translation>
     </message>
 </context>
 </TS>

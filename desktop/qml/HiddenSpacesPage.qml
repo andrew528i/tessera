@@ -155,6 +155,7 @@ FocusScope {
 
             Label {
                 objectName: "hiddenWarning"
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: text.length > 0
                 wrapMode: Text.WordWrap

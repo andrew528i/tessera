@@ -60,7 +60,7 @@ ColumnLayout {
     property var groupOptions: []
     readonly property string rootGroupLabel: "\u0000general"
     readonly property string rootGroupDisplayLabel: qsTr("General")
-    readonly property var kinds: ["login", "note", "card", "wifi"].concat(sshKeys ? ["ssh"] : [])
+    readonly property var kinds: ["login", "note", "card"].concat(sshKeys ? ["ssh"] : []).concat(["wifi"])
     readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "wifi": qsTr("Wi-Fi"), "ssh": qsTr("SSH key") })
     readonly property var editLabels: ({ "login": qsTr("Edit login"), "note": qsTr("Edit note"), "card": qsTr("Edit card"), "wifi": qsTr("Edit Wi-Fi network"), "ssh": qsTr("Edit SSH key") })
     readonly property bool hasPassword: kind === "login" || kind === "wifi"
@@ -77,7 +77,7 @@ ColumnLayout {
     readonly property string expiryProblem: kind === "card" ? fieldProblem("card.expiry", expiryField.text) : ""
     property int websitesRevision: 0
     readonly property string websiteProblem: ((_, __) => kind === "login" || kind === "card" ? fieldProblem("urls", websites.join("\n")) : "")(websitesRevision, websites)
-    readonly property bool titled: titleField.text.trim().length > 0 ? kind !== "wifi" || network.length > 0 || !creating : network.length > 0
+    readonly property bool titled: kind === "wifi" ? network.length > 0 : titleField.text.trim().length > 0
     readonly property bool canSave: !busy && !validationError && loaded && titled
     readonly property string saveHint: !loaded || busy ? ""
         : !titled && kind === "wifi" ? qsTr("Add the network name to save this Wi-Fi network.")
@@ -512,7 +512,7 @@ ColumnLayout {
     function values() {
         const result = { "notes": notesField.text, "totp": totpField.text.trim() }
         if (hasPassword) {
-            result["username"] = usernameField.text
+            result["username"] = kind === "wifi" ? network : usernameField.text
             result["password"] = passwordField.text
             result["urls"] = websites.map(line => line.trim()).filter(line => line.length > 0).join("\n")
         } else if (kind === "card") {
@@ -565,6 +565,11 @@ ColumnLayout {
             return
         }
         kind = value
+        if (value === "wifi") {
+            totpField.clear()
+            totpExpanded = false
+            websites = [""]
+        }
         edited()
         Qt.callLater(function() { titleField.forceActiveFocus() })
     }
@@ -753,6 +758,11 @@ ColumnLayout {
         Qt.callLater(function() { nextField.forceActiveFocus() })
     }
 
+    function automaticTitle() {
+        const typed = titleField.text.trim()
+        return kind === "wifi" && (typed.length === 0 || typed === "Wi-Fi " + (originalValues["username"] || "").trim())
+    }
+
     function submit(confirmedReplace) {
         if (groupField.creating) {
             groupField.finishNew(true)
@@ -785,7 +795,7 @@ ColumnLayout {
             "originalPath": originalPath,
             "kind": kind,
             "group": normalizedGroup(),
-            "title": titleField.text.trim() || networkTitle,
+            "title": automaticTitle() ? networkTitle : titleField.text.trim(),
             "values": changedValues(),
             "period": periodField.value,
             "digits": digitsField.value,

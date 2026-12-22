@@ -21,7 +21,7 @@ ApplicationWindow {
     y: Screen.virtualY + preferredY
     readonly property int preferredY: Math.round(Math.max(24, screenHeight / 2 - 240))
     readonly property int fixedHeight: Math.max(320, screenHeight - preferredY - 24)
-    readonly property real dialogHeight: Math.max(duplicateDialog.visible ? duplicateDialog.implicitHeight : 0, groupDeleteDialog.visible ? groupDeleteDialog.implicitHeight : 0)
+    readonly property real dialogHeight: Math.max(duplicateDialog.visible ? duplicateDialog.implicitHeight : 0, groupDeleteDialog.visible ? groupDeleteDialog.implicitHeight : 0, entryDetails.dialogHeight)
     readonly property real menuHeight: moreMenu.visible ? moreButton.mapToItem(panel, 0, moreButton.height).y + moreMenu.implicitHeight + theme.spaceXxl : 0
     readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, Math.max(mainColumn.implicitHeight + 2 * theme.sheetPaddingV, dialogHeight + 2 * theme.spaceXxl, menuHeight)))
     readonly property real panelHeight: Math.ceil(targetHeight)
@@ -226,6 +226,7 @@ ApplicationWindow {
                 { "keys": "Ctrl+Enter", "label": qsTr("Open URL"), "action": "open" },
                 { "keys": "Enter", "label": entryDetails.entry.kind === "login" ? qsTr("Type password") : qsTr("Copy %1").arg(entryDetails.primaryLabel || qsTr("value")), "action": "details-enter" },
             ].concat(entryDetails.entry.kind === "card" ? [
+                { "keys": "← / →", "label": qsTr("Card or details"), "action": "" },
                 { "keys": "Ctrl+1…5", "label": qsTr("Type number, expiry, CVV, holder, PIN"), "action": "" },
                 { "keys": "Ctrl+Alt+1…5", "label": qsTr("Copy them instead"), "action": "" }
             ] : [
@@ -246,7 +247,7 @@ ApplicationWindow {
             ].concat(login ? [
                 { "keys": "Ctrl+G", "label": qsTr("Generate"), "action": "generate" }
             ] : []).concat(entryForm.creating ? [
-                { "keys": "Alt+1…" + entryForm.kinds.length, "label": qsTr("Entry type"), "action": "" }
+                { "keys": entryForm.kinds.indexOf("ssh") >= 0 ? "Alt+1…5" : "Alt+1…3, Alt+5", "label": qsTr("Entry type"), "action": "" }
             ] : []).concat([
                 { "keys": "Ctrl+W", "label": qsTr("Discard"), "action": "cancel" },
                 { "keys": "Esc", "label": qsTr("Keep draft"), "action": "keep-draft" },
@@ -1621,6 +1622,7 @@ ApplicationWindow {
                 id: entryDetails
                 objectName: "entryDetails"
                 cardFace: window.cardFace
+                maxDialogHeight: window.fixedHeight
                 wifiNetwork: window.wifiNetwork
                 wifiCode: window.wifiCode
                 renderMarkdown: window.renderMarkdown
@@ -2394,11 +2396,11 @@ ApplicationWindow {
     Shortcut { sequence: "PgUp"; enabled: window.view === "list"; onActivated: window.moveSelection(-window.pageSize()) }
     Shortcut { sequence: "Ctrl+Home"; enabled: window.view === "list"; onActivated: window.moveSelection(-entries.count) }
     Shortcut { sequence: "Ctrl+End"; enabled: window.view === "list"; onActivated: window.moveSelection(entries.count) }
-    Shortcut { sequence: "Alt+1"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind(entryForm.kinds[0]) }
-    Shortcut { sequence: "Alt+2"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind(entryForm.kinds[1]) }
-    Shortcut { sequence: "Alt+3"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind(entryForm.kinds[2]) }
-    Shortcut { sequence: "Alt+4"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind(entryForm.kinds[3]) }
-    Shortcut { sequence: "Alt+5"; enabled: window.view === "editor" && entryForm.kinds.length > 4; onActivated: entryForm.chooseKind(entryForm.kinds[4]) }
+    Shortcut { sequence: "Alt+1"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("login") }
+    Shortcut { sequence: "Alt+2"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("note") }
+    Shortcut { sequence: "Alt+3"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("card") }
+    Shortcut { sequence: "Alt+4"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("ssh") }
+    Shortcut { sequence: "Alt+5"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("wifi") }
     Shortcut { sequence: "Ctrl+G"; onActivated: window.generateAction() }
     Shortcut { sequence: "Ctrl+Alt+G"; enabled: window.view === "generated"; onActivated: generatedView.settingsOpen = !generatedView.settingsOpen }
     Shortcut { sequence: "Ctrl+W"; enabled: window.view === "editor"; onActivated: window.requestDiscard() }

@@ -535,6 +535,18 @@
         <source>Older version</source>
         <translation>Starsza wersja</translation>
     </message>
+    <message>
+        <source>Not seen for a long time</source>
+        <translation>Dawno niewidziane</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not seen for %n days</source>
+        <translation>
+            <numerusform>Niewidziane od %n dnia</numerusform>
+            <numerusform>Niewidziane od %n dni</numerusform>
+            <numerusform>Niewidziane od %n dni</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -829,6 +841,10 @@
     <message>
         <source>Share network</source>
         <translation>Udostępnij sieć</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
     </message>
 </context>
 <context>
@@ -3347,12 +3363,16 @@
         <translation>Skarbiec został zablokowany, więc inne urządzenia nie mogą się już połączyć.</translation>
     </message>
     <message>
-        <source>Update these devices to change this hidden space: %1</source>
-        <translation>Zaktualizuj te urządzenia, aby zmienić tę ukrytą przestrzeń: %1</translation>
-    </message>
-    <message>
         <source>Update your other devices to change this hidden space.</source>
         <translation>Zaktualizuj inne urządzenia, aby zmienić tę ukrytą przestrzeń.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Zaktualizuj te urządzenia, aby zmienić tę ukrytą przestrzeń: %1.</translation>
+    </message>
+    <message>
+        <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
+        <translation>Jeśli któreś nie jest już używane, otwórz Tessera hasłem głównym i usuń je w sekcji Urządzenia.</translation>
     </message>
 </context>
 <context>
@@ -3987,6 +4007,10 @@
             <numerusform>Skopiowano. Schowek zostanie wyczyszczony za %n sekundy.</numerusform>
             <numerusform>Skopiowano. Schowek zostanie wyczyszczony za %n sekund.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Card or details</source>
+        <translation>Karta lub szczegóły</translation>
     </message>
 </context>
 <context>
@@ -6433,8 +6457,8 @@
         <translation>Ta sieć Wi-Fi jest już zapisana. Zmień jej nazwę, aby zachować obie, albo otwórz zapisaną.</translation>
     </message>
     <message>
-        <source>Update these devices to change this hidden space: %1</source>
-        <translation>Zaktualizuj te urządzenia, aby zmienić tę ukrytą przestrzeń: %1</translation>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Zaktualizuj te urządzenia, aby zmienić tę ukrytą przestrzeń: %1.</translation>
     </message>
 </context>
 <context>
@@ -6618,8 +6642,12 @@
         <translation>Zamknij</translation>
     </message>
     <message>
-        <source>Scan this code with the camera of another phone to join the network</source>
-        <translation>Zeskanuj ten kod aparatem innego telefonu, aby połączyć się z siecią</translation>
+        <source>QR code for %1</source>
+        <translation>Kod QR sieci %1</translation>
+    </message>
+    <message>
+        <source>Scan this code with your phone&apos;s camera to join the network</source>
+        <translation>Zeskanuj ten kod aparatem telefonu, aby połączyć się z siecią</translation>
     </message>
 </context>
 </TS>

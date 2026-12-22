@@ -55,6 +55,11 @@ Rectangle {
             pane.editedClock = Date.now()
             slowTimer.restart()
         }
+        function onCardPageRequested(index) {
+            if (detailsPanel.isCard) {
+                detailsPanel.showCardPage(index)
+            }
+        }
         function onDetailsTabChanged() {
             pane.openVersion = ""
         }

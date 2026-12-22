@@ -535,6 +535,18 @@
         <source>Older version</source>
         <translation>Старая версия</translation>
     </message>
+    <message>
+        <source>Not seen for a long time</source>
+        <translation>Давно не появлялось</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not seen for %n days</source>
+        <translation>
+            <numerusform>Не появлялось %n день</numerusform>
+            <numerusform>Не появлялось %n дня</numerusform>
+            <numerusform>Не появлялось %n дней</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -829,6 +841,10 @@
     <message>
         <source>Share network</source>
         <translation>Поделиться сетью</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
     </message>
 </context>
 <context>
@@ -3347,12 +3363,16 @@
         <translation>Хранилище заблокировано, поэтому другие устройства больше не могут подключиться.</translation>
     </message>
     <message>
-        <source>Update these devices to change this hidden space: %1</source>
-        <translation>Обновите эти устройства, чтобы изменить это скрытое пространство: %1</translation>
-    </message>
-    <message>
         <source>Update your other devices to change this hidden space.</source>
         <translation>Обновите остальные устройства, чтобы изменить это скрытое пространство.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Обновите эти устройства, чтобы менять скрытое пространство: %1.</translation>
+    </message>
+    <message>
+        <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
+        <translation>Если какое-то больше не используется, откройте Tessera с мастер-паролем и удалите его в разделе «Устройства».</translation>
     </message>
 </context>
 <context>
@@ -3987,6 +4007,10 @@
             <numerusform>Скопировано. Буфер обмена очистится через %n секунды.</numerusform>
             <numerusform>Скопировано. Буфер обмена очистится через %n секунд.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Card or details</source>
+        <translation>Карта или поля</translation>
     </message>
 </context>
 <context>
@@ -6433,8 +6457,8 @@
         <translation>Эта сеть Wi-Fi уже сохранена. Измените имя, чтобы оставить обе, или откройте сохранённую.</translation>
     </message>
     <message>
-        <source>Update these devices to change this hidden space: %1</source>
-        <translation>Обновите эти устройства, чтобы изменить это скрытое пространство: %1</translation>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Обновите эти устройства, чтобы менять скрытое пространство: %1.</translation>
     </message>
 </context>
 <context>
@@ -6618,8 +6642,12 @@
         <translation>Закрыть</translation>
     </message>
     <message>
-        <source>Scan this code with the camera of another phone to join the network</source>
-        <translation>Отсканируйте этот код камерой другого телефона, чтобы подключиться к сети</translation>
+        <source>QR code for %1</source>
+        <translation>QR-код сети %1</translation>
+    </message>
+    <message>
+        <source>Scan this code with your phone&apos;s camera to join the network</source>
+        <translation>Отсканируйте этот код камерой телефона, чтобы подключиться к сети</translation>
     </message>
 </context>
 </TS>

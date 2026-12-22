@@ -535,6 +535,17 @@
         <source>Older version</source>
         <translation>Versione precedente</translation>
     </message>
+    <message>
+        <source>Not seen for a long time</source>
+        <translation>Non visto da molto tempo</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not seen for %n days</source>
+        <translation>
+            <numerusform>Non visto da %n giorno</numerusform>
+            <numerusform>Non visto da %n giorni</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -827,6 +838,10 @@
     <message>
         <source>Share network</source>
         <translation>Condividi rete</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
     </message>
 </context>
 <context>
@@ -3344,12 +3359,16 @@
         <translation>Il caveau si è bloccato, quindi gli altri dispositivi non possono più connettersi.</translation>
     </message>
     <message>
-        <source>Update these devices to change this hidden space: %1</source>
-        <translation>Aggiorna questi dispositivi per modificare questo spazio nascosto: %1</translation>
-    </message>
-    <message>
         <source>Update your other devices to change this hidden space.</source>
         <translation>Aggiorna gli altri dispositivi per modificare questo spazio nascosto.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Aggiorna questi dispositivi per modificare questo spazio nascosto: %1.</translation>
+    </message>
+    <message>
+        <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
+        <translation>Se uno non è più in uso, apri Tessera con la password principale e rimuovilo in Dispositivi.</translation>
     </message>
 </context>
 <context>
@@ -3983,6 +4002,10 @@
             <numerusform>Copiato. Gli appunti si svuotano tra %n secondo.</numerusform>
             <numerusform>Copiato. Gli appunti si svuotano tra %n secondi.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Card or details</source>
+        <translation>Carta o dettagli</translation>
     </message>
 </context>
 <context>
@@ -6428,8 +6451,8 @@
         <translation>Questa rete Wi-Fi è già salvata. Cambia il nome per tenerle entrambe, oppure apri quella salvata.</translation>
     </message>
     <message>
-        <source>Update these devices to change this hidden space: %1</source>
-        <translation>Aggiorna questi dispositivi per modificare questo spazio nascosto: %1</translation>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Aggiorna questi dispositivi per modificare questo spazio nascosto: %1.</translation>
     </message>
 </context>
 <context>
@@ -6613,8 +6636,12 @@
         <translation>Chiudi</translation>
     </message>
     <message>
-        <source>Scan this code with the camera of another phone to join the network</source>
-        <translation>Inquadra questo codice con la fotocamera di un altro telefono per unirti alla rete</translation>
+        <source>QR code for %1</source>
+        <translation>Codice QR di %1</translation>
+    </message>
+    <message>
+        <source>Scan this code with your phone&apos;s camera to join the network</source>
+        <translation>Inquadra questo codice con la fotocamera del telefono per unirti alla rete</translation>
     </message>
 </context>
 </TS>

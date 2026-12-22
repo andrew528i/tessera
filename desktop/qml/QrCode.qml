@@ -6,10 +6,10 @@ Rectangle {
     property int limit: 280
     property alias codeObjectName: canvas.objectName
     property string name: ""
-    implicitWidth: canvas.width + 2 * theme.spaceXl
-    implicitHeight: canvas.height + 2 * theme.spaceXl
+    implicitWidth: canvas.width + 2 * theme.spaceHuge
+    implicitHeight: canvas.height + 2 * theme.spaceHuge
     radius: theme.radiusL
-    color: "#ffffff"
+    color: theme.qrPaper
 
     TesseraPalette { id: theme }
 
@@ -44,7 +44,7 @@ Rectangle {
                 y: modelData.y * canvas.cell
                 width: canvas.cell
                 height: canvas.cell
-                color: "#141619"
+                color: theme.qrInk
             }
         }
     }

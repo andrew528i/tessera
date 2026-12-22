@@ -1196,8 +1196,12 @@ Window {
     }
 
     function waitingText(names) {
-        return names && names.length > 0 ? qsTr("Update these devices to change this hidden space: %1").arg(names.join(", ")) : qsTr("Update your other devices to change this hidden space.")
+        return names && names.length > 0
+            ? qsTr("Update these devices to change this hidden space: %1.").arg(names.join(", ")) + " " + qsTr("If one is no longer in use, open Tessera with the master password and remove it in Devices.")
+            : qsTr("Update your other devices to change this hidden space.")
     }
+
+    signal cardPageRequested(int index)
 
     function refreshDevices() {
         devicesFailed = false

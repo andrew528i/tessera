@@ -6,6 +6,7 @@ AppDialog {
     id: dialog
     property string network: ""
     property string code: ""
+    property real maxHeight: 0
     objectName: "shareNetworkDialog"
     title: qsTr("Share network")
     rejectText: qsTr("Close")
@@ -32,14 +33,13 @@ AppDialog {
         Layout.topMargin: theme.spaceS
         Layout.bottomMargin: theme.spaceS
         codeObjectName: "shareNetworkCode"
-        name: qsTr("Share network")
+        name: qsTr("QR code for %1").arg(dialog.network)
         rows: dialog.code
-        limit: Math.min(280, Math.max(160, (dialog.parent ? dialog.parent.height : 600) - 300))
+        limit: Math.min(280, Math.max(160, (dialog.maxHeight > 0 ? dialog.maxHeight : dialog.parent ? dialog.parent.height : 600) - 300))
     }
     Label {
-        Layout.alignment: Qt.AlignHCenter
-        Layout.maximumWidth: shareCode.implicitWidth
-        text: qsTr("Scan this code with the camera of another phone to join the network")
+        Layout.fillWidth: true
+        text: qsTr("Scan this code with your phone's camera to join the network")
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         color: theme.placeholderText

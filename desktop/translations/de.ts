@@ -535,6 +535,17 @@
         <source>Older version</source>
         <translation>Ältere Version</translation>
     </message>
+    <message>
+        <source>Not seen for a long time</source>
+        <translation>Lange nicht gesehen</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not seen for %n days</source>
+        <translation>
+            <numerusform>Seit %n Tag nicht gesehen</numerusform>
+            <numerusform>Seit %n Tagen nicht gesehen</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -827,6 +838,10 @@
     <message>
         <source>Share network</source>
         <translation>Netzwerk teilen</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>WLAN</translation>
     </message>
 </context>
 <context>
@@ -3344,12 +3359,16 @@
         <translation>Der Tresor wurde gesperrt, daher können sich andere Geräte nicht mehr verbinden.</translation>
     </message>
     <message>
-        <source>Update these devices to change this hidden space: %1</source>
-        <translation>Aktualisieren Sie diese Geräte, um diesen versteckten Bereich zu ändern: %1</translation>
-    </message>
-    <message>
         <source>Update your other devices to change this hidden space.</source>
         <translation>Aktualisieren Sie Ihre anderen Geräte, um diesen versteckten Bereich zu ändern.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Aktualisieren Sie diese Geräte, um diesen versteckten Bereich zu ändern: %1.</translation>
+    </message>
+    <message>
+        <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
+        <translation>Wenn eines nicht mehr verwendet wird, öffnen Sie Tessera mit dem Master-Passwort und entfernen Sie es unter Geräte.</translation>
     </message>
 </context>
 <context>
@@ -3983,6 +4002,10 @@
             <numerusform>Kopiert. Die Zwischenablage wird in %n Sekunde geleert.</numerusform>
             <numerusform>Kopiert. Die Zwischenablage wird in %n Sekunden geleert.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Card or details</source>
+        <translation>Karte oder Details</translation>
     </message>
 </context>
 <context>
@@ -6428,8 +6451,8 @@
         <translation>Dieses WLAN ist bereits gespeichert. Ändern Sie den Namen, um beide zu behalten, oder öffnen Sie das gespeicherte.</translation>
     </message>
     <message>
-        <source>Update these devices to change this hidden space: %1</source>
-        <translation>Aktualisieren Sie diese Geräte, um diesen versteckten Bereich zu ändern: %1</translation>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Aktualisieren Sie diese Geräte, um diesen versteckten Bereich zu ändern: %1.</translation>
     </message>
 </context>
 <context>
@@ -6613,8 +6636,12 @@
         <translation>Schließen</translation>
     </message>
     <message>
-        <source>Scan this code with the camera of another phone to join the network</source>
-        <translation>Scannen Sie diesen Code mit der Kamera eines anderen Handys, um dem Netzwerk beizutreten</translation>
+        <source>QR code for %1</source>
+        <translation>QR-Code für %1</translation>
+    </message>
+    <message>
+        <source>Scan this code with your phone&apos;s camera to join the network</source>
+        <translation>Scannen Sie diesen Code mit der Kamera Ihres Handys, um dem Netzwerk beizutreten</translation>
     </message>
 </context>
 </TS>

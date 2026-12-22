@@ -331,15 +331,31 @@ Item {
             mainWindow.exportFailed(message, kind, request)
             overlay.exportFailed(message, kind, request)
         }
-        onActivityReady: activity => {
+        onActivityReady: (activity, device) => {
             const parsed = JSON.parse(activity)
-            overlay.setActivity(parsed)
-            mainWindow.setActivity(parsed)
+            overlay.setActivity(parsed, device)
+            mainWindow.setActivity(parsed, device)
         }
-        onUndoPreviewReady: preview => {
+        onActivityFailed: (id, message) => {
+            const quick = overlay.activityFailed(id, message)
+            const main = mainWindow.activityFailed(id, message)
+            if (quick || main) {
+                return
+            }
+            if (overlay.visible || !mainWindow.visible) {
+                overlay.showError(message)
+            } else {
+                mainWindow.showMessage(message, true)
+            }
+        }
+        onUndoPreviewReady: (id, preview) => {
             const parsed = JSON.parse(preview)
-            overlay.setUndoPreview(parsed)
-            mainWindow.setUndoPreview(parsed)
+            overlay.setUndoPreview(id, parsed)
+            mainWindow.setUndoPreview(id, parsed)
+        }
+        onImportUndone: id => {
+            overlay.setImportUndone(id)
+            mainWindow.setImportUndone(id)
         }
         onExportDone: (message, request) => {
             overlay.exportFinished(message, request)

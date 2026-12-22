@@ -15,7 +15,7 @@ Item {
         height: parent.height
         x: Math.round((parent.width - width) / 2)
         y: 0
-        busy: false
+        busy: main.loading
         sources: main.importSources
         embedded: true
         throttleSeconds: main.throttleSeconds
@@ -29,8 +29,12 @@ Item {
         onVerifyRequested: password => main.api.verifyPassword(password)
         onImportRequested: (path, password, keyFile, placement, group) => main.api.importFile(path, password, keyFile, placement, group)
         onExportRequested: (password, path, request) => main.api.exportFile(password, path, request)
+        onUndoPreviewRequested: id => main.api.undoPreview(id)
         onUndoImportRequested: id => main.api.undoImport(id)
-        onEntryRequested: path => main.showEntry(path)
+        onEntryRequested: path => {
+            importExportView.reset()
+            main.showEntry(path)
+        }
         onFileChooseRequested: (kind, title, name, request) => main.api.chooseFile(kind, title, name, request)
         onHealthRequested: {
             if (importExportView.onboarding) {

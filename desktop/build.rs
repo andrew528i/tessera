@@ -56,6 +56,7 @@ const QML: [&str; 66] = [
     "qml/ToggleSwitch.qml",
     "qml/TotpOfferDialog.qml",
     "qml/TrashPage.qml",
+    "qml/UndoImportDialog.qml",
     "qml/UnlockPage.qml",
     "qml/WelcomePage.qml",
     "qml/Banner.qml",

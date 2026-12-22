@@ -7,11 +7,6 @@ Item {
 
     TesseraPalette { id: theme }
 
-    function currentDeviceName() {
-        const current = (main.devices || []).find(function (device) { return device && device.this })
-        return current && current.name ? current.name : ""
-    }
-
     Activity {
         id: activityView
         anchors.top: parent.top
@@ -19,12 +14,12 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, theme.pageWidth)
         objectName: "mainActivity"
-        busy: false
+        busy: main.loading
         embedded: true
-        currentDevice: page.currentDeviceName()
         dateLocale: Qt.locale(main.settings.language && main.settings.language !== "system" ? main.settings.language : Qt.locale().name)
         onCloseRequested: main.selectSection("passwords")
-        onImportRequested: main.selectSection("importExport")
+        onImportRequested: main.showImportSources()
+        onActivityRequested: main.api.loadActivity()
         onUndoPreviewRequested: id => main.api.undoPreview(id)
         onUndoImportRequested: id => main.api.undoImport(id)
     }

@@ -942,6 +942,13 @@ ApplicationWindow {
         Qt.callLater(focusCurrentField)
     }
 
+    function showImportSources() {
+        showImportExport()
+        if (view === "importExport") {
+            importExportView.chooseSource()
+        }
+    }
+
     function openImport(path) {
         if (!path) {
             return
@@ -1002,17 +1009,27 @@ ApplicationWindow {
         importExportView.setReport(report)
     }
 
-    function setActivity(items) {
-        activityView.setItems(items)
-        importExportView.setActivity(items)
+    function setActivity(items, device) {
+        activityView.setItems(items, device)
+    }
+
+    function setImportUndone(id) {
+        importExportView.setImportUndone(id)
+    }
+
+    function activityFailed(id, message) {
+        const journal = activityView.setFailed(id, message)
+        const result = importExportView.setActivityFailed(id, message)
+        return journal || result
     }
 
     function setFileChosen(request, path, error) {
         importExportView.setFileChosen(request, path, error)
     }
 
-    function setUndoPreview(preview) {
-        activityView.setUndoPreview(preview)
+    function setUndoPreview(id, preview) {
+        activityView.setUndoPreview(id, preview)
+        importExportView.setUndoPreview(id, preview)
     }
 
     function exportFinished(message, request) {
@@ -1356,7 +1373,7 @@ ApplicationWindow {
     }
 
     function focusLost() {
-        if (!hadFocus || !visible || loading || savingEntry || (view === "details" && entryDetails.passkeyExporting)) {
+        if (!hadFocus || !visible || loading || savingEntry || (view === "details" && entryDetails.passkeyExporting) || (view === "importExport" && importExportView.fileDialogRequest !== 0)) {
             return
         }
         if (unlockVisible) {
@@ -1485,6 +1502,7 @@ ApplicationWindow {
                 onVerifyRequested: password => window.verifyRequested(password)
                 onImportRequested: (path, password, keyFile, placement, group) => window.importRequested(path, password, keyFile, placement, group)
                 onExportRequested: (password, path, request) => window.exportRequested(password, path, request)
+                onUndoPreviewRequested: id => window.undoPreviewRequested(id)
                 onUndoImportRequested: id => window.undoImportRequested(id)
                 onEntryRequested: path => window.openInMainRequested(path)
                 onFileChooseRequested: (kind, title, name, request) => window.fileChooseRequested(kind, title, name, request)
@@ -1498,7 +1516,8 @@ ApplicationWindow {
                 maxHeight: window.fixedHeight - 28
                 Layout.fillWidth: true
                 onCloseRequested: window.detailsAction()
-                onImportRequested: window.showImportExport()
+                onImportRequested: window.showImportSources()
+                onActivityRequested: window.activityRequested()
                 onUndoPreviewRequested: id => window.undoPreviewRequested(id)
                 onUndoImportRequested: id => window.undoImportRequested(id)
             }

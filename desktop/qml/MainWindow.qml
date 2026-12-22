@@ -293,8 +293,8 @@ Window {
         } else if (name === "health") {
             api.loadHealth()
         } else if (name === "activity") {
+            journalPage.view.startLoading()
             api.loadActivity()
-            api.loadDevices()
         } else if (name === "settings") {
             if (listenFailed || !listenLoaded) {
                 refreshListen()
@@ -308,13 +308,28 @@ Window {
         }
     }
 
-    function setActivity(list) {
-        journalPage.view.setItems(list)
-        importExportPage.view.setActivity(list)
+    function setActivity(list, device) {
+        journalPage.view.setItems(list, device)
     }
 
-    function setUndoPreview(preview) {
-        journalPage.view.setUndoPreview(preview)
+    function setUndoPreview(id, preview) {
+        journalPage.view.setUndoPreview(id, preview)
+        importExportPage.view.setUndoPreview(id, preview)
+    }
+
+    function setImportUndone(id) {
+        importExportPage.view.setImportUndone(id)
+    }
+
+    function activityFailed(id, message) {
+        const journal = journalPage.view.setFailed(id, message)
+        const result = importExportPage.view.setActivityFailed(id, message)
+        return journal || result
+    }
+
+    function showImportSources() {
+        selectSection("importExport")
+        importExportPage.view.chooseSource()
     }
 
     function setImportPreview(preview, request) {

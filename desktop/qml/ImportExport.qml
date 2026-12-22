@@ -67,8 +67,9 @@ ColumnLayout {
     property string pendingExportPath: ""
     property bool replaceOpen: false
     property var fileExists: null
-    property var activityItems: []
     property bool reportUndone: false
+    property bool undoChecking: false
+    property var undoPreview: ({})
     property bool undoPending: false
     property bool undoConfirmOpen: false
     property string resultError: ""
@@ -86,6 +87,7 @@ ColumnLayout {
     signal exportRequested(string password, string path, int request)
     signal healthRequested()
     signal notify(string message)
+    signal undoPreviewRequested(string id)
     signal undoImportRequested(string id)
     signal entryRequested(string path)
     signal fileChooseRequested(string kind, string title, string name, int request)
@@ -234,35 +236,64 @@ ColumnLayout {
     component ResultRow: Button {
         id: resultRow
         property var entry: null
+        property bool last: false
+        readonly property string title: entry ? entry.title : ""
+        readonly property string group: entry && entry.group ? entry.group : ""
+        readonly property string outcome: importExport.outcomeText(entry ? entry.outcome : "")
         objectName: "importResultRow:" + (entry ? entry.id : "")
         Layout.fillWidth: true
-        implicitHeight: 44
+        implicitHeight: Math.max(44, resultLines.implicitHeight + 2 * theme.spaceS)
         padding: 0
         hoverEnabled: true
         focusPolicy: Qt.StrongFocus
         Accessible.role: Accessible.Button
-        Accessible.name: (entry ? entry.title : "") + ", " + importExport.outcomeText(entry ? entry.outcome : "")
+        Accessible.name: [title, group, outcome].filter(function (part) { return part.length > 0 }).join(", ")
         background: Rectangle {
             color: resultRow.activeFocus ? theme.selection : resultRow.hovered ? theme.midlight : "transparent"
+            Rectangle {
+                visible: !resultRow.last
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.leftMargin: theme.spaceXl
+                anchors.rightMargin: theme.spaceXl
+                height: 1
+                color: theme.mid
+            }
         }
         contentItem: Item {
-            implicitHeight: 44
+            implicitHeight: resultRow.implicitHeight
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: theme.spaceXl
                 anchors.rightMargin: theme.spaceXl
                 spacing: theme.spaceL
-                Label {
+                ColumnLayout {
+                    id: resultLines
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignVCenter
-                    text: resultRow.entry ? resultRow.entry.title : ""
-                    color: theme.windowText
-                    font.pixelSize: theme.fontBody
-                    elide: Text.ElideRight
+                    spacing: 0
+                    Label {
+                        Layout.fillWidth: true
+                        text: resultRow.title
+                        color: theme.windowText
+                        font.pixelSize: theme.fontBody
+                        elide: Text.ElideRight
+                    }
+                    Label {
+                        objectName: "importResultGroup:" + (resultRow.entry ? resultRow.entry.id : "")
+                        visible: text.length > 0
+                        Layout.fillWidth: true
+                        text: resultRow.group
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontCaption
+                        elide: Text.ElideRight
+                    }
                 }
                 Label {
+                    objectName: "importResultOutcome:" + (resultRow.entry ? resultRow.entry.id : "")
                     Layout.alignment: Qt.AlignVCenter
-                    text: importExport.outcomeText(resultRow.entry ? resultRow.entry.outcome : "")
+                    text: resultRow.outcome
                     color: theme.placeholderText
                     font.pixelSize: theme.fontCaption
                 }
@@ -306,6 +337,9 @@ ColumnLayout {
         }
         if (rowOpen) {
             closeRow()
+            return
+        }
+        if (busy) {
             return
         }
         clearIssue()
@@ -398,8 +432,9 @@ ColumnLayout {
         replaceOpen = false
         fileDialogRequest = 0
         fileDialogPurpose = ""
-        activityItems = []
         reportUndone = false
+        undoChecking = false
+        undoPreview = ({})
         undoPending = false
         undoConfirmOpen = false
         resultError = ""
@@ -594,11 +629,6 @@ ColumnLayout {
         }
         previewCurrent = 0
         previewPending = false
-        if (stage === "summary" && (request === undefined || request < 0)) {
-            undoPending = false
-            resultError = message || qsTr("Could not undo the import")
-            return
-        }
         if (kind === "busy") {
             showIssue("", message, [])
             return
@@ -751,7 +781,7 @@ ColumnLayout {
     }
 
     function requestPreview() {
-        if (busy || !filePath) return
+        if (!filePath) return
         clearIssue()
         keyHint = false
         previewPending = true
@@ -943,33 +973,67 @@ ColumnLayout {
         }
     }
 
+    function groupNameMissing() {
+        return placement === "group" && groupName.trim().length === 0
+    }
+
     function requestImport() {
-        if (!busy && filePath) {
-            importRequested(filePath, password, keyFilePath, placement, groupName.trim() || "KeePassXC")
+        if (!busy && filePath && !groupNameMissing()) {
+            importRequested(filePath, password, keyFilePath, placement, groupName.trim())
         }
     }
 
-    function setActivity(list) {
-        activityItems = list || []
-        if (!undoPending || !report.activity) {
+    function requestUndo() {
+        if (!hasUndo() || undoChecking || undoPending) {
             return
         }
-        const item = activityItems.find(function (entry) { return entry && entry.id === report.activity })
-        if (item && item.undone !== null && item.undone !== undefined) {
-            undoPending = false
-            reportUndone = true
-            resultError = ""
+        undoChecking = true
+        undoPreview = ({})
+        resultError = ""
+        undoPreviewRequested(report.activity)
+    }
+
+    function setUndoPreview(id, preview) {
+        if (!undoChecking || id !== report.activity) {
+            return false
         }
+        undoChecking = false
+        undoPreview = preview || ({})
+        undoConfirmOpen = true
+        return true
     }
 
     function confirmUndoImport() {
-        if (undoPending || !report.activity) {
+        if (undoPending || !report.activity || !undoImportDialog.canUndo) {
             return
         }
         undoConfirmOpen = false
         undoPending = true
         resultError = ""
         undoImportRequested(report.activity)
+    }
+
+    function setImportUndone(id) {
+        if (!report.activity || id !== report.activity) {
+            return false
+        }
+        undoPending = false
+        undoChecking = false
+        undoConfirmOpen = false
+        reportUndone = true
+        resultError = ""
+        return true
+    }
+
+    function setActivityFailed(id, message) {
+        if (!report.activity || id !== report.activity || !(undoChecking || undoPending)) {
+            return false
+        }
+        undoChecking = false
+        undoPending = false
+        undoConfirmOpen = false
+        resultError = message || qsTr("Could not undo the import")
+        return true
     }
 
     function setReport(value) {
@@ -980,16 +1044,21 @@ ColumnLayout {
         keyHint = false
         clearIssue()
         reportUndone = false
+        undoChecking = false
+        undoPreview = ({})
         undoPending = false
         undoConfirmOpen = false
         resultError = ""
         stage = "summary"
+        if (visible) {
+            importDoneButton.forceActiveFocus()
+        }
     }
 
     function previewSummaryText() {
         const counts = previewCounts(preview)
         if (counts.length > 0) return counts
-        return preview.total > 0 ? qsTr("The file holds nothing to import") : qsTr("Nothing here can be imported")
+        return qsTr("The file holds nothing new")
     }
 
     function reportLine() {
@@ -1001,13 +1070,24 @@ ColumnLayout {
     function countsLine() {
         const added = Number(report.added || 0)
         const updated = Number(report.replaced || 0) + Number(report.updated || 0)
-        const renamed = Number(report.copied || 0)
-        const skipped = Number(report.skipped_user || 0) + Number(report.skipped_copies || 0) + Number(report.skipped_recycle || 0)
+        const copied = Number(report.copied || 0)
+        const skipped = Number(report.skipped_user || 0) + Number(report.skipped_copies || 0) + Number(report.skipped_recycle || 0) + (report.skipped || []).length
         const parts = []
         if (added > 0) parts.push(qsTr("%1 new").arg(added))
         if (updated > 0) parts.push(qsTr("%1 updated").arg(updated))
-        if (renamed > 0) parts.push(qsTr("%1 renamed").arg(renamed))
-        if (skipped > 0 && parts.length === 0) parts.push(qsTr("%1 skipped").arg(skipped))
+        if (copied > 0) parts.push(qsTr("%1 copied").arg(copied))
+        if (skipped > 0) parts.push(qsTr("%1 skipped").arg(skipped))
+        return parts.join(" · ")
+    }
+
+    function skippedLine() {
+        const user = Number(report.skipped_user || 0)
+        const duplicates = Number(report.skipped_copies || 0)
+        const recycle = Number(report.skipped_recycle || 0)
+        const parts = []
+        if (user > 0) parts.push(qsTr("%1 skipped by you").arg(user))
+        if (duplicates > 0) parts.push(duplicates === 1 ? qsTr("1 duplicate skipped") : qsTr("%1 duplicates skipped").arg(duplicates))
+        if (recycle > 0) parts.push(recycle === 1 ? qsTr("1 entry left in the recycle bin") : qsTr("%1 entries left in the recycle bin").arg(recycle))
         return parts.join(" · ")
     }
 
@@ -1023,26 +1103,31 @@ ColumnLayout {
         return total > 0 || importedRows().length > 0
     }
 
-    function undoConfirmMessage() {
-        const created = Number(report.added || 0) + Number(report.copied || 0)
-        const replaced = Number(report.replaced || 0) + Number(report.updated || 0)
+    function undoneText() {
+        const entries = Number(undoPreview.entries || 0)
+        const restored = Number(undoPreview.restored || 0)
+        const groups = undoPreview.groups || []
         const parts = []
-        if (created > 0) {
-            parts.push(created === 1 ? qsTr("1 entry will move to the trash.") : qsTr("%1 entries will move to the trash.").arg(created))
-            parts.push(qsTr("They can be restored for 30 days."))
+        if (entries > 0) {
+            parts.push(entries === 1 ? qsTr("1 entry moved to the trash. It can be restored for 30 days.") : qsTr("%1 entries moved to the trash. They can be restored for 30 days.").arg(entries))
         }
-        if (replaced > 0) {
-            parts.push(replaced === 1 ? qsTr("1 entry will go back to its previous version.") : qsTr("%1 entries will go back to their previous version.").arg(replaced))
+        if (restored > 0) {
+            parts.push(restored === 1 ? qsTr("1 entry went back to its previous version.") : qsTr("%1 entries went back to their previous version.").arg(restored))
         }
-        return parts.length > 0 ? parts.join(" ") : qsTr("Nothing from this import is left to undo")
+        if (groups.length === 1) {
+            parts.push(qsTr("The group %1 was removed.").arg(groups[0]))
+        } else if (groups.length > 1) {
+            parts.push(qsTr("The groups %1 were removed.").arg(groups.join(", ")))
+        }
+        return parts.join(" ")
     }
 
     function outcomeText(outcome) {
         switch (outcome) {
+        case "new": return qsTr("New")
         case "updated": return qsTr("Updated")
-        case "renamed": return qsTr("Renamed")
-        case "copied": return qsTr("Copied")
-        default: return qsTr("New")
+        case "copied": case "renamed": return qsTr("Copied")
+        default: return ""
         }
     }
 
@@ -1090,6 +1175,11 @@ ColumnLayout {
         pendingExportPath = ""
         clearIssue()
         stage = "exportCredentials"
+    }
+
+    function chooseSource() {
+        reset()
+        stage = "source"
     }
 
     function openFile(path) {
@@ -1151,13 +1241,16 @@ ColumnLayout {
     }
 
     function requestFile(kind, title, name, purpose) {
+        if (fileDialogRequest !== 0) {
+            return
+        }
         fileDialogRequest = newRequest()
         fileDialogPurpose = purpose
         fileChooseRequested(kind, title, name, fileDialogRequest)
     }
 
     function pickImportFile() {
-        requestFile("open", pickLabel(source), "", "import")
+        requestFile("open", sourceTitle(source), "", "import")
     }
 
     function pickKeyFileDialog() {
@@ -1197,7 +1290,7 @@ ColumnLayout {
         } else if (purpose === "key") {
             pickKeyFile(path)
         } else if (purpose === "export") {
-            chooseExportFile(path)
+            chooseExportFile(path, true)
         }
     }
 
@@ -1207,10 +1300,11 @@ ColumnLayout {
         }
     }
 
-    function chooseExportFile(path) {
+    function chooseExportFile(path, confirmed) {
         if (!busy && exportPath === "" && password.length > 0) {
             const target = tesseraPath(path)
-            const exists = importExport.fileExists ? importExport.fileExists(target) : false
+            const asked = confirmed === true && target === path
+            const exists = !asked && importExport.fileExists ? importExport.fileExists(target) : false
             if (exists) {
                 pendingExportPath = target
                 replaceOpen = true
@@ -2049,6 +2143,16 @@ ColumnLayout {
                 visible: importExport.placement === "group"
                 text: importExport.groupName
                 onTextChanged: importExport.groupName = text
+                onAccepted: importExport.requestImport()
+            }
+            Label {
+                objectName: "importGroupNameHint"
+                visible: importExport.groupNameMissing()
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Enter a group name to import into one group.")
+                color: theme.placeholderText
+                font.pixelSize: theme.fontCaption
             }
             TesseraRadio {
                 objectName: "importPlaceNone"
@@ -2063,7 +2167,7 @@ ColumnLayout {
                 Layout.alignment: Qt.AlignLeft
                 Layout.fillWidth: false
                 text: qsTr("Import")
-                enabled: !importExport.busy
+                enabled: !importExport.busy && !importExport.groupNameMissing()
                 onClicked: importExport.requestImport()
             }
         }
@@ -2122,11 +2226,11 @@ ColumnLayout {
                         color: theme.windowText
                         font.pixelSize: theme.fontTitle
                         font.weight: Font.DemiBold
-                        text: importExport.reportLine()
+                        text: importExport.reportUndone ? qsTr("Import undone") : importExport.reportLine()
                     }
                     Label {
                         objectName: "importCountsText"
-                        visible: text.length > 0
+                        visible: !importExport.reportUndone && text.length > 0
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
@@ -2136,16 +2240,16 @@ ColumnLayout {
                     }
                     Label {
                         objectName: "importUndoneText"
-                        visible: importExport.reportUndone
+                        visible: importExport.reportUndone && text.length > 0
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
                         color: theme.placeholderText
                         font.pixelSize: theme.fontSmall
-                        text: qsTr("Undone. The imported entries are in the trash and can be restored for 30 days.")
+                        text: importExport.undoneText()
                     }
                     Rectangle {
-                        visible: importExport.importedRows().length > 0
+                        visible: !importExport.reportUndone && importExport.importedRows().length > 0
                         Layout.fillWidth: true
                         Layout.preferredHeight: Math.min(resultList.contentHeight, 352) + 2
                         radius: theme.radiusM
@@ -2164,14 +2268,17 @@ ColumnLayout {
                             model: importExport.importedRows()
                             ScrollBar.vertical: TesseraScrollBar {}
                             delegate: ResultRow {
+                                required property var modelData
+                                required property int index
                                 width: resultList.width
                                 entry: modelData
+                                last: index === resultList.count - 1
                             }
                         }
                     }
                     Label {
                         objectName: "importGroupsText"
-                        visible: text.length > 0
+                        visible: !importExport.reportUndone && text.length > 0
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
@@ -2180,7 +2287,7 @@ ColumnLayout {
                         text: importExport.groupsLine()
                     }
                     RowLayout {
-                        visible: importExport.healthText().length > 0
+                        visible: !importExport.reportUndone && importExport.healthText().length > 0
                         Layout.alignment: Qt.AlignHCenter
                         spacing: theme.spaceM
                         Label {
@@ -2200,8 +2307,18 @@ ColumnLayout {
                             onClicked: importExport.healthRequested()
                         }
                     }
+                    Label {
+                        objectName: "importSkippedText"
+                        visible: !importExport.reportUndone && text.length > 0
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontCaption
+                        text: importExport.skippedLine()
+                    }
                     Repeater {
-                        model: importExport.report.skipped || []
+                        model: importExport.reportUndone ? [] : importExport.report.skipped || []
                         Label {
                             objectName: "importResultNotice"
                             Layout.fillWidth: true
@@ -2223,21 +2340,41 @@ ColumnLayout {
                         text: importExport.resultError
                     }
                     RowLayout {
+                        visible: importExport.undoChecking || importExport.undoPending
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: theme.spaceS
+                        TesseraBusyIndicator {
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.preferredWidth: 20
+                            Layout.preferredHeight: 20
+                            running: importExport.undoChecking || importExport.undoPending
+                        }
+                        Label {
+                            objectName: "importUndoProgress"
+                            Layout.alignment: Qt.AlignVCenter
+                            color: theme.placeholderText
+                            font.pixelSize: theme.fontSmall
+                            text: importExport.undoPending ? qsTr("Undoing the import…") : qsTr("Checking what will move to the trash…")
+                        }
+                    }
+                    RowLayout {
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: theme.spaceXs
                         Layout.bottomMargin: theme.spaceS
                         spacing: theme.spaceM
                         OverlayButton {
                             objectName: "importUndoButton"
-                            visible: importExport.hasUndo() && !importExport.undoPending
+                            visible: importExport.hasUndo() && !importExport.undoChecking && !importExport.undoPending
                             enabled: !importExport.busy
                             text: qsTr("Undo import")
-                            onClicked: importExport.undoConfirmOpen = true
+                            onClicked: importExport.requestUndo()
                         }
                         OverlayButton {
+                            id: importDoneButton
                             objectName: "importDoneButton"
                             variant: "primary"
                             text: qsTr("Done")
+                            enabled: !importExport.undoPending
                             onClicked: importExport.onboarding ? importExport.finishOnboarding() : importExport.reset()
                         }
                     }
@@ -2263,6 +2400,13 @@ ColumnLayout {
                 text: qsTr("Everything in the vault, including attachments and earlier versions. Encrypted with your master password.")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontSmall
+            }
+            Label {
+                objectName: "exportPasswordLabel"
+                Layout.topMargin: theme.spaceS
+                text: qsTr("Master password")
+                color: theme.placeholderText
+                font.pixelSize: theme.fontCaption
             }
             TesseraTextField {
                 objectName: "exportPassword"
@@ -2331,17 +2475,15 @@ ColumnLayout {
         onAccepted: importExport.chooseExportFile(importExport.localPath(selectedFile))
     }
 
-    AppDialog {
+    UndoImportDialog {
         id: undoImportDialog
         objectName: "importUndoDialog"
         visible: importExport.undoConfirmOpen
-        title: qsTr("Undo this import?")
+        preview: importExport.undoPreview
+        busy: importExport.busy
         titleObjectName: "importUndoTitle"
-        message: importExport.undoConfirmMessage()
         messageObjectName: "importUndoText"
         acceptText: qsTr("Undo import")
-        rejectText: qsTr("Cancel")
-        acceptEnabled: importExport.hasUndo()
         acceptObjectName: "importUndoConfirm"
         rejectObjectName: "importUndoCancel"
         onAccepted: importExport.confirmUndoImport()

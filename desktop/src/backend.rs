@@ -157,10 +157,16 @@ pub mod qobject {
         fn import_onboarding(self: Pin<&mut Backend>);
         #[qsignal]
         #[cxx_name = "activityReady"]
-        fn activity_ready(self: Pin<&mut Backend>, activity: QString);
+        fn activity_ready(self: Pin<&mut Backend>, activity: QString, device: QString);
+        #[qsignal]
+        #[cxx_name = "activityFailed"]
+        fn activity_failed(self: Pin<&mut Backend>, id: QString, message: QString);
         #[qsignal]
         #[cxx_name = "undoPreviewReady"]
-        fn undo_preview_ready(self: Pin<&mut Backend>, preview: QString);
+        fn undo_preview_ready(self: Pin<&mut Backend>, id: QString, preview: QString);
+        #[qsignal]
+        #[cxx_name = "importUndone"]
+        fn import_undone(self: Pin<&mut Backend>, id: QString);
         #[qsignal]
         #[cxx_name = "exportDone"]
         fn export_done(self: Pin<&mut Backend>, message: QString, request: i32);
@@ -795,14 +801,16 @@ impl Backend {
             Update::ImportFailed { message, kind, request } => self.import_failed(text(&message), text(&kind), request),
             Update::ExportFailed { message, kind, request } => self.export_failed(text(&message), text(&kind), request),
             Update::ImportOnboarding => self.as_mut().import_onboarding(),
-            Update::Activity(items) => {
+            Update::Activity { items, device } => {
                 let value = serde_json::to_value(&items).unwrap_or_default();
-                self.activity_ready(json(&value));
+                self.activity_ready(json(&value), text(&device));
             }
-            Update::UndoPreview(preview) => {
+            Update::ActivityFailed { id, message } => self.activity_failed(text(&id), text(&message)),
+            Update::UndoPreview { id, preview } => {
                 let value = serde_json::to_value(preview).unwrap_or_default();
-                self.undo_preview_ready(json(&value));
+                self.undo_preview_ready(text(&id), json(&value));
             }
+            Update::ImportUndone(id) => self.import_undone(text(&id)),
             Update::ExportDone { message, request } => self.export_done(text(&crate::native::tr(&message)), request),
             Update::FileChosen { request, path, error } => self.file_chosen(request, text(&path), text(&error)),
             Update::OpenImport(path) => self.open_import_action(text(&path)),

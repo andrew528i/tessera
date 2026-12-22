@@ -9,11 +9,15 @@ ColumnLayout {
     property var dateLocale: Qt.locale()
     property string currentDevice: ""
     property var items: []
+    property bool loaded: false
+    property string error: ""
     property string pendingId: ""
     property string pendingAction: ""
+    property string undoingId: ""
     property bool confirming: false
     property var undoPreview: ({})
     property real maxHeight: 100000
+    readonly property real errorSpace: errorLine.visible ? errorLine.implicitHeight + theme.spaceM : 0
     readonly property real contentHeight: embedded ? Math.max(120, height - headerRow.implicitHeight - spacing) : Math.max(120, maxHeight - headerRow.implicitHeight - spacing)
     spacing: theme.spaceL
 
@@ -27,23 +31,60 @@ ColumnLayout {
 
     function reset() {
         items = []
+        loaded = false
+        error = ""
+        currentDevice = ""
         pendingId = ""
         pendingAction = ""
+        undoingId = ""
         confirming = false
         undoPreview = ({})
     }
 
-    function setItems(list) {
+    function startLoading() {
+        loaded = items.length > 0
+        error = ""
+    }
+
+    function setItems(list, device) {
         items = list || []
+        loaded = true
+        error = ""
+        if (device !== undefined) {
+            currentDevice = device || ""
+        }
+        undoingId = ""
         pendingId = ""
         pendingAction = ""
         confirming = false
         undoPreview = ({})
     }
 
-    function setUndoPreview(preview) {
-        undoPreview = preview
+    function setUndoPreview(id, preview) {
+        if (pendingId === "" || id !== pendingId) {
+            return false
+        }
+        undoPreview = preview || ({})
         confirming = true
+        return true
+    }
+
+    function setFailed(id, message) {
+        if (id === "") {
+            if (loaded) {
+                return false
+            }
+            loaded = true
+            error = message || qsTr("Could not load the journal")
+            return true
+        }
+        if (id !== pendingId && id !== undoingId) {
+            return false
+        }
+        undoingId = ""
+        cancelUndo()
+        error = message || qsTr("Could not undo the import")
+        return true
     }
 
     function requestUndo(id) {
@@ -51,14 +92,20 @@ ColumnLayout {
         const item = items.find(current => current.id === id)
         pendingAction = item ? item.action : ""
         undoPreview = ({})
+        error = ""
         undoPreviewRequested(id)
     }
 
     function confirmUndo() {
-        if (!busy && pendingId && !undoPreview.undone && (undoPreview.entries > 0 || undoPreview.restored > 0)) {
-            const id = pendingId
-            undoImportRequested(id)
+        if (pendingId && undoDialog.acceptEnabled) {
+            undoingId = pendingId
+            undoImportRequested(undoingId)
         }
+    }
+
+    function retry() {
+        startLoading()
+        activityRequested()
     }
 
     function cancelUndo() {
@@ -69,7 +116,9 @@ ColumnLayout {
     }
 
     function whenText(time) {
-        return new Date(time).toLocaleString(activity.dateLocale, "d MMM yyyy, HH:mm")
+        const locale = activity.dateLocale
+        const date = locale.dateFormat(Locale.LongFormat).replace(/d{4}[,\s]*/g, "").replace(/M{4}/g, "MMM").replace(/[,\s]+$/, "").trim()
+        return new Date(time).toLocaleString(locale, date + " " + locale.timeFormat(Locale.ShortFormat))
     }
 
     function actionText(item) {
@@ -126,7 +175,7 @@ ColumnLayout {
             parts.push(changed === 1 ? qsTr("1 entry updated") : qsTr("%1 entries updated").arg(changed))
         }
         if (copies > 0) {
-            parts.push(copies === 1 ? qsTr("1 copy added") : qsTr("%1 copies added").arg(copies))
+            parts.push(copies === 1 ? qsTr("1 entry copied") : qsTr("%1 entries copied").arg(copies))
         }
         if (skipped > 0) {
             parts.push(qsTr("%1 skipped by you").arg(skipped))
@@ -135,38 +184,9 @@ ColumnLayout {
             parts.push(duplicates === 1 ? qsTr("1 duplicate skipped") : qsTr("%1 duplicates skipped").arg(duplicates))
         }
         if (recycle > 0) {
-            parts.push(recycle === 1 ? qsTr("1 left in the recycle bin") : qsTr("%1 entries left in the recycle bin").arg(recycle))
+            parts.push(recycle === 1 ? qsTr("1 entry left in the recycle bin") : qsTr("%1 entries left in the recycle bin").arg(recycle))
         }
         return parts.length > 0 ? parts.join(" · ") : qsTr("The file holds nothing new")
-    }
-
-    function confirmText() {
-        if (activity.undoPreview.undone) {
-            return activity.pendingAction === "inbox" ? qsTr("Nothing will change: the login already has this password") : qsTr("This import is already undone")
-        }
-        if (activity.pendingAction === "inbox") {
-            if (activity.undoPreview.entries > 0) {
-                return qsTr("The login will move to the trash. It can be restored for 30 days")
-            }
-            if (activity.undoPreview.restored > 0) {
-                return qsTr("The login will go back to its previous version")
-            }
-            return qsTr("Nothing will change: the login already has this password")
-        }
-        const text = (activity.undoPreview.entries > 0
-            ? (activity.undoPreview.entries === 1 ? qsTr("1 entry will move to the trash") : qsTr("%1 entries will move to the trash").arg(activity.undoPreview.entries))
-            : qsTr("Nothing from this import is left to undo"))
-            + (activity.undoPreview.entries > 0 && activity.undoPreview.edited > 0 ? ", " + qsTr("%1 of them were edited after the import").arg(activity.undoPreview.edited) : "")
-            + (activity.undoPreview.entries > 0 ? qsTr(". They can be restored for 30 days.") : "")
-            + (activity.undoPreview.entries === 0 && activity.undoPreview.restored > 0 ? qsTr("%1 replaced entries will go back to their previous version").arg(activity.undoPreview.restored) : "")
-        const groups = activity.undoPreview.groups || []
-        if (groups.length === 0) {
-            return text
-        }
-        const removed = groups.length === 1
-            ? qsTr("The group %1 that the import created will be removed, restoring its entries brings it back.").arg(groups[0])
-            : qsTr("The groups %1 that the import created will be removed, restoring their entries brings them back.").arg(groups.join(", "))
-        return text + (text.endsWith(".") ? " " : ". ") + removed
     }
 
     focus: true
@@ -202,7 +222,7 @@ ColumnLayout {
         EmptyState {
             anchors.fill: parent
             anchors.topMargin: theme.spaceHuge * 2
-            visible: activity.items.length === 0
+            visible: activity.loaded && activity.items.length === 0 && activity.error.length === 0
             titleObjectName: "activityEmptyTitle"
             title: qsTr("Nothing here yet")
             text: qsTr("Imports, exports and saves made while locked appear here.")
@@ -211,13 +231,38 @@ ColumnLayout {
             onActionTriggered: activity.importRequested()
         }
 
+        EmptyState {
+            anchors.fill: parent
+            anchors.topMargin: theme.spaceHuge * 2
+            visible: activity.items.length === 0 && activity.error.length > 0
+            titleObjectName: "activityErrorTitle"
+            title: qsTr("Could not load the journal")
+            text: activity.error
+            actionText: qsTr("Try again")
+            actionObjectName: "activityRetry"
+            onActionTriggered: activity.retry()
+        }
+
+        Label {
+            id: errorLine
+            objectName: "activityError"
+            visible: activity.items.length > 0 && activity.error.length > 0
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            wrapMode: Text.WordWrap
+            text: activity.error
+            color: theme.danger
+            font.pixelSize: theme.fontSmall
+        }
+
         Rectangle {
             visible: activity.items.length > 0
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
-            height: Math.min(activityList.contentHeight + 2, parent.height)
+            anchors.verticalCenterOffset: height < parent.height - 48 - activity.errorSpace ? theme.spaceHuge : activity.errorSpace / 2
+            height: Math.min(activityList.contentHeight + 2, parent.height - activity.errorSpace)
             radius: theme.radiusM
             color: theme.base
             border.width: 1
@@ -309,6 +354,7 @@ ColumnLayout {
                                         alignLeft: true
                                         fontSize: theme.fontSmall
                                         text: qsTr("Undo")
+                                        Accessible.name: qsTr("Undo: %1, %2").arg(activity.actionText(activityRow.modelData)).arg(activity.whenText(activityRow.modelData.time))
                                         enabled: !activity.busy
                                         onClicked: activity.requestUndo(activityRow.modelData.id)
                                     }
@@ -335,18 +381,16 @@ ColumnLayout {
         }
     }
 
-    AppDialog {
+    UndoImportDialog {
         id: undoDialog
         objectName: "undoDialog"
         visible: activity.confirming
-        title: activity.pendingAction === "inbox" ? qsTr("Undo this save?") : qsTr("Undo this import?")
+        action: activity.pendingAction
+        preview: activity.undoPreview
+        busy: activity.busy
         titleObjectName: "undoDialogTitle"
-        message: activity.confirmText()
         messageObjectName: "undoConfirmText"
         acceptText: qsTr("Undo")
-        rejectText: qsTr("Cancel")
-        acceptEnabled: !activity.busy && !activity.undoPreview.undone && (activity.undoPreview.entries > 0 || activity.undoPreview.restored > 0)
-        acceptHint: activity.busy ? "" : activity.undoPreview.undone ? qsTr("This import is already undone") : qsTr("Nothing will change")
         acceptObjectName: "undoConfirm"
         rejectObjectName: "undoCancel"
         onAccepted: activity.confirmUndo()

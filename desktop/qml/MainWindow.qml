@@ -40,6 +40,7 @@ Window {
     property bool devicesLoaded: false
     property bool devicesFailed: false
     property bool listenLoaded: false
+    property bool listenFailed: false
     property var trash: []
     property var health: ({ "reused": [], "weak": [] })
     property var listen: ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
@@ -287,7 +288,11 @@ Window {
         } else if (name === "activity") {
             api.loadActivity()
         } else if (name === "settings") {
-            api.loadListen()
+            if (listenFailed || !listenLoaded) {
+                refreshListen()
+            } else {
+                api.loadListen()
+            }
         } else if (name === "importExport") {
             reloadSources()
         } else if (name === "passwords") {
@@ -361,6 +366,7 @@ Window {
         devicesLoaded = false
         devicesFailed = false
         listenLoaded = false
+        listenFailed = false
         trash = []
         health = ({ "reused": [], "weak": [] })
         listen = ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
@@ -695,6 +701,7 @@ Window {
         } else if (screen === "listen") {
             main.listen = data
             main.listenLoaded = true
+            main.listenFailed = false
         } else if (screen === "trash") {
             main.trash = data
         } else if (screen === "health") {
@@ -944,9 +951,17 @@ Window {
         chooseEntriesOpen = false
     }
 
+    function refreshListen() {
+        listenFailed = false
+        listenLoaded = false
+        lastError = ""
+        api.loadListen()
+    }
+
     function refreshDevices() {
         devicesFailed = false
         devicesLoaded = false
+        lastError = ""
         api.loadDevices()
     }
 
@@ -954,6 +969,9 @@ Window {
         if (screen === "devices") {
             devicesLoaded = true
             devicesFailed = true
+        } else if (screen === "listen") {
+            listenLoaded = false
+            listenFailed = true
         }
     }
 
@@ -965,6 +983,9 @@ Window {
 
     function setDevices(list) {
         devices = list || []
+        if (devicesFailed) {
+            lastError = ""
+        }
         devicesLoaded = true
         devicesFailed = false
         if (invite !== null && baselineDevices.length >= 0) {
@@ -982,11 +1003,11 @@ Window {
         invite = null
         joiningName = ""
         joiningResult = ""
-        listenLoaded = false
-        api.loadListen()
+        refreshListen()
         addDeviceOpen = true
     }
     property bool addDeviceOpen: false
+    readonly property bool screenErrorInline: (section === "devices" && devicesFailed) || (listenFailed && (section === "settings" || addDeviceOpen))
 
     function showInvite(data) {
         inviteNow = main.status.now ? Number(main.status.now) : Date.now()
@@ -1197,7 +1218,7 @@ Window {
 
                 Banner {
                     Layout.fillWidth: true
-                    text: main.status.known && main.status.vault && main.status.unlocked && !main.changePasswordOpen ? main.lastError : ""
+                    text: main.status.known && main.status.vault && main.status.unlocked && !main.changePasswordOpen && !main.screenErrorInline ? main.lastError : ""
                     error: true
                     textObjectName: "errorText"
                     onCloseRequested: main.lastError = ""

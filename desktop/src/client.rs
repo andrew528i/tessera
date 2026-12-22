@@ -133,6 +133,10 @@ impl fmt::Display for Failure {
 fn daemon_failure(request: &Request, error: tessera_api::ApiError) -> Failure {
     let network = "The other device is not reachable. Check that both devices are on the same network and that Tessera is open on the other one.";
     match error.code {
+        ErrorCode::Network if matches!(request, Request::SetListen { .. }) => Failure::Message {
+            message: crate::native::tr("Tessera could not accept connections on this computer. Another program may be using the port."),
+            raw: error.message,
+        },
         ErrorCode::Network if matches!(request, Request::Pair { .. }) => Failure::Message {
             message: crate::native::tr(network),
             raw: error.message,
@@ -1219,6 +1223,14 @@ mod tests {
 
     fn titles(entries: &[Value], key: &str) -> Vec<Value> {
         entries.iter().map(|entry| entry[key].clone()).collect()
+    }
+
+    #[test]
+    fn a_port_conflict_while_listening_is_explained_plainly() {
+        let error = tessera_api::ApiError::new(ErrorCode::Network, "cannot listen on port 7700: Address already in use (os error 98)");
+        let failure = daemon_failure(&Request::SetListen { enabled: true, port: None }, error);
+        assert_eq!(failure.message(), "Tessera could not accept connections on this computer. Another program may be using the port.");
+        assert_eq!(failure.raw(), "cannot listen on port 7700: Address already in use (os error 98)");
     }
 
     #[test]

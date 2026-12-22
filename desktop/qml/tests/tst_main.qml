@@ -1864,15 +1864,17 @@ TestCase {
         settle()
         main.clearSecrets()
         settle()
-        main.handleScreenFailed("devices")
+        fake.screenFailed("devices")
         main.lastError = "The Tessera daemon is not running"
         settle()
         verify(!named("devicesLoading").visible, "the spinner stops on a failed load")
         verify(named("devicesError").visible, "the error is shown on the page")
         verify(named("devicesRetry").visible, "the page offers Retry")
+        compare(named("errorText").text, "", "the error appears once, not in the banner too")
         press("devicesRetry")
         compare(fake.last("loadDevices"), ["loadDevices"])
         verify(named("devicesLoading").visible, "Retry shows the loading state again")
+        compare(named("errorText").text, "", "Retry clears the stale error")
 
         fake.info = Object.assign({}, fake.info, { "unlocked": false })
         main.reloadStatus()
@@ -1884,17 +1886,60 @@ TestCase {
     }
 
     function test_device_status_does_not_claim_online_without_recent_contact() {
+        const now = 2000000000000
+        fake.info = Object.assign({}, fake.info, { "now": now })
+        main.reloadStatus()
         main.selectSection("devices")
         settle()
         main.handleScreen("devices", [
-            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": 2000000000000, "addresses": [] },
-            { "fingerprint": "phone", "name": "Old phone", "kind": "mobile", "this": false, "added": 1, "seen": 1999990000000, "addresses": ["10.0.0.9:7700"] },
-            { "fingerprint": "tablet", "name": "Tablet", "kind": "mobile", "this": false, "added": 1, "seen": 2000000000000, "addresses": ["10.0.0.8:7700"] }
+            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": now, "addresses": [] },
+            { "fingerprint": "phone", "name": "Old phone", "kind": "mobile", "this": false, "added": 1, "seen": now - 5 * 60 * 1000 - 1, "addresses": ["10.0.0.9:7700"] },
+            { "fingerprint": "tablet", "name": "Tablet", "kind": "mobile", "this": false, "added": 1, "seen": now - 5 * 60 * 1000 + 1, "addresses": [] }
         ])
         settle()
         tryVerify(() => named("deviceStatus:Old phone") !== null, 3000, "the device rows are shown")
         compare(named("deviceStatus:Old phone").text.indexOf("Synced") === 0, true, "a stale address is not shown as online")
-        compare(named("deviceStatus:Tablet").text, "Online now", "a recent contact is online")
+        compare(named("deviceStatus:Tablet").text, "Online now", "a contact inside five minutes is online")
+    }
+
+    function test_a_failed_listen_load_shows_an_error_with_retry() {
+        main.clearSecrets()
+        main.selectSection("settings")
+        settle()
+        fake.screenFailed("listen")
+        main.lastError = "The Tessera daemon is not running"
+        settle()
+        verify(!named("listenToggle").visible, "no switch is shown before listen is known")
+        verify(named("listenRetry").visible, "Settings offers Retry after a failed listen load")
+        verify(item(qsTranslate("MainWindow", "Could not check the connection setting")) !== null, "the row says the check failed")
+        compare(named("errorText").text, "", "the error appears once, not in the banner too")
+        press("listenRetry")
+        settle()
+        verify(!named("listenRetry").visible, "Retry goes back to the checking state")
+        verify(item(qsTranslate("MainWindow", "Checking…")) !== null, "the row says it is checking again")
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        settle()
+        verify(named("listenToggle").visible, "the switch appears once listen is loaded")
+        compare(named("errorText").text, "", "a successful load leaves no error")
+
+        press("addDeviceButton")
+        settle()
+        fake.screenFailed("listen")
+        main.lastError = "The Tessera daemon is not running"
+        settle()
+        verify(named("addDeviceListenError").visible, "the Add a device dialog shows the error")
+        compare(named("addDeviceListenError").text, "The Tessera daemon is not running")
+        verify(named("addDeviceListenRetry").visible, "the dialog offers Retry")
+        verify(!named("showCodeHint").visible, "the dialog no longer says Checking")
+        verify(!named("showCodeButton").enabled, "Show code stays disabled until listen is known")
+        press("addDeviceListenRetry")
+        settle()
+        verify(!named("addDeviceListenError").visible, "Retry clears the error")
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        settle()
+        verify(named("showCodeButton").enabled, "Show code works again after Retry")
+        main.closeAddDevice()
+        settle()
     }
 
     function test_system_managed_settings_are_plain_lines_not_controls() {

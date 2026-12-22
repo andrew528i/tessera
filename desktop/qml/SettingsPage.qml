@@ -283,7 +283,7 @@ Item {
                 SettingsRow {
                     icon: "devices"
                     label: qsTr("Let other devices connect to this computer")
-                    subtitle: !main.listenLoaded ? qsTr("Checking…") : main.listen.managed ? qsTr("Set by your system configuration") : (main.listen.enabled ? qsTr("Other devices can add themselves from Devices → Add a device") : qsTr("Other devices cannot add themselves right now"))
+                    subtitle: main.listenFailed ? qsTr("Could not check the connection setting") : !main.listenLoaded ? qsTr("Checking…") : main.listen.managed ? qsTr("Set by your system configuration") : (main.listen.enabled ? qsTr("Other devices can add themselves from Devices → Add a device") : qsTr("Other devices cannot add themselves right now"))
                     ToggleSwitch {
                         objectName: "listenToggle"
                         Layout.alignment: Qt.AlignVCenter
@@ -292,6 +292,7 @@ Item {
                         checked: main.listen.enabled
                         onToggled: main.api.setListen(!main.listen.enabled)
                     }
+                    OverlayButton { objectName: "listenRetry"; compact: true; Layout.alignment: Qt.AlignVCenter; visible: main.listenFailed; text: qsTr("Retry"); onClicked: main.refreshListen() }
                 }
             }
 

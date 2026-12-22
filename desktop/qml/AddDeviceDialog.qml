@@ -85,12 +85,26 @@ AppDialog {
                     onClicked: main.api.addDevice(addName.text.trim())
                 }
             }
+            RowLayout {
+                visible: main.invite === null && main.listenFailed
+                Layout.fillWidth: true
+                spacing: theme.spaceM
+                Label {
+                    objectName: "addDeviceListenError"
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: main.lastError.length > 0 ? main.lastError : qsTr("Could not check the connection setting")
+                    color: theme.danger
+                    font.pixelSize: theme.fontSmall
+                }
+                OverlayButton { objectName: "addDeviceListenRetry"; compact: true; text: qsTr("Retry"); onClicked: main.refreshListen() }
+            }
             Label {
                 objectName: "showCodeHint"
-                visible: main.invite === null && !main.listen.enabled && !main.listen.managed && !main.wizardBusy
+                visible: main.invite === null && main.listenLoaded && !main.listen.enabled && !main.listen.managed && !main.wizardBusy
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: main.listenLoaded ? qsTr("Allow other devices to connect first") : qsTr("Checking…")
+                text: qsTr("Allow other devices to connect first")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontSmall
             }

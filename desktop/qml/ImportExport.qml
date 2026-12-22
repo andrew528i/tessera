@@ -2449,6 +2449,7 @@ ColumnLayout {
 
     FileDialog {
         id: importFileDialog
+        objectName: "importFileDialog"
         title: importExport.sourceTitle(importExport.source)
         fileMode: FileDialog.OpenFile
         currentFolder: importExport.homeFolder()

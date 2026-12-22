@@ -119,6 +119,7 @@ OverlayTestCase {
         verify(named("undoActivity:act3") !== null, "locked saves can be undone")
         root.setActivity([{ "id": "act5", "action": "import", "time": 1797456600000, "device": "Laptop", "format": "keepass-xml", "outcome": "0 added, 0 replaced, 0 copied, 0 updated, 0 skipped, 2 copies skipped, 0 left in recycle bin", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }])
         verify(descendants(root.contentItem).map(item => item.text || "").includes("2 duplicates skipped"))
+        verify(!named("undoActivity:act5").visible, "an import that added nothing offers no undo")
         root.setActivity([{ "id": "act3", "action": "inbox", "time": 1797456700000, "device": "Phone", "format": "", "outcome": "Saved \"Mail\"", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }])
         click(named("undoActivity:act3"))
         root.setUndoPreview("act3", { "entries": 0, "edited": 0, "restored": 0, "undone": false })

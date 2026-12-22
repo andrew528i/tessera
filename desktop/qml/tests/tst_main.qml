@@ -636,7 +636,7 @@ TestCase {
 
     function test_welcome_import_flow_works_for_every_source_with_its_fixture() {
         const cases = [
-            { "button": "importSourceTessera", "source": "tessera", "file": fixture("backup.tessera"), "password": "correct horse", "placement": "folders", "group": "KeePassXC",
+            { "button": "importSourceTessera", "source": "tessera", "file": fixture("backup.tessera"), "password": "correct horse", "placement": "folders", "group": "",
                 "preview": { "format": "tessera-backup", "source": "tessera", "needsPassword": true, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },
             { "button": "importSourceKeepass", "source": "keepass", "file": fixture("keepassxc.xml"), "password": "", "placement": "folders", "group": "KeePassXC",
                 "preview": { "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },

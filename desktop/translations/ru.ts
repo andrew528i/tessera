@@ -67,7 +67,7 @@
     <message>
         <location line="+0" />
         <source>%1 entries added</source>
-        <translation>%1 записей добавлено</translation>
+        <translation>Добавлено записей: %1</translation>
     </message>
     <message>
         <location line="+3" />
@@ -82,7 +82,7 @@
     <message>
         <location line="+2" />
         <source>%1 duplicates skipped</source>
-        <translation>%1 дубликатов пропущено</translation>
+        <translation>Пропущено дубликатов: %1</translation>
     </message>
     <message>
         <location line="+2" />
@@ -2704,7 +2704,7 @@
     <message>
         <location filename="../qml/ImportExport.qml"/>
         <source>%1 duplicates skipped</source>
-        <translation>%1 дубликатов пропущено</translation>
+        <translation>Пропущено дубликатов: %1</translation>
     </message>
     <message>
         <location filename="../qml/ImportExport.qml"/>

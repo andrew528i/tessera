@@ -129,6 +129,34 @@ ColumnLayout {
         return activity.currentDevice.length > 0 && item.device && item.device.length > 0 && item.device !== activity.currentDevice
     }
 
+    function importCounts(outcome) {
+        const counts = ({})
+        for (const part of String(outcome || "").split(",")) {
+            const match = /^(\d+)\s+(.+)$/.exec(part.trim())
+            if (match) {
+                counts[match[2]] = parseInt(match[1], 10)
+            }
+        }
+        return counts
+    }
+
+    function canUndo(item) {
+        if (item.undone !== null && item.undone !== undefined) {
+            return false
+        }
+        if (item.action === "inbox") {
+            return true
+        }
+        if (item.action !== "import") {
+            return false
+        }
+        const counts = importCounts(item.outcome)
+        if (Object.keys(counts).length === 0) {
+            return true
+        }
+        return ["added", "replaced", "copied", "updated", "renamed"].some(key => (counts[key] || 0) > 0)
+    }
+
     function outcomeText(item) {
         const outcome = item.outcome || ""
         if (item.action === "inbox") {
@@ -154,13 +182,7 @@ ColumnLayout {
             const first = outcome.trim().split(/\s+/)[0]
             return /^\d+$/.test(first) ? qsTr("Exported entries: %1").arg(parseInt(first, 10)) : outcome
         }
-        const counts = ({})
-        for (const part of outcome.split(",")) {
-            const match = /^(\d+)\s+(.+)$/.exec(part.trim())
-            if (match) {
-                counts[match[2]] = parseInt(match[1], 10)
-            }
-        }
+        const counts = importCounts(outcome)
         const added = counts["added"] || 0
         const changed = (counts["replaced"] || 0) + (counts["updated"] || 0)
         const copies = counts["copied"] || 0
@@ -347,11 +369,10 @@ ColumnLayout {
                                     spacing: theme.spaceM
                                     OverlayButton {
                                         objectName: "undoActivity:" + activityRow.modelData.id
-                                        visible: (activityRow.modelData.action === "import" || activityRow.modelData.action === "inbox") && (activityRow.modelData.undone === null || activityRow.modelData.undone === undefined)
+                                        visible: activity.canUndo(activityRow.modelData)
                                         variant: "quiet"
                                         flush: true
                                         compact: true
-                                        alignLeft: true
                                         fontSize: theme.fontSmall
                                         text: qsTr("Undo")
                                         Accessible.name: qsTr("Undo: %1, %2").arg(activity.actionText(activityRow.modelData)).arg(activity.whenText(activityRow.modelData.time))

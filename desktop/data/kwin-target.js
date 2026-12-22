@@ -117,6 +117,9 @@ function raiseDialog() {
     if (!dialog || !ownWindowActive() || Date.now() - dialogAdded >= DIALOG_WAIT) {
         return false
     }
+    if (quick) {
+        dialog.keepAbove = true
+    }
     workspace.activeWindow = dialog
     return true
 }

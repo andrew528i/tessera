@@ -79,6 +79,9 @@ class Desktop:
         ]:
             directory.mkdir(parents=True, exist_ok=True)
         os.chmod(self.runtime, 0o700)
+        geometry = self.home / ".config" / "tessera-desktop" / "Tessera.conf"
+        geometry.parent.mkdir(parents=True, exist_ok=True)
+        geometry.write_text("[General]\nwidth=1200\nheight=780\n")
         self.socket = self.base / "tessera.sock"
         self.env = os.environ.copy()
         self.env.update(
@@ -95,6 +98,11 @@ class Desktop:
                 "LANG": "en_US.UTF-8",
                 "LC_ALL": "C.UTF-8",
                 "TESSERA_SOCKET": str(self.socket),
+                "XDG_DATA_DIRS": ":".join(
+                    directory
+                    for directory in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")
+                    if directory and not (pathlib.Path(directory) / "dbus-1" / "services" / "dev.panzer.tessera.Desktop.service").exists()
+                ),
             }
         )
         for key in ("AT_SPI_BUS_ADDRESS", "DBUS_SESSION_BUS_ADDRESS_ORIGINAL"):
@@ -234,7 +242,7 @@ class Desktop:
         for index in range(len(desktop)):
             try:
                 node = desktop[index]
-                if node is not None and node.name == "tessera-desktop":
+                if node is not None and node.name == "Tessera":
                     return node
             except Exception:
                 continue
@@ -325,15 +333,18 @@ class Desktop:
             return node
         return None
 
+    def is_quick(self, frame):
+        return self.extents(frame).width <= QUICK_WIDTH
+
     def main_frame(self):
         for frame in self.visible_frames():
-            if any(node.getRoleName() == "page tab" for node in self.nodes(frame)):
+            if not self.is_quick(frame):
                 return frame
         return None
 
     def quick_frame(self):
         for frame in self.visible_frames():
-            if not any(node.getRoleName() == "page tab" for node in self.nodes(frame)):
+            if self.is_quick(frame):
                 return frame
         return None
 
@@ -372,6 +383,7 @@ class Desktop:
     def click(self, node):
         if node is None:
             raise Failure("nothing to click")
+        self.dismiss_messages(self.frame_of(node))
         area = self.extents(node)
         if area is not None:
             self.x11.click(area.x + area.width // 2, area.y + area.height // 2)
@@ -554,20 +566,43 @@ class Desktop:
 
     def editor_fields(self, scope=None):
         scope = scope or self.main_frame()
-        nodes = self.editable_nodes(scope)
-        if any(node.getRoleName() == "page tab" for node in self.nodes(scope)):
+        nodes = [n for n in self.editable_nodes(scope) if self.extents(n) is not None]
+        if not self.is_quick(scope):
             nodes = [n for n in nodes if self.extents(n).x > 600]
         return sorted(nodes, key=lambda n: self.extents(n).y)
 
     def editor_field(self, label, scope=None):
         scope = scope or self.main_frame()
         label_node = wait(f"the {label} label", lambda: self.find("label", label, scope=scope), 5.0)
-        area = self.extents(label_node)
-        candidates = self.editor_fields(scope)
-        if not candidates or area is None:
-            raise Failure(f"no editor field beside {label!r}")
-        candidates.sort(key=lambda n: abs((self.extents(n).y + self.extents(n).height / 2) - (area.y + area.height / 2)))
-        return candidates[0]
+
+        def beside():
+            area = self.extents(label_node)
+            candidates = [(node, self.extents(node)) for node in self.editor_fields(scope)]
+            if area is None or not candidates or self.extents(label_node) != area or any(field is None for _, field in candidates):
+                return None
+            middle = area.y + area.height / 2
+            return min(candidates, key=lambda candidate: abs(candidate[1].y + candidate[1].height / 2 - middle))[0]
+
+        return wait(f"the editor field beside {label!r}", beside, 5.0)
+
+    def frame_of(self, node):
+        while node is not None and node.getRoleName() not in ("frame", "alert"):
+            node = node.parent
+        return node if node is not None and node.getRoleName() == "frame" else None
+
+    def dismiss_messages(self, scope):
+        if scope is None:
+            return
+        banners = [banner for banner in self.find_all("alert", scope=scope) if banner.name]
+        for banner in banners:
+            close = self.find("button", "Close", scope=banner)
+            action = close.queryAction() if close is not None else None
+            names = [action.getName(index) for index in range(action.nActions)] if action is not None else []
+            if "Press" not in names:
+                raise Failure(f"the message {banner.name!r} has no Close button")
+            action.doAction(names.index("Press"))
+        if banners:
+            wait("the messages to close", lambda: not any(banner.name for banner in self.find_all("alert", scope=scope)), 8.0)
 
     def field_text(self, node):
         try:
@@ -577,6 +612,7 @@ class Desktop:
 
     def set_editor(self, title=None, username=None, password=None, website=None, notes=None, totp=None, scope=None):
         scope = scope or self.main_frame()
+        self.dismiss_messages(scope)
         if title is None:
             wait("the edited entry values to load", lambda: (fields := self.editor_fields(scope)) and self.field_text(fields[0]) != "", 5.0)
         if title is not None:
@@ -594,7 +630,7 @@ class Desktop:
 
     def create_entry(self, title, username="", password="", website="", notes="", totp=""):
         frame = self.main_frame()
-        self.click_found("button", "+", scope=frame)
+        self.click_found("button", "New entry (Ctrl+N)", scope=frame)
         wait("the new entry form", lambda: self.find("label", "New entry", scope=frame) is not None, 8.0)
         self.assert_quick_hidden("when the new entry form opened")
         self.set_editor(title=title, username=username, password=password, website=website, notes=notes, totp=totp)
@@ -616,14 +652,7 @@ class Desktop:
         self.set_text(search, "")
 
     def details_copy(self, row_label, scope=None):
-        scope = scope or self.main_frame()
-        label = wait(f"the {row_label} row", lambda: self.find("label", row_label, scope=scope), 5.0)
-        area = self.extents(label)
-        buttons = [n for n in self.find_all("button", "⧉", scope=scope) if self.extents(n) is not None]
-        if not buttons or area is None:
-            raise Failure(f"no copy button beside {row_label!r}")
-        buttons.sort(key=lambda n: abs((self.extents(n).y + self.extents(n).height / 2) - (area.y + area.height / 2)))
-        self.click(buttons[0])
+        self.click_found("button", f"Copy {row_label}", scope=scope or self.main_frame())
 
     def clipboard(self):
         xclip = os.environ.get("TESSERA_XCLIP", "xclip")
@@ -960,7 +989,9 @@ class X11:
 
 
 MASTER = "correct horse battery"
+QUICK_WIDTH = 640
 CONTROL_L = 0xFFE3
+SHIFT_L = 0xFFE1
 SUPER_L = 0xFFEB
 
 
@@ -972,11 +1003,11 @@ def run(binary, daemon, fixture):
         print("started the real binary and loaded the main window")
 
         app.unlock_main()
-        app.wait_section("Passwords", "label", "No entries yet")
+        app.wait_section("Passwords", "label", "No passwords yet")
         print("the main unlock form unlocks the vault")
 
         sections = [
-            ("Passwords", "label", "No entries yet", None),
+            ("Passwords", "label", "No passwords yet", None),
             ("Journal", "label", "Nothing here yet", None),
             ("Devices", "button", "Add a device", None),
             ("Password check", None, None, [("label", "All your passwords look good"), ("label", "Reused passwords"), ("label", "Weak passwords")]),
@@ -1015,12 +1046,12 @@ def run(binary, daemon, fixture):
         app.assert_quick_hidden("after saving an edit in the main window")
 
         app.click_found("button", "History", scope=frame)
-        wait("a history version", lambda: app.find("button", "Restore", scope=frame) is not None, 10.0)
-        app.click_found("button", "Restore", scope=frame)
-        app.click_dialog("OK")
+        app.click(wait("a history version", lambda: app.find("label", "Different from now", scope=frame, substring=True), 10.0))
+        app.click_found("button", "Restore this version", scope=frame)
+        app.click_dialog("Restore")
         wait("the restored notes", lambda: app.find("label", "notes v1", scope=frame) is not None, 10.0)
         app.assert_quick_hidden("after restoring a history version")
-        app.click_found("button", "Show", scope=frame)
+        app.click_found("button", "Show Password", scope=frame)
         wait("the restored password", lambda: app.find("label", "S3cret!@#", scope=frame) is not None, 5.0)
         print("entries create, edit, show passwords and History restore work in the real main window")
 
@@ -1036,7 +1067,8 @@ def run(binary, daemon, fixture):
             and app.find("button", "Keep the old one") is not None,
             8.0,
         )
-        if app.find("button", "OK") is not None or app.find("button", "Cancel") is not None:
+        question = app.find("dialog", "Replace the code for other@example.com at GitHub?", scope=frame)
+        if question is None or app.find("button", "OK", scope=question) is not None or app.find("button", "Cancel", scope=question) is not None:
             raise Failure("the replace-code confirmation still uses the generic OK/Cancel buttons")
         title_node = wait("the replace-code title", lambda: app.find("label", "Replace the code for other@example.com at GitHub?"), 5.0)
         title_area = app.extents(title_node)
@@ -1057,6 +1089,8 @@ def run(binary, daemon, fixture):
         app.assert_quick_hidden("after replacing a saved code")
         print("replacing a saved TOTP asks first with both account names")
 
+        app.click_found("button", "Edit", scope=frame)
+        wait("the editor before moving to the trash", lambda: app.find("label", "Edit login", scope=frame) is not None, 8.0)
         app.click_found("button", "Move to trash", scope=frame)
         wait("the entry to leave the list", lambda: app.find("label", "GitHub", scope=frame) is None, 10.0)
         app.assert_quick_hidden("after moving an entry to the trash")
@@ -1106,7 +1140,7 @@ def run(binary, daemon, fixture):
         app.click_found("button", "Edit", scope=frame)
         wait("the editor before renaming", lambda: app.find("label", "Edit login", scope=frame) is not None, 8.0)
         app.set_editor(title="GitLab Team")
-        trigger = wait("the new group trigger", lambda: app.find("label", "+ New group", scope=frame), 5.0)
+        trigger = wait("the new group trigger", lambda: app.find("button", "New group", scope=frame), 5.0)
         trigger_area = app.extents(trigger)
         app.click(trigger)
         trigger_y = trigger_area.y + trigger_area.height / 2
@@ -1122,8 +1156,8 @@ def run(binary, daemon, fixture):
         app.click_found("button", "Save", scope=frame)
         wait("the renamed entry with its group", lambda: app.find("label", "GitLab Team", scope=frame) is not None and any("Work" in text for text in app.labels(frame)), 10.0)
         app.click_found("button", "History", scope=frame)
-        wait("the history of the renamed entry", lambda: app.find("button", "Restore", scope=frame) is not None and any("title, username, password" in label or "GitLab" in label for label in app.labels(frame)), 8.0)
-        app.click_found("button", "Details", scope=frame)
+        wait("the history of the renamed entry", lambda: app.find("label", "Different from now", scope=frame, substring=True) is not None and any("GitLab" in label for label in app.labels(frame)), 8.0)
+        app.click_found("button", "Back", scope=frame)
         wait("the renamed entry still shows", lambda: app.find("label", "GitLab Team", scope=frame) is not None, 8.0)
         print("an entry can be renamed and moved to a new group")
         app.dbus_show()
@@ -1213,14 +1247,14 @@ def run(binary, daemon, fixture):
 
         # The global shortcut opens the quick window (X11 bind under Xvfb).
         app.focus_main()
-        app.send_combo([SUPER_L], ord("p"))
+        app.send_combo([SUPER_L, SHIFT_L], ord("p"))
         wait("the quick window from the shortcut", app.quick_visible, 8.0)
         app.dbus_show()
         wait("the quick window to hide after the shortcut", lambda: not app.quick_visible(), 8.0)
         print("the global shortcut opens the quick window")
 
-        # The quick window is a full-screen backdrop with a centred panel: moving the
-        # pointer off the panel stays inside Tessera, so focus-follows-mouse cannot hide it.
+        # The quick window is a small frameless panel: moving the pointer off it must not
+        # hide it, only activating another app does.
         if app.main_visible():
             app.focus_main()
             app.send_combo([CONTROL_L], ord("w"))
@@ -1232,8 +1266,6 @@ def run(binary, daemon, fixture):
         area = app.extents(qframe)
         if area is None:
             raise Failure("the quick window has no screen area")
-        if area.width < 1200 or area.height < 750:
-            raise Failure(f"the quick backdrop does not cover the screen: {area.x},{area.y} {area.width}x{area.height}")
         if app.x11.border_width() != 0:
             raise Failure("the quick window has an X11 border")
         hints = app.x11.window_property("Tessera", "_MOTIF_WM_HINTS")
@@ -1256,13 +1288,6 @@ def run(binary, daemon, fixture):
         app.x11.focus_none()
         wait("the quick window to close when another app is activated", lambda: not app.quick_visible(), 8.0)
         print("the quick window stays when the pointer leaves the panel, and closes when another app is activated")
-
-        app.dbus_show()
-        wait("the quick window before the backdrop click", app.quick_visible, 8.0)
-        time.sleep(0.3)
-        app.x11.click(5, 5)
-        wait("the quick window to close after a click on the backdrop", lambda: not app.quick_visible(), 8.0)
-        print("a click on the backdrop closes the quick window")
 
         app.dbus_show()
         wait("the quick window before the escape check", app.quick_visible, 8.0)
@@ -1328,11 +1353,21 @@ def run(binary, daemon, fixture):
             wait("the quick window to hide after unlocking", lambda: not app.quick_visible(), 8.0)
         print("tray Lock and Unlock work")
 
-        # Single-instance hand-over: a second launch asks the first one to show.
+        # Single-instance hand-over: a second launch asks the first one to show its main
+        # window, and a second launch with --quick asks it for the quick window.
+        if app.main_visible():
+            app.focus_main()
+            app.send_combo([CONTROL_L], ord("w"))
+            wait("the main window to close before the hand-over", lambda: not app.main_visible(), 8.0)
         second = subprocess.run([str(app.binary)], env=app.env, timeout=15)
         if second.returncode != 0:
             raise Failure(f"the second instance exited with {second.returncode}")
-        wait("the quick window from the single-instance hand-over", app.quick_visible, 8.0)
+        wait("the main window from the single-instance hand-over", app.main_visible, 8.0)
+        app.assert_quick_hidden("after the single-instance hand-over")
+        second = subprocess.run([str(app.binary), "--quick"], env=app.env, timeout=15)
+        if second.returncode != 0:
+            raise Failure(f"the second --quick instance exited with {second.returncode}")
+        wait("the quick window from the --quick hand-over", app.quick_visible, 8.0)
         app.dbus_show()
         wait("the quick window to hide after the hand-over", lambda: not app.quick_visible(), 8.0)
         app.assert_alive()

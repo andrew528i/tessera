@@ -162,7 +162,7 @@ impl Session {
         if mutates && reply.is_ok() {
             self.changed();
         }
-        if hidden && reply.as_ref().is_err_and(|error| error.code == ErrorCode::Rekeyed) {
+        if hidden && reply.as_ref().is_err_and(|error| error.code == ErrorCode::Rekeyed) && self.vault.as_ref().is_some_and(space_deleted) {
             self.lock();
             return Err(locked());
         }
@@ -355,6 +355,9 @@ impl Session {
             }
             Request::Sync => self.shared.handle.block_on(self.shared.sync_all()).and_then(ok),
             Request::Devices => devices(&self.shared),
+            Request::Invite { .. } if vault.space() == tessera_core::Space::Hidden => {
+                Err(ApiError::new(ErrorCode::Invalid, "Open the vault with the master password to add a device"))
+            }
             Request::Invite { name } => invite(&self.shared, vault, name.as_deref()),
             Request::Codes => {
                 let codes: Vec<SmsCode> = self
@@ -493,6 +496,14 @@ impl Session {
     }
 
     fn status(&mut self) -> Reply {
+        let deleted = match self.vault.as_mut() {
+            Some(vault) if vault.space() == tessera_core::Space::Hidden => matches!(vault.refresh(), Err(Error::Rekeyed)) && space_deleted(vault),
+            _ => false,
+        };
+        if deleted {
+            self.lock();
+            return Err(locked());
+        }
         let sync = self.shared.status();
         let mut hidden = false;
         let mut hidden_status = None;
@@ -991,6 +1002,10 @@ fn check_password(password: &Secret) -> Result<(), ApiError> {
         return Err(ApiError::new(ErrorCode::Invalid, "the master password needs at least 8 characters"));
     }
     Ok(())
+}
+
+fn space_deleted(vault: &Vault) -> bool {
+    vault.header().is_ok_and(|header| header.epoch <= vault.keys().epoch())
 }
 
 fn check_hidden_password(password: &Secret) -> Result<(), ApiError> {

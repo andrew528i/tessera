@@ -375,6 +375,51 @@ fn a_hidden_space_deleted_from_another_session_locks_the_open_one_as_locked_not_
 }
 
 #[test]
+fn a_status_check_also_locks_a_hidden_session_whose_space_was_deleted_elsewhere() {
+    let daemon = Daemon::start(None);
+    let mut inside = daemon.client();
+    let mut outside = daemon.client();
+    inside.call::<()>(&Request::InitWithHidden { password: secret("correct horse battery"), hidden: secret("quiet hidden room"), name: None }).unwrap();
+    inside.call::<()>(&Request::Lock).unwrap();
+    unlock(&mut inside, "quiet hidden room").unwrap();
+    assert!(inside.call::<Status>(&Request::Status).unwrap().hidden);
+    unlock(&mut outside, "correct horse battery").unwrap();
+    outside.call::<HiddenDeleted>(&Request::DeleteHiddenSpace { password: secret("quiet hidden room") }).unwrap();
+
+    let closed = inside.call::<Status>(&Request::Status).unwrap_err();
+    assert_eq!(closed.code, ErrorCode::Locked, "the status must not report an open but empty space: {}", closed.message);
+    let status: Status = inside.call(&Request::Status).unwrap();
+    assert!(!status.unlocked && !status.hidden, "{status:?}");
+}
+
+#[test]
+fn a_password_change_elsewhere_reaches_a_hidden_session_as_rekeyed_not_as_a_silent_lock() {
+    let daemon = Daemon::start(None);
+    let mut inside = daemon.client();
+    let mut outside = daemon.client();
+    inside.call::<()>(&Request::InitWithHidden { password: secret("correct horse battery"), hidden: secret("quiet hidden room"), name: None }).unwrap();
+    inside.call::<()>(&Request::Lock).unwrap();
+    unlock(&mut inside, "quiet hidden room").unwrap();
+    unlock(&mut outside, "correct horse battery").unwrap();
+    outside.call::<()>(&Request::ChangePassword { current: secret("correct horse battery"), new: secret("a new long password") }).unwrap();
+
+    assert_eq!(inside.call::<Vec<Entry>>(&Request::List).unwrap_err().code, ErrorCode::Rekeyed, "only a deleted space locks silently");
+}
+
+#[test]
+fn adding_a_device_is_refused_inside_a_hidden_space_with_a_plain_reason() {
+    let daemon = Daemon::start(Some(free_port()));
+    let mut desk = daemon.client();
+    desk.call::<()>(&Request::InitWithHidden { password: secret("correct horse battery"), hidden: secret("quiet hidden room"), name: None }).unwrap();
+    desk.call::<()>(&Request::Lock).unwrap();
+    unlock(&mut desk, "quiet hidden room").unwrap();
+    let refused = desk.call::<InviteView>(&Request::Invite { name: None }).unwrap_err();
+    assert_eq!(refused.code, ErrorCode::Invalid);
+    assert_eq!(refused.message, "Open the vault with the master password to add a device");
+    assert!(desk.call::<Status>(&Request::Status).unwrap().unlocked, "the space stays open");
+}
+
+#[test]
 fn wrong_hidden_space_passwords_on_delete_are_throttled_like_every_password_check() {
     let daemon = Daemon::start(None);
     let mut desk = daemon.client();

@@ -11,6 +11,10 @@ pub mod ffi {
 
         #[rust_name = "prepare_application"]
         fn prepareApplication();
+        #[rust_name = "use_software_without_opengl"]
+        fn useSoftwareWithoutOpenGL() -> bool;
+        #[rust_name = "use_activation_token"]
+        fn useActivationToken(token: &QString);
         #[rust_name = "watch_control_key"]
         fn watchControlKey();
         #[rust_name = "copy_text"]

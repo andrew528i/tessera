@@ -13,10 +13,12 @@
 #include <QtGui/QDesktopServices>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
+#include <QtGui/QOpenGLContext>
 #include <QtGui/QIcon>
 #include <QtGui/QWindow>
 #include <QtGui/QPainter>
 #include <QtGui/QPixmap>
+#include <QtQuick/QQuickWindow>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QSystemTrayIcon>
@@ -34,10 +36,10 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override
     {
         const auto type = event->type();
-        if ((type == QEvent::KeyPress || type == QEvent::KeyRelease)
+        if ((type == QEvent::KeyPress || type == QEvent::KeyRelease) && watched->isWindowType()
             && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Control) {
             for (QWindow* window : QGuiApplication::topLevelWindows()) {
-                if (window->isVisible()) {
+                if (window->isVisible() && window->objectName() == QStringLiteral("overlayWindow")) {
                     QMetaObject::invokeMethod(window, "controlHelp", QVariant(type == QEvent::KeyPress));
                 }
             }
@@ -292,6 +294,28 @@ bool applyLanguage(const QString& language)
 QString translate(const QString& context, const QString& text)
 {
     return QCoreApplication::translate(context.toUtf8().constData(), text.toUtf8().constData());
+}
+
+bool useSoftwareWithoutOpenGL()
+{
+    if (qEnvironmentVariableIsSet("QT_QUICK_BACKEND") || qEnvironmentVariableIsSet("QSG_RHI_BACKEND")) {
+        return false;
+    }
+    QOpenGLContext context;
+    if (context.create()) {
+        return false;
+    }
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+    return true;
+}
+
+void useActivationToken(const QString& token)
+{
+    if (token.isEmpty()) {
+        qunsetenv("XDG_ACTIVATION_TOKEN");
+    } else {
+        qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
+    }
 }
 
 }

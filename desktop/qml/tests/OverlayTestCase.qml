@@ -219,7 +219,7 @@ TestCase {
     function settle() {
         wait(0)
         verify(waitForPolish(root), "the layout is polished")
-        tryVerify(() => root.active && root.panelHeight === root.targetHeight, 5000, "the panel settles")
+        tryVerify(() => root.active && root.panelHeight === Math.ceil(root.targetHeight) && root.contentItem.height === root.panelHeight, 5000, "the panel settles")
         verify(waitForPolish(root), "the layout is polished")
     }
 
@@ -332,9 +332,9 @@ TestCase {
 
     function verifyOuterGrid() {
         const panel = child("panel")
-        compare(panel.x, root.panelX)
-        compare(panel.y, root.preferredY)
-        compare(panel.width, root.panelWidth)
+        compare([panel.x, panel.y], [0, 0])
+        compare([panel.width, panel.height], [root.width, root.height])
+        compare(root.width, root.panelWidth)
         const column = child("mainColumn")
         compare(column.x, 16)
         compare(column.y, 14)

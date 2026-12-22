@@ -84,9 +84,13 @@ impl Remote for Direct {
 }
 
 fn sync(client: &mut Device, server: &mut Device) -> Report {
+    sync_files(client, server, true)
+}
+
+fn sync_files(client: &mut Device, server: &mut Device, files: bool) -> Report {
     let mut replica = Replica::open(&client.path).unwrap();
     let mut remote = Direct { server: Replica::open(&server.path).unwrap(), client: client.name.clone() };
-    block_on(sync::sync(&mut replica, &server.name, &mut remote)).unwrap()
+    block_on(sync::sync_with(&mut replica, &server.name, &mut remote, files)).unwrap()
 }
 
 struct Future {
@@ -228,4 +232,63 @@ fn local_edits_over_the_limits_fail_with_plain_errors() {
     let id = vault.create_item(Kind::Note, &[Change::set(field::TITLE, "Small")]).unwrap();
     assert!(matches!(vault.attach(id, "big", &vec![0; tessera_core::protocol::MAX_ATTACHMENT + 1]), Err(Error::Invalid(message)) if message.contains("MiB")));
     assert_eq!(vault.entries().unwrap().len(), 1);
+}
+
+#[test]
+fn files_wait_for_a_sync_that_allows_them_while_metadata_comes_through() {
+    let mut desk = Device::founder("desk");
+    let id = desk.vault().create_item(Kind::Login, &[Change::set(field::TITLE, "Mail")]).unwrap();
+    let file = desk.vault().attach(id, "codes.txt", b"4f2a-91bc").unwrap();
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock();
+
+    let report = sync_files(&mut phone, &mut desk, false);
+    assert!(report.received >= 2, "the entry and the file record arrive");
+    assert_eq!(report.files, 0, "the file itself stays behind");
+    let titles: Vec<String> = phone.vault().entries().unwrap().iter().map(|item| item.value(field::TITLE).unwrap_or_default().to_owned()).collect();
+    assert_eq!(titles, ["Mail"]);
+    assert!(matches!(phone.vault().attachment(id, file), Err(Error::Invalid(message)) if message.contains("not downloaded yet")));
+
+    let report = sync_files(&mut phone, &mut desk, true);
+    assert_eq!(report.files, 1);
+    assert_eq!(phone.vault().attachment(id, file).unwrap().as_slice(), b"4f2a-91bc");
+}
+
+#[test]
+fn a_file_added_while_files_wait_is_uploaded_on_the_next_sync_that_allows_them() {
+    let mut desk = Device::founder("desk");
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock();
+    let id = phone.vault().create_item(Kind::Login, &[Change::set(field::TITLE, "Mail")]).unwrap();
+    let file = phone.vault().attach(id, "codes.txt", b"4f2a-91bc").unwrap();
+
+    let report = sync_files(&mut phone, &mut desk, false);
+    assert!(report.sent >= 2, "the entry and the file record are sent");
+    assert_eq!(report.files, 0, "the file itself stays on the phone");
+    assert!(matches!(desk.vault().attachment(id, file), Err(Error::Invalid(message)) if message.contains("not downloaded yet")));
+
+    let report = sync_files(&mut phone, &mut desk, true);
+    assert_eq!(report.files, 1);
+    assert_eq!(desk.vault().attachment(id, file).unwrap().as_slice(), b"4f2a-91bc");
+}
+
+#[test]
+fn opening_one_file_fetches_only_that_file() {
+    let mut desk = Device::founder("desk");
+    let id = desk.vault().create_item(Kind::Login, &[Change::set(field::TITLE, "Mail")]).unwrap();
+    let first = desk.vault().attach(id, "first.txt", b"4f2a-91bc").unwrap();
+    let second = desk.vault().attach(id, "second.txt", b"5e3b-a2cd").unwrap();
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock();
+
+    let report = sync_files(&mut phone, &mut desk, false);
+    assert_eq!(report.files, 0);
+    assert!(matches!(phone.vault().attachment(id, first), Err(Error::Invalid(message)) if message.contains("not downloaded yet")));
+
+    let mut replica = Replica::open(&phone.path).unwrap();
+    let mut remote = Direct { server: Replica::open(&desk.path).unwrap(), client: phone.name.clone() };
+    let report = block_on(sync::sync_file(&mut replica, &desk.name, &mut remote, first)).unwrap();
+    assert_eq!(report.files, 1);
+    assert_eq!(phone.vault().attachment(id, first).unwrap().as_slice(), b"4f2a-91bc");
+    assert!(matches!(phone.vault().attachment(id, second), Err(Error::Invalid(message)) if message.contains("not downloaded yet")));
 }

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recent_passwords_use">Usa</string>
+    <string name="recent_passwords_use_named">Usa la password per %1$s</string>
+    <string name="recent_passwords_copy_named">Copia la password per %1$s</string>
+    <string name="recent_passwords_show_named">Mostra la password per %1$s</string>
+    <string name="recent_passwords_hide_named">Nascondi la password per %1$s</string>
+    <string name="recent_passwords_chosen">Salva la password generata per %1$s</string>
+    <string name="recent_passwords_all">Tutte le password generate</string>
+    <string name="recent_passwords_empty">Ancora nessuna password generata</string>
+    <string name="reason_master_password">Inserisci la password principale</string>
+    <string name="reason_at_least_8">Usa almeno 8 caratteri</string>
+    <string name="reason_repeat_password">Ripeti la stessa password</string>
+    <string name="reason_pair_link">Incolla il link di associazione o scansiona il codice</string>
+    <string name="reason_choose_entries">Seleziona voci da aggiungere o togliere</string>
+    <string name="reason_device_name">Inserisci un nome per il dispositivo</string>
+    <string name="reason_group_name">Inserisci un nome per il gruppo</string>
+    <string name="reason_group_unchanged">Cambia il nome per salvare</string>
+    <string name="reason_field_name">Inserisci un nome per il campo</string>
+    <string name="reason_import_select">Seleziona almeno un elemento da importare</string>
+    <string name="reason_save_destination">Scegli dove salvare questo accesso</string>
+    <string name="reason_save_username">Inserisci un nome utente</string>
+    <string name="reason_save_password">Nessuna password è stata rilevata. Scegli una password generata o tocca Non ora.</string>
+</resources>

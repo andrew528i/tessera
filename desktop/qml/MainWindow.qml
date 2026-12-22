@@ -167,9 +167,11 @@ Window {
 
     function present() {
         if (main.visibility === Window.Minimized) {
-            main.visibility = Window.Windowed
+            main.hide()
+            main.show()
+        } else if (main.visibility !== Window.Maximized && main.visibility !== Window.FullScreen) {
+            main.show()
         }
-        main.show()
         main.raise()
         main.requestActivate()
     }
@@ -197,7 +199,7 @@ Window {
         geometry.setValue("width", main.width)
         geometry.setValue("height", main.height)
         main.api.closeMain()
-        if (!main.api.trayAvailable() && !main.settings.backgroundNotified) {
+        if ((!main.api.trayAvailable() || !main.settings.trayIcon) && !main.settings.backgroundNotified) {
             main.api.notify(qsTr("Tessera keeps running in the background. Open it with the shortcut or from the application menu."))
             main.api.markBackgroundNotified()
         }

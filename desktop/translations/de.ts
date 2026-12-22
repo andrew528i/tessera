@@ -2489,6 +2489,21 @@
         <source>{n} d ago</source>
         <translation>vor {n} d</translation>
     </message>
+    <message>
+        <location filename="../qml/Main.qml" line="12"/>
+        <source>This computer has no vault yet</source>
+        <translation>Dieser Computer verfügt noch über keinen Tresor</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="19"/>
+        <source>Tessera - not set up yet</source>
+        <translation>Tessera - noch nicht eingerichtet</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="29"/>
+        <source>Set up Tessera…</source>
+        <translation>Tessera einrichten…</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>
@@ -3306,6 +3321,56 @@
         <location line="+1378" />
         <source>The scanned code was not saved.</source>
         <translation>Der gescannte Code wurde nicht gespeichert.</translation>
+    </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="568"/>
+        <source>Note</source>
+        <translation>Notiz</translation>
+    </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="569"/>
+        <source>Card</source>
+        <translation>Karte</translation>
+    </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="570"/>
+        <source>SSH key</source>
+        <translation>SSH-Schlüssel</translation>
+    </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="571"/>
+        <source>Wi-Fi</source>
+        <translation>WLAN</translation>
+    </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="572"/>
+        <source>App</source>
+        <translation>App</translation>
+    </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="573"/>
+        <source>2FA</source>
+        <translation>2FA</translation>
+    </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="574"/>
+        <source>Passkey</source>
+        <translation>Passkey</translation>
+    </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="575"/>
+        <source>Files</source>
+        <translation>Dateien</translation>
+    </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="1824"/>
+        <source>Entries</source>
+        <translation>Einträge</translation>
+    </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="1521"/>
+        <source>Search</source>
+        <translation>Suchen</translation>
     </message>
 </context>
 <context>
@@ -5254,6 +5319,21 @@
         <location line="-1" />
         <source>The hidden password must be different from the ordinary one</source>
         <translation>Das versteckte Passwort muss sich vom normalen Passwort unterscheiden</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="145"/>
+        <source>This computer has no vault yet</source>
+        <translation>Dieser Computer verfügt noch über keinen Tresor</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="106"/>
+        <source>Tessera - not set up yet</source>
+        <translation>Tessera - noch nicht eingerichtet</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="90"/>
+        <source>Set up Tessera…</source>
+        <translation>Tessera einrichten…</translation>
     </message>
 </context>
 </TS>

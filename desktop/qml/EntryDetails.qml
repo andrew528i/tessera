@@ -45,7 +45,7 @@ ColumnLayout {
     readonly property var mainFields: regularFields.filter(item => !item.name.startsWith("website:") && !item.name.startsWith("custom."))
     readonly property var websiteFields: regularFields.filter(item => item.name.startsWith("website:"))
     readonly property var customFields: regularFields.filter(item => item.name.startsWith("custom."))
-    readonly property var tags: (entry.tags || "").split(",").filter(tag => tag.length > 0 && (theme.tagLabels || {})[tag] !== undefined)
+    readonly property var tags: (entry.tags || "").split(",").filter(tag => theme.tagOrder.indexOf(tag) >= 0)
     readonly property color dangerColor: theme.danger
     readonly property string totpDisplay: details.totpCode.length === 6 ? details.totpCode.slice(0, 3) + " " + details.totpCode.slice(3) : details.totpCode
     readonly property bool totpShown: !loading && totpCode.length > 0 && !totpExpired
@@ -340,9 +340,9 @@ ColumnLayout {
                     model: details.tags
 
                     Rectangle {
-                        id: tagLabel
+                        id: tagChip
                         required property string modelData
-                        readonly property color tint: (theme.tagTints || {})[modelData] || theme.placeholderText
+                        readonly property color tint: theme.tagTint(modelData)
                         objectName: "detailsTag:" + modelData
                         width: tagText.implicitWidth + 2 * theme.spaceM
                         height: tagText.implicitHeight + theme.spaceXs
@@ -354,8 +354,8 @@ ColumnLayout {
                         Label {
                             id: tagText
                             anchors.centerIn: parent
-                            text: (theme.tagLabels || {})[tagLabel.modelData] || tagLabel.modelData
-                            color: tagLabel.tint
+                            text: theme.tagLabel(tagChip.modelData)
+                            color: tagChip.tint
                             font.pixelSize: theme.fontCaption
                             font.weight: Font.Medium
                         }

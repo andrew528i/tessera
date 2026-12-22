@@ -19,6 +19,7 @@
     </plurals>
     <string name="settings_devices">Dispositivi</string>
     <string name="settings_background_sync">Sincronizzazione in background</string>
+    <string name="settings_background_sync_wifi">Solo su Wi-Fi</string>
 
     <string name="settings_autofill_on">Tessera compila le password</string>
     <string name="settings_autofill_off">Usa Tessera per la compilazione automatica</string>
@@ -203,7 +204,9 @@
     <string name="devices_in_vault">In questa cassaforte</string>
     <string name="devices_in_vault_count">In questa cassaforte · %1$d</string>
     <string name="devices_load_failed">Impossibile caricare i dispositivi: %1$s</string>
-    <string name="devices_removed">%1$s rimosso</string>
+    <string name="devices_removed_note">Un dispositivo rimosso potrebbe ancora conservare una copia della cassaforte. Cambia la password principale per escluderlo.</string>
+    <string name="devices_removed_keep">%1$s è stato rimosso e potrebbe ancora conservare una copia della cassaforte.</string>
+    <string name="devices_dismiss">Nascondi</string>
     <string name="devices_renamed">Rinominato in %1$s</string>
     <string name="devices_remove_title">Rimuovere %1$s?</string>
     <string name="devices_remove_text">Smetterà di sincronizzarsi per sempre. Per usarlo di nuovo, reimposta Tessera su quel dispositivo e aggiungilo come nuovo dispositivo.</string>

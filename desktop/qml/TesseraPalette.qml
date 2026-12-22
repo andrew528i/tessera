@@ -21,20 +21,8 @@ QtObject {
     readonly property color letter: "#edeff2"
     readonly property color logoTile: "#f2f3f5"
     readonly property color logoBorder: dark ? "#474e59" : "#c5cbd3"
-    readonly property color backdrop: dark ? "#38000000" : "#29000000"
     readonly property color scrim: "#8c000000"
     readonly property var tagOrder: ["note", "card", "ssh", "wifi", "app", "totp", "passkey", "files"]
-    readonly property var tagLabels: ({ "note": qsTr("Note"), "card": qsTr("Card"), "ssh": qsTr("SSH key"), "wifi": qsTr("Wi-Fi"), "app": qsTr("App"), "totp": qsTr("2FA"), "passkey": qsTr("Passkey"), "files": qsTr("Files") })
-    readonly property var tagTints: ({
-        "note": dark ? "#f5b544" : "#b0730a",
-        "card": dark ? "#f2876b" : "#cc583a",
-        "ssh": dark ? "#9bb0c9" : "#4c6b8a",
-        "wifi": dark ? "#3d8bfd" : "#2f6feb",
-        "app": dark ? "#4fc1c9" : "#16858d",
-        "totp": dark ? "#6fc28b" : "#2a8a52",
-        "passkey": dark ? "#b794f6" : "#7b4fd1",
-        "files": dark ? "#8c919a" : "#626873"
-    })
     readonly property var tiles: ["#4a6178", "#4f6b5c", "#7a5c45", "#746843", "#46696e", "#5f6670", "#6e504a", "#56664a", "#3f5a73", "#6b6250"]
 
     readonly property int fontTiny: 10
@@ -78,5 +66,33 @@ QtObject {
             hash = (Math.imul(31, hash) + text.charCodeAt(index)) | 0
         }
         return tiles[((hash % tiles.length) + tiles.length) % tiles.length]
+    }
+
+    function tagTint(tag) {
+        switch (tag) {
+        case "note": return dark ? "#f5b544" : "#7b5007"
+        case "card": return dark ? "#f38e74" : "#933f2a"
+        case "ssh": return dark ? "#9bb0c9" : "#425d78"
+        case "wifi": return dark ? "#75adfe" : "#2454b3"
+        case "app": return dark ? "#4fc1c9" : "#10646a"
+        case "totp": return dark ? "#6fc28b" : "#1f663d"
+        case "passkey": return dark ? "#bb9af7" : "#6943b2"
+        case "files": return dark ? "#a8abb2" : "#555a64"
+        default: return placeholderText
+        }
+    }
+
+    function tagLabel(tag) {
+        switch (tag) {
+        case "note": return qsTr("Note")
+        case "card": return qsTr("Card")
+        case "ssh": return qsTr("SSH key")
+        case "wifi": return qsTr("Wi-Fi")
+        case "app": return qsTr("App")
+        case "totp": return qsTr("2FA")
+        case "passkey": return qsTr("Passkey")
+        case "files": return qsTr("Files")
+        default: return tag
+        }
     }
 }

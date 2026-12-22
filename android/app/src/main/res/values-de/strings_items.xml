@@ -15,7 +15,7 @@
     <string name="field_card_pin">PIN</string>
     <string name="card_view">Karte</string>
     <string name="card_details">Details</string>
-    <string name="card_tap_hint">Tippe auf einen Wert auf der Karte, um ihn zu kopieren, oder auf die Karte selbst, um sie umzudrehen.</string>
+    <string name="card_tap_hint">Tippen Sie auf einen Wert auf der Karte, um ihn zu kopieren, oder auf die Karte selbst, um sie umzudrehen.</string>
     <string name="card_expires">Gültig bis</string>
     <string name="card_show_back">Rückseite</string>
     <string name="card_show_front">Vorderseite</string>
@@ -48,14 +48,14 @@
     <string name="item_edit">Bearbeiten</string>
     <string name="item_untitled">Ohne Titel</string>
     <string name="item_one_time_code">Einmalcode</string>
-    <string name="item_totp_broken">Der 2FA-Schlüssel ist ungültig. Bearbeite den Eintrag, um ihn zu korrigieren.</string>
+    <string name="item_totp_broken">Der 2FA-Schlüssel ist ungültig. Bearbeiten Sie den Eintrag, um ihn zu korrigieren.</string>
     <string name="item_passkey">Passkey</string>
     <string name="item_passkey_user">Benutzername</string>
     <string name="item_passkey_id">Schlüssel-ID</string>
     <string name="item_passkey_export">In eine Datei exportieren…</string>
     <string name="item_passkey_exported">Passkey in der Datei gespeichert</string>
     <string name="passkey_export_title">Diesen Passkey exportieren?</string>
-    <string name="passkey_export_text">Die Datei enthält den Passkey selbst. Wer sie bekommt, kann sich als du anmelden. Importiere sie also sofort in den anderen Passwortmanager und lösche die Datei dann.</string>
+    <string name="passkey_export_text">Die Datei enthält den Passkey selbst. Wer sie bekommt, kann sich als Sie anmelden. Importieren Sie sie also sofort in den anderen Passwortmanager und löschen Sie die Datei dann.</string>
     <string name="passkey_export_action">Exportieren</string>
     <string name="passkey_export_busy">Wird exportiert…</string>
     <string name="item_website">Website</string>
@@ -76,7 +76,7 @@
     <string name="item_size_kib">%1$.1f KiB</string>
     <string name="item_size_mib">%1$.1f MiB</string>
     <string name="item_remove_file_question">%1$s entfernen?</string>
-    <string name="item_remove_file_explanation">Deine anderen Geräte entfernen sie beim Synchronisieren ebenfalls.</string>
+    <string name="item_remove_file_explanation">Ihre anderen Geräte entfernen sie beim Synchronisieren ebenfalls.</string>
     <string name="item_removed_file">%1$s entfernt</string>
 
     <string name="item_move_to_trash">In den Papierkorb</string>
@@ -85,12 +85,12 @@
     <string name="item_moved_to_trash">%1$s in den Papierkorb verschoben</string>
 
     <string name="item_share_network">Netzwerk teilen</string>
-    <string name="item_share_network_hint">Scanne diesen Code mit der Kamera eines anderen Handys, um dem Netzwerk beizutreten</string>
+    <string name="item_share_network_hint">Scannen Sie diesen Code mit der Kamera eines anderen Handys, um dem Netzwerk beizutreten</string>
 
     <string name="item_history">Verlauf (%1$d)</string>
     <string name="item_loading_history">Verlauf wird geladen…</string>
     <string name="item_earlier_versions">Frühere Versionen</string>
-    <string name="item_tap_to_copy">Tippe auf einen Wert, um ihn zu kopieren</string>
+    <string name="item_tap_to_copy">Tippen Sie auf einen Wert, um ihn zu kopieren</string>
     <string name="item_same_as_now">Wie die aktuelle Version</string>
     <string name="item_different_from_now">Anders als jetzt: %1$s</string>
     <string name="item_was_this">%1$s · damals so</string>
@@ -106,12 +106,12 @@
     <string name="edit_new_card">Neue Karte</string>
     <string name="edit_new_ssh">Neuer SSH-Schlüssel</string>
     <string name="edit_save">Speichern</string>
-    <string name="edit_add_something">Füge zuerst etwas hinzu</string>
+    <string name="edit_add_something">Fügen Sie zuerst etwas hinzu</string>
     <string name="edit_generate">Generieren</string>
     <string name="edit_add_field">Feld hinzufügen</string>
     <string name="edit_passkey_remove">Entfernen</string>
     <string name="edit_passkey_keep">Behalten</string>
-    <string name="edit_passkey_removed_on_save">Wird beim Speichern entfernt. Die Website führt den Passkey weiter, bis du ihn auch dort entfernst.</string>
+    <string name="edit_passkey_removed_on_save">Wird beim Speichern entfernt. Die Website führt den Passkey weiter, bis Sie ihn auch dort entfernen.</string>
     <string name="edit_add_website">Website hinzufügen</string>
     <string name="edit_remove_website">Website entfernen</string>
     <string name="edit_move_website">Website verschieben</string>
@@ -130,23 +130,23 @@
     <string name="edit_add">Hinzufügen</string>
 
     <string name="edit_scan_totp">2FA-QR-Code scannen</string>
-    <string name="edit_scan_hint">Die Website zeigt ihn an, wenn du die Zwei-Faktor-Anmeldung aktivierst</string>
-    <string name="edit_scan_not_totp">Das ist kein 2FA-Code. Versuch es mit dem QR-Code aus den Zwei-Faktor-Einstellungen der Website.</string>
+    <string name="edit_scan_hint">Die Website zeigt ihn an, wenn Sie die Zwei-Faktor-Anmeldung aktivieren</string>
+    <string name="edit_scan_not_totp">Das ist kein 2FA-Code. Versuchen Sie es mit dem QR-Code aus den Zwei-Faktor-Einstellungen der Website.</string>
     <string name="edit_totp_added">2FA-Schlüssel hinzugefügt</string>
     <string name="edit_totp_invalid">Der 2FA-Schlüssel ist ungültig: %1$s</string>
     <string name="edit_camera_needed">Tessera braucht die Kamera, um den Code zu scannen</string>
     <string name="edit_camera_off">Kamera ist für Tessera deaktiviert</string>
-    <string name="edit_camera_off_explanation">Android fragt nicht mehr danach. Öffne App-Info → Berechtigungen → Kamera und erlaube sie dort.</string>
+    <string name="edit_camera_off_explanation">Android fragt nicht mehr danach. Öffnen Sie App-Info → Berechtigungen → Kamera und erlauben Sie sie dort.</string>
     <string name="edit_open_app_info">App-Info öffnen</string>
     <string name="edit_not_now">Nicht jetzt</string>
 
     <string name="edit_discard_question">Änderungen verwerfen?</string>
     <string name="edit_discard_new">Dieser Eintrag wurde noch nicht gespeichert.</string>
-    <string name="edit_discard_existing">Deine Änderungen an diesem Eintrag wurden nicht gespeichert.</string>
+    <string name="edit_discard_existing">Ihre Änderungen an diesem Eintrag wurden nicht gespeichert.</string>
     <string name="edit_discard">Verwerfen</string>
     <string name="edit_keep_editing">Weiter bearbeiten</string>
-    <string name="edit_duplicate_login">Ein Eintrag mit demselben Titel und Benutzernamen ist schon gespeichert. Ändere eins davon, um beide zu behalten, oder öffne stattdessen den gespeicherten.</string>
-    <string name="edit_duplicate_other">Ein Eintrag mit demselben Titel ist schon gespeichert. Ändere den Titel, um beide zu behalten, oder öffne stattdessen den gespeicherten.</string>
+    <string name="edit_duplicate_login">Ein Eintrag mit demselben Titel und Benutzernamen ist schon gespeichert. Ändern Sie eins davon, um beide zu behalten, oder öffnen Sie stattdessen den gespeicherten.</string>
+    <string name="edit_duplicate_other">Ein Eintrag mit demselben Titel ist schon gespeichert. Ändern Sie den Titel, um beide zu behalten, oder öffnen Sie stattdessen den gespeicherten.</string>
     <string name="edit_open_existing">Gespeicherten öffnen</string>
 
     <string name="generator_title">Passwort generieren</string>

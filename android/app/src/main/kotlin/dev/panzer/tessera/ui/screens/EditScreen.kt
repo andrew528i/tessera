@@ -490,7 +490,7 @@ fun EditScreen(
             }
         }
         if (id == null) {
-            DisabledReason(stringResource(R.string.edit_save_needs_something), modifier = Modifier.padding(horizontal = 20.dp), tag = "saveReason", show = empty)
+            DisabledReason(stringResource(R.string.edit_save_needs_something), modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), tag = "saveReason", show = empty)
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {

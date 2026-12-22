@@ -2325,6 +2325,49 @@ fn the_same_space_created_on_two_devices_before_they_sync_keeps_both_devices_ent
     }
 }
 
+fn leave_one_free_row(path: &PathBuf, kept: tessera_core::Id) {
+    let vault = tessera_core::sync::Replica::open(path).unwrap().header().unwrap().unwrap().vault;
+    let free: Vec<tessera_core::Id> = opaque_buckets(path)
+        .into_iter()
+        .filter(|(id, sizes)| sizes.len() == 1 && *id != kept && *id != hidden::aux_id(vault))
+        .map(|(id, _)| id)
+        .collect();
+    assert!(!free.is_empty());
+    let db = rusqlite::Connection::open(path).unwrap();
+    for id in free {
+        db.execute("DELETE FROM versions WHERE id = ?1", [id]).unwrap();
+    }
+}
+
+#[test]
+fn a_space_root_landing_on_the_row_of_an_entry_from_another_device_hides_no_entry() {
+    let (fixture, vault) = roomy_fixture(None);
+    drop(vault);
+    let (_dir, other) = second_device(&fixture.path);
+    sync_pair(&other, "other", &fixture.path, "first");
+    let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    ordinary.create_hidden_space_open(HIDDEN).unwrap();
+    drop(ordinary);
+    let mut open_here = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let here = open_here.create_item(Kind::Login, &[Change::set(field::TITLE, "Here")]).unwrap();
+
+    let mut ordinary = Vault::unlock(&other, ORDINARY).unwrap();
+    leave_one_free_row(&other, here);
+    ordinary.create_hidden_space_open(HIDDEN).unwrap();
+    drop(ordinary);
+    let mut there = Vault::unlock(&other, HIDDEN).unwrap();
+    there.create_item(Kind::Login, &[Change::set(field::TITLE, "There")]).unwrap();
+    drop(there);
+
+    sync_pair(&other, "other", &fixture.path, "first");
+    assert_eq!(titles(&mut open_here), ["Here", "There"], "an open session keeps its entry when a root from another device lands on its row");
+    drop(open_here);
+    sync_pair(&other, "other", &fixture.path, "first");
+    for path in [&fixture.path, &other] {
+        assert_eq!(hidden_titles(path, HIDDEN), ["Here", "There"]);
+    }
+}
+
 #[test]
 fn backups_and_imports_carry_no_hidden_space_marks() {
     let (source_fixture, mut source) = fixture(None);

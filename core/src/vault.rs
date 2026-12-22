@@ -224,6 +224,7 @@ pub struct Vault {
     newest: Option<Stamp>,
     seen: Option<i64>,
     suppress: bool,
+    settling: bool,
     awaiting_sync: bool,
     hidden_inbox: Vec<inbox::KeyPair>,
     allowed_cache: Option<(Vec<u8>, bool)>,
@@ -701,6 +702,7 @@ impl Vault {
             newest: None,
             seen: None,
             suppress: false,
+            settling: false,
             awaiting_sync: false,
             hidden_inbox: Vec::new(),
             allowed_cache: allowed,
@@ -1241,6 +1243,7 @@ impl Vault {
         let mut freed = BTreeSet::new();
         let mut root = None;
         let mut root_deleted = false;
+        let mut displaced = false;
         let mut dead: BTreeSet<String> = BTreeSet::new();
         let hidden = self.hidden.clone();
         let outer = self.outer.clone();
@@ -1249,6 +1252,7 @@ impl Vault {
             let single = self.space == Space::Hidden && rows.len() == 1 && outer.as_ref().is_some_and(|outer| is_free_row(outer, &rows[0]));
             let merged = merge_rows_with(&self.keys, self.space, hidden.as_ref(), outer.as_ref(), rows);
             dead.extend(merged.dead.iter().cloned());
+            displaced |= !merged.displaced.is_empty();
             if let Some(was_root) = merged.deleted {
                 root_deleted |= was_root;
                 if merged.readable.len() > 1 || !merged.displaced.is_empty() {
@@ -1330,6 +1334,12 @@ impl Vault {
         self.root = root;
         self.newer = newer;
         self.seen = Some(version);
+        if displaced && self.space == Space::Hidden && !self.suppress && !self.settling && self.opaque_allowed()? {
+            self.settling = true;
+            let settled = self.settle().and_then(|_| self.refresh());
+            self.settling = false;
+            settled?;
+        }
         Ok(())
     }
 

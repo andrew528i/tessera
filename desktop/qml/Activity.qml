@@ -201,6 +201,7 @@ ColumnLayout {
 
         EmptyState {
             anchors.fill: parent
+            anchors.topMargin: theme.spaceHuge * 2
             visible: activity.items.length === 0
             titleObjectName: "activityEmptyTitle"
             title: qsTr("Nothing here yet")
@@ -215,6 +216,7 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
             height: Math.min(activityList.contentHeight + 2, parent.height)
             radius: theme.radiusM
             color: theme.base

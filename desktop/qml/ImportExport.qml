@@ -1367,6 +1367,7 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
             spacing: theme.spaceM
 
             Rectangle {
@@ -1429,6 +1430,7 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
             spacing: theme.spaceM
             Label {
                 text: qsTr("Where do your passwords come from?")
@@ -1626,6 +1628,7 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
             spacing: theme.spaceM
             Label {
                 text: importExport.sourceTitle(importExport.source)
@@ -1681,6 +1684,7 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
             spacing: theme.spaceM
             IssueBlock {
                 prefix: "importPick"
@@ -1772,6 +1776,7 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
             spacing: theme.spaceM
             RowLayout {
                 Layout.fillWidth: true
@@ -2015,6 +2020,7 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
             spacing: theme.spaceS
             Label {
                 text: qsTr("Where should the entries go?")
@@ -2249,6 +2255,7 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
             spacing: theme.spaceS
             Label {
                 Layout.fillWidth: true

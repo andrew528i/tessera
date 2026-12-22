@@ -150,6 +150,9 @@ pub mod qobject {
         #[cxx_name = "passwordChecked"]
         fn password_checked(self: Pin<&mut Backend>, ok: bool, message: QString);
         #[qsignal]
+        #[cxx_name = "hiddenSpaceFinished"]
+        fn hidden_space_finished(self: Pin<&mut Backend>, ok: bool, message: QString);
+        #[qsignal]
         #[cxx_name = "importFinished"]
         fn import_finished(self: Pin<&mut Backend>, report: QString);
         #[qsignal]
@@ -506,14 +509,13 @@ pub mod qobject {
         fn qr_matrix(self: &Backend, text: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "changePassword"]
-        fn change_password(
-            self: Pin<&mut Backend>,
-            current: &QString,
-            fresh: &QString,
-            confirm: &QString,
-            hidden: &QString,
-            hidden_confirm: &QString,
-        );
+        fn change_password(self: Pin<&mut Backend>, current: &QString, fresh: &QString, confirm: &QString);
+        #[qinvokable]
+        #[cxx_name = "createHiddenSpace"]
+        fn create_hidden_space(self: Pin<&mut Backend>, hidden: &QString, confirm: &QString);
+        #[qinvokable]
+        #[cxx_name = "deleteHiddenSpace"]
+        fn delete_hidden_space(self: Pin<&mut Backend>, password: &QString);
         #[cxx_name = "recover"]
         fn recover(self: Pin<&mut Backend>, password: &QString);
     }
@@ -818,6 +820,7 @@ impl Backend {
             }
             Update::ImportRow(details) => self.import_row_ready(text(&details)),
             Update::PasswordChecked { ok, message } => self.password_checked(ok, text(&message)),
+            Update::HiddenSpaceFinished { ok, message } => self.hidden_space_finished(ok, text(&crate::native::tr(&message))),
             Update::ImportDone(report) => {
                 let value = serde_json::to_value(&report).unwrap_or_default();
                 self.import_finished(json(&value));
@@ -1520,22 +1523,19 @@ impl qobject::Backend {
         self.drive(move |controller| controller.recover(password));
     }
 
-    pub fn change_password(
-        self: Pin<&mut Self>,
-        current: &QString,
-        fresh: &QString,
-        confirm: &QString,
-        hidden: &QString,
-        hidden_confirm: &QString,
-    ) {
-        let (current, fresh, confirm, hidden, hidden_confirm) = (
-            Zeroizing::new(current.to_string()),
-            Zeroizing::new(fresh.to_string()),
-            Zeroizing::new(confirm.to_string()),
-            Zeroizing::new(hidden.to_string()),
-            Zeroizing::new(hidden_confirm.to_string()),
-        );
-        self.drive(move |controller| controller.change_password(current, fresh, confirm, hidden, hidden_confirm));
+    pub fn change_password(self: Pin<&mut Self>, current: &QString, fresh: &QString, confirm: &QString) {
+        let (current, fresh, confirm) = (Zeroizing::new(current.to_string()), Zeroizing::new(fresh.to_string()), Zeroizing::new(confirm.to_string()));
+        self.drive(move |controller| controller.change_password(current, fresh, confirm));
+    }
+
+    pub fn create_hidden_space(self: Pin<&mut Self>, hidden: &QString, confirm: &QString) {
+        let (hidden, confirm) = (Zeroizing::new(hidden.to_string()), Zeroizing::new(confirm.to_string()));
+        self.drive(move |controller| controller.create_hidden_space(hidden, confirm));
+    }
+
+    pub fn delete_hidden_space(self: Pin<&mut Self>, password: &QString) {
+        let password = Zeroizing::new(password.to_string());
+        self.drive(move |controller| controller.delete_hidden_space(password));
     }
 }
 

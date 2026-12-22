@@ -16,7 +16,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tessera_api::{
     ActivityView, AppView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
-    GeneratedView, GroupView, HealthView, ImportChoices, ImportPreviewView, ImportRowDetailsView, InviteView, ItemView, ListenView, Moved, MoveRef,
+    GeneratedView, GroupView, HealthView, HiddenDeleted, ImportChoices, ImportPreviewView, ImportRowDetailsView, InviteView, ItemView, ListenView, Moved, MoveRef,
     Placement, Request, Response, Revealed, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView, WebsiteIconView,
 };
 use tessera_core::format::{masked_value, shown_value};
@@ -159,12 +159,10 @@ fn daemon_failure(request: &Request, error: tessera_api::ApiError) -> Failure {
             message: crate::native::tr(network),
             raw: error.message,
         },
-        ErrorCode::WrongPassword
-            if matches!(request, Request::ChangePassword { .. } | Request::ChangePasswordWithHidden { .. } | Request::CreateHiddenSpace { .. }) =>
-        {
+        ErrorCode::WrongPassword if matches!(request, Request::ChangePassword { .. }) => {
             Failure::WrongCurrent { message: crate::native::tr("The current password is wrong"), raw: error.message }
         }
-        ErrorCode::WrongPassword if matches!(request, Request::Unlock { .. } | Request::Recover { .. }) => {
+        ErrorCode::WrongPassword if matches!(request, Request::Unlock { .. } | Request::Recover { .. } | Request::DeleteHiddenSpace { .. }) => {
             Failure::Message { message: crate::native::tr("Wrong password"), raw: error.message }
         }
         ErrorCode::Throttled { seconds } => Failure::Throttled {
@@ -1122,28 +1120,18 @@ impl Client {
         .map(drop)
     }
 
-    pub fn change_password_with_hidden(&self, current: &str, new: &str, hidden: &str) -> Outcome<()> {
+    pub fn create_hidden_space_open(&self, hidden: &str) -> Outcome<()> {
         let mut session = guard(&self.session);
-        self.call::<Value>(
-            &mut session,
-            &Request::ChangePasswordWithHidden {
-                current: Zeroizing::new(current.to_owned()),
-                new: Zeroizing::new(new.to_owned()),
-                hidden: Zeroizing::new(hidden.to_owned()),
-            },
-            REQUEST_TIMEOUT,
-        )
-        .map(drop)
+        self.call::<Value>(&mut session, &Request::CreateHiddenSpaceOpen { hidden: Zeroizing::new(hidden.to_owned()) }, REQUEST_TIMEOUT).map(drop)
     }
 
-    pub fn create_hidden_space(&self, current: &str, hidden: &str) -> Outcome<()> {
+    pub fn delete_hidden_space(&self, password: &str) -> Outcome<bool> {
         let mut session = guard(&self.session);
-        self.call::<Value>(
-            &mut session,
-            &Request::CreateHiddenSpace { current: Zeroizing::new(current.to_owned()), hidden: Zeroizing::new(hidden.to_owned()) },
-            REQUEST_TIMEOUT,
-        )
-        .map(drop)
+        let deleted: HiddenDeleted = self.call(&mut session, &Request::DeleteHiddenSpace { password: Zeroizing::new(password.to_owned()) }, UNLOCK_TIMEOUT)?;
+        if deleted.closed {
+            self.close(&mut session);
+        }
+        Ok(deleted.closed)
     }
 
     pub fn recover(&self, password: &str) -> Outcome<u64> {

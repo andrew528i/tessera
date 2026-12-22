@@ -283,7 +283,7 @@ TestCase {
         settle()
     }
 
-    function test_change_master_password_can_create_a_hidden_space() {
+    function test_change_master_password_only_changes_the_master_password() {
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
         main.reloadStatus()
         main.selectSection("settings")
@@ -292,42 +292,154 @@ TestCase {
         settle()
         const dialog = findChild(main, "changePasswordDialog")
         verify(dialog !== null, "the change password dialog exists")
+        compare(named("changeHiddenToggle"), null, "hidden spaces have their own screen")
         named("changeCurrent").field.text = "correct horse"
         named("changeNew").field.text = "second ordinary"
         named("changeRepeat").field.text = "second ordinary"
-        verify(!named("changeHidden").visible)
-        press("changeHiddenToggle")
-        settle()
-        verify(named("changeHidden").visible)
-        named("changeHidden").field.text = "quiet hidden"
-        named("changeHiddenRepeat").field.text = "quiet hidden"
         press("changePasswordAccept")
         settle()
-        compare(fake.last("changePassword"), ["changePassword", "correct horse", "second ordinary", "second ordinary", "quiet hidden", "quiet hidden"])
+        compare(fake.last("changePassword"), ["changePassword", "correct horse", "second ordinary", "second ordinary"])
         dialog.close()
         settle()
     }
 
-    function test_a_hidden_space_can_be_created_keeping_the_master_password() {
-        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
-        main.reloadStatus()
+    function visibleTexts(root) {
+        const texts = []
+        const stack = [root]
+        while (stack.length > 0) {
+            const current = stack.pop()
+            if (!current.visible) {
+                continue
+            }
+            if (typeof current.text === "string" && current.text.length > 0) {
+                texts.push(current.text)
+            }
+            stack.push(...current.children)
+        }
+        return texts
+    }
+
+    function openHiddenSpaces() {
         main.selectSection("settings")
         settle()
-        press("changePasswordButton")
+        const title = named("settingsTitle")
+        mousePress(title, title.width / 2, title.height / 2)
+        wait(800)
+        mouseRelease(title, title.width / 2, title.height / 2)
         settle()
-        const dialog = findChild(main, "changePasswordDialog")
-        named("changeCurrent").field.text = "correct horse"
-        verify(!named("changeKeepHint").visible)
-        press("changeHiddenToggle")
+        tryVerify(() => named("hiddenSpacesView").visible, 3000, "holding the Settings title opens Hidden spaces")
+    }
+
+    function test_hidden_spaces_open_only_by_holding_the_settings_title() {
+        main.selectSection("settings")
         settle()
-        verify(named("changeKeepHint").visible)
-        named("changeHidden").field.text = "quiet hidden"
-        named("changeHiddenRepeat").field.text = "quiet hidden"
-        press("changePasswordAccept")
+        const settingsView = named("settingsView")
+        verify(!visibleTexts(settingsView).some(text => /hidden/i.test(text)), "Settings never names hidden spaces: " + visibleTexts(settingsView).filter(text => /hidden/i.test(text)))
+        click(named("settingsTitle"))
         settle()
-        compare(fake.last("changePassword"), ["changePassword", "correct horse", "", "", "quiet hidden", "quiet hidden"])
-        dialog.close()
+        verify(!named("hiddenSpacesView").visible, "a click on the title does nothing")
+        openHiddenSpaces()
+        verify(!named("settingsScroll").visible)
+        verify(named("hiddenNewPasswordField").activeFocus, "the first field is focused")
+        named("hiddenNewPassword").field.text = "quiet hidden"
+        named("hiddenDeletePassword").field.text = "old hidden"
+        keyClick(Qt.Key_Escape)
         settle()
+        verify(!named("hiddenSpacesView").visible, "Escape goes back to Settings")
+        verify(named("settingsScroll").visible)
+        openHiddenSpaces()
+        compare(named("hiddenNewPassword").text, "", "typed passwords are not kept after leaving")
+        compare(named("hiddenDeletePassword").text, "", "typed passwords are not kept after leaving")
+        named("hiddenNewPassword").field.text = "quiet hidden"
+        main.selectSection("passwords")
+        settle()
+        main.selectSection("settings")
+        settle()
+        verify(!named("hiddenSpacesView").visible, "another section closes the screen")
+        verify(named("settingsScroll").visible)
+    }
+
+    function test_creating_a_hidden_space_needs_no_master_password_and_explains_every_disabled_step() {
+        openHiddenSpaces()
+        compare(named("hiddenIntro").text, "A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.")
+        verify(!named("hiddenWarning").visible, "the ordinary vault shows no private warning")
+        const create = named("hiddenCreate")
+        verify(!create.enabled)
+        compare(named("hiddenCreateReason").text, "Enter the hidden password")
+        named("hiddenNewPassword").field.text = "short"
+        settle()
+        verify(!create.enabled)
+        compare(named("hiddenNewPassword").issue, "The hidden password needs at least 8 characters")
+        named("hiddenNewPassword").field.text = "quiet hidden"
+        settle()
+        compare(named("hiddenCreateReason").text, "Repeat the hidden password")
+        named("hiddenRepeatPassword").field.text = "quiet hiddem"
+        settle()
+        verify(!create.enabled)
+        compare(named("hiddenRepeatPassword").issue, "The passwords do not match")
+        named("hiddenRepeatPassword").field.text = "quiet hidden"
+        settle()
+        verify(create.enabled)
+        named("hiddenRepeatPassword").field.forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        settle()
+        compare(fake.last("createHiddenSpace"), ["createHiddenSpace", "quiet hidden", "quiet hidden"], "Enter creates")
+        compare(create.text, "Creating…")
+        verify(!create.enabled && !named("hiddenDelete").enabled, "nothing else runs meanwhile")
+        fake.hiddenSpaceFinished(false, "That password is already used by another hidden space")
+        settle()
+        compare(named("hiddenCreateError").text, "That password is already used by another hidden space")
+        compare(named("hiddenNewPassword").text, "quiet hidden", "a refusal keeps what was typed")
+        named("hiddenNewPassword").field.text = "quiet hidden room"
+        named("hiddenNewPassword").edited("quiet hidden room")
+        settle()
+        verify(!named("hiddenCreateError").visible, "the error goes away once the user edits")
+        named("hiddenRepeatPassword").field.text = "quiet hidden room"
+        press("hiddenCreate")
+        fake.hiddenSpaceFinished(true, "")
+        settle()
+        compare(named("hiddenNewPassword").text, "")
+        compare(named("hiddenRepeatPassword").text, "")
+        compare(create.text, "Create")
+    }
+
+    function test_deleting_a_hidden_space_asks_first_and_shows_a_wrong_password_and_the_wait_in_place() {
+        openHiddenSpaces()
+        const remove = named("hiddenDelete")
+        verify(!remove.enabled)
+        compare(named("hiddenDeleteReason").text, "Enter the hidden space password")
+        named("hiddenDeletePassword").field.text = "old hidden room"
+        settle()
+        verify(remove.enabled)
+        press("hiddenDelete")
+        const dialog = findChild(main, "hiddenDeleteDialog")
+        tryVerify(() => dialog.opened, 3000, "the delete asks first")
+        compare(dialog.title, "Delete hidden space?")
+        verify(dialog.message.indexOf("this computer") >= 0, dialog.message)
+        compare(fake.count("deleteHiddenSpace"), 0, "nothing is deleted before the confirmation")
+        press("hiddenDeleteConfirm")
+        compare(fake.last("deleteHiddenSpace"), ["deleteHiddenSpace", "old hidden room"])
+        compare(named("hiddenDeleteConfirm").text, "Deleting…")
+        fake.hiddenSpaceFinished(false, "Wrong password")
+        settle()
+        tryVerify(() => !dialog.visible, 3000, "the dialog closes with the answer")
+        compare(named("hiddenDeleteError").text, "Wrong password")
+        compare(named("hiddenDeletePassword").text, "old hidden room")
+        main.throttleSeconds = 5
+        main.throttleMessage = "Too many wrong passwords. Try again in 5 s"
+        settle()
+        verify(!remove.enabled, "the wait blocks another try")
+        compare(named("hiddenDeleteError").text, "Too many wrong passwords. Try again in 5 s")
+        main.throttleSeconds = 0
+        main.throttleMessage = ""
+        settle()
+        verify(remove.enabled)
+        press("hiddenDelete")
+        tryVerify(() => dialog.opened, 3000)
+        press("hiddenDeleteConfirm")
+        fake.hiddenSpaceFinished(true, "")
+        settle()
+        compare(named("hiddenDeletePassword").text, "")
     }
 
     function test_hidden_space_deniability_warning_is_shown_inside_the_hidden_space() {
@@ -353,6 +465,26 @@ TestCase {
         fake.info = Object.assign({}, fake.info, { "hidden": false, "hiddenStatus": null })
         main.reloadStatus()
         settle()
+    }
+
+    function centerOf(name) {
+        const node = named(name)
+        const point = node.mapToItem(main.contentItem, 0, 0)
+        return { "x": point.x + node.width / 2, "y": point.y + node.height / 2, "width": node.width, "height": node.height }
+    }
+
+    function test_inside_a_hidden_space_only_deleting_it_is_offered_with_its_private_warning() {
+        fake.info = Object.assign({}, fake.info, {
+            "vault": true, "unlocked": true, "hidden": true,
+            "hiddenStatus": { "waitingForDevices": true, "weakerDeniability": false, "entries": 1, "opaqueRows": 64 }
+        })
+        main.reloadStatus()
+        openHiddenSpaces()
+        verify(!named("hiddenCreate").visible && !named("hiddenNewPassword").visible, "a space is created from the ordinary vault")
+        compare(named("hiddenIntro").text, "You are in this hidden space. Enter its password to delete it. To create another hidden space, unlock the ordinary vault with your master password.")
+        compare(named("hiddenWarning").text, "Update your other devices to change this hidden space.")
+        verify(named("hiddenDeletePasswordField").activeFocus, "the password field is focused")
+        compare(named("hiddenDelete").text, "Delete this hidden space")
     }
 
     function centerOf(name) {
@@ -2640,7 +2772,7 @@ TestCase {
         verify(accept.enabled)
         press("changePasswordAccept")
         settle()
-        compare(fake.last("changePassword"), ["changePassword", "correct horse", "second ordinary", "second ordinary", "", ""])
+        compare(fake.last("changePassword"), ["changePassword", "correct horse", "second ordinary", "second ordinary"])
         verify(named("changePasswordAccept").enabled === false, "the dialog shows its busy state")
         main.lastError = "The current password is wrong"
         fake.changePasswordWrongCurrent()
@@ -2687,20 +2819,8 @@ TestCase {
         settle()
         verify(!accept.enabled, "an empty repeat keeps Change password disabled")
         compare(dialog.acceptHint, "Repeat the new password", "the disabled action says what is missing")
-        named("changeRepeat").field.text = "second ordinary"
-        press("changeHiddenToggle")
-        settle()
-        named("changeHidden").field.text = "short"
-        named("changeHiddenRepeat").field.text = "short"
-        settle()
-        verify(!accept.enabled, "a short hidden password keeps Change password disabled")
-        compare(named("changeHidden").issue, "The hidden password needs at least 8 characters")
         compare(before, fake.count("changePassword"), "no request was sent for invalid input")
-        named("changeHiddenRepeat").field.text = ""
-        settle()
-        compare(dialog.acceptHint, "Repeat the hidden password", "the missing hidden repeat is named")
-        named("changeHidden").field.text = "quiet hidden"
-        named("changeHiddenRepeat").field.text = "quiet hidden"
+        named("changeRepeat").field.text = "second ordinary"
         settle()
         verify(accept.enabled, "a complete form enables Change password")
         press("changePasswordCancel")

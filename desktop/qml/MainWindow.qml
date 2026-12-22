@@ -119,7 +119,6 @@ Window {
     property string purgePath: ""
     property bool purgeOpen: false
     property bool changePasswordOpen: false
-    property bool changeHiddenOpen: false
     property bool changePasswordWrongCurrent: false
     property bool recordingShortcut: false
     property string recordedShortcut: ""
@@ -451,7 +450,6 @@ Window {
         recoverError = ""
         recoverDialog.password = ""
         changePasswordOpen = false
-        changeHiddenOpen = false
         changePasswordWrongCurrent = false
         changePasswordDialog.resetForm()
         unlock.clearPassword()

@@ -45,6 +45,7 @@ Item {
     }
 
     readonly property var flick: settingsScroll.contentItem
+    property bool hiddenOpen: false
 
     function resetScroll() {
         if (flick && flick.contentY !== undefined) {
@@ -69,7 +70,12 @@ Item {
         }
     }
 
-    onVisibleChanged: if (visible) resetScroll()
+    onVisibleChanged: {
+        hiddenOpen = false
+        if (visible) {
+            resetScroll()
+        }
+    }
 
     Connections {
         target: settingsRoot.main
@@ -78,7 +84,7 @@ Item {
     }
 
     Keys.onPressed: function(event) {
-        if (!settingsRoot.visible || !settingsRoot.flick) {
+        if (!settingsRoot.visible || settingsRoot.hiddenOpen || !settingsRoot.flick) {
             return
         }
         const step = settingsRoot.flick.height * 0.8
@@ -98,6 +104,7 @@ Item {
         id: settingsScroll
         objectName: "settingsScroll"
         anchors.fill: parent
+        visible: !settingsRoot.hiddenOpen
         clip: true
         contentWidth: availableWidth
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
@@ -114,7 +121,19 @@ Item {
             x: Math.max(0, (settingsScroll.availableWidth - width) / 2)
             spacing: theme.spaceL
 
-            Label { text: qsTr("Settings"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold; Layout.bottomMargin: theme.spaceXs }
+            Label {
+                objectName: "settingsTitle"
+                text: qsTr("Settings")
+                color: theme.windowText
+                font.pixelSize: theme.fontTitle
+                font.weight: Font.DemiBold
+                Layout.bottomMargin: theme.spaceXs
+                MouseArea {
+                    anchors.fill: parent
+                    pressAndHoldInterval: 600
+                    onPressAndHold: settingsRoot.hiddenOpen = true
+                }
+            }
 
             Label { text: qsTr("General"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold }
             SettingsCard {
@@ -417,6 +436,13 @@ Item {
             }
             Item { Layout.preferredHeight: 8 }
         }
+    }
+    HiddenSpacesPage {
+        objectName: "hiddenSpacesView"
+        anchors.fill: parent
+        visible: settingsRoot.hiddenOpen
+        main: settingsRoot.main
+        onCloseRequested: settingsRoot.hiddenOpen = false
     }
     TesseraMenu {
         id: languageMenu

@@ -1464,6 +1464,9 @@ impl Tessera {
         result.peers = reached.len() as u32;
         result.reached = reached.into_iter().collect();
         let unlocked = lock(&self.vault).is_some();
+        if !unlocked && result.received > 0 {
+            let _ = inbox::maybe_decoy(&self.replica, DECOY_CHANCE);
+        }
         if unlocked {
             let mut applied = Vec::new();
             self.with(|vault| {
@@ -1614,7 +1617,10 @@ impl Tessera {
     }
 
     pub fn lock(&self) {
-        *lock(&self.vault) = None;
+        let open = lock(&self.vault).take().is_some();
+        if open {
+            let _ = inbox::maybe_decoy(&self.replica, DECOY_CHANCE);
+        }
     }
 
     pub fn is_unlocked(&self) -> bool {
@@ -2035,14 +2041,11 @@ impl Tessera {
             Some(public) if public.is_empty() => {
                 return Err(TesseraError::Invalid { detail: "every device must be updated before this save can be kept".into() });
             }
-            Some(public) => {
-                let (record, row) = inbox::save_locked_hidden_row(&self.replica, &payload, &public, self.identity.spki().to_vec(), |message| self.identity.sign(message))?;
-                let row: String = row.iter().map(|byte| format!("{byte:02x}")).collect();
-                return Ok(format!("{record}:{row}"));
-            }
-            None => inbox::save_locked(&self.replica, &payload, self.identity.spki().to_vec(), |message| self.identity.sign(message))?,
+            Some(public) => inbox::save_locked_hidden_row(&self.replica, &payload, &public, self.identity.spki().to_vec(), |message| self.identity.sign(message))?,
+            None => inbox::save_locked_row(&self.replica, &payload, self.identity.spki().to_vec(), |message| self.identity.sign(message))?,
         };
-        Ok(record.to_string())
+        let row: String = record.1.iter().map(|byte| format!("{byte:02x}")).collect();
+        Ok(format!("{}:{row}", record.0))
     }
 
     pub fn discard_locked(&self, record: String) -> Outcome<()> {
@@ -2709,6 +2712,8 @@ fn check_password(password: &str) -> Outcome<()> {
     Ok(())
 }
 
+const DECOY_CHANCE: f64 = 1.0 / 3.0;
+
 const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
 
 fn info(member: &Member, me: &str, seen: &std::collections::BTreeMap<String, u64>) -> PeerInfo {
@@ -3216,7 +3221,7 @@ mod tests {
         let results = tessera.apply_inbox().unwrap();
         assert_eq!(results.len(), 1, "{results:?}");
         assert!(results[0].applied);
-        assert_eq!(results[0].record, ordinary_record);
+        assert!(ordinary_record.starts_with(&results[0].record));
         assert!(tessera.entries().unwrap().iter().any(|entry| entry.title == "Ordinary locked"));
     }
 
@@ -3297,12 +3302,12 @@ mod tests {
                 false,
             )
             .unwrap();
-        assert_eq!(record.len(), 32);
+        assert_eq!(record.len(), 32 + 1 + 64, "an ordinary save has the same handle form as a hidden one");
         tessera.unlock("correct horse battery".into()).unwrap();
         let results = tessera.apply_inbox().unwrap();
         assert_eq!(results.len(), 1);
         assert!(results[0].applied, "{:?}", results);
-        assert_eq!(results[0].record, record);
+        assert!(record.starts_with(&results[0].record));
         assert_eq!(results[0].title.as_deref(), Some("Shop"));
         assert_eq!(results[0].username.as_deref(), Some("me@example.com"));
         assert_eq!(results[0].result, Some(SaveResult::Created));

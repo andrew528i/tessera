@@ -265,23 +265,22 @@ pub fn discard_locked(path: &Path, record: Id, row: Option<&[u8]>) -> Result<()>
     let mut db = replica::open(path)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let rows = replica::siblings(&tx, record)?;
-    match (row, replica::header(&tx)?) {
-        (Some(row), Some(header)) => {
-            let outer = hidden::outer_key_for(&header)?;
-            if let Some(row) = rows.iter().find(|candidate| candidate.hash == row) {
-                let inner = hidden::outer_open(&outer, row.epoch, record, &row.blob)?;
-                let mut noise = Zeroizing::new(vec![0u8; inner.len()]);
-                crate::crypto::fill_random(&mut noise)?;
-                let blob = hidden::outer_seal(&outer, row.epoch, record, &noise)?;
-                let vector = hidden::derive([&row.vector], replica::device(&tx)?)?;
-                replica::store_version(&tx, &Version { id: record, vector, epoch: row.epoch, blob }, None)?;
+    if let (Some(row), Some(header)) = (row, replica::header(&tx)?) {
+        let outer = hidden::outer_key_for(&header)?;
+        for candidate in &rows {
+            let Ok(inner) = hidden::outer_open(&outer, candidate.epoch, record, &candidate.blob) else { continue };
+            if replica::hash(&inner) != row {
+                continue;
             }
+            let mut noise = Zeroizing::new(vec![0u8; inner.len()]);
+            crate::crypto::fill_random(&mut noise)?;
+            let blob = hidden::outer_seal(&outer, candidate.epoch, record, &noise)?;
+            let vector = hidden::derive([&candidate.vector], replica::device(&tx)?)?;
+            replica::store_version(&tx, &Version { id: record, vector, epoch: candidate.epoch, blob }, None)?;
         }
-        _ => {
-            for row in rows.iter().filter(|row| looks_like(&row.blob)) {
-                tx.execute("DELETE FROM versions WHERE id = ?1 AND hash = ?2", rusqlite::params![record, row.hash])?;
-            }
-        }
+    }
+    for row in rows.iter().filter(|row| looks_like(&row.blob)) {
+        tx.execute("DELETE FROM versions WHERE id = ?1 AND hash = ?2", rusqlite::params![record, row.hash])?;
     }
     tx.commit()?;
     Ok(())
@@ -417,8 +416,8 @@ pub fn save_locked_hidden_row(
     if inner.len() != inner_len {
         return Err(Error::Corrupt);
     }
+    let row = replica::hash(&inner);
     let blob = hidden::outer_seal(&outer, header.epoch, record, &inner)?;
-    let row = replica::hash(&blob);
     replica::store_version(&tx, &Version { id: record, vector: hidden::lineage()?, epoch: header.epoch, blob }, None)?;
     tx.commit()?;
     Ok((record, row))
@@ -492,6 +491,10 @@ pub fn open_hidden_record(secret: &[u8], vault: Id, record: Id, inner: &[u8]) ->
 }
 
 pub fn save_locked(path: &Path, payload: &LockedLogin, signer: Vec<u8>, sign: impl FnOnce(&[u8]) -> Result<Vec<u8>>) -> Result<Id> {
+    Ok(save_locked_row(path, payload, signer, sign)?.0)
+}
+
+pub fn save_locked_row(path: &Path, payload: &LockedLogin, signer: Vec<u8>, sign: impl FnOnce(&[u8]) -> Result<Vec<u8>>) -> Result<(Id, Vec<u8>)> {
     let mut db = replica::open(path)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let header = replica::header(&tx)?.ok_or_else(|| invalid("this device holds no vault yet"))?;
@@ -505,16 +508,39 @@ pub fn save_locked(path: &Path, payload: &LockedLogin, signer: Vec<u8>, sign: im
     let signer_len = signer.len();
     let blob = seal(&public, header.vault, record, &payload, signer, sign)?;
     let vector = replica::stamp_vector(&tx, Vector::default(), &[])?;
+    let mut row = replica::hash(&blob);
     replica::store_version(&tx, &Version { id: record, vector, epoch: header.epoch, blob }, None)?;
     if members.devices.values().all(|member| member.version >= members::APP_VERSION) {
         let payload_json = serde_json::to_vec(&payload.clone().normalize()).map_err(|_| Error::Corrupt)?;
-        let outer = hidden::outer_key_for(&header)?;
-        let decoy = free_single(&tx, &outer)?;
-        let mut noise = Zeroizing::new(vec![0u8; hidden_bucket(payload_json.len(), signer_len, keys::SIGNATURE_LEN) + SEAL_OVERHEAD]);
-        crate::crypto::fill_random(&mut noise)?;
-        let blob = hidden::outer_seal(&outer, header.epoch, decoy, &noise)?;
-        replica::store_version(&tx, &Version { id: decoy, vector: hidden::lineage()?, epoch: header.epoch, blob }, None)?;
+        row = write_decoy(&tx, &header, hidden_bucket(payload_json.len(), signer_len, keys::SIGNATURE_LEN))?;
     }
     tx.commit()?;
-    Ok(record)
+    Ok((record, row))
+}
+
+fn write_decoy(db: &rusqlite::Connection, header: &keys::Header, bucket: usize) -> Result<Vec<u8>> {
+    let outer = hidden::outer_key_for(header)?;
+    let decoy = free_single(db, &outer)?;
+    let mut noise = Zeroizing::new(vec![0u8; bucket + SEAL_OVERHEAD]);
+    crate::crypto::fill_random(&mut noise)?;
+    let row = replica::hash(&noise);
+    let blob = hidden::outer_seal(&outer, header.epoch, decoy, &noise)?;
+    replica::store_version(db, &Version { id: decoy, vector: hidden::lineage()?, epoch: header.epoch, blob }, None)?;
+    Ok(row)
+}
+
+pub fn maybe_decoy(path: &Path, chance: f64) -> Result<bool> {
+    if hidden::random_unit()? >= chance {
+        return Ok(false);
+    }
+    let mut db = replica::open(path)?;
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let Some(header) = replica::header(&tx)? else { return Ok(false) };
+    let members = Members::compute(Some(&header), &replica::statements(&tx)?);
+    if members.inbox.is_none() || !members.devices.values().all(|member| member.version >= members::APP_VERSION) {
+        return Ok(false);
+    }
+    write_decoy(&tx, &header, hidden::RECORD_BUCKET)?;
+    tx.commit()?;
+    Ok(true)
 }

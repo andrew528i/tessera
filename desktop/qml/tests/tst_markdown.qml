@@ -89,7 +89,8 @@ OverlayTestCase {
         verify(!form.markdownOn, "an older note stays plain until it is edited")
         child("entryTitleField").text = "Trip renamed"
         click(child("saveEntryButton"))
-        verify(!("markdown" in savedEntries[1]), "renaming an older note keeps it plain")
+        verify(!("markdown" in savedEntries[1]), "renaming sends no formatting choice")
+        verify(!("notes" in savedEntries[1].values), "and no note text, so the core does not detect Markdown again and the older note stays as it was")
         root.discardEditor()
 
         form = editNote("# Legacy", { "markdown": "", "formatted": false })
@@ -152,6 +153,53 @@ OverlayTestCase {
         findChild(dialog, "markdownLinkCopy").clicked()
         compare(copiedValues[copiedValues.length - 1], ["mailto:me@example.com", "Link copied"])
         compare(openedUrls, [])
+    }
+
+    function test_the_real_renderer_output_is_drawn_and_its_links_ask_first() {
+        const request = new XMLHttpRequest()
+        request.open("GET", Qt.resolvedUrl("fixtures/markdown-rendered.json"), false)
+        request.send()
+        const fixture = JSON.parse(request.responseText)
+        root.renderMarkdown = (text, link, code) => fixture.document
+        root.setEntries(entries.concat([noteEntry()]), ["Personal", "Work"])
+        open("Trip")
+        root.showDetails()
+        root.setDetails("/Trip", [withChanges(field("notes", "Notes", fixture.source, false, true), { "markdown": true })], [], "", 0)
+        settle()
+        const note = child("detailsMarkdownNote")
+        verify(note.visible)
+        tryVerify(() => findChild(note, "markdownTable") !== null, 3000, "every block is drawn")
+        const heading = findChild(note, "markdownHeading")
+        compare(heading.Accessible.name, "Rome, May")
+        const paragraph = findChild(note, "markdownParagraph")
+        verify(paragraph.text.indexOf("&lt;script&gt;") >= 0 || paragraph.getText(0, paragraph.length).indexOf("<script>") >= 0, "a script tag is shown as text")
+        compare(paragraph.Accessible.name, "Book the Colosseum tour <script>alert(1)</script>")
+        verify(findChild(note, "markdownChecked") !== null && findChild(note, "markdownUnchecked") !== null)
+        verify(findChild(note, "markdownCode") !== null)
+        const links = descendants(note).filter(item => item.objectName === "markdownParagraph" && item.Accessible.name.indexOf("Rome tours") >= 0)
+        compare(links.length, 1)
+        links[0].linkActivated("0")
+        const dialog = findChild(root, "detailsLinkDialog")
+        tryVerify(() => dialog.opened, 3000)
+        compare(findChild(dialog, "markdownLinkTarget").text, "https://tours.example.com/rome")
+        findChild(dialog, "markdownLinkOpen").clicked()
+        compare(openedUrls, ["https://tours.example.com/rome"])
+        links[0].linkActivated("1")
+        tryVerify(() => dialog.opened, 3000)
+        compare(dialog.title, "Link", "a mail link can only be copied")
+        findChild(dialog, "markdownLinkCancel").clicked()
+    }
+
+    function test_the_quick_list_does_not_say_nothing_matches_while_notes_are_searched() {
+        let busy = true
+        root.searchBusy = () => busy
+        root.searchEntries = (candidates, query) => []
+        open("colosseum")
+        verify(!child("quickEmptyState").visible, "no verdict while the notes are searched")
+        busy = false
+        root.searchFinished()
+        settle()
+        verify(child("quickEmptyState").visible, "the verdict comes with the answer")
     }
 
     function test_note_text_matches_refresh_the_quick_list() {

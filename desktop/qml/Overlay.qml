@@ -59,8 +59,9 @@ ApplicationWindow {
     required property var cardFace
     property var totpReplacement: (oldValue, newValue, site) => ""
     property var fieldProblem: (name, value) => ""
-    property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "plain": text, "tooLarge": false })
+    property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
     property var looksMarkdown: text => false
+    property var searchBusy: () => false
     property int searchRevision: 0
     property var allEntries: []
     property var targetContext: ({})
@@ -2101,7 +2102,9 @@ ApplicationWindow {
 
             Item {
                 id: emptyState
+                objectName: "quickEmptyState"
                 visible: window.view === "list" && !window.unlockVisible && !window.loading && entries.count === 0
+                    && !(_ => search.text.length > 0 && window.searchBusy())(window.searchRevision)
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? 64 : 0
 

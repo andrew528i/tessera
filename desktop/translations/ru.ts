@@ -1349,6 +1349,10 @@
         <source>Link</source>
         <translation>Ссылка</translation>
     </message>
+    <message>
+        <source>This note is too long to format and is shown as plain text.</source>
+        <translation>Слишком длинная заметка, показана без форматирования.</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -6123,6 +6127,10 @@
     <message>
         <source>Image: %1</source>
         <translation>Изображение: %1</translation>
+    </message>
+    <message>
+        <source>Notes could not be searched. Titles, usernames and websites are still searched.</source>
+        <translation>Не удалось найти по тексту заметок. Поиск по названиям, именам пользователей и сайтам работает.</translation>
     </message>
 </context>
 <context>

@@ -211,6 +211,9 @@ pub mod qobject {
         #[cxx_name = "searchEntries"]
         fn search_entries(self: Pin<&mut Backend>, candidates: &QString, query: &QString) -> QString;
         #[qinvokable]
+        #[cxx_name = "searchBusy"]
+        fn search_busy(self: &Backend) -> bool;
+        #[qinvokable]
         #[cxx_name = "markdown"]
         fn markdown(self: &Backend, text: &QString, link_color: &QString, code_color: &QString) -> QString;
         #[qinvokable]
@@ -951,6 +954,10 @@ impl qobject::Backend {
             self.as_mut().perform(effect);
         }
         QString::from(ranked.as_str())
+    }
+
+    pub fn search_busy(&self) -> bool {
+        self.rust().controller.search_busy()
     }
 
     pub fn markdown(&self, text: &QString, link_color: &QString, code_color: &QString) -> QString {

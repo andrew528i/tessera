@@ -1766,19 +1766,46 @@ TestCase {
 
     function test_note_text_matches_arrive_after_typing_and_show_in_the_list() {
         main.selectSection("passwords")
+        fake.searchPending = true
         main.searchText = "colosseum"
         settle()
         const list = named("mainEntryList")
         compare(list.count, 0)
+        verify(!effectivelyVisible(named("mainEmptyState")), "nothing is called missing while the notes are still searched")
         const asked = fake.last("searchEntries")
         compare(asked[2].slice().sort(), ["/Personal/Mail", "/Work/GitHub", "/Work/GitLab"], "the search names every entry so the note text can be read")
         fake.noteMatches = ["/Personal/Mail"]
+        fake.searchPending = false
         fake.searchReady()
         settle()
         compare(list.count, 1, "a match in the note text shows without typing again")
         compare(main.filtered().map(entry => entry.path), ["/Personal/Mail"])
-        main.searchText = ""
         fake.noteMatches = []
+        fake.searchReady()
+        settle()
+        verify(effectivelyVisible(named("mainEmptyState")), "once the answer is in, an empty result says so")
+        main.searchText = ""
+    }
+
+    function test_typing_a_word_from_the_open_note_keeps_it_open() {
+        main.selectSection("passwords")
+        main.selectEntry("/Personal/Mail")
+        settle()
+        fake.searchPending = true
+        main.searchText = "colosseum"
+        settle()
+        compare(main.selectedPath, "/Personal/Mail", "the open entry stays while its note text is searched")
+        fake.noteMatches = ["/Personal/Mail"]
+        fake.searchPending = false
+        fake.searchReady()
+        settle()
+        compare(main.selectedPath, "/Personal/Mail")
+        compare(named("mainEntryList").count, 1)
+        fake.noteMatches = []
+        fake.searchReady()
+        settle()
+        compare(main.selectedPath, "", "an entry that no longer matches is closed when the answer comes")
+        main.searchText = ""
     }
 
     function test_a_formatted_note_reads_copies_and_asks_before_opening_a_link() {

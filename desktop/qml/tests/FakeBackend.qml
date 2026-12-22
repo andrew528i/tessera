@@ -83,6 +83,8 @@ QtObject {
     function importSources() { return JSON.stringify(fake.sources) }
     function trayAvailable() { return fake.tray }
     property var noteMatches: []
+    property bool searchPending: false
+    function searchBusy() { return fake.searchPending }
     function searchEntries(candidates, query) {
         const parsed = JSON.parse(candidates)
         record("searchEntries", [query, parsed.map(entry => entry.path)])

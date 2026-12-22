@@ -207,6 +207,7 @@ Item {
         cardFace: (number, url, tile) => JSON.parse(backend.cardFace(number, url, tile))
         renderMarkdown: (text, link, code) => JSON.parse(backend.markdown(text, link, code))
         looksMarkdown: text => backend.looksMarkdown(text)
+        searchBusy: () => backend.searchBusy()
         fileExists: path => backend.fileExists(path)
         nextRequest: () => root.nextRequest()
         focusFollowsMouse: backend.focusFollowsMouse

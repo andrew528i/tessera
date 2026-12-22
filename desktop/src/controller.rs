@@ -261,6 +261,7 @@ pub struct Controller {
     search_next: Option<(String, String, String)>,
     search_running: bool,
     search_generation: u64,
+    search_failed: bool,
 }
 
 impl Controller {
@@ -350,6 +351,7 @@ impl Controller {
             search_next: None,
             search_running: false,
             search_generation: 0,
+            search_failed: false,
         }
     }
 
@@ -478,6 +480,7 @@ impl Controller {
         let Some((key, candidates, query)) = self.search_next.take() else {
             return;
         };
+        let local: Vec<usize> = serde_json::from_str(&search_entries(&candidates, &query)).unwrap_or_default();
         let parsed: Vec<SearchCandidate> = serde_json::from_str(&candidates).unwrap_or_default();
         let paths: Vec<String> = parsed.iter().map(|candidate| candidate.path.clone()).collect();
         let candidates: Vec<tessera_api::SearchCandidate> = parsed
@@ -500,35 +503,47 @@ impl Controller {
             move |controller, ranked| {
                 controller.search_running = false;
                 if session == controller.session_generation {
-                    controller.search_answered(SearchAnswer { key, query, paths, ranked: Vec::new(), generation }, ranked);
+                    controller.search_answered(SearchAnswer { key, query, paths, ranked: local, generation }, ranked);
                 }
                 controller.run_search();
             },
         );
     }
 
+    pub fn search_busy(&self) -> bool {
+        self.search_running || self.search_next.is_some()
+    }
+
     fn search_answered(&mut self, mut answer: SearchAnswer, ranked: Outcome<Vec<usize>>) {
         match ranked {
             Ok(ranked) => {
-                answer.paths = ranked.iter().filter_map(|index| answer.paths.get(*index).cloned()).collect();
+                self.search_failed = false;
                 answer.ranked = ranked;
-                self.searches.retain(|known| known.key != answer.key);
-                if self.searches.len() >= SEARCHES_KEPT {
-                    self.searches.remove(0);
-                }
-                self.searches.push(answer);
-                self.ui(Update::SearchReady);
             }
-            Err(failure) if failure.locked() => self.unlock_required(),
+            Err(failure) if failure.locked() => {
+                self.unlock_required();
+                return;
+            }
             Err(failure) => {
                 eprintln!("Cannot search the notes: {failure}");
-                self.ui(Update::Error(failure.message().to_owned()));
+                if !self.search_failed {
+                    self.search_failed = true;
+                    self.ui(Update::Error("Notes could not be searched. Titles, usernames and websites are still searched.".to_owned()));
+                }
             }
         }
+        answer.paths = answer.ranked.iter().filter_map(|index| answer.paths.get(*index).cloned()).collect();
+        self.searches.retain(|known| known.key != answer.key);
+        if self.searches.len() >= SEARCHES_KEPT {
+            self.searches.remove(0);
+        }
+        self.searches.push(answer);
+        self.ui(Update::SearchReady);
     }
 
     fn forget_searches(&mut self) {
         self.search_generation += 1;
+        self.search_failed = false;
         self.searches.clear();
         self.search_next = None;
     }
@@ -4934,6 +4949,26 @@ mod tests {
         fixture.settle();
         assert_eq!(search(&mut fixture, "colosseum"), "[]", "locking forgets the answers");
         assert!(fixture.controller.take_effects().is_empty(), "a locked window asks nothing");
+    }
+
+    #[test]
+    fn a_failed_note_search_is_said_once_in_plain_words_and_not_asked_again() {
+        let mut fixture = Fixture::unlocked();
+        let candidates = json!([{ "path": "", "title": "Mail", "username": "", "urls": [], "group": "", "tags": "", "touched": 0, "boost": 0 }]).to_string();
+        let failed = |fixture: &mut Fixture, query: &str| {
+            let generation = fixture.controller.search_generation;
+            let answer = SearchAnswer { key: format!("{query}\n{candidates}"), query: query.to_owned(), paths: vec![String::new()], ranked: vec![0], generation };
+            fixture.controller.search_answered(answer, Err(Failure::from("unknown variant `search`, expected one of `status`, `init`")));
+            updates(&fixture.settle())
+        };
+        let first = failed(&mut fixture, "mail");
+        assert!(first.iter().any(|update| update.contains("Notes could not be searched")), "{first:?}");
+        assert!(!first.iter().any(|update| update.contains("unknown variant")), "no raw daemon text: {first:?}");
+        assert!(first.contains(&"search ready".to_owned()), "the window shows the title matches it already has");
+        assert_eq!(failed(&mut fixture, "mai"), ["search ready"], "the next query does not repeat the message");
+        assert_eq!(fixture.controller.search_entries(candidates.clone(), "mail".into()), "[0]");
+        assert!(fixture.controller.take_effects().is_empty(), "a failed query is not asked again");
+        assert!(!fixture.controller.search_busy());
     }
 
     #[test]

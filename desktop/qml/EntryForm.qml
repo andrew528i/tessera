@@ -26,12 +26,14 @@ ColumnLayout {
     property var typedShown: (name, value) => value
     property var totpReplacement: (oldValue, newValue, site) => ""
     property var fieldProblem: (name, value) => ""
-    property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "plain": text, "tooLarge": false })
+    property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
     property var looksMarkdown: text => false
     property string originalMarkdown: ""
     property bool originalFormatted: false
     property string markdownChoice: ""
     property bool previewOpen: false
+    readonly property bool previewFormatted: kind === "note" && previewOpen && markdownOn && notesField.text.trim().length > 0
+    readonly property var previewDocument: previewFormatted ? renderMarkdown(notesField.text, theme.highlight.toString(), theme.mid.toString()) : ({ "blocks": [], "links": [], "head": "", "tooLarge": false })
     readonly property bool notesChanged: creating || notesField.text.replace(/\s+$/, "") !== (originalValues["notes"] || "").replace(/\s+$/, "")
     readonly property bool markdownBase: originalMarkdown === "on" || (originalMarkdown !== "off" && (notesChanged ? kind === "note" && looksMarkdown(notesField.text) : originalFormatted))
     readonly property bool markdownOn: markdownChoice.length > 0 ? markdownChoice === "on" : markdownBase
@@ -802,7 +804,7 @@ ColumnLayout {
         id: previewLink
         objectName: "previewLinkDialog"
         onOpenRequested: target => form.linkOpenRequested(target)
-        onCopyRequested: target => form.copyValueRequested(target, qsTr("%1 copied").arg(qsTr("Link")), false)
+        onCopyRequested: target => form.copyValueRequested(target, qsTr("%1 copied").arg(qsTr("Link")), form.protectedFields.indexOf("notes") >= 0)
     }
 
     function generate() {
@@ -1428,16 +1430,28 @@ ColumnLayout {
                 }
                 MarkdownView {
                     objectName: "markdownPreviewFormatted"
-                    visible: notesField.text.trim().length > 0 && form.markdownOn
+                    visible: form.previewFormatted && !form.previewDocument.tooLarge
                     Layout.fillWidth: true
                     Layout.margins: theme.spaceXl
                     fontSize: theme.fontSmall
-                    document: visible ? form.renderMarkdown(notesField.text, theme.highlight.toString(), theme.mid.toString()) : ({ "blocks": [], "links": [] })
+                    document: visible ? form.previewDocument : ({ "blocks": [], "links": [] })
                     onLinkRequested: link => previewLink.show(link)
                 }
                 Label {
+                    objectName: "markdownPreviewTooLarge"
+                    visible: form.previewFormatted && !!form.previewDocument.tooLarge
+                    Layout.fillWidth: true
+                    Layout.leftMargin: theme.spaceXl
+                    Layout.rightMargin: theme.spaceXl
+                    Layout.topMargin: theme.spaceXl
+                    text: qsTr("This note is too long to format and is shown as plain text.")
+                    wrapMode: Text.WordWrap
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontCaption
+                }
+                Label {
                     objectName: "markdownPreviewPlain"
-                    visible: notesField.text.trim().length > 0 && !form.markdownOn
+                    visible: notesField.text.trim().length > 0 && (!form.markdownOn || !!form.previewDocument.tooLarge)
                     Layout.fillWidth: true
                     Layout.margins: theme.spaceXl
                     text: notesField.text
@@ -1742,6 +1756,8 @@ ColumnLayout {
                     Accessible.onPressAction: form.toggleMarkdown()
                     Accessible.onToggleAction: form.toggleMarkdown()
                     Keys.onSpacePressed: form.toggleMarkdown()
+                    Keys.onReturnPressed: form.toggleMarkdown()
+                    Keys.onEnterPressed: form.toggleMarkdown()
                     Keys.onEscapePressed: form.closeRequested()
 
                     Rectangle {

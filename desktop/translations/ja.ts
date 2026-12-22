@@ -1343,6 +1343,10 @@
         <source>Link</source>
         <translation>リンク</translation>
     </message>
+    <message>
+        <source>This note is too long to format and is shown as plain text.</source>
+        <translation>このメモは長すぎるため書式なしのテキストで表示しています。</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -6113,6 +6117,10 @@
     <message>
         <source>Image: %1</source>
         <translation>画像: %1</translation>
+    </message>
+    <message>
+        <source>Notes could not be searched. Titles, usernames and websites are still searched.</source>
+        <translation>メモを検索できませんでした。タイトル、ユーザー名、ウェブサイトは引き続き検索されます。</translation>
     </message>
 </context>
 <context>

@@ -1346,6 +1346,10 @@
         <source>Link</source>
         <translation>Enlace</translation>
     </message>
+    <message>
+        <source>This note is too long to format and is shown as plain text.</source>
+        <translation>Esta nota es demasiado larga para dar formato y se muestra como texto sin formato.</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -6118,6 +6122,10 @@
     <message>
         <source>Image: %1</source>
         <translation>Imagen: %1</translation>
+    </message>
+    <message>
+        <source>Notes could not be searched. Titles, usernames and websites are still searched.</source>
+        <translation>No se pudieron buscar las notas. Los títulos, nombres de usuario y sitios web se siguen buscando.</translation>
     </message>
 </context>
 <context>

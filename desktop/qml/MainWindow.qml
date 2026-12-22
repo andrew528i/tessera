@@ -204,7 +204,10 @@ Window {
         function onScreenFailed(screen) { main.handleScreenFailed(screen) }
         function onChangePasswordDone() { main.changePasswordFinished() }
         function onChangePasswordWrongCurrent() { main.changePasswordWrongCurrent = true }
-        function onSearchReady() { main.searchRevision++ }
+        function onSearchReady() {
+            main.searchRevision++
+            main.pruneSelection()
+        }
     }
 
     Connections {
@@ -554,11 +557,18 @@ Window {
         return Groups.filterEntries(entries, searchText, (candidates, query) => rankSearch(candidates, query), searching ? "" : currentGroup, ungrouped, "")
     }
 
+    function searchBusy() {
+        return searchText.trim().length > 0 && !!api && !!api.searchBusy && api.searchBusy()
+    }
+
     function pruneSelection() {
         if (!api) {
             return
         }
         const visible = filtered()
+        if (searchBusy()) {
+            return
+        }
         if (selectedPath.length > 0 && !visible.some(entry => entry.path === selectedPath)) {
             selectedPath = ""
         }

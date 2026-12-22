@@ -7,11 +7,18 @@ Item {
     required property var main
     TesseraPalette { id: theme }
 
+    function recentlySeen(device) {
+        if (!device.seen) {
+            return false
+        }
+        const now = main.status.now ? Number(main.status.now) : Date.now()
+        return now - Number(device.seen) <= 5 * 60 * 1000
+    }
     function deviceStatus(device) {
         if (device.this) {
             return qsTr("This computer")
         }
-        if (device.addresses && device.addresses.length > 0) {
+        if (page.recentlySeen(device)) {
             return qsTr("Online now")
         }
         if (device.seen) {
@@ -35,7 +42,7 @@ Item {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("Every device keeps a full encrypted copy and syncs with the others. Any of them can add a new device, even if all the rest are gone.")
+            text: qsTr("Every device keeps a full encrypted copy of the vault and syncs with the others. Any device can add a new one, even if all the others are lost.")
             color: theme.placeholderText
             font.pixelSize: theme.fontSmall
         }
@@ -49,14 +56,14 @@ Item {
                 spacing: theme.spaceS
                 Label {
                     objectName: "devicesCount"
-                    visible: main.devicesLoaded
-                    text: main.devices.length > 0 ? qsTr("In this vault · %1").arg(main.devices.length) : qsTr("In this vault")
+                    visible: main.devicesLoaded && !main.devicesFailed && main.devices.length > 0
+                    text: main.devices.length === 1 ? qsTr("1 device in this vault") : qsTr("%1 devices in this vault").arg(main.devices.length)
                     color: theme.placeholderText
                     font.pixelSize: theme.fontCaption
                     font.weight: Font.DemiBold
                 }
                 Rectangle {
-                    visible: main.devices.length > 0
+                    visible: main.devicesLoaded && !main.devicesFailed && main.devices.length > 0
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.max(64, Math.min(main.devices.length * 64, page.height - 160))
                     onHeightChanged: devicesList.forceLayout()
@@ -110,13 +117,12 @@ Item {
                                         Layout.fillWidth: true
                                         elide: Text.ElideRight
                                         text: page.deviceStatus(modelData)
-                                        color: !modelData.this && modelData.addresses && modelData.addresses.length > 0 ? theme.synced : theme.placeholderText
+                                        color: !modelData.this && page.recentlySeen(modelData) ? theme.synced : theme.placeholderText
                                         font.pixelSize: theme.fontSmall
                                     }
                                 }
                                 OverlayButton { objectName: "renameDevice:" + modelData.name; compact: true; text: qsTr("Rename"); onClicked: main.startRenameDevice(modelData) }
-                                OverlayButton { id: removeDeviceAction; objectName: "removeDevice:" + modelData.name; visible: !modelData.this; compact: true; variant: "danger"; text: qsTr("Remove"); onClicked: main.startRemoveDevice(modelData) }
-                                Item { visible: modelData.this; Layout.preferredWidth: removeDeviceAction.implicitWidth; Layout.preferredHeight: 1 }
+                                OverlayButton { objectName: "removeDevice:" + modelData.name; visible: !modelData.this; compact: true; variant: "danger"; text: qsTr("Remove"); onClicked: main.startRemoveDevice(modelData) }
                             }
                             Rectangle {
                                 anchors.left: parent.left
@@ -142,9 +148,31 @@ Item {
             }
 
             EmptyState {
-                visible: main.devicesLoaded && main.devices.length === 0
+                visible: main.devicesLoaded && !main.devicesFailed && main.devices.length === 0
                 anchors.fill: parent
                 text: qsTr("No devices yet")
+            }
+
+            ColumnLayout {
+                visible: main.devicesLoaded && main.devicesFailed
+                anchors.centerIn: parent
+                spacing: theme.spaceL
+                Label {
+                    objectName: "devicesError"
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: main.lastError.length > 0 ? main.lastError : qsTr("The device list could not be loaded")
+                    color: theme.danger
+                    font.pixelSize: theme.fontBody
+                }
+                OverlayButton {
+                    objectName: "devicesRetry"
+                    Layout.alignment: Qt.AlignHCenter
+                    variant: "primary"
+                    text: qsTr("Retry")
+                    onClicked: main.refreshDevices()
+                }
             }
         }
     }

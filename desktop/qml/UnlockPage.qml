@@ -50,11 +50,12 @@ Item {
             error: main.status.vault && !main.status.unlocked ? main.lastError : ""
             function submit() { page.submit() }
             onAccepted: page.submit()
+            onEdited: if (main.lastError.length > 0) main.lastError = ""
         }
         Label {
             objectName: "unlockHint"
             Layout.fillWidth: true
-            visible: mainUnlockPassword.text.length === 0
+            visible: mainUnlockPassword.text.length === 0 && mainUnlockPassword.error.length === 0
             text: qsTr("Enter your master password")
             color: theme.placeholderText
             font.pixelSize: theme.fontSmall
@@ -62,15 +63,15 @@ Item {
         OverlayButton {
             objectName: "mainUnlockButton"
             variant: "primary"
-            Layout.alignment: Qt.AlignLeft
-            text: qsTr("Unlock")
-            enabled: mainUnlockPassword.text.length > 0
+            Layout.fillWidth: true
+            text: main.loading ? qsTr("Unlocking…") : qsTr("Unlock")
+            enabled: mainUnlockPassword.text.length > 0 && !main.loading
             onClicked: page.submit()
         }
     }
 
     function submit() {
-        if (mainUnlockPassword.text.length > 0) {
+        if (mainUnlockPassword.text.length > 0 && !main.loading) {
             main.lastError = ""
             main.api.unlock(mainUnlockPassword.text)
         }

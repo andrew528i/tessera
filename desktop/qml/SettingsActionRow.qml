@@ -9,6 +9,7 @@ OverlayButton {
     property string iconName: ""
     property string trailing: "›"
     property color labelColor: theme.windowText
+    property color subtitleColor: theme.placeholderText
     Layout.fillWidth: true
     Layout.preferredHeight: 44
     implicitHeight: 44
@@ -19,7 +20,7 @@ OverlayButton {
     bottomPadding: 0
     variant: "quiet"
     background: Rectangle {
-        radius: 0
+        radius: theme.radiusM
         border.width: actionRow.activeFocus ? 2 : 0
         border.color: theme.highlight
         color: actionRow.activeFocus ? theme.selection : actionRow.hovered ? theme.midlight : "transparent"
@@ -54,7 +55,7 @@ OverlayButton {
                     Layout.fillWidth: true
                     visible: actionRow.subtitle.length > 0
                     text: actionRow.subtitle
-                    color: theme.placeholderText
+                    color: actionRow.enabled ? actionRow.subtitleColor : theme.placeholderText
                     font.pixelSize: theme.fontSmall
                     elide: Text.ElideRight
                 }

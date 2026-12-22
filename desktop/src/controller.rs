@@ -77,6 +77,7 @@ pub enum Update {
     SettingsChanged,
     StatusChanged,
     Screen { screen: &'static str, data: String },
+    ScreenFailed { screen: &'static str },
     UndoAvailable(bool),
 }
 
@@ -1811,7 +1812,10 @@ impl Controller {
                         controller.ui(Update::Screen { screen, data });
                     }
                     Err(failure) if failure.locked() => controller.unlock_required(),
-                    Err(failure) => controller.failed(failure.message()),
+                    Err(failure) => {
+                        controller.ui(Update::ScreenFailed { screen });
+                        controller.failed(failure.message());
+                    }
                 }
             },
         );
@@ -2569,6 +2573,7 @@ impl Controller {
         after: impl FnOnce(&mut Controller) + Send + 'static,
     ) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            self.failed("The vault is busy. Try again in a moment.");
             return;
         }
         let token = self.session_generation;
@@ -2664,6 +2669,7 @@ impl Controller {
         self.loading_entries = false;
         self.refreshing = false;
         self.reading_value = false;
+        self.ui(Update::Loading(false));
         if !self.client.unlocked() {
             self.unlock_required();
         }
@@ -2884,6 +2890,7 @@ mod tests {
                     Update::SettingsChanged => "settings".to_owned(),
                     Update::StatusChanged => "status changed".to_owned(),
                     Update::Screen { screen, .. } => format!("screen {screen}"),
+                    Update::ScreenFailed { screen } => format!("screen failed {screen}"),
                     Update::ImportRow(details) => format!("import row {details}"),
                     Update::PasswordChecked { ok, message } => format!("password {ok} {message}"),
                     Update::UndoAvailable(available) => format!("undo {available}"),
@@ -4016,5 +4023,76 @@ mod tests {
         controller.take_effects();
         assert!(controller.last_search.is_empty());
         assert!(controller.last_search_time.is_none());
+    }
+
+    #[test]
+    fn joining_a_vault_opens_it_with_the_master_password() {
+        let host = Daemon::start();
+        host.client().save_entry(&json!({ "kind": "login", "title": "Shared login", "values": { "password": "secret" } })).unwrap();
+        let invite = host.client().invite(Some("Desk")).unwrap();
+        let mut fixture = Fixture::empty_daemon();
+        fixture.controller.join_vault(Zeroizing::new(invite.link.to_string()), Zeroizing::new(crate::testing::MASTER.into()), "Other".into());
+        let events = updates(&fixture.settle());
+        let status = fixture.controller.client.status().unwrap();
+        assert!(status.unlocked && status.vault, "joining leaves the vault open: {events:?}");
+        let (entries, _) = fixture.controller.client.entries().unwrap();
+        assert_eq!(entries.len(), 1, "the joined entry is readable: {events:?}");
+    }
+
+    #[test]
+    fn a_wrong_unlock_password_ends_the_loading_state() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.lock_session(true);
+        fixture.controller.take_effects();
+        fixture.controller.unlock(Zeroizing::new("not it".into()));
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "loading true"), "{events:?}");
+        assert!(events.iter().any(|update| update == "loading false"), "a failed unlock stops the spinner: {events:?}");
+        assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+    }
+
+    #[test]
+    fn a_change_while_entries_are_loading_says_the_vault_is_busy() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.loading_entries = true;
+        fixture.controller.change_password(
+            Zeroizing::new(crate::testing::MASTER.into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new(String::new()),
+            Zeroizing::new(String::new()),
+        );
+        let events = updates(&fixture.controller.take_effects());
+        assert!(events.iter().any(|update| update.starts_with("error ")), "a busy vault reports why: {events:?}");
+    }
+
+    #[test]
+    fn restoring_a_damaged_or_wrong_backup_opens_no_vault() {
+        let mut fixture = Fixture::empty_daemon();
+        let directory = tempfile::tempdir().unwrap();
+        let not_backup = directory.path().join("not-a-backup.tessera");
+        std::fs::write(&not_backup, b"hello").unwrap();
+        fixture.controller.restore_backup(not_backup.to_string_lossy().into_owned(), Zeroizing::new(crate::testing::MASTER.into()), "Desk".into());
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+        assert!(!fixture.controller.client.status().unwrap().vault, "a refused restore leaves no vault");
+
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/fixtures/backup.tessera");
+        fixture.controller.restore_backup(path.to_owned(), Zeroizing::new("wrong horse battery".into()), "Desk".into());
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+        assert!(!fixture.controller.client.status().unwrap().vault, "a wrong password leaves no vault");
+    }
+
+    #[test]
+    fn restoring_a_huge_file_is_refused_before_reading_it() {
+        let mut fixture = Fixture::empty_daemon();
+        let directory = tempfile::tempdir().unwrap();
+        let huge = directory.path().join("huge.tessera");
+        let file = std::fs::File::create(&huge).unwrap();
+        file.set_len(25 * 1024 * 1024).unwrap();
+        fixture.controller.restore_backup(huge.to_string_lossy().into_owned(), Zeroizing::new(crate::testing::MASTER.into()), "Desk".into());
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "error This file is too big to be a backup"), "{events:?}");
     }
 }

@@ -31,6 +31,7 @@ const RECENT_SECONDS: f64 = 30.0 * 24.0 * 60.0 * 60.0;
 const CUSTOM_PREFIX: &str = "custom.";
 const COMMON_FIELDS: [&str; 2] = ["notes", "totp"];
 pub const SECRET_FIELDS: [&str; 7] = ["password", "totp", "card.number", "card.cvv", "card.pin", "ssh.private", "ssh.passphrase"];
+const MAX_BACKUP_BYTES: u64 = 24 * 1024 * 1024;
 const MULTILINE_FIELDS: [&str; 4] = ["notes", "urls", "ssh.public", "ssh.private"];
 const PASSKEY_FIELDS: [&str; 5] = ["passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
 const HIDDEN_FIELDS: [&str; 9] = ["title", "totp", "group", "trashed", "passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
@@ -125,6 +126,28 @@ impl From<String> for Failure {
 impl fmt::Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.message())
+    }
+}
+
+fn daemon_failure(request: &Request, error: tessera_api::ApiError) -> Failure {
+    let network = "The other device is not reachable. Check that both devices are on the same network and that Tessera is open on the other one.";
+    match error.code {
+        ErrorCode::Network if matches!(request, Request::Pair { .. }) => Failure::Message {
+            message: crate::native::tr(network),
+            raw: error.message,
+        },
+        ErrorCode::WrongPassword
+            if matches!(request, Request::ChangePassword { .. } | Request::ChangePasswordWithHidden { .. } | Request::CreateHiddenSpace { .. }) =>
+        {
+            Failure::Message { message: crate::native::tr("The current password is wrong"), raw: error.message }
+        }
+        ErrorCode::WrongPassword if matches!(request, Request::Unlock { .. } | Request::Recover { .. }) => {
+            Failure::Message { message: crate::native::tr("Wrong password"), raw: error.message }
+        }
+        _ => {
+            let message = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
+            Failure::Message { message: crate::native::tr(&message), raw: message }
+        }
     }
 }
 
@@ -768,19 +791,7 @@ impl Client {
         let reply = tessera_api::read_line(&mut reader).map_err(|_| Failure::from("The Tessera daemon did not answer"))?;
         match serde_json::from_slice::<Response>(&reply) {
             Ok(Response::Ok(value)) => serde_json::from_value(value).map_err(|_| Failure::from("The Tessera daemon sent an unreadable reply")),
-            Ok(Response::Error(error)) => {
-                if error.code == ErrorCode::Network {
-                    return Err(Failure::Message {
-                        message: crate::native::tr("The other device is not reachable. Check that both devices are on the same network and that Tessera is open on the other one."),
-                        raw: error.message,
-                    });
-                }
-                if error.code == ErrorCode::WrongPassword {
-                    return Err(Failure::Message { message: crate::native::tr("Wrong password"), raw: error.message });
-                }
-                let raw = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
-                Err(Failure::Message { message: crate::native::tr(&raw), raw })
-            }
+            Ok(Response::Error(error)) => Err(daemon_failure(request, error)),
             Err(_) => Err(Failure::from("The Tessera daemon sent an unreadable reply")),
         }
     }
@@ -822,6 +833,10 @@ impl Client {
     }
 
     pub fn restore_backup(&self, path: &str, password: &str, name: &str) -> Outcome<()> {
+        let size = fs::metadata(path).map_err(|_| Failure::from("This file cannot be read"))?.len();
+        if size > MAX_BACKUP_BYTES {
+            return Err(Failure::from("This file is too big to be a backup"));
+        }
         let bytes = fs::read(path).map_err(|_| Failure::from("This file cannot be read"))?;
         let data = Zeroizing::new(STANDARD.encode(&bytes));
         self.alone::<Value>(
@@ -1009,15 +1024,7 @@ impl Client {
                 ErrorCode::Conflict => Err(Failure::Conflict(
                     crate::native::tr("Entry changed while it was being edited. Reload it and try again."),
                 )),
-                ErrorCode::Network => Err(Failure::Message {
-                    message: crate::native::tr("The other device is not reachable. Check that both devices are on the same network and that Tessera is open on the other one."),
-                    raw: error.message,
-                }),
-                ErrorCode::WrongPassword => Err(Failure::Message { message: crate::native::tr("Wrong password"), raw: error.message }),
-                _ => {
-                    let message = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
-                    Err(Failure::Message { message: crate::native::tr(&message), raw: message })
-                }
+                code => Err(daemon_failure(request, tessera_api::ApiError::new(code, error.message))),
             },
         }
     }

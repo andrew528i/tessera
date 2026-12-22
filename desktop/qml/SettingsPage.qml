@@ -219,6 +219,7 @@ Item {
                     objectName: "settingsQuit"
                     iconName: "quit"
                     text: qsTr("Quit Tessera")
+                    trailing: ""
                     onClicked: main.api.quitApp()
                 }
             }
@@ -259,9 +260,9 @@ Item {
                 SettingsDivider {}
                 SettingsActionRow {
                     objectName: "changePasswordButton"
-                    iconName: "key"
+                    iconName: "lock"
                     text: qsTr("Change master password")
-                    subtitle: qsTr("Changes the password everything is locked with")
+                    subtitle: qsTr("The password that locks and unlocks Tessera")
                     onClicked: main.openChangePassword()
                 }
             }
@@ -273,18 +274,20 @@ Item {
                     iconName: "sync"
                     text: qsTr("Sync now")
                     subtitle: main.statusSummary()
-                    trailing: ""
-                    onClicked: if (!main.status.syncing) main.api.syncNow()
+                    subtitleColor: main.status.syncError ? theme.danger : theme.placeholderText
+                    enabled: !main.status.syncing
+                    trailing: main.status.syncing ? "" : "›"
+                    onClicked: main.api.syncNow()
                 }
                 SettingsDivider {}
                 SettingsRow {
                     icon: "devices"
                     label: qsTr("Let other devices connect to this computer")
-                    subtitle: main.listen.managed ? qsTr("Set by your system configuration") : (main.listen.enabled ? qsTr("Other devices can add themselves from Devices → Add a device") : qsTr("Other devices cannot add themselves right now"))
+                    subtitle: !main.listenLoaded ? qsTr("Checking…") : main.listen.managed ? qsTr("Set by your system configuration") : (main.listen.enabled ? qsTr("Other devices can add themselves from Devices → Add a device") : qsTr("Other devices cannot add themselves right now"))
                     ToggleSwitch {
                         objectName: "listenToggle"
                         Layout.alignment: Qt.AlignVCenter
-                        visible: !main.listen.managed
+                        visible: main.listenLoaded && !main.listen.managed
                         label: qsTr("Let other devices connect to this computer")
                         checked: main.listen.enabled
                         onToggled: main.api.setListen(!main.listen.enabled)

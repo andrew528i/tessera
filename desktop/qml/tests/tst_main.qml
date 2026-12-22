@@ -780,6 +780,9 @@ TestCase {
         compare(quit.height, change.height, "action rows share one height")
         compare(change.height, backup.height, "action rows share one height")
         compare(quit.width, change.width, "action rows share one width")
+        compare(quit.trailing, "", "Quit Tessera is an action, not navigation")
+        compare(change.iconName, "lock", "Change master password uses a lock")
+        compare(backup.iconName, "archive", "Import and export uses the archive icon")
         compare(named("languagePicker").value, "System default")
         verify(named("shortcutChange").visible)
         verify(!named("shortcutRemove").visible)
@@ -1591,6 +1594,7 @@ TestCase {
         const unlock = named("mainUnlockButton")
         verify(!unlock.enabled, "Unlock is disabled without a password")
         verify(item(qsTranslate("MainWindow", "Enter your master password")) !== null, "the disabled Unlock says why")
+        verify(unlock.width >= named("mainUnlockPassword").width - 1, "the Unlock button spans the form like on Android")
         field.text = "correct horse"
         settle()
         verify(unlock.enabled)
@@ -1598,12 +1602,19 @@ TestCase {
         press("mainUnlockPasswordReveal")
         settle()
         compare(field.echoMode, TextInput.Normal, "the reveal toggle shows the password")
+        main.lastError = "Wrong password"
+        settle()
+        verify(named("unlockHint").visible === false, "the hint is hidden while an error shows")
+        main.clearSecrets()
+        settle()
+        compare(named("mainUnlockPassword").field.echoMode, TextInput.Password, "a reopened field is masked again")
+        named("mainUnlockPassword").field.text = "correct horse"
+        settle()
+        named("mainUnlockPassword").field.forceActiveFocus()
+        settle()
         keyClick(Qt.Key_Return)
         settle()
         compare(fake.last("unlock"), ["unlock", "correct horse"], "Enter in the field unlocks")
-        main.lastError = "wrong password"
-        settle()
-        verify(item("wrong password") !== null, "a wrong password is shown next to the field")
     }
 
     function test_welcome_forms_explain_a_disabled_action_and_restore_a_backup() {
@@ -1618,6 +1629,11 @@ TestCase {
         const create = named("createSubmit")
         verify(!create.enabled, "Create vault is disabled while empty")
         verify(named("createHint").visible && named("createHint").text.length > 0, "the disabled Create vault says why")
+        named("createPassword").field.text = "short"
+        named("createRepeat").field.text = "other"
+        settle()
+        compare(named("createRepeat").issue, "The passwords do not match")
+        verify(named("createHint").text.indexOf("do not match") < 0, "the mismatch is shown once, at the field")
         named("createPassword").field.text = "correct horse"
         named("createRepeat").field.text = "correct horse"
         named("createName").field.text = "Desk"
@@ -1662,14 +1678,86 @@ TestCase {
         press("changePasswordAccept")
         settle()
         compare(fake.last("changePassword"), ["changePassword", "correct horse", "second ordinary", "second ordinary", "", ""])
+        verify(named("changePasswordAccept").enabled === false, "the dialog shows its busy state")
         main.lastError = "The current password is wrong"
         settle()
         verify(dialog.opened, "an error keeps the dialog open")
         compare(named("changeCurrent").field.text, "correct horse", "the input is kept")
-        verify(dialog.error, "the error is shown inside the dialog")
+        compare(named("changeCurrent").error, "The current password is wrong", "the error is next to Current password")
+        compare(dialog.error, "", "the error is shown once")
+        compare(named("errorText").text, "", "no error banner behind the dialog")
+        verify(named("changePasswordAccept").enabled, "the busy state resets after an error")
+        main.changePasswordFinished("Device renamed")
+        settle()
+        verify(dialog.opened, "an unrelated mutation does not close the dialog")
+        main.changePasswordFinished(qsTranslate("MainWindow", "Master password changed"))
+        settle()
+        verify(!dialog.opened, "the change password result closes it")
         main.changePasswordOpen = false
         dialog.close()
         settle()
+    }
+
+    function test_show_password_state_resets_when_a_form_closes_or_reopens() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("settings")
+        settle()
+        press("changePasswordButton")
+        settle()
+        const dialog = findChild(main, "changePasswordDialog")
+        tryVerify(() => dialog.opened, 3000, "the dialog opens")
+        named("changeCurrent").field.text = "correct horse"
+        press("changeCurrentReveal")
+        settle()
+        compare(named("changeCurrent").field.echoMode, TextInput.Normal)
+        press("changePasswordCancel")
+        settle()
+        press("changePasswordButton")
+        settle()
+        compare(named("changeCurrent").field.echoMode, TextInput.Password, "the reopened dialog masks the field again")
+        main.changePasswordOpen = false
+        dialog.close()
+        settle()
+
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        main.welcomeMode = "choices"
+        settle()
+        press("welcomeCreateButton")
+        settle()
+        named("createPassword").field.text = "correct horse"
+        press("createPasswordReveal")
+        settle()
+        compare(named("createPassword").field.echoMode, TextInput.Normal)
+        press("createBack")
+        settle()
+        compare(named("createPassword").field.text, "", "going back clears the typed password")
+        compare(named("createPassword").field.echoMode, TextInput.Password, "going back masks the field again")
+    }
+
+    function test_keyboard_can_focus_a_button_and_press_enter() {
+        main.selectSection("devices")
+        settle()
+        const add = named("addDeviceButton")
+        add.forceActiveFocus()
+        settle()
+        verify(add.activeFocus, "a button takes keyboard focus")
+        keyClick(Qt.Key_Return)
+        settle()
+        verify(findChild(main, "addDeviceDialog").visible, "Enter presses the focused button")
+        main.closeAddDevice()
+        settle()
+    }
+
+    function test_clicking_a_button_leaves_no_focus_ring() {
+        main.selectSection("passwords")
+        settle()
+        const sync = named("sidebarSyncButton")
+        click(sync)
+        settle()
+        verify(!sync.activeFocus, "a mouse click does not leave a focus ring on the sync button")
+        compare(sync.focusPolicy, Qt.TabFocus, "the button is still reachable with Tab")
     }
 
     function test_devices_wait_for_the_list_before_saying_empty() {
@@ -1684,9 +1772,51 @@ TestCase {
         settle()
         verify(main.devicesLoaded)
         verify(!named("devicesLoading").visible)
-        compare(named("devicesCount").text, "In this vault · 1")
+        compare(named("devicesCount").text, "1 device in this vault")
         compare(named("deviceStatus:Desk").text, "This computer", "this computer has a subtitle")
         verify(named("renameDevice:Desk") !== null)
+        const row = named("deviceRow:Desk")
+        const rename = named("renameDevice:Desk")
+        const renameEnd = rename.mapToItem(row, rename.width, 0).x
+        verify(row.width - renameEnd <= 32, "Rename sits at the card's right edge: " + (row.width - renameEnd))
+    }
+
+    function test_devices_show_an_error_with_retry_after_a_failed_load() {
+        main.selectSection("devices")
+        settle()
+        main.clearSecrets()
+        settle()
+        main.handleScreenFailed("devices")
+        main.lastError = "The Tessera daemon is not running"
+        settle()
+        verify(!named("devicesLoading").visible, "the spinner stops on a failed load")
+        verify(named("devicesError").visible, "the error is shown on the page")
+        verify(named("devicesRetry").visible, "the page offers Retry")
+        press("devicesRetry")
+        compare(fake.last("loadDevices"), ["loadDevices"])
+        verify(named("devicesLoading").visible, "Retry shows the loading state again")
+
+        fake.info = Object.assign({}, fake.info, { "unlocked": false })
+        main.reloadStatus()
+        settle()
+        fake.info = Object.assign({}, fake.info, { "unlocked": true })
+        main.reloadStatus()
+        settle()
+        verify(fake.count("loadDevices") >= 2, "unlocking on Devices loads the list again")
+    }
+
+    function test_device_status_does_not_claim_online_without_recent_contact() {
+        main.selectSection("devices")
+        settle()
+        main.handleScreen("devices", [
+            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": 2000000000000, "addresses": [] },
+            { "fingerprint": "phone", "name": "Old phone", "kind": "mobile", "this": false, "added": 1, "seen": 1999990000000, "addresses": ["10.0.0.9:7700"] },
+            { "fingerprint": "tablet", "name": "Tablet", "kind": "mobile", "this": false, "added": 1, "seen": 2000000000000, "addresses": ["10.0.0.8:7700"] }
+        ])
+        settle()
+        tryVerify(() => named("deviceStatus:Old phone") !== null, 3000, "the device rows are shown")
+        compare(named("deviceStatus:Old phone").text.indexOf("Synced") === 0, true, "a stale address is not shown as online")
+        compare(named("deviceStatus:Tablet").text, "Online now", "a recent contact is online")
     }
 
     function test_system_managed_settings_are_plain_lines_not_controls() {

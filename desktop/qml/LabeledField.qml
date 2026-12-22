@@ -10,11 +10,13 @@ ColumnLayout {
     property bool secret: false
     property bool echo: false
     property string error: ""
-    property string hint: ""
+    property string issue: ""
     signal edited(string text)
     signal accepted()
     Layout.fillWidth: true
     spacing: theme.spaceXs
+    onVisibleChanged: if (!visible) echo = false
+    onTextChanged: if (text.length === 0) echo = false
 
     TesseraPalette { id: theme }
 
@@ -29,7 +31,7 @@ ColumnLayout {
         radius: theme.radiusM
         color: theme.base
         border.width: field.activeFocus ? 2 : 1
-        border.color: field.activeFocus ? theme.highlight : (labeledRoot.error.length > 0 ? theme.danger : theme.mid)
+        border.color: field.activeFocus ? theme.highlight : (labeledRoot.error.length > 0 || (labeledRoot.issue.length > 0 && !field.activeFocus) ? theme.danger : theme.mid)
         TextInput {
             id: field
             objectName: labeledRoot.objectName.length > 0 ? labeledRoot.objectName + "Field" : ""
@@ -74,17 +76,9 @@ ColumnLayout {
     }
     Label {
         Layout.fillWidth: true
-        visible: labeledRoot.error.length > 0
-        text: labeledRoot.error
-        color: theme.danger
-        font.pixelSize: theme.fontSmall
-        wrapMode: Text.WordWrap
-    }
-    Label {
-        Layout.fillWidth: true
-        visible: labeledRoot.error.length === 0 && labeledRoot.hint.length > 0
-        text: labeledRoot.hint
-        color: theme.placeholderText
+        visible: labeledRoot.error.length > 0 || labeledRoot.issue.length > 0
+        text: labeledRoot.error.length > 0 ? labeledRoot.error : labeledRoot.issue
+        color: labeledRoot.error.length > 0 || !field.activeFocus ? theme.danger : theme.placeholderText
         font.pixelSize: theme.fontSmall
         wrapMode: Text.WordWrap
     }

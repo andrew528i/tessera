@@ -38,6 +38,8 @@ Window {
     property var historyVersions: []
     property var devices: []
     property bool devicesLoaded: false
+    property bool devicesFailed: false
+    property bool listenLoaded: false
     property var trash: []
     property var health: ({ "reused": [], "weak": [] })
     property var listen: ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
@@ -101,6 +103,7 @@ Window {
     property string pendingImportPath: ""
     property bool pendingEditorReload: false
     property bool wasUnlocked: false
+    property bool loading: false
     signal unlockedNow()
     property string pendingShowPath: ""
     property var importSources: []
@@ -154,6 +157,7 @@ Window {
         function onMainSectionChanged() { if (main.api && main.section !== main.api.mainSection) main.section = main.api.mainSection }
         function onMainShown() { main.present() }
         function onOpenEntryRequested(path) { main.showEntry(path) }
+        function onScreenFailed(screen) { main.handleScreenFailed(screen) }
     }
 
     Connections {
@@ -247,8 +251,11 @@ Window {
         }
         status = JSON.parse(api.statusJson())
         const unlocked = !!(status.known && status.vault && status.unlocked)
-        if (unlocked && !wasUnlocked && (editing || creatingEntry)) {
-            unlockedNow()
+        if (unlocked && !wasUnlocked) {
+            if (editing || creatingEntry) {
+                unlockedNow()
+            }
+            openSection(section)
         }
         wasUnlocked = unlocked
         reloadSources()
@@ -349,6 +356,8 @@ Window {
         historyVersions = []
         devices = []
         devicesLoaded = false
+        devicesFailed = false
+        listenLoaded = false
         trash = []
         health = ({ "reused": [], "weak": [] })
         listen = ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
@@ -366,7 +375,7 @@ Window {
         recoverDialog.password = ""
         changePasswordOpen = false
         changeHiddenOpen = false
-        changePasswordDialog.clearFields()
+        changePasswordDialog.resetForm()
         unlock.clearPassword()
         welcome.clearPasswords()
         importExportPage.view.reset()
@@ -377,9 +386,13 @@ Window {
     }
 
     function selectSection(name) {
+        const same = section === name
         section = name
         lastError = ""
         api.openMain(name)
+        if (same) {
+            openSection(name)
+        }
     }
 
     function openImport(path) {
@@ -634,11 +647,15 @@ Window {
         changePasswordDialog.open()
     }
 
-    function changePasswordFinished() {
-        if (changePasswordDialog.opened) {
-            changePasswordDialog.busy = false
-            changePasswordDialog.accept()
+    function changePasswordFinished(message) {
+        if (!changePasswordDialog.opened) {
+            return
         }
+        if (message !== undefined && message !== qsTr("Master password changed") && message !== qsTr("Hidden space created")) {
+            return
+        }
+        changePasswordDialog.busy = false
+        changePasswordDialog.accept()
     }
 
     function openRecovery() {
@@ -675,6 +692,7 @@ Window {
             main.showInvite(data)
         } else if (screen === "listen") {
             main.listen = data
+            main.listenLoaded = true
         } else if (screen === "trash") {
             main.trash = data
         } else if (screen === "health") {
@@ -925,7 +943,16 @@ Window {
     }
 
     function refreshDevices() {
+        devicesFailed = false
+        devicesLoaded = false
         api.loadDevices()
+    }
+
+    function handleScreenFailed(screen) {
+        if (screen === "devices") {
+            devicesLoaded = true
+            devicesFailed = true
+        }
     }
 
     function refreshDevicesIfJoining() {
@@ -937,6 +964,7 @@ Window {
     function setDevices(list) {
         devices = list || []
         devicesLoaded = true
+        devicesFailed = false
         if (invite !== null && baselineDevices.length >= 0) {
             const known = baselineDevices.map(device => device.fingerprint)
             const joined = devices.find(device => !device.this && known.indexOf(device.fingerprint) < 0)
@@ -952,6 +980,7 @@ Window {
         invite = null
         joiningName = ""
         joiningResult = ""
+        listenLoaded = false
         api.loadListen()
         addDeviceOpen = true
     }
@@ -1248,10 +1277,6 @@ Window {
             }
 
         }
-    }
-
-    function showUnlockPanel() {
-        section = section
     }
 
     function generatorLengthOptions() {

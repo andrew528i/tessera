@@ -172,6 +172,9 @@ pub mod qobject {
         #[qsignal]
         #[cxx_name = "screenReady"]
         fn screen_ready(self: Pin<&mut Backend>, screen: QString, data: QString);
+        #[qsignal]
+        #[cxx_name = "screenFailed"]
+        fn screen_failed(self: Pin<&mut Backend>, screen: QString);
 
         #[qinvokable]
         fn unlock(self: Pin<&mut Backend>, password: &QString);
@@ -769,13 +772,15 @@ impl Backend {
             }
             Update::MainHide => self.as_mut().set_main_visible(false),
             Update::SettingsChanged => {
-                crate::native::apply_language(&self.rust().controller.settings.language);
-                crate::native::retranslate();
+                if crate::native::apply_language(&self.rust().controller.settings.language) {
+                    crate::native::retranslate();
+                }
                 self.as_mut().settings_changed();
                 self.as_mut().refresh_tray();
             }
             Update::StatusChanged => self.as_mut().status_changed(),
             Update::Screen { screen, data } => self.screen_ready(text(screen), text(&data)),
+            Update::ScreenFailed { screen } => self.screen_failed(text(screen)),
             Update::UndoAvailable(available) => self.as_mut().set_undo_available(available),
         }
     }

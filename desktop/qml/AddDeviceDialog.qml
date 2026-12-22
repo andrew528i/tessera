@@ -34,12 +34,12 @@ AppDialog {
                 visible: main.invite === null
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("The new device has to be on the same network as this computer. It gets everything from here, even if your other devices are off.")
+                text: qsTr("The new device has to be on the same network as this computer. It copies your whole vault from this computer, even if your other devices are off.")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontSmall
             }
             RowLayout {
-                visible: main.invite === null && !main.listen.enabled && !main.listen.managed
+                visible: main.invite === null && main.listenLoaded && !main.listen.enabled && !main.listen.managed
                 Layout.fillWidth: true
                 spacing: theme.spaceM
                 Label {
@@ -56,7 +56,7 @@ AppDialog {
                 }
             }
             Label {
-                visible: main.invite === null && main.listen.managed && !main.listen.enabled
+                visible: main.invite === null && main.listenLoaded && main.listen.managed && !main.listen.enabled
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: qsTr("Other devices cannot add themselves: set by your system configuration")
@@ -69,28 +69,30 @@ AppDialog {
                 label: qsTr("Device name (optional)")
                 visible: main.invite === null
                 Layout.fillWidth: true
-                onAccepted: if (main.listen.enabled) main.api.addDevice(addName.text.trim())
+                onAccepted: if (main.listenLoaded && main.listen.enabled) main.api.addDevice(addName.text.trim())
+            }
+            RowLayout {
+                visible: main.invite === null
+                Layout.fillWidth: true
+                spacing: theme.spaceM
+                Item { Layout.fillWidth: true }
+                OverlayButton { objectName: "cancelAddDeviceIdle"; variant: "quiet"; text: qsTr("Cancel"); onClicked: main.closeAddDevice() }
+                OverlayButton {
+                    objectName: "showCodeButton"
+                    variant: "primary"
+                    enabled: main.listenLoaded && main.listen.enabled
+                    text: qsTr("Show code")
+                    onClicked: main.api.addDevice(addName.text.trim())
+                }
             }
             Label {
                 objectName: "showCodeHint"
                 visible: main.invite === null && !main.listen.enabled && !main.listen.managed && !main.wizardBusy
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("Let other devices connect first")
+                text: main.listenLoaded ? qsTr("Allow other devices to connect first") : qsTr("Checking…")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontSmall
-            }
-            RowLayout {
-                visible: main.invite === null
-                spacing: theme.spaceM
-                OverlayButton {
-                    objectName: "showCodeButton"
-                    variant: "primary"
-                    enabled: main.listen.enabled
-                    text: qsTr("Show code")
-                    onClicked: main.api.addDevice(addName.text.trim())
-                }
-                OverlayButton { objectName: "cancelAddDeviceIdle"; variant: "quiet"; text: qsTr("Cancel"); onClicked: main.closeAddDevice() }
             }
             Rectangle {
                 visible: main.invite !== null

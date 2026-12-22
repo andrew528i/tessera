@@ -27,7 +27,7 @@ Button {
         : Math.max(compact ? 64 : 72, contentItem.implicitWidth + (compact ? 2 * theme.spaceL : 2 * theme.spaceXl))
     implicitHeight: iconTile ? 40 : compact ? theme.controlHeightCompact : theme.controlHeight
     padding: flush ? 0 : theme.spaceM
-    focusPolicy: Qt.StrongFocus
+    focusPolicy: Qt.TabFocus
     hoverEnabled: true
     Accessible.role: Accessible.Button
     Accessible.name: control.text.length > 0 ? control.text : control.ToolTip.text.length > 0 ? control.ToolTip.text : control.iconLabel()

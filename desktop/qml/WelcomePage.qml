@@ -8,23 +8,24 @@ Item {
     required property var main
     property bool createHidden: false
     property string restorePath: ""
-    property string restoreError: ""
 
     function goto(mode) {
+        clearPasswords()
         main.welcomeMode = mode
         main.wizardError = ""
-        restoreError = ""
-        createHidden = false
     }
     function clearPasswords() {
         createPassword.text = ""
         createRepeat.text = ""
         createHiddenPassword.text = ""
         createHiddenRepeat.text = ""
+        joinLink.text = ""
         joinPassword.text = ""
+        joinName.text = ""
+        restorePassword.text = ""
+        restoreName.text = ""
         createHidden = false
         restorePath = ""
-        restoreError = ""
     }
     function localPath(url) {
         const text = String(url)
@@ -52,22 +53,18 @@ Item {
         }
         main.api.restoreBackup(restorePath, restorePassword.field.text, restoreName.field.text)
     }
-    readonly property string createReason: createPassword.text.length === 0 ? qsTr("Enter a master password")
-        : createPassword.text.length < 8 ? qsTr("The master password needs at least 8 characters")
-        : createRepeat.text !== createPassword.text ? qsTr("The passwords do not match")
-        : createHidden && createHiddenPassword.text.length === 0 ? qsTr("Enter a hidden password")
-        : createHidden && createHiddenPassword.text.length < 8 ? qsTr("The hidden password needs at least 8 characters")
-        : createHidden && createHiddenRepeat.text !== createHiddenPassword.text ? qsTr("The passwords do not match")
-        : createHidden && createHiddenPassword.text === createPassword.text ? qsTr("The hidden password must be different from the ordinary one")
+    readonly property string createReason: createPassword.text.length === 0 ? qsTr("Type a master password to create the vault")
+        : createRepeat.text.length === 0 ? qsTr("Type the master password again to confirm it")
+        : createHidden && createHiddenPassword.text.length === 0 ? qsTr("Type a hidden password or turn the hidden space off")
+        : createHidden && createHiddenRepeat.text.length === 0 ? qsTr("Type the hidden password again to confirm it")
         : ""
-    readonly property bool createReady: !main.wizardBusy && createReason.length === 0
+    readonly property bool createReady: !main.wizardBusy && createReason.length === 0 && createPassword.issue.length === 0 && createRepeat.issue.length === 0 && createHiddenPassword.issue.length === 0 && createHiddenRepeat.issue.length === 0
     readonly property string joinReason: joinLink.text.length === 0 ? qsTr("Paste the pairing link from the other device")
-        : joinPassword.text.length === 0 ? qsTr("Enter the master password")
-        : joinPassword.text.length < 8 ? qsTr("The master password needs at least 8 characters")
+        : joinPassword.text.length === 0 ? qsTr("Enter the master password to join the vault")
         : ""
-    readonly property bool joinReady: !main.wizardBusy && joinReason.length === 0
-    readonly property string restoreReason: restorePath.length === 0 ? qsTr("Choose the backup file")
-        : restorePassword.text.length === 0 ? qsTr("Enter the master password of the backup")
+    readonly property bool joinReady: !main.wizardBusy && joinReason.length === 0 && joinPassword.issue.length === 0
+    readonly property string restoreReason: restorePath.length === 0 ? qsTr("Choose a Tessera backup file to restore")
+        : restorePassword.text.length === 0 ? qsTr("Enter the password you set when the backup was made")
         : ""
     readonly property bool restoreReady: !main.wizardBusy && restoreReason.length === 0
 
@@ -147,19 +144,19 @@ Item {
             color: theme.placeholderText
             font.pixelSize: theme.fontSmall
         }
-        LabeledField { id: createPassword; objectName: "createPassword"; label: qsTr("Master password (at least 8 characters)"); secret: true; onAccepted: welcomeRoot.submitCreate() }
-        LabeledField { id: createRepeat; objectName: "createRepeat"; label: qsTr("Repeat the password"); secret: true; error: text.length > 0 && text !== createPassword.text ? qsTr("The passwords do not match") : ""; onAccepted: welcomeRoot.submitCreate() }
+        LabeledField { id: createPassword; objectName: "createPassword"; label: qsTr("Master password (at least 8 characters)"); secret: true; issue: text.length > 0 && text.length < 8 ? qsTr("The master password needs at least 8 characters") : ""; onAccepted: welcomeRoot.submitCreate() }
+        LabeledField { id: createRepeat; objectName: "createRepeat"; label: qsTr("Repeat the password"); secret: true; issue: text.length > 0 && text !== createPassword.text ? qsTr("The passwords do not match") : ""; onAccepted: welcomeRoot.submitCreate() }
         LabeledField { id: createName; objectName: "createName"; label: qsTr("Device name"); onAccepted: welcomeRoot.submitCreate() }
         OverlayButton { objectName: "createHiddenToggle"; variant: "quiet"; flush: true; Layout.alignment: Qt.AlignLeft; text: qsTr("Add a hidden space (optional)"); onClicked: welcomeRoot.createHidden = !welcomeRoot.createHidden }
-        LabeledField { visible: welcomeRoot.createHidden; id: createHiddenPassword; objectName: "createHiddenPassword"; label: qsTr("Hidden password (at least 8 characters)"); secret: true; onAccepted: welcomeRoot.submitCreate() }
-        LabeledField { visible: welcomeRoot.createHidden; id: createHiddenRepeat; objectName: "createHiddenRepeat"; label: qsTr("Repeat the hidden password"); secret: true; error: text.length > 0 && text !== createHiddenPassword.text ? qsTr("The passwords do not match") : ""; onAccepted: welcomeRoot.submitCreate() }
+        LabeledField { visible: welcomeRoot.createHidden; id: createHiddenPassword; objectName: "createHiddenPassword"; label: qsTr("Hidden password (at least 8 characters)"); secret: true; issue: text.length > 0 && text.length < 8 ? qsTr("The hidden password needs at least 8 characters") : (text.length > 0 && text === createPassword.text ? qsTr("The hidden password must be different from the ordinary one") : ""); onAccepted: welcomeRoot.submitCreate() }
+        LabeledField { visible: welcomeRoot.createHidden; id: createHiddenRepeat; objectName: "createHiddenRepeat"; label: qsTr("Repeat the hidden password"); secret: true; issue: text.length > 0 && text !== createHiddenPassword.text ? qsTr("The passwords do not match") : ""; onAccepted: welcomeRoot.submitCreate() }
         Label { objectName: "createError"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
-        Label { objectName: "createHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; visible: text.length > 0 && !main.wizardBusy; text: welcomeRoot.createReason; color: theme.placeholderText; font.pixelSize: theme.fontSmall }
         RowLayout {
             spacing: theme.spaceM
             OverlayButton { objectName: "createSubmit"; variant: "primary"; text: main.wizardBusy ? qsTr("Creating…") : qsTr("Create vault"); enabled: welcomeRoot.createReady; onClicked: welcomeRoot.submitCreate() }
-            OverlayButton { variant: "quiet"; objectName: "createBack"; text: qsTr("Back"); onClicked: welcomeRoot.goto("choices") }
+            OverlayButton { variant: "quiet"; objectName: "createBack"; text: qsTr("Back"); enabled: !main.wizardBusy; onClicked: welcomeRoot.goto("choices") }
         }
+        Label { objectName: "createHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; visible: text.length > 0 && !main.wizardBusy; text: welcomeRoot.createReason; color: theme.placeholderText; font.pixelSize: theme.fontSmall }
     }
     ColumnLayout {
         objectName: "welcomeJoin"
@@ -176,15 +173,15 @@ Item {
             text: qsTr("On the other device open Devices → Add a device and copy the pairing link here.")
         }
         LabeledField { id: joinLink; objectName: "joinLink"; label: qsTr("Pairing link"); onAccepted: welcomeRoot.submitJoin() }
-        LabeledField { id: joinPassword; objectName: "joinPassword"; label: qsTr("Master password"); secret: true; onAccepted: welcomeRoot.submitJoin() }
+        LabeledField { id: joinPassword; objectName: "joinPassword"; label: qsTr("Master password"); secret: true; issue: text.length > 0 && text.length < 8 ? qsTr("The master password needs at least 8 characters") : ""; onAccepted: welcomeRoot.submitJoin() }
         LabeledField { id: joinName; objectName: "joinName"; label: qsTr("Device name"); onAccepted: welcomeRoot.submitJoin() }
         Label { objectName: "joinError"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
-        Label { objectName: "joinHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; visible: text.length > 0 && !main.wizardBusy; text: welcomeRoot.joinReason; color: theme.placeholderText; font.pixelSize: theme.fontSmall }
         RowLayout {
             spacing: theme.spaceM
             OverlayButton { objectName: "joinSubmit"; variant: "primary"; text: main.wizardBusy ? qsTr("Joining…") : qsTr("Join the vault"); enabled: welcomeRoot.joinReady; onClicked: welcomeRoot.submitJoin() }
-            OverlayButton { variant: "quiet"; objectName: "joinBack"; text: qsTr("Back"); onClicked: welcomeRoot.goto("choices") }
+            OverlayButton { variant: "quiet"; objectName: "joinBack"; text: qsTr("Back"); enabled: !main.wizardBusy; onClicked: welcomeRoot.goto("choices") }
         }
+        Label { objectName: "joinHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; visible: text.length > 0 && !main.wizardBusy; text: welcomeRoot.joinReason; color: theme.placeholderText; font.pixelSize: theme.fontSmall }
     }
     ColumnLayout {
         objectName: "welcomeRestore"
@@ -198,7 +195,7 @@ Item {
             wrapMode: Text.WordWrap
             color: theme.placeholderText
             font.pixelSize: theme.fontSmall
-            text: qsTr("Bring back a vault from a backup file. It starts here as a new vault, and you can add your other devices to it afterwards")
+            text: qsTr("Bring back a vault from a Tessera backup file. It starts here as a new vault, and you can add your other devices to it afterwards")
         }
         RowLayout {
             Layout.fillWidth: true
@@ -221,13 +218,13 @@ Item {
         }
         LabeledField { id: restorePassword; objectName: "restorePassword"; label: qsTr("Master password of the backup"); secret: true; onAccepted: welcomeRoot.submitRestore() }
         LabeledField { id: restoreName; objectName: "restoreName"; label: qsTr("Device name"); onAccepted: welcomeRoot.submitRestore() }
-        Label { objectName: "restoreError"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.wizardError.length > 0 ? main.wizardError : welcomeRoot.restoreError; color: theme.danger; font.pixelSize: theme.fontSmall }
-        Label { objectName: "restoreHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; visible: text.length > 0 && !main.wizardBusy; text: welcomeRoot.restoreReason; color: theme.placeholderText; font.pixelSize: theme.fontSmall }
+        Label { objectName: "restoreError"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
         RowLayout {
             spacing: theme.spaceM
             OverlayButton { objectName: "restoreSubmit"; variant: "primary"; text: main.wizardBusy ? qsTr("Restoring…") : qsTr("Restore the vault"); enabled: welcomeRoot.restoreReady; onClicked: welcomeRoot.submitRestore() }
-            OverlayButton { variant: "quiet"; objectName: "restoreBack"; text: qsTr("Back"); onClicked: welcomeRoot.goto("choices") }
+            OverlayButton { variant: "quiet"; objectName: "restoreBack"; text: qsTr("Back"); enabled: !main.wizardBusy; onClicked: welcomeRoot.goto("choices") }
         }
+        Label { objectName: "restoreHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; visible: text.length > 0 && !main.wizardBusy; text: welcomeRoot.restoreReason; color: theme.placeholderText; font.pixelSize: theme.fontSmall }
     }
 
     RowLayout {

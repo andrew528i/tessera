@@ -204,6 +204,7 @@ Window {
         function onScreenFailed(screen) { main.handleScreenFailed(screen) }
         function onChangePasswordDone() { main.changePasswordFinished() }
         function onChangePasswordWrongCurrent() { main.changePasswordWrongCurrent = true }
+        function onSearchReady() { main.searchRevision++ }
     }
 
     Connections {
@@ -410,6 +411,7 @@ Window {
         pendingEditorValues = ({})
         pendingEditorSnapshot = ""
         pendingEditorProtected = []
+        pendingEditorOptions = ({})
         pendingEditorTotp = ""
         detailsEntry = ({})
         detailsFields = []
@@ -531,6 +533,7 @@ Window {
 
     function searchCandidates(list) {
         return list.map(entry => ({
+            "path": entry.path || "",
             "title": entry.title || "",
             "username": entry.username || "",
             "urls": (entry.urls || entry.url || "").split("\n").filter(url => url.length > 0),
@@ -542,7 +545,7 @@ Window {
     }
 
     function rankSearch(list, query) {
-        const ranked = api.searchEntries(JSON.stringify(searchCandidates(list)), query)
+        const ranked = (_ => api.searchEntries(JSON.stringify(searchCandidates(list)), query))(searchRevision)
         return typeof ranked === "string" ? JSON.parse(ranked) : ranked
     }
 
@@ -711,7 +714,7 @@ Window {
         api.editEntry(selectedPath)
     }
 
-    function setEditorValues(path, values, snapshot, protectedList) {
+    function setEditorValues(path, values, snapshot, protectedList, options) {
         if ((!editing && !creatingEntry) || (path || "") !== (pendingEditorPath || "")) {
             return
         }
@@ -719,6 +722,7 @@ Window {
         pendingEditorValues = values || ({})
         pendingEditorSnapshot = snapshot || ""
         pendingEditorProtected = protectedList || []
+        pendingEditorOptions = options || ({})
         editorValuesRequested()
         reportEditorState()
         if (editing || creatingEntry) {
@@ -1389,6 +1393,8 @@ Window {
     property var pendingEditorValues: ({})
     property string pendingEditorSnapshot: ""
     property var pendingEditorProtected: []
+    property var pendingEditorOptions: ({})
+    property int searchRevision: 0
     property string pendingEditorTotp: ""
     property bool pendingEditorTotpReplace: false
     property string pendingEditorTotpOld: ""

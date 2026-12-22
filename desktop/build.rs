@@ -3,7 +3,7 @@ use std::path::Path;
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 use qt_build_utils::{QResource, QResourceFile, QResources};
 
-const QML: [&str; 67] = [
+const QML: [&str; 70] = [
     "qml/AppDialog.qml",
     "qml/Main.qml",
     "qml/Overlay.qml",
@@ -11,6 +11,9 @@ const QML: [&str; 67] = [
     "qml/ChipStrip.qml",
     "qml/EntryDetails.qml",
     "qml/EntryForm.qml",
+    "qml/MarkdownLinkDialog.qml",
+    "qml/MarkdownNote.qml",
+    "qml/MarkdownView.qml",
     "qml/EntryIcon.qml",
     "qml/DeviceIcon.qml",
     "qml/GeneratedPasswords.qml",

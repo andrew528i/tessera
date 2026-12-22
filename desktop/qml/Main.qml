@@ -189,6 +189,9 @@ Item {
         function onOpenImport(path) {
             mainWindow.openImport(path)
         }
+        function onSearchReady() {
+            overlay.searchFinished()
+        }
     }
 
     Overlay {
@@ -202,6 +205,8 @@ Item {
         totpReplacement: (oldValue, newValue, site) => backend.totpReplacement(oldValue, newValue, site)
         fieldProblem: (name, value) => backend.fieldProblem(name, value)
         cardFace: (number, url, tile) => JSON.parse(backend.cardFace(number, url, tile))
+        renderMarkdown: (text, link, code) => JSON.parse(backend.markdown(text, link, code))
+        looksMarkdown: text => backend.looksMarkdown(text)
         fileExists: path => backend.fileExists(path)
         nextRequest: () => root.nextRequest()
         focusFollowsMouse: backend.focusFollowsMouse
@@ -293,11 +298,12 @@ Item {
             overlay.setDetailsTotp(path, totp, validUntil)
             mainWindow.setDetails(path, mainWindow.detailsFields, mainWindow.detailsAttachments, totp, validUntil)
         }
-        onEditorValuesReady: (path, values, protectedList, snapshot) => {
+        onEditorValuesReady: (path, values, protectedList, snapshot, options) => {
             const parsed = JSON.parse(values)
             const protectedNames = JSON.parse(protectedList)
-            overlay.setEditorValues(path, parsed, snapshot, protectedNames)
-            mainWindow.setEditorValues(path, parsed, snapshot, protectedNames)
+            const parsedOptions = JSON.parse(options)
+            overlay.setEditorValues(path, parsed, snapshot, protectedNames, parsedOptions)
+            mainWindow.setEditorValues(path, parsed, snapshot, protectedNames, parsedOptions)
         }
         onEditorTotpReady: (editor, path, uri, replace, oldAccount, newAccount, site) => {
             if (editor === "main") {

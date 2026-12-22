@@ -81,4 +81,18 @@ QtObject {
         default: return placeholderText
         }
     }
+
+    function tagLabel(tag) {
+        switch (tag) {
+        case "note": return qsTr("Note")
+        case "card": return qsTr("Card")
+        case "ssh": return qsTr("SSH key")
+        case "wifi": return qsTr("Wi-Fi")
+        case "app": return qsTr("App")
+        case "totp": return qsTr("2FA")
+        case "passkey": return qsTr("Passkey")
+        case "files": return qsTr("Files")
+        default: return tag
+        }
+    }
 }

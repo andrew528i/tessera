@@ -19,6 +19,8 @@
 #include <QtGui/QIcon>
 #include <QtGui/QWindow>
 #include <QtGui/QPainter>
+#include <QtQml/QQmlEngine>
+#include <QtQml/qqml.h>
 #include <QtGui/QPixmap>
 #include <QtQuick/QQuickWindow>
 #include <QtWidgets/QApplication>
@@ -281,6 +283,19 @@ void quit()
     QCoreApplication::quit();
 }
 
+namespace {
+
+void retranslateWindows()
+{
+    for (QWindow* window : QGuiApplication::topLevelWindows()) {
+        if (auto* engine = qmlEngine(window)) {
+            engine->retranslate();
+        }
+    }
+}
+
+}
+
 bool applyLanguage(const QString& language)
 {
     if (translator) {
@@ -296,10 +311,12 @@ bool applyLanguage(const QString& language)
         const QString languagePart = locale.language() == QLocale::Portuguese ? QStringLiteral("pt_BR") : QLocale(locale.language()).name();
         code = languagePart;
         if (code == QStringLiteral("en")) {
+            retranslateWindows();
             return false;
         }
     }
     if (code == QStringLiteral("en")) {
+        retranslateWindows();
         return false;
     }
     if (code == QStringLiteral("pt")) {
@@ -310,10 +327,12 @@ bool applyLanguage(const QString& language)
     const bool found = loaded->load(QStringLiteral(":/qt/qml/dev/panzer/tessera/desktop/translations/%1.qm").arg(code));
     if (!found) {
         delete loaded;
+        retranslateWindows();
         return false;
     }
     translator = loaded;
     QCoreApplication::installTranslator(translator);
+    retranslateWindows();
     return true;
 }
 

@@ -110,7 +110,7 @@ TestCase {
         }
         const component = Qt.createComponent(Qt.resolvedUrl("../Overlay.qml"))
         verify(component.status === Component.Ready, component.errorString())
-        root = component.createObject(null, { "searchEntries": searchEntries, "typedValue": (name, text) => text, "typedShown": (name, value) => value, "cardFace": (number, url, tile) => ({ "label": "VISA", "start": "#1a2a6c", "end": "#2f55c4" }) })
+        root = component.createObject(null, { "searchEntries": searchEntries, "typedValue": (name, text) => text, "typedShown": (name, value) => value, "fieldProblem": fieldProblem, "cardFace": (number, url, tile) => ({ "label": "VISA", "start": "#1a2a6c", "end": "#2f55c4" }) })
         verify(root !== null, "cannot create Overlay.qml")
         root.generatorLengths = {
             "words": { "from": 4, "to": 8, "initial": 4 },
@@ -168,6 +168,35 @@ TestCase {
         root.hide()
         root.destroy()
         root = null
+    }
+
+    function fieldProblem(name, value) {
+        const text = value.trim()
+        if (!text) {
+            return ""
+        }
+        if (name === "card.number") {
+            if (/[^\d\s-]/.test(text)) {
+                return "Card numbers contain only digits."
+            }
+            const digits = text.replace(/\D/g, "").length
+            if (digits < 12 || digits > 19) {
+                return "Card numbers have 12 to 19 digits."
+            }
+        }
+        if (name === "card.expiry" && !/^(0[1-9]|1[0-2])\/?\d{2}$/.test(text)) {
+            return "Enter the month and year, for example 08/29."
+        }
+        if (name === "urls") {
+            const lines = text.split("\n").map(line => line.trim()).filter(line => line.length > 0)
+            if (lines.some(line => /\s/.test(line))) {
+                return "A website cannot contain spaces."
+            }
+            if (lines.some(line => line.indexOf("://") >= 0 && line.split("://").slice(1).join("://").replace(/\//g, "").length === 0)) {
+                return "A website address needs a name, for example github.com."
+            }
+        }
+        return ""
     }
 
     function searchEntries(candidates, query) {

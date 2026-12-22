@@ -108,7 +108,13 @@ Item {
             root.applyStatus()
         }
         function onScreenReady(screen, data) {
-            mainWindow.handleScreen(screen, JSON.parse(data))
+            const parsed = JSON.parse(data)
+            if (screen === "detailsError") {
+                overlay.setDetailsError(parsed.path || "", parsed.error || "")
+            } else if (screen === "editorError") {
+                overlay.editorLoadFailed(parsed.path || "")
+            }
+            mainWindow.handleScreen(screen, parsed)
         }
         function onUndoAvailableChanged() {
             overlay.undoAvailable = backend.undoAvailable
@@ -185,6 +191,7 @@ Item {
         typedValue: (name, text) => backend.typedValue(name, text)
         typedShown: (name, value) => backend.typedShown(name, value)
         totpReplacement: (oldValue, newValue, site) => backend.totpReplacement(oldValue, newValue, site)
+        fieldProblem: (name, value) => backend.fieldProblem(name, value)
         cardFace: (number, url, tile) => JSON.parse(backend.cardFace(number, url, tile))
         fileExists: path => backend.fileExists(path)
         nextRequest: () => root.nextRequest()
@@ -274,7 +281,7 @@ Item {
         }
         onDetailsTotpReady: (path, totp, validUntil) => {
             overlay.setDetailsTotp(path, totp, validUntil)
-            mainWindow.setDetails(path, mainWindow.detailsFields, [], totp, validUntil)
+            mainWindow.setDetails(path, mainWindow.detailsFields, mainWindow.detailsAttachments, totp, validUntil)
         }
         onEditorValuesReady: (path, values, protectedList, snapshot) => {
             const parsed = JSON.parse(values)

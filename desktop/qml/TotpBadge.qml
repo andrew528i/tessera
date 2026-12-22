@@ -1,55 +1,67 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Shapes
 
-Rectangle {
+Item {
     id: badge
-    objectName: "totpBadge"
+    objectName: "totpCountdown"
     property int period: 30
-    property int remaining: period
-    property bool selected: false
-    readonly property color fullColor: theme.synced
-    readonly property color expiringColor: theme.warning
-    readonly property color foreground: {
-        const ratio = remaining / period
-        return Qt.rgba(
-            expiringColor.r + (fullColor.r - expiringColor.r) * ratio,
-            expiringColor.g + (fullColor.g - expiringColor.g) * ratio,
-            expiringColor.b + (fullColor.b - expiringColor.b) * ratio,
-            1
-        )
+    property int remaining: 0
+    property real size: 30
+    readonly property real fraction: period > 0 ? Math.max(0, Math.min(1, remaining / period)) : 0
+    readonly property color tint: remaining <= 5 ? theme.danger : remaining <= 10 ? theme.warning : theme.highlight
+    property real shownFraction: fraction
+
+    implicitWidth: size
+    implicitHeight: size
+    Accessible.role: Accessible.StaticText
+    Accessible.name: qsTr("%n second(s) left", "", remaining)
+
+    Behavior on shownFraction {
+        NumberAnimation { duration: 400 }
     }
-
-    width: 32
-    height: 6
-    radius: theme.radiusXs
-    color: Qt.rgba(foreground.r, foreground.g, foreground.b, 0.22)
-
-    function updateRemaining() {
-        remaining = period - Math.floor(Date.now() / 1000) % period
-    }
-
-    onPeriodChanged: updateRemaining()
-    Component.onCompleted: updateRemaining()
 
     TesseraPalette { id: theme }
 
-    Rectangle {
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        width: parent.width * badge.remaining / badge.period
-        radius: theme.radiusXs
-        color: badge.foreground
+    Shape {
+        anchors.fill: parent
+        antialiasing: true
 
-        Behavior on color {
-            ColorAnimation { duration: 450 }
+        ShapePath {
+            strokeColor: theme.mid
+            strokeWidth: 3
+            fillColor: "transparent"
+            PathAngleArc {
+                centerX: badge.width / 2
+                centerY: badge.height / 2
+                radiusX: badge.width / 2 - 1.5
+                radiusY: badge.height / 2 - 1.5
+                startAngle: 0
+                sweepAngle: 360
+            }
+        }
+        ShapePath {
+            strokeColor: badge.tint
+            strokeWidth: 3
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            PathAngleArc {
+                centerX: badge.width / 2
+                centerY: badge.height / 2
+                radiusX: badge.width / 2 - 1.5
+                radiusY: badge.height / 2 - 1.5
+                startAngle: -90
+                sweepAngle: 360 * badge.shownFraction
+            }
         }
     }
 
-    Timer {
-        interval: 1000
-        repeat: true
-        running: badge.visible && (badge.Window.visible ?? false)
-        onTriggered: badge.updateRemaining()
+    Label {
+        objectName: "totpSeconds"
+        anchors.centerIn: parent
+        text: badge.remaining
+        color: theme.placeholderText
+        font.pixelSize: theme.fontCaption
+        Accessible.ignored: true
     }
 }

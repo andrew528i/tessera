@@ -214,6 +214,9 @@ pub mod qobject {
         #[cxx_name = "typedShown"]
         fn typed_shown(self: &Backend, name: &QString, value: &QString) -> QString;
         #[qinvokable]
+        #[cxx_name = "fieldProblem"]
+        fn field_problem(self: &Backend, name: &QString, value: &QString) -> QString;
+        #[qinvokable]
         #[cxx_name = "rememberSearch"]
         fn remember_search(self: Pin<&mut Backend>, text: &QString);
         #[qinvokable]
@@ -460,8 +463,11 @@ pub mod qobject {
         #[cxx_name = "loadHistory"]
         fn load_history(self: Pin<&mut Backend>, path: &QString);
         #[qinvokable]
+        #[cxx_name = "loadHistoryVersion"]
+        fn load_history_version(self: Pin<&mut Backend>, path: &QString, version: &QString);
+        #[qinvokable]
         #[cxx_name = "revertVersion"]
-        fn revert_version(self: Pin<&mut Backend>, path: &QString, version: &QString);
+        fn revert_version(self: Pin<&mut Backend>, path: &QString, version: &QString, message: &QString);
         #[qinvokable]
         #[cxx_name = "deleteEntries"]
         fn delete_entries(self: Pin<&mut Backend>, paths: &QString);
@@ -900,6 +906,18 @@ impl qobject::Backend {
             }
             None => QString::from(""),
         }
+    }
+
+    pub fn field_problem(&self, name: &QString, value: &QString) -> QString {
+        let message = match format::field_problem(&name.to_string(), &value.to_string()) {
+            Some(format::Problem::CardNumber) => crate::native::tr("Card numbers have 12 to 19 digits."),
+            Some(format::Problem::CardNumberCharacters) => crate::native::tr("Card numbers contain only digits."),
+            Some(format::Problem::Expiry) => crate::native::tr("Enter the month and year, for example 08/29."),
+            Some(format::Problem::WebsiteSpaces) => crate::native::tr("A website cannot contain spaces."),
+            Some(format::Problem::WebsiteAddress) => crate::native::tr("A website address needs a name, for example github.com."),
+            None => String::new(),
+        };
+        QString::from(message.as_str())
     }
 
     pub fn typed_value(&self, name: &QString, text: &QString) -> QString {
@@ -1384,9 +1402,14 @@ impl qobject::Backend {
         self.drive(move |controller| controller.load_history(path));
     }
 
-    pub fn revert_version(self: Pin<&mut Self>, path: &QString, version: &QString) {
+    pub fn load_history_version(self: Pin<&mut Self>, path: &QString, version: &QString) {
         let (path, version) = (path.to_string(), version.to_string());
-        self.drive(move |controller| controller.revert_version(path, version));
+        self.drive(move |controller| controller.load_history_version(path, version));
+    }
+
+    pub fn revert_version(self: Pin<&mut Self>, path: &QString, version: &QString, message: &QString) {
+        let (path, version, message) = (path.to_string(), version.to_string(), message.to_string());
+        self.drive(move |controller| controller.revert_version(path, version, message));
     }
 
     pub fn delete_entries(self: Pin<&mut Self>, paths: &QString) {

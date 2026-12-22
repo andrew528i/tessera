@@ -31,11 +31,14 @@ Window {
     property var detailsAttachments: []
     property bool detailsLoading: false
     property bool detailsLoaded: false
+    property string detailsError: ""
     property var detailsTotp: ""
     property double detailsExpires: 0
     property int detailsPeriod: 30
     property string detailsTab: "details"
     property var historyVersions: []
+    property string historyError: ""
+    property string shownLanguage: ""
     property var devices: []
     property bool devicesLoaded: false
     property bool devicesFailed: false
@@ -43,6 +46,35 @@ Window {
     property bool listenFailed: false
     property var trash: []
     property var health: ({ "reused": [], "weak": [] })
+    property var screenLoading: ({})
+    property var screenLoaded: ({})
+    property var screenErrors: ({})
+    readonly property bool trashLoading: screenLoading["trash"] === true
+    readonly property bool healthLoading: screenLoading["health"] === true
+    function setScreenLoading(name, loading) {
+        const next = Object.assign({}, screenLoading)
+        next[name] = loading
+        screenLoading = next
+        if (loading) {
+            const errors = Object.assign({}, screenErrors)
+            delete errors[name]
+            screenErrors = errors
+        }
+    }
+    function setScreenError(name, message) {
+        const errors = Object.assign({}, screenErrors)
+        errors[name] = message
+        screenErrors = errors
+        setScreenLoading(name, false)
+    }
+    function setScreenLoaded(name) {
+        const loaded = Object.assign({}, screenLoaded)
+        loaded[name] = true
+        screenLoaded = loaded
+        const errors = Object.assign({}, screenErrors)
+        delete errors[name]
+        screenErrors = errors
+    }
     property var listen: ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
     property var invite: null
     property var baselineDevices: []
@@ -71,8 +103,10 @@ Window {
             detailsExpires = 0
             detailsLoading = false
             detailsLoaded = false
+            detailsError = ""
             detailsTab = "details"
             historyVersions = []
+            historyError = ""
         }
     }
     property string dialogName: ""
@@ -111,6 +145,7 @@ Window {
     property bool wasUnlocked: false
     property bool loading: false
     signal unlockedNow()
+    signal historyReloaded()
     property string pendingShowPath: ""
     property var importSources: []
     readonly property string ungrouped: "\u0000general"
@@ -251,6 +286,15 @@ Window {
         }
         settings = JSON.parse(api.settingsJson())
         applyTheme()
+        const language = settings.language || "system"
+        const switched = shownLanguage.length > 0 && shownLanguage !== language
+        shownLanguage = language
+        if (switched && selectedPath.length > 0 && !editing && !creatingEntry && section === "passwords") {
+            api.loadDetails(selectedPath, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
+            if (detailsTab === "history") {
+                api.loadHistory(selectedPath)
+            }
+        }
         if (status.known === undefined) {
             reloadStatus()
         }
@@ -370,11 +414,13 @@ Window {
         detailsExpires = 0
         detailsLoaded = false
         detailsLoading = false
+        detailsError = ""
         selectedPath = ""
         selectedPaths = []
         entries = []
         groupPaths = []
         historyVersions = []
+        historyError = ""
         devices = []
         devicesLoaded = false
         devicesFailed = false
@@ -382,6 +428,11 @@ Window {
         listenFailed = false
         trash = []
         health = ({ "reused": [], "weak": [] })
+        screenLoading = ({})
+        screenLoaded = ({})
+        screenErrors = ({})
+        pendingGroupSelect = ""
+        groupDialogOpen = false
         listen = ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
         invite = null
         pendingImportPath = ""
@@ -449,14 +500,23 @@ Window {
         entries = list.map(entry => Object.assign({ "tags": "", "sites": "", "iconQuality": 0 }, entry))
         groupPaths = groups !== undefined && groups !== null ? groups : []
         const built = Groups.buildGroups(entries, groupPaths, ungrouped)
+        if (pendingGroupSelect.length > 0 && built.groups.indexOf(pendingGroupSelect) >= 0) {
+            currentGroup = pendingGroupSelect
+            pendingGroupSelect = ""
+        }
         if (currentGroup && currentGroup !== ungrouped && built.groups.indexOf(currentGroup) < 0) {
             currentGroup = ""
         }
-        if (detailsEntry.path && !entries.some(entry => entry.path === detailsEntry.path) && !editing) {
-            detailsEntry = ({})
+        if (detailsEntry.path) {
+            const fresh = entries.find(entry => entry.path === detailsEntry.path)
+            if (fresh) {
+                detailsEntry = Object.assign({}, detailsEntry, fresh)
+            } else if (!editing) {
+                detailsEntry = ({})
+            }
         }
-        if (main.selectedPath.length > 0 && main.detailsLoading && !editing && !creatingEntry) {
-            selectEntry(main.selectedPath)
+        if (currentGroup.length > 0 || searchText.trim().length > 0) {
+            pruneSelection()
         }
         if (pendingShowPath.length > 0 && itemById(pendingShowPath).path) {
             const path = pendingShowPath
@@ -483,8 +543,28 @@ Window {
     }
 
     function filtered() {
-        return Groups.filterEntries(entries, searchText, (candidates, query) => rankSearch(candidates, query), currentGroup, ungrouped, "")
+        const searching = searchText.trim().length > 0
+        return Groups.filterEntries(entries, searchText, (candidates, query) => rankSearch(candidates, query), searching ? "" : currentGroup, ungrouped, "")
     }
+
+    function pruneSelection() {
+        if (!api) {
+            return
+        }
+        const visible = filtered()
+        if (selectedPath.length > 0 && !visible.some(entry => entry.path === selectedPath)) {
+            selectedPath = ""
+        }
+        if (selectedPaths.length > 0) {
+            const kept = selectedPaths.filter(path => visible.some(entry => entry.path === path))
+            if (kept.length !== selectedPaths.length) {
+                selectedPaths = kept
+            }
+        }
+    }
+
+    onSearchTextChanged: pruneSelection()
+    onCurrentGroupChanged: pruneSelection()
 
     function groupList() {
         return Groups.buildGroups(entries, groupPaths, ungrouped).groups
@@ -495,10 +575,25 @@ Window {
         detailsEntry = entries.find(entry => entry.path === path) || ({})
         detailsTab = "details"
         detailsFields = []
+        detailsAttachments = []
+        detailsTotp = ""
+        detailsExpires = 0
+        detailsError = ""
+        historyVersions = []
+        historyError = ""
         detailsLoading = true
         detailsLoaded = false
         lastError = ""
         api.loadDetails(path, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
+    }
+
+    function retryDetails() {
+        if (selectedPath.length === 0 || detailsLoading) {
+            return
+        }
+        detailsError = ""
+        detailsLoading = true
+        api.loadDetails(selectedPath, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
     }
 
     function setDetails(path, fields, attachments, totp, validUntil) {
@@ -507,6 +602,7 @@ Window {
         }
         detailsFields = fields
         detailsAttachments = attachments || []
+        detailsError = ""
         detailsLoaded = true
         detailsLoading = false
         detailsTotp = totp || ""
@@ -514,6 +610,15 @@ Window {
         if (messageText.length === 0 || !messageError) {
             lastError = ""
         }
+    }
+
+    function setDetailsError(path, message) {
+        if (path !== selectedPath) {
+            return
+        }
+        detailsError = message
+        detailsLoaded = false
+        detailsLoading = false
     }
 
     function selectAllVisible() {
@@ -710,6 +815,8 @@ Window {
         detailsTab = "details"
         detailsLoaded = false
         detailsLoading = true
+        detailsError = ""
+        historyError = ""
         duplicateOpen = false
         main.editorResetRequested()
         reportEditorState()
@@ -732,10 +839,41 @@ Window {
             }
         } else if (screen === "trash") {
             main.trash = data
+            main.setScreenLoaded("trash")
         } else if (screen === "health") {
             main.health = data
+            main.setScreenLoaded("health")
+        } else if (screen === "loading") {
+            main.setScreenLoading(data.screen, data.loading)
+        } else if (screen === "error") {
+            main.setScreenError(data.screen, data.message)
         } else if (screen === "history") {
-            main.historyVersions = data
+            if (!data || data.path !== main.selectedPath) {
+                return
+            }
+            if (data.error) {
+                main.historyVersions = []
+                main.historyError = data.error
+            } else {
+                main.historyError = ""
+                main.historyVersions = data
+                main.historyReloaded()
+            }
+        } else if (screen === "historyVersion") {
+            if (data && data.path === main.selectedPath) {
+                main.updateHistoryVersion(data.version, data.error ? { "loadError": data.error } : { "fields": data.fields, "loaded": true })
+            }
+        } else if (screen === "detailsError") {
+            if (data) {
+                main.setDetailsError(data.path || "", data.error || "")
+            }
+        } else if (screen === "editorError") {
+            if (data && ((creatingEntry && (data.path || "") === "") || pendingEditorPath === (data.path || ""))) {
+                editing = false
+                creatingEntry = false
+                main.editorResetRequested()
+                reportEditorState()
+            }
         }
     }
 
@@ -840,52 +978,77 @@ Window {
         const previous = []
         for (const path of paths) {
             const entry = itemById(path)
-            moves.push({ "id": path, "group": groupId(group) })
-            previous.push({ "id": path, "group": groupId(entry.group || "") })
+            moves.push({ "id": path, "group": group ? group : null })
+            previous.push({ "id": path, "group": entry.group ? entry.group : null })
         }
         api.moveEntries(JSON.stringify(moves), JSON.stringify(previous), group || "")
         selectedPaths = []
     }
 
-    function groupId(name) {
-        if (!name) {
-            return null
-        }
-        const path = name.split(" / ").join("/")
-        const found = groupIds[path]
-        return found !== undefined ? found : null
-    }
-    property var groupIds: ({})
-
     function createGroupFromMenu() {
         groupDialogTitle = qsTr("New group")
         groupDialogEdit = false
         groupDialogName = ""
+        groupDialogTarget = ""
+        groupDialogError = ""
         groupDialogOpen = true
     }
     property string groupDialogTitle: "New group"
     property bool groupDialogEdit: false
     property bool groupDialogOpen: false
     property string groupDialogName: ""
+    property string groupDialogTarget: ""
+    property string groupDialogError: ""
+    property string pendingGroupSelect: ""
+    onGroupDialogNameChanged: if (groupDialogError.length > 0) { groupDialogError = "" }
 
     function renameGroupFromMenu(name) {
         groupDialogTitle = qsTr("Rename group")
         groupDialogEdit = true
         groupDialogName = name
+        groupDialogTarget = name
+        groupDialogError = ""
         groupDialogOpen = true
     }
 
     function submitGroupDialog() {
         const name = groupDialogName.trim()
         if (!name) {
-            return
+            groupDialogError = qsTr("Enter a name for the group.")
+            return false
         }
+        if (name.indexOf("/") >= 0) {
+            groupDialogError = qsTr("Choose a group name without /")
+            return false
+        }
+        if (Array.from(name).length > 64) {
+            groupDialogError = qsTr("Group names are limited to 64 characters")
+            return false
+        }
+        const existing = groupList().find(group => group.toLowerCase() === name.toLowerCase())
         if (groupDialogEdit) {
-            api.renameGroup(currentMenuGroup, name)
+            if (name === groupDialogTarget) {
+                groupDialogOpen = false
+                return true
+            }
+            if (existing && existing !== groupDialogTarget) {
+                groupDialogError = qsTr("This group already exists")
+                return false
+            }
+            if (currentGroup === groupDialogTarget) {
+                pendingGroupSelect = name
+            }
+            api.renameGroup(groupDialogTarget, name)
         } else {
+            if (existing) {
+                groupDialogError = qsTr("This group already exists")
+                return false
+            }
+            pendingGroupSelect = name
             api.createGroup(name)
         }
         groupDialogOpen = false
+        return true
     }
 
     function deleteGroupFromMenu(name) {
@@ -969,8 +1132,8 @@ Window {
             const was = member(entry)
             const ticked = !!chooseTicked[entry.path]
             if (ticked !== was) {
-                moves.push({ "id": entry.path, "group": ticked ? groupId(chooseGroup) : null })
-                previous.push({ "id": entry.path, "group": groupId(entry.group || "") })
+                moves.push({ "id": entry.path, "group": ticked ? chooseGroup : null })
+                previous.push({ "id": entry.path, "group": entry.group ? entry.group : null })
             }
         }
         if (moves.length > 0) {
@@ -1079,8 +1242,9 @@ Window {
         api.restoreEntries(JSON.stringify([path]))
     }
 
-    function timeAgo(millis) {
-        return Groups.ago(Math.max(0, Math.floor(((main.status.now ? Number(main.status.now) : Date.now()) - millis) / 1000)))
+    function timeAgo(millis, now) {
+        const at = now !== undefined && now !== null ? Number(now) : (main.status.now ? Number(main.status.now) : Date.now())
+        return Groups.ago(Math.max(0, Math.floor((at - millis) / 1000)))
     }
 
     function currentLanguageLabel() {
@@ -1094,12 +1258,46 @@ Window {
     }
 
     function openHistory() {
+        historyVersions = []
+        historyError = ""
         detailsTab = "history"
         api.loadHistory(selectedPath)
     }
 
-    function restoreVersion(version) {
-        api.revertVersion(selectedPath, JSON.stringify(version))
+    function versionKey(version) {
+        let value = version
+        if (typeof value === "string") {
+            try {
+                value = JSON.parse(value)
+            } catch (error) {
+                return value
+            }
+        }
+        if (!value || typeof value !== "object") {
+            return String(value || "")
+        }
+        return JSON.stringify(Object.keys(value).sort().map(key => [key, value[key]]))
+    }
+
+    function loadHistoryVersion(version) {
+        if (selectedPath.length === 0) {
+            return
+        }
+        updateHistoryVersion(version, { "loadError": "" })
+        api.loadHistoryVersion(selectedPath, JSON.stringify(version))
+    }
+
+    function updateHistoryVersion(version, change) {
+        if (!historyVersions || historyVersions.path !== selectedPath) {
+            return
+        }
+        const key = versionKey(version)
+        const versions = historyVersions.versions.map(shown => versionKey(shown.version) === key ? Object.assign({}, shown, change) : shown)
+        historyVersions = Object.assign({}, historyVersions, { "versions": versions })
+    }
+
+    function restoreVersion(version, message) {
+        api.revertVersion(selectedPath, JSON.stringify(version), message || "")
         detailsTab = "details"
     }
 

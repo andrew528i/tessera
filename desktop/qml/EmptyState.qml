@@ -4,6 +4,8 @@ import QtQuick.Layouts
 
 Item {
     id: empty
+    property string iconName: ""
+    property color iconColor: theme.placeholderText
     property string title: ""
     property string text: ""
     property string actionText: ""
@@ -25,6 +27,23 @@ Item {
         width: Math.min(parent.width - 2 * theme.spaceXxl, 420)
         spacing: theme.spaceM
 
+        Rectangle {
+            objectName: "emptyIcon"
+            Layout.alignment: Qt.AlignHCenter
+            visible: empty.iconName.length > 0
+            width: 64
+            height: 64
+            radius: width / 2
+            color: theme.base
+            border.width: 1
+            border.color: theme.mid
+            Icon {
+                anchors.centerIn: parent
+                name: empty.iconName
+                color: empty.iconColor
+                size: 28
+            }
+        }
         Label {
             objectName: empty.titleObjectName
             Layout.fillWidth: true

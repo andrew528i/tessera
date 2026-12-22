@@ -2587,9 +2587,12 @@ impl Controller {
                         controller.mutation_finished(token, &message);
                         controller.refresh_status();
                     }
-                    Ok(_) => {}
+                    Ok(_) => {
+                        controller.mutation_stopped();
+                        controller.unlock_required();
+                    }
                     Err(failure) if failure.locked() => {
-                        controller.reading_value = false;
+                        controller.mutation_stopped();
                         controller.unlock_required();
                     }
                     Err(failure) => {
@@ -3192,7 +3195,7 @@ impl Controller {
                         after(controller);
                     }
                     Err(failure) if failure.locked() => {
-                        controller.reading_value = false;
+                        controller.mutation_stopped();
                         controller.unlock_required();
                     }
                     Err(failure) => {
@@ -3233,7 +3236,7 @@ impl Controller {
                         after(controller, value);
                     }
                     Err(failure) if failure.locked() => {
-                        controller.reading_value = false;
+                        controller.mutation_stopped();
                         controller.unlock_required();
                     }
                     Err(failure) => {
@@ -3247,11 +3250,20 @@ impl Controller {
         );
     }
 
+    fn mutation_stopped(&mut self) {
+        self.reading_value = false;
+        self.ui(Update::Loading(false));
+    }
+
     fn mutation_finished(&mut self, token: u64, message: &str) {
-        if token != self.session_generation || !self.client.unlocked() {
+        if token != self.session_generation {
             return;
         }
-        self.reading_value = false;
+        self.mutation_stopped();
+        if !self.client.unlocked() {
+            self.unlock_required();
+            return;
+        }
         self.ui(Update::MutationFinished(message.to_owned()));
         self.load_entries(true);
     }
@@ -3260,7 +3272,7 @@ impl Controller {
         if token != self.session_generation || self.locking {
             return;
         }
-        self.reading_value = false;
+        self.mutation_stopped();
         let message = failure.message().to_owned();
         self.reload_error = message.clone();
         self.ui(Update::Error(message));
@@ -5574,6 +5586,17 @@ mod tests {
         fixture.controller.unlock(Zeroizing::new(crate::testing::MASTER.into()));
         let events = updates(&fixture.settle());
         assert!(events.iter().any(|update| update.starts_with("entries ")), "the next unlock goes through: {events:?}");
+    }
+
+    #[test]
+    fn a_change_to_the_vault_ends_its_spinner() {
+        let mut fixture = Fixture::unlocked();
+        let path = fixture.controller.client.save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "password": "secret" } })).unwrap();
+        fixture.controller.delete_entries(vec![path]);
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("done ")), "{events:?}");
+        assert_eq!(events.iter().rfind(|update| update.starts_with("loading ")).map(String::as_str), Some("loading false"), "{events:?}");
+        assert!(!fixture.controller.reading_value);
     }
 
     #[test]

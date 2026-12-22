@@ -85,6 +85,7 @@ Window {
     property bool purgeOpen: false
     property bool changePasswordOpen: false
     property bool changeHiddenOpen: false
+    property bool changePasswordWrongCurrent: false
     property bool recordingShortcut: false
     property string recordedShortcut: ""
     property string lastError: ""
@@ -158,6 +159,8 @@ Window {
         function onMainShown() { main.present() }
         function onOpenEntryRequested(path) { main.showEntry(path) }
         function onScreenFailed(screen) { main.handleScreenFailed(screen) }
+        function onChangePasswordDone() { main.changePasswordFinished() }
+        function onChangePasswordWrongCurrent() { main.changePasswordWrongCurrent = true }
     }
 
     Connections {
@@ -375,6 +378,7 @@ Window {
         recoverDialog.password = ""
         changePasswordOpen = false
         changeHiddenOpen = false
+        changePasswordWrongCurrent = false
         changePasswordDialog.resetForm()
         unlock.clearPassword()
         welcome.clearPasswords()
@@ -643,15 +647,13 @@ Window {
 
     function openChangePassword() {
         lastError = ""
+        changePasswordWrongCurrent = false
         changePasswordOpen = true
         changePasswordDialog.open()
     }
 
-    function changePasswordFinished(message) {
+    function changePasswordFinished() {
         if (!changePasswordDialog.opened) {
-            return
-        }
-        if (message !== undefined && message !== qsTr("Master password changed") && message !== qsTr("Hidden space created")) {
             return
         }
         changePasswordDialog.busy = false

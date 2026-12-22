@@ -54,6 +54,8 @@ pub enum Update {
     EntrySavedOpen { editor: String, path: String },
     Duplicate { path: String, message: String },
     MutationFinished(String),
+    ChangePasswordFinished,
+    ChangePasswordWrongCurrent,
     PasswordGenerated(Zeroizing<String>),
     WebsiteIcon { site: String, url: String, quality: u32 },
     Loading(bool),
@@ -734,7 +736,7 @@ impl Controller {
                     }
                     Err(failure) => {
                         controller.pending_totp = Some(keep);
-                        controller.mutation_failed(token, failure.message());
+                        controller.mutation_failed(token, &failure);
                     }
                 }
             },
@@ -1267,7 +1269,7 @@ impl Controller {
                         controller.ui(Update::Duplicate { path, message: crate::native::tr(&message) });
                         controller.load_entries(false);
                     }
-                    Err(failure) => controller.mutation_failed(token, failure.message()),
+                    Err(failure) => controller.mutation_failed(token, &failure),
                 }
             },
         );
@@ -2031,10 +2033,10 @@ impl Controller {
             }
         }
         if keep {
-            self.mutate(move |client| client.create_hidden_space(&current, &hidden), "Hidden space created");
+            self.mutate_then(move |client| client.create_hidden_space(&current, &hidden), "Hidden space created", |controller| controller.ui(Update::ChangePasswordFinished));
             return;
         }
-        self.mutate(
+        self.mutate_then(
             move |client| {
                 if hidden.is_empty() {
                     client.change_password(&current, &new)
@@ -2043,6 +2045,7 @@ impl Controller {
                 }
             },
             "Master password changed",
+            |controller| controller.ui(Update::ChangePasswordFinished),
         );
     }
 
@@ -2078,7 +2081,7 @@ impl Controller {
                         controller.reading_value = false;
                         controller.unlock_required();
                     }
-                    Err(failure) => controller.mutation_failed(token, failure.message()),
+                    Err(failure) => controller.mutation_failed(token, &failure),
                 }
             },
         );
@@ -2597,7 +2600,7 @@ impl Controller {
                         controller.reading_value = false;
                         controller.unlock_required();
                     }
-                    Err(failure) => controller.mutation_failed(token, failure.message()),
+                    Err(failure) => controller.mutation_failed(token, &failure),
                 }
             },
         );
@@ -2633,7 +2636,7 @@ impl Controller {
                         controller.reading_value = false;
                         controller.unlock_required();
                     }
-                    Err(failure) => controller.mutation_failed(token, failure.message()),
+                    Err(failure) => controller.mutation_failed(token, &failure),
                 }
             },
         );
@@ -2648,13 +2651,17 @@ impl Controller {
         self.load_entries(true);
     }
 
-    fn mutation_failed(&mut self, token: u64, message: &str) {
+    fn mutation_failed(&mut self, token: u64, failure: &Failure) {
         if token != self.session_generation || self.locking {
             return;
         }
         self.reading_value = false;
-        self.reload_error = message.to_owned();
-        self.ui(Update::Error(message.to_owned()));
+        let message = failure.message().to_owned();
+        self.reload_error = message.clone();
+        self.ui(Update::Error(message));
+        if matches!(failure, Failure::WrongCurrent { .. }) {
+            self.ui(Update::ChangePasswordWrongCurrent);
+        }
         if !self.client.unlocked() {
             self.unlock_required();
             return;
@@ -2869,6 +2876,8 @@ mod tests {
                     Update::EntrySaved { editor, path } => format!("saved {editor} {path}"),
                     Update::EntrySavedOpen { editor, path } => format!("saved open {editor} {path}"),
                     Update::MutationFinished(message) => format!("done {message}"),
+                    Update::ChangePasswordFinished => "change password finished".to_owned(),
+                    Update::ChangePasswordWrongCurrent => "change password wrong current".to_owned(),
                     Update::PasswordGenerated(_) => "password".to_owned(),
                     Update::WebsiteIcon { site, .. } => format!("icon {site}"),
                     Update::Loading(loading) => format!("loading {loading}"),
@@ -4049,6 +4058,51 @@ mod tests {
         assert!(events.iter().any(|update| update == "loading true"), "{events:?}");
         assert!(events.iter().any(|update| update == "loading false"), "a failed unlock stops the spinner: {events:?}");
         assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+    }
+
+    #[test]
+    fn changing_the_master_password_reports_the_finished_dialog() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.change_password(
+            Zeroizing::new(crate::testing::MASTER.into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new(String::new()),
+            Zeroizing::new(String::new()),
+        );
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "done Master password changed"), "{events:?}");
+        assert!(events.iter().any(|update| update == "change password finished"), "{events:?}");
+        let mut refused = Fixture::unlocked();
+        refused.controller.change_password(
+            Zeroizing::new(crate::testing::MASTER.into()),
+            Zeroizing::new("short".into()),
+            Zeroizing::new("short".into()),
+            Zeroizing::new(String::new()),
+            Zeroizing::new(String::new()),
+        );
+        let events = updates(&refused.controller.take_effects());
+        assert!(!events.iter().any(|update| update == "change password finished"), "a refused change does not close the dialog: {events:?}");
+        refused.controller.change_password(
+            Zeroizing::new("wrong horse battery".into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new(String::new()),
+            Zeroizing::new(String::new()),
+        );
+        let events = updates(&refused.settle());
+        assert!(events.iter().any(|update| update == "change password wrong current"), "the wrong current password is flagged: {events:?}");
+        assert!(events.iter().any(|update| update == "error The current password is wrong"), "{events:?}");
+        assert!(!events.iter().any(|update| update == "change password finished"), "a wrong current password does not close the dialog: {events:?}");
+    }
+
+    #[test]
+    fn a_failed_listen_load_reports_the_screen() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.load_listen();
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "screen failed listen"), "the failed listen load is reported: {events:?}");
+        assert!(events.iter().any(|update| update == "error The Tessera daemon is not running"), "{events:?}");
     }
 
     #[test]

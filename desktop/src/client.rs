@@ -70,6 +70,7 @@ pub enum Failure {
     Conflict(String),
     Duplicate { message: String, path: String },
     Message { message: String, raw: String },
+    WrongCurrent { message: String, raw: String },
 }
 
 impl Failure {
@@ -80,14 +81,14 @@ impl Failure {
     pub fn message(&self) -> &str {
         match self {
             Failure::Locked(message) | Failure::Conflict(message) => message,
-            Failure::Message { message, .. } => message,
+            Failure::Message { message, .. } | Failure::WrongCurrent { message, .. } => message,
             Failure::Duplicate { message, .. } => message,
         }
     }
 
     pub fn raw(&self) -> &str {
         match self {
-            Failure::Message { raw, .. } => raw,
+            Failure::Message { raw, .. } | Failure::WrongCurrent { raw, .. } => raw,
             other => other.message(),
         }
     }
@@ -139,7 +140,7 @@ fn daemon_failure(request: &Request, error: tessera_api::ApiError) -> Failure {
         ErrorCode::WrongPassword
             if matches!(request, Request::ChangePassword { .. } | Request::ChangePasswordWithHidden { .. } | Request::CreateHiddenSpace { .. }) =>
         {
-            Failure::Message { message: crate::native::tr("The current password is wrong"), raw: error.message }
+            Failure::WrongCurrent { message: crate::native::tr("The current password is wrong"), raw: error.message }
         }
         ErrorCode::WrongPassword if matches!(request, Request::Unlock { .. } | Request::Recover { .. }) => {
             Failure::Message { message: crate::native::tr("Wrong password"), raw: error.message }

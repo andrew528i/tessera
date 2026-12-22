@@ -1680,6 +1680,7 @@ TestCase {
         compare(fake.last("changePassword"), ["changePassword", "correct horse", "second ordinary", "second ordinary", "", ""])
         verify(named("changePasswordAccept").enabled === false, "the dialog shows its busy state")
         main.lastError = "The current password is wrong"
+        fake.changePasswordWrongCurrent()
         settle()
         verify(dialog.opened, "an error keeps the dialog open")
         compare(named("changeCurrent").field.text, "correct horse", "the input is kept")
@@ -1687,14 +1688,59 @@ TestCase {
         compare(dialog.error, "", "the error is shown once")
         compare(named("errorText").text, "", "no error banner behind the dialog")
         verify(named("changePasswordAccept").enabled, "the busy state resets after an error")
-        main.changePasswordFinished("Device renamed")
-        settle()
-        verify(dialog.opened, "an unrelated mutation does not close the dialog")
-        main.changePasswordFinished(qsTranslate("MainWindow", "Master password changed"))
+        main.changePasswordFinished()
         settle()
         verify(!dialog.opened, "the change password result closes it")
         main.changePasswordOpen = false
         dialog.close()
+        settle()
+    }
+
+    function test_change_master_password_stays_disabled_with_one_reason_for_invalid_input() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("settings")
+        settle()
+        press("changePasswordButton")
+        settle()
+        const dialog = findChild(main, "changePasswordDialog")
+        tryVerify(() => dialog.opened, 3000, "the dialog opens")
+        const accept = named("changePasswordAccept")
+        const before = fake.count("changePassword")
+        named("changeCurrent").field.text = "correct horse"
+        named("changeNew").field.text = "short"
+        named("changeRepeat").field.text = "short"
+        settle()
+        verify(!accept.enabled, "a short new password keeps Change password disabled")
+        compare(named("changeNew").issue, "The master password needs at least 8 characters")
+        compare(dialog.acceptHint, "", "the field issue is the only reason shown")
+        named("changeNew").field.text = "second ordinary"
+        named("changeRepeat").field.text = "different ordinary"
+        settle()
+        verify(!accept.enabled, "a mismatching repeat keeps Change password disabled")
+        compare(named("changeRepeat").issue, "The passwords do not match")
+        compare(descendants(dialog.contentItem).filter(item => item.text === "The passwords do not match" && item.visible).length, 1, "the mismatch is shown once")
+        named("changeRepeat").field.text = ""
+        settle()
+        verify(!accept.enabled, "an empty repeat keeps Change password disabled")
+        compare(dialog.acceptHint, "Repeat the new password", "the disabled action says what is missing")
+        named("changeRepeat").field.text = "second ordinary"
+        press("changeHiddenToggle")
+        settle()
+        named("changeHidden").field.text = "short"
+        named("changeHiddenRepeat").field.text = "short"
+        settle()
+        verify(!accept.enabled, "a short hidden password keeps Change password disabled")
+        compare(named("changeHidden").issue, "The hidden password needs at least 8 characters")
+        compare(before, fake.count("changePassword"), "no request was sent for invalid input")
+        named("changeHiddenRepeat").field.text = ""
+        settle()
+        compare(dialog.acceptHint, "Repeat the hidden password", "the missing hidden repeat is named")
+        named("changeHidden").field.text = "quiet hidden"
+        named("changeHiddenRepeat").field.text = "quiet hidden"
+        settle()
+        verify(accept.enabled, "a complete form enables Change password")
+        press("changePasswordCancel")
         settle()
     }
 

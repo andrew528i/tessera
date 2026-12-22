@@ -104,6 +104,12 @@ pub mod qobject {
         #[cxx_name = "mutationDone"]
         fn mutation_done(self: Pin<&mut Backend>, message: QString);
         #[qsignal]
+        #[cxx_name = "changePasswordDone"]
+        fn change_password_done(self: Pin<&mut Backend>);
+        #[qsignal]
+        #[cxx_name = "changePasswordWrongCurrent"]
+        fn change_password_wrong_current(self: Pin<&mut Backend>);
+        #[qsignal]
         #[cxx_name = "duplicateEntry"]
         fn duplicate_entry(self: Pin<&mut Backend>, path: QString, message: QString);
         #[qsignal]
@@ -735,6 +741,8 @@ impl Backend {
             Update::EntrySavedOpen { editor, path } => self.entry_saved_open(text(&editor), text(&path)),
             Update::Duplicate { path, message } => self.duplicate_entry(text(&path), text(&message)),
             Update::MutationFinished(message) => self.mutation_done(text(&crate::native::tr(&message))),
+            Update::ChangePasswordFinished => self.change_password_done(),
+            Update::ChangePasswordWrongCurrent => self.change_password_wrong_current(),
             Update::PasswordGenerated(password) => self.password_generated(text(password.as_str())),
             Update::WebsiteIcon { site, url, quality } => self.website_icon_ready(text(&site), text(&url), quality.try_into().unwrap_or(i32::MAX)),
             Update::Loading(loading) => self.loading_assigned(loading),

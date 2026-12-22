@@ -2579,7 +2579,6 @@ impl Controller {
         self.refreshing = false;
         self.entries_shown = true;
         self.ui(Update::UnlockVisible(false));
-        eprintln!("Tessera returned {} entries", entries.len());
         let mut wanted = BTreeSet::new();
         let hidden = self.hidden_space();
         let icons_shown = self.settings.website_icons && !hidden;

@@ -2463,3 +2463,38 @@ fn a_new_space_warns_only_while_the_vault_is_too_young_to_explain_its_pairs() {
         assert!(!later.weaker_deniability, "{count} entries: a new empty space in a vault a few days old stays quiet, {} pairs of {} ids", shape.pairs, shape.opaque_ids);
     }
 }
+
+#[test]
+fn a_hidden_locked_save_aimed_at_an_ordinary_login_becomes_a_new_hidden_login() {
+    for ordinary_first in [true, false] {
+        let (fixture, mut vault) = fixture(Some(HIDDEN));
+        let (pair, key, fingerprint) = new_device();
+        with_member(&mut vault, &pair, &key, &fingerprint);
+        let ordinary_id = vault
+            .create_item(Kind::Login, &[Change::set(field::TITLE, "Bank"), Change::set(field::USERNAME, "me@example.com"), Change::secret(field::PASSWORD, "ordinary-pass"), Change::set(field::URLS, "https://bank.example")])
+            .unwrap();
+        drop(vault);
+        let public = Vault::unlock(&fixture.path, HIDDEN).unwrap().hidden_inbox_public().unwrap().unwrap();
+        let mut payload = locked_payload("Bank", "me@example.com", "hidden-pass", "bank.example");
+        payload.update = Some(ordinary_id);
+        inbox::save_locked_hidden(&fixture.path, &payload, &public, key.clone(), |message| sign_with(&pair, message)).unwrap();
+        let ordinary_untouched = |path: &Path| {
+            let mut ordinary = Vault::unlock(path, ORDINARY).unwrap();
+            assert!(ordinary.apply_inbox(2_000, "Phone").unwrap().iter().all(|result| !result.applied), "the ordinary space never applies the hidden save");
+            let item = ordinary.item(ordinary_id).unwrap();
+            assert_eq!(item.value(field::PASSWORD), Some("ordinary-pass"), "the ordinary login keeps its password");
+            assert!(ordinary.entries().unwrap().iter().all(|entry| entry.value(field::PASSWORD) != Some("hidden-pass")));
+        };
+        if ordinary_first {
+            ordinary_untouched(&fixture.path);
+        }
+        let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+        assert_eq!(hidden.apply_inbox(3_000, "Phone").unwrap().iter().filter(|result| result.applied).count(), 1, "the hidden space applies its save");
+        let kept: Vec<_> = hidden.entries().unwrap().into_iter().filter(|entry| entry.value(field::PASSWORD) == Some("hidden-pass")).collect();
+        assert_eq!(kept.len(), 1, "the login is kept once in the hidden space");
+        assert_ne!(kept[0].id, ordinary_id, "the hidden login never takes the ordinary id");
+        assert!(hidden.item(ordinary_id).is_err(), "the hidden space never sees the ordinary login");
+        drop(hidden);
+        ordinary_untouched(&fixture.path);
+    }
+}

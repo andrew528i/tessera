@@ -16,11 +16,12 @@ SMS codes and mail codes from notifications are `full` only.
 - **Google Play:** join the closed test from the Play listing. The `play` build is the one installed from there.
 - **GitHub:** download the `full` APK from the releases, or build it from source as [building.md](building.md#android) describes. Android asks to allow installs from the app you open it from.
 
-On first start, create a new vault (optionally with a hidden space, see below), join a vault from another device with a QR code or link, or restore a backup. Then choose Tessera in Settings → Passwords, passkeys and accounts.
+On first start, create a new vault (optionally with a hidden space, see below), join a vault from another device with a QR code or link, or restore a backup. Then the Set up Tessera screen turns on autofill (choose Tessera in Settings → Passwords, passkeys and accounts), offers Unlock with biometrics when the phone has a fingerprint or face enrolled, and once autofill is on, Try autofill opens a sample sign-in form inside Tessera that fills a sample login, never one of yours.
 
 ## Autofill and saving
 
 - Tessera fills logins in apps and in Chrome, Vanadium and other browsers. Suggestions appear as a list under the field or as chips above the keyboard, whichever your keyboard supports.
+- Suggestions appear only in fields that are really for a login, a password, a code or a card. Message and chat boxes, comment and reply fields, multi-line fields and terminals get none.
 - Touch and hold an entry and slide to the username, password or code you need. In the vault list it is copied; in the autofill picker it goes into the field you came from.
 - Field reading and form judgement live in the Rust core: hints, input types, labels and visible text in nine languages. It tells a login from a phone number, a date, a name or a search field, tells a new password from a current one, and links an app-saved login to its verified website domains.
 - A strong password is offered on sign-up and password-change forms. It is filled at once and saved after you submit, so it is never lost halfway through a form. Backing out without submitting keeps it in the generated password history.
@@ -51,6 +52,7 @@ On first start, create a new vault (optionally with a hidden space, see below), 
 - Multi-select: hold an entry, choose Select, then tap others. The selection bar offers Select all, Move to group and Move to trash, one synced change with Undo.
 - Trash keeps entries for 30 days; restore one or empty the trash.
 - History shows earlier versions of an entry and restores any of them.
+- The editor checks what you type and never drops a character: a card number with letters or the wrong length, an impossible expiry date or a website without a domain gets a warning under the field, and saving asks to fix it or Save anyway. The card number is grouped as you type and shows the card type. A 2FA key that is not a key gets one plain sentence and is not saved. Save on an empty new entry stays off and says why.
 - Password check finds reused and weak passwords. The generator makes passwords and passphrases and keeps a history until a login takes one.
 - A Quick Settings tile and a home-screen widget search the vault without opening the app.
 

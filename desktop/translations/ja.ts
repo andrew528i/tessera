@@ -1331,6 +1331,11 @@
         <source>if not the card holder</source>
         <translation>カード名義人と異なる場合</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <comment>person</comment>
+        <translation>氏名</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -2944,6 +2949,42 @@
         <location filename="../qml/ImportExport.qml" line="2581" />
         <source>Enter this space&apos;s password to show hidden fields</source>
         <translation>非表示のフィールドを表示するには、このスペースのパスワードを入力してください</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>氏名</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>メールアドレス</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>電話番号</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>住所1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>住所2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>市区町村</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>都道府県・州</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>郵便番号</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>国</translation>
     </message>
 </context>
 <context>

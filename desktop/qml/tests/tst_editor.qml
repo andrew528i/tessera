@@ -550,6 +550,12 @@ OverlayTestCase {
         verify(!add.visible)
         tryVerify(() => child("entryBillingField:card.billing.name").activeFocus, 3000, "the first address field takes the focus")
         compare(child("entryBillingField:card.billing.name").placeholderText, "if not the card holder")
+        child("entryBillingField:card.billing.city").text = "Bonn"
+        click(child("removeBillingButton"))
+        verify(!item("entryBilling").visible, "an address added by mistake folds away again")
+        verify(add.visible)
+        compare(child("entryBillingField:card.billing.city").text, "", "and nothing of it is saved")
+        click(add)
         child("entryBillingField:card.billing.postal").text = "10117"
         child("entryBillingField:card.billing.country").text = "Germany"
         click(child("saveEntryButton"))
@@ -569,6 +575,13 @@ OverlayTestCase {
         child("entryBillingField:card.billing.line1").text = "Unter den Linden 1"
         click(child("saveEntryButton"))
         compare(savedEntries[savedEntries.length - 1].values, { "card.billing.line1": "Unter den Linden 1", "card.billing.postal": "" })
+        root.discardEditor()
+        root.startEdit(card)
+        root.setEditorValues("/Visa", { "card.holder": "J DOE", "card.number": "4111", "card.expiry": "", "card.cvv": "", "card.pin": "", "card.billing.city": "Berlin", "urls": "", "notes": "", "totp": "" }, "snapshot /Visa")
+        settle()
+        click(child("removeBillingButton"))
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].values, { "card.billing.city": "" }, "removing a saved address clears it")
         root.discardEditor()
         root.startAdd()
         click(item("entryKindButton:card"))

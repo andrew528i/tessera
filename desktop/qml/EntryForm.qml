@@ -19,7 +19,7 @@ ColumnLayout {
     property bool totpOptions: false
     property bool billingExpanded: false
     readonly property var billingFields: [
-        { "name": "card.billing.name", "label": qsTr("Name"), "placeholder": qsTr("if not the card holder") },
+        { "name": "card.billing.name", "label": qsTr("Name", "person"), "placeholder": qsTr("if not the card holder") },
         { "name": "card.billing.email", "label": qsTr("Email"), "placeholder": "" },
         { "name": "card.billing.phone", "label": qsTr("Phone"), "placeholder": "" },
         { "name": "card.billing.line1", "label": qsTr("Address line 1"), "placeholder": "" },
@@ -505,6 +505,14 @@ ColumnLayout {
         }
         field.text = shown
         field.cursorPosition = atEnd ? shown.length : Math.min(position, shown.length)
+    }
+
+    function removeBilling() {
+        for (let index = 0; index < billingRepeater.count; ++index) {
+            billingRepeater.itemAt(index).input.text = ""
+        }
+        billingExpanded = false
+        Qt.callLater(function() { addBillingButton.forceActiveFocus() })
     }
 
     function state() {
@@ -1253,6 +1261,7 @@ ColumnLayout {
             }
 
             OverlayButton {
+                id: addBillingButton
                 objectName: "addBillingButton"
                 visible: form.kind === "card" && !form.billingExpanded
                 variant: "quiet"
@@ -1270,14 +1279,26 @@ ColumnLayout {
                 objectName: "entryBilling"
                 visible: form.kind === "card" && form.billingExpanded
 
-                Label {
+                RowLayout {
                     Layout.fillWidth: true
                     Layout.leftMargin: theme.spaceXl
-                    Layout.topMargin: theme.spaceL
-                    Layout.bottomMargin: theme.spaceXs
-                    text: qsTr("Billing address")
-                    color: theme.placeholderText
-                    font.pixelSize: theme.fontCaption
+                    Layout.rightMargin: theme.spaceS
+                    Layout.topMargin: theme.spaceXs
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Billing address")
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontCaption
+                    }
+                    OverlayButton {
+                        objectName: "removeBillingButton"
+                        variant: "quiet"
+                        compact: true
+                        text: qsTr("Remove")
+                        enabled: !form.busy
+                        onClicked: form.removeBilling()
+                    }
                 }
                 Repeater {
                     id: billingRepeater

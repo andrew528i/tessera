@@ -1337,6 +1337,11 @@
         <source>if not the card holder</source>
         <translation>jeśli inne niż posiadacza karty</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <comment>person</comment>
+        <translation>Imię i nazwisko</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -2950,6 +2955,42 @@
         <location filename="../qml/ImportExport.qml" line="2581" />
         <source>Enter this space&apos;s password to show hidden fields</source>
         <translation>Wpisz hasło tej przestrzeni, aby pokazać ukryte pola</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Imię i nazwisko</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Telefon</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Adres, wiersz 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Adres, wiersz 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Miasto</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Województwo</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Kod pocztowy</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Kraj</translation>
     </message>
 </context>
 <context>

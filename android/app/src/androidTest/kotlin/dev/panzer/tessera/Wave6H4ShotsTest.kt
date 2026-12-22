@@ -117,9 +117,12 @@ class Wave6H4ShotsTest {
     @Test
     fun captureMarkdownNoteAndOptionsInBothThemes() {
         val rich = "# Trip to Rome\n\n- [x] Book flights\n- [x] Reserve hotel\n  - [ ] Check in early\n- [ ] Rent a car\n\n## Day one\n\n1. Colosseum\n2. Roman Forum\n\nBring **passport** and *insurance* papers, code `ROMA2026`, ~~old plan~~.\n\n> The tickets are in the blue folder.\n\n---\n\nSee [the venue](https://example.com/venue).\n\n| Day | Plan |\n| --- | --- |\n| Mon | Colosseum |\n| Tue | Vatican |\n\n```text\nReservation: 8H7K2\n```"
+        val protectedBody = "# Cabin codes\n\n- [x] Gate **4412**\n- [ ] Alarm `9-1-4`\n\n> The key is with *the neighbour*."
         runBlocking {
             app.vault.create(Kind.NOTE, listOf(FieldValue("title", "Trip to Rome", false), FieldValue("notes", rich, false)), null)
             app.vault.create(Kind.NOTE, listOf(FieldValue("title", "Shopping list", false), FieldValue("notes", "Milk\nBread\nEggs\nCoffee", false)), null)
+            val locked = app.vault.create(Kind.NOTE, listOf(FieldValue("title", "Protected note", false), FieldValue("notes", protectedBody, true)), null)
+            app.vault.update(locked, listOf(FieldValue("notes", protectedBody, true)), null)
         }
         for ((mode, folder) in listOf(ThemeMode.LIGHT to "light", ThemeMode.DARK to "dark")) {
             setTheme(mode)
@@ -142,6 +145,20 @@ class Wave6H4ShotsTest {
             waitFor("mdPreview")
             compose.onNodeWithTag("mdPreview").performScrollTo()
             capture(folder, "editor-preview")
+            compose.onNodeWithTag("cancel").performScrollTo().performClick()
+            waitFor("title")
+            device.pressBack()
+            open("Protected note")
+            waitFor("noteMarkdown")
+            waitFor("noteMarkdownMasked")
+            capture(folder, "item-protected")
+            compose.onNodeWithTag("edit").performClick()
+            waitFor("edit:notes")
+            compose.onNodeWithTag("previewToggle").performScrollTo().performClick()
+            waitFor("mdPreview")
+            waitFor("mdPreviewMasked")
+            compose.onNodeWithTag("mdPreview").performScrollTo()
+            capture(folder, "editor-protected-preview")
             compose.onNodeWithTag("cancel").performScrollTo().performClick()
             waitFor("title")
             device.pressBack()

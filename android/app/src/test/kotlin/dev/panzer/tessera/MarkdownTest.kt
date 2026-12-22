@@ -186,8 +186,11 @@ class MarkdownTest {
         assertTrue(nested.isNotEmpty())
         val elapsed = (System.nanoTime() - started) / 1_000_000
         assertTrue("took ${elapsed}ms", elapsed < 3000)
-        assertTrue(markdownTooLarge("x".repeat(80_001)))
-        assertFalse(markdownTooLarge("x".repeat(80_000)))
+        assertTrue(markdownTooLarge("x".repeat(60 * 1024 + 1)))
+        assertFalse(markdownTooLarge("x".repeat(60 * 1024)))
+        assertTrue("the guard counts UTF-8 bytes like the core", markdownTooLarge("я".repeat(30721)))
+        assertFalse(markdownTooLarge("я".repeat(30720)))
+        assertTrue("a note at the core 64 KB limit is still too long to format", markdownTooLarge("x".repeat(64 * 1024)))
     }
 
     @Test
@@ -196,6 +199,10 @@ class MarkdownTest {
         assertEquals("https://localhost:3000", linkTarget("localhost:3000"))
         assertEquals("https://example.com/path", linkTarget("https://example.com/path"))
         assertEquals("mailto:me@example.com", linkTarget("mailto:me@example.com"))
+        assertEquals("tel:5551234", linkTarget("tel:5551234"))
+        assertEquals("sms:12345", linkTarget("sms:12345"))
+        assertFalse(canOpenLink(linkTarget("tel:5551234")!!))
+        assertFalse(canOpenLink(linkTarget("sms:12345")!!))
         assertEquals(null, linkTarget("   "))
         assertTrue(canOpenLink(linkTarget("example.com:8080/venue")!!))
         assertTrue(parseInline("[a](   )").all { it is MarkdownSpan.Text })

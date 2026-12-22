@@ -2,8 +2,11 @@ package dev.panzer.tessera
 
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsDisplayed
@@ -16,23 +19,35 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.panzer.tessera.data.Diagnostics
+import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.data.SETUP_VERSION
+import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.ui.MainActivity
 import dev.panzer.tessera.ui.components.ALL_GROUPS
+import dev.panzer.tessera.ui.markdownTooLarge
 import dev.panzer.tessera.ui.parseInline
 import dev.panzer.tessera.ui.plainSpans
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,8 +58,10 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import uniffi.tessera.Entry
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
+import uniffi.tessera.TesseraException
 
 @RunWith(AndroidJUnit4::class)
 class MarkdownNoteTest {
@@ -109,6 +126,9 @@ class MarkdownNoteTest {
 
     private fun previewShown(text: String) =
         compose.onAllNodes(hasText(text, substring = true) and hasAnyAncestor(hasTestTag("mdPreview")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun editableText(tag: String): String =
+        compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
 
     private fun createNote(title: String, notes: String): String = runBlocking {
         app.vault.create(Kind.NOTE, listOf(FieldValue("title", title, false), FieldValue("notes", notes, false)), null)
@@ -344,9 +364,151 @@ class MarkdownNoteTest {
         val secret = createNote("Secret", "the pantry code is hiddenword")
         runBlocking { app.vault.update(secret, listOf(FieldValue("notes", "the pantry code is hiddenword", true)), null) }
         val entries = app.vault.entries.value
-        val found = app.vault.search(entries, "colosseum", emptyList(), System.currentTimeMillis())
+        val found = runBlocking { Search.filter(app.vault, entries, "colosseum", GroupFilter.All) }
         assertEquals(listOf("Trip"), found.map { it.title })
-        assertTrue("a protected note body is not searchable", app.vault.search(entries, "hiddenword", emptyList(), System.currentTimeMillis()).isEmpty())
+        assertTrue("a protected note body is not searchable", runBlocking { Search.filter(app.vault, entries, "hiddenword", GroupFilter.All) }.isEmpty())
+    }
+
+    @Test
+    fun searchOnALargeVaultRunsOffTheMainThreadAndKeepsTheUiThreadFree() {
+        val total = 300
+        val ids = runBlocking {
+            (0 until total).map { index ->
+                val title = "Bulk ${"%03d".format(index)}"
+                val body = if (index == total - 1) "# Rome\nBook the colosseum tour" else "plain note body $index " + "lorem ipsum ".repeat(20)
+                app.vault.create(Kind.NOTE, listOf(FieldValue("title", title, false), FieldValue("notes", body, false)), null)
+            }
+        }
+        try {
+            runBlocking { app.vault.reload() }
+            val entries = app.vault.entries.value
+            assertTrue("all 300 notes are listed", entries.map { it.id }.containsAll(ids))
+            assertTrue(entries.size >= total)
+            val started = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val finished = CountDownLatch(1)
+            val result = AtomicReference<List<Entry>>()
+            var onMain: Boolean? = null
+            app.vault.searchHook = {
+                onMain = Looper.getMainLooper().isCurrentThread
+                started.countDown()
+                release.await(20, TimeUnit.SECONDS)
+            }
+            val job = CoroutineScope(Dispatchers.Main).launch {
+                try {
+                    result.set(app.vault.search(entries, "colosseum", emptyList(), System.currentTimeMillis()))
+                } finally {
+                    finished.countDown()
+                }
+            }
+            try {
+                assertTrue("the search started", started.await(20, TimeUnit.SECONDS))
+                assertEquals("the core search runs on the vault io thread, not the UI thread", false, onMain)
+                val uiAlive = CountDownLatch(1)
+                Handler(Looper.getMainLooper()).post { uiAlive.countDown() }
+                assertTrue("the UI thread is free while the search holds the core", uiAlive.await(2, TimeUnit.SECONDS))
+                release.countDown()
+                assertTrue("the search finished", finished.await(30, TimeUnit.SECONDS))
+                assertEquals(listOf("Bulk 299"), result.get().map { it.title })
+            } finally {
+                release.countDown()
+                app.vault.searchHook = null
+                job.cancel()
+            }
+        } finally {
+            runBlocking { ids.forEach { id -> runCatching { app.vault.purge(id) } } }
+        }
+    }
+
+    @Test
+    fun searchOnALockedVaultReportsTheLockInsteadOfAnEmptyList() {
+        createNote("Locked search", "plain words")
+        val entries = app.vault.entries.value
+        app.vault.lock()
+        try {
+            val error = runCatching { runBlocking { app.vault.search(entries, "plain", emptyList(), System.currentTimeMillis()) } }.exceptionOrNull()
+            assertTrue("a locked search throws the lock error, not an empty list: $error", error is TesseraException.Locked)
+            assertEquals(Stage.Locked, app.vault.stage.value)
+        } finally {
+            runBlocking {
+                app.vault.unlock(password!!)
+                app.vault.enter()
+            }
+        }
+    }
+
+    @Test
+    fun aFailedSearchIsLoggedAndShownWithoutClearingTheList() {
+        createNote("Visible", "plain words")
+        waitFor("entry:Visible")
+        app.vault.searchHook = { throw IllegalStateException("search broke") }
+        try {
+            compose.onNodeWithTag("search").performTextInput("zzz")
+            waitForText("search broke")
+            assertTrue("the failure is logged", Diagnostics.records().any { it.area == "vault" && it.message.contains("could not search the entries") })
+            compose.onNodeWithTag("search").performTextClearance()
+            waitFor("entry:Visible")
+        } finally {
+            app.vault.searchHook = null
+        }
+    }
+
+    @Test
+    fun aProtectedMarkdownNoteStaysMaskedInEditorAndPreviewAndRevealDoesNotSurviveRecreation() {
+        val source = "# Secret\n- hiddenbody\n\nSee [mail](mailto:me@example.com)"
+        val id = createNote("Protected note", source)
+        runBlocking { app.vault.update(id, listOf(FieldValue("notes", source, true)), null) }
+        open("Protected note")
+        waitFor("noteMarkdown")
+        compose.onNodeWithTag("noteMarkdownReveal").performClick()
+        waitForText("hiddenbody")
+        compose.activityRule.scenario.recreate()
+        waitFor("noteMarkdownMasked")
+        assertFalse("the reveal does not survive rotation on the read screen", shown("hiddenbody"))
+
+        compose.onNodeWithTag("edit").performClick()
+        waitFor("edit:notes")
+        assertFalse("the editor text field masks a protected note", editableText("edit:notes").contains("hiddenbody"))
+        compose.onNodeWithContentDescription(app.getString(R.string.field_show)).performClick()
+        compose.waitUntil(10_000) { editableText("edit:notes").contains("hiddenbody") }
+        compose.activityRule.scenario.recreate()
+        waitFor("edit:notes")
+        assertFalse("the editor reveal does not survive rotation", editableText("edit:notes").contains("hiddenbody"))
+
+        compose.onNodeWithTag("previewToggle").performScrollTo().performClick()
+        waitFor("mdPreview")
+        waitFor("mdPreviewMasked")
+        assertFalse("the preview masks a protected note", previewShown("hiddenbody"))
+        compose.onNodeWithTag("mdPreviewReveal").performClick()
+        waitForText("hiddenbody")
+        waitGone("mdPreviewMasked")
+        compose.activityRule.scenario.recreate()
+        waitFor("mdPreview")
+        waitFor("mdPreviewMasked")
+        assertFalse("the preview reveal does not survive rotation", previewShown("hiddenbody"))
+
+        compose.onNodeWithTag("previewToggle").performScrollTo().performClick()
+        waitGone("mdPreview")
+        compose.onNodeWithTag("edit:notes").performScrollTo().performTextInput("\nmore")
+        compose.onNodeWithTag("save").performClick()
+        waitFor("title")
+        val field = runBlocking { app.vault.item(id).fields.first { it.name == "notes" } }
+        assertTrue("saving a protected note keeps it protected", field.protected)
+        compose.onNodeWithTag("back").performClick()
+    }
+
+    @Test
+    fun aNoteAtTheCoreSizeLimitSaysItIsShownAsPlainText() {
+        val prefix = "# Long\n"
+        val body = prefix + "a".repeat(64 * 1024 - prefix.toByteArray().size)
+        val id = createNote("Long note", body)
+        val stored = runBlocking { app.vault.item(id).fields.first { it.name == "notes" }.value.orEmpty() }
+        assertEquals("the core accepts a note at its 64 KB limit", 64 * 1024, stored.toByteArray().size)
+        assertTrue("the format guard is reachable with a legal note", markdownTooLarge(stored))
+        open("Long note")
+        waitFor("mdTooLarge", 30_000)
+        assertTrue(compose.exists("mdTooLarge"))
+        compose.onNodeWithTag("back").performClick()
     }
 
     @Test

@@ -378,7 +378,7 @@ impl Item {
     }
 
     pub fn stored_format(&self) -> u32 {
-        let billing = self.fields.keys().chain(self.history.iter().flat_map(|version| version.fields.keys())).any(|name| is_billing_field(name));
+        let billing = self.fields.iter().any(|(name, field)| field.value.is_some() && is_billing_field(name));
         if billing { self.format.max(crate::format::BILLING) } else { self.format }
     }
 
@@ -1055,6 +1055,10 @@ mod tests {
         assert_eq!(stored["billing"][field::BILLING_CITY]["v"], "Berlin");
         assert_eq!(stored["format"], crate::format::BILLING, "older clients keep such an entry intact instead of rewriting it");
         assert_eq!(serde_json::to_value(login()).unwrap()["format"], crate::format::CURRENT, "other entries stay readable for older clients");
+        let mut cleared = card.clone();
+        cleared.set(field::BILLING_POSTAL, None, false, stamp(5, 1));
+        cleared.set(field::BILLING_CITY, None, false, stamp(5, 1));
+        assert_eq!(serde_json::to_value(&cleared).unwrap()["format"], crate::format::CURRENT, "a card whose address was removed is readable again");
         assert!(stored["history"][0]["fields"].as_object().unwrap().keys().all(|name| !is_billing_field(name)), "{json}");
         assert_eq!(stored["history"][0]["billing"][field::BILLING_POSTAL]["v"], "10115");
         let mut parsed: Item = serde_json::from_str(&json).unwrap();

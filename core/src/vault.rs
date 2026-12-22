@@ -1551,6 +1551,9 @@ impl Vault {
 
     pub fn mark_task(&mut self, id: Id, revision: &str, line: usize, done: bool) -> Result<()> {
         let item = self.item(id)?;
+        if crate::item::revision(item) != revision {
+            return Err(Error::Conflict);
+        }
         let notes = item.fields.get(field::NOTES).filter(|_| item.markdown()).ok_or_else(|| invalid("the entry has no Markdown note"))?;
         let text = notes.value.as_deref().unwrap_or_default();
         let marked = crate::markdown::mark_task(text, line, done).ok_or_else(|| invalid("the line is not a checklist item"))?;
@@ -4488,6 +4491,7 @@ mod tests {
         assert!(matches!(vault.mark_task(note, &revision, 0, true), Err(Error::Invalid(_))), "a heading is no task");
         vault.mark_task(note, &revision, 2, true).unwrap();
         assert_eq!(vault.item(note).unwrap().history.len(), 1, "a box already in that state changes nothing");
+        assert!(matches!(vault.mark_task(note, "stale", 2, true), Err(Error::Conflict)), "even then a stale view is refused");
         vault.mark_task(note, &revision, 2, false).unwrap();
         assert_eq!(vault.item(note).unwrap().value(field::NOTES), Some("# Trip\n- [x] Passport\n- [ ] Tickets"));
 

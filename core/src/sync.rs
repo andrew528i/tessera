@@ -237,7 +237,25 @@ impl Replica {
     }
 }
 
+enum Files {
+    None,
+    All,
+    Only(Vec<Id>),
+}
+
 pub async fn sync<R: Remote>(replica: &mut Replica, peer: &str, remote: &mut R) -> Result<Report> {
+    sync_files(replica, peer, remote, Files::All).await
+}
+
+pub async fn sync_with<R: Remote>(replica: &mut Replica, peer: &str, remote: &mut R, files: bool) -> Result<Report> {
+    sync_files(replica, peer, remote, if files { Files::All } else { Files::None }).await
+}
+
+pub async fn sync_file<R: Remote>(replica: &mut Replica, peer: &str, remote: &mut R, file: Id) -> Result<Report> {
+    sync_files(replica, peer, remote, Files::Only(vec![file])).await
+}
+
+async fn sync_files<R: Remote>(replica: &mut Replica, peer: &str, remote: &mut R, files: Files) -> Result<Report> {
     let mut report = Report::default();
     let hello = replica.hello()?;
     let log = hello.log;
@@ -284,26 +302,44 @@ pub async fn sync<R: Remote>(replica: &mut Replica, peer: &str, remote: &mut R) 
         }
     }
 
-    for id in replica.missing()? {
-        match remote.blob(id).await {
-            Ok(Some(blob)) => match replica.accept_blob(&blob) {
-                Ok(true) => report.files += 1,
-                Ok(false) => {}
-                Err(Error::Invalid(message)) => replica.note("sync", &format!("rejected a file from {peer}: {message}")),
-                Err(error) => return Err(error),
-            },
-            Ok(None) => {}
-            Err(Error::Invalid(message)) => replica.note("sync", &format!("rejected a file from {peer}: {message}")),
-            Err(error) => return Err(error),
+    match files {
+        Files::None => {}
+        Files::All => {
+            for id in replica.missing()? {
+                pull_blob(replica, peer, remote, id, &mut report).await?;
+            }
+            for id in remote.missing().await? {
+                if let Some(blob) = replica.blob(id)? {
+                    remote.put_blob(blob).await?;
+                    report.files += 1;
+                }
+            }
         }
-    }
-    for id in remote.missing().await? {
-        if let Some(blob) = replica.blob(id)? {
-            remote.put_blob(blob).await?;
-            report.files += 1;
+        Files::Only(ids) => {
+            let missing = replica.missing()?;
+            for id in ids {
+                if missing.contains(&id) {
+                    pull_blob(replica, peer, remote, id, &mut report).await?;
+                }
+            }
         }
     }
     Ok(report)
+}
+
+async fn pull_blob<R: Remote>(replica: &mut Replica, peer: &str, remote: &mut R, id: Id, report: &mut Report) -> Result<()> {
+    match remote.blob(id).await {
+        Ok(Some(blob)) => match replica.accept_blob(&blob) {
+            Ok(true) => report.files += 1,
+            Ok(false) => {}
+            Err(Error::Invalid(message)) => replica.note("sync", &format!("rejected a file from {peer}: {message}")),
+            Err(error) => return Err(error),
+        },
+        Ok(None) => {}
+        Err(Error::Invalid(message)) => replica.note("sync", &format!("rejected a file from {peer}: {message}")),
+        Err(error) => return Err(error),
+    }
+    Ok(())
 }
 
 pub fn import_hub(replica: &Path, hub: &Path) -> Result<usize> {

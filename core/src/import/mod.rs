@@ -652,6 +652,7 @@ pub enum SkipReason {
     RecycleBin,
     Passkey,
     TooLarge,
+    Ssh,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -765,6 +766,19 @@ pub fn read(format: Format, bytes: &[u8], secret: Option<&Unlock>) -> Result<Par
         Format::AppleCsv => apple::csv(bytes)?,
     };
     mark_oversize(&mut parsed);
+    if !crate::SSH_KEYS {
+        let (ssh, kept): (Vec<Draft>, Vec<Draft>) = std::mem::take(&mut parsed.drafts).into_iter().partition(|draft| draft.kind == Kind::Ssh);
+        parsed.drafts = kept;
+        for draft in ssh {
+            let title = draft
+                .changes
+                .iter()
+                .find(|change| change.name == field::TITLE)
+                .and_then(|change| change.value.clone())
+                .unwrap_or_default();
+            parsed.skipped.push(Skipped { title, reason: SkipReason::Ssh });
+        }
+    }
     Ok(parsed)
 }
 
@@ -822,6 +836,12 @@ fn mark_oversize(parsed: &mut Parsed) {
 
 pub fn read_firefox_profile(directory: &Path, password: Option<&[u8]>) -> Result<Parsed> {
     firefox::profile(directory, password)
+}
+
+pub fn read_firefox_profile_bytes(logins: &[u8], database: &[u8], password: Option<&[u8]>) -> Result<Parsed> {
+    let mut parsed = firefox::profile_bytes(logins, database, password)?;
+    mark_oversize(&mut parsed);
+    Ok(parsed)
 }
 
 pub fn local_browsers() -> Vec<DetectedBrowser> {

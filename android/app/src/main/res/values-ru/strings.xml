@@ -6,6 +6,7 @@
     <string name="widget_search_hint">Поиск паролей</string>
 
     <string name="error_wrong_password">Неверный пароль</string>
+    <string name="error_throttled">Слишком много неверных паролей. Повторите через %1$d с</string>
     <string name="error_locked">Хранилище заблокировано</string>
     <string name="error_rekeyed">Мастер-пароль изменён на другом устройстве. Разблокируйте новым паролем.</string>
     <string name="error_not_found">Этого уже нет</string>

@@ -14,7 +14,7 @@ IDENTICAL_ALLOWED = {
     'Samsung Internet', 'DuckDuckGo', 'Vanadium', '1Password', 'Bitwarden', 'Login', 'MM/YY', 'Name', 'Note', 'Notes', 'PIN',
     'Passkey', 'Passphrase', 'Password', 'SMS', 'Secret', '%1 s', 'Super+P', 'TOTP', 'Tessera', 'Visible',
     '1 login', '%1 logins', '1 note', '%1 notes', '1 passkey', '%1 passkeys',
-    'Website', 'Websites', 'ssh-ed25519 AAAA…', 'tesserad: {error}', '{}: {error}', 'System',
+    'Website', 'Websites', 'ssh-ed25519 AAAA…', 'tesserad: {error}', '{}: {error}', 'System', 'Wi-Fi', '2FA',
 }
 CYRILLIC_TESSERA = re.compile(r'[Тт][её][сс][её][рp]', re.IGNORECASE)
 JAPANESE_TESSERA = re.compile(r'テッセラ|テセラ')
@@ -88,6 +88,14 @@ def check_current():
                 seen_in.setdefault(src, set()).add(ctx_name)
                 translation = msg.find('translation')
                 text = (translation.text if translation is not None else '') or ''
+                if translation is not None and msg.get('numerus') == 'yes':
+                    forms = translation.findall('numerusform')
+                    forms_expected = {'ja': 1, 'pl': 3, 'ru': 3}.get(lang, 2)
+                    if len(forms) != forms_expected:
+                        problems.append(f'{lang}.ts: {src!r} needs {forms_expected} plural forms, has {len(forms)}')
+                    if any(not (form.text or '').strip() for form in forms):
+                        problems.append(f'{lang}.ts: no translation for {src!r}')
+                    text = ' '.join(form.text or '' for form in forms)
                 if translation is not None and translation.attrib.get('type') in ('obsolete', 'unfinished', 'vanished') or not text.strip():
                     problems.append(f'{lang}.ts: no translation for {src!r}')
                 else:

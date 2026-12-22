@@ -162,7 +162,7 @@ class HiddenSpaceTest {
             type("hiddenRepeat", hiddenPassword)
         }
         type("deviceName", name)
-        compose.onNodeWithTag("create").assertIsEnabled().performClick()
+        compose.onNodeWithTag("create").assertIsEnabled().performScrollTo().performClick()
         waitFor("bring")
         compose.onNodeWithTag("bringSkip").performClick()
         waitFor("setup")
@@ -201,7 +201,7 @@ class HiddenSpaceTest {
         type("hiddenPassword", hidden)
         type("hiddenRepeat", hidden)
         type("deviceName", "Hidden phone")
-        compose.onNodeWithTag("create").assertIsEnabled().performClick()
+        compose.onNodeWithTag("create").assertIsEnabled().performScrollTo().performClick()
         waitFor("bring")
         compose.onNodeWithTag("bringSkip").performClick()
         waitFor("setup")

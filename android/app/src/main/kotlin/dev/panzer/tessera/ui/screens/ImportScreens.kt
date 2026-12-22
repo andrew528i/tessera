@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -85,6 +86,7 @@ import dev.panzer.tessera.data.AppIcons
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Avatar
 import dev.panzer.tessera.ui.components.Divider
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.EntryLines
 import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.Pill
@@ -101,6 +103,7 @@ import dev.panzer.tessera.ui.components.Tile
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.rememberNow
+import dev.panzer.tessera.ui.components.rememberThrottle
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.CUSTOM
 import dev.panzer.tessera.ui.PASSKEY
@@ -427,6 +430,7 @@ fun skipReason(context: Context, reason: String): String = when (reason) {
     "recycle-bin" -> context.getString(R.string.import_skipped_recycle)
     "passkey" -> context.getString(R.string.import_skipped_passkey)
     "too-large" -> context.getString(R.string.import_skipped_too_large)
+    "ssh" -> context.getString(R.string.import_skipped_ssh)
     else -> reason
 }
 
@@ -907,6 +911,14 @@ fun ImportFlowScreen(
                                     QuietButton(stringResource(R.string.import_review), onClick = onHealth, flush = true, tag = "openHealth")
                                 }
                             }
+                            report.skipped.forEach { skipped ->
+                                Text(
+                                    context.getString(R.string.import_skipped_item, skipped.title, skipReason(context, skipped.reason)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Palette.muted,
+                                    modifier = Modifier.testTag("importResultSkipped:" + skipped.title),
+                                )
+                            }
                             PrimaryButton(stringResource(R.string.import_done), onClick = { onDone(null) }, tag = "importDone", fill = false)
                         }
                     }
@@ -992,6 +1004,7 @@ private fun ReviewList(
 ) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var touched by remember(preview) { mutableStateOf(false) }
     val filtered = remember(preview.rows, query) {
         val text = query.trim()
         if (text.isEmpty()) preview.rows
@@ -1021,6 +1034,14 @@ private fun ReviewList(
             color = Palette.muted,
             modifier = Modifier.padding(horizontal = 20.dp).testTag("importReviewSummary"),
         )
+        preview.skipped.forEach { skipped ->
+            Text(
+                context.getString(R.string.import_skipped_item, skipped.title, skipReason(context, skipped.reason)),
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.muted,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp).testTag("importPreviewSkipped:" + skipped.title),
+            )
+        }
         if (preview.rows.isNotEmpty()) {
             SearchField(query, onFocus = {}, onChange = onQuery)
         }
@@ -1072,6 +1093,7 @@ private fun ReviewList(
                                         if (allSelected) next.removeAll(keys.toSet())
                                         else next.addAll(keys)
                                         onSelected(next)
+                                        touched = true
                                     }.padding(horizontal = 8.dp).testTag("sectionSelect:${section.id}"),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -1093,14 +1115,17 @@ private fun ReviewList(
                                 Pill(stringResource(R.string.import_choice_keep_both), defaultConflict == ConflictChoice.KEEP_BOTH, {
                                     onConflicts(emptyMap())
                                     onDefault(ConflictChoice.KEEP_BOTH)
+                                    touched = true
                                 }, tag = "applyAll:keepBoth")
                                 Pill(stringResource(R.string.import_choice_replace), defaultConflict == ConflictChoice.REPLACE, {
                                     onConflicts(emptyMap())
                                     onDefault(ConflictChoice.REPLACE)
+                                    touched = true
                                 }, tag = "applyAll:replace")
                                 Pill(stringResource(R.string.import_choice_skip), defaultConflict == ConflictChoice.SKIP, {
                                     onConflicts(emptyMap())
                                     onDefault(ConflictChoice.SKIP)
+                                    touched = true
                                 }, tag = "applyAll:skip")
                             }
                         }
@@ -1116,10 +1141,14 @@ private fun ReviewList(
                                 val next = selectedKeys.toMutableSet()
                                 if (!next.add(row.key)) next.remove(row.key)
                                 onSelected(next)
+                                touched = true
                             },
                             onOpen = { onOpen(row) },
                             conflictChoice = if (conflict) choiceFor(row) else null,
-                            onChoice = { choice -> onConflicts(conflictChoices + (row.key to choice)) },
+                            onChoice = { choice ->
+                                onConflicts(conflictChoices + (row.key to choice))
+                                touched = true
+                            },
                         )
                     }
                 }
@@ -1136,6 +1165,7 @@ private fun ReviewList(
             }
         }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            DisabledReason(stringResource(R.string.reason_import_select), modifier = Modifier.padding(bottom = 8.dp), tag = "importReason", show = importable == 0 && touched)
             PrimaryButton(
                 text = pluralStringResource(R.plurals.import_button, importable, importable),
                 onClick = onNext,
@@ -1511,11 +1541,13 @@ fun ExportDialog(
     val app = TesseraApplication.of(context)
     val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
+    var passwordTouched by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val throttle = rememberThrottle()
 
     fun unlock() {
-        if (busy || password.isEmpty()) return
+        if (busy || password.isEmpty() || throttle.active) return
         busy = true
         error = null
         scope.launch(Dispatchers.Main.immediate) {
@@ -1524,7 +1556,7 @@ fun ExportDialog(
                     password = ""
                     onSave(exported)
                 }
-                .onFailure { error = describe(context, it) }
+                .onFailure { if (!throttle.adopt(it)) error = describe(context, it) }
             busy = false
         }
     }
@@ -1538,12 +1570,14 @@ fun ExportDialog(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.backup_export_text), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
-                    TesseraTextField(password, { password = it }, stringResource(R.string.backup_master_password), secret = true, tag = "exportPassword")
-                    error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("exportError")) }
+                    TesseraTextField(password, { password = it; passwordTouched = true }, stringResource(R.string.backup_master_password), secret = true, imeAction = if (throttle.active) ImeAction.None else ImeAction.Done, onDone = { unlock() }, tag = "exportPassword")
+                    val shown = if (throttle.active) context.getString(R.string.error_throttled, throttle.seconds) else error
+                    shown?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("exportError")) }
+                    DisabledReason(stringResource(R.string.reason_master_password), tag = "exportReason", show = password.isEmpty() && passwordTouched)
                 }
             },
             confirmButton = {
-                TextButton(onClick = { unlock() }, enabled = !busy && password.isNotEmpty(), modifier = Modifier.testTag("exportConfirm")) {
+                TextButton(onClick = { unlock() }, enabled = !busy && password.isNotEmpty() && !throttle.active, modifier = Modifier.testTag("exportConfirm")) {
                     Text(if (busy) stringResource(R.string.backup_encrypting) else stringResource(R.string.backup_export))
                 }
             },

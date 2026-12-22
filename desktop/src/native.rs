@@ -11,6 +11,10 @@ pub mod ffi {
 
         #[rust_name = "prepare_application"]
         fn prepareApplication();
+        #[rust_name = "use_software_without_opengl"]
+        fn useSoftwareWithoutOpenGL() -> bool;
+        #[rust_name = "use_activation_token"]
+        fn useActivationToken(token: &QString);
         #[rust_name = "watch_control_key"]
         fn watchControlKey();
         #[rust_name = "copy_text"]
@@ -57,6 +61,19 @@ pub fn apply_language(language: &str) -> bool {
 
 pub fn apply_theme(dark: bool) {
     ffi::apply_theme(dark);
+}
+
+unsafe extern "C" {
+    fn tesseraRememberEngine(engine: *mut std::ffi::c_void);
+    fn tesseraRetranslate();
+}
+
+pub fn remember_engine(engine: *mut std::ffi::c_void) {
+    unsafe { tesseraRememberEngine(engine) }
+}
+
+pub fn retranslate() {
+    unsafe { tesseraRetranslate() }
 }
 
 pub fn trn(text: &str, args: &[&str]) -> String {

@@ -9,7 +9,8 @@ Item {
     property var fields: ({})
     property var face: ({ "label": "", "start": "#23262b", "end": "#454b55" })
     property bool back: false
-    property bool shown: false
+    property bool numberShown: false
+    property bool backShown: false
     readonly property color ink: "#ffffff"
     readonly property color faded: Qt.rgba(1, 1, 1, 0.7)
 
@@ -20,6 +21,7 @@ Item {
 
     function shownValue(name) {
         const field = fields[name]
+        const shown = name === "card.number" ? numberShown : backShown
         return field ? (shown ? field.shown : field.masked) : ""
     }
 
@@ -31,6 +33,9 @@ Item {
         visible: !!card.fields[name]
         implicitWidth: column.implicitWidth
         implicitHeight: column.implicitHeight
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Copy %1").arg(labeled.label)
+        Accessible.onPressAction: card.copyRequested(card.fields[labeled.name])
 
         ColumnLayout {
             id: column
@@ -56,13 +61,33 @@ Item {
         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: card.copyRequested(card.fields[labeled.name]) }
     }
 
-    component Reveal: Label {
+    component Reveal: AbstractButton {
+        id: reveal
+        property bool shown: false
+        property string what: ""
         objectName: "cardReveal"
-        text: card.shown ? qsTr("Hide") : qsTr("Show")
-        color: card.faded
-        font.pixelSize: 10
-        font.weight: Font.DemiBold
-        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: card.shown = !card.shown }
+        implicitWidth: 28
+        implicitHeight: 28
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+        Accessible.role: Accessible.Button
+        Accessible.name: shown ? qsTr("Hide %1").arg(what) : qsTr("Show %1").arg(what)
+        ToolTip.visible: hovered
+        ToolTip.delay: 500
+        ToolTip.text: Accessible.name
+        contentItem: Item {
+            Icon {
+                anchors.centerIn: parent
+                name: reveal.shown ? "eyeOff" : "eye"
+                color: reveal.hovered || reveal.activeFocus ? card.ink : card.faded
+            }
+        }
+        background: Rectangle {
+            radius: height / 2
+            color: reveal.hovered ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
+            border.width: reveal.activeFocus ? 1 : 0
+            border.color: card.ink
+        }
     }
 
     Flipable {
@@ -160,9 +185,16 @@ Item {
                         font.pixelSize: 17
                         font.letterSpacing: 1
                         elide: Text.ElideRight
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Copy %1").arg(card.fields["card.number"] ? card.fields["card.number"].label : "")
+                        Accessible.onPressAction: card.copyRequested(card.fields["card.number"])
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: card.copyRequested(card.fields["card.number"]) }
                     }
-                    Reveal {}
+                    Reveal {
+                        shown: card.numberShown
+                        what: card.fields["card.number"] ? card.fields["card.number"].label : ""
+                        onClicked: card.numberShown = !card.numberShown
+                    }
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -205,6 +237,9 @@ Item {
                         Layout.preferredHeight: 32
                         radius: 3
                         color: "#f3f1ea"
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Copy %1").arg(qsTr("CVV"))
+                        Accessible.onPressAction: card.copyRequested(card.fields["card.cvv"])
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 10
@@ -221,7 +256,12 @@ Item {
                         }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: card.copyRequested(card.fields["card.cvv"]) }
                     }
-                    Reveal { objectName: "cardRevealBack" }
+                    Reveal {
+                        objectName: "cardRevealBack"
+                        shown: card.backShown
+                        what: [card.fields["card.cvv"], card.fields["card.pin"]].filter(field => !!field).map(field => field.label).join(", ")
+                        onClicked: card.backShown = !card.backShown
+                    }
                 }
                 Labeled {
                     Layout.leftMargin: 16

@@ -6,6 +6,7 @@
     <string name="widget_search_hint">Szukaj haseł</string>
 
     <string name="error_wrong_password">Nieprawidłowe hasło</string>
+    <string name="error_throttled">Zbyt wiele nieprawidłowych haseł. Spróbuj ponownie za %1$d s</string>
     <string name="error_locked">Sejf jest zablokowany</string>
     <string name="error_rekeyed">Hasło główne zostało zmienione na innym urządzeniu. Odblokuj nowym hasłem.</string>
     <string name="error_not_found">Tego już tu nie ma</string>

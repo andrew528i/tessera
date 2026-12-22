@@ -60,10 +60,12 @@ import dev.panzer.tessera.data.Biometric
 import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.data.passwordLength
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
+import dev.panzer.tessera.ui.components.rememberThrottle
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -123,9 +125,11 @@ private fun CreateScreen(activity: FragmentActivity, onCreated: () -> Unit) {
     val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
+    var passwordTouched by remember { mutableStateOf(false) }
     var hiddenOpen by remember { mutableStateOf(false) }
     var hidden by remember { mutableStateOf("") }
     var hiddenRepeat by remember { mutableStateOf("") }
+    var hiddenTouched by remember { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf(Build.MODEL ?: "Phone") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -157,16 +161,29 @@ private fun CreateScreen(activity: FragmentActivity, onCreated: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Brand(stringResource(R.string.create_subtitle))
-        TesseraTextField(value = password, onValueChange = { password = it }, label = pluralStringResource(R.plurals.create_password, MIN_PASSWORD, MIN_PASSWORD), secret = true, tag = "newPassword")
-        TesseraTextField(value = repeat, onValueChange = { repeat = it }, label = stringResource(R.string.create_repeat), secret = true, tag = "repeatPassword")
+        TesseraTextField(value = password, onValueChange = { password = it; passwordTouched = true }, label = pluralStringResource(R.plurals.create_password, MIN_PASSWORD, MIN_PASSWORD), secret = true, tag = "newPassword")
+        TesseraTextField(value = repeat, onValueChange = { repeat = it; passwordTouched = true }, label = stringResource(R.string.create_repeat), secret = true, tag = "repeatPassword")
         if (repeat.isNotEmpty() && !same) Text(stringResource(R.string.create_mismatch), color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("passwordMismatch"))
+        val reason = when {
+            password.length < MIN_PASSWORD -> stringResource(R.string.reason_at_least_8)
+            repeat.isEmpty() -> stringResource(R.string.reason_repeat_password)
+            repeat != password -> null
+            else -> null
+        }
+        DisabledReason(reason.orEmpty(), tag = "createReason", show = passwordTouched && reason != null)
         TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { create() }, tag = "deviceName")
         QuietButton(stringResource(R.string.hidden_add_option), onClick = { hiddenOpen = !hiddenOpen }, flush = true, tag = "hiddenToggle")
         if (hiddenOpen) {
-            TesseraTextField(value = hidden, onValueChange = { hidden = it }, label = stringResource(R.string.hidden_password), secret = true, tag = "hiddenPassword")
-            TesseraTextField(value = hiddenRepeat, onValueChange = { hiddenRepeat = it }, label = stringResource(R.string.hidden_repeat), secret = true, tag = "hiddenRepeat")
+            TesseraTextField(value = hidden, onValueChange = { hidden = it; hiddenTouched = true }, label = stringResource(R.string.hidden_password), secret = true, tag = "hiddenPassword")
+            TesseraTextField(value = hiddenRepeat, onValueChange = { hiddenRepeat = it; hiddenTouched = true }, label = stringResource(R.string.hidden_repeat), secret = true, tag = "hiddenRepeat")
             if (hiddenRepeat.isNotEmpty() && !hiddenSame) Text(stringResource(R.string.create_mismatch), color = Palette.danger, style = MaterialTheme.typography.bodyMedium)
             if (hidden.isNotEmpty() && !hiddenDifferent) Text(stringResource(R.string.hidden_different), color = Palette.danger, style = MaterialTheme.typography.bodyMedium)
+            val hiddenReason = when {
+                hidden.length < MIN_PASSWORD -> stringResource(R.string.reason_at_least_8)
+                hiddenRepeat.isEmpty() -> stringResource(R.string.reason_repeat_password)
+                else -> null
+            }
+            DisabledReason(hiddenReason.orEmpty(), tag = "hiddenReason", show = hiddenTouched && hiddenReason != null)
         }
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("createError")) }
         PrimaryButton(text = stringResource(R.string.create_button), onClick = { create() }, enabled = long && same && hiddenOk, busy = busy, tag = "create")
@@ -192,6 +209,7 @@ fun PairScreen(initialLink: String?) {
     val vault = TesseraApplication.of(context).vault
     val scope = rememberCoroutineScope()
     var link by rememberSaveable { mutableStateOf(initialLink.orEmpty()) }
+    var linkTouched by remember { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf(Build.MODEL ?: "Phone") }
     var scanning by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -247,7 +265,8 @@ fun PairScreen(initialLink: String?) {
                 Text(stringResource(R.string.pair_or_paste), style = MaterialTheme.typography.bodyMedium, color = Palette.faint)
             }
         }
-        TesseraTextField(value = link, onValueChange = { link = it }, label = stringResource(R.string.pair_link), monospace = true, tag = "link")
+        TesseraTextField(value = link, onValueChange = { link = it; linkTouched = true }, label = stringResource(R.string.pair_link), monospace = true, tag = "link")
+        DisabledReason(stringResource(R.string.reason_pair_link), tag = "pairReason", show = link.isBlank() && linkTouched)
         TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { pair() }, tag = "deviceName")
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("pairError")) }
         PrimaryButton(text = stringResource(R.string.pair_button), onClick = { pair() }, enabled = link.isNotBlank(), busy = busy, tag = "pair")
@@ -267,6 +286,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
     val biometric = app.biometric
     val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
+    var passwordTouched by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val settings by app.settings.values.collectAsStateWithLifecycle<AppSettings?>(null)
@@ -277,6 +297,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
     val focused = LocalWindowInfo.current.isWindowFocused
     var offered by remember { mutableStateOf(false) }
     var retried by remember { mutableStateOf(false) }
+    val throttle = rememberThrottle()
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
@@ -316,6 +337,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
     }
 
     fun withPassword() {
+        if (throttle.active) return
         busy = true
         error = null
         scope.launch(Dispatchers.Main.immediate) {
@@ -324,7 +346,11 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
                 password = ""
                 keepFingerprint(activity, settings)
                 onUnlocked()
-            }.onFailure { error = describe(activity, it) }
+            }.onFailure {
+                if (!throttle.adopt(it)) {
+                    error = describe(activity, it)
+                }
+            }
             busy = false
         }
     }
@@ -347,16 +373,18 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
         Spacer(Modifier.height(8.dp))
         TesseraTextField(
             value = password,
-            onValueChange = { password = it },
+            onValueChange = { password = it; passwordTouched = true },
             label = stringResource(R.string.unlock_password),
             secret = true,
-            imeAction = ImeAction.Go,
-            onDone = { if (password.isNotEmpty()) withPassword() },
+            imeAction = if (throttle.active) ImeAction.None else ImeAction.Go,
+            onDone = { if (password.isNotEmpty() && !throttle.active) withPassword() },
             tag = "password",
             focusRequester = passwordFocus,
         )
-        error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unlockError")) }
-        PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { withPassword() }, enabled = password.isNotEmpty(), busy = busy, tag = "unlock")
+        val shownError = if (throttle.active) activity.getString(R.string.error_throttled, throttle.seconds) else error
+        shownError?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unlockError")) }
+        DisabledReason(stringResource(R.string.reason_master_password), tag = "unlockReason", show = password.isEmpty() && passwordTouched)
+        PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { withPassword() }, enabled = password.isNotEmpty() && !throttle.active, busy = busy, tag = "unlock")
         if (canUseBiometric) {
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Palette.accent)

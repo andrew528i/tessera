@@ -1,3 +1,4 @@
-Novidades:
+Novidades da 1.3:
+- As notas podem ser escritas em Markdown: títulos, listas, listas de tarefas, tabelas e links; desativável por nota em Formatação (Markdown)
 - Qualquer número de espaços ocultos, cada um com sua própria senha; pressione e segure o título Configurações para criar ou excluir um
 - Excluir um espaço oculto tem efeito imediato neste telefone e nos outros dispositivos na próxima sincronização

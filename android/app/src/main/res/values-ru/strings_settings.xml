@@ -20,6 +20,7 @@
     </plurals>
     <string name="settings_devices">Устройства</string>
     <string name="settings_background_sync">Фоновая синхронизация</string>
+    <string name="settings_background_sync_wifi">Только по Wi-Fi</string>
 
     <string name="settings_autofill_on">Tessera заполняет пароли</string>
     <string name="settings_autofill_off">Использовать Tessera для автозаполнения</string>
@@ -214,7 +215,9 @@
     <string name="devices_in_vault">В этом хранилище</string>
     <string name="devices_in_vault_count">В этом хранилище · %1$d</string>
     <string name="devices_load_failed">Не удалось загрузить устройства: %1$s</string>
-    <string name="devices_removed">Устройство %1$s удалено</string>
+    <string name="devices_removed_note">На удалённом устройстве могла остаться копия хранилища. Смените мастер-пароль, чтобы закрыть к нему доступ.</string>
+    <string name="devices_removed_keep">Устройство %1$s удалено, но на нём могла остаться копия хранилища.</string>
+    <string name="devices_dismiss">Скрыть</string>
     <string name="devices_renamed">Новое название: %1$s</string>
     <string name="devices_remove_title">Удалить %1$s?</string>
     <string name="devices_remove_text">Устройство перестанет синхронизироваться навсегда. Чтобы снова использовать его, сбросьте на нём Tessera и добавьте как новое устройство.</string>
@@ -300,6 +303,8 @@
     <string name="import_skipped_title">Пропущено</string>
     <string name="import_skipped_recycle">в корзине</string>
     <string name="import_skipped_passkey">не удалось преобразовать ключ доступа</string>
+    <string name="import_skipped_ssh">SSH-ключи в этой версии не поддерживаются</string>
+    <string name="import_skipped_item">«%1$s» не импортирован: %2$s</string>
     <string name="import_warnings_title">Не будет импортировано</string>
     <string name="import_warning_expired">истёк срок</string>
     <string name="import_warning_totp">одноразовый код сохранён</string>
@@ -400,6 +405,8 @@
     <string name="import_skipped_user">%1$d пропущено вами</string>
     <string name="import_recycle_left">%1$d оставлено в корзине</string>
     <string name="activity_undo_restored">%1$d заменённых записей вернутся к предыдущей версии</string>
+    <string name="activity_undo_group">Группа %1$s, созданная импортом, будет удалена, восстановление её записей вернёт её</string>
+    <string name="activity_undo_groups">Группы %1$s, созданные импортом, будут удалены, восстановление их записей вернёт их</string>
     <string name="log_share">Поделиться журналом</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Выберите экспорт Bitwarden</string>

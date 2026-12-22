@@ -95,6 +95,8 @@ private fun humanRow(record: JournalRecord): HumanRow? = when {
         HumanRow(record.millis.toLong(), HumanKind.SyncFailed)
     record.area == "autofill" && record.message.startsWith("saved: ") ->
         HumanRow(record.millis.toLong(), HumanKind.Saved, record.message.removePrefix("saved: ").trim().ifEmpty { null })
+    record.area == "autofill" && record.message == "saved a login" ->
+        HumanRow(record.millis.toLong(), HumanKind.Saved)
     record.area == "passkey" && record.message.startsWith("signed in to ") ->
         HumanRow(record.millis.toLong(), HumanKind.PasskeySignedIn)
     record.area == "passkey" && record.message.startsWith("saved a new passkey for ") ->
@@ -264,7 +266,12 @@ fun JournalScreen(onBack: () -> Unit, onMessage: (String) -> Unit, initialArea: 
                     } else {
                         val base = stringResource(R.string.activity_undo_text, shownPreview.entries.toInt(), shownPreview.edited.toInt())
                         val restored = if (shownPreview.restored > 0u) "\n" + stringResource(R.string.activity_undo_restored, shownPreview.restored.toInt()) else ""
-                        base + restored
+                        val groups = when (shownPreview.groups.size) {
+                            0 -> ""
+                            1 -> "\n" + stringResource(R.string.activity_undo_group, shownPreview.groups.first())
+                            else -> "\n" + stringResource(R.string.activity_undo_groups, shownPreview.groups.joinToString(", "))
+                        }
+                        base + restored + groups
                     }
                     Text(
                         text,

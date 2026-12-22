@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -64,6 +65,7 @@ import uniffi.tessera.PeerInfo
 import uniffi.tessera.Style
 import uniffi.tessera.SyncResult
 import uniffi.tessera.Tag
+import uniffi.tessera.TagLabel
 import uniffi.tessera.Target
 import uniffi.tessera.Tessera
 import uniffi.tessera.TesseraException
@@ -113,12 +115,15 @@ private fun visible(tag: Tag): Boolean = when (tag) {
 
 data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null)
 
+data class ItemOpening(val item: ItemDetails, val code: Result<Code>?)
+
 class Vault(
     private val context: Context,
     private val settings: Settings,
     private val index: AutofillIndex,
     private val history: GeneratedPasswords,
     private val locked: LockedSaves,
+    private val link: () -> Link = { linkOf(context) },
 ) {
     private val directory = File(context.filesDir, "vault").path
     private val logs = File(context.getExternalFilesDir(null) ?: context.filesDir, "logs").path
@@ -130,8 +135,11 @@ class Vault(
     private var pendingSync: Job? = null
     private var backfill: Job? = null
     private val serving = Mutex()
+    private val syncing = Mutex()
+    @Volatile internal var beforeSync: (suspend () -> Unit)? = null
     @Volatile private var hiddenOpen = false
     @Volatile private var lastSpaceHidden = false
+    private val openings = java.util.concurrent.ConcurrentHashMap<String, ItemOpening>()
 
     private val _stage = MutableStateFlow(if (core.isSetUp()) Stage.Locked else Stage.Unpaired)
     val stage: StateFlow<Stage> = _stage.asStateFlow()
@@ -140,6 +148,7 @@ class Vault(
     val session: StateFlow<FillTarget?> = _session.asStateFlow()
 
     internal var clock: () -> Long = SystemClock::elapsedRealtime
+    @Volatile internal var searchHook: (() -> Unit)? = null
     private val sessionLock = VaultLock { clock() }
     internal var lockAfter: LockAfter
         get() = sessionLock.lockAfter
@@ -195,8 +204,9 @@ class Vault(
     }
 
     private fun forget() {
+        history.forgetMemory()
+        openings.clear()
         if (hiddenOpen) {
-            history.forgetMemory()
             RecentLogins.clear()
             ConfirmedSaves.clear()
             PendingGenerated.clearAll()
@@ -335,6 +345,7 @@ class Vault(
     }
 
     private suspend fun opened() {
+        history.allowMemory()
         call { it.purgeExpired() }
         applyPending(notify = true)
         nameNetworks()
@@ -625,6 +636,11 @@ class Vault(
 
     suspend fun keySecret(): ByteArray = call { it.keySecret() }
 
+    /** Test seam: closes the core behind the vault's back so the Locked forget path can be exercised. */
+    internal fun lockCoreForTest() {
+        core.lock()
+    }
+
     @Synchronized
     fun lock() {
         pendingSync?.cancel()
@@ -639,6 +655,7 @@ class Vault(
     }
 
     suspend fun reload() {
+        openings.clear()
         val (entries, groups) = call { it.entries() to it.groups() }
         _newerFormat.value = runCatching { call { it.newerFormat() } }.getOrDefault(false)
         _hiddenInfo.value = runCatching { call { it.hiddenStatus() } }.getOrNull()
@@ -662,6 +679,11 @@ class Vault(
         }
         val kept = call { it.generated() }.map { GeneratedPassword(it.id, it.password, it.domain, it.packageName, it.created.toLong(), it.username, it.place) }
         withContext(Dispatchers.IO) { history.replace(kept) }
+    }
+
+    suspend fun refreshGeneratedList() {
+        if (!core.isUnlocked()) return
+        runCatching { refreshGenerated() }.onFailure { Diagnostics.log("vault", "could not refresh the generated passwords", it) }
     }
 
     suspend fun keepGenerated(password: String, domain: String?, packageName: String?, username: String?): String {
@@ -693,11 +715,34 @@ class Vault(
         refreshGenerated()
     }
 
+    fun cachedOpening(id: String): ItemOpening? = openings[id]
+
+    suspend fun preloadItem(id: String): ItemOpening? = runCatching {
+        val loaded = item(id)
+        val fresh = if (loaded.entry.hasTotp) runCatching { totp(id) } else null
+        ItemOpening(loaded, fresh).also { openings[id] = it }
+    }.getOrNull()
+
     suspend fun item(id: String): ItemDetails {
         val item = call { it.item(id) }
         val entry = visible(listOf(item.entry)).singleOrNull() ?: throw TesseraException.NotFound()
         return item.copy(entry = entry)
     }
+
+    suspend fun search(entries: List<Entry>, query: String, labels: List<TagLabel>, now: Long): List<Entry> =
+        try {
+            call {
+                searchHook?.invoke()
+                it.searchEntries(entries, query, labels, now.toULong())
+            }
+        } catch (error: TesseraException.Locked) {
+            throw error
+        } catch (error: TesseraException.Rekeyed) {
+            throw error
+        } catch (error: Throwable) {
+            Diagnostics.log("vault", "could not search the entries", error)
+            throw error
+        }
 
     suspend fun app(packageName: String): uniffi.tessera.AppInfo? =
         if (!isOpen()) null else runCatching { call { it.app(packageName) } }.getOrNull()
@@ -751,7 +796,25 @@ class Vault(
         return generate(style, length)
     }
 
-    suspend fun attachment(id: String, attachment: AttachmentInfo): ByteArray = call { it.attachment(id, attachment.id) }
+    suspend fun attachment(id: String, attachment: AttachmentInfo): ByteArray {
+        val first = runCatching { call { it.attachment(id, attachment.id) } }
+        val error = first.exceptionOrNull()
+        if (error !is TesseraException.Invalid || error.detail != FILE_NOT_DOWNLOADED) return first.getOrThrow()
+        syncing.withLock {
+            beforeSync?.invoke()
+            val result = exchange(only = attachment.id)
+            handleInbox(result.inbox, notify = false)
+            if (result.received > 0u && core.isUnlocked()) reload()
+            Diagnostics.log("sync", "attachment ${attachment.id}: ${result.files} files, peers=${result.peers}, failures=${result.failures}")
+            if (result.files > 0u) {
+                val now = System.currentTimeMillis()
+                settings.setLastSync(now)
+                settings.setLastFetch(now)
+                _sync.update { if (it.running) it else it.copy(last = now, error = null) }
+            }
+        }
+        return call { it.attachment(id, attachment.id) }
+    }
 
     suspend fun create(kind: Kind, fields: List<FieldValue>, group: String?): String = changed { it.create(kind, fields, group) }
 
@@ -799,6 +862,8 @@ class Vault(
 
     suspend fun checkPassword(password: String) = call { it.checkPassword(password) }
 
+    suspend fun throttleSeconds(): Int = call { it.throttleSeconds().toInt() }
+
     suspend fun attach(id: String, name: String, data: ByteArray): String = changed { it.attach(id, name, data) }
 
     suspend fun detach(id: String, attachment: String) = changed { it.detach(id, attachment) }
@@ -819,40 +884,54 @@ class Vault(
         }
     }
 
-    suspend fun syncNow(manual: Boolean = false): SyncResult {
-        if (manual) _sync.value = _sync.value.copy(running = true)
-        return try {
-            val result = exchange()
+    suspend fun syncNow(manual: Boolean = false): SyncResult = syncing.withLock {
+        if (manual) _sync.update { it.copy(running = true) }
+        try {
+            beforeSync?.invoke()
+            val result = exchange(files = link() == Link.Unmetered)
             if (core.isUnlocked()) handleInbox(result.inbox, notify = false)
             Diagnostics.log("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
             val now = System.currentTimeMillis()
             settings.setLastSync(now)
+            settings.setLastFetch(now)
             _sync.value = SyncState(running = false, last = now, error = null)
             if (core.isUnlocked()) reload()
             result
         } catch (cancelled: CancellationException) {
-            _sync.value = _sync.value.copy(running = false)
+            _sync.update { it.copy(running = false) }
             throw cancelled
         } catch (error: Throwable) {
             Diagnostics.log("sync", "failed: ${error.message ?: error.javaClass.simpleName}")
             val away = error is NoPeers || error is TesseraException.Network
-            _sync.value = _sync.value.copy(running = false, error = if (away) null else describe(context, error))
+            _sync.update { it.copy(running = false, error = if (away) null else describe(context, error)) }
             throw error
         }
     }
 
-    suspend fun fetch(): Int {
-        val result = exchange(background = true)
+    suspend fun fetch(): Int = syncing.withLock {
+        beforeSync?.invoke()
+        val result = exchange(background = true, files = true)
+        val now = System.currentTimeMillis()
+        settings.setLastSync(now)
+        settings.setLastFetch(now)
+        _sync.update { if (it.running) it else it.copy(last = now, error = null) }
         if (result.received > 0u && core.isUnlocked()) reload()
-        return result.received.toInt()
+        result.received.toInt()
     }
 
-    private suspend fun exchange(background: Boolean = false): SyncResult {
+    private suspend fun exchange(background: Boolean = false, files: Boolean = true, only: String? = null): SyncResult {
         val others = call { it.peers() }.filter { !it.`this` }
-        val first = reach(others.filter { it.desktop })
-        val result = if (first != null && first.peers > 0u) first else {
-            val second = reach(others.filter { !it.desktop }, listed = !background)
-            second?.copy(failures = first?.failures.orEmpty() + second.failures) ?: first ?: throw NoPeers()
+        val first = reach(others.filter { it.desktop }, files, only = only)
+        val complete = first != null && first.peers > 0u && (only == null || first.files > 0u)
+        val result = if (complete) {
+            first!!
+        } else {
+            val second = reach(others.filter { !it.desktop }, files = files, listed = !background, only = only)
+            when {
+                first == null -> second ?: throw NoPeers()
+                second == null -> first
+                else -> first + second
+            }
         }
         if (result.peers == 0u) {
             Diagnostics.log("sync", "nobody reachable: ${result.failures}")
@@ -861,16 +940,16 @@ class Vault(
         return result
     }
 
-    internal suspend fun reach(peers: List<PeerInfo>, listed: Boolean = true): SyncResult? {
+    internal suspend fun reach(peers: List<PeerInfo>, files: Boolean = true, listed: Boolean = true, only: String? = null): SyncResult? {
         val known = if (listed) resolve(peers) else emptyList()
-        val first = if (known.isEmpty()) null else network { it.sync(known) }
+        val first = if (known.isEmpty()) null else network { if (only != null) it.syncFile(known, only) else it.syncWithFiles(known, files) }
         val missing = peers.filter { peer -> peer.fingerprint !in first?.reached.orEmpty() }
         if (missing.isEmpty() || Addresses.wifi(context) == null) return first
         val found = nearby.find(missing.map { it.fingerprint }.toSet())
         val targets = missing.mapNotNull { peer -> found[peer.fingerprint]?.let { Target(peer.fingerprint, peer.name, it) } }
         if (targets.isEmpty()) return first
         Diagnostics.log("sync", "found ${targets.size} devices nearby at new addresses")
-        val second = network { it.sync(targets) }
+        val second = network { if (only != null) it.syncFile(targets, only) else it.syncWithFiles(targets, files) }
         return first?.let { it + second } ?: second
     }
 
@@ -893,6 +972,7 @@ class Vault(
 
     suspend fun changePassword(current: String, new: String) {
         network { it.changePassword(current, new) }
+        settings.setDeviceRemoved(false)
         reload()
         syncSoon(0)
     }
@@ -970,5 +1050,6 @@ class Vault(
     companion object {
         private const val SYNC_DELAY_MILLIS = 1_500L
         private const val RESET_SYNC_MILLIS = 15_000L
+        private const val FILE_NOT_DOWNLOADED = "the file is not downloaded yet, sync this device with another one"
     }
 }

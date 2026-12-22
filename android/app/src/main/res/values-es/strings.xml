@@ -6,6 +6,7 @@
     <string name="widget_search_hint">Buscar contraseñas</string>
 
     <string name="error_wrong_password">Contraseña incorrecta</string>
+    <string name="error_throttled">Demasiadas contraseñas incorrectas. Inténtalo de nuevo en %1$d s</string>
     <string name="error_locked">La bóveda está bloqueada</string>
     <string name="error_rekeyed">La contraseña maestra se cambió en otro dispositivo. Desbloquea con la nueva.</string>
     <string name="error_not_found">Ya no está disponible</string>

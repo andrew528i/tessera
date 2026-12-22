@@ -3,7 +3,7 @@ use std::path::Path;
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 use qt_build_utils::{QResource, QResourceFile, QResources};
 
-const QML: [&str; 22] = [
+const QML: [&str; 67] = [
     "qml/AppDialog.qml",
     "qml/Main.qml",
     "qml/Overlay.qml",
@@ -22,10 +22,55 @@ const QML: [&str; 22] = [
     "qml/TesseraRadio.qml",
     "qml/ThemeState.qml",
     "qml/TotpBadge.qml",
+    "qml/Pill.qml",
     "qml/ImportExport.qml",
     "qml/Activity.qml",
     "qml/MainWindow.qml",
     "qml/SearchBox.qml",
+    "qml/AddDeviceDialog.qml",
+    "qml/ChangePasswordDialog.qml",
+    "qml/ChooseEntriesDialog.qml",
+    "qml/DeleteConfirmDialog.qml",
+    "qml/DevicesPage.qml",
+    "qml/DuplicateDialog.qml",
+    "qml/EmptyTrashDialog.qml",
+    "qml/EntryPane.qml",
+    "qml/GroupNameDialog.qml",
+    "qml/HealthPage.qml",
+    "qml/ImportExportPage.qml",
+    "qml/JournalPage.qml",
+    "qml/LabeledField.qml",
+    "qml/NewerFormatDialog.qml",
+    "qml/PasswordsPage.qml",
+    "qml/PurgeDialog.qml",
+    "qml/RecoverDialog.qml",
+    "qml/RemoveDeviceDialog.qml",
+    "qml/RenameDeviceDialog.qml",
+    "qml/RestoreVersionDialog.qml",
+    "qml/SettingsActionRow.qml",
+    "qml/SettingsCard.qml",
+    "qml/SettingsChoiceRow.qml",
+    "qml/SettingsDivider.qml",
+    "qml/SettingsPage.qml",
+    "qml/SettingsRow.qml",
+    "qml/Sidebar.qml",
+    "qml/ToggleSwitch.qml",
+    "qml/TotpOfferDialog.qml",
+    "qml/TrashPage.qml",
+    "qml/UnlockPage.qml",
+    "qml/WelcomePage.qml",
+    "qml/Banner.qml",
+    "qml/EmptyState.qml",
+    "qml/Icon.qml",
+    "qml/TesseraBusyIndicator.qml",
+    "qml/TesseraComboBox.qml",
+    "qml/TesseraMenu.qml",
+    "qml/TesseraMenuItem.qml",
+    "qml/TesseraMenuSeparator.qml",
+    "qml/TesseraScrollBar.qml",
+    "qml/TesseraSlider.qml",
+    "qml/TesseraSpinBox.qml",
+    "qml/TesseraTextField.qml",
 ];
 
 fn main() {
@@ -34,6 +79,7 @@ fn main() {
         "qml/Search.js",
         "qml/Theme.js",
         "qml/Groups.js",
+        "qml/Icons.js",
         "qml/qr-code.png",
         "qml/icons/source-tessera.svg",
         "qml/icons/source-keepassxc.svg",
@@ -52,11 +98,6 @@ fn main() {
         "qml/icons/source-duckduckgo.svg",
         "qml/icons/source-vanadium.svg",
         "qml/icons/source-browser.svg",
-        "qml/icons/plus.svg",
-        "qml/icons/lock.svg",
-        "qml/icons/unlock.svg",
-        "qml/icons/sync.svg",
-        "qml/icons/more.svg",
     ]
         .into_iter()
         .map(|file| QResourceFile::new(root.join(file)).alias(file))
@@ -71,8 +112,10 @@ fn main() {
     let files = resources_files;
     let resources = QResources::new().resource(QResource::new().files(files));
     println!("cargo::rerun-if-changed=data/kwin-target.js");
+    println!("cargo::rerun-if-changed=data/kwin-raise.js");
     println!("cargo::rustc-link-arg=-Wl,--push-state,--no-as-needed");
     println!("cargo::rustc-link-arg=-lQt6Widgets");
+    println!("cargo::rustc-link-arg=-lQt6Quick");
     println!("cargo::rustc-link-arg=-Wl,--pop-state");
     CxxQtBuilder::new_qml_module(QmlModule::new("dev.panzer.tessera.desktop").qml_files(QML))
         .qt_module("Quick")

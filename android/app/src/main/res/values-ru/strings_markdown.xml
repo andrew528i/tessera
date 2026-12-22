@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="markdown_copy">Копировать Markdown</string>
+    <string name="markdown_copy_formatted">Копировать текст</string>
+    <string name="markdown_plain_too_large">Слишком длинная заметка, показана без форматирования.</string>
+    <string name="markdown_rendered_note">Заметка</string>
+    <string name="markdown_link_title">Ссылка</string>
+    <string name="markdown_link_open_title">Открыть ссылку?</string>
+    <string name="markdown_link_copy">Копировать</string>
+    <string name="markdown_image">Изображение: %1$s</string>
+    <string name="markdown_image_unnamed">Изображение</string>
+    <string name="markdown_done">Готово</string>
+    <string name="markdown_todo">Не сделано</string>
+    <string name="edit_options">Параметры</string>
+    <string name="edit_preview">Просмотр</string>
+    <string name="edit_hide_preview">Скрыть просмотр</string>
+    <string name="edit_preview_empty">Пока нечего показать.</string>
+    <string name="option_markdown">Форматирование (Markdown)</string>
+    <string name="option_markdown_hint">Показать заголовки, списки и ссылки.</string>
+    <string name="option_markdown_detected">Определено</string>
+</resources>

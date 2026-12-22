@@ -39,10 +39,13 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -60,6 +63,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -100,6 +104,10 @@ import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.data.Websites
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.CUSTOM
+import dev.panzer.tessera.ui.MARKDOWN_OFF
+import dev.panzer.tessera.ui.MARKDOWN_ON
+import dev.panzer.tessera.ui.looksMarkdown
+import dev.panzer.tessera.ui.NOTES
 import dev.panzer.tessera.ui.PASSKEY
 import dev.panzer.tessera.ui.PASSKEY_NAME
 import dev.panzer.tessera.ui.PASSKEY_RP
@@ -108,6 +116,10 @@ import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.TOTP
 import dev.panzer.tessera.ui.URLS
 import dev.panzer.tessera.ui.USERNAME
+import dev.panzer.tessera.ui.MarkdownLinkDialog
+import dev.panzer.tessera.ui.MarkdownView
+import dev.panzer.tessera.ui.openWebLink
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.OutlinedButton
 import dev.panzer.tessera.ui.components.Panel
@@ -153,6 +165,7 @@ fun EditScreen(
     onOpen: (String) -> Unit,
     generatedId: String? = null,
     newGroupId: String? = null,
+    onGenerated: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -194,6 +207,13 @@ fun EditScreen(
     var attach by remember { mutableStateOf<Pair<String, TotpDestination>?>(null) }
     var replaceAsk by remember { mutableStateOf<Pair<String, String>?>(null) }
     var tags by remember { mutableStateOf(restored?.tags ?: emptyList<Tag>()) }
+    var markdown by remember { mutableStateOf(restored?.markdown) }
+    var originalMarkdown by remember { mutableStateOf(restored?.originalMarkdown) }
+    var markdownResolved by remember { mutableStateOf(restored?.markdownResolved ?: false) }
+    var notesProtected by remember { mutableStateOf(restored?.notesProtected ?: false) }
+    var preview by rememberSaveable { mutableStateOf(false) }
+    var previewRevealed by remember(notesProtected) { mutableStateOf(false) }
+    var pendingLink by rememberSaveable { mutableStateOf<String?>(null) }
     val titleFocus = remember { FocusRequester() }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         when {
@@ -207,7 +227,8 @@ fun EditScreen(
         custom.toList() != originalFields.toList() ||
         group != originalGroup ||
         pendingGroup != null ||
-        dropPasskey
+        dropPasskey ||
+        markdown != null
     val empty = title.isBlank() && kindFields.getValue(kind).all { values[it.name].isNullOrBlank() } && custom.all { it.value.isBlank() }
 
     fun cancel() {
@@ -251,6 +272,10 @@ fun EditScreen(
         tags = tags,
         revision = revision,
         loaded = loaded,
+        markdown = markdown,
+        originalMarkdown = originalMarkdown,
+        markdownResolved = markdownResolved,
+        notesProtected = notesProtected,
     )
 
     fun route(): String {
@@ -272,11 +297,10 @@ fun EditScreen(
             }
             if (!finished[0]) {
                 val value = latestDraft.value
-                if (value.loaded && (id == null || value.title.trim() != value.baseline[TITLE].orEmpty().trim() ||
-                        kindFields.getValue(value.kind).any { value.values[it.name].orEmpty().trim() != value.baseline[it.name].orEmpty().trim() } ||
-                        value.custom != value.originalFields || value.group != value.originalGroup || value.dropPasskey)) {
-                    EditDrafts.save(draftKey, value)
-                }
+                val changed = value.loaded && (id == null || value.title.trim() != value.baseline[TITLE].orEmpty().trim() ||
+                    kindFields.getValue(value.kind).any { value.values[it.name].orEmpty().trim() != value.baseline[it.name].orEmpty().trim() } ||
+                    value.custom != value.originalFields || value.group != value.originalGroup || value.dropPasskey || value.markdown != null)
+                if (changed) EditDrafts.save(draftKey, value) else EditDrafts.clear(draftKey)
             }
         }
     }
@@ -284,7 +308,11 @@ fun EditScreen(
     LaunchedEffect(stage) {
         if (stage == Stage.Locked && !finished[0] && loaded) {
             app.pendingRoute = route()
-            EditDrafts.save(draftKey, draft())
+            val value = draft()
+            val changed = id == null || value.title.trim() != value.baseline[TITLE].orEmpty().trim() ||
+                kindFields.getValue(value.kind).any { value.values[it.name].orEmpty().trim() != value.baseline[it.name].orEmpty().trim() } ||
+                value.custom != value.originalFields || value.group != value.originalGroup || value.dropPasskey || value.markdown != null
+            if (changed) EditDrafts.save(draftKey, value) else EditDrafts.clear(draftKey)
         }
     }
 
@@ -323,6 +351,10 @@ fun EditScreen(
         originalCustom.addAll(next.originalCustom)
         revision = next.revision
         loaded = next.loaded
+        markdown = next.markdown
+        originalMarkdown = next.originalMarkdown
+        markdownResolved = next.markdownResolved
+        notesProtected = next.notesProtected
     }
 
     LaunchedEffect(id) {
@@ -388,6 +420,16 @@ fun EditScreen(
 
     if (!loaded) return
 
+    val notes = values[NOTES].orEmpty()
+    val detected = kind == Kind.NOTE && looksMarkdown(notes)
+    val notesChanged = id == null || notes.trimEnd() != baseline[NOTES].orEmpty().trimEnd()
+    val markdownOn = EditRules.markdownOn(originalMarkdown, markdown, markdownResolved, detected, notesChanged)
+    val markdownDetected = EditRules.markdownDetected(originalMarkdown, markdown, markdownResolved, detected, notesChanged)
+    val toggleMarkdown: (Boolean) -> Unit = { on ->
+        val base = EditRules.markdownBase(originalMarkdown, markdownResolved, detected, notesChanged)
+        markdown = if (on == base) null else if (on) MARKDOWN_ON else MARKDOWN_OFF
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -434,7 +476,7 @@ fun EditScreen(
                     value = values[spec.name].orEmpty(),
                     onValueChange = { values[spec.name] = it },
                     label = stringResource(spec.label),
-                    secret = spec.secret && !spec.multiline,
+                    secret = (spec.secret && !spec.multiline) || (spec.name == NOTES && notesProtected),
                     singleLine = !spec.multiline,
                     monospace = spec.monospace,
                     keyboardType = spec.keyboard,
@@ -456,6 +498,41 @@ fun EditScreen(
                         else -> null
                     },
                 )
+            }
+            if (kind == Kind.NOTE) {
+                QuietButton(
+                    stringResource(if (preview) R.string.edit_hide_preview else R.string.edit_preview),
+                    onClick = { preview = !preview },
+                    flush = true,
+                    tag = "previewToggle",
+                )
+                if (preview) {
+                    Panel(Modifier.testTag("mdPreview")) {
+                        Column(Modifier.padding(18.dp)) {
+                            if (notesProtected) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(R.string.field_note), style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { previewRevealed = !previewRevealed }, modifier = Modifier.testTag("mdPreviewReveal")) {
+                                        Icon(
+                                            if (previewRevealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                            contentDescription = if (previewRevealed) stringResource(R.string.field_hide_named, stringResource(R.string.field_note)) else stringResource(R.string.field_show_named, stringResource(R.string.field_note)),
+                                            tint = Palette.muted,
+                                        )
+                                    }
+                                }
+                            }
+                            if (notesProtected && !previewRevealed) {
+                                Text("••••••••••••", style = MaterialTheme.typography.bodyLarge, color = Palette.text, modifier = Modifier.testTag("mdPreviewMasked"))
+                            } else if (notes.isBlank()) {
+                                Text(stringResource(R.string.edit_preview_empty), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                            } else if (markdownOn) {
+                                MarkdownView(notes, onLink = { pendingLink = it })
+                            } else {
+                                Text(notes, style = MaterialTheme.typography.bodyLarge, color = Palette.text, modifier = Modifier.testTag("mdPreviewPlain"))
+                            }
+                        }
+                    }
+                }
             }
             custom.forEachIndexed { index, field ->
                 TesseraTextField(
@@ -499,6 +576,36 @@ fun EditScreen(
                     .padding(vertical = 8.dp)
                     .testTag("addField"),
             )
+            if (kind == Kind.NOTE) {
+                Column {
+                    SectionLabel(stringResource(R.string.edit_options))
+                    Panel(Modifier.testTag("optionsPanel")) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .toggleable(value = markdownOn, role = Role.Checkbox, onValueChange = toggleMarkdown)
+                                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+                                .testTag("optionMarkdown"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SelectionMark(markdownOn)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.option_markdown), style = MaterialTheme.typography.bodyLarge, color = Palette.text)
+                                Text(stringResource(R.string.option_markdown_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.padding(top = 2.dp))
+                                if (markdownDetected) {
+                                    Text(
+                                        stringResource(R.string.option_markdown_detected),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Palette.muted,
+                                        modifier = Modifier.padding(top = 2.dp).testTag("optionMarkdownDetected"),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             Column {
                 SectionLabel(stringResource(R.string.edit_group))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -712,7 +819,7 @@ fun EditScreen(
         Generator(onUse = {
             values[PASSWORD] = it
             generating = false
-        }, onDismiss = { generating = false })
+        }, onDismiss = { generating = false }, onAll = onGenerated)
     }
 
     fun createGroup(name: String) {
@@ -748,6 +855,7 @@ fun EditScreen(
     }
 
     newGroup?.let { name ->
+        var groupTouched by remember { mutableStateOf(false) }
         Ungated {
             AlertDialog(
                 onDismissRequest = { newGroup = null },
@@ -755,15 +863,21 @@ fun EditScreen(
                 containerColor = Palette.surface,
                 title = { Text(stringResource(R.string.edit_new_group)) },
                 text = {
-                    TesseraTextField(
-                        value = name,
-                        onValueChange = { newGroup = it },
-                        label = stringResource(R.string.edit_name),
-                        capitalize = true,
-                        imeAction = ImeAction.Done,
-                        onDone = { if (name.isNotBlank()) createGroup(name) },
-                        tag = "groupName",
-                    )
+                    Column {
+                        TesseraTextField(
+                            value = name,
+                            onValueChange = {
+                                newGroup = it
+                                groupTouched = true
+                            },
+                            label = stringResource(R.string.edit_name),
+                            capitalize = true,
+                            imeAction = ImeAction.Done,
+                            onDone = { if (name.isNotBlank()) createGroup(name) },
+                            tag = "groupName",
+                        )
+                        DisabledReason(stringResource(R.string.reason_group_name), modifier = Modifier.padding(top = 8.dp), tag = "groupNameReason", show = name.isBlank() && groupTouched)
+                    }
                 },
                 confirmButton = {
                     TextButton(onClick = { createGroup(name) }, enabled = name.isNotBlank(), modifier = Modifier.testTag("createGroup")) { Text(stringResource(R.string.edit_create)) }
@@ -776,6 +890,7 @@ fun EditScreen(
     if (newField) {
         var name by remember { mutableStateOf("") }
         var hidden by remember { mutableStateOf(false) }
+        var fieldTouched by remember { mutableStateOf(false) }
         Ungated {
             AlertDialog(
                 onDismissRequest = { newField = false },
@@ -786,7 +901,10 @@ fun EditScreen(
                     Column {
                         TesseraTextField(
                             value = name,
-                            onValueChange = { name = it },
+                            onValueChange = {
+                                name = it
+                                fieldTouched = true
+                            },
                             label = stringResource(R.string.edit_name),
                             capitalize = true,
                             imeAction = ImeAction.Done,
@@ -800,6 +918,8 @@ fun EditScreen(
                         )
                         if (custom.any { it.name == name.trim() }) {
                             Text(stringResource(R.string.edit_field_exists), color = Palette.danger, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            DisabledReason(stringResource(R.string.reason_field_name), modifier = Modifier.padding(top = 6.dp), tag = "fieldNameReason", show = name.isBlank() && fieldTouched)
                         }
                         Row(
                             Modifier
@@ -823,13 +943,27 @@ fun EditScreen(
             )
         }
     }
+
+    MarkdownLinkDialog(
+        pendingLink,
+        onDismiss = { pendingLink = null },
+        onOpen = { url ->
+            if (!openWebLink(context, url)) onMessage(resources.getString(R.string.item_no_app_for_link, url))
+        },
+        onCopy = { target ->
+            Clipboard.copy(context, target, notesProtected)
+            onMessage(Clipboard.copied(context, resources.getString(R.string.markdown_link_title), notesProtected))
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
+fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit, onAll: () -> Unit = {}) {
     val context = LocalContext.current
-    val vault = TesseraApplication.of(context).vault
+    val app = TesseraApplication.of(context)
+    val vault = app.vault
+    val recent by app.generated.items.collectAsStateWithLifecycle()
     var password by remember { mutableStateOf("") }
     var nonce by remember { mutableIntStateOf(0) }
     var copied by remember { mutableStateOf(false) }
@@ -839,9 +973,13 @@ fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
         val generated = runCatching { vault.generate() }.getOrDefault("")
         withContext(Dispatchers.Main.immediate) { password = generated }
     }
+    LaunchedEffect(Unit) { vault.refreshGeneratedList() }
     Ungated {
         ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.veiled(), containerColor = Palette.surface) {
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
                 Text(stringResource(R.string.generator_title), style = MaterialTheme.typography.titleLarge, color = Palette.text)
                 Text(
                     password,
@@ -868,6 +1006,16 @@ fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     PrimaryButton(text = stringResource(R.string.generator_use), onClick = { onUse(password) }, enabled = password.isNotEmpty(), tag = "usePassword")
+                }
+                if (recent.isNotEmpty()) {
+                    RecentPasswordsSection(
+                        items = recent,
+                        onUse = { item -> onUse(item.password) },
+                        onCopy = { item -> Clipboard.copy(context, item.password, sensitive = true) },
+                        modifier = Modifier.padding(top = 4.dp),
+                        limit = 3,
+                        onAll = { onDismiss(); onAll() },
+                    )
                 }
             }
         }

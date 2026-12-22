@@ -6,6 +6,7 @@
     <string name="widget_search_hint">Rechercher des mots de passe</string>
 
     <string name="error_wrong_password">Mot de passe incorrect</string>
+    <string name="error_throttled">Trop de mots de passe incorrects. Réessayez dans %1$d s</string>
     <string name="error_locked">Le coffre-fort est verrouillé</string>
     <string name="error_rekeyed">Le mot de passe principal a été modifié sur un autre appareil. Déverrouillez avec le nouveau.</string>
     <string name="error_not_found">Cela n\'existe plus</string>

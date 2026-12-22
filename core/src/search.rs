@@ -6,6 +6,7 @@ const TITLE: i32 = 100;
 const USERNAME: i32 = 72;
 const WEBSITE: i32 = 58;
 const GROUP: i32 = 40;
+const NOTES: i32 = 24;
 const TAG: i32 = 30;
 const WHOLE_TITLE: i32 = 800;
 const SEPARATORS: [char; 8] = ['-', '_', '.', ':', '/', '\\', '@', '('];
@@ -16,6 +17,7 @@ pub struct Candidate<'a> {
     pub username: &'a str,
     pub urls: &'a [String],
     pub group: &'a str,
+    pub notes: &'a str,
     pub tags: &'a [Tag],
     pub touched: u64,
     pub boost: u32,
@@ -51,6 +53,7 @@ fn score(candidate: &Candidate, tokens: &[Vec<char>], labels: &[(Tag, String)]) 
     let username: Vec<char> = candidate.username.to_lowercase().chars().collect();
     let websites: Vec<char> = candidate.urls.iter().map(|url| website(url)).collect::<Vec<_>>().join(" ").chars().collect();
     let group: Vec<char> = candidate.group.to_lowercase().chars().collect();
+    let notes: Vec<char> = candidate.notes.to_lowercase().chars().collect();
     let tags = tag_words(candidate.tags, labels);
     let mut total = 0;
     for token in tokens {
@@ -59,6 +62,7 @@ fn score(candidate: &Candidate, tokens: &[Vec<char>], labels: &[(Tag, String)]) 
             text(&username, token, USERNAME),
             text(&websites, token, WEBSITE),
             text(&group, token, GROUP),
+            text(&notes, token, NOTES),
             (token.len() >= 2 && tags.iter().any(|word| word.starts_with(token.as_slice()))).then_some(TAG * 10),
         ]
         .into_iter()
@@ -89,6 +93,10 @@ fn fuzzy(value: &[char], token: &[char], weight: i32) -> Option<i32> {
     if token.len() < 2 {
         return None;
     }
+    subsequence(value, token, weight).or_else(|| near(value, token, weight))
+}
+
+fn subsequence(value: &[char], token: &[char], weight: i32) -> Option<i32> {
     let mut position: Option<usize> = None;
     let mut first = 0;
     let (mut gaps, mut consecutive): (usize, i32) = (0, 0);
@@ -106,6 +114,37 @@ fn fuzzy(value: &[char], token: &[char], weight: i32) -> Option<i32> {
         return None;
     }
     Some(weight * 35 / 10 + consecutive * 30 - gaps as i32 * 15 - first.min(40) as i32 * 2)
+}
+
+fn near(value: &[char], token: &[char], weight: i32) -> Option<i32> {
+    let allowed = if token.len() >= 7 { 2 } else if token.len() >= 4 { 1 } else { return None };
+    let Some(first) = token.first() else {
+        return None;
+    };
+    let mut best: Option<(usize, usize)> = None;
+    for start in 0..value.len() {
+        if value[start] != *first {
+            continue;
+        }
+        let limit = (start + token.len() + allowed).min(value.len());
+        let mut row: Vec<usize> = (0..=token.len()).collect();
+        for end in start + 1..=limit {
+            let mut diagonal = row[0];
+            row[0] = end - start;
+            for index in 1..=token.len() {
+                let above = row[index];
+                let cost = usize::from(token[index - 1] != value[end - 1]);
+                row[index] = (above + 1).min(row[index - 1] + 1).min(diagonal + cost);
+                diagonal = above;
+            }
+            let distance = row[token.len()];
+            if distance <= allowed && best.is_none_or(|(_, closest)| distance < closest) {
+                best = Some((start, distance));
+            }
+        }
+    }
+    let (start, distance) = best?;
+    Some(weight * 25 / 10 - distance as i32 * 25 - start.min(40) as i32 * 2)
 }
 
 fn website(url: &str) -> String {
@@ -152,6 +191,7 @@ mod tests {
         username: &'static str,
         urls: Vec<String>,
         group: &'static str,
+        notes: &'static str,
         tags: Vec<Tag>,
         touched: u64,
         boost: u32,
@@ -159,7 +199,7 @@ mod tests {
 
     fn fixture(title: &'static str, username: &'static str, url: &str, group: &'static str) -> Fixture {
         let urls = if url.is_empty() { Vec::new() } else { vec![url.to_owned()] };
-        Fixture { title, username, urls, group, tags: Vec::new(), touched: 0, boost: 0 }
+        Fixture { title, username, urls, group, notes: "", tags: Vec::new(), touched: 0, boost: 0 }
     }
 
     fn vault() -> Vec<Fixture> {
@@ -183,6 +223,7 @@ mod tests {
                 username: fixture.username,
                 urls: &fixture.urls,
                 group: fixture.group,
+                notes: fixture.notes,
                 tags: &fixture.tags,
                 touched: fixture.touched,
                 boost: fixture.boost,
@@ -216,6 +257,9 @@ mod tests {
     fn a_typo_or_skipped_letters_still_find_the_title() {
         let vault = vault();
         assert_eq!(titles(&vault, "gthb", 0), ["GitHub"]);
+        assert_eq!(titles(&vault, "githib", 0), ["GitHub"]);
+        assert_eq!(titles(&vault, "gethub", 0), ["GitHub"]);
+        assert_eq!(titles(&vault, "githubb", 0), ["GitHub"]);
         assert_eq!(titles(&vault, "prtnml", 0), ["Proton Mail"]);
         assert_eq!(titles(&vault, "gzzz", 0), Vec::<&str>::new());
     }
@@ -274,5 +318,16 @@ mod tests {
         assert!(!titles(&vault, "c", 0).contains(&"Visa"), "one letter is too little to mean a tag");
         assert_eq!(titles_in(&vault, "карт", &[(Tag::Card, "Карта".to_owned())], 0), ["Visa"]);
         assert_eq!(titles_in(&vault, "код", &[(Tag::Totp, "2FA-код".to_owned())], 0), ["Office"]);
+    }
+
+    #[test]
+    fn words_in_a_note_body_find_the_note() {
+        let mut vault = vault();
+        vault.push(Fixture { notes: "# Trip to Rome\nBook the Colosseum tour on Friday", ..fixture("Trip", "", "", "") });
+        vault.push(fixture("Rome", "", "", ""));
+        assert_eq!(titles(&vault, "colosseum", 0), ["Trip"]);
+        assert_eq!(titles(&vault, "rome friday", 0), ["Trip"]);
+        assert_eq!(titles(&vault, "colosseum nothing", 0), Vec::<&str>::new());
+        assert_eq!(titles(&vault, "rome", 0)[0], "Rome", "a title match still beats a body match on another note");
     }
 }

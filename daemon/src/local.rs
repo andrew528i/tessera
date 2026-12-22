@@ -5,6 +5,7 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use base64::Engine;
@@ -39,7 +40,11 @@ const UNLOCK_SYNC: Duration = Duration::from_millis(1500);
 type Reply = Result<Value, ApiError>;
 
 pub fn listen(shared: Arc<Shared>, path: &Path, owner: u32) -> std::io::Result<()> {
-    accept(path, owner, "session", move |stream| serve(shared.clone(), stream))
+    accept(path, owner, "session", move |stream| {
+        let session = shared.next_session.fetch_add(1, Ordering::SeqCst) + 1;
+        serve(shared.clone(), stream, session);
+        shared.release_temporary(session);
+    })
 }
 
 pub fn accept<F>(path: &Path, owner: u32, name: &'static str, handler: F) -> std::io::Result<()>
@@ -81,11 +86,11 @@ fn peer_uid(stream: &UnixStream) -> Option<u32> {
     (result == 0 && length as usize == std::mem::size_of::<libc::ucred>()).then_some(credentials.uid)
 }
 
-fn serve(shared: Arc<Shared>, stream: UnixStream) {
+fn serve(shared: Arc<Shared>, stream: UnixStream, session_id: u64) {
     let _ = stream.set_read_timeout(Some(IDLE));
     let Ok(mut writer) = stream.try_clone() else { return };
     let mut reader = BufReader::new(stream);
-    let mut session = Session { shared, vault: None, ring: None, dirty: false };
+    let mut session = Session { shared, id: session_id, vault: None, ring: None, dirty: false };
     loop {
         let Ok(line) = read_line(&mut reader) else { break };
         if line.is_empty() {
@@ -109,6 +114,7 @@ fn serve(shared: Arc<Shared>, stream: UnixStream) {
 
 struct Session {
     shared: Arc<Shared>,
+    id: u64,
     vault: Option<Vault>,
     ring: Option<u64>,
     dirty: bool,
@@ -132,8 +138,8 @@ impl Session {
     fn handle(&mut self, request: Request) -> Reply {
         match request {
             Request::Status => self.status(),
-            Request::Init { password } => self.init(&password),
-            Request::InitWithHidden { password, hidden } => self.init_with_hidden(&password, Some(&hidden)),
+            Request::Init { password, name } => self.init(&password, name.as_deref()),
+            Request::InitWithHidden { password, hidden, name } => self.init_with_hidden(&password, Some(&hidden), name.as_deref()),
             Request::Unlock { password } => self.unlock(&password),
             Request::Lock => {
                 self.lock();
@@ -142,7 +148,7 @@ impl Session {
             Request::Pair { link, name } => self.pair(&link, &name),
             Request::RestoreBackup { data, password, name } => self.restore(&data, &password, &name),
             Request::Listen => ok(self.shared.listen_view()),
-            Request::SetListen { enabled, port } => self.shared.set_listen(enabled, port).and_then(ok),
+            Request::SetListen { enabled, port, temporary } => self.shared.set_listen(enabled, port, temporary, Some(self.id)).and_then(ok),
             Request::Generate { style } => ok(Generated { password: generate(style)? }),
             request => self.unlocked(request),
         }
@@ -290,7 +296,7 @@ impl Session {
             Request::RestoreMany { ids } => ok(Moved { moved: vault.restore_many(&ids)? }),
             Request::RestoreGroup { name, ids } => ok(Created { id: vault.restore_group(&name, &ids)? }),
             Request::VerifyPassword { password } => {
-                vault.header()?.unlock(password.as_bytes())?;
+                vault.verify_password(password.as_bytes())?;
                 done()
             }
             Request::Attach { id, name, data } => {
@@ -375,8 +381,13 @@ impl Session {
                 if taken {
                     return Err(ApiError::new(ErrorCode::Invalid, format!("another device is already called {}", name.trim())));
                 }
+                let mine = fingerprint == self.shared.me;
+                let renamed = name.trim().to_owned();
                 let statement = vault.sign_claim(Claim::Rename { fingerprint, name })?;
                 vault.add_statements(&[statement])?;
+                if mine {
+                    self.shared.set_name(renamed);
+                }
                 self.shared.wake.notify_one();
                 done()
             }
@@ -399,8 +410,8 @@ impl Session {
                 ok(recovered)
             }
             Request::Export { password } => {
-                let data = vault.backup(password.as_bytes(), KdfParams::recommended()?, now_millis())?;
-                ok(Exported { data: Zeroizing::new(STANDARD.encode(&data)) })
+                let exported = vault.export(password.as_bytes(), KdfParams::recommended()?, &self.shared.name(), now_millis())?;
+                ok(Exported { activity: exported.activity, data: Zeroizing::new(STANDARD.encode(exported.data.as_slice())) })
             }
             Request::ExportPasskey { id, password } => ok(ExportedPasskey { file: vault.export_passkey(id, password.as_bytes())? }),
             Request::Import { data, password } => {
@@ -423,18 +434,33 @@ impl Session {
             }
             Request::ImportFile { path, password, key_file, placement, choices } => {
                 let parsed = read_import(&path, password.as_ref().map(|value| value.as_str()), key_file.as_deref())?;
-                let report = vault.import_choices(&parsed, &placement.core(), &self.shared.name, now_millis(), &choices.core())?;
+                let report = vault.import_choices(&parsed, &placement.core(), &self.shared.name(), now_millis(), &choices.core())?;
+                ok(FileImportReport::of(report))
+            }
+            Request::ImportPreviewData { name, data, database, password, key_file } => {
+                let parsed = read_import_data(&name, &data, database.as_ref().map(|value| value.as_str()), password.as_ref().map(|value| value.as_str()), key_file.as_ref().map(|value| value.as_str()))?;
+                let preview = vault.import_preview(&parsed)?;
+                ok(ImportPreviewView::of(&parsed, &preview))
+            }
+            Request::ImportRowData { name, data, database, password, key_file, key } => {
+                let parsed = read_import_data(&name, &data, database.as_ref().map(|value| value.as_str()), password.as_ref().map(|value| value.as_str()), key_file.as_ref().map(|value| value.as_str()))?;
+                let details = vault.import_row_details(&parsed, &key)?;
+                ok(tessera_api::ImportRowDetailsView::of(&details))
+            }
+            Request::ImportFileData { name, data, database, password, key_file, placement, choices } => {
+                let parsed = read_import_data(&name, &data, database.as_ref().map(|value| value.as_str()), password.as_ref().map(|value| value.as_str()), key_file.as_ref().map(|value| value.as_str()))?;
+                let report = vault.import_choices(&parsed, &placement.core(), &self.shared.name(), now_millis(), &choices.core())?;
                 ok(FileImportReport::of(report))
             }
             Request::UndoPreview { activity } => {
                 let preview = vault.undo_preview(activity)?;
-                ok(UndoPreviewView { entries: preview.entries, edited: preview.edited, restored: preview.restored, undone: preview.undone })
+                ok(UndoPreviewView { entries: preview.entries, edited: preview.edited, restored: preview.restored, groups: preview.groups, undone: preview.undone })
             }
             Request::UndoImport { activity } => ok(Undone { trashed: vault.undo_import(activity)? }),
             Request::Activity => ok(vault.activity()?.iter().map(ActivityView::of).collect::<Vec<_>>()),
             Request::ExportFile { password, path, overwrite } => {
                 let target = export_target(&path, overwrite)?;
-                let exported = vault.export(password.as_bytes(), KdfParams::recommended()?, &self.shared.name, now_millis())?;
+                let exported = vault.export(password.as_bytes(), KdfParams::recommended()?, &self.shared.name(), now_millis())?;
                 write_export(&target, &exported.data)?;
                 ok(ExportedFile { activity: exported.activity })
             }
@@ -486,11 +512,11 @@ impl Session {
         })
     }
 
-    fn init(&mut self, password: &Secret) -> Reply {
-        self.init_with_hidden(password, None)
+    fn init(&mut self, password: &Secret, name: Option<&str>) -> Reply {
+        self.init_with_hidden(password, None, name)
     }
 
-    fn init_with_hidden(&mut self, password: &Secret, hidden: Option<&Secret>) -> Reply {
+    fn init_with_hidden(&mut self, password: &Secret, hidden: Option<&Secret>, name: Option<&str>) -> Reply {
         if Vault::is_set_up(&self.shared.replica)? {
             return Err(ApiError::new(ErrorCode::Invalid, "this device already holds a vault"));
         }
@@ -501,9 +527,14 @@ impl Session {
             }
             check_password(hidden)?;
         }
+        let name = match name.map(str::trim).filter(|name| !name.is_empty()) {
+            Some(name) => tessera_core::members::device_name(name)?,
+            None => self.shared.name(),
+        };
         let mut vault = Vault::create_with_hidden(&self.shared.replica, password.as_bytes(), hidden.map(|secret| secret.as_bytes()), KdfParams::recommended()?)?;
-        let statement = vault.sign_claim(self.shared.self_claim())?;
+        let statement = vault.sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name: name.clone(), kind: DeviceKind::Desktop })?;
         vault.add_statements(&[statement])?;
+        self.shared.set_name(name);
         self.opened(vault);
         self.shared.publish_profile()?;
         done()
@@ -556,16 +587,18 @@ impl Session {
             return Err(ApiError::new(ErrorCode::Invalid, "this device already holds a vault"));
         }
         let invite = Invite::parse(link)?;
-        let name = if name.trim().is_empty() { self.shared.name.clone() } else { name.to_owned() };
+        let name = if name.trim().is_empty() { self.shared.name() } else { tessera_core::members::device_name(name)? };
+        let enrolled = name.clone();
         let shared = self.shared.clone();
         self.shared.handle.block_on(async move {
             let address = invite.address();
             let mut client = PeerClient::connect(&address, &invite.peer, &shared.identity).await?;
-            let (header, statements) = client.enroll(&invite.token, &name, DeviceKind::Desktop).await?;
+            let (header, statements) = client.enroll(&invite.token, &enrolled, DeviceKind::Desktop).await?;
             Replica::open(&shared.replica)?.join(&header, &statements)?;
             let mut replica = Replica::open(&shared.replica)?;
             sync::sync(&mut replica, &invite.peer, &mut client).await
         })?;
+        self.shared.set_name(name);
         self.shared.publish_profile()?;
         self.shared.wake.notify_one();
         done()
@@ -585,8 +618,8 @@ impl Session {
             None => backup::info(&bytes)?.kdf,
         };
         let mut vault = Vault::create(&self.shared.replica, password.as_bytes(), kdf)?;
-        let name = if name.trim().is_empty() { self.shared.name.clone() } else { name.trim().to_owned() };
-        let statement = vault.sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name, kind: DeviceKind::Desktop })?;
+        let name = if name.trim().is_empty() { self.shared.name() } else { tessera_core::members::device_name(name)? };
+        let statement = vault.sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name: name.clone(), kind: DeviceKind::Desktop })?;
         vault.add_statements(&[statement])?;
         let imported = match vault.import(&opened).and_then(|imported| vault.restore_opaque(&opened).map(|_| imported)) {
             Ok(imported) => imported,
@@ -601,6 +634,7 @@ impl Session {
                 return Err(error.into());
             }
         };
+        self.shared.set_name(name);
         self.opened(vault);
         self.dirty = true;
         self.shared.publish_profile()?;
@@ -615,7 +649,7 @@ impl Session {
 
     fn change_password_with_hidden(&mut self, current: &Secret, new: &Secret, hidden: Option<&Secret>) -> Reply {
         let vault = self.vault.take().ok_or_else(locked)?;
-        let verified = vault.header().and_then(|header| header.unlock(current.as_bytes()));
+        let verified = vault.verify_password(current.as_bytes());
         if let Err(error) = verified {
             self.vault = Some(vault);
             return Err(error.into());
@@ -743,7 +777,9 @@ fn mutates(request: &Request) -> bool {
             | Request::Detach { .. }
             | Request::Revert { .. }
             | Request::Import { .. }
+            | Request::Export { .. }
             | Request::ImportFile { .. }
+            | Request::ImportFileData { .. }
             | Request::UndoImport { .. }
             | Request::ExportFile { .. }
     )
@@ -772,6 +808,50 @@ fn read_input(path: &str) -> Result<Vec<u8>, ApiError> {
         ));
     }
     Ok(bytes)
+}
+
+fn decode_import(value: &str, what: &str) -> Result<Vec<u8>, ApiError> {
+    STANDARD.decode(value.as_bytes()).map_err(|_| ApiError::new(ErrorCode::Invalid, format!("{what} is not base64")))
+}
+
+fn read_import_data(
+    name: &str,
+    data: &Secret,
+    database: Option<&str>,
+    password: Option<&str>,
+    key_file: Option<&str>,
+) -> Result<import::Parsed, ApiError> {
+    let bytes = Zeroizing::new(decode_import(data.as_str(), "the file")?);
+    if bytes.len() > import::MAX_FILE {
+        return Err(ApiError::new(ErrorCode::Invalid, format!("the file is larger than {} bytes", import::MAX_FILE)));
+    }
+    if let Some(database) = database {
+        let database = Zeroizing::new(decode_import(database, "the database")?);
+        if database.len() > import::MAX_FILE {
+            return Err(ApiError::new(ErrorCode::Invalid, format!("the file is larger than {} bytes", import::MAX_FILE)));
+        }
+        return import::read_firefox_profile_bytes(&bytes, &database, password.map(str::as_bytes)).map_err(ApiError::from);
+    }
+    let format = import::detect(name, &bytes).ok_or_else(|| {
+        let names: Vec<&str> = tessera_core::import::known_sources()
+            .iter()
+            .filter(|info| matches!(info.origin, tessera_core::import::SourceOrigin::File))
+            .map(|info| info.source.name())
+            .collect();
+        ApiError::new(ErrorCode::Invalid, format!("this file is not a {} export", names.join(", ")))
+    })?;
+    let key = match key_file {
+        Some(key_file) => {
+            let key = Zeroizing::new(decode_import(key_file, "the key file")?);
+            if key.len() > import::MAX_FILE {
+                return Err(ApiError::new(ErrorCode::Invalid, format!("the file is larger than {} bytes", import::MAX_FILE)));
+            }
+            Some(key)
+        }
+        None => None,
+    };
+    let unlock = Unlock { password: password.map(str::as_bytes), key_file: key.as_deref().map(Vec::as_slice) };
+    Ok(import::read(format, &bytes, Some(&unlock))?)
 }
 
 fn read_import(path: &str, password: Option<&str>, key_file: Option<&str>) -> Result<import::Parsed, ApiError> {

@@ -37,6 +37,7 @@ import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.TesseraFile
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.data.resetAuth
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.QuietButton
@@ -44,6 +45,7 @@ import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.SettingRow
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Ungated
+import dev.panzer.tessera.ui.components.rememberThrottle
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
@@ -140,15 +142,17 @@ internal fun <T> PasswordDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
+    var passwordTouched by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val throttle = rememberThrottle()
 
     fun confirm() {
-        if (busy || password.isEmpty()) return
+        if (busy || password.isEmpty() || throttle.active) return
         busy = true
         error = null
         scope.launch(Dispatchers.Main.immediate) {
-            runCatching { run(password) }.onSuccess { onDone(it) }.onFailure { error = describe(context, it) }
+            runCatching { run(password) }.onSuccess { onDone(it) }.onFailure { if (!throttle.adopt(it)) error = describe(context, it) }
             busy = false
         }
     }
@@ -162,12 +166,14 @@ internal fun <T> PasswordDialog(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(text, color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
-                    TesseraTextField(password, { password = it }, label, secret = true, imeAction = ImeAction.Done, onDone = { confirm() }, tag = "${tag}Password")
-                    error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("${tag}Error")) }
+                    TesseraTextField(password, { password = it; passwordTouched = true }, label, secret = true, imeAction = if (throttle.active) ImeAction.None else ImeAction.Done, onDone = { confirm() }, tag = "${tag}Password")
+                    val shown = if (throttle.active) context.getString(R.string.error_throttled, throttle.seconds) else error
+                    shown?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("${tag}Error")) }
+                    DisabledReason(stringResource(R.string.reason_master_password), tag = "${tag}Reason", show = password.isEmpty() && passwordTouched)
                 }
             },
             confirmButton = {
-                TextButton(onClick = { confirm() }, enabled = !busy && password.isNotEmpty(), modifier = Modifier.testTag("${tag}Confirm")) {
+                TextButton(onClick = { confirm() }, enabled = !busy && password.isNotEmpty() && !throttle.active, modifier = Modifier.testTag("${tag}Confirm")) {
                     Text(if (busy) busyAction else action)
                 }
             },
@@ -189,13 +195,15 @@ internal fun ResetDialog(activity: FragmentActivity, onExport: () -> Unit, onDon
     val needsPassword = auth == ResetAuth.Password
     var others by remember { mutableStateOf<Int?>(null) }
     var password by remember { mutableStateOf("") }
+    var passwordTouched by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val throttle = rememberThrottle()
     LaunchedEffect(Unit) { others = runCatching { app.vault.devices().count { !it.`this` } }.getOrDefault(0) }
     val alone = others == 0
 
     fun confirm() {
-        if (busy || others == null || (needsPassword && password.isEmpty())) return
+        if (busy || others == null || (needsPassword && (password.isEmpty() || throttle.active))) return
         busy = true
         error = null
         scope.launch(Dispatchers.Main.immediate) {
@@ -231,7 +239,7 @@ internal fun ResetDialog(activity: FragmentActivity, onExport: () -> Unit, onDon
                 return@launch
             }
             runCatching { app.reset(password) }.onSuccess { onDone() }.onFailure {
-                error = describe(context, it)
+                if (!throttle.adopt(it)) error = describe(context, it)
                 busy = false
             }
         }
@@ -261,13 +269,15 @@ internal fun ResetDialog(activity: FragmentActivity, onExport: () -> Unit, onDon
                         )
                     }
                     if (needsPassword) {
-                        TesseraTextField(password, { password = it }, stringResource(R.string.backup_master_password), secret = true, imeAction = ImeAction.Done, onDone = { confirm() }, tag = "resetPassword")
+                        TesseraTextField(password, { password = it; passwordTouched = true }, stringResource(R.string.backup_master_password), secret = true, imeAction = if (throttle.active) ImeAction.None else ImeAction.Done, onDone = { confirm() }, tag = "resetPassword")
+                        DisabledReason(stringResource(R.string.reason_master_password), tag = "resetReason", show = password.isEmpty() && passwordTouched)
                     }
-                    error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("resetError")) }
+                    val shown = if (throttle.active) context.getString(R.string.error_throttled, throttle.seconds) else error
+                    shown?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("resetError")) }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { confirm() }, enabled = !busy && others != null && (!needsPassword || password.isNotEmpty()), modifier = Modifier.testTag("resetConfirm")) {
+                TextButton(onClick = { confirm() }, enabled = !busy && others != null && (!needsPassword || (password.isNotEmpty() && !throttle.active)), modifier = Modifier.testTag("resetConfirm")) {
                     Text(if (busy) stringResource(R.string.backup_resetting) else stringResource(R.string.backup_reset), color = Palette.danger)
                 }
             },

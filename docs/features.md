@@ -5,6 +5,8 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 ## Entries
 
 - Logins with one or more websites, secure notes, and cards that show their last four digits in the list and the number in groups of four
+- Notes in Markdown: headings, lists, checklists, tables and links, rendered on the phone with nothing loaded from the network. Markdown in a note is detected and turned on, and the switch under Formatting (Markdown) always wins
+- Search finds notes by words in their body on Android; Tessera Desktop does not send note bodies yet
 - TOTP codes with a live countdown, and passkeys stored in the entry
 - Tags computed on the fly (2FA, Passkey, Wi-Fi, App, Note, Card) with a filter that appears only while you search
 - Groups with rename and reorder; deleting a group asks whether its entries move to another group or to the trash, and an empty group gets a plain confirmation
@@ -48,6 +50,7 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 - Entries merge field by field when two devices edit the same entry at the same time; entries are never overwritten as a whole
 - Encrypted backups to a single `.tessera` file, restore on a fresh device, merge into a vault in use, and a reset of Tessera on a device that takes it out of the vault and clears only Tessera's own data
 - A locked device still relays encrypted changes and decrypts them on the next unlock. See [sync.md](sync.md)
+- On Android, background sync runs over Wi-Fi only (the Settings row says "Over Wi-Fi") and moves attached files only over Wi-Fi, or one file when you open it; it stays quiet on mobile data and while roaming; there is no relay, so on mobile data the phone waits until it meets another device on a local network, and files added on mobile data are uploaded on the next Wi-Fi sync
 
 ## Hidden space
 

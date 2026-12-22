@@ -19,6 +19,7 @@
     </plurals>
     <string name="settings_devices">Appareils</string>
     <string name="settings_background_sync">Synchronisation en arrière-plan</string>
+    <string name="settings_background_sync_wifi">Uniquement en Wi-Fi</string>
 
     <string name="settings_autofill_on">Tessera remplit les mots de passe</string>
     <string name="settings_autofill_off">Utiliser Tessera pour la saisie automatique</string>
@@ -203,7 +204,9 @@
     <string name="devices_in_vault">Dans ce coffre-fort</string>
     <string name="devices_in_vault_count">Dans ce coffre-fort · %1$d</string>
     <string name="devices_load_failed">Impossible de charger les appareils : %1$s</string>
-    <string name="devices_removed">%1$s retiré</string>
+    <string name="devices_removed_note">Un appareil retiré peut encore garder une copie du coffre-fort. Modifiez le mot de passe principal pour le bloquer.</string>
+    <string name="devices_removed_keep">%1$s a été retiré et pourrait encore garder une copie du coffre-fort.</string>
+    <string name="devices_dismiss">Masquer</string>
     <string name="devices_renamed">Renommé en %1$s</string>
     <string name="devices_remove_title">Retirer %1$s ?</string>
     <string name="devices_remove_text">Il ne se synchronisera plus jamais. Pour le réutiliser, réinitialisez Tessera dessus et ajoutez-le comme nouvel appareil.</string>
@@ -288,6 +291,8 @@
     <string name="import_skipped_title">Ignorés</string>
     <string name="import_skipped_recycle">dans la corbeille</string>
     <string name="import_skipped_passkey">la clé d’accès n’a pas pu être convertie</string>
+    <string name="import_skipped_ssh">Les clés SSH ne sont pas prises en charge dans cette version</string>
+    <string name="import_skipped_item">« %1$s » n’a pas été importé : %2$s</string>
     <string name="import_warnings_title">Ne sera pas importé</string>
     <string name="import_warning_expired">expiré</string>
     <string name="import_warning_totp">code à usage unique conservé</string>
@@ -376,6 +381,8 @@
     <string name="import_skipped_user">%1$d ignorées par vous</string>
     <string name="import_recycle_left">%1$d laissées dans la corbeille</string>
     <string name="activity_undo_restored">%1$d entrées remplacées reviendront à leur version précédente</string>
+    <string name="activity_undo_group">Le groupe %1$s créé par l\'importation sera supprimé ; restaurer ses entrées le fait revenir</string>
+    <string name="activity_undo_groups">Les groupes %1$s créés par l\'importation seront supprimés ; restaurer leurs entrées les fait revenir</string>
     <string name="log_share">Partager le journal</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Choisissez un export Bitwarden</string>

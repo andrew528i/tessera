@@ -10,7 +10,7 @@ use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
 pub const DEFAULT_SOCKET: &str = "/run/tessera/tessera.sock";
-pub const MAX_LINE: u64 = 32 * 1024 * 1024;
+pub const MAX_LINE: u64 = (tessera_core::import::MAX_FILE as u64) * 4 + 1024 * 1024;
 
 pub type Secret = Zeroizing<String>;
 
@@ -18,14 +18,14 @@ pub type Secret = Zeroizing<String>;
 #[serde(tag = "op", rename_all = "kebab-case")]
 pub enum Request {
     Status,
-    Init { password: Secret },
-    InitWithHidden { password: Secret, hidden: Secret },
+    Init { password: Secret, #[serde(default)] name: Option<String> },
+    InitWithHidden { password: Secret, hidden: Secret, #[serde(default)] name: Option<String> },
     Unlock { password: Secret },
     Lock,
     Pair { link: Secret, name: String },
     RestoreBackup { data: Secret, password: Secret, name: String },
     Listen,
-    SetListen { enabled: bool, #[serde(default)] port: Option<u16> },
+    SetListen { enabled: bool, #[serde(default)] port: Option<u16>, #[serde(default)] temporary: bool },
     List,
     Trashed,
     Item { id: Id },
@@ -76,6 +76,40 @@ pub enum Request {
     ExportPasskey { id: Id, password: Secret },
     Import { data: Secret, password: Secret },
     ImportPreview { path: String, #[serde(default)] password: Option<Secret>, #[serde(default)] key_file: Option<String> },
+    ImportPreviewData {
+        name: String,
+        data: Secret,
+        #[serde(default)]
+        database: Option<Secret>,
+        #[serde(default)]
+        password: Option<Secret>,
+        #[serde(default)]
+        key_file: Option<Secret>,
+    },
+    ImportRowData {
+        name: String,
+        data: Secret,
+        #[serde(default)]
+        database: Option<Secret>,
+        #[serde(default)]
+        password: Option<Secret>,
+        #[serde(default)]
+        key_file: Option<Secret>,
+        key: String,
+    },
+    ImportFileData {
+        name: String,
+        data: Secret,
+        #[serde(default)]
+        database: Option<Secret>,
+        #[serde(default)]
+        password: Option<Secret>,
+        #[serde(default)]
+        key_file: Option<Secret>,
+        placement: Placement,
+        #[serde(default)]
+        choices: ImportChoices,
+    },
     ImportFile {
         path: String,
         #[serde(default)]
@@ -420,6 +454,7 @@ pub fn skipped_reason(reason: tessera_core::import::SkipReason) -> String {
         tessera_core::import::SkipReason::RecycleBin => "recycle-bin".to_owned(),
         tessera_core::import::SkipReason::Passkey => "passkey".to_owned(),
         tessera_core::import::SkipReason::TooLarge => "too-large".to_owned(),
+        tessera_core::import::SkipReason::Ssh => "ssh".to_owned(),
     }
 }
 
@@ -496,12 +531,14 @@ impl FileImportReport {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UndoPreviewView {
     pub entries: usize,
     pub edited: usize,
     /// Replaced or updated entries that will be restored to their previous version.
     pub restored: usize,
+    #[serde(default)]
+    pub groups: Vec<String>,
     pub undone: bool,
 }
 
@@ -634,6 +671,12 @@ pub struct AttachmentView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OptionView {
+    pub name: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemView {
     pub entry: Entry,
     pub fields: Vec<FieldView>,
@@ -641,6 +684,8 @@ pub struct ItemView {
     pub history: usize,
     #[serde(default)]
     pub revision: String,
+    #[serde(default)]
+    pub options: Vec<OptionView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -729,6 +774,7 @@ pub struct File {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Exported {
+    pub activity: Id,
     pub data: Secret,
 }
 
@@ -822,6 +868,7 @@ pub enum ErrorCode {
     Invalid,
     Network,
     Corrupt,
+    Throttled { seconds: u32 },
     Internal,
 }
 
@@ -851,6 +898,7 @@ impl From<tessera_core::Error> for ApiError {
             Error::Newer => ErrorCode::Invalid,
             Error::Network(_) => ErrorCode::Network,
             Error::Corrupt => ErrorCode::Corrupt,
+            Error::Throttled { seconds } => ErrorCode::Throttled { seconds: *seconds },
             Error::Crypto | Error::Storage(_) => ErrorCode::Internal,
         };
         Self::new(code, error.to_string())
@@ -946,5 +994,11 @@ mod tests {
         assert_eq!(read_line(&mut input).unwrap().as_slice(), b"one");
         assert_eq!(read_line(&mut input).unwrap().as_slice(), b"two");
         assert!(read_line(&mut input).unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_line_limit_fits_the_largest_import_request() {
+        let encoded = (tessera_core::import::MAX_FILE as u64).div_ceil(3) * 4;
+        assert!(MAX_LINE >= encoded * 3 + 4096, "the file, the Firefox database and the key file all fit one line");
     }
 }

@@ -1,21 +1,27 @@
+var TESSERA = "dev.panzer.tessera.Desktop"
+var ABOVE_CENTER = 240
+var MARGIN = 24
+var CLICK_TO_FOCUS = 0
+
 var target = null
 var targetWindow = ""
 var targetCaption = ""
 var targetResourceClass = ""
 var targetDesktopFileName = ""
+var quick = null
+var quickBelow = null
 
 function report() {
     if (target) {
         targetCaption = (target.caption || "").toString()
     }
     if (targetWindow) {
-        callDBus("dev.panzer.tessera.Desktop", "/Desktop", "dev.panzer.tessera.Desktop",
-                 "targetChanged", targetWindow, targetCaption, targetResourceClass, targetDesktopFileName)
+        callDBus(TESSERA, "/Desktop", TESSERA, "targetChanged", targetWindow, targetCaption, targetResourceClass, targetDesktopFileName)
     }
 }
 
 function updateTarget(window) {
-    if (window && window !== target && window.normalWindow && window.desktopFileName !== "dev.panzer.tessera.Desktop") {
+    if (window && window !== target && window.normalWindow && window.desktopFileName !== TESSERA) {
         if (target) {
             target.captionChanged.disconnect(report)
         }
@@ -28,20 +34,47 @@ function updateTarget(window) {
     report()
 }
 
-workspace.windowActivated.connect(updateTarget)
-workspace.windowRemoved.connect(function(window) {
-    if (window === target) {
-        target = null
-    }
-})
-updateTarget(workspace.activeWindow)
+function focusFollowsMouse() {
+    return options.focusPolicy !== CLICK_TO_FOCUS
+}
 
-var TESSERA = "dev.panzer.tessera.Desktop"
-var ABOVE_CENTER = 240
-var MARGIN = 24
+function reportFocusPolicy() {
+    callDBus(TESSERA, "/Desktop", TESSERA, "focusFollowsMouse", focusFollowsMouse())
+}
+
+function topWindow() {
+    var order = workspace.stackingOrder
+    for (var index = order.length - 1; index >= 0; --index) {
+        if (order[index] !== quick && order[index].normalWindow) {
+            return order[index]
+        }
+    }
+    return null
+}
+
+function underPointer(window) {
+    var pointer = workspace.cursorPos
+    var frame = window.frameGeometry
+    return pointer.x >= frame.x && pointer.x < frame.x + frame.width && pointer.y >= frame.y && pointer.y < frame.y + frame.height
+}
+
+function activated(window) {
+    if (quick && window && window !== quick && focusFollowsMouse()) {
+        if (topWindow() === quickBelow && underPointer(window)) {
+            workspace.activeWindow = quick
+            return
+        }
+        callDBus(TESSERA, "/Desktop", TESSERA, "quickDeactivated")
+    }
+    updateTarget(window)
+}
+
+function isQuick(window) {
+    return window.normalWindow && window.desktopFileName === TESSERA && window.minSize.width === window.maxSize.width
+}
 
 function anchor(window) {
-    if (window.fullScreen || window.move || window.resize) {
+    if (window.move || window.resize) {
         return
     }
     var area = workspace.clientArea(KWin.PlacementArea, window)
@@ -54,14 +87,30 @@ function anchor(window) {
 }
 
 function watch(window) {
-    if (window && window.desktopFileName === TESSERA) {
+    if (window && isQuick(window)) {
+        quick = window
+        quickBelow = topWindow()
+        window.skipTaskbar = true
+        window.skipSwitcher = true
+        window.skipPager = true
+        window.keepAbove = true
         window.frameGeometryChanged.connect(function() { anchor(window) })
-        if (window.fullScreenChanged) {
-            window.fullScreenChanged.connect(function() { anchor(window) })
-        }
         anchor(window)
     }
 }
 
+workspace.windowActivated.connect(activated)
+workspace.windowRemoved.connect(function(window) {
+    if (window === target) {
+        target = null
+    }
+    if (window === quick) {
+        quick = null
+        quickBelow = null
+    }
+})
 workspace.windowAdded.connect(watch)
 workspace.windowList().forEach(watch)
+options.configChanged.connect(reportFocusPolicy)
+reportFocusPolicy()
+updateTarget(workspace.activeWindow)

@@ -70,9 +70,12 @@ pub enum Update {
     ImportFailed { message: String, kind: String, request: i32 },
     ExportFailed { message: String, kind: String, request: i32 },
     ImportOnboarding,
-    Activity(Vec<ActivityView>),
-    UndoPreview(UndoPreviewView),
+    Activity { items: Vec<ActivityView>, device: String },
+    ActivityFailed { id: String, message: String },
+    UndoPreview { id: String, preview: UndoPreviewView },
+    ImportUndone(String),
     ExportDone { message: String, request: i32 },
+    FileChosen { request: i32, path: String, error: String },
     OpenImport(String),
     OpenGenerated,
     OpenEntryMain(String),
@@ -1212,8 +1215,33 @@ impl Controller {
         );
     }
 
-    pub fn load_activity(&mut self) {
+    fn activity_failed(&mut self, failure: crate::client::Failure, id: String) {
+        if failure.locked() {
+            self.unlock_required();
+        } else {
+            if let Failure::Throttled { seconds, .. } = &failure {
+                self.throttle(*seconds);
+            }
+            self.ui(Update::ActivityFailed { id, message: failure.message().to_owned() });
+        }
+    }
+
+    fn activity_busy(&mut self, id: String) -> bool {
         if self.locking || self.reading_value || self.loading_entries {
+            self.ui(Update::ActivityFailed { id, message: busy() });
+            return true;
+        }
+        false
+    }
+
+    fn journal(client: &Client) -> Outcome<(Vec<ActivityView>, String)> {
+        let items = client.activity()?;
+        let device = client.devices().ok().and_then(|devices| devices.into_iter().find(|device| device.this)).map(|device| device.name).unwrap_or_default();
+        Ok((items, device))
+    }
+
+    pub fn load_activity(&mut self) {
+        if self.activity_busy(String::new()) {
             return;
         }
         let token = self.session_generation;
@@ -1223,7 +1251,7 @@ impl Controller {
         self.ui(Update::StatusText("Loading the journal…".into()));
         let client = self.client.clone();
         self.work(
-            move || client.activity(),
+            move || Self::journal(&client),
             move |controller, activity| {
                 if token != controller.session_generation {
                     return;
@@ -1231,18 +1259,21 @@ impl Controller {
                 controller.reading_value = false;
                 controller.ui(Update::Loading(false));
                 match activity {
-                    Ok(items) => {
+                    Ok((items, device)) => {
                         controller.ui(Update::StatusText(String::new()));
-                        controller.ui(Update::Activity(items));
+                        controller.ui(Update::Activity { items, device });
                     }
-                    Err(failure) => controller.import_failed(failure, -1),
+                    Err(failure) => {
+                        controller.ui(Update::StatusText(String::new()));
+                        controller.activity_failed(failure, String::new());
+                    }
                 }
             },
         );
     }
 
     pub fn undo_preview(&mut self, id: String) {
-        if self.locking || self.reading_value || self.loading_entries {
+        if self.activity_busy(id.clone()) {
             return;
         }
         let token = self.session_generation;
@@ -1251,27 +1282,26 @@ impl Controller {
         self.ui(Update::StatusError(false));
         self.ui(Update::StatusText("Checking what will move to the trash…".into()));
         let client = self.client.clone();
+        let asked = id.clone();
         self.work(
-            move || client.undo_preview(&id),
+            move || client.undo_preview(&asked),
             move |controller, preview| {
                 if token != controller.session_generation {
                     return;
                 }
                 controller.reading_value = false;
                 controller.ui(Update::Loading(false));
+                controller.ui(Update::StatusText(String::new()));
                 match preview {
-                    Ok(preview) => {
-                        controller.ui(Update::StatusText(String::new()));
-                        controller.ui(Update::UndoPreview(preview));
-                    }
-                    Err(failure) => controller.import_failed(failure, -1),
+                    Ok(preview) => controller.ui(Update::UndoPreview { id, preview }),
+                    Err(failure) => controller.activity_failed(failure, id),
                 }
             },
         );
     }
 
     pub fn undo_import(&mut self, id: String) {
-        if self.locking || self.reading_value || self.loading_entries {
+        if self.activity_busy(id.clone()) {
             return;
         }
         let token = self.session_generation;
@@ -1280,32 +1310,38 @@ impl Controller {
         self.ui(Update::StatusError(false));
         self.ui(Update::StatusText("Undoing the import…".into()));
         let client = self.client.clone();
+        let asked = id.clone();
         self.work(
             move || {
-                let undone = client.undo_import(&id)?;
-                let activity = client.activity()?;
-                Ok((undone, activity))
+                let undone = client.undo_import(&asked)?;
+                Ok((undone, Self::journal(&client).ok()))
             },
-            move |controller, done: Outcome<(tessera_api::Undone, Vec<ActivityView>)>| {
+            move |controller, done: Outcome<(tessera_api::Undone, Option<(Vec<ActivityView>, String)>)>| {
                 if token != controller.session_generation {
                     return;
                 }
                 controller.reading_value = false;
                 controller.ui(Update::Loading(false));
+                controller.ui(Update::StatusText(String::new()));
                 match done {
-                    Ok((undone, activity)) => {
-                        controller.ui(Update::Activity(activity));
-                        let moved = if undone.trashed == 1 { crate::native::tr("1 entry") } else { crate::native::trn("%1 entries", &[&undone.trashed.to_string()]) };
-                        controller.ui(Update::Status(crate::native::trn("Moved %1 to the trash; they can be restored for 30 days", &[&moved])));
+                    Ok((undone, journal)) => {
+                        controller.ui(Update::ImportUndone(id));
+                        if let Some((items, device)) = journal {
+                            controller.ui(Update::Activity { items, device });
+                        }
+                        if undone.trashed > 0 {
+                            let moved = if undone.trashed == 1 { crate::native::tr("1 entry") } else { crate::native::trn("%1 entries", &[&undone.trashed.to_string()]) };
+                            controller.ui(Update::Status(crate::native::trn("Moved %1 to the trash; they can be restored for 30 days", &[&moved])));
+                        } else {
+                            controller.ui(Update::Status("Undone".into()));
+                        }
                         controller.load_entries(true);
                     }
-                    Err(failure) => controller.import_failed(failure, -1),
+                    Err(failure) => controller.activity_failed(failure, id),
                 }
             },
         );
     }
-
-
 
     pub fn export_file(&mut self, password: Zeroizing<String>, path: String, request: i32) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
@@ -1343,6 +1379,20 @@ impl Controller {
                             request,
                         });
                     }
+                }
+            },
+        );
+    }
+
+    pub fn choose_file(&mut self, kind: String, title: String, name: String, request: i32) {
+        self.work(
+            move || crate::platform::file_dialog::choose(&kind, &title, &name),
+            move |controller, result| match result {
+                Ok(Some(path)) => controller.ui(Update::FileChosen { request, path, error: String::new() }),
+                Ok(None) => controller.ui(Update::FileChosen { request, path: String::new(), error: String::new() }),
+                Err(error) => {
+                    eprintln!("The file chooser portal failed, the Qt dialog opens instead: {error}");
+                    controller.ui(Update::FileChosen { request, path: String::new(), error });
                 }
             },
         );
@@ -3452,9 +3502,12 @@ mod tests {
                     Update::ImportFailed { message, kind, request } => format!("import failed {kind} {message} {request}"),
                     Update::ExportFailed { message, kind, request } => format!("export failed {kind} {message} {request}"),
                     Update::ImportOnboarding => "import onboarding".to_owned(),
-                    Update::Activity(items) => format!("activity {}", items.len()),
-                    Update::UndoPreview(preview) => format!("undo preview {}", preview.entries),
+                    Update::Activity { items, device } => format!("activity {} {device}", items.len()),
+                    Update::ActivityFailed { id, message } => format!("activity failed {id} {message}"),
+                    Update::UndoPreview { id, preview } => format!("undo preview {id} {} {} {}", preview.entries, preview.restored, preview.undone),
+                    Update::ImportUndone(id) => format!("import undone {id}"),
                     Update::ExportDone { message, request } => format!("export {message} {request}"),
+                    Update::FileChosen { request, path, error } => format!("file chosen {request} {path} {error}"),
                     Update::OpenImport(path) => format!("open import {path}"),
                     Update::OpenGenerated => "open generated".to_owned(),
                     Update::OpenEntryMain(path) => format!("open entry main {path}"),
@@ -3981,6 +4034,48 @@ mod tests {
         let shown = updates(&fixture.settle());
         assert!(shown.contains(&"export failed busy Tessera is busy. Try again in a moment. 7".to_owned()), "{shown:?}");
         assert!(shown.contains(&"import failed busy Tessera is busy. Try again in a moment. 8".to_owned()), "{shown:?}");
+    }
+
+    #[test]
+    fn an_import_undo_names_its_import_and_every_refusal_is_answered() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.take_effects();
+        let xml = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc.xml");
+        fixture.controller.import_file(xml.to_str().unwrap().into(), secret(""), String::new(), "folders".into(), String::new());
+        let id = fixture
+            .settle()
+            .into_iter()
+            .find_map(|effect| if let Effect::Ui(Update::ImportDone(report)) = effect { Some(report.activity.to_string()) } else { None })
+            .expect("the import finishes");
+        let busy_line = |id: &str| format!("activity failed {id} {}", busy());
+
+        fixture.controller.reading_value = true;
+        fixture.controller.load_activity();
+        fixture.controller.undo_preview(id.clone());
+        fixture.controller.undo_import(id.clone());
+        let shown = updates(&fixture.settle());
+        assert_eq!(shown, [busy_line(""), busy_line(&id), busy_line(&id)]);
+        fixture.controller.reading_value = false;
+
+        fixture.controller.undo_preview(id.clone());
+        let shown = updates(&fixture.settle());
+        assert!(shown.iter().any(|line| line.starts_with(&format!("undo preview {id} ")) && line.ends_with(" 0 false")), "{shown:?}");
+
+        fixture.controller.undo_import(id.clone());
+        let shown = updates(&fixture.settle());
+        let undone = shown.iter().position(|line| *line == format!("import undone {id}")).expect("the undo names its import");
+        let journal = shown.iter().position(|line| line.starts_with("activity ") && !line.starts_with("activity failed")).expect("the journal is reloaded");
+        assert!(undone < journal, "{shown:?}");
+        assert!(shown.iter().any(|line| line.starts_with("status Moved ")), "{shown:?}");
+
+        fixture.controller.undo_preview(id.clone());
+        let shown = updates(&fixture.settle());
+        assert!(shown.contains(&format!("undo preview {id} 0 0 true")), "{shown:?}");
+
+        fixture.controller.undo_preview("not-an-import".into());
+        let shown = updates(&fixture.settle());
+        assert!(shown.iter().any(|line| line.starts_with("activity failed not-an-import ")), "{shown:?}");
+        assert!(!shown.iter().any(|line| line.starts_with("import failed")), "{shown:?}");
     }
 
     #[test]

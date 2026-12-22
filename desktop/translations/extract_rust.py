@@ -18,6 +18,7 @@ EXCLUDE = {
     'the tray watcher','the KWin window script','desktop notifications','the screen capture portal','the Desktop service','the X11 shortcut grab',
     'RemoteDesktop','GlobalShortcuts','cargo test for desktop','TESSERA_ISOLATED','XDG_RUNTIME_DIR','DBUS_SESSION_BUS_ADDRESS',
     'Too many wrong passwords. Try again in ',
+    'Tessera (*.tessera)','The file chooser portal failed, the Qt dialog opens instead: {error}','{uri} is not a local file',
     'cannot read','holds nothing','needs the key file','needs the password','no entries','not a readable','the file path','is not a','is not a file',
     'X11 {what} failed: {error}','Auto-Type stopped: {message}','Remote input is not available: {error}',
     'Remote input failed: {error}','Remote input was not allowed: {response:?}','Remote input did not answer a key within {KEY_TIMEOUT:?}',

@@ -40,8 +40,8 @@ OverlayTestCase {
         })
         compare(view.stage, "preview")
         compare(child("importPreviewCounts").text, "1 login · 1 note · 1 passkey")
-        compare(child("importPreviewAlready").text, "▸ Already in Tessera · 1")
-        compare(child("importPreviewRecycle").text, "▸ From the recycle bin · 1")
+        compare(child("importPreviewAlready").text, "Already in Tessera · 1")
+        compare(child("importPreviewRecycle").text, "From the recycle bin · 1")
         click(child("importNextButton"))
         compare(view.stage, "placement")
         compare(view.placement, "folders")
@@ -75,7 +75,7 @@ OverlayTestCase {
         click(child("importNextButton"))
         click(child("importPlaceNone"))
         click(child("importConfirmButton"))
-        compare(importRequests, [["/tmp/backup.tessera", "master", "", "none", "KeePassXC"]])
+        compare(importRequests, [["/tmp/backup.tessera", "master", "", "none", ""]])
         root.importFinished({ "activity": "a2", "added": 1, "duplicates": 0, "renamed": 0, "skipped": [] })
         click(child("importDoneButton"))
         compare(view.stage, "home")
@@ -284,7 +284,6 @@ OverlayTestCase {
         view.pickFile("/tmp/first.kdbx")
         const first = view.previewCurrent
         click(child("importExportBack"))
-        click(child("importButton"))
         click(child("importSourceKeepass"))
         view.pickFile("/tmp/second.kdbx")
         const second = view.previewCurrent
@@ -341,7 +340,7 @@ OverlayTestCase {
         })
         settle()
         compare(view.stage, "preview")
-        compare(child("importPreviewCounts").text, "Nothing here can be imported")
+        compare(child("importPreviewCounts").text, "The file holds nothing new")
         compare(child("importPreviewNotice").text, "“My ssh key”: SSH keys are not supported in this version")
         verify(!child("importNextButton").visible, "no dead Continue when nothing can be imported")
         verify(child("importPreviewNothingBack").visible, "Back is offered when nothing can be imported")
@@ -494,15 +493,91 @@ OverlayTestCase {
         settle()
         const view = child("importExport")
         view.startExport()
-        const dialog = child("exportSaveDialog")
-        dialog.currentFolder = "file:///tmp"
         view.password = "master"
-        view.prepareExportDialog()
-        compare(dialog.selectedFile.toString(), "file:///tmp/" + view.exportDefaultName())
-        compare(view.exportPath, "")
-        dialog.selectedFile = "file:///tmp/my-backup.tessera"
-        view.chooseExportFile(view.localPath(dialog.selectedFile))
+        click(child("exportChooseButton"))
+        const request = view.fileDialogRequest
+        verify(request > 0, "a file dialog request is sent")
+        compare(child("importExport").fileDialogPurpose, "export")
+        root.setFileChosen(request, "/tmp/my-backup.tessera", "")
         compare(exportRequests, [["master", "/tmp/my-backup.tessera"]], "the name the user chose is exported")
+    }
+
+    function test_a_file_the_native_dialog_already_confirmed_is_not_asked_about_again() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        view.fileExists = path => path === "/tmp/existing.tessera" || path === "/tmp/plain.tessera"
+        view.startExport()
+        view.password = "master"
+        click(child("exportChooseButton"))
+        root.setFileChosen(view.fileDialogRequest, "/tmp/existing.tessera", "")
+        verify(!view.replaceOpen, "the native dialog already asked about replacing this file")
+        compare(exportRequests, [["master", "/tmp/existing.tessera"]])
+        view.finishExport("Exported to /tmp/existing.tessera")
+        view.startExport()
+        view.password = "master"
+        click(child("exportChooseButton"))
+        root.setFileChosen(view.fileDialogRequest, "/tmp/plain", "")
+        verify(view.replaceOpen, "the name gained .tessera, so that file was never confirmed")
+        compare(view.pendingExportPath, "/tmp/plain.tessera")
+    }
+
+    function test_a_second_click_does_not_open_a_second_file_dialog() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        click(child("importButton"))
+        click(child("importSourceKeepass"))
+        click(child("chooseImportFile"))
+        const request = view.fileDialogRequest
+        click(child("chooseImportFile"))
+        compare(view.fileDialogRequest, request, "the open dialog keeps its request")
+        root.setFileChosen(request, "/tmp/first.kdbx", "")
+        compare(view.filePath, "/tmp/first.kdbx", "the answer from the dialog the user saw is used")
+    }
+
+    function test_a_failed_native_dialog_falls_back_to_the_qt_dialog_in_the_home_folder() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        click(child("importButton"))
+        click(child("importSourceKeepass"))
+        click(child("chooseImportFile"))
+        root.setFileChosen(view.fileDialogRequest, "", "org.freedesktop.portal.Error.Failed")
+        compare(view.fileDialogRequest, 0)
+        const fallback = child("importFileDialog")
+        verify(fallback.visible, "the fallback dialog opens")
+        compare(String(fallback.currentFolder).replace(/\/+$/, ""), String(view.homeFolder()).replace(/\/+$/, ""))
+        fallback.close()
+        view.startExport()
+        view.password = "master"
+        click(child("exportChooseButton"))
+        root.setFileChosen(view.fileDialogRequest, "", "")
+        compare(exportRequests.length, 0, "a cancelled dialog exports nothing")
+        verify(!child("exportSaveDialog").visible, "a cancel is not a failure")
+    }
+
+    function test_import_and_key_files_are_chosen_through_the_native_dialog() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        click(child("importButton"))
+        click(child("importSourceKeepass"))
+        click(child("chooseImportFile"))
+        const request = view.fileDialogRequest
+        verify(request > 0)
+        compare(view.fileDialogPurpose, "import")
+        root.setFileChosen(request, "/tmp/My Passwords.kdbx", "")
+        compare(view.filePath, "/tmp/My Passwords.kdbx")
+        compare(view.fileName, "My Passwords.kdbx")
+        view.openFailed("this file needs the password", "wrong-password")
+        click(child("chooseImportKeyFile"))
+        const keyRequest = view.fileDialogRequest
+        compare(view.fileDialogPurpose, "key")
+        root.setFileChosen(keyRequest, "/tmp/passwords.key", "")
+        compare(view.keyFilePath, "/tmp/passwords.key")
+        root.setFileChosen(request, "/tmp/late.kdbx", "")
+        compare(view.filePath, "/tmp/My Passwords.kdbx", "a late answer for an old request is ignored")
     }
 
     function test_opening_a_tessera_file_goes_to_its_password_step() {
@@ -586,9 +661,9 @@ OverlayTestCase {
             ]
         })
         settle()
-        compare(child("importPreviewConflicts").text, "▾ Conflicts · 1")
-        compare(child("importPreviewNew").text, "▾ New entries · 1")
-        compare(child("importPreviewAlready").text, "▸ Already in Tessera · 1")
+        compare(child("importPreviewConflicts").text, "Conflicts · 1")
+        compare(child("importPreviewNew").text, "New entries · 1")
+        compare(child("importPreviewAlready").text, "Already in Tessera · 1")
         click(child("importPreviewRow:c1"))
         compare(importRowRequests, [["/tmp/shop.csv", "secret", "", "c1"]])
         root.setImportRowDetails({
@@ -629,5 +704,247 @@ OverlayTestCase {
         click(child("importPreviewClose"))
         settle()
         verify(child("importPreviewTitle") === null || !child("importPreviewTitle").visible, "the row preview closes")
+    }
+
+    function test_back_and_cancel_exist_at_every_step_and_escape_goes_back() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        verify(!child("importExportCancel").visible, "no cancel on the landing")
+        click(child("importButton"))
+        compare(view.stage, "source")
+        verify(child("importExportBack").visible)
+        verify(child("importExportCancel").visible)
+        keyClick(Qt.Key_Escape)
+        compare(view.stage, "home")
+        click(child("importButton"))
+        click(child("importSourceKeepass"))
+        view.pickFile("/tmp/a.kdbx")
+        compare(view.stage, "pick")
+        click(child("importExportCancel"))
+        compare(view.stage, "home")
+        compare(view.source, "")
+        verify(!view.previewPending, "cancel abandons the pending preview")
+        click(child("exportTesseraButton"))
+        compare(view.stage, "exportCredentials")
+        verify(child("importExportCancel").visible)
+        view.password = "master"
+        click(child("exportChooseButton"))
+        compare(view.fileDialogPurpose, "export")
+        click(child("importExportCancel"))
+        compare(view.stage, "home")
+        compare(view.fileDialogPurpose, "", "cancel forgets the pending file dialog")
+        compare(view.password, "")
+
+        view.chooseSource()
+        click(child("importSourceTessera"))
+        view.pickFile("/tmp/backup.tessera")
+        compare(view.stage, "credentials")
+        view.password = "master"
+        view.requestPreview()
+        root.setImportPreview({ "total": 1, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "skipped": [], "warnings": [], "rows": [] })
+        compare(view.stage, "preview")
+        click(child("importNextButton"))
+        compare(view.stage, "placement")
+        for (const [stage, previous] of [["placement", "preview"], ["preview", "credentials"], ["credentials", "pick"]]) {
+            compare(view.stage, stage)
+            verify(child("importExportBack").visible && child("importExportBack").enabled, stage)
+            verify(child("importExportCancel").visible && child("importExportCancel").enabled, stage)
+            view.forceActiveFocus()
+            keyClick(Qt.Key_Escape)
+            compare(view.stage, previous, "Escape steps back from " + stage)
+        }
+    }
+
+    function test_escape_does_not_step_back_while_the_import_runs() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        view.chooseSource()
+        click(child("importSourceKeepass"))
+        view.pickFile("/tmp/a.xml")
+        root.setImportPreview({ "total": 1, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "skipped": [], "warnings": [], "rows": [] })
+        click(child("importNextButton"))
+        click(child("importConfirmButton"))
+        root.loading = true
+        view.forceActiveFocus()
+        keyClick(Qt.Key_Escape)
+        compare(view.stage, "placement", "the running import keeps its step")
+        verify(!child("importExportCancel").enabled)
+        root.loading = false
+    }
+
+    function test_one_group_needs_a_name() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        view.chooseSource()
+        click(child("importSourceTessera"))
+        view.pickFile("/tmp/backup.tessera")
+        view.password = "master"
+        view.requestPreview()
+        root.setImportPreview({ "total": 1, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "skipped": [], "warnings": [], "rows": [] })
+        click(child("importNextButton"))
+        click(child("importPlaceGroup"))
+        compare(view.groupName, "")
+        verify(!child("importConfirmButton").enabled)
+        verify(child("importGroupNameHint").visible)
+        view.requestImport()
+        compare(importRequests.length, 0)
+        view.groupName = "  Old laptop "
+        verify(child("importConfirmButton").enabled)
+        click(child("importConfirmButton"))
+        compare(importRequests, [["/tmp/backup.tessera", "master", "", "group", "Old laptop"]])
+    }
+
+    function test_a_large_preview_scrolls_and_keeps_continue_reachable() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        view.pickFile("/tmp/big.csv")
+        const rows = []
+        for (let index = 0; index < 269; ++index) {
+            rows.push({ "key": "k" + index, "title": "Entry " + index, "in_recycle_bin": false, "status": { "kind": "new" } })
+        }
+        root.setImportPreview({ "total": 269, "logins": 269, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "skipped": [], "warnings": [], "rows": rows })
+        settle()
+        const scroll = child("importPreviewScroll")
+        verify(scroll.contentHeight > scroll.height, "the long list scrolls")
+        verify(child("importNextButton").visible)
+        const button = child("importNextButton")
+        const bottom = button.mapToItem(root.contentItem, 0, 0).y + button.height
+        verify(bottom <= root.height, "Continue stays inside the window: " + bottom + " of " + root.height)
+        const header = child("importPreviewNew")
+        header.forceActiveFocus()
+        keyClick(Qt.Key_Space)
+        compare(view.newExpanded, false, "a section header toggles from the keyboard")
+        keyClick(Qt.Key_Space)
+        compare(view.newExpanded, true)
+    }
+
+    function test_result_screen_summarizes_entries_groups_and_undo() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        root.importFinished({
+            "activity": "act9", "added": 2, "replaced": 1, "updated": 0, "copied": 2, "skipped_user": 1, "skipped_copies": 1, "skipped_recycle": 0,
+            "groups": 2, "weak": 1, "reused": 0,
+            "group_names": ["Work", "Home"], "created_group_names": ["Home"],
+            "imported": [
+                { "id": "id1", "title": "Mail", "group": "Work", "outcome": "new" },
+                { "id": "id2", "title": "Bank", "group": "Home", "outcome": "new" },
+                { "id": "id3", "title": "Card (Bitwarden)", "group": "Work", "outcome": "renamed" },
+                { "id": "id5", "title": "Mail (Bitwarden)", "group": "Work", "outcome": "copied" },
+                { "id": "id4", "title": "Shop", "group": "", "outcome": "updated" }
+            ],
+            "skipped": [{ "title": "Old note", "reason": "too-large" }]
+        })
+        settle()
+        compare(view.stage, "summary")
+        compare(child("importSummaryText").text, "5 entries imported")
+        compare(child("importCountsText").text, "2 new · 1 updated · 2 copied · 3 skipped")
+        compare(child("importSkippedText").text, "1 skipped by you · 1 duplicate skipped")
+        compare(child("importGroupsText").text, "In the group Work · New group: Home")
+        compare(child("importResultNotice").text, "“Old note” was not imported: too large")
+        compare(child("importResultList").count, 5)
+        compare(child("importResultOutcome:id3").text, "Copied")
+        compare(child("importResultOutcome:id5").text, "Copied", "a kept copy and a copy of a known entry read the same")
+        compare(child("importResultGroup:id1").text, "Work")
+        verify(!child("importResultGroup:id4").visible, "no group line for an entry without a group")
+        compare(child("importResultRow:id1").Accessible.name, "Mail, Work, New")
+        verify(child("importDoneButton").activeFocus, "the keyboard starts on Done, not on the first of many rows")
+        click(child("importResultRow:id1"))
+        compare(openInMainRequests, ["id1"])
+        verify(!child("importExportCancel").visible, "the result screen has Done, not Cancel")
+        verify(child("importUndoButton").visible)
+        click(child("importUndoButton"))
+        compare(undoPreviewRequests, ["act9"], "the undo asks what it will change first")
+        verify(!view.undoConfirmOpen)
+        verify(child("importUndoProgress").visible)
+        verify(!child("importUndoButton").visible)
+        root.setUndoPreview("other", { "entries": 9, "edited": 0, "restored": 0, "groups": [], "undone": false })
+        verify(!view.undoConfirmOpen, "a preview for another import is ignored")
+        root.setUndoPreview("act9", { "entries": 4, "edited": 1, "restored": 1, "groups": ["Home"], "undone": false })
+        verify(view.undoConfirmOpen)
+        compare(child("importUndoText").text, "4 entries will move to the trash. They can be restored for 30 days. 1 of them was edited after the import. 1 entry will go back to its previous version. The group Home that the import created will be removed, restoring its entries brings it back.")
+        click(child("importUndoConfirm"))
+        compare(undoImportRequests, ["act9"])
+        verify(view.undoPending)
+        verify(!child("importDoneButton").enabled)
+        compare(child("importUndoProgress").text, "Undoing the import…")
+        root.setImportUndone("act9")
+        settle()
+        verify(view.reportUndone)
+        verify(!view.undoPending)
+        compare(child("importSummaryText").text, "Import undone")
+        compare(child("importUndoneText").text, "4 entries moved to the trash. They can be restored for 30 days. 1 entry went back to its previous version. The group Home was removed.")
+        verify(!child("importCountsText").visible)
+        verify(!child("importResultList").visible, "the undone entries are no longer offered")
+        verify(!child("importGroupsText").visible)
+        verify(!child("openHealth").visible)
+        verify(!child("importUndoButton").visible)
+        click(child("importDoneButton"))
+        compare(view.stage, "home")
+    }
+
+    function test_undoing_an_import_that_only_updated_says_nothing_went_to_the_trash() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        root.importFinished({ "activity": "act7", "added": 0, "replaced": 0, "updated": 1, "copied": 0, "imported": [{ "id": "id1", "title": "Mail", "group": "", "outcome": "updated" }], "skipped": [] })
+        settle()
+        click(child("importUndoButton"))
+        root.setUndoPreview("act7", { "entries": 0, "edited": 0, "restored": 1, "groups": [], "undone": false })
+        compare(child("importUndoText").text, "1 entry will go back to its previous version.")
+        click(child("importUndoConfirm"))
+        root.setImportUndone("act7")
+        settle()
+        compare(child("importUndoneText").text, "1 entry went back to its previous version.")
+        verify(!child("importUndoneText").text.includes("trash"))
+    }
+
+    function test_a_failed_or_refused_undo_is_shown_on_the_result_screen() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        root.importFinished({ "activity": "act8", "added": 1, "imported": [{ "id": "id1", "title": "Mail", "group": "", "outcome": "new" }], "skipped": [] })
+        settle()
+        click(child("importUndoButton"))
+        verify(root.activityFailed("act8", "Tessera is busy. Try again in a moment."))
+        compare(child("importResultError").text, "Tessera is busy. Try again in a moment.")
+        verify(child("importUndoButton").visible, "the user can try again")
+        compare(view.stage, "summary", "an undo failure never sends the user to the file picker")
+        click(child("importUndoButton"))
+        root.setUndoPreview("act8", { "entries": 0, "edited": 0, "restored": 0, "groups": [], "undone": true })
+        compare(child("importUndoText").text, "This import is already undone")
+        verify(!child("importUndoConfirm").enabled)
+        click(child("importUndoCancel"))
+        click(child("importUndoButton"))
+        root.setUndoPreview("act8", { "entries": 1, "edited": 0, "restored": 0, "groups": [], "undone": false })
+        click(child("importUndoConfirm"))
+        verify(root.activityFailed("act8", "Could not undo the import"))
+        verify(!view.undoPending)
+        verify(child("importDoneButton").enabled)
+        click(child("importDoneButton"))
+        verify(!root.activityFailed("act8", "Late failure"), "a failure after Done is left to the window banner")
+        compare(view.stage, "home")
+        compare(view.issueTitle, "")
+    }
+
+    function test_export_screen_explains_what_it_exports_once() {
+        root.showImportExport()
+        settle()
+        const view = child("importExport")
+        click(child("exportTesseraButton"))
+        compare(view.stage, "exportCredentials")
+        const titles = descendants(root.contentItem).filter(item => item.text === "Export")
+        compare(titles.length, 1, "the heading is not repeated")
+        verify(child("exportPasswordHint").visible)
+        compare(child("exportPasswordLabel").text, "Master password")
+        verify(child("exportPasswordLabel").visible, "the password field is named above it")
+        view.password = "master"
+        settle()
+        verify(!child("exportPasswordHint").visible)
+        compare(child("exportChooseButton").variant, "primary")
     }
 }

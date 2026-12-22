@@ -362,8 +362,10 @@ pub fn passkey_file(item: &Item) -> Option<Zeroizing<String>> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Problem {
     CardNumber,
+    CardNumberCharacters,
     Expiry,
-    Website,
+    WebsiteSpaces,
+    WebsiteAddress,
 }
 
 pub fn field_problem(name: &str, value: &str) -> Option<Problem> {
@@ -375,15 +377,23 @@ pub fn field_problem(name: &str, value: &str) -> Option<Problem> {
     match name {
         field::CARD_NUMBER => {
             let stray = value.chars().any(|character| !character.is_ascii_digit() && !character.is_whitespace() && character != '-');
-            (stray || !(12..=19).contains(&digits)).then_some(Problem::CardNumber)
+            if stray {
+                Some(Problem::CardNumberCharacters)
+            } else {
+                (!(12..=19).contains(&digits)).then_some(Problem::CardNumber)
+            }
         }
         field::CARD_EXPIRY => Expiry::parse(value).is_none().then_some(Problem::Expiry),
-        field::URLS => value
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-            .any(|line| line.contains(char::is_whitespace) || line.split_once("://").is_some_and(|(_, rest)| rest.trim_matches('/').is_empty()))
-            .then_some(Problem::Website),
+        field::URLS => {
+            let lines: Vec<&str> = value.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
+            if lines.iter().any(|line| line.contains(char::is_whitespace)) {
+                Some(Problem::WebsiteSpaces)
+            } else if lines.iter().any(|line| line.split_once("://").is_some_and(|(_, rest)| rest.trim_matches('/').is_empty())) {
+                Some(Problem::WebsiteAddress)
+            } else {
+                None
+            }
+        }
         _ => None,
     }
 }
@@ -412,7 +422,7 @@ mod tests {
     fn typed_card_numbers_expiry_dates_and_websites_are_checked() {
         assert_eq!(field_problem(field::CARD_NUMBER, "4111 1111 1111 1111"), None);
         assert_eq!(field_problem(field::CARD_NUMBER, "4111-1111-1111-1111"), None);
-        assert_eq!(field_problem(field::CARD_NUMBER, "12ab34"), Some(Problem::CardNumber));
+        assert_eq!(field_problem(field::CARD_NUMBER, "12ab34"), Some(Problem::CardNumberCharacters));
         assert_eq!(field_problem(field::CARD_NUMBER, "1234"), Some(Problem::CardNumber));
         assert_eq!(field_problem(field::CARD_NUMBER, "12345678901234567890"), Some(Problem::CardNumber));
         assert_eq!(field_problem(field::CARD_EXPIRY, "08/29"), None);
@@ -421,8 +431,9 @@ mod tests {
         assert_eq!(field_problem(field::CARD_EXPIRY, "1399"), Some(Problem::Expiry));
         assert_eq!(field_problem(field::CARD_EXPIRY, "8"), Some(Problem::Expiry));
         assert_eq!(field_problem(field::URLS, "github.com\nhttps://mail.example.com/login\nandroidapp://com.example"), None);
-        assert_eq!(field_problem(field::URLS, "not a url at all"), Some(Problem::Website));
-        assert_eq!(field_problem(field::URLS, "https://"), Some(Problem::Website));
+        assert_eq!(field_problem(field::URLS, "not a url at all"), Some(Problem::WebsiteSpaces));
+        assert_eq!(field_problem(field::URLS, "https://"), Some(Problem::WebsiteAddress));
+        assert_eq!(field_problem(field::URLS, "my bank"), Some(Problem::WebsiteSpaces));
         assert_eq!(field_problem(field::USERNAME, "any thing at all"), None);
         assert_eq!(field_problem(field::CARD_NUMBER, "  "), None);
     }

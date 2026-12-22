@@ -87,7 +87,8 @@ def check_current():
                     continue
                 seen_in.setdefault(src, set()).add(ctx_name)
                 translation = msg.find('translation')
-                text = (translation.text if translation is not None else '') or ''
+                forms = [form.text or '' for form in translation.findall('numerusform')] if translation is not None else []
+                text = ' '.join(forms) if forms else (translation.text if translation is not None else '') or ''
                 if translation is not None and translation.attrib.get('type') in ('obsolete', 'unfinished', 'vanished') or not text.strip():
                     problems.append(f'{lang}.ts: no translation for {src!r}')
                 else:
